@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Bootstrap, Change } from "@postern/protocol";
-import { ApiClient } from "../src/api";
+import { ApiClient, ApiError } from "../src/api";
 import { FakeHub } from "../src/fake";
 import { normalizeMessageIdHeader, resolveNotificationThread } from "../src/notifications";
 import { apiFor, newStore, setup, until } from "./helpers";
@@ -131,6 +131,28 @@ describe("direct mode: core support", () => {
     const m = [...hub.messages.values()].find((x) => x.threadId === tid)!;
     hub.messages.set(m.id, { ...m, messageIdHeader: `<${header}>` });
     expect(await pending).toBe(tid);
+  });
+
+  it("keeps looking while the engine does not answer yet", async () => {
+    const hub = new FakeHub();
+    cleanups.push(() => hub.dispose());
+    const real = apiFor(hub);
+    const msg = [...hub.messages.values()][3]!;
+    let calls = 0;
+    const waking = {
+      threads: {
+        lookup: (h: string, signal?: AbortSignal) => {
+          calls++;
+          if (calls <= 2) return Promise.reject(new ApiError(0, "network", "The engine is not answering"));
+          return real.threads.lookup(h, signal);
+        },
+      },
+    } as unknown as ApiClient;
+    expect(await resolveNotificationThread(waking, { messageIdHeader: msg.messageIdHeader }, { waitMs: 2000, intervalMs: 10 })).toBe(msg.threadId);
+    expect(calls).toBe(3);
+    // Without a wait there is one try, as before.
+    calls = 0;
+    expect(await resolveNotificationThread(waking, { messageIdHeader: msg.messageIdHeader })).toBeUndefined();
   });
 
   it("reports engine mode in /info when asked to", async () => {

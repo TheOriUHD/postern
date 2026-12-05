@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy: Postern</title>
 <meta name="description" content="This website collects nothing: no cookies, no analytics, nothing loaded from other servers.">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#eaebee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://postern.theoriginuhd.de/privacy/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -18,7 +17,6 @@
 <meta property="og:url" content="https://postern.theoriginuhd.de/privacy/">
 <meta property="og:image" content="https://postern.theoriginuhd.de/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="/fonts/bricolage-grotesque-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/src/styles.css">
@@ -40,20 +38,18 @@
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="/#how">How it works</a>
       <a href="/#features">Features</a>
       <a href="/#rules">Rules</a>
-      <a href="/#privacy">Your data</a>
-      <a href="/#install">Install</a>
-      <a href="/#faq">FAQ</a>
+      <a href="/#privacy">Privacy</a>
+      <a href="/docs/">Docs</a>
     </nav>
-    <a class="nav-short" href="/#install">Install</a>
     <div class="bar-end">
       <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Use dark theme" hidden>
         <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
         <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
       </button>
       <a class="icon-btn" href="https://github.com/TheOriUHD/postern" aria-label="Postern on GitHub"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></a>
+      <a class="btn btn-primary btn-small" href="/docs/setup/">Get started</a>
     </div>
   </div>
 </header>
@@ -89,18 +85,38 @@
   <div class="wrap footer-grid">
     <div class="footer-brand">
       <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
-      <p>A postern is a small private gate in a castle wall.</p>
+      <p>A self-hosted mail client for web, desktop and phone.</p>
     </div>
-    <nav aria-label="Footer">
+    <nav class="footer-col" aria-label="Product">
+      <h2>Product</h2>
+      <ul>
+        <li><a href="/#features">Features</a></li>
+        <li><a href="/#rules">Rules</a></li>
+        <li><a href="/#privacy">Privacy</a></li>
+        <li><a href="/#install">Install</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-col" aria-label="Documentation">
+      <h2>Docs</h2>
+      <ul>
+        <li><a href="/docs/setup/">Setup guide</a></li>
+        <li><a href="/docs/providers/">Connect mailboxes</a></li>
+        <li><a href="/docs/rules/">Rules</a></li>
+        <li><a href="/docs/security/">Security</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-col" aria-label="Project">
+      <h2>Project</h2>
       <ul>
         <li><a href="https://github.com/TheOriUHD/postern">GitHub</a></li>
-        <li><a href="https://github.com/TheOriUHD/postern/blob/main/docs/self-hosting.md">Self-hosting guide</a></li>
-        <li><a href="https://github.com/TheOriUHD/postern/blob/main/SECURITY.md">Report a security issue</a></li>
+        <li><a href="/docs/license/">License</a></li>
+        <li><a href="https://github.com/TheOriUHD/postern/security/advisories/new">Report a security issue</a></li>
         <li><a href="/privacy/">Privacy</a></li>
       </ul>
     </nav>
   </div>
   <div class="wrap footer-note">
+    <p>© 2026 Philipp Henning Buß. Source-available under PolyForm Noncommercial 1.0.0.</p>
     <p>This site sets no cookies and loads nothing from other servers.</p>
   </div>
 </footer>
