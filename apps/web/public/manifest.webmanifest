@@ -1,0 +1,17 @@
+{
+  "name": "Postern",
+  "short_name": "Postern",
+  "description": "Every mailbox you own, through your own Hub.",
+  "start_url": "/mail/inbox",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eaebee",
+  "theme_color": "#eaebee",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "protocol_handlers": [{ "protocol": "mailto", "url": "/mail/inbox?mailto=%s" }]
+}

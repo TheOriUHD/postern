@@ -1,0 +1,1006 @@
+.compose-dock {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  z-index: var(--z-dock);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.compose-dock > * {
+  pointer-events: auto;
+}
+
+.compose-full-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-composer-full);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--scrim);
+  animation: fade-in var(--dur-2) ease;
+}
+
+.composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--raised);
+  color: var(--ink);
+}
+
+/* A minimized window stays in the page (so the text, the caret and undo survive), just not shown. */
+.composer[hidden] {
+  display: none;
+}
+
+/* As many as fit side by side: each gives way down to 440px before the oldest is minimized (store.ts). */
+.composer-float {
+  flex: 0 1 560px;
+  min-width: min(440px, 100%);
+  width: 560px;
+  max-width: 100%;
+  height: min(600px, calc(100dvh - 72px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-dialog);
+  animation: compose-in var(--dur-2) var(--ease-out);
+}
+
+@keyframes compose-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+.composer-full {
+  width: min(900px, 100%);
+  height: min(820px, 100%);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-dialog);
+  animation: dialog-in-plain var(--dur-2) var(--ease-out);
+}
+
+@keyframes dialog-in-plain {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.composer-inline {
+  margin-top: 12px;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    var(--shadow-pop);
+  min-height: 280px;
+}
+
+.composer.is-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 180px;
+}
+
+.composer-crash {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 200px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.composer-crash p {
+  margin: 0;
+  max-width: 44ch;
+}
+
+.composer-crash-title {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.composer-crash-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.composer.is-drag {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-dialog);
+}
+
+.composer-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  color: var(--danger);
+}
+
+.composer-error svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.composer-error-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.composer-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-save {
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+/* "Not saved" must be seen: it means the text is not on the server yet. */
+.composer-save.is-error {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.composer-min {
+  flex: 0 1 260px;
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.composer-min .icon-btn {
+  color: var(--surface);
+}
+
+.composer-min-open {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 14px;
+  border-radius: var(--radius-lg) 0 0 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.composer-min-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-min-state {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.composer-banner {
+  flex: none;
+  margin: 10px 12px 0;
+}
+
+.composer-fields {
+  flex: none;
+  padding: 2px 14px 0;
+}
+
+.rcpt {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 8px;
+  min-height: 38px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: text;
+}
+
+.rcpt.is-invalid {
+  border-bottom-color: var(--danger);
+}
+
+.rcpt-error {
+  flex: 0 0 100%;
+  padding: 2px 0 2px 48px;
+  color: var(--danger);
+  font-size: 12.5px;
+  cursor: default;
+}
+
+.rcpt-label {
+  width: 40px;
+  flex: none;
+  padding-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rcpt-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.rcpt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 2px 0 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+  max-width: min(260px, 100%);
+  white-space: nowrap;
+}
+
+.rcpt-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rcpt-chip.is-invalid {
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 40%, transparent);
+}
+
+/* A wrong entry can be clicked to correct it. */
+.rcpt-chip.is-invalid .rcpt-chip-text {
+  cursor: text;
+}
+
+.rcpt-chip button {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+/* Easier to hit than it looks (the chip row is 24px high; neighbours start 4px away). */
+.rcpt-chip button::after,
+.att-chip button::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.rcpt-chip button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.rcpt-chip svg {
+  width: 11px;
+  height: 11px;
+}
+
+.rcpt-input {
+  flex: 1;
+  min-width: 120px;
+  height: 26px;
+  border: 0;
+  background: none;
+  font-size: 13.5px;
+}
+
+.rcpt-input:focus-visible {
+  box-shadow: none;
+}
+
+.rcpt-toggle {
+  font-size: 12.5px;
+  padding-top: 4px;
+}
+
+.rcpt-pop {
+  position: absolute;
+  left: 40px;
+  top: calc(100% + 4px);
+  z-index: var(--z-inline-pop);
+  width: min(380px, 100%);
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  animation: pop-in var(--dur-1) var(--ease-out);
+  transform-origin: top left;
+}
+
+.rcpt-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: default;
+}
+
+.rcpt-opt.is-active {
+  background: var(--hover);
+}
+
+.rcpt-opt-text {
+  display: grid;
+  min-width: 0;
+}
+
+.rcpt-opt-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.rcpt-opt-email {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.from-row {
+  align-items: center;
+}
+
+.from-btn {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.from-btn:hover {
+  background: var(--hover);
+}
+
+.from-btn svg {
+  width: 13px;
+  height: 13px;
+  color: var(--faint);
+  flex: none;
+}
+
+.from-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.from-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+
+.from-warn svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.subject-input {
+  width: 100%;
+  height: 40px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.subject-input:focus-visible {
+  box-shadow: none;
+}
+
+.subject-input::placeholder {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.composer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor > div:first-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-content {
+  flex: 1;
+  min-height: 120px;
+  outline: none;
+  font-size: 14.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.composer-inline .editor-content {
+  min-height: 100px;
+}
+
+.editor-content:focus-visible {
+  box-shadow: none;
+}
+
+.editor-content p {
+  margin: 0 0 10px;
+}
+
+.editor-content p:last-child {
+  margin-bottom: 0;
+}
+
+.editor-content blockquote {
+  margin: 8px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+.editor-content ul,
+.editor-content ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.editor-content h2 {
+  font-size: 17px;
+  margin: 10px 0 6px;
+}
+
+.editor-content h3 {
+  font-size: 15px;
+  margin: 8px 0 4px;
+}
+
+.editor-content img {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.editor-content img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+.editor-content code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--surface-2);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.editor-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.template-hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12.5px;
+  box-shadow: var(--shadow-pop);
+}
+
+.template-hint .kbd {
+  background: color-mix(in oklab, var(--surface) 16%, transparent);
+  color: var(--surface);
+  box-shadow: none;
+}
+
+.sig-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.sig-preview p {
+  margin: 0;
+}
+
+.sig-html {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sig-html img {
+  max-width: 100%;
+  height: auto;
+}
+
+.sig-actions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur-1) ease;
+}
+
+.sig-preview:hover .sig-actions,
+.sig-preview:focus-within .sig-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .sig-actions {
+    opacity: 1;
+  }
+}
+
+.sig-dash {
+  color: var(--faint);
+}
+
+.quote-wrap {
+  margin-top: 10px;
+}
+
+.quote-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.quote-actions {
+  display: flex;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.quote-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.quote-status .spinner {
+  margin-top: 2px;
+  flex: none;
+}
+
+.quote-status svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  flex: none;
+}
+
+.quote-status.is-error {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.quote-status.is-blocking {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.quote-status .link-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.quote-toggle {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--muted);
+}
+
+/* 18px high to look like a fold mark; the area that takes the click is full height. */
+.quote-toggle::after {
+  content: "";
+  position: absolute;
+  inset: calc((18px - var(--hit)) / 2) -4px;
+}
+
+.quote-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.quote-preview {
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.composer-atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 9px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px;
+  max-width: 260px;
+}
+
+.att-chip.is-pending {
+  padding-right: 10px;
+  color: var(--muted);
+}
+
+.att-chip > svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+  flex: none;
+}
+
+.att-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.att-chip button {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--muted);
+}
+
+.att-chip button:hover {
+  background: var(--hover);
+}
+
+.att-chip button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.composer-hint {
+  margin-top: 8px;
+}
+
+.composer-format {
+  flex: none;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+/* Wraps instead of pushing "More" (where Discard lives) out of a narrow window. */
+.composer-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 4px;
+  padding: 8px 10px 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.composer-foot-gap {
+  flex: 1;
+}
+
+.composer-queued {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.send-group {
+  display: inline-flex;
+  margin-right: 6px;
+}
+
+.send-btn {
+  border-radius: var(--radius) 0 0 var(--radius);
+  padding-right: 10px;
+}
+
+.send-keys .kbd {
+  background: color-mix(in oklab, var(--accent-ink) 18%, transparent);
+  color: var(--accent-ink);
+  box-shadow: none;
+  min-width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+.send-more {
+  width: 32px;
+  padding: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin-left: 1px;
+}
+
+.composer-foot .btn.is-on {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.format-aa {
+  font-family: var(--font-display);
+  font-weight: 650;
+  font-size: 13.5px;
+  letter-spacing: -0.02em;
+}
+
+.format-pop {
+  padding: 4px;
+}
+
+.format-bar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* The link field takes the toolbar's place while a link is being typed. */
+.format-link {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.format-link-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.format-link-error {
+  flex: 0 0 100%;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.format-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--line-strong);
+}
+
+.drop-hint {
+  position: absolute;
+  inset: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  border: 2px dashed var(--accent);
+  background: color-mix(in oklab, var(--raised) 86%, var(--accent));
+  color: var(--accent-text);
+  font-weight: 650;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  /* One window fills the screen; minimized ones are bars underneath it, never on top of Send. */
+  .compose-dock {
+    inset: 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 0;
+  }
+  .composer-float,
+  .composer-full {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    border-radius: 0;
+  }
+  .composer-full {
+    width: 100vw;
+    height: 100dvh;
+  }
+  .composer-float {
+    order: 0;
+  }
+  .compose-full-overlay {
+    padding: 0;
+  }
+  .composer-min {
+    order: 1;
+    flex: none;
+    width: auto;
+    border-radius: 0;
+    border-top: 1px solid color-mix(in oklab, var(--surface) 18%, transparent);
+  }
+  /* Whatever sits at the very bottom keeps clear of the home indicator: the last bar, or the footer when there is no bar. */
+  .composer-min:not(:has(~ .composer-min)) {
+    height: calc(40px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .composer-min-open {
+    border-radius: 0;
+  }
+  .composer-full .composer-foot,
+  .compose-dock:not(:has(> .composer-min)) .composer-foot {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .rcpt-chip {
+    height: 30px;
+  }
+  .rcpt-chip button,
+  .att-chip button {
+    width: 26px;
+    height: 26px;
+  }
+  .rcpt-chip button::after,
+  .att-chip button::after {
+    inset: -9px -6px;
+  }
+  .att-chip {
+    height: 34px;
+  }
+  .sig-actions {
+    opacity: 1;
+  }
+  .send-keys {
+    display: none;
+  }
+}
+
+/* Phones: the window already fills the screen, so minimize and full screen have nothing to do. */
+@media (max-width: 760px) {
+  .composer-bar .composer-bar-wide {
+    display: none;
+  }
+}
+
+/* The narrowest phones: "Remind me" becomes its bell, so the footer stays on one line. */
+@media (max-width: 480px) {
+  .composer-remind:not(.is-on) .composer-remind-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .composer-remind:not(.is-on) {
+    width: var(--hit);
+    padding: 0;
+  }
+}

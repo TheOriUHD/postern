@@ -1,0 +1,269 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# Postern release pipeline (GoReleaser v2). Run by .github/workflows/release.yml on
+# tags "v*". Produces:
+#   - postern-hub archives (linux/darwin amd64+arm64, windows amd64) + .deb/.rpm
+#   - postern-relay archives (linux amd64+arm64)
+#   - multi-arch images ghcr.io/theoriuhd/postern-hub and ghcr.io/theoriuhd/postern-relay
+#   - checksums.txt signed with cosign (keyless), SBOMs (syft), signed images
+#
+# Local dry run (needs `pnpm install` first for the web app; skips signing/publishing):
+#   goreleaser release --snapshot --clean --skip=sign,docker,publish
+version: 2
+
+project_name: postern
+
+before:
+  hooks:
+    # Builds apps/web and copies it into hub/internal/webui/dist for go:embed.
+    # Keeps the embedded placeholder when apps/web does not exist.
+    - ./scripts/build-hub.sh --web-only
+
+env:
+  # Build each Go module on its own (hub/go.mod, relay/go.mod), not via go.work.
+  - GOWORK=off
+  - CGO_ENABLED=0
+
+builds:
+  - id: hub
+    dir: hub
+    main: ./cmd/hub
+    binary: postern-hub
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X postern/hub/internal/version.Version={{ .Version }}
+      - -X postern/hub/internal/version.Commit={{ .FullCommit }}
+      - -X postern/hub/internal/version.Date={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+  - id: relay
+    dir: relay
+    main: ./cmd/relay
+    binary: postern-relay
+    flags:
+      - -trimpath
+    ldflags:
+      # main.version is optional; -X on a missing variable is a no-op.
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: hub
+    ids: [hub]
+    name_template: "postern-hub_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE.md
+      - README.md
+      - deploy/systemd/postern-hub.service
+      - deploy/systemd/hub.env
+
+  - id: relay
+    ids: [relay]
+    name_template: "postern-relay_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files:
+      - LICENSE.md
+      - README.md
+
+nfpms:
+  - id: hub
+    ids: [hub]
+    package_name: postern-hub
+    file_name_template: "{{ .ConventionalFileName }}"
+    vendor: Postern
+    homepage: https://github.com/TheOriUHD/postern
+    # Replace with the real maintainer address before the first release.
+    maintainer: Postern maintainers <maintainers@example.org>
+    description: |-
+      Self-hosted, cross-provider mail sync server.
+      The Postern Hub syncs all of your mailboxes (Gmail, Microsoft 365, iCloud,
+      Fastmail, any IMAP) and serves the web app and the API used by the desktop
+      and mobile apps.
+    license: LicenseRef-PolyForm-Noncommercial-1.0.0-with-additional-permission
+    section: mail
+    priority: optional
+    formats: [deb, rpm]
+    bindir: /usr/bin
+    contents:
+      - src: deploy/systemd/postern-hub.service
+        dst: /lib/systemd/system/postern-hub.service
+        packager: deb
+      - src: deploy/systemd/postern-hub.service
+        dst: /usr/lib/systemd/system/postern-hub.service
+        packager: rpm
+      - dst: /etc/postern
+        type: dir
+        file_info:
+          mode: 0750
+      - src: deploy/systemd/hub.env
+        dst: /etc/postern/hub.env
+        type: config|noreplace
+        file_info:
+          mode: 0640
+      - src: LICENSE.md
+        dst: /usr/share/doc/postern-hub/LICENSE.md
+      - src: README.md
+        dst: /usr/share/doc/postern-hub/README.md
+    scripts:
+      postinstall: deploy/packaging/postinstall.sh
+      preremove: deploy/packaging/preremove.sh
+      postremove: deploy/packaging/postremove.sh
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
+
+signs:
+  # Keyless signing (GitHub OIDC). Verify with:
+  #   cosign verify-blob --certificate checksums.txt.pem --signature checksums.txt.sig \
+  #     --certificate-identity-regexp 'https://github.com/TheOriUHD/postern/' \
+  #     --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sig"
+    certificate: "${artifact}.pem"
+    output: true
+    args:
+      - sign-blob
+      - "--output-certificate=${certificate}"
+      - "--output-signature=${signature}"
+      - "${artifact}"
+      - "--yes"
+
+dockers:
+  - id: hub-amd64
+    ids: [hub]
+    goos: linux
+    goarch: amd64
+    use: buildx
+    dockerfile: deploy/docker/Dockerfile.goreleaser
+    image_templates:
+      - "ghcr.io/theoriuhd/postern-hub:{{ .Version }}-amd64"
+    build_flag_templates:
+      - "--pull"
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.title=Postern Hub"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.created={{ .CommitDate }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+  - id: hub-arm64
+    ids: [hub]
+    goos: linux
+    goarch: arm64
+    use: buildx
+    dockerfile: deploy/docker/Dockerfile.goreleaser
+    image_templates:
+      - "ghcr.io/theoriuhd/postern-hub:{{ .Version }}-arm64"
+    build_flag_templates:
+      - "--pull"
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.title=Postern Hub"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.created={{ .CommitDate }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+  - id: relay-amd64
+    ids: [relay]
+    goos: linux
+    goarch: amd64
+    use: buildx
+    dockerfile: relay/Dockerfile.goreleaser
+    image_templates:
+      - "ghcr.io/theoriuhd/postern-relay:{{ .Version }}-amd64"
+    build_flag_templates:
+      - "--pull"
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.title=Postern Push Relay"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.created={{ .CommitDate }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+  - id: relay-arm64
+    ids: [relay]
+    goos: linux
+    goarch: arm64
+    use: buildx
+    dockerfile: relay/Dockerfile.goreleaser
+    image_templates:
+      - "ghcr.io/theoriuhd/postern-relay:{{ .Version }}-arm64"
+    build_flag_templates:
+      - "--pull"
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.title=Postern Push Relay"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.created={{ .CommitDate }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+
+docker_manifests:
+  # Hub: :1.4.2 always; :1.4, :1 and :latest only for stable releases (skip_push: auto).
+  - name_template: "ghcr.io/theoriuhd/postern-hub:{{ .Version }}"
+    image_templates: &hub_images
+      - "ghcr.io/theoriuhd/postern-hub:{{ .Version }}-amd64"
+      - "ghcr.io/theoriuhd/postern-hub:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/theoriuhd/postern-hub:{{ .Major }}.{{ .Minor }}"
+    image_templates: *hub_images
+    skip_push: auto
+  - name_template: "ghcr.io/theoriuhd/postern-hub:{{ .Major }}"
+    image_templates: *hub_images
+    skip_push: auto
+  - name_template: "ghcr.io/theoriuhd/postern-hub:latest"
+    image_templates: *hub_images
+    skip_push: auto
+  # Relay
+  - name_template: "ghcr.io/theoriuhd/postern-relay:{{ .Version }}"
+    image_templates: &relay_images
+      - "ghcr.io/theoriuhd/postern-relay:{{ .Version }}-amd64"
+      - "ghcr.io/theoriuhd/postern-relay:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/theoriuhd/postern-relay:{{ .Major }}"
+    image_templates: *relay_images
+    skip_push: auto
+  - name_template: "ghcr.io/theoriuhd/postern-relay:latest"
+    image_templates: *relay_images
+    skip_push: auto
+
+docker_signs:
+  - cmd: cosign
+    artifacts: manifests
+    output: true
+    args:
+      - sign
+      - "${artifact}@${digest}"
+      - "--yes"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore\\(deps\\):"
+
+release:
+  prerelease: auto
+  footer: |
+    **Verify downloads:** `sha256sum -c checksums.txt --ignore-missing`, and check the
+    cosign signature of `checksums.txt` as described in docs/security.md.
+    **Images:** `ghcr.io/theoriuhd/postern-hub:{{ .Version }}`, `ghcr.io/theoriuhd/postern-relay:{{ .Version }}`
+    (signed with cosign). Desktop apps are attached by a separate job.

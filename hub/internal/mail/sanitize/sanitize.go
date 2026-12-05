@@ -1,0 +1,595 @@
+// Package sanitize turns untrusted HTML mail into a safe fragment for
+// rendering in a sandboxed iframe/WebView.
+//
+// It works in two passes. A tree walk over the x/net/html parse removes
+// dangerous elements and attributes, rewrites cid: references to attachment
+// URLs and remote resources to the signed image proxy (or removes them),
+// drops tracking pixels, sanitizes CSS and collects links. The rendered
+// result then goes through a strict bluemonday allow-list policy as a second
+// line of defense. <style> blocks are sanitized by our own CSS filter and
+// emitted in front of the fragment.
+package sanitize
+
+import (
+	"bytes"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/microcosm-cc/bluemonday"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+)
+
+// Options controls how remote content and cid: references are handled.
+type Options struct {
+	// Remote: true keeps remote images (rewritten through ProxyURL); false
+	// removes them (blocked).
+	Remote bool
+	// ProxyURL returns the signed proxy URL for an absolute http(s) URL. It
+	// should return a relative URL ("/api/v1/proxy/image?...") — CSS url()
+	// values are only kept when they are relative or data:image URLs.
+	ProxyURL func(remoteURL string) string
+	// CIDURL maps a Content-ID (without <>) to an attachment URL; false drops
+	// the reference.
+	CIDURL func(contentID string) (string, bool)
+}
+
+// Link is an <a href> that survived sanitizing (for phishing checks).
+type Link struct {
+	Text string // visible text, whitespace-collapsed
+	Href string // final href
+}
+
+// Result is the sanitized fragment plus what was found on the way.
+type Result struct {
+	HTML string
+	// RemoteContent: "none" (no remote references), "blocked" (removed) or
+	// "loaded" (rewritten to the proxy).
+	RemoteContent   string
+	TrackersBlocked int
+	Links           []Link
+}
+
+type state struct {
+	opt      Options
+	remote   bool // saw at least one remote reference
+	loaded   int  // remote references rewritten to the proxy
+	trackers int
+	links    []Link
+	styles   []string
+}
+
+// dropElements are removed together with their content.
+var dropElements = buildSet(`script style noscript template iframe frame frameset noframes noembed
+		object embed applet param select textarea button input option optgroup datalist keygen output
+		meta base link title head svg math audio video source track canvas map area xml xmp plaintext
+		portal slot dialog picture`)
+
+func buildSet(words string) map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(words) {
+		m[w] = true
+	}
+	return m
+}
+
+// droppedAttrs never survive (URL-bearing or scriptable attributes).
+var droppedAttrs = map[string]bool{
+	"srcset": true, "formaction": true, "action": true, "xmlns": true, "poster": true, "dynsrc": true,
+	"lowsrc": true, "longdesc": true, "usemap": true, "ping": true, "cite": true, "data": true,
+	"codebase": true, "classid": true, "archive": true, "manifest": true, "srcdoc": true, "id": true,
+	"name": true, "form": true, "target": true, "rel": true, "http-equiv": true, "content": true,
+	"autofocus": true, "contenteditable": true, "draggable": true, "tabindex": true, "accesskey": true,
+	"is": true, "slot": true, "nonce": true, "integrity": true, "crossorigin": true, "referrerpolicy": true,
+	"loading": true, "decoding": true, "fetchpriority": true, "itemprop": true, "itemscope": true,
+}
+
+// HTML sanitizes untrusted HTML.
+func HTML(input string, opt Options) Result {
+	st := &state{opt: opt}
+	res := Result{RemoteContent: "none"}
+	doc, err := html.Parse(strings.NewReader(input))
+	if err != nil {
+		res.HTML = ""
+		return res
+	}
+	st.collectStyles(doc)
+	body := findBody(doc)
+	var buf bytes.Buffer
+	if body != nil {
+		st.walk(body)
+		body.Data, body.DataAtom = "div", atom.Div
+		body.Attr = st.cleanAttrs(body, body.Attr)
+		_ = html.Render(&buf, body)
+	}
+	out := policy.SanitizeBytes(buf.Bytes())
+	var final strings.Builder
+	if css := strings.Join(st.styles, ""); css != "" {
+		final.WriteString("<style>" + css + "</style>")
+	}
+	final.Write(out)
+	res.HTML = final.String()
+	res.TrackersBlocked = st.trackers
+	res.Links = st.links
+	if res.Links == nil {
+		res.Links = []Link{}
+	}
+	switch {
+	case !st.remote:
+		res.RemoteContent = "none"
+	case opt.Remote && st.loaded > 0:
+		res.RemoteContent = "loaded"
+	default:
+		res.RemoteContent = "blocked"
+	}
+	return res
+}
+
+func findBody(n *html.Node) *html.Node {
+	if n.Type == html.ElementNode && n.DataAtom == atom.Body && n.Namespace == "" {
+		return n
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if b := findBody(c); b != nil {
+			return b
+		}
+	}
+	return nil
+}
+
+// collectStyles sanitizes every HTML <style> element's CSS (head or body).
+func (st *state) collectStyles(n *html.Node) {
+	if n.Type == html.ElementNode && n.Namespace != "" {
+		return // foreign content (svg/math) is dropped entirely
+	}
+	if n.Type == html.ElementNode && n.DataAtom == atom.Style {
+		var css strings.Builder
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.TextNode {
+				css.WriteString(c.Data)
+			}
+		}
+		if s := st.cleanStylesheet(css.String()); s != "" {
+			st.styles = append(st.styles, s)
+		}
+		return
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		st.collectStyles(c)
+	}
+}
+
+func (st *state) walk(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		switch c.Type {
+		case html.ElementNode:
+			if !st.element(c) {
+				n.RemoveChild(c)
+			}
+		case html.TextNode:
+		default: // comments, doctypes, raw nodes
+			n.RemoveChild(c)
+		}
+		c = next
+	}
+}
+
+// element processes one element in place; false means remove it.
+func (st *state) element(n *html.Node) bool {
+	name := strings.ToLower(n.Data)
+	if n.Namespace != "" || dropElements[name] {
+		return false
+	}
+	if name == "img" && !st.image(n) {
+		return false
+	}
+	n.Attr = st.cleanAttrs(n, n.Attr)
+	if name == "a" {
+		st.anchor(n)
+	}
+	st.walk(n)
+	return true
+}
+
+// cleanAttrs filters and rewrites generic attributes. img src and a href
+// have already been handled by image/anchor.
+func (st *state) cleanAttrs(n *html.Node, attrs []html.Attribute) []html.Attribute {
+	name := strings.ToLower(n.Data)
+	out := attrs[:0:0]
+	for _, a := range attrs {
+		key := strings.ToLower(a.Key)
+		if a.Namespace != "" || strings.HasPrefix(key, "on") || droppedAttrs[key] || strings.ContainsAny(key, ":") {
+			continue
+		}
+		switch key {
+		case "style":
+			v := st.cleanDeclarations(a.Val)
+			if v == "" {
+				continue
+			}
+			a.Val = v
+		case "href":
+			if name != "a" {
+				continue
+			}
+		case "src":
+			if name != "img" {
+				continue
+			}
+		case "background":
+			u, ok := st.resourceURL(a.Val)
+			if !ok {
+				continue
+			}
+			a.Val = u
+		}
+		out = append(out, html.Attribute{Key: key, Val: a.Val})
+	}
+	return out
+}
+
+// image rewrites an <img>. false removes the element.
+func (st *state) image(n *html.Node) bool {
+	src := attr(n, "src")
+	if src == "" {
+		return true
+	}
+	norm := normalizeURL(src)
+	low := asciiLower(norm)
+	if isRemote(low) && st.isTracker(n, norm) {
+		st.remote = true
+		st.trackers++
+		return false
+	}
+	u, ok := st.resourceURL(src)
+	if ok {
+		setAttr(n, "src", u)
+	} else {
+		if strings.HasPrefix(low, "cid:") {
+			return false
+		}
+		removeAttr(n, "src") // keep alt/size for layout
+	}
+	return true
+}
+
+func (st *state) anchor(n *html.Node) {
+	href := attr(n, "href")
+	removeAttr(n, "href")
+	if href == "" {
+		return
+	}
+	norm := normalizeURL(href)
+	low := asciiLower(norm)
+	switch {
+	case strings.HasPrefix(low, "//"):
+		norm = "https:" + norm
+	case strings.HasPrefix(low, "http://"), strings.HasPrefix(low, "https://"),
+		strings.HasPrefix(low, "mailto:"), strings.HasPrefix(low, "tel:"):
+	default:
+		return
+	}
+	u, err := url.Parse(norm)
+	if err != nil || ((u.Scheme == "http" || u.Scheme == "https") && u.Host == "") {
+		return
+	}
+	n.Attr = append(n.Attr,
+		html.Attribute{Key: "href", Val: norm},
+		html.Attribute{Key: "target", Val: "_blank"},
+		html.Attribute{Key: "rel", Val: "noopener noreferrer"})
+	st.links = append(st.links, Link{Text: collapseSpace(textContent(n)), Href: norm})
+}
+
+// resourceURL rewrites a resource reference (img src, background
+// attribute, CSS url()); ok=false means drop it.
+func (st *state) resourceURL(raw string) (string, bool) {
+	norm := normalizeURL(raw)
+	low := asciiLower(norm)
+	switch {
+	case strings.HasPrefix(low, "cid:"):
+		return st.cidURL(norm)
+	case strings.HasPrefix(low, "data:"):
+		if dataImageRe.MatchString(norm) {
+			return norm, true
+		}
+		return "", false
+	case isRemote(low):
+		abs := norm
+		if strings.HasPrefix(abs, "//") {
+			abs = "https:" + abs
+		}
+		u, err := url.Parse(abs)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			return "", false
+		}
+		st.remote = true
+		if trackerHost(u) {
+			st.trackers++
+			return "", false
+		}
+		if !st.opt.Remote || st.opt.ProxyURL == nil {
+			return "", false
+		}
+		p := st.opt.ProxyURL(u.String())
+		if p == "" {
+			return "", false
+		}
+		st.loaded++
+		return p, true
+	}
+	return "", false
+}
+
+func (st *state) cidURL(norm string) (string, bool) {
+	if st.opt.CIDURL == nil {
+		return "", false
+	}
+	cid := strings.TrimSpace(norm[len("cid:"):])
+	if dec, err := url.PathUnescape(cid); err == nil {
+		cid = dec
+	}
+	cid = strings.TrimSuffix(strings.TrimPrefix(cid, "<"), ">")
+	if cid == "" {
+		return "", false
+	}
+	u, ok := st.opt.CIDURL(cid)
+	if !ok || u == "" {
+		return "", false
+	}
+	return u, true
+}
+
+var dataImageRe = regexp.MustCompile(`(?i)^data:image/(png|gif|jpe?g|webp);base64,[a-z0-9+/=]+$`)
+
+func isRemote(low string) bool {
+	return strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "//")
+}
+
+// normalizeURL mimics browser URL preprocessing: strip leading/trailing C0
+// controls and spaces, remove tabs and newlines anywhere.
+func normalizeURL(s string) string {
+	s = strings.TrimFunc(s, func(r rune) bool { return r <= 0x20 })
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// ── tracking pixels ────────────────────────────────────────────────────────
+
+type trackerPattern struct {
+	host     string // exact host or parent domain
+	path     string // optional case-insensitive path prefix
+	contains bool   // host contains `host` anywhere
+}
+
+var trackerPatterns = []trackerPattern{
+	{host: "list-manage.com", path: "/track/"},
+	{host: "sendgrid.net", path: "/wf/open"},
+	{host: "sendgrid.net", path: "/trk"},
+	{host: "mandrillapp.com", path: "/track/open"},
+	{host: "mailtrack.io"},
+	{host: "mailstat.us"},
+	{host: "mailfoogae.appspot.com"},
+	{host: "t.yesware.com"},
+	{host: "track.hubspot.com"},
+	{host: "sidekickopen", contains: true},
+	{host: "t.signaux.com"},
+	{host: "pstmrk.it", path: "/open"},
+	{host: "cmail19.com", path: "/t/"},
+	{host: "cmail20.com", path: "/t/"},
+	{host: "createsend1.com", path: "/t/"},
+	{host: "exct.net", path: "/open.aspx"},
+	{host: "google-analytics.com"},
+	{host: "bananatag.com"},
+	{host: "getnotify.com"},
+	{host: "readnotify.com"},
+	{host: "r.superhuman.com"},
+	{host: "emltrk.com"},
+	{host: "mixmax.com", path: "/api/track"},
+}
+
+var trackerPaths = []string{"/track/open", "/wf/open", "/open.aspx", "/email/open", "/tracking/open"}
+
+func trackerHost(u *url.URL) bool {
+	host := strings.ToLower(u.Hostname())
+	path := strings.ToLower(u.EscapedPath())
+	for _, p := range trackerPatterns {
+		match := false
+		if p.contains {
+			match = strings.Contains(host, p.host)
+		} else {
+			match = host == p.host || strings.HasSuffix(host, "."+p.host)
+		}
+		if match && (p.path == "" || strings.HasPrefix(path, p.path)) {
+			return true
+		}
+	}
+	for _, p := range trackerPaths {
+		if strings.HasPrefix(path, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// isTracker reports whether a remote <img> is a tracking pixel: a known
+// tracker host, a ≤1px image or a hidden image.
+func (st *state) isTracker(n *html.Node, src string) bool {
+	abs := src
+	if strings.HasPrefix(abs, "//") {
+		abs = "https:" + abs
+	}
+	if u, err := url.Parse(abs); err == nil && trackerHost(u) {
+		return true
+	}
+	w, wok := pixels(attr(n, "width"))
+	h, hok := pixels(attr(n, "height"))
+	style := asciiLower(strings.ReplaceAll(stripCSSComments(attr(n, "style")), " ", ""))
+	for _, decl := range strings.Split(style, ";") {
+		k, v, ok := strings.Cut(decl, ":")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSuffix(v, "!important")
+		switch k {
+		case "width", "max-width":
+			if px, ok := pixels(v); ok {
+				w, wok = px, true
+			}
+		case "height", "max-height":
+			if px, ok := pixels(v); ok {
+				h, hok = px, true
+			}
+		case "display":
+			if v == "none" {
+				return true
+			}
+		case "visibility":
+			if v == "hidden" {
+				return true
+			}
+		case "opacity":
+			if f, err := strconv.ParseFloat(v, 64); err == nil && f == 0 {
+				return true
+			}
+		}
+	}
+	switch {
+	case wok && hok:
+		return w <= 1 && h <= 1
+	case wok:
+		return w <= 1
+	case hok:
+		return h <= 1
+	}
+	return false
+}
+
+func pixels(v string) (float64, bool) {
+	v = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(asciiLower(v)), "px"))
+	if v == "" {
+		return 0, false
+	}
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		return 0, false
+	}
+	return f, true
+}
+
+// ── helpers ────────────────────────────────────────────────────────────────
+
+func attr(n *html.Node, key string) string {
+	for _, a := range n.Attr {
+		if a.Namespace == "" && strings.EqualFold(a.Key, key) {
+			return a.Val
+		}
+	}
+	return ""
+}
+
+func setAttr(n *html.Node, key, val string) {
+	for i, a := range n.Attr {
+		if a.Namespace == "" && strings.EqualFold(a.Key, key) {
+			n.Attr[i].Val = val
+			return
+		}
+	}
+	n.Attr = append(n.Attr, html.Attribute{Key: key, Val: val})
+}
+
+func removeAttr(n *html.Node, key string) {
+	out := n.Attr[:0]
+	for _, a := range n.Attr {
+		if a.Namespace == "" && strings.EqualFold(a.Key, key) {
+			continue
+		}
+		out = append(out, a)
+	}
+	n.Attr = out
+}
+
+func textContent(n *html.Node) string {
+	var b strings.Builder
+	var rec func(*html.Node)
+	rec = func(n *html.Node) {
+		if n.Type == html.TextNode {
+			b.WriteString(n.Data)
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			rec(c)
+		}
+	}
+	rec(n)
+	return b.String()
+}
+
+func collapseSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// ── bluemonday allow-list (second pass) ──────────────────────────────────
+
+var policy = buildPolicy()
+
+func buildPolicy() *bluemonday.Policy {
+	p := bluemonday.NewPolicy()
+	p.AllowElements(strings.Fields(`a abbr acronym address article aside b bdi bdo big blockquote br caption
+		center cite code col colgroup dd del details dfn div dl dt em figcaption figure font footer
+		h1 h2 h3 h4 h5 h6 header hr i img ins kbd label li main mark nav ol p pre q rp rt ruby s samp
+		section small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul var wbr`)...)
+	p.AllowAttrs(strings.Fields(`align valign bgcolor color border cellpadding cellspacing dir lang title alt
+		colspan rowspan face size nowrap scope abbr summary start reversed span frame rules clear hspace vspace
+		noshade char charoff headers axis compact open`)...).Globally()
+	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^\s*[0-9]+(\.[0-9]+)?\s*(%|px)?\s*$|^auto$`)).Globally()
+	p.AllowAttrs("type").Matching(regexp.MustCompile(`^(?i)(circle|disc|square|a|A|i|I|1)$`)).OnElements("ol", "ul", "li")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^[A-Za-z0-9_\- ]*$`)).Globally()
+	p.AllowAttrs("background").Matching(regexp.MustCompile(`(?i)^(/[^/\s"'<>\\()][^\s"'<>\\()]*|data:image/(png|gif|jpe?g|webp);base64,[a-z0-9+/=]+)$`)).Globally()
+	p.AllowAttrs("href").OnElements("a")
+	p.AllowAttrs("target").Matching(regexp.MustCompile(`^_blank$`)).OnElements("a")
+	p.AllowAttrs("rel").Matching(regexp.MustCompile(`^noopener noreferrer$`)).OnElements("a")
+	p.AllowAttrs("src").OnElements("img")
+	p.AllowURLSchemes("http", "https", "mailto", "tel")
+	p.AllowRelativeURLs(true)
+	p.AllowDataURIImages()
+	props := make([]string, 0, len(allowedProps))
+	for k := range allowedProps {
+		if k != "position" {
+			props = append(props, k)
+		}
+	}
+	p.AllowStyles(props...).MatchingHandler(safeStyleValue).Globally()
+	p.AllowStyles("position").MatchingEnum("static", "relative", "inherit", "initial", "unset").Globally()
+	return p
+}
+
+// safeStyleValue is bluemonday's per-declaration check (value is lowercased
+// with unicode removed). The first pass already rewrote url()s; here only
+// relative and data:image URLs are accepted.
+func safeStyleValue(v string) bool {
+	if strings.ContainsAny(v, "\\<>{};") {
+		return false
+	}
+	compact := strings.Join(strings.Fields(v), "")
+	for _, t := range bannedValueTokens {
+		if strings.Contains(compact, t) {
+			return false
+		}
+	}
+	for rest := compact; ; {
+		i := strings.Index(rest, "url(")
+		if i < 0 {
+			break
+		}
+		arg := strings.Trim(rest[i+4:], `"'`)
+		if !(strings.HasPrefix(arg, "/") && !strings.HasPrefix(arg, "//")) && !strings.HasPrefix(arg, "data:image/") {
+			return false
+		}
+		rest = rest[i+4:]
+	}
+	return true
+}

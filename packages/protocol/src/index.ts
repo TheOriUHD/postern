@@ -1,0 +1,2008 @@
+/**
+ * Postern Hub API — the contract between the Hub (Go) and every client.
+ *
+ * This file is the SINGLE SOURCE OF TRUTH. The Go Hub mirrors these shapes
+ * exactly (JSON field names are camelCase as written here). Change it first,
+ * then both sides.
+ *
+ * Conventions
+ * - Base path: /api/v1. JSON in and out (UTF-8). Unknown fields are ignored.
+ * - IDs are opaque strings with a type prefix ("thr_01j…"). Never parse them.
+ * - Timestamps (ISODate) are RFC 3339 UTC with milliseconds: "2026-11-08T10:00:00.000Z".
+ * - Optional fields may be absent; `null` is used only where noted.
+ * - Errors: non-2xx status with body ApiErrorBody.
+ * - Auth: web/desktop use the HttpOnly cookie `mc_session`; mobile sends
+ *   `Authorization: Bearer <token>`.
+ * - CSRF: EVERY non-GET /api request must send header `X-MC-Client: <ClientKind>`.
+ *   (The Hub rejects cross-origin requests; there is no CORS.)
+ * - Lists are returned wrapped in an object unless noted (forward compatible).
+ */
+
+// ───────────────────────────────────────────────────────────── Common ──
+
+export type ID = string;
+export type ISODate = string;
+
+export interface Address {
+  name?: string;
+  email: string;
+}
+
+export type ErrorCode =
+  | "invalid_request"
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "conflict"
+  | "gone" // sync cursor expired → re-bootstrap
+  | "too_large"
+  | "rate_limited"
+  | "totp_required" // login needs a TOTP or recovery code
+  | "setup_required" // Hub has no admin yet → POST /setup
+  | "auth_failed" // a mail provider rejected credentials
+  | "provider_error" // a mail provider failed / unreachable
+  | "not_configured" // e.g. Google OAuth client not configured on this Hub
+  | "csrf"
+  | "reauth_required" // confirm with the password (details.password) or sign in again first
+  | "not_implemented" // the endpoint exists in the protocol but this Hub does not provide it yet (501)
+  | "internal";
+
+export interface ApiErrorBody {
+  error: { code: ErrorCode; message: string; details?: unknown };
+}
+
+/** Product name — change here (and in hub/internal/version) to rebrand. */
+export const PRODUCT_NAME = "Postern";
+/** Deep-link scheme used by the apps (pairing QR codes, app-login redirects). */
+export const APP_SCHEME = "postern";
+/** Scheme from before the rename to Postern: still accepted for app-login redirects and deep links. */
+export const LEGACY_APP_SCHEME = "mailclient";
+
+export type ClientKind = "web" | "desktop" | "ios" | "android";
+
+/** Request header every client sends on non-GET requests (CSRF protection). */
+export const CLIENT_HEADER = "X-MC-Client";
+/** Cookie used by browser sessions (HttpOnly; not readable from JS). */
+export const SESSION_COOKIE = "mc_session";
+export const API_BASE = "/api/v1";
+export const API_VERSION = 1;
+
+// ─────────────────────────────────────────────────────── Hub info/setup ──
+
+export type Capability =
+  | "passkeys"
+  | "totp"
+  | "oidc"
+  | "pairing"
+  | "webPush"
+  | "relayPush"
+  | "search"
+  | "rules"
+  | "splits"
+  | "screener"
+  | "sendLater"
+  | "undoSend"
+  | "snooze"
+  | "followUp"
+  | "templates"
+  | "imageProxy"
+  | "invites"
+  | "ai"
+  | "calendarInvites"
+  | "gmailOAuth" // Google OAuth client configured
+  | "microsoftOAuth" // Microsoft client configured
+  /** POST /drafts/{id}/send honours `draft` (save and send in one request) and `baseUpdatedAt`.
+   *  A server without it ignores both fields, so clients send `draft` only when this is listed
+   *  (and never to a device engine, which passes its Hub's capabilities through). */
+  | "sendWithDraft";
+
+/** GET /api/v1/info — public. */
+export interface HubInfo {
+  name: string; // Hub display name ("Smith Family Mail")
+  version: string;
+  apiVersion: number;
+  capabilities: Capability[];
+  setupRequired: boolean; // true until the first admin exists
+  /** Setup from this browser needs the one-time code from the Hub's log (`postern-hub setup-code`). */
+  setupCodeRequired?: boolean;
+  publicUrl: string | null;
+  auth: {
+    password: boolean;
+    passkeys: boolean; // false when not served over HTTPS (WebAuthn needs a secure context)
+    oidc: { name: string } | null;
+    registration: "invite" | "closed";
+  };
+  /** VAPID public key for Web Push (base64url), null when unavailable. */
+  webPushPublicKey: string | null;
+  /** "hub" when served by the Hub; "engine" when served by a device's local mail engine
+   *  (direct mode, see docs/dev/DIRECT-MODE.md). */
+  mode?: "hub" | "engine";
+  /** Engine mode only: the Hub this engine is attached to. */
+  hubUrl?: string;
+  engineVersion?: string;
+  /** Engine mode only (offline-first, DIRECT-MODE.md §11): whether the Hub is reachable
+   *  right now, and how many local changes wait to be synced to it. */
+  hubOnline?: boolean;
+  pendingChanges?: number;
+}
+
+/** POST /api/v1/setup — only while setupRequired. Creates the admin and signs in. */
+export interface SetupRequest {
+  hubName?: string;
+  name: string;
+  email: string;
+  password: string; // min 10 chars
+  client: ClientKind;
+  deviceName?: string;
+  /** Required unless the request comes straight from the Hub's own machine (HubInfo.setupCodeRequired). */
+  setupCode?: string;
+}
+
+// ───────────────────────────────────────────────────────────── Auth ──
+
+export type Role = "admin" | "member";
+
+export interface User {
+  id: ID;
+  email: string;
+  name: string;
+  role: Role;
+  totpEnabled: boolean;
+  passkeyCount: number;
+  createdAt: ISODate;
+}
+
+export interface Device {
+  id: ID;
+  name: string; // "Alex's iPhone", "Firefox on Linux"
+  client: ClientKind;
+  platform: string; // short UA/OS summary
+  createdAt: ISODate;
+  lastSeenAt: ISODate;
+  lastIp?: string;
+  current: boolean; // the device making this request
+  pushEnabled: boolean;
+}
+
+/** Result of every successful sign-in. `token` is only returned to ios/android clients. */
+export interface AuthResult {
+  user: User;
+  device: Device;
+  token?: string;
+  /**
+   * Native apps only (with `token`): headers for the access gateway in front of
+   * this Hub (a Cloudflare Access service token). Send them on every request to
+   * the Hub, WebSockets included. Absent when the Hub has no gateway configured.
+   */
+  edgeHeaders?: EdgeHeaders;
+}
+
+/**
+ * Access-gateway headers, e.g. {"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}.
+ * The Hub also hands them out base64url(JSON)-encoded in the `edge` query parameter of the
+ * pairing QR code (postern://pair?hub=…&code=…&edge=…) and of the app sign-in redirect
+ * (postern://auth?code=…&state=…&edge=…), because an app needs them to reach the Hub at all.
+ */
+export type EdgeHeaders = Record<string, string>;
+
+/** Query parameter that carries base64url(JSON(EdgeHeaders)). */
+export const EDGE_PARAM = "edge";
+
+/** POST /api/v1/auth/login — public. 401 {code:"totp_required"} when a second factor is needed. */
+export interface LoginRequest {
+  email: string;
+  password: string;
+  totp?: string;
+  recoveryCode?: string;
+  client: ClientKind;
+  deviceName?: string;
+}
+
+/** POST /api/v1/auth/logout — revokes the current session. 204. */
+/** GET  /api/v1/auth/session — current {user, device}; 401 if signed out. */
+export interface SessionInfo {
+  user: User;
+  device: Device;
+}
+
+/**
+ * Passkeys (WebAuthn). `options` is the JSON form produced by the server
+ * library ({publicKey: …} as PublicKeyCredential*OptionsJSON with base64url
+ * fields) — pass `options.publicKey` to @simplewebauthn/browser as optionsJSON.
+ */
+export interface PasskeyBeginResponse {
+  flowId: ID;
+  options: { publicKey: Record<string, unknown> };
+}
+/** POST /api/v1/account/passkeys/register/begin (authed) → PasskeyBeginResponse */
+/** POST /api/v1/account/passkeys/register/finish (authed) → Passkey */
+export interface PasskeyRegisterFinishRequest {
+  flowId: ID;
+  credential: unknown; // RegistrationResponseJSON
+  name?: string;
+}
+/** POST /api/v1/auth/passkeys/login/begin (public) → PasskeyBeginResponse (discoverable credentials; email optional) */
+export interface PasskeyLoginBeginRequest {
+  email?: string;
+}
+/** POST /api/v1/auth/passkeys/login/finish (public) → AuthResult */
+export interface PasskeyLoginFinishRequest {
+  flowId: ID;
+  credential: unknown; // AuthenticationResponseJSON
+  client: ClientKind;
+  deviceName?: string;
+}
+export interface Passkey {
+  id: ID;
+  name: string;
+  createdAt: ISODate;
+  lastUsedAt?: ISODate;
+}
+
+/**
+ * OIDC single sign-on (when HubInfo.auth.oidc != null):
+ *   GET /api/v1/auth/oidc/start?client=web&returnTo=/path → 302 to IdP
+ *   GET /api/v1/auth/oidc/callback → sets cookie, 302 to returnTo
+ */
+
+/**
+ * Mobile "sign in through the browser" (PKCE, like OAuth):
+ * 1. App opens https://hub/app-login?redirect_uri=postern://auth&state=S&code_challenge=C&client=ios&device_name=N
+ *    in the system browser (ASWebAuthenticationSession / Custom Tabs).
+ * 2. The web app signs the user in (any method) and asks for consent, then calls
+ *    POST /api/v1/auth/app-code (browser session only). Unless the session signed in within the
+ *    last 10 minutes this needs `password` (or `code`, TOTP); otherwise 403 reauth_required.
+ *    The answer is a single-use `ticket`, never the code.
+ * 3. The page submits the ticket in a top-level HTML form post (field `ticket`) to `action`
+ *    (/api/v1/auth/app-code/redirect); the Hub answers 303 → redirectUri?code=…&state=…, so no
+ *    page script can read the code.
+ * 4. The app calls POST /api/v1/auth/app-token with the code + verifier.
+ * Allowed redirect URIs: `postern://…`; in dev mode (POSTERN_DEV) also `exp://…`.
+ */
+export interface AppCodeRequest {
+  redirectUri: string;
+  state: string;
+  codeChallenge: string; // base64url(SHA-256(verifier))
+  codeChallengeMethod: "S256";
+  client: ClientKind;
+  deviceName: string;
+  password?: string;
+  code?: string;
+}
+export interface AppCodeResponse {
+  ticket: string;
+  action: string; // form-post target, "/api/v1/auth/app-code/redirect"
+}
+export interface AppTokenRequest {
+  code: string;
+  codeVerifier: string;
+}
+// → AuthResult (with token)
+
+/**
+ * Device pairing by QR code (approve a new device from a signed-in one):
+ * 1. Signed-in device: POST /api/v1/pairing → PairingCode; show `qr` as a QR code.
+ * 2. New device scans it (or opens `url`), then POST /api/v1/pairing/claim (public).
+ * 3. Signed-in device receives WS `pairing.request` and calls approve/deny.
+ * 4. New device polls GET /api/v1/pairing/claims/{claimId}?pollToken=… every 2 s.
+ *    On approval it receives AuthResult (web clients also get the cookie).
+ */
+export interface PairingCode {
+  code: string; // "K7QF-2M9X"
+  expiresAt: ISODate; // 5 minutes
+  url: string; // https://hub/pair#K7QF-2M9X (opens the web app's pairing screen)
+  qr: string; // postern://pair?hub=<urlencoded base url>&code=K7QF-2M9X
+}
+export interface PairingClaimRequest {
+  code: string;
+  client: ClientKind;
+  deviceName: string;
+}
+export interface PairingClaim {
+  claimId: ID;
+  pollToken: string;
+  expiresAt: ISODate;
+}
+export interface PairingClaimStatus {
+  status: "pending" | "approved" | "denied" | "expired";
+  auth?: AuthResult;
+}
+/** POST /api/v1/pairing/claims/{claimId}/approve | /deny (authed) → 204 */
+
+/** Invites. GET /api/v1/auth/invites/{code} (public) → InviteInfo */
+export interface InviteInfo {
+  valid: boolean;
+  email?: string;
+  hubName: string;
+}
+/** POST /api/v1/auth/register (public) → AuthResult */
+export interface RegisterRequest {
+  inviteCode: string;
+  name: string;
+  email: string;
+  password: string;
+  client: ClientKind;
+  deviceName?: string;
+}
+
+// ─────────────────────────────────────────────────────────── Account ──
+
+/** PATCH /api/v1/account → User */
+export interface UpdateAccountRequest {
+  name?: string;
+  email?: string;
+  /** Changing the email needs the current password (or `code`, TOTP, for accounts without one)
+   *  unless this session signed in within the last 10 minutes; otherwise 403 reauth_required. */
+  currentPassword?: string;
+  code?: string;
+}
+/** POST /api/v1/account/password → 204 (revokes other sessions) */
+export interface ChangePasswordRequest {
+  currentPassword: string; // "" when setting a first password (needs `code` or a recent sign-in)
+  newPassword: string;
+  code?: string;
+}
+/** POST /api/v1/account/totp/setup → TotpSetup */
+export interface TotpSetup {
+  secret: string; // base32
+  otpauthUrl: string; // render as QR
+}
+/** POST /api/v1/account/totp/enable {code} → {recoveryCodes} */
+export interface TotpEnableRequest {
+  code: string;
+}
+export interface TotpEnableResponse {
+  recoveryCodes: string[];
+}
+/** POST /api/v1/account/totp/disable {password} → 204 */
+/** GET /api/v1/account/passkeys → {passkeys: Passkey[]}; DELETE /api/v1/account/passkeys/{id} → 204 */
+/** GET /api/v1/account/security-events?limit=100 → {events: SecurityEvent[]} */
+export interface SecurityEvent {
+  id: ID;
+  kind:
+    | "login"
+    | "login_failed"
+    | "logout"
+    | "device_paired"
+    | "device_revoked"
+    | "password_changed"
+    | "totp_enabled"
+    | "totp_disabled"
+    | "passkey_added"
+    | "passkey_removed"
+    | "mailbox_added"
+    | "mailbox_removed"
+    | "export"
+    | "vault_access"; // a device fetched mailbox credentials (direct mode)
+  at: ISODate;
+  deviceName?: string;
+  ip?: string;
+  detail?: string;
+}
+/** GET /api/v1/account/export → application/json download of all account configuration (no credentials). */
+/** DELETE /api/v1/account {password} → 204. Deletes the user and all their data. */
+
+// ─────────────────────────────────────────────────────────── Devices ──
+
+/** GET /api/v1/devices → {devices: Device[]} */
+/** PATCH /api/v1/devices/{id} {name} → Device */
+/** DELETE /api/v1/devices/{id} → 204 (revokes; the device's cache is wiped when it next connects) */
+
+/** POST /api/v1/devices/current/push — register this device for push → 204 */
+export type PushRegistration =
+  | {
+      kind: "webpush";
+      endpoint: string;
+      keys: { p256dh: string; auth: string };
+    }
+  | { kind: "relay"; platform: "ios" | "android"; token: string } // APNs / FCM device token
+  | { kind: "unifiedpush"; endpoint: string };
+/** DELETE /api/v1/devices/current/push → 204 */
+
+// ────────────────────────────────────────────────────────── Settings ──
+
+export type SwipeAction = "archive" | "trash" | "read" | "flag" | "snooze" | "none";
+
+export interface AccountSettings {
+  theme: "system" | "light" | "dark";
+  accent: string; // hex color
+  density: "comfortable" | "compact";
+  readingPane: "right" | "bottom" | "off";
+  conversationView: boolean;
+  markReadOnOpen: "immediately" | "delay" | "never"; // delay = 2 s
+  undoSendSeconds: 0 | 5 | 10 | 20 | 30;
+  remoteImages: "block" | "known" | "allow"; // known = senders you have written to / allowed
+  splitInbox: boolean;
+  screener: boolean; // hold first-time senders in the Screener
+  swipeLeft: SwipeAction;
+  swipeRight: SwipeAction;
+  shortcuts: "default" | "off";
+  customShortcuts: Record<string, string>; // actionId → key combo
+  notifyMode: "all" | "vip" | "none";
+  quietHours: { enabled: boolean; start: string; end: string }; // "22:00"
+  notifyPreviewOnMobile: boolean; // include sender/subject in mobile push (passes through Apple/Google)
+  defaultReply: "reply" | "replyAll";
+  sendShortcut: "mod+enter" | "enter"; // enter only for plain text quick replies
+  afterArchive: "next" | "previous" | "list";
+  language: string; // "system" or BCP 47
+  timeFormat: "system" | "12h" | "24h";
+  aiEnabled: boolean;
+  /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
+   *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
+  hubMailCopy: "auto" | "always";
+}
+
+export interface DeviceSettings {
+  notifications: boolean;
+  sound: boolean;
+  cacheDays: number; // offline window for this device
+  appLock: boolean; // biometric lock (mobile/desktop)
+}
+
+export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
+  theme: "system",
+  accent: "#3b6cf6",
+  density: "comfortable",
+  readingPane: "right",
+  conversationView: true,
+  markReadOnOpen: "immediately",
+  undoSendSeconds: 10,
+  remoteImages: "known",
+  splitInbox: false,
+  screener: false,
+  swipeLeft: "archive",
+  swipeRight: "read",
+  shortcuts: "default",
+  customShortcuts: {},
+  notifyMode: "all",
+  quietHours: { enabled: false, start: "22:00", end: "07:00" },
+  notifyPreviewOnMobile: true,
+  defaultReply: "reply",
+  sendShortcut: "mod+enter",
+  afterArchive: "next",
+  language: "system",
+  timeFormat: "system",
+  aiEnabled: false,
+  hubMailCopy: "auto",
+};
+
+export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
+  notifications: true,
+  sound: true,
+  cacheDays: 90,
+  appLock: false,
+};
+
+/** GET /api/v1/settings → Settings (defaults merged in) */
+export interface Settings {
+  account: AccountSettings;
+  device: DeviceSettings;
+}
+/** PATCH /api/v1/settings → Settings. Shallow-merges the given keys. */
+export interface UpdateSettingsRequest {
+  account?: Partial<AccountSettings>;
+  device?: Partial<DeviceSettings>;
+}
+
+// ───────────────────────────────────────────────────────── Mailboxes ──
+
+export type ProviderKind = "imap" | "gmail" | "microsoft" | "jmap";
+export type AuthMethod = "oauth" | "oauth_device" | "password" | "token";
+export type MailboxStatus =
+  | "connecting"
+  | "backfilling" // initial history download in progress
+  | "live"
+  | "degraded" // temporary errors, retrying
+  | "auth_error" // credentials rejected → user must re-authenticate
+  | "paused";
+
+export interface ServerConfig {
+  host: string;
+  port: number;
+  security: "tls" | "starttls" | "none";
+  insecureSkipVerify?: boolean;
+}
+
+export interface Mailbox {
+  id: ID;
+  email: string;
+  displayName: string; // sender name used for new identities
+  provider: ProviderKind;
+  providerLabel: string; // "Gmail", "Outlook", "iCloud", "Yahoo", "Fastmail", "IMAP"
+  color: string; // hex
+  status: MailboxStatus;
+  statusMessage?: string; // last error, user-facing
+  lastSyncAt?: ISODate;
+  backfill: { done: boolean; progress: number }; // progress 0..1
+  notify: "default" | "all" | "vip" | "none"; // default = AccountSettings.notifyMode
+  sortOrder: number;
+  createdAt: ISODate;
+  imap?: ServerConfig; // password mailboxes
+  smtp?: ServerConfig;
+  username?: string;
+}
+
+/** POST /api/v1/mailboxes/discover → DiscoverResult */
+export interface DiscoverRequest {
+  email: string;
+}
+export interface DiscoverResult {
+  email: string;
+  provider: ProviderKind; // recommended adapter
+  providerLabel: string;
+  authMethods: AuthMethod[]; // preference order, filtered to what this Hub can do
+  imap?: ServerConfig;
+  smtp?: ServerConfig;
+  jmapSessionUrl?: string;
+  appPasswordUrl?: string;
+  usernameHint?: string;
+  help?: string;
+}
+
+/** POST /api/v1/mailboxes → Mailbox. The Hub verifies the connection first (422 auth_failed / provider_error). */
+export type AddMailboxRequest = (
+  | {
+      kind: "password";
+      email: string;
+      displayName?: string;
+      username?: string; // defaults to email
+      password: string;
+      imap: ServerConfig;
+      smtp: ServerConfig;
+      color?: string;
+    }
+  | {
+      kind: "jmap";
+      email: string;
+      displayName?: string;
+      sessionUrl: string;
+      token: string;
+      color?: string;
+    }
+  | {
+      /** Device engines only (native bearer sessions): a Microsoft mailbox the device added
+       *  with the device-code flow while the Hub was unreachable, replayed with the refresh
+       *  token it obtained (DIRECT-MODE.md §11.4). */
+      kind: "oauth";
+      provider: "microsoft";
+      email: string;
+      displayName?: string;
+      refreshToken: string;
+      color?: string;
+    }
+) & {
+  /** Client-generated ids (offline-first replay): the mailbox and its default identity keep
+   *  the ids the device already uses. A repeated create with the same id returns the mailbox. */
+  id?: ID;
+  identityId?: ID;
+};
+
+/**
+ * Google and Microsoft: POST /api/v1/mailboxes/oauth/start {provider} → {authUrl}.
+ * Open authUrl (same tab or popup). The provider redirects to
+ * GET /api/v1/oauth/callback/{google|microsoft}, which creates the mailbox and redirects to
+ * `${returnTo}?mailboxAdded=<id>` (or `?mailboxError=<message>`).
+ * Requires an HTTPS public URL (or localhost) registered with the Google client.
+ */
+export interface OAuthStartRequest {
+  provider: "gmail" | "microsoft";
+  loginHint?: string;
+  returnTo?: string; // path within the web app, default "/settings/mailboxes"
+  mailboxId?: ID; // re-authenticate an existing mailbox
+}
+export interface OAuthStartResponse {
+  authUrl: string;
+}
+
+/**
+ * Microsoft fallback: device code flow (works without HTTPS, no redirect URI needed;
+ * tenants with security defaults block it, so the redirect flow above comes first).
+ * POST /api/v1/mailboxes/oauth/device/start → DeviceFlowStart; show userCode and
+ * open verificationUri; poll GET /api/v1/mailboxes/oauth/device/{flowId} every `interval` s.
+ */
+export interface DeviceFlowStartRequest {
+  provider: "microsoft";
+  loginHint?: string;
+  mailboxId?: ID; // re-authenticate
+}
+export interface DeviceFlowStart {
+  flowId: ID;
+  userCode: string;
+  verificationUri: string;
+  expiresAt: ISODate;
+  interval: number; // seconds
+}
+export interface DeviceFlowStatus {
+  status: "pending" | "complete" | "expired" | "error";
+  mailbox?: Mailbox;
+  message?: string;
+}
+
+/** GET /api/v1/mailboxes → {mailboxes: Mailbox[]} */
+/** PATCH /api/v1/mailboxes/{id} → Mailbox */
+export interface UpdateMailboxRequest {
+  displayName?: string;
+  color?: string;
+  notify?: Mailbox["notify"];
+  sortOrder?: number;
+  paused?: boolean;
+}
+/** PUT /api/v1/mailboxes/{id}/credentials → Mailbox (re-auth password mailboxes; verifies first) */
+export interface UpdateCredentialsRequest {
+  password?: string;
+  token?: string;
+  username?: string;
+  imap?: ServerConfig;
+  smtp?: ServerConfig;
+}
+/** POST /api/v1/mailboxes/{id}/resync → 204 (full re-sync, keeps local state) */
+/**
+ * POST /api/v1/mailboxes/check {mailboxId?: ID} → CheckMailResult.
+ * "Check for new mail now" (pull to refresh): the engine that answers asks the
+ * provider at once instead of at its next poll, for one mailbox or (without
+ * mailboxId, or without a body) for all of the user's. It returns right away;
+ * what the check finds arrives through the change feed. Served by the Hub and
+ * by the device engine (which checks the providers itself).
+ */
+export interface CheckMailRequest {
+  mailboxId?: ID;
+}
+export interface CheckMailResult {
+  /** The mailboxes being checked (paused ones and ones waiting for new credentials are left out). */
+  mailboxIds: ID[];
+}
+/** DELETE /api/v1/mailboxes/{id} → 204 (removes local data; nothing is deleted at the provider) */
+
+// ──────────────────────────────────────── Identities, spaces, folders ──
+
+export interface Identity {
+  id: ID;
+  mailboxId: ID;
+  email: string;
+  name: string;
+  signatureHtml: string;
+  replyTo?: string;
+  isDefault: boolean; // default identity for its mailbox
+  sortOrder: number;
+}
+/** GET /api/v1/identities → {identities}; POST → Identity; PATCH /{id} → Identity; DELETE /{id} → 204.
+ *  Every mailbox always has at least one identity (created automatically). */
+export type IdentityInput = Omit<Identity, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+
+export interface Space {
+  id: ID;
+  name: string;
+  color: string;
+  icon?: string; // emoji or icon name
+  mailboxIds: ID[];
+  sortOrder: number;
+}
+/** GET/POST/PATCH/DELETE /api/v1/spaces[/{id}] */
+export type SpaceInput = Omit<Space, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+
+export type FolderRole =
+  | "inbox"
+  | "sent"
+  | "drafts"
+  | "archive"
+  | "trash"
+  | "spam"
+  | "all"
+  | "important"
+  | "starred"
+  | "custom";
+
+export interface Folder {
+  id: ID;
+  mailboxId: ID;
+  name: string;
+  path: string; // "Clients/Acme"
+  parentId?: ID;
+  role: FolderRole;
+  selectable: boolean;
+  unreadCount: number;
+  totalCount: number;
+  favorite: boolean;
+  hidden: boolean;
+  sortOrder: number;
+}
+/** GET /api/v1/folders → {folders} (all mailboxes) */
+/** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider) */
+/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?} → Folder */
+
+export interface Tag {
+  id: ID;
+  name: string;
+  color: string;
+  sortOrder: number;
+}
+/** GET/POST/PATCH/DELETE /api/v1/tags[/{id}]. Tags map to Gmail labels / IMAP keywords / Outlook categories. */
+export type TagInput = Omit<Tag, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+
+// ──────────────────────────────────────────────── Threads & messages ──
+
+export type InboxCategory = "people" | "notifications" | "newsletters";
+
+export interface ThreadSummary {
+  id: ID;
+  subject: string;
+  snippet: string;
+  participants: Address[]; // distinct senders, oldest first, max 5
+  lastFrom: Address;
+  messageCount: number;
+  unreadCount: number;
+  lastMessageAt: ISODate;
+  mailboxIds: ID[];
+  folderIds: ID[];
+  tagIds: ID[];
+  flagged: boolean;
+  hasAttachments: boolean;
+  draftCount: number;
+  inInbox: boolean;
+  pinned: boolean;
+  muted: boolean;
+  snoozedUntil?: ISODate;
+  followUpAt?: ISODate;
+  category: InboxCategory;
+  isVip: boolean;
+  screened: boolean; // true while held in the Screener
+  // Position in every server-ordered list: the later of lastMessageAt and the
+  // time a snooze or follow-up brought the thread back. Sort on it (newest
+  // first, then id) to agree with the server; absent on older engines, where
+  // lastMessageAt is the fallback.
+  sortKey?: ISODate;
+}
+
+export interface Attachment {
+  id: ID;
+  filename: string;
+  contentType: string;
+  size: number;
+  /** True when `size` is an estimate: a large IMAP part that is not downloaded yet (fetched on
+   *  first open). Absent = exact. */
+  sizeEstimated?: boolean;
+  inline: boolean;
+  contentId?: string;
+}
+
+export interface SecurityWarning {
+  kind: "display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender";
+  message: string;
+}
+
+export interface CalendarInvite {
+  method: "REQUEST" | "CANCEL" | "REPLY" | "PUBLISH";
+  uid: string;
+  summary: string;
+  start: ISODate;
+  end?: ISODate;
+  allDay: boolean;
+  location?: string;
+  organizer?: Address;
+  attendees: Array<Address & { status: "needs-action" | "accepted" | "tentative" | "declined" }>;
+  myStatus?: "needs-action" | "accepted" | "tentative" | "declined";
+}
+
+export interface Message {
+  id: ID;
+  threadId: ID;
+  mailboxId: ID;
+  folderIds: ID[];
+  from: Address;
+  to: Address[];
+  cc: Address[];
+  bcc: Address[];
+  replyTo: Address[];
+  subject: string;
+  date: ISODate;
+  snippet: string;
+  seen: boolean;
+  flagged: boolean;
+  answered: boolean;
+  isDraft: boolean;
+  tagIds: ID[];
+  attachments: Attachment[];
+  size: number;
+  messageIdHeader: string;
+  inReplyTo?: string;
+  references: string[];
+  listUnsubscribe?: { url?: string; mailto?: string; oneClick: boolean };
+  warnings: SecurityWarning[];
+  invite?: CalendarInvite;
+  bodyState: "available" | "fetchable" | "unavailable";
+}
+
+/** GET /api/v1/messages/{id}/body?remote=load|block → MessageBody (default per settings + sender allow list) */
+export interface MessageBody {
+  messageId: ID;
+  /** Sanitized HTML (no scripts/forms/event handlers; remote images rewritten to the
+   *  Hub proxy or removed; cid: images rewritten to attachment URLs). Render it in a
+   *  sandboxed iframe (sandbox="allow-popups allow-popups-to-escape-sandbox", no allow-scripts). */
+  html?: string;
+  text?: string;
+  remoteContent: "none" | "blocked" | "loaded";
+  trackersBlocked: number;
+}
+
+export interface ThreadDetail {
+  thread: ThreadSummary;
+  messages: Message[]; // oldest first, deduplicated across folders
+  /**
+   * The body of the newest message (not a draft), exactly as
+   * GET /messages/{id}/body would return it without parameters. Present only
+   * when it is already stored on the engine and small enough not to delay
+   * this response; otherwise ask for the body as usual.
+   */
+  newestBody?: MessageBody;
+}
+
+/**
+ * GET /api/v1/threads → ThreadPage.
+ * Query params: view (ViewId, required), q (search query, view=search), space, mailbox,
+ * split (InboxCategory or Split id; only for view=inbox), cursor, limit (default 50, max 200).
+ * Ordering: pinned first (inbox only), then lastMessageAt desc.
+ */
+export type ViewId =
+  | "inbox"
+  | "starred"
+  | "snoozed"
+  | "sent"
+  | "archive"
+  | "all"
+  | "spam"
+  | "trash"
+  | "followups"
+  | "screener"
+  | "search"
+  | `folder:${string}`
+  | `tag:${string}`;
+
+export interface ThreadListQuery {
+  view: ViewId;
+  q?: string;
+  space?: ID;
+  mailbox?: ID;
+  split?: string;
+  cursor?: string;
+  limit?: number;
+}
+export interface ThreadPage {
+  threads: ThreadSummary[];
+  nextCursor: string | null;
+}
+
+/** GET /api/v1/threads/{id} → ThreadDetail */
+/** GET /api/v1/messages/{id} → Message */
+/** GET /api/v1/messages/{id}/raw → message/rfc822 download */
+/** GET /api/v1/attachments/{id}?download=1 → file (inline for images/PDF unless download=1).
+ *  Links inside MessageBody.html carry ?exp=…&sig=… and work without a session.
+ *  ?thumb=<px>: a thumbnail of a PNG, JPEG or GIF, longer side rounded up to 64, 128, 256, 512
+ *  or 1024 (larger → 1024); the original for other types, images that already fit, or over
+ *  25 MB / 16 megapixels. Non-numeric px → 400. Older servers ignore it (the original). */
+/** GET /api/v1/proxy/image?url=…&sig=… → proxied remote image (signed URLs come from MessageBody.html; no session needed) */
+
+/** GET /api/v1/counts?space=&mailbox= → Counts */
+export interface Counts {
+  views: Partial<Record<"inbox" | "starred" | "snoozed" | "followups" | "screener" | "spam" | "drafts" | "scheduled", { total: number; unread: number }>>;
+  splits: Record<string, { total: number; unread: number }>; // InboxCategory or Split id
+  mailboxes: Record<ID, { inboxUnread: number }>;
+  tags: Record<ID, { total: number; unread: number }>;
+}
+
+/**
+ * Search query language (parsed by the Hub; also used by rules and splits):
+ *   free text           words match subject, body, names and addresses
+ *   "exact phrase"
+ *   from: to: cc: subject: filename:   (from:alice  from:@acme.com)
+ *   has:attachment has:invite has:link
+ *   is:unread is:read is:starred is:pinned is:muted is:vip is:snoozed
+ *   in:inbox|sent|archive|trash|spam|drafts|all   in:"Folder name"
+ *   mailbox:me@example.com   space:Work   tag:Clients   category:newsletters
+ *   before:2026-01-31 after:2026-01-01 older_than:7d newer_than:2w (d,w,m,y)
+ *   larger:5M smaller:100K   list:news.example.com
+ *   -term (negation), OR between terms, parentheses
+ */
+export interface SearchSuggestion {
+  kind: "contact" | "folder" | "tag" | "operator";
+  label: string;
+  insert: string;
+}
+/** GET /api/v1/search/suggest?q= → {suggestions: SearchSuggestion[]} */
+
+// ─────────────────────────────────────────────────────────── Commands ──
+
+/**
+ * POST /api/v1/commands {commands: Command[]} → CommandBatchResult.
+ * The Hub applies each command to its own state immediately (emitting change-log
+ * entries), then performs the provider operation in the background. If the provider
+ * permanently rejects it, the Hub reverts and emits the corrected state.
+ * `id` is client-generated (UUID) and makes retries idempotent.
+ * Clients implement undo by sending the inverse command.
+ */
+export type Command =
+  | { id: string; type: "thread.markRead"; threadIds: ID[]; read: boolean }
+  | { id: string; type: "thread.flag"; threadIds: ID[]; flagged: boolean }
+  | { id: string; type: "thread.archive"; threadIds: ID[] }
+  | { id: string; type: "thread.moveToInbox"; threadIds: ID[] }
+  | { id: string; type: "thread.trash"; threadIds: ID[] }
+  | { id: string; type: "thread.spam"; threadIds: ID[]; spam: boolean }
+  | { id: string; type: "thread.delete"; threadIds: ID[] } // permanent; only for threads in trash/spam
+  | { id: string; type: "thread.move"; threadIds: ID[]; folderId: ID }
+  | { id: string; type: "thread.tag"; threadIds: ID[]; tagId: ID; add: boolean }
+  | { id: string; type: "thread.snooze"; threadIds: ID[]; until: ISODate | null }
+  | { id: string; type: "thread.pin"; threadIds: ID[]; pinned: boolean }
+  | { id: string; type: "thread.mute"; threadIds: ID[]; muted: boolean }
+  | { id: string; type: "thread.followUp"; threadIds: ID[]; at: ISODate | null }
+  | { id: string; type: "thread.unsubscribe"; threadId: ID } // data: {method:"oneclick"|"mailto"|"url", url?}
+  | { id: string; type: "message.markRead"; messageIds: ID[]; read: boolean }
+  | { id: string; type: "message.flag"; messageIds: ID[]; flagged: boolean }
+  | { id: string; type: "message.trash"; messageIds: ID[] }
+  | { id: string; type: "folder.markAllRead"; folderId: ID }
+  | { id: string; type: "sender.vip"; email: string; vip: boolean }
+  | { id: string; type: "sender.block"; email: string; blocked: boolean } // future mail → spam
+  | { id: string; type: "sender.allowImages"; email: string; allow: boolean }
+  | { id: string; type: "sender.screen"; email: string; decision: "allow" | "block" }
+  | { id: string; type: "invite.respond"; messageId: ID; response: "accepted" | "tentative" | "declined" };
+
+export type CommandType = Command["type"];
+
+export interface CommandResult {
+  id: string;
+  ok: boolean;
+  error?: { code: ErrorCode; message: string };
+  data?: unknown;
+}
+export interface CommandBatch {
+  commands: Command[];
+}
+export interface CommandBatchResult {
+  results: CommandResult[];
+  /**
+   * The change-feed position after the batch: once a client's sync cursor has
+   * reached it, every change these commands caused has been applied locally.
+   * Absent on older engines.
+   */
+  cursor?: number;
+}
+
+// ───────────────────────────────────────────────── Compose & sending ──
+
+export interface Upload {
+  id: ID;
+  filename: string;
+  contentType: string;
+  size: number;
+  contentId?: string; // set for inline images referenced as cid: in html
+}
+/** POST /api/v1/uploads (multipart/form-data, field "file", optional field "inline=1") → Upload */
+/** GET /api/v1/uploads/{id} → the file (owner only) */
+
+export interface DraftInput {
+  /** Client-generated id for POST /drafts (offline-first; a repeated create with the same id
+   *  returns the existing draft). */
+  id?: ID;
+  identityId: ID | null;
+  to: Address[];
+  cc: Address[];
+  bcc: Address[];
+  subject: string;
+  html: string;
+  text?: string; // derived from html when absent
+  attachmentIds: ID[]; // Upload ids
+  replyMode?: "reply" | "replyAll" | "forward";
+  inReplyToMessageId?: ID;
+  forwardOfMessageId?: ID;
+  includeOriginalAttachments?: boolean; // forward: attach the original's files
+  /** Reply headers captured from the original by the engine that created the reply, so the
+   *  Hub can build the reply without having the original (direct mode). */
+  inReplyToHeader?: string;
+  referencesHeader?: string[];
+}
+
+export interface Draft extends Omit<DraftInput, "attachmentIds"> {
+  id: ID;
+  threadId?: ID;
+  attachments: Upload[];
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  lastDeviceId?: ID;
+}
+
+/** POST /api/v1/compose/prefill → DraftInput (recipients, quoted body, subject prefix and the
+ *  identity chosen by Smart From). Clients create a Draft from it. */
+export interface ComposePrefillRequest {
+  mode: "reply" | "replyAll" | "forward";
+  messageId: ID;
+}
+/** POST /api/v1/compose/identity {to: Address[], mailboxId?} → {identityId} — Smart From suggestion for new mail */
+
+/** GET /api/v1/drafts → {drafts}; POST /api/v1/drafts DraftInput → Draft */
+/** PUT /api/v1/drafts/{id} DraftInput & {baseUpdatedAt?} → Draft; 409 conflict with details {draft} if edited elsewhere */
+export type UpdateDraftRequest = DraftInput & { baseUpdatedAt?: ISODate };
+/** DELETE /api/v1/drafts/{id} → 204 */
+
+/** POST /api/v1/drafts/{id}/send → OutboxItem. Sending happens at max(now + undo window, sendAt). */
+export interface SendRequest {
+  sendAt?: ISODate; // schedule ("send later")
+  undoSeconds?: number; // default AccountSettings.undoSendSeconds
+  followUpAt?: ISODate; // remind me if nobody replies by then
+  /** Saved first, exactly like PUT /drafts/{id} (its `baseUpdatedAt` included), then sent: one
+   *  request for save and send. 409 conflict with details {draft} and nothing sent when the
+   *  stored draft is newer. Only where the server lists capability "sendWithDraft". */
+  draft?: UpdateDraftRequest;
+  /** Without `draft`: the version this client last saved. A newer stored draft answers 409
+   *  conflict with details {draft}, and nothing is sent. Older servers ignore it. */
+  baseUpdatedAt?: ISODate;
+}
+
+export interface OutboxItem {
+  /** Who will send it: the Hub, or a device engine (offline-first, DIRECT-MODE.md §11.2). */
+  owner?: "hub" | "device";
+  id: ID;
+  draftId: ID;
+  identityId: ID;
+  subject: string;
+  to: Address[];
+  status: "scheduled" | "sending" | "sent" | "failed" | "canceled";
+  sendAt: ISODate;
+  isUndoWindow: boolean; // true while still inside the undo window (not a user-scheduled send)
+  error?: string;
+  sentMessageId?: ID;
+  createdAt: ISODate;
+}
+/** GET /api/v1/outbox → {items: OutboxItem[]} (scheduled + failed + sent in the last 24 h) */
+/** POST /api/v1/outbox/{id}/cancel → Draft (back to drafts) */
+/** POST /api/v1/outbox/{id}/send-now → OutboxItem */
+
+// ─────────────────────────────────────────────────────────── Contacts ──
+
+export interface Contact {
+  id: ID;
+  name?: string;
+  emails: string[];
+  vip: boolean;
+  blocked: boolean;
+  allowImages: boolean;
+  screening: "allowed" | "blocked" | "pending" | "none";
+  lastContactedAt?: ISODate;
+  messageCount: number;
+  sentCount: number; // messages you sent to them
+}
+/** GET /api/v1/contacts?q=&limit=20 → {contacts} (ranked for autocomplete) */
+/** GET /api/v1/contacts/{id} → {contact, recentThreads: ThreadSummary[]} */
+/** PATCH /api/v1/contacts/{id} {name?, vip?, blocked?, allowImages?} → Contact */
+
+// ───────────────────────────────────────── Rules, splits, templates ──
+
+export interface RuleActions {
+  archive?: boolean;
+  markRead?: boolean;
+  flag?: boolean;
+  trash?: boolean;
+  spam?: boolean;
+  addTagIds?: ID[];
+  moveToFolderId?: ID;
+  category?: InboxCategory;
+  notify?: "always" | "never"; // absent = default notification logic
+}
+// MailManager rules (docs/dev/RULES-PLAN.md, docs/dev/rules/PHASE-A.md). A rule matches a message when
+// its `query` (if not empty) matches AND its `conditions` match (`match`: all | any; an empty list
+// matches) AND none of its `exceptions` matches. Text comparisons ignore case; `regex` is RE2 syntax
+// (Go), case-insensitive, validated when the rule is saved.
+
+export type RuleAddressPart = "from" | "to" | "cc" | "reply_to" | "any_recipient"; // any_recipient = to + cc
+export type RuleAddressOp = "contains" | "not_contains" | "equals" | "domain" | "regex"; // domain also matches subdomains
+export type RuleTextPart = "subject" | "body" | "attachment_name"; // body / attachment_name need the message body
+export type RuleTextOp = "contains" | "not_contains" | "equals" | "starts_with" | "ends_with" | "regex";
+export type RuleHeaderOp = "exists" | "not_exists" | "contains" | "equals" | "regex";
+
+/** One condition (max 20 conditions and 20 exceptions per rule; values 1–500 characters). */
+export type RuleCondition =
+  | { kind: "address"; part: RuleAddressPart; op: RuleAddressOp; value: string }
+  | { kind: "text"; part: RuleTextPart; op: RuleTextOp; value: string }
+  /** `value` is required except for exists / not_exists. Headers other than List-*, Auto-Submitted, Precedence,
+   *  X-Auto-Response-Suppress, Authentication-Results and the address/subject/id headers need the message body. */
+  | { kind: "header"; name: string; op: RuleHeaderOp; value?: string }
+  | { kind: "has_attachments"; value: boolean }
+  | { kind: "size"; op: "gt" | "lt"; kb: number } // 1 – 1 000 000
+  /** Local weekday (0 = Sunday … 6 = Saturday) and time window "HH:MM"–"HH:MM" (both inclusive) in the
+   *  RuleSettings time zone; `to` earlier than `from` wraps over midnight. The weekday is the message's own. */
+  | { kind: "received_time"; days: number[]; from: string; to: string }
+  | { kind: "is_reply"; value: boolean } // In-Reply-To or a Re:/AW:/SV:/Antw:/WG: subject
+  | { kind: "is_automated"; value: boolean }; // Auto-Submitted ≠ no, List-Id, List-Unsubscribe, Precedence bulk/list/junk
+export type RuleConditionKind = RuleCondition["kind"];
+
+/**
+ * A MailManager action (max 10 per rule), run in list order after the rule matched, with the terminal one last.
+ * Terminal steps (the message leaves its folder): redirect, capture, delete. A rule has at most one terminal action,
+ * counting the legacy location actions (archive / trash / spam / moveToFolderId) as one.
+ * Hub-only steps (sending, removing for good, calling out) are never executed by a device engine: redirect, forward,
+ * reply, capture, copy, delete {permanent}, webhook, notifyMessage. A step whose phase is not built yet is recorded as
+ * skipped "Not available yet" (simulated in test mode).
+ */
+export type RuleStep =
+  /** Resend the message unchanged (From = the mailbox, Reply-To = the original sender), then remove it from the
+   *  mailbox. 1–5 recipients. subjectPrefix default "[REDIR]" ("" = unchanged). Sending. Phase C. */
+  | { type: "redirect"; to: string[]; subjectPrefix?: string }
+  /** Forward inline (or as a message/rfc822 attachment). keepSentCopy default true. Sending. Phase C. */
+  | { type: "forward"; to: string[]; comment?: string; asAttachment?: boolean; keepSentCopy?: boolean }
+  /** Automatic reply (plain text, 1–10 000 characters) to the Reply-To or From address, with In-Reply-To,
+   *  References and `Auto-Submitted: auto-replied`. Never to automated mail, mailing lists, no-reply addresses or
+   *  mail sent by a rule of this Hub; at most once per sender per mailbox in 24 hours. keepSentCopy default true.
+   *  Sending: limits, breaker and the Queue apply. */
+  | { type: "reply"; text: string; keepSentCopy?: boolean }
+  /** Keep an encrypted copy on the Hub ("Captured") and remove the message from the mailbox. Phase B. */
+  | { type: "capture" }
+  /** Copy into another folder of the same mailbox. Phase B. */
+  | { type: "copy"; folderId: ID }
+  /** Move to Trash (available now) or delete for good with a restorable custody copy (permanent, phase B). */
+  | { type: "delete"; permanent?: boolean }
+  | { type: "markUnread" }
+  | { type: "unflag" }
+  /** POST a RuleWebhookPayload as JSON (no message body). http(s) only; internal addresses are refused unless the
+   *  Hub admin allows LAN targets (POSTERN_RULES_ALLOW_LAN). Retried 1 m, 5 m, 30 m, 2 h, 6 h; a 4xx other than
+   *  408/429 fails at once. At least once: de-duplicate on `deliveryId` (also the X-Postern-Delivery header). */
+  | { type: "webhook"; url: string }
+  /** A notification on the user's devices with this text as its title (default: the sender), in addition to the
+   *  usual new-mail notification; alertChannels also sends it to the enabled alert channels (ntfy/Discord/Gotify). */
+  | { type: "notifyMessage"; message?: string; alertChannels?: boolean };
+export type RuleStepType = RuleStep["type"];
+/** Steps that send mail: a new rule containing one starts in test mode. */
+export const RULE_SENDING_STEPS: readonly RuleStepType[] = ["redirect", "forward", "reply"];
+export const RULE_TERMINAL_STEPS: readonly RuleStepType[] = ["redirect", "capture", "delete"];
+export const RULE_DEFAULT_REDIRECT_PREFIX = "[REDIR]";
+
+/** What a webhook step POSTs (Content-Type application/json; headers X-Postern-Event: rule.matched and
+ *  X-Postern-Delivery: deliveryId). */
+export interface RuleWebhookPayload {
+  event: "rule.matched";
+  deliveryId: string; // stable per rule, message and step: the same value on a retry
+  ruleId: ID;
+  rule: string; // rule name
+  mailboxId: ID;
+  mailbox: string; // mailbox address
+  sender: string;
+  senderName?: string;
+  subject: string;
+  messageIdHeader?: string;
+  receivedAt?: ISODate;
+}
+
+/** live: actions are carried out. test: every action is only recorded in the activity log as "simulated". */
+export type RuleMode = "live" | "test";
+
+export interface Rule {
+  id: ID;
+  name: string;
+  enabled: boolean;
+  query: string; // search query language; "" when the rule uses conditions only
+  mailboxIds: ID[]; // empty = every mailbox
+  conditions: RuleCondition[];
+  exceptions: RuleCondition[];
+  match: "all" | "any";
+  /** New rules default to "live", or "test" when they contain a sending step; a PATCH that adds the first
+   *  sending step (without `mode`) switches the rule to "test". */
+  mode: RuleMode;
+  actions: RuleActions; // legacy actions (merged across matching rules, one location change: trash > spam > move > archive)
+  steps: RuleStep[];
+  stopProcessing: boolean; // honoured by live rules only (a test-mode rule never stops later rules)
+  sortOrder: number;
+  matchCount: number;
+  lastMatchedAt?: ISODate;
+  createdAt: ISODate;
+  updatedAt?: ISODate;
+}
+/** GET/POST/PATCH/DELETE /api/v1/rules[/{id}] — rules run on the Hub for every new message.
+ *  A rule needs a name, a query or at least one condition, and at least one action or step.
+ *  Validation errors are 400 invalid_request with a message prefixed by the field path ("conditions.0.value: …"). */
+export type RuleInput = Omit<Rule, "id" | "matchCount" | "lastMatchedAt" | "createdAt" | "updatedAt" | "sortOrder" | "conditions" | "exceptions" | "match" | "mode" | "steps"> &
+  Partial<Pick<Rule, "conditions" | "exceptions" | "match" | "mode" | "steps">> & { sortOrder?: number; id?: ID };
+
+/** POST /api/v1/rules/test RuleTestRequest → RuleTestResult. Nothing is changed or logged. */
+export type RuleTestRequest = Pick<RuleInput, "query" | "mailboxIds"> &
+  Partial<Pick<RuleInput, "conditions" | "exceptions" | "match" | "mode" | "actions" | "steps" | "stopProcessing">>;
+export interface RuleTestResult {
+  /** Query-only rules: the number of matching conversations (and a sample). With conditions: matches among `messages`. */
+  count: number;
+  sample: ThreadSummary[];
+  /** The newest 50 received messages in scope (newest first), each evaluated with the full rule. */
+  messages: RuleTestMessage[];
+  scanned: number;
+}
+export interface RuleTestMessage {
+  messageId: ID;
+  threadId: ID;
+  mailboxId: ID;
+  subject: string;
+  from: Address;
+  date: ISODate;
+  matched: boolean;
+  /** The rule needs the message body, which could not be loaded in time. */
+  undecided?: boolean;
+  /** What would run (matched messages only). */
+  actions: RuleTestAction[];
+}
+export interface RuleTestAction {
+  action: RuleActivityAction;
+  summary: string;
+  outcome: "simulated" | "skipped"; // skipped: e.g. "Not available yet"
+  detail?: string;
+}
+/** POST /api/v1/rules/{id}/apply → {matched, simulated?} (legacy actions on existing mail; steps are not applied to
+ *  old mail; a rule in test mode only counts and returns simulated: true) */
+
+// ── activity log (RULES-PLAN §3.2) ──
+
+/** Legacy action names and step types. "match": the rule could not be evaluated (detail says why). */
+export type RuleActivityAction =
+  | "archive" | "markRead" | "flag" | "trash" | "spam" | "addTag" | "move" | "category" | "notify" | "match"
+  | RuleStepType;
+export type RuleActivityOutcome = "done" | "simulated" | "skipped" | "failed";
+/** One action of a matched rule on one message. */
+export interface RuleActivity {
+  id: ID; // "rac_…", sortable by time
+  ruleId?: ID;
+  ruleName: string;
+  mode: RuleMode;
+  trigger: "newMail";
+  mailboxId: ID;
+  messageId?: ID;
+  threadId?: ID;
+  messageIdHeader?: string;
+  subject: string;
+  from: string; // sender address
+  action: RuleActivityAction;
+  summary: string; // "Move to Trash", "Redirect to a@b.de", …
+  outcome: RuleActivityOutcome;
+  detail?: string; // reason (skipped), error (failed), ids
+  /** POST …/undo will reverse it (done, reversible, not undone yet): move, archive, trash, spam, read/unread,
+   *  flag/unflag, tags, delete to Trash; later capture and delete with a custody copy. */
+  undoable: boolean;
+  undoneAt?: ISODate;
+  createdAt: ISODate;
+}
+/** GET /api/v1/rules/activity?ruleId=&mailboxId=&messageId=&outcome=done,failed&cursor=&limit=50 (max 200)
+ *  → RuleActivityPage, newest first. Kept for RuleSettings.activityRetentionDays. */
+export interface RuleActivityPage {
+  items: RuleActivity[];
+  nextCursor?: string; // pass as cursor for the next (older) page
+}
+/** POST /api/v1/rules/activity/{id}/undo → RuleActivity (idempotent; 409 conflict when not reversible or the
+ *  message is gone; 502 provider_error when the provider refused) */
+
+// ── settings (RULES-PLAN §3.1, §3.5) ──
+
+export interface RuleLimits {
+  perRulePerDay: number; // sends per rule per day (default 100)
+  perMailboxPerDay: number; // sends per mailbox per day (default 200)
+  breakerPerMinute: number; // more sends than this in a minute pause the mailbox's rule sending (default 20)
+  breakerPauseMinutes: number; // for this long (default 15)
+}
+/** GET /api/v1/rules/settings → RuleSettings; PUT (partial) → RuleSettings. Limits are enforced from phase C. */
+export interface RuleSettings {
+  timeZone: string; // IANA zone for received_time; "" = the Hub's (device engines use their own zone)
+  limits: RuleLimits;
+  custodyRetentionDays: number; // redirect sources and permanent deletes (default 30); captures are kept until deleted
+  activityRetentionDays: number; // default 90
+}
+
+// ── custody: captured mail (RULES-PLAN §3.3, phase B; endpoints return 501 not_implemented until then) ──
+
+export type RuleCustodyKind = "redirect_source" | "capture" | "deleted" | "outgoing";
+export interface RuleCustodyItem {
+  id: ID; // "cus_…"
+  kind: RuleCustodyKind;
+  mailboxId: ID;
+  ruleId?: ID;
+  ruleName?: string;
+  messageIdHeader?: string;
+  subject: string;
+  from: Address;
+  receivedAt?: ISODate;
+  size: number;
+  originalFolderId?: ID;
+  createdAt: ISODate;
+  expiresAt?: ISODate; // absent = kept until deleted (captures)
+  restoredAt?: ISODate;
+}
+export interface RuleCustodyDetail extends RuleCustodyItem {
+  to: Address[];
+  cc: Address[];
+  text: string; // plain text body
+  html?: string; // sanitized, remote content blocked
+  attachments: { filename: string; contentType: string; size: number }[];
+}
+/** GET /api/v1/rules/captured?kind=&mailboxId=&cursor=&limit= → {items: RuleCustodyItem[], nextCursor?}
+ *  GET /api/v1/rules/captured/{id} → RuleCustodyDetail
+ *  GET /api/v1/rules/captured/{id}/eml → the original message (message/rfc822 download)
+ *  POST /api/v1/rules/captured/{id}/restore → RuleCustodyItem (appended to its folder with original flags and date)
+ *  DELETE /api/v1/rules/captured/{id} → 204 */
+
+// ── outbound queue for rule mail (RULES-PLAN §3.4; redirect and forward since phase B, reply since phase C) ──
+
+/** custody_saved → source_removed → queued → sent → done; every stage persisted and resumed after a restart. */
+export type RuleOutboundStage = "pending" | "custody_saved" | "source_removed" | "queued" | "sent" | "done";
+/** waiting: retries left (next attempt at nextAttemptAt); paused: a limit or the breaker holds it;
+ *  needs_attention: out of retries or the mailbox needs sign-in — Retry / Change recipient / Restore / Download. */
+export type RuleOutboundStatus = "waiting" | "sending" | "paused" | "needs_attention" | "sent" | "restored";
+export interface RuleOutboundItem {
+  id: ID; // "rob_…"
+  /** Sending jobs are always listed; capture, delete (permanent delete) and
+   *  copy jobs only while they wait for the user (needs_attention). */
+  kind: "redirect" | "forward" | "reply" | "capture" | "delete" | "copy";
+  mailboxId: ID;
+  ruleId?: ID;
+  ruleName?: string;
+  stage: RuleOutboundStage;
+  status: RuleOutboundStatus;
+  to: string[];
+  subject: string;
+  attempts: number;
+  nextAttemptAt?: ISODate;
+  /** unconfirmed: a send was interrupted and the provider's Sent folder
+   *  could not show whether it went out; Retry sends it again. */
+  errorClass?: "temporary" | "auth" | "rejected" | "limit" | "breaker" | "unconfirmed";
+  error?: string;
+  custodyId?: ID;
+  bounce?: { at: ISODate; reason: string };
+  createdAt: ISODate;
+  updatedAt: ISODate;
+}
+/** GET /api/v1/rules/queue?status=&cursor=&limit= → RuleOutboundList
+ *  POST /api/v1/rules/queue/{id}/retry → RuleOutboundItem
+ *  POST /api/v1/rules/queue/{id}/recipients {to: string[]} → RuleOutboundItem (redirect, forward)
+ *  POST /api/v1/rules/queue/{id}/restore → RuleOutboundItem (cancels the job; puts the message back into the mailbox)
+ *  GET /api/v1/rules/queue/{id}/eml → the message as it would be sent (download) */
+export interface RuleOutboundList {
+  items: RuleOutboundItem[];
+  nextCursor?: string;
+  /** Items waiting for the user (needs_attention): the sidebar count. */
+  attention: number;
+}
+
+// ── alerts (RULES-PLAN §3.7, phase C) ──
+
+export type AlertChannelKind = "ntfy" | "discord" | "gotify";
+/** Secrets (tokens, webhook URLs) are write-only: GET returns `configured: true` instead. */
+export interface AlertChannels {
+  ntfy: { enabled: boolean; server: string; topic: string; tokenConfigured: boolean };
+  discord: { enabled: boolean; webhookConfigured: boolean };
+  gotify: { enabled: boolean; server: string; tokenConfigured: boolean };
+}
+/** PUT /api/v1/alerts/channels AlertChannelsInput → AlertChannels (absent secrets keep their value, "" clears) */
+export interface AlertChannelsInput {
+  ntfy?: { enabled?: boolean; server?: string; topic?: string; token?: string };
+  discord?: { enabled?: boolean; webhookUrl?: string };
+  gotify?: { enabled?: boolean; server?: string; token?: string };
+}
+/** POST /api/v1/alerts/channels/test {channel: AlertChannelKind} → AlertTestResult */
+export interface AlertTestResult {
+  ok: boolean;
+  error?: string;
+}
+/** rule_failed: a rule action failed for good (e.g. a webhook out of retries). */
+export type AlertKind = "sending_paused" | "queue_needs_attention" | "mailbox_needs_signin" | "rule_failed";
+/** GET /api/v1/alerts → {alerts: Alert[]} (open first, then dismissed; newest first; at most 200);
+ *  POST /api/v1/alerts/{id}/dismiss → 204. One open alert per condition: raising it again while it is open adds
+ *  " (N times)" to its message instead of a new alert. A new alert also goes to the enabled channels and, once, to
+ *  the user's devices. Dismissed alerts are kept for 30 days. */
+export interface Alert {
+  id: ID;
+  kind: AlertKind;
+  message: string;
+  mailboxId?: ID;
+  ruleId?: ID;
+  outboundId?: ID;
+  createdAt: ISODate;
+  dismissedAt?: ISODate;
+}
+
+export interface Split {
+  id: ID; // built-ins use their category name: "people" | "notifications" | "newsletters"
+  name: string;
+  builtin: boolean;
+  query?: string; // custom splits only
+  enabled: boolean;
+  sortOrder: number;
+}
+/** GET /api/v1/splits → {splits}; POST/PATCH/DELETE for custom splits; PATCH works on built-ins (enabled, name, sortOrder) */
+export type SplitInput = { name: string; query: string; enabled?: boolean; sortOrder?: number; id?: ID };
+
+export interface Template {
+  id: ID;
+  name: string;
+  shortcut?: string; // typed as ";shortcut" in the composer
+  subject?: string;
+  html: string;
+  sortOrder: number;
+}
+/** GET/POST/PATCH/DELETE /api/v1/templates[/{id}] */
+export type TemplateInput = Omit<Template, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+
+// ──────────────────────────────────────────────────────────────── AI ──
+
+/** Optional, bring-your-own-key AI assist (capability "ai").
+ *  PUT /api/v1/ai/config {provider, apiKey?, model?, baseUrl?} → AiConfig (key stored encrypted)
+ *  GET /api/v1/ai/config → AiConfig
+ *  POST /api/v1/ai/summarize {threadId, content?} → {summary: string}
+ *  POST /api/v1/ai/draft {threadId, instructions?, content?} → {html: string}
+ *  `content` (thread text) is sent by device engines in direct mode; the Hub then doesn't
+ *  need the thread itself. */
+export interface AiConfig {
+  provider: "anthropic" | "openai-compatible";
+  model: string;
+  baseUrl?: string;
+  hasKey: boolean;
+}
+
+// ───────────────────────────────────────────────────────────── Admin ──
+
+/** GET /api/v1/admin/status → AdminStatus */
+export interface AdminStatus {
+  version: string;
+  uptimeSeconds: number;
+  dataDir: string;
+  dbSizeBytes: number;
+  blobSizeBytes: number;
+  freeDiskBytes: number;
+  users: number;
+  publicUrl: string | null;
+  tls: boolean;
+  relay: { configured: boolean; ok: boolean };
+  lastBackupAt?: ISODate;
+  warnings: string[]; // e.g. "No public HTTPS URL: passkeys and Google sign-in are unavailable"
+}
+/** GET /api/v1/admin/users → {users: AdminUser[]}; PATCH /api/v1/admin/users/{id} {role?, disabled?}; DELETE → 204 */
+export interface AdminUser extends User {
+  disabled: boolean;
+  mailboxCount: number;
+  lastSeenAt?: ISODate;
+}
+/** POST /api/v1/admin/users/{id}/reset-password → {temporaryPassword} */
+/** GET /api/v1/admin/invites → {invites}; POST {email?, role} → Invite; DELETE /{id} → 204 */
+export interface Invite {
+  id: ID;
+  code: string;
+  url: string; // https://hub/invite/CODE
+  email?: string;
+  role: Role;
+  expiresAt: ISODate;
+  createdAt: ISODate;
+  usedAt?: ISODate;
+}
+/** PATCH /api/v1/admin/settings {hubName?, registration?} → HubInfo */
+
+/** GET /api/v1/admin/providers → ProviderApps; PUT /api/v1/admin/providers/google|microsoft */
+export interface ProviderApps {
+  google: { clientId: string; hasSecret: boolean; redirectUri: string; source: "env" | "admin" | "none" };
+  microsoft: { clientId: string; tenant: string; source: "env" | "admin" | "none" };
+}
+export interface GoogleAppInput {
+  clientId: string;
+  clientSecret: string;
+}
+export interface MicrosoftAppInput {
+  clientId: string;
+  tenant?: string;
+}
+/** GET /api/v1/admin/sync-health → {mailboxes: SyncHealth[]} */
+export interface SyncHealth {
+  mailbox: Mailbox;
+  ownerEmail: string;
+  messageCount: number;
+  lastError?: string;
+  lastErrorAt?: ISODate;
+  lagSeconds?: number;
+}
+
+// ─────────────────────────────────────────── Direct mode (control plane) ──
+// See docs/dev/DIRECT-MODE.md. Apps run their own mail engine and talk to providers
+// directly; these Hub-owned entities keep them in agreement.
+
+/** Per-message state keyed by the normalized Message-ID header (lowercase, no <>). A thread is
+ *  pinned/muted/screened if ANY message is; snoozedUntil/followUpAt are the max over messages. */
+export interface Mark {
+  id: ID; // "mrk_" + base32(sha256(messageIdHeader))[:26]
+  messageIdHeader: string;
+  pinned: boolean;
+  muted: boolean;
+  screened: boolean;
+  snoozedUntil?: ISODate;
+  followUpAt?: ISODate;
+  followUpSetAt?: ISODate;
+  updatedAt: ISODate;
+}
+/** POST /api/v1/marks {updates} → {marks}; GET /api/v1/marks → {marks}.
+ *  Absent field = unchanged; null clears snoozedUntil / followUpAt. */
+export interface MarkUpdate {
+  messageIdHeaders: string[];
+  pinned?: boolean;
+  muted?: boolean;
+  screened?: boolean;
+  snoozedUntil?: ISODate | null;
+  followUpAt?: ISODate | null;
+}
+
+/** Per-sender decisions (contact statistics stay local to each engine). */
+export interface Sender {
+  id: ID; // "snd_" + base32(sha256(lowercase email))[:26]
+  email: string;
+  vip: boolean;
+  blocked: boolean;
+  allowImages: boolean;
+  screening: "allowed" | "blocked" | "pending" | "none";
+  updatedAt: ISODate;
+}
+/** POST /api/v1/senders → Sender; GET /api/v1/senders → {senders} */
+export interface SenderUpdate {
+  email: string;
+  vip?: boolean;
+  blocked?: boolean;
+  allowImages?: boolean;
+  screening?: Sender["screening"];
+}
+
+/** Written by PATCH /api/v1/folders/{id}; GET /api/v1/folder-prefs → {folderPrefs}.
+ *  Folder ids are deterministic across engines (see DIRECT-MODE.md §4). */
+export interface FolderPref {
+  id: ID;
+  mailboxId: ID;
+  favorite: boolean;
+  hidden: boolean;
+  sortOrder: number;
+}
+
+/** GET /api/v1/vault/mailboxes (native/desktop device sessions only) → {mailboxes}.
+ *  Every call is recorded as a "vault_access" security event. */
+export interface VaultMailbox {
+  mailboxId: ID;
+  provider: ProviderKind;
+  email: string;
+  imap?: ServerConfig;
+  smtp?: ServerConfig;
+  username?: string;
+  password?: string;
+  jmapSessionUrl?: string;
+  token?: string;
+  oauth?: {
+    tokenUrl: string;
+    clientId: string;
+    clientSecret?: string;
+    refreshToken: string;
+    scopes: string[];
+    imapScopes?: string[];
+  };
+  updatedAt: ISODate;
+}
+
+/** PUT /api/v1/vault/mailboxes/{id} — a device uploads newer credentials (re-auth or a rotated
+ *  OAuth refresh token). The Hub keeps the newest by obtainedAt and every device re-fetches. → 204 */
+export interface VaultCredentialsUpdate {
+  password?: string;
+  token?: string;
+  username?: string;
+  imap?: ServerConfig;
+  smtp?: ServerConfig;
+  oauth?: { refreshToken: string };
+  obtainedAt: ISODate;
+}
+
+/** POST /api/v1/outbox/adopt — a device hands a scheduled send to the Hub. Idempotent on
+ *  messageIdHeader. → OutboxItem (owner "hub"). */
+export interface OutboxAdoptRequest {
+  draft: DraftInput & { id: ID };
+  messageIdHeader: string;
+  sendAt: ISODate;
+  followUpAt?: ISODate;
+}
+
+/** GET /api/v1/threads/lookup?messageIdHeader=… → ThreadLookup (404 if not synced on this engine). */
+export interface ThreadLookup {
+  threadId: ID;
+  messageId: ID;
+}
+
+// ────────────────────────────────────────────────────────────── Sync ──
+
+/**
+ * GET /api/v1/sync/bootstrap → Bootstrap. Read the cursor first, then call
+ * /sync/changes with it. Thread lists are NOT included — query /threads.
+ */
+export interface Bootstrap {
+  cursor: number;
+  serverTime: ISODate;
+  hub: HubInfo;
+  user: User;
+  device: Device;
+  settings: Settings;
+  mailboxes: Mailbox[];
+  folders: Folder[];
+  identities: Identity[];
+  spaces: Space[];
+  tags: Tag[];
+  rules: Rule[];
+  splits: Split[];
+  templates: Template[];
+  drafts: Draft[];
+  outbox: OutboxItem[];
+  marks: Mark[];
+  senders: Sender[];
+  folderPrefs: FolderPref[];
+}
+
+/**
+ * GET /api/v1/sync/changes?cursor=N&limit=1000 → ChangesPage.
+ * 410 {code:"gone"} → cursor expired, re-bootstrap.
+ * Changes are coalesced (one per entity+id, latest wins) and ordered by seq.
+ */
+export interface ChangesPage {
+  cursor: number;
+  changes: Change[];
+  hasMore: boolean;
+}
+
+export type EntityName =
+  | "user"
+  | "device"
+  | "settings" // id "account"; data AccountSettings
+  | "deviceSettings" // id = device id; data DeviceSettings — apply only if id is yours
+  | "mailbox"
+  | "folder"
+  | "identity"
+  | "space"
+  | "tag"
+  | "thread" // data ThreadSummary
+  | "message" // data Message (live changes only, not historical backfill)
+  | "rule"
+  | "split"
+  | "template"
+  | "draft"
+  | "outbox"
+  | "contact"
+  | "mark" // per-message state keyed by Message-ID (snooze, pin, mute, follow-up, screener)
+  | "sender" // per-sender decisions (VIP, blocked, images, screening)
+  | "folderPref" // favorite / hidden / order of a folder
+  | "invalidate"; // id "threads" | "counts"; data {mailboxId?} — refetch thread lists / counts
+
+export interface Change<E extends EntityName = EntityName> {
+  seq: number;
+  entity: E;
+  op: "upsert" | "delete";
+  id: ID;
+  data?: unknown;
+}
+
+/** Map of entity name → payload type, for typed change handling. */
+export interface EntityPayloads {
+  user: User;
+  device: Device;
+  settings: AccountSettings;
+  deviceSettings: DeviceSettings;
+  mailbox: Mailbox;
+  folder: Folder;
+  identity: Identity;
+  space: Space;
+  tag: Tag;
+  thread: ThreadSummary;
+  message: Message;
+  rule: Rule;
+  split: Split;
+  template: Template;
+  draft: Draft;
+  outbox: OutboxItem;
+  contact: Contact;
+  mark: Mark;
+  sender: Sender;
+  folderPref: FolderPref;
+  invalidate: { mailboxId?: ID };
+}
+
+// ───────────────────────────────────────────────────────── WebSocket ──
+
+/**
+ * GET /api/v1/ws — WebSocket. Browsers authenticate with the cookie. Native
+ * clients send {type:"auth", token} as the first message.
+ * The server sends "hello" once authenticated, then "changes" hints whenever the
+ * change log advances (fetch /sync/changes), plus notifications and pairing requests.
+ * Clients send "ping" every 30 s; the server answers "pong".
+ */
+export type ServerWsMessage =
+  | { type: "hello"; cursor: number; serverTime: ISODate; deviceId: ID }
+  | { type: "changes"; cursor: number }
+  | { type: "notification"; notification: MailNotification }
+  | { type: "pairing.request"; claimId: ID; deviceName: string; client: ClientKind; expiresAt: ISODate; code?: string }
+  | { type: "session.revoked" }
+  | { type: "pong" }
+  | { type: "engine.status"; hubOnline: boolean; pendingChanges: number; lastSyncAt?: ISODate } // engine mode only
+  | { type: "error"; code: ErrorCode; message: string };
+
+export type ClientWsMessage = { type: "auth"; token: string } | { type: "ping" };
+
+export interface MailNotification {
+  id: ID;
+  kind: "mail" | "followup" | "snooze" | "sendFailed" | "system";
+  threadId?: ID;
+  messageId?: ID;
+  /** Message-ID header; resolve locally with GET /threads/lookup (IDs differ per engine). */
+  messageIdHeader?: string;
+  mailboxId?: ID;
+  from?: Address;
+  title: string;
+  body: string;
+  at: ISODate;
+}
+
+/** Web Push payload (encrypted to the browser) = {type:"notification", notification: MailNotification}.
+ *  Relay push payload (APNs/FCM) = RelayPushPayload. */
+export interface RelayPushPayload {
+  type: "mail" | "wake";
+  title?: string; // only when notifyPreviewOnMobile is on
+  body?: string;
+  threadId?: ID;
+  /** Message-ID header of the new mail so direct-mode apps can resolve it locally
+   *  (GET /threads/lookup). Not sensitive on its own; included even without previews. */
+  messageIdHeader?: string;
+  badge?: number;
+}
+
+// ─────────────────────────────────────────────────── Desktop bridge ──
+
+/** Exposed by the Electron preload as window.mailclientDesktop (absent in browsers). */
+export interface DesktopBridge {
+  version: string;
+  platform: "darwin" | "win32" | "linux";
+  /** `subtitle`: second line on macOS (for example the mailbox the mail arrived in); older builds ignore it. */
+  notify(n: { id: string; title: string; body: string; threadId?: ID; silent?: boolean; subtitle?: string }): void;
+  onNotificationClick(cb: (threadId: ID | undefined) => void): () => void;
+  setBadge(count: number): void;
+  onMailto(cb: (mailtoUrl: string) => void): () => void;
+  /** Menu, tray and shortcut commands, and the ids of items sent with `setMenuCommands`. */
+  onCommand(cb: (command: DesktopCommand | string) => void): () => void;
+  openExternal(url: string): void;
+  isDefaultMailApp(): Promise<boolean>;
+  /** Resolves to "is Postern the default now". On Windows it resolves false and opens the system's Default apps page. */
+  setDefaultMailApp(): Promise<boolean>;
+  changeHub(): void; // return to the "connect to a Hub" screen
+  getHubUrl(): Promise<string>;
+  // ── Optional: newer desktop builds only. Feature-detect each one (`typeof bridge.x === "function"`). ──
+  /** True while this window is the focused window of the whole system. Synchronous. */
+  isFocused?(): boolean;
+  /** Called with true/false whenever that changes. */
+  onFocusChange?(cb: (focused: boolean) => void): () => void;
+  /** "restarting" while Postern restarts behind the window after a problem. Synchronous. */
+  getAppStatus?(): DesktopAppStatus;
+  /** Subscribing also tells the shell that the page shows "restarting…" itself. */
+  onAppStatus?(cb: (status: DesktopAppStatus) => void): () => void;
+  /** The computer woke up or was unlocked: a good moment to reconnect. */
+  onResume?(cb: () => void): () => void;
+  /** The app's appearance, so the window frame and the shell's own screens match; remembered for the next launch. */
+  setTheme?(theme: DesktopThemeChoice): void;
+  /** Downloads a same-origin (or blob:) URL to a temporary folder and opens it; risky file types are shown in their folder instead. */
+  openAttachment?(url: string, filename?: string): Promise<{ ok: boolean; error?: string }>;
+  /** Opens the native "Desktop app options" window. */
+  openDesktopOptions?(): void;
+  /** Replaces the Message / Go / View items the web app contributes to the native menu (at most 40). */
+  setMenuCommands?(commands: DesktopMenuCommand[]): void;
+}
+export type DesktopCommand =
+  | "compose"
+  | "search"
+  | "settings"
+  | "goInbox"
+  | "toggleSidebar"
+  | "commandPalette"
+  | "nextThread"
+  | "previousThread"
+  | "reply"
+  | "replyAll"
+  | "forward";
+
+/** Whether Postern (what serves the window) is working, restarting after a problem, or stopped. */
+export type DesktopAppStatus = "ok" | "restarting" | "stopped";
+
+export type DesktopThemeChoice = "system" | "light" | "dark";
+
+/** A command of the web app offered in the desktop app's native menu (see DesktopBridge.setMenuCommands). */
+export interface DesktopMenuCommand {
+  /** Sent back through onCommand when the item is chosen. */
+  id: string;
+  label: string;
+  /** Which menu it goes in. */
+  menu: "message" | "go" | "view";
+  /** Electron accelerator ("CmdOrCtrl+Shift+A"); invalid or taken ones are ignored. */
+  accelerator?: string;
+  enabled?: boolean;
+  /** Draws a separator above the item. */
+  separatorBefore?: boolean;
+}
+
+declare global {
+  interface Window {
+    mailclientDesktop?: DesktopBridge;
+  }
+}
+
+// ──────────────────────────────────────────────────── Endpoint table ──
+
+export type Owner = "platform" | "mail";
+export interface EndpointSpec {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  access: "public" | "authed" | "admin";
+  owner: Owner;
+}
+
+/** Every route of the API (paths relative to the origin). Used by docs and contract tests. */
+export const ENDPOINTS: readonly EndpointSpec[] = [
+  // platform — hub, auth, account
+  { method: "GET", path: "/api/v1/info", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/setup", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/login", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/logout", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/auth/session", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/passkeys/login/begin", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/passkeys/login/finish", access: "public", owner: "platform" },
+  { method: "GET", path: "/api/v1/auth/oidc/start", access: "public", owner: "platform" },
+  { method: "GET", path: "/api/v1/auth/oidc/callback", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/app-code", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/app-code/redirect", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/app-token", access: "public", owner: "platform" },
+  { method: "GET", path: "/api/v1/auth/invites/{code}", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/auth/register", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/pairing", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/pairing/claim", access: "public", owner: "platform" },
+  { method: "GET", path: "/api/v1/pairing/claims/{claimId}", access: "public", owner: "platform" },
+  { method: "POST", path: "/api/v1/pairing/claims/{claimId}/approve", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/pairing/claims/{claimId}/deny", access: "authed", owner: "platform" },
+  { method: "PATCH", path: "/api/v1/account", access: "authed", owner: "platform" },
+  { method: "DELETE", path: "/api/v1/account", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/account/password", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/account/totp/setup", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/account/totp/enable", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/account/totp/disable", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/account/passkeys", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/account/passkeys/register/begin", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/account/passkeys/register/finish", access: "authed", owner: "platform" },
+  { method: "DELETE", path: "/api/v1/account/passkeys/{id}", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/account/security-events", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/account/export", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/devices", access: "authed", owner: "platform" },
+  { method: "PATCH", path: "/api/v1/devices/{id}", access: "authed", owner: "platform" },
+  { method: "DELETE", path: "/api/v1/devices/{id}", access: "authed", owner: "platform" },
+  { method: "POST", path: "/api/v1/devices/current/push", access: "authed", owner: "platform" },
+  { method: "DELETE", path: "/api/v1/devices/current/push", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/settings", access: "authed", owner: "platform" },
+  { method: "PATCH", path: "/api/v1/settings", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/sync/bootstrap", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/sync/changes", access: "authed", owner: "platform" },
+  { method: "GET", path: "/api/v1/ws", access: "public", owner: "platform" },
+  { method: "GET", path: "/api/v1/admin/status", access: "admin", owner: "platform" },
+  { method: "PATCH", path: "/api/v1/admin/settings", access: "admin", owner: "platform" },
+  { method: "GET", path: "/api/v1/admin/users", access: "admin", owner: "platform" },
+  { method: "PATCH", path: "/api/v1/admin/users/{id}", access: "admin", owner: "platform" },
+  { method: "DELETE", path: "/api/v1/admin/users/{id}", access: "admin", owner: "platform" },
+  { method: "POST", path: "/api/v1/admin/users/{id}/reset-password", access: "admin", owner: "platform" },
+  { method: "GET", path: "/api/v1/admin/invites", access: "admin", owner: "platform" },
+  { method: "POST", path: "/api/v1/admin/invites", access: "admin", owner: "platform" },
+  { method: "DELETE", path: "/api/v1/admin/invites/{id}", access: "admin", owner: "platform" },
+  { method: "GET", path: "/api/v1/auth/local", access: "public", owner: "platform" }, // engine mode only
+
+  // mail — mailboxes & providers
+  { method: "POST", path: "/api/v1/mailboxes/discover", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/mailboxes", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/mailboxes/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/mailboxes/{id}", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/mailboxes/{id}/credentials", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes/{id}/resync", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes/check", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes/oauth/start", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/oauth/callback/google", access: "public", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes/oauth/device/start", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/mailboxes/oauth/device/{flowId}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/admin/providers", access: "admin", owner: "mail" },
+  { method: "PUT", path: "/api/v1/admin/providers/google", access: "admin", owner: "mail" },
+  { method: "PUT", path: "/api/v1/admin/providers/microsoft", access: "admin", owner: "mail" },
+  { method: "GET", path: "/api/v1/admin/sync-health", access: "admin", owner: "mail" },
+  // mail — direct mode (control plane)
+  { method: "GET", path: "/api/v1/vault/mailboxes", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/marks", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/marks", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/senders", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/senders", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/folder-prefs", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/threads/lookup", access: "authed", owner: "mail" },
+  // mail — offline-first devices (DIRECT-MODE.md §11)
+  { method: "PUT", path: "/api/v1/vault/mailboxes/{id}", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/outbox/adopt", access: "authed", owner: "mail" },
+  // mail — organization
+  { method: "GET", path: "/api/v1/identities", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/identities", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/identities/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/identities/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/spaces", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/spaces", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/spaces/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/spaces/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/folders", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/folders", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/tags", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/tags", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/tags/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/tags/{id}", access: "authed", owner: "mail" },
+  // mail — reading
+  { method: "GET", path: "/api/v1/threads", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/threads/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/counts", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/messages/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/messages/{id}/body", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/messages/{id}/raw", access: "authed", owner: "mail" },
+  // Public routes guarded by signed, expiring, user-bound URLs (emitted inside sanitized HTML so
+  // sandboxed iframes and native WebViews can load them without cookies); unsigned requests need a session.
+  { method: "GET", path: "/api/v1/attachments/{id}", access: "public", owner: "mail" },
+  { method: "GET", path: "/api/v1/proxy/image", access: "public", owner: "mail" },
+  { method: "GET", path: "/api/v1/search/suggest", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/commands", access: "authed", owner: "mail" },
+  // mail — compose
+  { method: "POST", path: "/api/v1/uploads", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/uploads/{id}", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/compose/prefill", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/compose/identity", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/drafts", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/drafts", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/drafts/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/drafts/{id}", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/drafts/{id}/send", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/outbox", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/outbox/{id}/cancel", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/outbox/{id}/send-now", access: "authed", owner: "mail" },
+  // mail — people & automation
+  { method: "GET", path: "/api/v1/contacts", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/contacts/{id}", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/contacts/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/rules/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/rules/{id}", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/test", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/{id}/apply", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules/activity", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/activity/{id}/undo", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules/settings", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/rules/settings", access: "authed", owner: "mail" },
+  // Rules — later phases (the Hub answers 501 not_implemented until each is built)
+  { method: "GET", path: "/api/v1/rules/captured", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules/captured/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules/captured/{id}/eml", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/captured/{id}/restore", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/rules/captured/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules/queue", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/rules/queue/{id}/eml", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/queue/{id}/retry", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/queue/{id}/recipients", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/rules/queue/{id}/restore", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/alerts", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/alerts/{id}/dismiss", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/alerts/channels", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/alerts/channels", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/alerts/channels/test", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/splits", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/splits", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/splits/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/splits/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/templates", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/templates", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/templates/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/templates/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/ai/config", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/ai/config", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/ai/summarize", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/ai/draft", access: "authed", owner: "mail" },
+] as const;
+
+/**
+ * Web app routes served by the Hub (SPA, all handled by the platform's web handler
+ * with index.html fallback): /, /setup, /login, /app-login, /pair, /invite/{code},
+ * /mail/..., /settings/... The web app owns everything that is not /api/.
+ */

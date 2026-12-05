@@ -1,0 +1,145 @@
+import { isHubUnreachableError, userMessage, type MailClient } from "@postern/core";
+import type { Device } from "@postern/protocol";
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, RefreshControl, ScrollView, StyleSheet } from "react-native";
+
+import { useSnackbar } from "@/components/Snackbar";
+import { EmptyState, ErrorState, Row, Section, Spinner } from "@/components/ui";
+import { useClient } from "@/data/ClientProvider";
+import { useDateFormat } from "@/data/dateFormat";
+import { useHubOffline, useSingleton } from "@/data/hooks";
+import { CONNECT_DEVICE } from "@/lib/copy";
+import { clientLabel, deviceNoun } from "@/lib/device";
+import { haptic } from "@/lib/haptics";
+import { usePalette } from "@/theme/ThemeProvider";
+
+const ICON = { ios: "phone", android: "phone", web: "globe", desktop: "laptop" } as const;
+const RAW_KINDS = new Set(["ios", "android", "web", "desktop"]);
+
+/** "Safari on macOS" when the Hub knows it, otherwise the kind of device in words. */
+function describe(d: Device): string {
+  const platform = d.platform?.trim();
+  return platform && !RAW_KINDS.has(platform.toLowerCase()) ? platform : clientLabel(d.client);
+}
+
+/** The account's devices, most recently active first. */
+async function fetchDevices(client: MailClient): Promise<Device[]> {
+  const r = await client.api.devices.list();
+  return [...r.devices].sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+}
+
+export default function DevicesSettings() {
+  const p = usePalette();
+  const client = useClient();
+  const router = useRouter();
+  const snack = useSnackbar();
+  const df = useDateFormat();
+  const me = useSingleton("device");
+  const [devices, setDevices] = useState<Device[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const hubOffline = useHubOffline();
+
+  // Pull to refresh and "Try again".
+  const load = useCallback(async () => {
+    try {
+      setDevices(await fetchDevices(client));
+      setError(null);
+    } catch (err) {
+      setError(err ?? new Error("failed"));
+    }
+  }, [client]);
+
+  // First load, and again when the Hub comes back.
+  useEffect(() => {
+    if (hubOffline) return;
+    let cancelled = false;
+    fetchDevices(client).then(
+      (list) => {
+        if (cancelled) return;
+        setDevices(list);
+        setError(null);
+      },
+      (err: unknown) => {
+        if (!cancelled) setError(err ?? new Error("failed"));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, hubOffline]);
+
+  const signOutDevice = (d: Device) => {
+    Alert.alert(`Sign out “${d.name}”?`, "That device loses access at once, and the mail saved on it is removed the next time it connects.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out",
+        style: "destructive",
+        onPress: async () => {
+          haptic.medium();
+          try {
+            await client.api.devices.revoke(d.id);
+            setDevices((list) => list?.filter((x) => x.id !== d.id) ?? null);
+            snack.show({ message: `${d.name} was signed out` });
+          } catch (err) {
+            haptic.error();
+            snack.show({ message: userMessage(err, "That device couldn't be signed out. Try again."), tone: "error" });
+          }
+        },
+      },
+    ]);
+  };
+
+  // The list lives on the Hub: while it can't be reached, say that calmly instead of an error.
+  const away = hubOffline || isHubUnreachableError(error);
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      style={{ backgroundColor: p.groupedBackground }}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={async () => {
+            setRefreshing(true);
+            await load();
+            setRefreshing(false);
+          }}
+        />
+      }
+    >
+      <Section footer="Use this to sign in on another phone, computer or browser.">
+        <Row title={CONNECT_DEVICE} icon="qrCode" iconColor={p.tileGreen} chevron last onPress={() => router.push("/settings/pair")} />
+      </Section>
+      {away ? (
+        <EmptyState icon="hubOffline" title="Can't reach your Hub" message={`The list of your devices is kept on your Hub. Mail keeps working on this ${deviceNoun()}.`} />
+      ) : error && !devices ? (
+        <ErrorState error={error} title="The list couldn't be loaded" onRetry={() => void load()} />
+      ) : !devices ? (
+        <Spinner style={styles.spinner} />
+      ) : (
+        <Section title="Signed-in devices" footer="Tap a device to sign it out. Signing out one device never affects the others.">
+          {devices.map((d, i) => {
+            const current = d.id === me?.id || d.current;
+            return (
+              <Row
+                key={d.id}
+                title={current ? `${d.name} (this device)` : d.name}
+                subtitle={[describe(d), current ? "Active now" : df.relative(d.lastSeenAt), d.pushEnabled ? "Notifications on" : null].filter(Boolean).join(" · ")}
+                icon={ICON[d.client] ?? "phone"}
+                iconColor={current ? p.success : p.tileGray}
+                last={i === devices.length - 1}
+                onPress={current ? undefined : () => signOutDevice(d)}
+                accessibilityHint={current ? undefined : "Signs this device out"}
+              />
+            );
+          })}
+        </Section>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({ content: { paddingBottom: 40 }, spinner: { marginTop: 40 } });

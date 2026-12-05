@@ -1,0 +1,84 @@
+import type {
+  CheckResult,
+  ConnectMode,
+  ConnectProgress,
+  DesktopOptions,
+  DesktopOptionsPatch,
+  FindRequest,
+  FindResult,
+  LocalState,
+  OptionsAction,
+  RecentHub,
+  RetryResult,
+  StartupState,
+} from "../shared/ipc";
+
+/** API the preload exposes to the app's own pages as window.mcLocal. */
+export interface LocalApi {
+  /** Known before the first paint (the page lays itself out for it). */
+  platform: string;
+  state(): Promise<LocalState>;
+  check(url: string): Promise<CheckResult>;
+  use(url: string, allowInsecure: boolean, mode: ConnectMode): Promise<CheckResult>;
+  onProgress(cb: (p: ConnectProgress) => void): void;
+  /** Asks first; resolves with the list as it is afterwards. */
+  removeRecent(url: string): Promise<RecentHub[]>;
+  startEmbedded(): Promise<CheckResult>;
+  /** "Back": closes the connect screen (and anything it started). */
+  cancel(): void;
+  /** "Cancel" while signing in or starting. */
+  cancelConnect(): void;
+  showSignIn(): void;
+  /** `passive`: only ask whether the app is back (it is restarting by itself); don't start anything. */
+  retry(url: string, passive?: boolean): Promise<RetryResult>;
+  change(): void;
+  openLink(url: string): void;
+  startup(): Promise<StartupState>;
+  onStartup(cb: (s: StartupState) => void): void;
+  retryStart(): Promise<StartupState>;
+  openLogs(): void;
+  options(): Promise<DesktopOptions>;
+  setOptions(patch: DesktopOptionsPatch): Promise<DesktopOptions>;
+  optionsAction(action: OptionsAction): Promise<DesktopOptions>;
+  onOptions(cb: (o: DesktopOptions) => void): void;
+  find(req: FindRequest): void;
+  onFindResult(cb: (r: FindResult) => void): void;
+}
+
+declare global {
+  interface Window {
+    mcLocal: LocalApi;
+  }
+}
+
+export function $(id: string): HTMLElement {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} missing`);
+  return el;
+}
+
+/** Lays the page out for the platform before anything is painted (title-bar strip on a Mac only). */
+export function applyPlatform(): void {
+  document.documentElement.dataset.platform = window.mcLocal.platform;
+}
+
+/** Fills a "Details" disclosure with technical text, or hides it when there is none. */
+export function setDetails(box: HTMLElement, text: string | undefined | null): void {
+  const pre = box.querySelector("pre");
+  if (pre) pre.textContent = text ?? "";
+  box.hidden = !text;
+  if (!text) box.removeAttribute("open");
+}
+
+const ICONS: Record<"error" | "warn" | "ok" | "info", string> = {
+  error:
+    '<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M10 6.2v4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.6" r=".95" fill="currentColor"/>',
+  warn: '<path d="M8.7 3.6a1.5 1.5 0 0 1 2.6 0l6 10.4a1.5 1.5 0 0 1-1.3 2.25H4a1.5 1.5 0 0 1-1.3-2.25l6-10.4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7.6v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.7" r=".9" fill="currentColor"/>',
+  ok: '<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="m6.7 10.2 2.2 2.2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  info: '<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="6.4" r=".95" fill="currentColor"/>',
+};
+
+/** Icon markup is static and app-owned (never user data). */
+export function iconSvg(kind: keyof typeof ICONS): string {
+  return ICONS[kind];
+}

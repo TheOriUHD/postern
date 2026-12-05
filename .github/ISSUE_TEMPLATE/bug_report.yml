@@ -1,0 +1,79 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **don't** report security vulnerabilities here;
+        follow SECURITY.md instead. Remove passwords, tokens and email addresses from
+        anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Hub (server)
+        - Web app
+        - Desktop app
+        - Mobile app
+        - Push relay
+        - Docs / install
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is the Hub installed?
+      options:
+        - Docker / Compose
+        - .deb / .rpm package
+        - install.sh
+        - Release binary
+        - Embedded in the desktop app
+        - From source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `postern-hub version`, plus the app version if relevant.
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Mail provider(s) involved
+      multiple: true
+      options:
+        - Gmail / Google Workspace
+        - Microsoft 365 / Outlook.com
+        - iCloud
+        - Yahoo / AOL
+        - Fastmail
+        - Other IMAP
+        - Not provider-related
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`postern-hub doctor` output"
+      description: |
+        Docker: `docker compose exec hub postern-hub doctor`
+        Packages: `sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor'`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: e.g. `journalctl -u postern-hub --since "1 hour ago"` or `docker compose logs hub`.
+      render: text

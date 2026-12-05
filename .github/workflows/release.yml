@@ -1,0 +1,128 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  goreleaser:
+    name: Hub, relay, packages and images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+      packages: write # push images to ghcr.io
+      id-token: write # cosign keyless signing
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hub/go.mod
+          cache-dependency-path: hub/go.*
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install web app dependencies
+        run: |
+          if [ -f apps/web/package.json ]; then
+            pnpm install --frozen-lockfile --filter "@postern/web..."
+          fi
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+        with:
+          # .goreleaser.yaml uses cosign v2 sign-blob flags (--output-signature/--output-certificate).
+          cosign-release: v2.5.0
+      - uses: anchore/sbom-action/download-syft@v0
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    needs: goreleaser
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # upload to the release created above
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    env:
+      # Signing / notarization: used only when the secrets are set (unsigned otherwise).
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hub/go.mod
+          cache-dependency-path: hub/go.*
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Disable code-signing auto-discovery when no certificate is configured
+        shell: bash
+        run: |
+          if [ -z "${CSC_LINK}" ] && [ -z "${WIN_CSC_LINK}" ]; then
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Embed the web app into the Hub
+        shell: bash
+        run: scripts/build-hub.sh --web-only
+      - name: Bundle a Hub binary into the desktop app ("Run a Hub on this computer")
+        shell: bash
+        run: pnpm --filter @postern/desktop bundle-hub
+      - name: Build installers
+        shell: bash
+        run: pnpm --filter @postern/desktop run dist --publish never
+      - name: Upload to the GitHub release
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=()
+          for f in apps/desktop/release/*.{dmg,zip,exe,AppImage,deb,rpm,blockmap,yml}; do
+            # Skip electron-builder's debug output; keep latest*.yml for auto-update.
+            case "$(basename "$f")" in builder-*) continue ;; esac
+            files+=("$f")
+          done
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no installers found in apps/desktop/release" >&2
+            exit 1
+          fi
+          gh release upload "${GITHUB_REF_NAME}" "${files[@]}" --clobber

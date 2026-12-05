@@ -1,0 +1,611 @@
+import type { AccountSettings, AiConfig, SwipeAction } from "@postern/protocol";
+import { Bell, Monitor, Moon, Sun } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { toast } from "sonner";
+import { desktop, isDemo } from "../../app/client";
+import { useSettings, useSingleton } from "../../app/hooks";
+import { useMC } from "../../app/session";
+import { Keys, Segmented, Spinner, Switch } from "../../components/ui";
+import { t } from "../../lib/i18n";
+import { eventCombo, findConflict, FIXED_KEYS, MODIFIER_KEYS, recordStep, resolveBindings, shortcutLabel, SHORTCUTS } from "../../lib/shortcuts";
+import { AlertChannelSettings } from "./RulePages";
+import { ColorPicker, errorMessage, Loaded, Page, Row, savedToast, Section, useLoad, useUpdateSettings } from "./common";
+
+/** Accent colours are picked to work as button and selection colours in both themes. */
+const ACCENTS = ["#3b6cf6", "#4b63e6", "#7a5af8", "#d9467a", "#e0623f", "#169873", "#0e7490", "#17181c"];
+
+export function AppearanceSettings() {
+  const s = useSettings();
+  const update = useUpdateSettings();
+  const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
+  return (
+    <Page title={t("Appearance")} description={t("Synced to all your devices.")}>
+      <Section>
+        <Row label={t("Theme")}>
+          <Segmented
+            label={t("Theme")}
+            value={s.theme}
+            onChange={(v) => set({ theme: v })}
+            options={[
+              { value: "light", label: t("Light"), icon: <Sun /> },
+              { value: "dark", label: t("Dark"), icon: <Moon /> },
+              { value: "system", label: t("System"), icon: <Monitor /> },
+            ]}
+          />
+        </Row>
+        <Row label={t("Accent color")} description={t("The color of selected items and main buttons.")}>
+          <ColorPicker value={s.accent} onChange={(c) => set({ accent: c })} label={t("Accent color")} swatches={ACCENTS} />
+        </Row>
+        <Row label={t("Density")} description={t("Compact fits more conversations on screen.")}>
+          <Segmented label={t("Density")} value={s.density} onChange={(v) => set({ density: v })} options={[{ value: "comfortable", label: t("Comfortable") }, { value: "compact", label: t("Compact") }]} />
+        </Row>
+        <Row label={t("Reading pane")} description={t("Where an open conversation appears next to the list.")}>
+          <Segmented label={t("Reading pane")} value={s.readingPane} onChange={(v) => set({ readingPane: v })} options={[{ value: "right", label: t("Right") }, { value: "bottom", label: t("Bottom") }, { value: "off", label: t("Off") }]} />
+        </Row>
+        <Row label={t("Fold messages you've read")} description={t("In a conversation, only the newest and unread messages open in full. Turn off to open every message.")}>
+          <Switch checked={s.conversationView} onChange={(v) => set({ conversationView: v })} label={t("Fold messages you've read")} />
+        </Row>
+        <Row label={t("Time format")}>
+          <Segmented label={t("Time format")} value={s.timeFormat} onChange={(v) => set({ timeFormat: v })} options={[{ value: "system", label: t("System") }, { value: "12h", label: t("12-hour") }, { value: "24h", label: t("24-hour") }]} />
+        </Row>
+      </Section>
+    </Page>
+  );
+}
+
+const SWIPES: Array<{ value: SwipeAction; label: string }> = [
+  { value: "archive", label: "Archive" },
+  { value: "trash", label: "Move to Trash" },
+  { value: "read", label: "Mark as read or unread" },
+  { value: "flag", label: "Star" },
+  { value: "snooze", label: "Snooze" },
+  { value: "none", label: "Nothing" },
+];
+
+export function ReadingSettings() {
+  const s = useSettings();
+  const update = useUpdateSettings();
+  const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
+  return (
+    <Page title={t("Reading & sending")} description={t("Synced to all your devices.")}>
+      <Section title={t("Reading")}>
+        <Row label={t("Mark as read")} htmlFor="mark-read">
+          <select id="mark-read" className="select select-sm" value={s.markReadOnOpen} onChange={(e) => set({ markReadOnOpen: e.target.value as AccountSettings["markReadOnOpen"] })}>
+            <option value="immediately">{t("When opened")}</option>
+            <option value="delay">{t("After 2 seconds")}</option>
+            <option value="never">{t("Only when I say so")}</option>
+          </select>
+        </Row>
+        <Row label={t("Pictures in messages")} description={t("A picture loaded from the internet can tell the sender that you opened the message. Blocked pictures can be loaded with one click.")} htmlFor="remote">
+          <select id="remote" className="select select-sm" value={s.remoteImages} onChange={(e) => set({ remoteImages: e.target.value as AccountSettings["remoteImages"] })}>
+            <option value="block">{t("Ask every time")}</option>
+            <option value="known">{t("Load from people I know")}</option>
+            <option value="allow">{t("Always load")}</option>
+          </select>
+        </Row>
+        <Row label={t("After archiving or deleting")} htmlFor="after">
+          <select id="after" className="select select-sm" value={s.afterArchive} onChange={(e) => set({ afterArchive: e.target.value as AccountSettings["afterArchive"] })}>
+            <option value="next">{t("Open the next (older) conversation")}</option>
+            <option value="previous">{t("Open the previous (newer) conversation")}</option>
+            <option value="list">{t("Go back to the list")}</option>
+          </select>
+        </Row>
+        <Row
+          label={t("Split inbox")}
+          description={
+            <>
+              {t("Shows your Inbox as tabs, such as People, Notifications and Newsletters.")} <Link to="/settings/splits">{t("Choose the tabs")}</Link>
+            </>
+          }
+        >
+          <Switch checked={s.splitInbox} onChange={(v) => set({ splitInbox: v })} label={t("Split inbox")} />
+        </Row>
+        <Row label={t("Screener")} description={t("Holds mail from first-time senders until you let them in.")}>
+          <Switch checked={s.screener} onChange={(v) => set({ screener: v })} label={t("Screener")} />
+        </Row>
+      </Section>
+      <Section title={t("Swiping")} description={t("On touch screens and in the phone app. Swiping does nothing with a mouse.")}>
+        <Row label={t("Swipe left")} htmlFor="swl">
+          <select id="swl" className="select select-sm" value={s.swipeLeft} onChange={(e) => set({ swipeLeft: e.target.value as SwipeAction })}>
+            {SWIPES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {t(o.label)}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label={t("Swipe right")} htmlFor="swr">
+          <select id="swr" className="select select-sm" value={s.swipeRight} onChange={(e) => set({ swipeRight: e.target.value as SwipeAction })}>
+            {SWIPES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {t(o.label)}
+              </option>
+            ))}
+          </select>
+        </Row>
+      </Section>
+      <Section title={t("Sending")}>
+        <Row label={t("Undo send")} description={t("How long you have to take a message back.")} htmlFor="undo">
+          <select id="undo" className="select select-sm" value={s.undoSendSeconds} onChange={(e) => set({ undoSendSeconds: Number(e.target.value) as AccountSettings["undoSendSeconds"] })}>
+            {[0, 5, 10, 20, 30].map((n) => (
+              <option key={n} value={n}>
+                {n === 0 ? t("Off") : t("{n} seconds", { n })}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label={t("Default reply")} description={t("What the reply box under a conversation starts.")}>
+          <Segmented label={t("Default reply")} value={s.defaultReply} onChange={(v) => set({ defaultReply: v })} options={[{ value: "reply", label: t("Reply") }, { value: "replyAll", label: t("Reply all") }]} />
+        </Row>
+        <Row label={t("Send with")} description={s.sendShortcut === "enter" ? t("Enter sends; Shift+Enter starts a new line.") : t("Enter starts a new line.")}>
+          <Segmented label={t("Send with")} value={s.sendShortcut} onChange={(v) => set({ sendShortcut: v })} options={[{ value: "mod+enter", label: <Keys keys="mod+enter" /> }, { value: "enter", label: <Keys keys="enter" /> }]} />
+        </Row>
+      </Section>
+      <Section title={t("Where your mail is kept")}>
+        <Row
+          label={t("Keep a full copy of my mail on my Hub")}
+          description={t("The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app. Turn this on to have it keep a complete copy as well.")}
+        >
+          <Switch checked={s.hubMailCopy === "always"} onChange={(v) => set({ hubMailCopy: v ? "always" : "auto" })} label={t("Keep a full copy of my mail on my Hub")} />
+        </Row>
+      </Section>
+    </Page>
+  );
+}
+
+function urlB64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/** Desktop app: open email links (mailto:) in Postern. */
+function DefaultMailApp() {
+  const [isDefault, setIsDefault] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Windows: the choice is made on the system's own settings page; look again when the user is back.
+  const [askedSystem, setAskedSystem] = useState(false);
+  useEffect(() => {
+    let off = false;
+    void desktop
+      ?.isDefaultMailApp()
+      .then((v) => !off && setIsDefault(v))
+      .catch(() => !off && setIsDefault(false));
+    return () => {
+      off = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!askedSystem || !desktop) return;
+    const recheck = () => {
+      void desktop!
+        .isDefaultMailApp()
+        .then((v) => {
+          setIsDefault(v);
+          if (v) {
+            setAskedSystem(false);
+            toast(t("Email links now open in Postern."));
+          }
+        })
+        .catch(() => undefined);
+    };
+    if (typeof desktop.onFocusChange === "function") return desktop.onFocusChange((focused) => focused && recheck());
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, [askedSystem]);
+  if (!desktop) return null;
+  const windows = desktop.platform === "win32";
+  const make = async () => {
+    setBusy(true);
+    try {
+      const ok = await desktop!.setDefaultMailApp();
+      setIsDefault(ok);
+      if (ok) toast(t("Email links now open in Postern."));
+      else if (windows) {
+        // Windows doesn't let apps make themselves the default: it opens its Default apps page instead.
+        setAskedSystem(true);
+        toast(t("Windows opened its Default apps settings. Choose Postern for email there."), { duration: 8000 });
+      } else toast.error(t("Your computer didn't accept the change. Set the default mail app in your system settings."));
+    } catch {
+      toast.error(t("Your computer didn't accept the change. Set the default mail app in your system settings."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Row
+      label={t("Default mail app")}
+      description={
+        isDefault
+          ? t("Email links on this computer open in Postern.")
+          : askedSystem
+            ? t("Choose Postern for email in the Windows settings page, then come back here.")
+            : t("Open email links on this computer in Postern.")
+      }
+    >
+      {isDefault === null ? (
+        <Spinner size={14} />
+      ) : isDefault ? (
+        <span className="chip chip-ok">{t("Postern is the default")}</span>
+      ) : (
+        <button type="button" className="btn btn-sm" onClick={() => void make()} disabled={busy}>
+          {busy ? <Spinner size={12} /> : null} {windows && askedSystem ? t("Open Windows settings again") : t("Make default")}
+        </button>
+      )}
+    </Row>
+  );
+}
+
+/** Desktop app: its own options (tray icon, opening at login, the quick-compose key, spelling) live in a window of the desktop app. */
+function DesktopAppOptions() {
+  if (typeof desktop?.openDesktopOptions !== "function") return null;
+  return (
+    <Row label={t("Desktop app options")} description={t("Menu bar or tray icon, opening at login, the quick-compose shortcut and spelling.")}>
+      <button type="button" className="btn btn-sm" onClick={() => desktop!.openDesktopOptions!()}>
+        {t("Desktop app options…")}
+      </button>
+    </Row>
+  );
+}
+
+export function NotificationSettings() {
+  const s = useSettings();
+  const d = useSingleton("deviceSettings");
+  const hub = useSingleton("hub");
+  const device = useSingleton("device");
+  const mc = useMC();
+  const update = useUpdateSettings();
+  const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
+  const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "denied"));
+  const [busy, setBusy] = useState(false);
+
+  const enablePush = async () => {
+    setBusy(true);
+    try {
+      if (!("Notification" in window)) {
+        toast.error(t("This browser can't show notifications."));
+        return;
+      }
+      const p = await Notification.requestPermission();
+      setPerm(p);
+      if (p !== "granted") {
+        toast.error(t("Notifications are blocked for this site. Allow them in your browser's site settings, then try again."));
+        return;
+      }
+      if (hub?.webPushPublicKey && "serviceWorker" in navigator && "PushManager" in window) {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(hub.webPushPublicKey) }));
+        const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+        await mc.api.devices.registerPush({ kind: "webpush", endpoint: json.endpoint, keys: json.keys });
+        toast(t("Notifications are on for this browser, even when Postern is closed."));
+      } else toast(t("Notifications are on while Postern is open."));
+      void update({ device: { notifications: true } });
+    } catch (e) {
+      toast.error(t("Notifications couldn't be turned on. {reason}", { reason: errorMessage(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disablePush = async () => {
+    setBusy(true);
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      const sub = await reg?.pushManager.getSubscription();
+      await sub?.unsubscribe();
+      await mc.api.devices.unregisterPush().catch(() => undefined);
+      await update({ device: { notifications: false } });
+      toast(t("Notifications are off for this browser."));
+    } catch (e) {
+      toast.error(t("Notifications couldn't be turned off. {reason}", { reason: errorMessage(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page title={t("Notifications")} description={t("Your Hub delivers notifications to all your devices, so they all follow the same rules.")}>
+      <Section title={t("What to notify")}>
+        <Row label={t("Notify me about")}>
+          <Segmented label={t("Notify me about")} value={s.notifyMode} onChange={(v) => set({ notifyMode: v })} options={[{ value: "all", label: t("All new mail") }, { value: "vip", label: t("VIPs only") }, { value: "none", label: t("Nothing") }]} />
+        </Row>
+        <Row label={t("Quiet hours")} description={s.quietHours.enabled ? t("No notifications between {a} and {b}.", { a: s.quietHours.start, b: s.quietHours.end }) : t("Pause notifications at night.")}>
+          <div className="inline-controls">
+            {s.quietHours.enabled && (
+              <>
+                <input type="time" className="input input-sm" value={s.quietHours.start} onChange={(e) => set({ quietHours: { ...s.quietHours, start: e.target.value } })} aria-label={t("Quiet hours start")} />
+                <span className="muted">–</span>
+                <input type="time" className="input input-sm" value={s.quietHours.end} onChange={(e) => set({ quietHours: { ...s.quietHours, end: e.target.value } })} aria-label={t("Quiet hours end")} />
+              </>
+            )}
+            <Switch checked={s.quietHours.enabled} onChange={(v) => set({ quietHours: { ...s.quietHours, enabled: v } })} label={t("Quiet hours")} />
+          </div>
+        </Row>
+        <Row label={t("Show sender and subject on phones")} description={t("Notifications for phones travel through Apple or Google. Off sends only “New mail”.")}>
+          <Switch checked={s.notifyPreviewOnMobile} onChange={(v) => set({ notifyPreviewOnMobile: v })} label={t("Show sender and subject on phones")} />
+        </Row>
+      </Section>
+      <Section title={t("This device")} description={device?.name}>
+        <Row
+          label={desktop ? t("Notifications on this computer") : t("Notifications in this browser")}
+          description={
+            desktop
+              ? t("Shown by your computer whenever Postern is not the window you're working in.")
+              : perm === "denied"
+                ? t("Blocked for this site. Allow notifications in your browser's site settings, then turn them on here.")
+                : hub?.webPushPublicKey
+                  ? t("Arrive even when Postern is closed.")
+                  : isDemo
+                    ? t("In the demo, notifications show while this tab is open.")
+                    : t("Shown while Postern is open in a tab. Your Hub isn't set up to deliver them when it is closed.")
+          }
+        >
+          {desktop ? (
+            <Switch checked={d.notifications} onChange={(v) => void update({ device: { notifications: v } })} label={t("Notifications on this computer")} />
+          ) : d.notifications && perm === "granted" ? (
+            <button type="button" className="btn btn-sm" onClick={() => void disablePush()} disabled={busy}>
+              {busy ? <Spinner size={12} /> : null} {t("Turn off")}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void enablePush()} disabled={busy || perm === "denied"}>
+              {busy ? <Spinner size={12} /> : <Bell />} {t("Turn on")}
+            </button>
+          )}
+        </Row>
+        <Row label={t("Sound")} description={t("Play a sound with each notification.")}>
+          <Switch checked={d.sound} onChange={(v) => void update({ device: { sound: v } })} label={t("Sound")} />
+        </Row>
+        <DefaultMailApp />
+        <DesktopAppOptions />
+      </Section>
+      <AlertChannelSettings />
+    </Page>
+  );
+}
+
+/**
+ * Records a shortcut. Any key can start a two-key sequence; keys already used by another action
+ * are refused with the reason, and recording goes on until free keys are pressed or Esc cancels.
+ */
+function Recorder({ id, custom, onDone, onCancel }: { id: string; custom: Record<string, string>; onDone: (keys: string) => void; onCancel: () => void }) {
+  const [first, setFirst] = useState<string | null>(null);
+  const [clash, setClash] = useState<{ keys: string; other: string } | null>(null);
+  const live = useRef({ first, custom, onDone, onCancel });
+  live.current = { first, custom, onDone, onCancel };
+
+  useEffect(() => {
+    const finish = (keys: string) => {
+      const other = findConflict(id, keys, live.current.custom);
+      setFirst(null);
+      if (other) setClash({ keys, other });
+      else live.current.onDone(keys);
+    };
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (MODIFIER_KEYS.includes(e.key) || e.isComposing) return;
+      if (timer) clearTimeout(timer);
+      const step = recordStep(live.current.first, eventCombo(e));
+      if (step.kind === "cancel") live.current.onCancel();
+      else if (step.kind === "done") finish(step.keys);
+      else {
+        setClash(null);
+        setFirst(step.first);
+        // No second key: the first one alone is the shortcut.
+        timer = setTimeout(() => finish(step.first), 900);
+      }
+    };
+    // Clicking anywhere else stops recording.
+    const onDown = () => live.current.onCancel();
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("mousedown", onDown);
+      if (timer) clearTimeout(timer);
+    };
+  }, [id]);
+
+  if (clash)
+    return (
+      <span className="recording is-clash" role="alert">
+        <Keys keys={clash.keys} /> {t("is used by “{action}”. Press other keys, or Esc to cancel.", { action: t(shortcutLabel(clash.other)) })}
+      </span>
+    );
+  return (
+    <span className="recording" role="status">
+      {first ? (
+        <>
+          <Keys keys={first} /> {t("then… (a second key, or wait)")}
+        </>
+      ) : (
+        t("Press the keys… Esc cancels")
+      )}
+    </span>
+  );
+}
+
+export function ShortcutSettings() {
+  const s = useSettings();
+  const update = useUpdateSettings();
+  const bindings = resolveBindings(s.customShortcuts);
+  const [recording, setRecording] = useState<string | null>(null);
+  const groups = [...new Set(SHORTCUTS.map((x) => x.group))];
+  const setKeys = (id: string, keys: string | undefined) => {
+    const next = { ...s.customShortcuts };
+    if (keys === undefined) delete next[id];
+    else next[id] = keys;
+    void update({ account: { customShortcuts: next } });
+  };
+  return (
+    <Page title={t("Keyboard shortcuts")} description={t("Press ? on any screen to see them all. ⌘K or Ctrl+K opens the command palette.")}>
+      <Section>
+        <Row label={t("Single-key shortcuts")} description={t("Turn off if you use a screen reader or keyboard tools that use the same keys. Shortcuts with ⌘ or Ctrl keep working.")}>
+          <Switch checked={s.shortcuts === "default"} onChange={(v) => void update({ account: { shortcuts: v ? "default" : "off" } })} label={t("Single-key shortcuts")} />
+        </Row>
+      </Section>
+      {groups.map((g) => (
+        <Section key={g} title={t(g)}>
+          {SHORTCUTS.filter((x) => x.group === g).map((x) => {
+            if (x.rebindable === false)
+              return (
+                <Row
+                  key={x.id}
+                  label={t(x.label)}
+                  description={
+                    <>
+                      {t("Follows “Send with”.")} <Link to="/settings/reading">{t("Change it in Reading & sending")}</Link>
+                    </>
+                  }
+                >
+                  <Keys keys={s.sendShortcut} />
+                </Row>
+              );
+            const keys = bindings.get(x.id) ?? "";
+            const custom = s.customShortcuts[x.id] !== undefined;
+            const extra = custom ? [] : (x.alt ?? []).slice(0, 1);
+            // Bindings saved before conflicts were refused can still overlap.
+            const clash = recording === x.id ? null : findConflict(x.id, keys, s.customShortcuts);
+            return (
+              <Row key={x.id} label={t(x.label)} description={clash ? <span className="error-text">{t("Also used by “{action}”: only one of them works. Change one.", { action: t(shortcutLabel(clash)) })}</span> : undefined}>
+                <div className="inline-controls">
+                  {recording === x.id ? (
+                    <Recorder
+                      id={x.id}
+                      custom={s.customShortcuts}
+                      onCancel={() => setRecording(null)}
+                      onDone={(combo) => {
+                        setRecording(null);
+                        setKeys(x.id, combo);
+                        savedToast(t("Shortcut changed"));
+                      }}
+                    />
+                  ) : (
+                    <span className="help-keys">
+                      <Keys keys={keys} />
+                      {extra.map((k) => (
+                        <span key={k} className="help-keys">
+                          <span className="keys-then">{t("or")}</span>
+                          <Keys keys={k} />
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {/* mousedown would cancel a recording that is starting on the same click */}
+                  <button type="button" className="btn btn-sm btn-ghost" onMouseDown={(e) => e.stopPropagation()} onClick={() => setRecording(recording === x.id ? null : x.id)}>
+                    {recording === x.id ? t("Cancel") : t("Change")}
+                  </button>
+                  {keys !== "" && recording !== x.id && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setKeys(x.id, "")}>
+                      {t("Remove")}
+                    </button>
+                  )}
+                  {custom && recording !== x.id && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setKeys(x.id, undefined)}>
+                      {t("Reset")}
+                    </button>
+                  )}
+                </div>
+              </Row>
+            );
+          })}
+          {FIXED_KEYS.filter((x) => x.group === g).map((x) => (
+            <Row key={x.id} label={t(x.label)} description={t("Always this key.")}>
+              <Keys keys={x.keys} />
+            </Row>
+          ))}
+        </Section>
+      ))}
+    </Page>
+  );
+}
+
+export function AiSettings() {
+  const mc = useMC();
+  const s = useSettings();
+  const hub = useSingleton("hub");
+  const update = useUpdateSettings();
+  const [provider, setProvider] = useState<AiConfig["provider"]>("anthropic");
+  const [model, setModel] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const available = !!hub?.capabilities.includes("ai");
+  const config = useLoad<AiConfig | null>(() => (available ? mc.api.ai.config() : Promise.resolve(null)), [mc, available]);
+  const cfg = config.data;
+  useEffect(() => {
+    if (!cfg) return;
+    setProvider(cfg.provider);
+    setModel(cfg.model);
+    setBaseUrl(cfg.baseUrl ?? "");
+  }, [cfg]);
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const c = await mc.api.ai.setConfig({ provider, model: model || undefined, baseUrl: baseUrl || undefined, apiKey: apiKey || undefined });
+      config.setData(() => c);
+      setApiKey("");
+      savedToast(t("AI settings saved"));
+    } catch (e) {
+      toast.error(t("The AI settings weren't saved. {reason}", { reason: errorMessage(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Page title={t("AI assist")} description={t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize or Draft with AI.")}>
+      {!available ? (
+        <Section>
+          <Row label={t("AI assist isn't turned on for your Hub")} description={t("A Hub admin can turn it on.")} />
+        </Section>
+      ) : (
+        <>
+          <Section>
+            <Row label={t("Show AI buttons")} description={t("Adds Summarize to conversations and Draft with AI to replies.")}>
+              <Switch checked={s.aiEnabled} onChange={(v) => void update({ account: { aiEnabled: v } })} label={t("Show AI buttons")} />
+            </Row>
+          </Section>
+          <Section title={t("AI service")}>
+            <Loaded load={config} what={t("the AI settings")}>
+              {() => (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void save();
+                  }}
+                >
+                  <Row label={t("Provider")}>
+                    <Segmented label={t("Provider")} value={provider} onChange={setProvider} options={[{ value: "anthropic", label: "Anthropic" }, { value: "openai-compatible", label: t("OpenAI-compatible or local") }]} />
+                  </Row>
+                  <Row label={t("Model")} htmlFor="ai-model" description={provider === "anthropic" ? t("For example claude-haiku-5-5 for summaries, claude-sonnet-5-5 for drafting.") : t("The model name your service expects.")}>
+                    <input id="ai-model" className="input input-sm" value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
+                  </Row>
+                  {provider === "openai-compatible" && (
+                    <Row label={t("Web address")} htmlFor="ai-url" description={t("For example http://ollama.local:11434/v1")}>
+                      <input id="ai-url" className="input input-sm" type="url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} />
+                    </Row>
+                  )}
+                  <Row label={t("API key")} htmlFor="ai-key" description={cfg?.hasKey ? t("A key is saved on your Hub. Enter a new one to replace it.") : t("Saved on your Hub, encrypted.")}>
+                    <input id="ai-key" className="input input-sm input-mono" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={cfg?.hasKey ? "••••••••" : ""} autoComplete="off" />
+                  </Row>
+                  <div className="set-row set-row-end">
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                      {busy ? <Spinner size={12} /> : null} {t("Save")}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </Loaded>
+          </Section>
+        </>
+      )}
+    </Page>
+  );
+}
+
+export { ColorPicker };

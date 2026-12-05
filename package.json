@@ -1,0 +1,19 @@
+{
+  "name": "postern",
+  "private": true,
+  "description": "Self-hosted, cross-provider mail client: the Hub (Go) plus web, desktop and mobile apps.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @postern/web dev",
+    "build:web": "pnpm --filter @postern/web build",
+    "build:hub": "./scripts/build-hub.sh",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:core-e2e": "node --test --test-concurrency=1 tests/e2e/core.e2e.test.ts",
+    "lint": "pnpm -r --if-present lint"
+  }
+}

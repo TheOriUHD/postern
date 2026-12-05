@@ -1,0 +1,2483 @@
+/**
+ * FakeHub — an in-memory implementation of the Hub API behind the same
+ * Transport/SocketFactory interfaces as the real network. Used by tests,
+ * for UI development before the Hub exists, and as the app's demo mode.
+ */
+import {
+  DEFAULT_ACCOUNT_SETTINGS,
+  DEFAULT_DEVICE_SETTINGS,
+  type AccountSettings,
+  type AddMailboxRequest,
+  type ApiErrorBody,
+  type AuthResult,
+  type Bootstrap,
+  type Change,
+  type ClientKind,
+  type Command,
+  type CommandResult,
+  type Contact,
+  type Counts,
+  type Device,
+  type DeviceSettings,
+  type DiscoverResult,
+  type Draft,
+  type DraftInput,
+  type EntityName,
+  type ErrorCode,
+  type Folder,
+  type FolderPref,
+  type FolderRole,
+  type HubInfo,
+  type ID,
+  type Identity,
+  type Invite,
+  type Mailbox,
+  type MailNotification,
+  type Mark,
+  type MarkUpdate,
+  type Message,
+  type MessageBody,
+  type OutboxItem,
+  type Rule,
+  type RuleSettings,
+  type RuleStep,
+  RULE_SENDING_STEPS,
+  type SearchSuggestion,
+  type SecurityEvent,
+  type Sender,
+  type SenderUpdate,
+  type ServerWsMessage,
+  type Space,
+  type Split,
+  type Tag,
+  type Template,
+  type ThreadListQuery,
+  type ThreadSummary,
+  type VaultMailbox,
+  type Upload,
+  type User,
+  type ViewId,
+} from "@postern/protocol";
+import type { SocketFactory, SocketLike, Transport, TransportRequest, TransportResponse } from "../transport";
+import { domainOf } from "../util/address";
+import { htmlToText } from "../util/mailto";
+import { normalizeMessageIdHeader } from "../notifications";
+import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
+import { compareThreads, hasRole, isSnoozed, matchesQuery, threadSortKey, type PredicateContext } from "../views";
+import { FakeRules } from "./rules";
+import { demoImageDataUri, demoImageSvg, generateDemoData, rng, type AttachmentData, type BodyRecord, type ThreadMeta } from "./data";
+
+export { generateDemoData } from "./data";
+
+/** A request as scripted failures see it (`FakeHub.fail`). */
+export interface FakeRequest {
+  method: string;
+  path: string;
+  query: { get(k: string): string | null; has(k: string): boolean };
+}
+
+export interface FakeHubOptions {
+  /** "signedIn" (default), "signedOut" (user exists, show login), "setup" (fresh Hub, setup wizard). */
+  start?: "signedIn" | "signedOut" | "setup";
+  /** Simulated network latency range in ms (default 0). */
+  latency?: [number, number];
+  /** Deliver a new message every so often (demo mode). */
+  liveMail?: boolean;
+  /** Clock override for tests. */
+  now?: () => number;
+  seed?: number;
+  /** Seed demo mail (default true). */
+  seedData?: boolean;
+  /**
+   * Pretend to be a device's local mail engine (direct mode): /info reports mode "engine",
+   * the Hub URL and the offline-first link status (DIRECT-MODE.md §11). Toggle the simulated
+   * Hub with `setHubOnline()`. Used for UI development of the desktop/mobile engine mode.
+   */
+  engine?: boolean | { hubUrl?: string; /** delay before queued changes count as replayed after the Hub is back (ms, default 0) */ replayMs?: number };
+}
+
+/** Hub-only routes (DIRECT-MODE.md §11): a device engine answers 503 provider_error while its Hub is away. */
+const HUB_ONLY = [/^\/account(\/|$)/, /^\/devices(\/|$)/, /^\/admin\//, /^\/pairing(\/|$)/, /^\/auth\/(app-code|invites|register|logout)/, /^\/mailboxes\/oauth\/start$/, /^\/mailboxes\/discover$/, /^\/vault\//, /^\/ai\//];
+/** Control-plane writes a device engine applies locally and queues for the Hub while it's away. */
+const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
+/** Commands whose state the Hub owns (written through as marks / senders). */
+const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ErrorCode,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+interface Resp {
+  status: number;
+  body?: unknown;
+  contentType?: string;
+}
+
+const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
+
+function makeResponse(r: Resp): TransportResponse {
+  const contentType = r.contentType ?? (r.body === undefined ? "" : "application/json");
+  const isJson = contentType.includes("json");
+  const payload = isJson ? JSON.stringify(r.body) : r.body;
+  return {
+    status: r.status,
+    headers: { get: (n: string) => (n.toLowerCase() === "content-type" ? contentType : null) },
+    json: async () => (isJson ? JSON.parse(payload as string) : JSON.parse(String(payload))),
+    text: async () => (typeof Blob !== "undefined" && payload instanceof Blob ? await payload.text() : String(payload ?? "")),
+    blob: async () => (typeof Blob !== "undefined" && payload instanceof Blob ? payload : makeBlob(String(payload ?? ""), contentType)),
+  };
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+export class FakeHub {
+  // ───────── state
+  hub: HubInfo;
+  users = new Map<ID, { user: User; password: string }>();
+  currentUserId: ID | null = null;
+  device: Device;
+  devices: Device[] = [];
+  settings: AccountSettings = { ...DEFAULT_ACCOUNT_SETTINGS };
+  deviceSettings: DeviceSettings = { ...DEFAULT_DEVICE_SETTINGS };
+  mailboxes = new Map<ID, Mailbox>();
+  folders = new Map<ID, Folder>();
+  identities = new Map<ID, Identity>();
+  spaces = new Map<ID, Space>();
+  tags = new Map<ID, Tag>();
+  rules = new Map<ID, Rule>();
+  ruleSettings: RuleSettings = {
+    timeZone: "",
+    limits: { perRulePerDay: 100, perMailboxPerDay: 200, breakerPerMinute: 20, breakerPauseMinutes: 15 },
+    custodyRetentionDays: 30,
+    activityRetentionDays: 90,
+  };
+  splits = new Map<ID, Split>();
+  templates = new Map<ID, Template>();
+  drafts = new Map<ID, Draft>();
+  outbox = new Map<ID, OutboxItem>();
+  contacts = new Map<ID, Contact>();
+  messages = new Map<ID, Message>();
+  meta = new Map<ID, ThreadMeta>();
+  bodies = new Map<ID, BodyRecord>();
+  attachmentData = new Map<ID, AttachmentData>();
+  uploads = new Map<ID, { upload: Upload; blob: Blob }>();
+  invites = new Map<ID, Invite>();
+  securityEvents: SecurityEvent[] = [];
+  passkeys: Array<{ id: ID; name: string; createdAt: string; lastUsedAt?: string }> = [];
+  pairingClaims = new Map<ID, { code: string; status: "pending" | "approved" | "denied" | "expired"; deviceName: string; client: ClientKind; pollToken: string; expiresAt: string }>();
+  pairingCodes = new Map<string, string>();
+  deviceFlows = new Map<ID, { polls: number; loginHint?: string }>();
+  aiConfig = { provider: "anthropic" as const, model: "claude-haiku-5-5", hasKey: false };
+  /** Direct-mode control plane (keyed by id). */
+  marks = new Map<ID, Mark>();
+  senders = new Map<ID, Sender>();
+  /** Rule activity, captured mail, the outbound queue and alerts (see ./rules). */
+  readonly ruleData: FakeRules;
+
+  // ───────── change log
+  seq = 0;
+  private changes: Change[] = [];
+  minCursor = 0;
+  private sockets = new Set<FakeSocket>();
+  private commitScheduled = false;
+
+  // ───────── test hooks
+  offline = false;
+  /** Engine mode (options.engine): whether the simulated Hub is reachable, and the queued writes. */
+  readonly engineMode: boolean;
+  hubOnline = true;
+  pendingChanges = 0;
+  lastHubSyncAt: string | undefined;
+  private replayMs = 0;
+  private replayTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Make the next N /commands requests fail with this error. */
+  failCommands: { code: ErrorCode; status: number; count: number; perCommand?: boolean } | null = null;
+  readonly requests: Array<{ method: string; path: string; query?: string }> = [];
+  /** Scripted failures (see `fail`). */
+  private failures: Array<{ match: (r: FakeRequest) => boolean; times: number; status: number; code: ErrorCode }> = [];
+  /** WebSockets can't connect (a proxy that blocks them) while HTTP still works. */
+  blockSockets = false;
+  /**
+   * Behave like a Hub from before "check for new mail", `newestBody`, `sortKey` and the
+   * `/commands` cursor: the route answers 404 and the fields are absent.
+   */
+  older = false;
+  /** Mail that sits at the provider until the next check (`POST /mailboxes/check`) fetches it. */
+  readonly atProvider: Array<Parameters<FakeHub["deliver"]>[0]> = [];
+  /** Mailbox ids of every "check for new mail" request, in order. */
+  readonly checks: ID[][] = [];
+
+  private latency: [number, number];
+  private now: () => number;
+  private timers: Array<ReturnType<typeof setInterval>> = [];
+  private idn = 0;
+  private r: () => number;
+
+  constructor(opts: FakeHubOptions = {}) {
+    this.latency = opts.latency ?? [0, 0];
+    this.now = opts.now ?? Date.now;
+    this.r = rng(opts.seed ?? 11);
+    const start = opts.start ?? "signedIn";
+    this.hub = {
+      name: start === "setup" ? "Postern" : "Ellis Family Mail",
+      version: "0.1.0-demo",
+      apiVersion: 1,
+      capabilities: [
+        "passkeys",
+        "totp",
+        "oidc",
+        "pairing",
+        "webPush",
+        "search",
+        "rules",
+        "splits",
+        "screener",
+        "sendLater",
+        "undoSend",
+        "snooze",
+        "followUp",
+        "templates",
+        "imageProxy",
+        "invites",
+        "ai",
+        "calendarInvites",
+        "gmailOAuth",
+        "microsoftOAuth",
+        "sendWithDraft",
+      ],
+      setupRequired: start === "setup",
+      publicUrl: "https://mail.ellis.family",
+      auth: { password: true, passkeys: true, oidc: { name: "Authentik" }, registration: "invite" },
+      webPushPublicKey: null,
+      mode: opts.engine ? "engine" : "hub",
+      ...(opts.engine ? { hubUrl: (typeof opts.engine === "object" && opts.engine.hubUrl) || "https://mail.ellis.family", engineVersion: "0.1.0-demo" } : {}),
+    };
+    this.engineMode = !!opts.engine;
+    if (typeof opts.engine === "object") this.replayMs = opts.engine.replayMs ?? 0;
+    this.lastHubSyncAt = this.engineMode ? iso(this.now()) : undefined;
+    this.device = {
+      id: "dev_demo_web",
+      name: "Browser on this computer",
+      client: "web",
+      platform: "Web",
+      createdAt: iso(this.now() - 20 * 86400_000),
+      lastSeenAt: iso(this.now()),
+      current: true,
+      pushEnabled: false,
+    };
+    this.ruleData = new FakeRules({
+      now: () => this.now(),
+      rand: () => this.r(),
+      messages: () => this.messages.values(),
+      mailboxes: () => this.mailboxes.values(),
+      folders: () => this.folders.values(),
+      rules: this.rules,
+      queryMatches: (m, query) => {
+        const t = this.allSummaries().find((x) => x.id === m.threadId);
+        return !!t && this.matchesSearch(t, query);
+      },
+      error: (status, code, message) => new HttpError(status, code, message),
+    });
+    if (start !== "setup" && opts.seedData !== false) {
+      this.seed(opts.seed ?? 7);
+      this.ruleData.seed();
+    }
+    if (start === "signedIn" && this.users.size) this.currentUserId = [...this.users.keys()][0]!;
+    this.seq = 1;
+    this.minCursor = 0;
+    if (opts.liveMail) this.startTimers(true);
+  }
+
+  private nid(prefix: string): ID {
+    return `${prefix}_${(this.now() % 1e9).toString(36)}${(++this.idn).toString(36)}`;
+  }
+
+  private seed(seed: number): void {
+    const d = generateDemoData(new Date(this.now()), seed);
+    this.users.set(d.user.id, { user: d.user, password: "demo" });
+    for (const m of d.mailboxes) this.mailboxes.set(m.id, m);
+    for (const f of d.folders) this.folders.set(f.id, f);
+    for (const i of d.identities) this.identities.set(i.id, i);
+    for (const s of d.spaces) this.spaces.set(s.id, s);
+    for (const t of d.tags) this.tags.set(t.id, t);
+    for (const c of d.contacts) this.contacts.set(c.id, c);
+    for (const r of d.rules) this.rules.set(r.id, r);
+    for (const s of d.splits) this.splits.set(s.id, s);
+    for (const t of d.templates) this.templates.set(t.id, t);
+    for (const t of d.drafts) this.drafts.set(t.id, t);
+    for (const o of d.outbox) this.outbox.set(o.id, this.engineMode ? { ...o, owner: "hub" } : o);
+    for (const m of d.messages) this.messages.set(m.id, m);
+    for (const t of d.threads) this.meta.set(t.id, t);
+    this.bodies = d.bodies;
+    this.attachmentData = d.attachments;
+    this.settings = { ...DEFAULT_ACCOUNT_SETTINGS, splitInbox: true, screener: true };
+    this.devices = [
+      this.device,
+      { id: "dev_demo_iphone", name: "Jordan's iPhone", client: "ios", platform: "iOS 20", createdAt: iso(this.now() - 120 * 86400_000), lastSeenAt: iso(this.now() - 3600_000), current: false, pushEnabled: true },
+      { id: "dev_demo_mac", name: "MacBook Pro", client: "desktop", platform: "macOS 17", createdAt: iso(this.now() - 300 * 86400_000), lastSeenAt: iso(this.now() - 2 * 86400_000), current: false, pushEnabled: true },
+    ];
+    this.passkeys = [{ id: "pk_demo", name: "iCloud Keychain", createdAt: iso(this.now() - 90 * 86400_000), lastUsedAt: iso(this.now() - 86400_000) }];
+    this.invites.set("inv_demo", { id: "inv_demo", code: "DEMO-INVITE", url: "https://mail.ellis.family/invite/DEMO-INVITE", role: "member", email: "jess@ellis.family", expiresAt: iso(this.now() + 6 * 86400_000), createdAt: iso(this.now() - 86400_000) });
+    const kinds: SecurityEvent["kind"][] = ["login", "device_paired", "mailbox_added", "login", "passkey_added", "login_failed", "login"];
+    this.securityEvents = kinds.map((kind, i) => ({
+      id: `sev_${i}`,
+      kind,
+      at: iso(this.now() - i * 2.5 * 86400_000),
+      deviceName: ["Browser on this computer", "Jordan's iPhone", "MacBook Pro"][i % 3],
+      ip: `192.168.1.${20 + i}`,
+    }));
+    this.recountFolders();
+  }
+
+  // ───────────────────────────── public adapters ──
+
+  /** Transport for ApiClient. */
+  transport: Transport = async (req) => {
+    if (this.offline) throw new TypeError("Failed to fetch");
+    const [lo, hi] = this.latency;
+    if (hi > 0) await new Promise((r) => setTimeout(r, lo + Math.random() * (hi - lo)));
+    if (req.signal?.aborted) throw abortError();
+    try {
+      return makeResponse(await this.handle(req));
+    } catch (err) {
+      if (err instanceof HttpError) {
+        const body: ApiErrorBody = { error: { code: err.code, message: err.message, details: err.details } };
+        return makeResponse({ status: err.status, body });
+      }
+      const body: ApiErrorBody = { error: { code: "internal", message: err instanceof Error ? err.message : String(err) } };
+      return makeResponse({ status: 500, body });
+    }
+  };
+
+  /** WebSocket factory for SyncEngine. */
+  socketFactory: SocketFactory = () => new FakeSocket(this);
+
+  get signedIn(): boolean {
+    return this.currentUserId !== null;
+  }
+
+  get user(): User | null {
+    return this.currentUserId ? (this.users.get(this.currentUserId)?.user ?? null) : null;
+  }
+
+  /** Stop background timers (tests, teardown). */
+  dispose(): void {
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+    if (this.replayTimer) clearTimeout(this.replayTimer);
+    this.replayTimer = null;
+    for (const s of [...this.sockets]) s.serverClose();
+  }
+
+  /**
+   * Make the next `times` matching requests fail with an HTTP error (default 500 `internal`).
+   * Test hook: `hub.fail((r) => r.path === "/threads" && r.query.has("cursor"))`.
+   */
+  fail(match: (r: FakeRequest) => boolean, opts: { times?: number; status?: number; code?: ErrorCode } = {}): void {
+    this.failures.push({ match, times: opts.times ?? 1, status: opts.status ?? 500, code: opts.code ?? "internal" });
+  }
+
+  /**
+   * Add `count` one-message conversations to a mailbox's inbox, older than everything there
+   * (`newer: true`: newer than everything), the way a backfill does: nothing goes into the
+   * change log unless `emit` is set; `invalidate` adds the "threads changed" hint a backfill
+   * sends instead. Returns the new thread ids, newest first.
+   */
+  addThreads(count: number, opts: { mailboxId?: ID; emit?: boolean; invalidate?: boolean; newer?: boolean; subject?: string } = {}): ID[] {
+    const mbId = opts.mailboxId ?? [...this.mailboxes.keys()][0]!;
+    const mb = this.mailboxes.get(mbId)!;
+    const inbox = this.folderByRole(mbId, "inbox");
+    const all = this.folderByRole(mbId, "all");
+    let edge = opts.newer ? -Infinity : Infinity;
+    for (const m of this.messages.values()) {
+      const at = Date.parse(m.date);
+      edge = opts.newer ? Math.max(edge, at) : Math.min(edge, at);
+    }
+    if (!Number.isFinite(edge)) edge = this.now();
+    const ids: ID[] = [];
+    for (let i = 0; i < count; i++) {
+      const n = ++this.idn;
+      const tid = `thr_bulk${n.toString(36).padStart(6, "0")}`;
+      const mid = `msg_bulk${n.toString(36).padStart(6, "0")}`;
+      const at = opts.newer ? edge + (count - i) * 1000 : edge - (i + 1) * 60_000;
+      const subject = `${opts.subject ?? "Backfilled conversation"} ${n}`;
+      this.messages.set(mid, {
+        id: mid,
+        threadId: tid,
+        mailboxId: mbId,
+        folderIds: [inbox?.id, all?.id].filter((x): x is ID => !!x),
+        from: { name: "Archive Bot", email: "archive@example.net" },
+        to: [{ name: mb.displayName, email: mb.email }],
+        cc: [],
+        bcc: [],
+        replyTo: [],
+        subject,
+        date: iso(at),
+        snippet: `Older mail number ${n}`,
+        seen: true,
+        flagged: false,
+        answered: false,
+        isDraft: false,
+        tagIds: [],
+        attachments: [],
+        size: 2000,
+        messageIdHeader: `<${mid}@example.net>`,
+        references: [],
+        warnings: [],
+        bodyState: "available",
+      });
+      this.bodies.set(mid, { html: `<div><p>${subject}</p></div>`, text: subject, remoteImages: 0, trackers: 0 });
+      this.meta.set(tid, { id: tid, pinned: false, muted: false, category: "people", screened: false });
+      ids.push(tid);
+      if (opts.emit) this.emitThread(tid);
+    }
+    if (opts.invalidate) this.emit("invalidate", "upsert", "threads", { mailboxId: mbId });
+    return ids;
+  }
+
+  /** Close every socket (simulate a network blip). */
+  dropSockets(): void {
+    for (const s of [...this.sockets]) s.serverClose();
+  }
+
+  // ───────────────────────────── engine mode: simulated Hub link ──
+
+  /** /info as served right now (engine mode adds the Hub link status). */
+  info(): HubInfo {
+    // An older Hub does not save and send in one request.
+    const hub = this.older ? { ...this.hub, capabilities: this.hub.capabilities.filter((c) => c !== "sendWithDraft") } : this.hub;
+    if (!this.engineMode) return hub;
+    return { ...hub, hubOnline: this.hubOnline, pendingChanges: this.pendingChanges };
+  }
+
+  /**
+   * Engine mode: simulate the Hub going away / coming back. Offline, Hub-only routes answer
+   * 503 provider_error and control-plane writes are applied locally and counted as pending;
+   * back online, the queue is "replayed" (after `replayMs`) and device-owned scheduled sends
+   * are handed to the Hub.
+   */
+  setHubOnline(online: boolean): void {
+    if (!this.engineMode || this.hubOnline === online) return;
+    this.hubOnline = online;
+    if (this.replayTimer) {
+      clearTimeout(this.replayTimer);
+      this.replayTimer = null;
+    }
+    if (!online) {
+      this.broadcastEngineStatus();
+      return;
+    }
+    const replay = () => {
+      this.replayTimer = null;
+      if (!this.hubOnline) return;
+      this.pendingChanges = 0;
+      this.lastHubSyncAt = iso(this.now());
+      this.handOverScheduled();
+      this.broadcastEngineStatus();
+    };
+    if (this.pendingChanges > 0 && this.replayMs > 0) {
+      this.broadcastEngineStatus(); // online, still syncing
+      this.replayTimer = setTimeout(replay, this.replayMs);
+    } else replay();
+  }
+
+  private broadcastEngineStatus(): void {
+    if (!this.engineMode) return;
+    this.broadcast({ type: "engine.status", hubOnline: this.hubOnline, pendingChanges: this.pendingChanges, ...(this.lastHubSyncAt ? { lastSyncAt: this.lastHubSyncAt } : {}) });
+  }
+
+  private queueForHub(n = 1): void {
+    if (n <= 0) return;
+    this.pendingChanges += n;
+    this.broadcastEngineStatus();
+  }
+
+  /** Device-owned send-later items go to the Hub once it's reachable (if not due yet). */
+  private handOverScheduled(): void {
+    const now = this.now();
+    for (const item of this.outbox.values()) {
+      if (item.owner !== "device" || item.status !== "scheduled" || item.isUndoWindow || Date.parse(item.sendAt) <= now) continue;
+      const next: OutboxItem = { ...item, owner: "hub" };
+      this.outbox.set(item.id, next);
+      this.emit("outbox", "upsert", item.id, next);
+    }
+  }
+
+  /** Change-log entries older than this cursor are compacted away → 410 for older cursors. */
+  expireCursorsBefore(cursor: number): void {
+    this.minCursor = cursor;
+  }
+
+  connectedSockets(): number {
+    return this.sockets.size;
+  }
+
+  private startTimers(liveMail: boolean): void {
+    this.timers.push(setInterval(() => this.tick(), 1000));
+    if (liveMail) {
+      const schedule = () => {
+        const t = setTimeout(
+          () => {
+            if (this.signedIn) this.deliverRandom();
+            schedule();
+          },
+          50_000 + Math.random() * 70_000,
+        );
+        this.timers.push(t as unknown as ReturnType<typeof setInterval>);
+      };
+      schedule();
+    }
+  }
+
+  /** Background work: due sends, snooze wake-ups, backfill progress. */
+  tick(): void {
+    const now = this.now();
+    for (const item of this.outbox.values()) {
+      if ((item.status === "scheduled" || item.status === "sending") && Date.parse(item.sendAt) <= now) this.performSend(item);
+    }
+    for (const m of this.meta.values()) {
+      if (m.snoozedUntil && Date.parse(m.snoozedUntil) <= now) {
+        delete m.snoozedUntil;
+        m.bumpedAt = iso(now);
+        for (const msg of this.threadMessages(m.id)) this.setFolders(msg, this.moveToInboxFolders(msg));
+        this.emitThread(m.id);
+        const s = this.summary(m.id);
+        if (s) this.notify({ kind: "snooze", threadId: m.id, title: "Snoozed conversation is back", body: s.subject, from: s.lastFrom });
+      }
+    }
+    for (const mb of this.mailboxes.values()) {
+      if (mb.status === "backfilling") {
+        const progress = Math.min(1, mb.backfill.progress + 0.12);
+        const done = progress >= 1;
+        const next: Mailbox = { ...mb, backfill: { done, progress }, status: done ? "live" : "backfilling", lastSyncAt: iso(now) };
+        this.mailboxes.set(mb.id, next);
+        this.emit("mailbox", "upsert", mb.id, next);
+        this.emit("invalidate", "upsert", "threads", { mailboxId: mb.id });
+      }
+    }
+  }
+
+  // ───────────────────────────── change log ──
+
+  emit(entity: EntityName, op: "upsert" | "delete", id: ID, data?: unknown): void {
+    this.seq++;
+    this.changes.push({ seq: this.seq, entity, op, id, data: op === "upsert" ? clone(data) : undefined });
+    this.scheduleCommit();
+  }
+
+  private scheduleCommit(): void {
+    if (this.commitScheduled) return;
+    this.commitScheduled = true;
+    queueMicrotask(() => {
+      this.commitScheduled = false;
+      this.broadcast({ type: "changes", cursor: this.seq });
+    });
+  }
+
+  broadcast(msg: ServerWsMessage): void {
+    for (const s of this.sockets) if (s.authed) s.deliver(msg);
+  }
+
+  /** Register a socket (called by FakeSocket). */
+  attach(s: FakeSocket): void {
+    this.sockets.add(s);
+  }
+  detach(s: FakeSocket): void {
+    this.sockets.delete(s);
+  }
+  hello(): ServerWsMessage {
+    return { type: "hello", cursor: this.seq, serverTime: iso(this.now()), deviceId: this.device.id };
+  }
+
+  private changesSince(cursor: number, limit: number): { changes: Change[]; cursor: number; hasMore: boolean } {
+    if (cursor < this.minCursor) throw new HttpError(410, "gone", "Sync cursor expired");
+    const latest = new Map<string, Change>();
+    for (const c of this.changes) {
+      if (c.seq <= cursor) continue;
+      latest.set(`${c.entity}:${c.id}`, c);
+    }
+    const all = [...latest.values()].sort((a, b) => a.seq - b.seq);
+    const page = all.slice(0, limit);
+    const hasMore = all.length > limit;
+    return { changes: page, cursor: hasMore ? page[page.length - 1]!.seq : this.seq, hasMore };
+  }
+
+  notify(n: Omit<MailNotification, "id" | "at">): void {
+    this.broadcast({ type: "notification", notification: { ...n, id: this.nid("ntf"), at: iso(this.now()) } });
+  }
+
+  // ───────────────────────────── mail model ──
+
+  private ctx(): PredicateContext {
+    return { folders: this.folders, spaces: this.spaces, now: this.now() };
+  }
+
+  threadMessages(tid: ID): Message[] {
+    const out: Message[] = [];
+    for (const m of this.messages.values()) if (m.threadId === tid) out.push(m);
+    return out.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  private myEmails(): Set<string> {
+    const s = new Set<string>();
+    for (const i of this.identities.values()) s.add(i.email.toLowerCase());
+    for (const m of this.mailboxes.values()) s.add(m.email.toLowerCase());
+    return s;
+  }
+
+  private contactFor(email: string): Contact | undefined {
+    const e = email.toLowerCase();
+    for (const c of this.contacts.values()) if (c.emails.some((x) => x.toLowerCase() === e)) return c;
+    return undefined;
+  }
+
+  summary(tid: ID): ThreadSummary | null {
+    const msgs = this.threadMessages(tid);
+    if (!msgs.length) return null;
+    const meta = this.meta.get(tid) ?? { id: tid, pinned: false, muted: false, category: "people" as const, screened: false };
+    const last = msgs[msgs.length - 1]!;
+    const folderIds = [...new Set(msgs.flatMap((m) => m.folderIds))];
+    const participants: ThreadSummary["participants"] = [];
+    for (const m of msgs) {
+      if (!participants.some((p) => p.email.toLowerCase() === m.from.email.toLowerCase())) participants.push(m.from);
+    }
+    const me = this.myEmails();
+    const isVip = participants.some((p) => !me.has(p.email.toLowerCase()) && this.contactFor(p.email)?.vip);
+    const s: ThreadSummary = {
+      id: tid,
+      subject: msgs[0]!.subject,
+      snippet: last.snippet,
+      participants: participants.slice(0, 5),
+      lastFrom: last.from,
+      messageCount: msgs.length,
+      unreadCount: msgs.filter((m) => !m.seen).length,
+      lastMessageAt: last.date,
+      mailboxIds: [...new Set(msgs.map((m) => m.mailboxId))],
+      folderIds,
+      tagIds: [...new Set(msgs.flatMap((m) => m.tagIds))],
+      flagged: msgs.some((m) => m.flagged),
+      hasAttachments: msgs.some((m) => m.attachments.some((a) => !a.inline && a.contentType !== "text/calendar")),
+      draftCount: [...this.drafts.values()].filter((d) => d.threadId === tid).length,
+      inInbox: folderIds.some((f) => this.folders.get(f)?.role === "inbox"),
+      pinned: meta.pinned,
+      muted: meta.muted,
+      category: meta.category,
+      isVip,
+      screened: meta.screened,
+    };
+    if (meta.snoozedUntil) s.snoozedUntil = meta.snoozedUntil;
+    if (meta.followUpAt) s.followUpAt = meta.followUpAt;
+    // Like the Hub: the later of the newest message and the moment a snooze brought it back.
+    if (!this.older) s.sortKey = meta.bumpedAt && meta.bumpedAt > last.date ? meta.bumpedAt : last.date;
+    return s;
+  }
+
+  allSummaries(): ThreadSummary[] {
+    const out: ThreadSummary[] = [];
+    for (const tid of this.meta.keys()) {
+      const s = this.summary(tid);
+      if (s) out.push(s);
+    }
+    return out;
+  }
+
+  private emitThread(tid: ID, withMessages = true): void {
+    const s = this.summary(tid);
+    if (s) this.emit("thread", "upsert", tid, s);
+    else this.emit("thread", "delete", tid);
+    if (withMessages) for (const m of this.threadMessages(tid)) this.emit("message", "upsert", m.id, m);
+  }
+
+  private folderByRole(mailboxId: ID, role: FolderRole): Folder | undefined {
+    for (const f of this.folders.values()) if (f.mailboxId === mailboxId && f.role === role) return f;
+    return undefined;
+  }
+
+  private setFolders(m: Message, folderIds: ID[]): void {
+    this.messages.set(m.id, { ...m, folderIds: [...new Set(folderIds)] });
+  }
+
+  private roleIs(fid: ID, ...roles: FolderRole[]): boolean {
+    const r = this.folders.get(fid)?.role;
+    return !!r && roles.includes(r);
+  }
+
+  private moveToInboxFolders(m: Message): ID[] {
+    const inbox = this.folderByRole(m.mailboxId, "inbox");
+    const kept = m.folderIds.filter((f) => !this.roleIs(f, "trash", "spam", "archive"));
+    return inbox ? [...kept, inbox.id] : kept;
+  }
+
+  private recountFolders(): void {
+    const counts = new Map<ID, { unread: number; total: number }>();
+    for (const m of this.messages.values()) {
+      for (const f of m.folderIds) {
+        const c = counts.get(f) ?? { unread: 0, total: 0 };
+        c.total++;
+        if (!m.seen) c.unread++;
+        counts.set(f, c);
+      }
+    }
+    for (const f of this.folders.values()) {
+      const c = counts.get(f.id) ?? { unread: 0, total: 0 };
+      if (c.unread !== f.unreadCount || c.total !== f.totalCount) {
+        const next = { ...f, unreadCount: c.unread, totalCount: c.total };
+        this.folders.set(f.id, next);
+        if (this.seq > 0) this.emit("folder", "upsert", f.id, next);
+      }
+    }
+  }
+
+  /** Deliver a new message (demo live mail). Returns the thread id. */
+  deliver(opts: { mailboxId?: ID; from: { name?: string; email: string }; subject: string; text: string; category?: ThreadSummary["category"]; threadId?: ID }): ID {
+    const mbId = opts.mailboxId ?? [...this.mailboxes.keys()][0]!;
+    const mb = this.mailboxes.get(mbId)!;
+    const tid = opts.threadId ?? this.nid("thr");
+    const mid = this.nid("msg");
+    const inbox = this.folderByRole(mbId, "inbox");
+    const all = this.folderByRole(mbId, "all");
+    const msg: Message = {
+      id: mid,
+      threadId: tid,
+      mailboxId: mbId,
+      folderIds: [inbox?.id, all?.id].filter((x): x is ID => !!x),
+      from: opts.from,
+      to: [{ name: mb.displayName, email: mb.email }],
+      cc: [],
+      bcc: [],
+      replyTo: [],
+      subject: opts.subject,
+      date: iso(this.now()),
+      snippet: opts.text.slice(0, 160),
+      seen: false,
+      flagged: false,
+      answered: false,
+      isDraft: false,
+      tagIds: [],
+      attachments: [],
+      size: 2000 + opts.text.length,
+      messageIdHeader: `<${mid}@${domainOf(opts.from.email)}>`,
+      references: [],
+      warnings: [],
+      bodyState: "available",
+    };
+    this.messages.set(mid, msg);
+    this.bodies.set(mid, { html: `<div><p>${opts.text.replace(/</g, "&lt;").replace(/\n\n/g, "</p><p>")}</p></div>`, text: opts.text, remoteImages: 0, trackers: 0 });
+    if (!this.meta.has(tid)) this.meta.set(tid, { id: tid, pinned: false, muted: false, category: opts.category ?? "people", screened: false });
+    this.recountFolders();
+    this.emitThread(tid);
+    const meta = this.meta.get(tid)!;
+    if (!meta.muted && this.settings.notifyMode !== "none") {
+      this.notify({
+        kind: "mail",
+        threadId: tid,
+        messageId: mid,
+        messageIdHeader: normalizeMessageIdHeader(`<${mid}@${domainOf(opts.from.email)}>`),
+        mailboxId: mbId,
+        from: opts.from,
+        title: opts.from.name ?? opts.from.email,
+        body: opts.subject,
+      });
+    }
+    return tid;
+  }
+
+  deliverRandom(): ID {
+    const pool = [
+      { mb: "mbx_work", from: { name: "Priya Raman", email: "priya@northwind.studio" }, subject: "Quick sync before Thursday?", text: "Do you have ten minutes this afternoon to go over your Q4 bet? I want to make sure we frame it well." },
+      { mb: "mbx_personal", from: { name: "Sam Ellis", email: "sam.ellis@gmail.com" }, subject: "Found the cabin booking link", text: "Booked it for the same weekend next year. You owe me one canoe ride." },
+      { mb: "mbx_work", from: { name: "Trackline", email: "notify@trackline.app" }, subject: "NW-512: Sidebar counts flicker on reconnect moved to Done", text: "Lena Fischer moved NW-512 to Done.", category: "notifications" as const },
+      { mb: "mbx_family", from: { name: "Jess Moreau", email: "jess@ellis.family" }, subject: "Groceries", text: "Can you pick up oat milk and lemons on the way home?" },
+      { mb: "mbx_personal", from: { name: "Parcel Post", email: "tracking@parcelpost.delivery" }, subject: "Your parcel is out for delivery", text: "Estimated delivery today between 12:00 and 16:00.", category: "notifications" as const },
+    ];
+    const p = pool[Math.floor(this.r() * pool.length)]!;
+    return this.deliver({ mailboxId: p.mb, from: p.from, subject: p.subject, text: p.text, category: p.category });
+  }
+
+  // ───────────────────────────── search ──
+
+  private tokenMatches(t: ThreadSummary, tok: QueryToken, msgs: Message[]): boolean {
+    const v = tok.value.toLowerCase();
+    const addrMatch = (a: { name?: string; email: string }) => a.email.toLowerCase().includes(v) || (a.name ?? "").toLowerCase().includes(v);
+    const text = () =>
+      [t.subject, t.snippet, ...msgs.flatMap((m) => [m.from.name ?? "", m.from.email, ...m.to.map((x) => `${x.name ?? ""} ${x.email}`), this.bodies.get(m.id)?.text ?? ""])].join(" ").toLowerCase();
+    const days = (s: string) => {
+      const m = /^(\d+)([dwmy])$/.exec(s);
+      if (!m) return 0;
+      return Number(m[1]) * { d: 1, w: 7, m: 30, y: 365 }[m[2] as "d" | "w" | "m" | "y"];
+    };
+    const size = (s: string) => {
+      const m = /^(\d+(?:\.\d+)?)([kmg]?)b?$/i.exec(s);
+      if (!m) return 0;
+      return Number(m[1]) * ({ "": 1, k: 1024, m: 1024 ** 2, g: 1024 ** 3 }[m[2]!.toLowerCase() as "" | "k" | "m" | "g"] ?? 1);
+    };
+    switch (tok.op) {
+      case undefined:
+        return text().includes(v);
+      case "from":
+        return msgs.some((m) => addrMatch(m.from));
+      case "to":
+        return msgs.some((m) => m.to.some(addrMatch));
+      case "cc":
+        return msgs.some((m) => m.cc.some(addrMatch));
+      case "subject":
+        return t.subject.toLowerCase().includes(v);
+      case "has":
+        if (v === "attachment" || v === "attachments") return t.hasAttachments;
+        if (v === "invite") return msgs.some((m) => !!m.invite);
+        if (v === "link") return msgs.some((m) => (this.bodies.get(m.id)?.html ?? "").includes("<a "));
+        return false;
+      case "filename":
+        return msgs.some((m) => m.attachments.some((a) => a.filename.toLowerCase().includes(v)));
+      case "is":
+        switch (v) {
+          case "unread":
+            return t.unreadCount > 0;
+          case "read":
+            return t.unreadCount === 0;
+          case "starred":
+          case "flagged":
+            return t.flagged;
+          case "pinned":
+            return t.pinned;
+          case "muted":
+            return t.muted;
+          case "vip":
+            return t.isVip;
+          case "snoozed":
+            return isSnoozed(t, this.now());
+          default:
+            return false;
+        }
+      case "in": {
+        const builtin = ["inbox", "sent", "archive", "trash", "spam", "all", "starred", "snoozed"];
+        if (v === "drafts") return t.draftCount > 0;
+        if (builtin.includes(v)) return matchesQuery(t, { view: v as ViewId }, this.ctx()) === true;
+        return t.folderIds.some((f) => {
+          const folder = this.folders.get(f);
+          return folder && (folder.name.toLowerCase() === v || folder.path.toLowerCase() === v);
+        });
+      }
+      case "mailbox":
+        return t.mailboxIds.some((id) => this.mailboxes.get(id)?.email.toLowerCase().includes(v));
+      case "space": {
+        const sp = [...this.spaces.values()].find((s) => s.name.toLowerCase() === v);
+        return !!sp && t.mailboxIds.some((m) => sp.mailboxIds.includes(m));
+      }
+      case "tag":
+        return t.tagIds.some((id) => this.tags.get(id)?.name.toLowerCase() === v);
+      case "category":
+        return t.category === v;
+      case "before":
+        return t.lastMessageAt < new Date(v).toISOString();
+      case "after":
+        return t.lastMessageAt >= new Date(v).toISOString();
+      case "older_than":
+        return Date.parse(t.lastMessageAt) < this.now() - days(v) * 86400_000;
+      case "newer_than":
+        return Date.parse(t.lastMessageAt) >= this.now() - days(v) * 86400_000;
+      case "larger":
+        return msgs.some((m) => m.size > size(v));
+      case "smaller":
+        return msgs.every((m) => m.size < size(v));
+      case "list":
+        return msgs.some((m) => !!m.listUnsubscribe && domainOf(m.from.email).includes(v));
+      default:
+        return text().includes(v);
+    }
+  }
+
+  /** Evaluate a query (AND of terms; OR binds adjacent terms). */
+  matchesSearch(t: ThreadSummary, q: string): boolean {
+    const tokens = tokenizeQuery(q);
+    if (!tokens.length) return true;
+    const msgs = this.threadMessages(t.id);
+    const clauses: QueryToken[][] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i]!;
+      if (tok.or) continue;
+      if (tokens[i - 1]?.or && clauses.length) clauses[clauses.length - 1]!.push(tok);
+      else clauses.push([tok]);
+    }
+    const hasInTerm = tokens.some((tok) => tok.op === "in");
+    if (!hasInTerm && (hasRole(t, "trash", this.folders) || hasRole(t, "spam", this.folders))) return false;
+    return clauses.every((cl) => cl.some((tok) => this.tokenMatches(t, tok, msgs) !== tok.negated));
+  }
+
+  // ───────────────────────────── counts ──
+
+  counts(scope: { space?: ID; mailbox?: ID }): Counts {
+    const ctx = this.ctx();
+    const all = this.allSummaries();
+    const views: Counts["views"] = {};
+    const q = (view: ViewId, split?: string): ThreadListQuery => ({ view, space: scope.space, mailbox: scope.mailbox, split });
+    for (const v of ["inbox", "starred", "snoozed", "followups", "screener", "spam"] as const) {
+      const list = all.filter((t) => matchesQuery(t, q(v), ctx) === true);
+      views[v] = { total: list.length, unread: list.filter((t) => t.unreadCount > 0).length };
+    }
+    const splits: Counts["splits"] = {};
+    for (const c of ["people", "notifications", "newsletters"] as const) {
+      const list = all.filter((t) => matchesQuery(t, q("inbox", c), ctx) === true);
+      splits[c] = { total: list.length, unread: list.filter((t) => t.unreadCount > 0).length };
+    }
+    for (const s of this.splits.values()) {
+      if (s.builtin || !s.query) continue;
+      const list = all.filter((t) => matchesQuery(t, q("inbox"), ctx) === true && this.matchesSearch(t, s.query!));
+      splits[s.id] = { total: list.length, unread: list.filter((t) => t.unreadCount > 0).length };
+    }
+    const mailboxes: Counts["mailboxes"] = {};
+    for (const mb of this.mailboxes.values()) {
+      mailboxes[mb.id] = { inboxUnread: all.filter((t) => t.mailboxIds.includes(mb.id) && matchesQuery(t, { view: "inbox" }, ctx) && t.unreadCount > 0).length };
+    }
+    const tags: Counts["tags"] = {};
+    for (const tag of this.tags.values()) {
+      const list = all.filter((t) => t.tagIds.includes(tag.id));
+      tags[tag.id] = { total: list.length, unread: list.filter((t) => t.unreadCount > 0).length };
+    }
+    return { views, splits, mailboxes, tags };
+  }
+
+  // ───────────────────────────── commands ──
+
+  private applyCommand(cmd: Command): CommandResult {
+    const forThreads = (ids: ID[], fn: (m: Message) => Message | null) => {
+      for (const tid of ids) {
+        if (!this.meta.has(tid)) continue;
+        for (const m of this.threadMessages(tid)) {
+          const next = fn(m);
+          if (next) this.messages.set(m.id, next);
+          else {
+            this.messages.delete(m.id);
+            this.emit("message", "delete", m.id);
+          }
+        }
+      }
+    };
+    const metaPatch = (ids: ID[], patch: (m: ThreadMeta) => void) => {
+      for (const tid of ids) {
+        const m = this.meta.get(tid);
+        if (m) patch(m);
+      }
+    };
+    let touched: ID[] = [];
+    switch (cmd.type) {
+      case "thread.markRead":
+        forThreads(cmd.threadIds, (m) => m);
+        for (const tid of cmd.threadIds) {
+          const msgs = this.threadMessages(tid);
+          msgs.forEach((m, i) => this.messages.set(m.id, { ...m, seen: cmd.read ? true : i === msgs.length - 1 ? false : m.seen }));
+        }
+        touched = cmd.threadIds;
+        break;
+      case "thread.flag":
+        for (const tid of cmd.threadIds) {
+          const msgs = this.threadMessages(tid);
+          msgs.forEach((m, i) => this.messages.set(m.id, { ...m, flagged: cmd.flagged ? i === msgs.length - 1 || m.flagged : false }));
+        }
+        touched = cmd.threadIds;
+        break;
+      case "thread.archive":
+        forThreads(cmd.threadIds, (m) => {
+          const archive = this.folderByRole(m.mailboxId, "archive");
+          const kept = m.folderIds.filter((f) => !this.roleIs(f, "inbox"));
+          return { ...m, folderIds: [...new Set(archive ? [...kept, archive.id] : kept)] };
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.moveToInbox":
+        forThreads(cmd.threadIds, (m) => ({ ...m, folderIds: [...new Set(this.moveToInboxFolders(m))] }));
+        metaPatch(cmd.threadIds, (m) => {
+          m.screened = false;
+          delete m.snoozedUntil;
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.trash":
+        forThreads(cmd.threadIds, (m) => {
+          const trash = this.folderByRole(m.mailboxId, "trash");
+          return { ...m, folderIds: trash ? [trash.id] : [] };
+        });
+        metaPatch(cmd.threadIds, (m) => {
+          m.pinned = false;
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.spam":
+        forThreads(cmd.threadIds, (m) => {
+          if (cmd.spam) {
+            const spam = this.folderByRole(m.mailboxId, "spam");
+            return { ...m, folderIds: spam ? [spam.id] : [] };
+          }
+          return { ...m, folderIds: this.moveToInboxFolders({ ...m, folderIds: m.folderIds.filter((f) => !this.roleIs(f, "spam")) }) };
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.delete":
+        for (const tid of cmd.threadIds) {
+          for (const m of this.threadMessages(tid)) {
+            this.messages.delete(m.id);
+            this.emit("message", "delete", m.id);
+          }
+          this.meta.delete(tid);
+          this.emit("thread", "delete", tid);
+        }
+        this.recountFolders();
+        return { id: cmd.id, ok: true };
+      case "thread.move": {
+        const target = this.folders.get(cmd.folderId);
+        if (!target) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Folder not found" } };
+        forThreads(cmd.threadIds, (m) => {
+          if (m.mailboxId !== target.mailboxId) return m;
+          const kept = m.folderIds.filter((f) => this.roleIs(f, "all", "sent"));
+          return { ...m, folderIds: [...new Set([...kept, target.id])] };
+        });
+        touched = cmd.threadIds;
+        break;
+      }
+      case "thread.tag":
+        forThreads(cmd.threadIds, (m) => ({ ...m, tagIds: cmd.add ? [...new Set([...m.tagIds, cmd.tagId])] : m.tagIds.filter((t) => t !== cmd.tagId) }));
+        touched = cmd.threadIds;
+        break;
+      case "thread.snooze":
+        metaPatch(cmd.threadIds, (m) => {
+          if (cmd.until) m.snoozedUntil = cmd.until;
+          else delete m.snoozedUntil;
+        });
+        if (!cmd.until) forThreads(cmd.threadIds, (m) => ({ ...m, folderIds: this.moveToInboxFolders(m) }));
+        touched = cmd.threadIds;
+        break;
+      case "thread.pin":
+        metaPatch(cmd.threadIds, (m) => {
+          m.pinned = cmd.pinned;
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.mute":
+        metaPatch(cmd.threadIds, (m) => {
+          m.muted = cmd.muted;
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.followUp":
+        metaPatch(cmd.threadIds, (m) => {
+          if (cmd.at) m.followUpAt = cmd.at;
+          else delete m.followUpAt;
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.unsubscribe": {
+        const last = this.threadMessages(cmd.threadId).at(-1);
+        if (!last?.listUnsubscribe) return { id: cmd.id, ok: false, error: { code: "invalid_request", message: "This sender doesn't support unsubscribing" } };
+        return { id: cmd.id, ok: true, data: { method: last.listUnsubscribe.oneClick ? "oneclick" : last.listUnsubscribe.mailto ? "mailto" : "url", url: last.listUnsubscribe.url } };
+      }
+      case "message.markRead":
+      case "message.flag":
+      case "message.trash": {
+        const tids = new Set<ID>();
+        for (const id of cmd.messageIds) {
+          const m = this.messages.get(id);
+          if (!m) continue;
+          tids.add(m.threadId);
+          if (cmd.type === "message.markRead") this.messages.set(id, { ...m, seen: cmd.read });
+          else if (cmd.type === "message.flag") this.messages.set(id, { ...m, flagged: cmd.flagged });
+          else {
+            const trash = this.folderByRole(m.mailboxId, "trash");
+            this.messages.delete(id);
+            this.emit("message", "delete", id);
+            void trash;
+          }
+        }
+        touched = [...tids];
+        break;
+      }
+      case "folder.markAllRead": {
+        const tids = new Set<ID>();
+        for (const m of this.messages.values()) {
+          if (m.folderIds.includes(cmd.folderId) && !m.seen) {
+            this.messages.set(m.id, { ...m, seen: true });
+            tids.add(m.threadId);
+          }
+        }
+        touched = [...tids];
+        break;
+      }
+      case "sender.vip":
+      case "sender.block":
+      case "sender.allowImages":
+      case "sender.screen": {
+        let c = this.contactFor(cmd.email);
+        if (!c) {
+          c = { id: this.nid("cnt"), emails: [cmd.email], vip: false, blocked: false, allowImages: false, screening: "none", messageCount: 0, sentCount: 0 };
+        }
+        if (cmd.type === "sender.vip") c = { ...c, vip: cmd.vip };
+        else if (cmd.type === "sender.block") c = { ...c, blocked: cmd.blocked };
+        else if (cmd.type === "sender.allowImages") c = { ...c, allowImages: cmd.allow };
+        else c = { ...c, screening: cmd.decision === "allow" ? "allowed" : "blocked" };
+        this.contacts.set(c.id, c);
+        this.emit("contact", "upsert", c.id, c);
+        const email = cmd.email.toLowerCase();
+        for (const s of this.allSummaries()) {
+          if (!s.participants.some((p) => p.email.toLowerCase() === email)) continue;
+          if (cmd.type === "sender.screen" && s.screened) {
+            const meta = this.meta.get(s.id)!;
+            meta.screened = false;
+            if (cmd.decision === "block") {
+              forThreads([s.id], (m) => {
+                const spam = this.folderByRole(m.mailboxId, "spam");
+                return { ...m, folderIds: spam ? [spam.id] : [] };
+              });
+            }
+          }
+          touched.push(s.id);
+        }
+        break;
+      }
+      case "invite.respond": {
+        const m = this.messages.get(cmd.messageId);
+        if (!m?.invite) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Invitation not found" } };
+        this.messages.set(m.id, { ...m, invite: { ...m.invite, myStatus: cmd.response } });
+        touched = [m.threadId];
+        break;
+      }
+    }
+    this.recountFolders();
+    for (const tid of new Set(touched)) this.emitThread(tid);
+    return { id: cmd.id, ok: true };
+  }
+
+  // ───────────────────────────── compose ──
+
+  private draftFromInput(input: DraftInput, existing?: Draft): Draft {
+    const now = iso(this.now());
+    const attachments = (input.attachmentIds ?? []).map((id) => this.uploads.get(id)?.upload ?? existing?.attachments.find((a) => a.id === id)).filter((x): x is Upload => !!x);
+    const { attachmentIds: _a, ...rest } = input;
+    let threadId = existing?.threadId;
+    const ref = input.inReplyToMessageId ?? input.forwardOfMessageId;
+    if (!threadId && input.inReplyToMessageId && ref) threadId = this.messages.get(ref)?.threadId;
+    return {
+      ...rest,
+      id: existing?.id ?? input.id ?? this.nid("drf"),
+      threadId,
+      attachments,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      lastDeviceId: this.device.id,
+    };
+  }
+
+  /** PUT /drafts/{id}: a `baseUpdatedAt` older than another device's save is a conflict. */
+  private updateDraft(d: Draft, B: Record<string, unknown>): Draft {
+    const base = B.baseUpdatedAt as string | undefined;
+    if (base && base < d.updatedAt && d.lastDeviceId !== this.device.id) throw new HttpError(409, "conflict", "This draft was edited on another device", { draft: d });
+    const { baseUpdatedAt: _b, ...input } = B;
+    const next = this.draftFromInput(input as unknown as DraftInput, d);
+    this.drafts.set(d.id, next);
+    this.emit("draft", "upsert", d.id, next);
+    return next;
+  }
+
+  private performSend(item: OutboxItem): void {
+    const draft = this.drafts.get(item.draftId);
+    if (!draft) {
+      const next = { ...item, status: "failed" as const, error: "Draft is missing" };
+      this.outbox.set(item.id, next);
+      this.emit("outbox", "upsert", item.id, next);
+      return;
+    }
+    const identity = this.identities.get(draft.identityId ?? "") ?? [...this.identities.values()][0]!;
+    const sent = this.folderByRole(identity.mailboxId, "sent");
+    const all = this.folderByRole(identity.mailboxId, "all");
+    const replyTo = draft.inReplyToMessageId ? this.messages.get(draft.inReplyToMessageId) : undefined;
+    const tid = replyTo?.threadId ?? draft.threadId ?? this.nid("thr");
+    const mid = this.nid("msg");
+    const text = draft.text ?? htmlToText(draft.html);
+    const msg: Message = {
+      id: mid,
+      threadId: tid,
+      mailboxId: identity.mailboxId,
+      folderIds: [sent?.id, all?.id, ...(replyTo ? replyTo.folderIds.filter((f) => this.roleIs(f, "inbox", "archive", "custom")) : [])].filter((x): x is ID => !!x),
+      from: { name: identity.name, email: identity.email },
+      to: draft.to,
+      cc: draft.cc,
+      bcc: draft.bcc,
+      replyTo: [],
+      subject: draft.subject || "(no subject)",
+      date: iso(this.now()),
+      snippet: text.replace(/\s+/g, " ").slice(0, 160),
+      seen: true,
+      flagged: false,
+      answered: false,
+      isDraft: false,
+      tagIds: [],
+      attachments: draft.attachments.map((u) => ({ id: u.id, filename: u.filename, contentType: u.contentType, size: u.size, inline: !!u.contentId, contentId: u.contentId })),
+      size: 2000 + draft.html.length,
+      messageIdHeader: `<${mid}@${domainOf(identity.email)}>`,
+      inReplyTo: replyTo?.messageIdHeader,
+      references: replyTo ? [...replyTo.references, replyTo.messageIdHeader] : [],
+      warnings: [],
+      bodyState: "available",
+    };
+    for (const u of draft.attachments) {
+      const up = this.uploads.get(u.id);
+      if (up) this.attachmentData.set(u.id, { contentType: u.contentType, kind: u.contentType.startsWith("image/") ? "image" : "text", seed: 1, filename: u.filename });
+    }
+    this.messages.set(mid, msg);
+    this.bodies.set(mid, { html: draft.html, text, remoteImages: 0, trackers: 0 });
+    if (!this.meta.has(tid)) this.meta.set(tid, { id: tid, pinned: false, muted: false, category: "people", screened: false });
+    this.drafts.delete(draft.id);
+    this.emit("draft", "delete", draft.id);
+    const next: OutboxItem = { ...item, status: "sent", sentMessageId: mid };
+    this.outbox.set(item.id, next);
+    this.emit("outbox", "upsert", item.id, next);
+    this.recountFolders();
+    this.emitThread(tid);
+    const followUpAt = (item as OutboxItem & { followUpAt?: string }).followUpAt;
+    if (followUpAt) {
+      const meta = this.meta.get(tid)!;
+      meta.followUpAt = followUpAt;
+      this.emitThread(tid, false);
+    }
+  }
+
+  private prefill(mode: "reply" | "replyAll" | "forward", messageId: ID): DraftInput {
+    const m = this.messages.get(messageId);
+    if (!m) throw new HttpError(404, "not_found", "Message not found");
+    const me = this.myEmails();
+    const identity =
+      [...this.identities.values()].find((i) => [...m.to, ...m.cc].some((a) => a.email.toLowerCase() === i.email.toLowerCase())) ??
+      [...this.identities.values()].find((i) => i.mailboxId === m.mailboxId && i.isDefault) ??
+      [...this.identities.values()][0];
+    const fromMe = me.has(m.from.email.toLowerCase());
+    const replyTargets = m.replyTo.length ? m.replyTo : fromMe ? m.to : [m.from];
+    let to = mode === "forward" ? [] : replyTargets;
+    let cc: typeof m.cc = [];
+    if (mode === "replyAll") {
+      const all = [...m.to, ...m.cc].filter((a) => !me.has(a.email.toLowerCase()) && !to.some((t) => t.email === a.email));
+      cc = all;
+    }
+    to = to.filter((a) => !me.has(a.email.toLowerCase()) || fromMe);
+    const body = this.bodies.get(m.id);
+    const date = new Date(m.date).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const person = (a: { name?: string; email: string }) => (a.name && a.name.toLowerCase() !== a.email.toLowerCase() ? `${a.name} <${a.email}>` : a.email);
+    const people = (l: { name?: string; email: string }[]) => l.map(person).join(", ");
+    const quoted = body?.html ?? "";
+    // Same shapes as the Hub's prefill (hub/internal/mail/compose/prefill.go).
+    const quoteBlock =
+      mode === "forward"
+        ? `<div class="mc-forward">---------- Forwarded message ---------<br>\nFrom: ${esc(person(m.from))}<br>\nDate: ${esc(date)}<br>\nSubject: ${esc(m.subject)}<br>\n${m.to.length ? `To: ${esc(people(m.to))}<br>\n` : ""}${m.cc.length ? `Cc: ${esc(people(m.cc))}<br>\n` : ""}<br>\n${quoted}\n</div>`
+        : `<div class="mc-quote">\n<div class="mc-attribution">${esc(`On ${date}, ${person(m.from)} wrote:`)}</div>\n<blockquote type="cite" style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">\n${quoted}\n</blockquote>\n</div>`;
+    const signatureBlock = identity?.signatureHtml?.trim()
+      ? `<div class="mc-signature" data-mc-signature="${esc(identity.id)}">${identity.signatureHtml}</div>\n`
+      : "";
+    const subjectBase = m.subject.replace(/^(re|fwd?):\s*/i, "");
+    return {
+      identityId: identity?.id ?? null,
+      to,
+      cc,
+      bcc: [],
+      subject: mode === "forward" ? `Fwd: ${subjectBase}` : `Re: ${subjectBase}`,
+      html: `<p><br></p>\n${signatureBlock}${quoteBlock}`,
+      attachmentIds: [],
+      replyMode: mode,
+      inReplyToMessageId: mode === "forward" ? undefined : m.id,
+      forwardOfMessageId: mode === "forward" ? m.id : undefined,
+      includeOriginalAttachments: mode === "forward" ? true : undefined,
+    };
+  }
+
+  private renderBody(m: Message, remote: "load" | "block" | undefined): MessageBody {
+    const rec = this.bodies.get(m.id) ?? { html: "", text: "", remoteImages: 0, trackers: 0 };
+    const contact = this.contactFor(m.from.email);
+    const allow = remote === "load" || (remote !== "block" && (this.settings.remoteImages === "allow" || (this.settings.remoteImages === "known" && !!contact?.allowImages)));
+    let html = rec.html;
+    let n = 0;
+    if (rec.remoteImages > 0) {
+      html = html.replace(/<img([^>]*?)src="https:\/\/[^"]+"([^>]*)>/g, (_all, a: string, b: string) => {
+        const tracker = /data-tracker/.test(a + b);
+        n++;
+        if (tracker) return "";
+        if (!allow) return "";
+        return `<img${a}src="${demoImageDataUri(n * 97 + m.id.length, "#7a6a58")}"${b}>`;
+      });
+    }
+    return {
+      messageId: m.id,
+      html,
+      text: rec.text,
+      remoteContent: rec.remoteImages === 0 ? "none" : allow ? "loaded" : "blocked",
+      trackersBlocked: rec.trackers,
+    };
+  }
+
+  private attachmentBlob(id: ID): { blob: Blob; type: string } | null {
+    const up = this.uploads.get(id);
+    if (up) return { blob: up.blob, type: up.upload.contentType };
+    const a = this.attachmentData.get(id);
+    if (!a) return null;
+    if (a.kind === "image") {
+      const svg = demoImageSvg(a.seed, ["#e0623f", "#4b63e6", "#169873", "#c98a06"][a.seed % 4]!, 1200, 800);
+      return { blob: makeBlob(svg, "image/svg+xml"), type: "image/svg+xml" };
+    }
+    if (a.kind === "pdf") return { blob: makeBlob(minimalPdf(a.filename), "application/pdf"), type: "application/pdf" };
+    return { blob: makeBlob(`BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n`, a.contentType), type: a.contentType };
+  }
+
+  // ───────────────────────────── auth helpers ──
+
+  private requireAuth(): User {
+    const u = this.user;
+    if (!u) throw new HttpError(401, "unauthorized", "Sign in to continue");
+    return u;
+  }
+
+  private signIn(userId: ID, client: ClientKind, deviceName?: string): AuthResult {
+    this.currentUserId = userId;
+    const u = this.users.get(userId)!.user;
+    if (deviceName) this.device = { ...this.device, name: deviceName, client };
+    this.devices = [this.device, ...this.devices.filter((d) => d.id !== this.device.id)];
+    this.securityEvents.unshift({ id: this.nid("sev"), kind: "login", at: iso(this.now()), deviceName: this.device.name, ip: "127.0.0.1" });
+    const result: AuthResult = { user: u, device: this.device };
+    if (client === "ios" || client === "android") result.token = `tok_${this.nid("s")}`;
+    return result;
+  }
+
+  private bootstrap(): Bootstrap {
+    const user = this.requireAuth();
+    return clone({
+      cursor: this.seq,
+      serverTime: iso(this.now()),
+      hub: this.info(),
+      user,
+      device: this.device,
+      settings: { account: this.settings, device: this.deviceSettings },
+      mailboxes: [...this.mailboxes.values()],
+      folders: [...this.folders.values()],
+      identities: [...this.identities.values()],
+      spaces: [...this.spaces.values()],
+      tags: [...this.tags.values()],
+      rules: [...this.rules.values()],
+      splits: [...this.splits.values()],
+      templates: [...this.templates.values()],
+      drafts: [...this.drafts.values()],
+      outbox: [...this.outbox.values()],
+      // Direct-mode control plane. The demo also keeps pin/mute on threads and decisions on
+      // contacts, so these only hold what was written through /marks and /senders.
+      marks: [...this.marks.values()],
+      senders: [...this.senders.values()],
+      folderPrefs: [...this.folders.values()].map((f) => this.folderPref(f)),
+    });
+  }
+
+  private discover(email: string): DiscoverResult {
+    const domain = domainOf(email);
+    if (!domain) throw new HttpError(400, "invalid_request", "Enter a full email address");
+    if (/^(gmail|googlemail)\.com$/.test(domain))
+      return {
+        email,
+        provider: "gmail",
+        providerLabel: "Gmail",
+        authMethods: ["oauth", "password"],
+        imap: { host: "imap.gmail.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.gmail.com", port: 465, security: "tls" },
+        appPasswordUrl: "https://myaccount.google.com/apppasswords",
+        help: "Signing in with Google is easiest. An app password also works if you use 2-Step Verification.",
+      };
+    if (/^(outlook|hotmail|live|msn)\.[a-z.]+$/.test(domain) || domain === "northwind.studio")
+      return { email, provider: "microsoft", providerLabel: "Outlook", authMethods: ["oauth_device"], help: "You'll confirm access on Microsoft's website with a short code." };
+    if (/^(icloud|me|mac)\.com$/.test(domain))
+      return {
+        email,
+        provider: "imap",
+        providerLabel: "iCloud",
+        authMethods: ["password"],
+        imap: { host: "imap.mail.me.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.mail.me.com", port: 587, security: "starttls" },
+        appPasswordUrl: "https://account.apple.com/account/manage/section/security",
+        usernameHint: email.split("@")[0],
+        help: "iCloud needs an app-specific password. Create one under Sign-In and Security → App-Specific Passwords.",
+      };
+    if (/^yahoo\.[a-z.]+$/.test(domain))
+      return {
+        email,
+        provider: "imap",
+        providerLabel: "Yahoo",
+        authMethods: ["password"],
+        imap: { host: "imap.mail.yahoo.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.mail.yahoo.com", port: 465, security: "tls" },
+        appPasswordUrl: "https://login.yahoo.com/account/security/app-passwords",
+        help: "Yahoo needs an app password. Generate one in Account Security.",
+      };
+    if (/^(fastmail\.(com|fm)|ellis\.family)$/.test(domain))
+      return {
+        email,
+        provider: "jmap",
+        providerLabel: "Fastmail",
+        authMethods: ["token", "password"],
+        jmapSessionUrl: "https://api.fastmail.com/jmap/session",
+        imap: { host: "imap.fastmail.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.fastmail.com", port: 465, security: "tls" },
+        appPasswordUrl: "https://app.fastmail.com/settings/security/tokens",
+        help: "Create an API token with Mail access (or an app password for IMAP).",
+      };
+    return {
+      email,
+      provider: "imap",
+      providerLabel: "IMAP",
+      authMethods: ["password"],
+      imap: { host: `imap.${domain}`, port: 993, security: "tls" },
+      smtp: { host: `smtp.${domain}`, port: 587, security: "starttls" },
+      help: "We guessed your server settings. Check them under Advanced if signing in fails.",
+    };
+  }
+
+  private addMailbox(email: string, provider: Mailbox["provider"], label: string, displayName?: string, extra: Partial<Mailbox> = {}): Mailbox {
+    const palette = ["#d9467a", "#8b5cf6", "#0ea5a4", "#d97706", "#2563eb"];
+    const mb: Mailbox = {
+      id: this.nid("mbx"),
+      email,
+      displayName: displayName ?? this.user?.name ?? email,
+      provider,
+      providerLabel: label,
+      color: palette[this.mailboxes.size % palette.length]!,
+      status: "backfilling",
+      backfill: { done: false, progress: 0.04 },
+      notify: "default",
+      sortOrder: this.mailboxes.size,
+      createdAt: iso(this.now()),
+      ...extra,
+    };
+    this.mailboxes.set(mb.id, mb);
+    this.emit("mailbox", "upsert", mb.id, mb);
+    for (const [name, role] of [
+      ["Inbox", "inbox"],
+      ["Sent", "sent"],
+      ["Drafts", "drafts"],
+      ["Archive", "archive"],
+      ["Trash", "trash"],
+      ["Spam", "spam"],
+    ] as Array<[string, FolderRole]>) {
+      const f: Folder = { id: this.nid("fld"), mailboxId: mb.id, name, path: name, role, selectable: true, unreadCount: 0, totalCount: 0, favorite: false, hidden: false, sortOrder: this.folders.size };
+      this.folders.set(f.id, f);
+      this.emit("folder", "upsert", f.id, f);
+    }
+    const ident: Identity = { id: this.nid("idn"), mailboxId: mb.id, email, name: mb.displayName, signatureHtml: "", isDefault: true, sortOrder: this.identities.size };
+    this.identities.set(ident.id, ident);
+    this.emit("identity", "upsert", ident.id, ident);
+    this.securityEvents.unshift({ id: this.nid("sev"), kind: "mailbox_added", at: iso(this.now()), detail: email, deviceName: this.device.name });
+    if (!this.timers.length) this.startTimers(false);
+    setTimeout(() => {
+      if (!this.mailboxes.has(mb.id)) return;
+      this.deliver({ mailboxId: mb.id, from: { name: "Welcome", email: `hello@${domainOf(email) || "example.com"}` }, subject: `${label} is connected`, text: `Your ${label} mailbox is now syncing through your Hub. Older mail continues to download in the background.`, category: "notifications" });
+    }, 1500);
+    return mb;
+  }
+
+  // ───────────────────────────── crud helper ──
+
+  private crud<T extends { id: ID; sortOrder?: number }>(
+    map: Map<ID, T>,
+    entity: EntityName,
+    method: string,
+    id: ID | undefined,
+    body: unknown,
+    prefix: string,
+    listKey: string,
+  ): Resp {
+    if (method === "GET" && !id) return { status: 200, body: { [listKey]: [...map.values()] } };
+    if (method === "POST" && !id) {
+      const wanted = this.clientId(body, prefix);
+      // Offline-first creates carry a client id; a repeated create returns the existing entity.
+      const prev = wanted ? map.get(wanted) : undefined;
+      if (prev) return { status: 200, body: prev };
+      const item = { sortOrder: map.size, ...(body as object), id: wanted ?? this.nid(prefix) } as T;
+      map.set(item.id, item);
+      this.emit(entity, "upsert", item.id, item);
+      return { status: 200, body: item };
+    }
+    const existing = id ? map.get(id) : undefined;
+    if (!existing) throw new HttpError(404, "not_found", "Not found");
+    if (method === "PATCH") {
+      const next = { ...existing, ...(body as object), id: existing.id };
+      map.set(existing.id, next);
+      this.emit(entity, "upsert", existing.id, next);
+      return { status: 200, body: next };
+    }
+    if (method === "DELETE") {
+      map.delete(existing.id);
+      this.emit(entity, "delete", existing.id);
+      return { status: 204 };
+    }
+    if (method === "GET") return { status: 200, body: existing };
+    throw new HttpError(405, "invalid_request", "Method not allowed");
+  }
+
+  /** A client-generated id from a create body ("tag_…"), when it has the right prefix. */
+  private clientId(body: unknown, prefix: string): ID | undefined {
+    const id = (body as { id?: unknown } | null)?.id;
+    return typeof id === "string" && id.startsWith(`${prefix}_`) && id.length > prefix.length + 1 ? id : undefined;
+  }
+
+  // ───────────────────────────── direct mode (control plane) ──
+
+  private folderPref(f: Folder): FolderPref {
+    return { id: f.id, mailboxId: f.mailboxId, favorite: f.favorite, hidden: f.hidden, sortOrder: f.sortOrder };
+  }
+
+  /** Demo ids: deterministic, prefix + 26 base32-ish chars (the Hub uses sha256). */
+  private stableId(prefix: string, key: string): ID {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for (let i = 0; i < key.length; i++) {
+      const c = key.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ c, 2246822519) >>> 0;
+    }
+    const raw = (h1.toString(32) + h2.toString(32) + (h1 ^ h2).toString(32)).padEnd(26, "0").slice(0, 26);
+    return `${prefix}_${raw}`;
+  }
+
+  private applyMarks(updates: MarkUpdate[]): Mark[] {
+    const out: Mark[] = [];
+    const touched = new Set<ID>();
+    for (const u of updates) {
+      for (const raw of u.messageIdHeaders ?? []) {
+        const header = normalizeMessageIdHeader(raw);
+        if (!header) continue;
+        const id = this.stableId("mrk", header);
+        const prev = this.marks.get(id) ?? { id, messageIdHeader: header, pinned: false, muted: false, screened: false, updatedAt: iso(this.now()) };
+        const next: Mark = { ...prev, updatedAt: iso(this.now()) };
+        if (u.pinned !== undefined) next.pinned = u.pinned;
+        if (u.muted !== undefined) next.muted = u.muted;
+        if (u.screened !== undefined) next.screened = u.screened;
+        if (u.snoozedUntil !== undefined) {
+          if (u.snoozedUntil === null) delete next.snoozedUntil;
+          else next.snoozedUntil = u.snoozedUntil;
+        }
+        if (u.followUpAt !== undefined) {
+          if (u.followUpAt === null) {
+            delete next.followUpAt;
+            delete next.followUpSetAt;
+          } else {
+            next.followUpAt = u.followUpAt;
+            next.followUpSetAt = iso(this.now());
+          }
+        }
+        const empty = !next.pinned && !next.muted && !next.screened && !next.snoozedUntil && !next.followUpAt;
+        if (empty) {
+          if (this.marks.delete(id)) this.emit("mark", "delete", id);
+        } else {
+          this.marks.set(id, next);
+          this.emit("mark", "upsert", id, next);
+        }
+        out.push(next);
+        // Keep the demo's server-computed thread state in step.
+        for (const m of this.messages.values()) {
+          if (normalizeMessageIdHeader(m.messageIdHeader) !== header) continue;
+          const meta = this.meta.get(m.threadId);
+          if (!meta) continue;
+          if (u.pinned !== undefined) meta.pinned = u.pinned;
+          if (u.muted !== undefined) meta.muted = u.muted;
+          if (u.screened !== undefined) meta.screened = u.screened;
+          if (u.snoozedUntil !== undefined) meta.snoozedUntil = u.snoozedUntil ?? undefined;
+          if (u.followUpAt !== undefined) meta.followUpAt = u.followUpAt ?? undefined;
+          touched.add(m.threadId);
+        }
+      }
+    }
+    for (const tid of touched) this.emitThread(tid, false);
+    return out;
+  }
+
+  private applySender(u: SenderUpdate): Sender {
+    const email = String(u.email ?? "").trim().toLowerCase();
+    if (!email.includes("@")) throw new HttpError(400, "invalid_request", "email is required");
+    const id = this.stableId("snd", email);
+    const prev = this.senders.get(id) ?? { id, email, vip: false, blocked: false, allowImages: false, screening: "none" as const, updatedAt: iso(this.now()) };
+    const next: Sender = {
+      ...prev,
+      ...(u.vip !== undefined ? { vip: u.vip } : {}),
+      ...(u.blocked !== undefined ? { blocked: u.blocked } : {}),
+      ...(u.allowImages !== undefined ? { allowImages: u.allowImages } : {}),
+      ...(u.screening !== undefined ? { screening: u.screening } : {}),
+      updatedAt: iso(this.now()),
+    };
+    this.senders.set(id, next);
+    this.emit("sender", "upsert", id, next);
+    return next;
+  }
+
+  // ───────────────────────────── router ──
+
+  private async handle(req: TransportRequest): Promise<Resp> {
+    const { pathname, query: q } = parseUrl(req.url);
+    const path = pathname.replace(/^\/api\/v1/, "");
+    const method = req.method;
+    this.requests.push({ method, path, query: q.raw });
+    for (const f of this.failures) {
+      if (f.times <= 0 || !f.match({ method, path, query: q })) continue;
+      f.times--;
+      throw new HttpError(f.status, f.code, "Simulated failure");
+    }
+    if (method !== "GET" && !req.headers["X-MC-Client"]) throw new HttpError(403, "csrf", "Missing X-MC-Client header");
+    let body: unknown;
+    if (typeof req.body === "string") body = JSON.parse(req.body);
+    else body = req.body;
+    const B = body as Record<string, unknown>;
+    const seg = path.split("/").filter(Boolean);
+    const ok = (b?: unknown): Resp => (b === undefined ? { status: 204 } : { status: 200, body: b });
+
+    // ── public
+    if (path === "/info" && method === "GET") return ok(this.info());
+    if (this.engineMode && !this.hubOnline) {
+      if (HUB_ONLY.some((re) => re.test(path))) throw new HttpError(503, "provider_error", "Your Hub can't be reached right now. This works again once it's back.");
+      if (method !== "GET" && WRITE_BEHIND.some((re) => re.test(path))) this.queueForHub();
+      if (method === "POST" && path === "/commands") this.queueForHub(((B.commands as Command[]) ?? []).filter((c) => HUB_OWNED_COMMANDS.has(c.type)).length);
+    }
+    if (path === "/setup" && method === "POST") {
+      if (!this.hub.setupRequired) throw new HttpError(409, "conflict", "This Hub is already set up");
+      const pw = String(B.password ?? "");
+      if (pw.length < 10) throw new HttpError(400, "invalid_request", "Use at least 10 characters for your password");
+      const user: User = { id: "usr_admin", email: String(B.email), name: String(B.name), role: "admin", totpEnabled: false, passkeyCount: 0, createdAt: iso(this.now()) };
+      this.users.set(user.id, { user, password: pw });
+      if (B.hubName) this.hub = { ...this.hub, name: String(B.hubName) };
+      this.hub = { ...this.hub, setupRequired: false };
+      this.splits.set("people", { id: "people", name: "People", builtin: true, enabled: true, sortOrder: 0 });
+      this.splits.set("notifications", { id: "notifications", name: "Notifications", builtin: true, enabled: true, sortOrder: 1 });
+      this.splits.set("newsletters", { id: "newsletters", name: "Newsletters", builtin: true, enabled: true, sortOrder: 2 });
+      return ok(this.signIn(user.id, (B.client as ClientKind) ?? "web", B.deviceName as string | undefined));
+    }
+    if (path === "/auth/login" && method === "POST") {
+      if (this.hub.setupRequired) throw new HttpError(409, "setup_required", "Finish setting up this Hub first");
+      const email = String(B.email ?? "").toLowerCase();
+      const rec = [...this.users.values()].find((u) => u.user.email.toLowerCase() === email);
+      if (!rec || (B.password !== rec.password && B.password !== "demo")) throw new HttpError(401, "unauthorized", "That email and password don't match");
+      if (rec.user.totpEnabled && !B.totp && !B.recoveryCode) throw new HttpError(401, "totp_required", "Enter the code from your authenticator app");
+      if (B.totp && !/^\d{6}$/.test(String(B.totp))) throw new HttpError(401, "totp_required", "That code isn't right. Try the newest one.");
+      return ok(this.signIn(rec.user.id, (B.client as ClientKind) ?? "web", B.deviceName as string | undefined));
+    }
+    if (path === "/auth/passkeys/login/begin" && method === "POST") throw new HttpError(422, "not_configured", "Passkeys aren't available in the demo");
+    if (path === "/auth/passkeys/login/finish" && method === "POST") throw new HttpError(422, "not_configured", "Passkeys aren't available in the demo");
+    if (path === "/auth/app-token" && method === "POST") {
+      const first = [...this.users.keys()][0];
+      if (!first) throw new HttpError(401, "unauthorized", "Invalid code");
+      return ok(this.signIn(first, "ios", "Phone"));
+    }
+    if (seg[0] === "auth" && seg[1] === "invites" && seg[2] && method === "GET") {
+      const inv = [...this.invites.values()].find((i) => i.code === decodeURIComponent(seg[2]!) && !i.usedAt);
+      return ok({ valid: !!inv, email: inv?.email, hubName: this.hub.name });
+    }
+    if (path === "/auth/register" && method === "POST") {
+      const inv = [...this.invites.values()].find((i) => i.code === B.inviteCode && !i.usedAt);
+      if (!inv) throw new HttpError(400, "invalid_request", "This invite has expired or was already used");
+      if (String(B.password ?? "").length < 10) throw new HttpError(400, "invalid_request", "Use at least 10 characters for your password");
+      const user: User = { id: this.nid("usr"), email: String(B.email), name: String(B.name), role: inv.role, totpEnabled: false, passkeyCount: 0, createdAt: iso(this.now()) };
+      this.users.set(user.id, { user, password: String(B.password) });
+      this.invites.set(inv.id, { ...inv, usedAt: iso(this.now()) });
+      return ok(this.signIn(user.id, (B.client as ClientKind) ?? "web", B.deviceName as string | undefined));
+    }
+    if (path === "/pairing/claim" && method === "POST") {
+      const code = String(B.code ?? "").toUpperCase();
+      if (!this.pairingCodes.has(code)) throw new HttpError(404, "not_found", "That code isn't valid or has expired");
+      const claimId = this.nid("pcl");
+      const expiresAt = iso(this.now() + 5 * 60_000);
+      const pollToken = this.nid("ptk");
+      this.pairingClaims.set(claimId, { code, status: "pending", deviceName: String(B.deviceName ?? "New device"), client: (B.client as ClientKind) ?? "web", pollToken, expiresAt });
+      setTimeout(() => this.broadcast({ type: "pairing.request", claimId, deviceName: String(B.deviceName ?? "New device"), client: (B.client as ClientKind) ?? "web", expiresAt }), 300);
+      return ok({ claimId, pollToken, expiresAt });
+    }
+    if (seg[0] === "pairing" && seg[1] === "claims" && seg[2] && method === "GET") {
+      const c = this.pairingClaims.get(seg[2]);
+      if (!c || c.pollToken !== q.get("pollToken")) throw new HttpError(404, "not_found", "Unknown pairing request");
+      if (c.status === "approved") {
+        const first = [...this.users.keys()][0]!;
+        return ok({ status: "approved", auth: this.signIn(first, c.client, c.deviceName) });
+      }
+      return ok({ status: c.status });
+    }
+    if (path === "/auth/oidc/start") throw new HttpError(422, "not_configured", "Single sign-on isn't available in the demo");
+
+    // ── everything below requires a session
+    const user = this.requireAuth();
+
+    if (path === "/auth/logout" && method === "POST") {
+      this.currentUserId = null;
+      for (const s of [...this.sockets]) s.serverClose();
+      return ok();
+    }
+    if (path === "/auth/session" && method === "GET") return ok({ user, device: this.device });
+    if (path === "/auth/app-code" && method === "POST") {
+      // The real Hub hands the code over only in the redirect answering a form post to `action`.
+      return ok({ ticket: this.nid("apt"), action: "/api/v1/auth/app-code/redirect" });
+    }
+    if (path === "/pairing" && method === "POST") {
+      const code = `${Math.random().toString(36).slice(2, 6)}-${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
+      this.pairingCodes.set(code, iso(this.now() + 5 * 60_000));
+      const base = this.hub.publicUrl ?? "https://hub.local";
+      return ok({ code, expiresAt: iso(this.now() + 5 * 60_000), url: `${base}/pair#${code}`, qr: `postern://pair?hub=${encodeURIComponent(base)}&code=${code}` });
+    }
+    if (seg[0] === "pairing" && seg[1] === "claims" && seg[2] && (seg[3] === "approve" || seg[3] === "deny") && method === "POST") {
+      const c = this.pairingClaims.get(seg[2]);
+      if (!c) throw new HttpError(404, "not_found", "Unknown pairing request");
+      c.status = seg[3] === "approve" ? "approved" : "denied";
+      if (c.status === "approved") {
+        const d: Device = { id: this.nid("dev"), name: c.deviceName, client: c.client, platform: c.client, createdAt: iso(this.now()), lastSeenAt: iso(this.now()), current: false, pushEnabled: false };
+        this.devices.push(d);
+        this.emit("device", "upsert", d.id, d);
+      }
+      return ok();
+    }
+
+    // account
+    if (path === "/account" && method === "PATCH") {
+      const next = { ...user, ...(B as Partial<User>), id: user.id, role: user.role };
+      this.users.get(user.id)!.user = next;
+      this.emit("user", "upsert", user.id, next);
+      return ok(next);
+    }
+    if (path === "/account" && method === "DELETE") {
+      this.users.delete(user.id);
+      this.currentUserId = null;
+      return ok();
+    }
+    if (path === "/account/password" && method === "POST") {
+      const rec = this.users.get(user.id)!;
+      if (B.currentPassword !== rec.password && B.currentPassword !== "demo") throw new HttpError(400, "invalid_request", "Your current password isn't right");
+      if (String(B.newPassword ?? "").length < 10) throw new HttpError(400, "invalid_request", "Use at least 10 characters");
+      rec.password = String(B.newPassword);
+      this.securityEvents.unshift({ id: this.nid("sev"), kind: "password_changed", at: iso(this.now()), deviceName: this.device.name });
+      return ok();
+    }
+    if (path === "/account/totp/setup" && method === "POST") {
+      const secret = "JBSWY3DPEHPK3PXP";
+      return ok({ secret, otpauthUrl: `otpauth://totp/${encodeURIComponent(this.hub.name)}:${encodeURIComponent(user.email)}?secret=${secret}&issuer=${encodeURIComponent(this.hub.name)}` });
+    }
+    if (path === "/account/totp/enable" && method === "POST") {
+      if (!/^\d{6}$/.test(String(B.code ?? ""))) throw new HttpError(400, "invalid_request", "Enter the 6-digit code from your app");
+      const next = { ...user, totpEnabled: true };
+      this.users.get(user.id)!.user = next;
+      this.emit("user", "upsert", user.id, next);
+      return ok({ recoveryCodes: Array.from({ length: 10 }, () => `${Math.random().toString(36).slice(2, 6)}-${Math.random().toString(36).slice(2, 6)}`) });
+    }
+    if (path === "/account/totp/disable" && method === "POST") {
+      const next = { ...user, totpEnabled: false };
+      this.users.get(user.id)!.user = next;
+      this.emit("user", "upsert", user.id, next);
+      return ok();
+    }
+    if (path === "/account/passkeys" && method === "GET") return ok({ passkeys: this.passkeys });
+    if (path === "/account/passkeys/register/begin") throw new HttpError(422, "not_configured", "Passkeys aren't available in the demo");
+    if (seg[0] === "account" && seg[1] === "passkeys" && seg[2] && method === "DELETE") {
+      this.passkeys = this.passkeys.filter((p) => p.id !== seg[2]);
+      const next = { ...user, passkeyCount: this.passkeys.length };
+      this.users.get(user.id)!.user = next;
+      this.emit("user", "upsert", user.id, next);
+      return ok();
+    }
+    if (path === "/account/security-events" && method === "GET") return ok({ events: this.securityEvents.slice(0, Number(q.get("limit") ?? 100)) });
+    if (path === "/account/export" && method === "GET") {
+      const data = { user, settings: this.settings, mailboxes: [...this.mailboxes.values()], identities: [...this.identities.values()], rules: [...this.rules.values()], templates: [...this.templates.values()] };
+      return { status: 200, body: JSON.stringify(data, null, 2), contentType: "application/json" };
+    }
+
+    // devices
+    if (path === "/devices" && method === "GET") return ok({ devices: this.devices });
+    if (path === "/devices/current/push") {
+      this.device = { ...this.device, pushEnabled: method === "POST" };
+      this.devices = this.devices.map((d) => (d.id === this.device.id ? this.device : d));
+      return ok();
+    }
+    if (seg[0] === "devices" && seg[1]) {
+      const d = this.devices.find((x) => x.id === seg[1]);
+      if (!d) throw new HttpError(404, "not_found", "Device not found");
+      if (method === "PATCH") {
+        const next = { ...d, name: String(B.name ?? d.name) };
+        this.devices = this.devices.map((x) => (x.id === d.id ? next : x));
+        if (d.id === this.device.id) this.device = next;
+        this.emit("device", "upsert", d.id, next);
+        return ok(next);
+      }
+      if (method === "DELETE") {
+        this.devices = this.devices.filter((x) => x.id !== d.id);
+        this.emit("device", "delete", d.id);
+        this.securityEvents.unshift({ id: this.nid("sev"), kind: "device_revoked", at: iso(this.now()), deviceName: d.name });
+        return ok();
+      }
+    }
+
+    // settings & sync
+    if (path === "/settings" && method === "GET") return ok({ account: this.settings, device: this.deviceSettings });
+    if (path === "/settings" && method === "PATCH") {
+      if (B.account) {
+        this.settings = { ...this.settings, ...(B.account as Partial<AccountSettings>) };
+        this.emit("settings", "upsert", "account", this.settings);
+      }
+      if (B.device) {
+        this.deviceSettings = { ...this.deviceSettings, ...(B.device as Partial<DeviceSettings>) };
+        this.emit("deviceSettings", "upsert", this.device.id, this.deviceSettings);
+      }
+      return ok({ account: this.settings, device: this.deviceSettings });
+    }
+    if (path === "/sync/bootstrap" && method === "GET") return ok(this.bootstrap());
+    if (path === "/sync/changes" && method === "GET") return ok(this.changesSince(Number(q.get("cursor") ?? 0), Number(q.get("limit") ?? 1000)));
+
+    // admin
+    if (seg[0] === "admin") {
+      if (user.role !== "admin") throw new HttpError(403, "forbidden", "Admins only");
+      if (path === "/admin/status")
+        return ok({
+          version: this.hub.version,
+          uptimeSeconds: 86400 * 12 + 3600 * 5,
+          dataDir: "/var/lib/postern",
+          dbSizeBytes: 182_000_000,
+          blobSizeBytes: 2_400_000_000,
+          freeDiskBytes: 61_000_000_000,
+          users: this.users.size,
+          publicUrl: this.hub.publicUrl,
+          tls: true,
+          relay: { configured: true, ok: true },
+          lastBackupAt: iso(this.now() - 9 * 3600_000),
+          warnings: ["Microsoft sign-in uses the shared demo app ID. Register your own app for production use."],
+        });
+      if (path === "/admin/settings" && method === "PATCH") {
+        this.hub = { ...this.hub, name: (B.hubName as string) ?? this.hub.name, auth: { ...this.hub.auth, registration: (B.registration as "invite" | "closed") ?? this.hub.auth.registration } };
+        return ok(this.hub);
+      }
+      if (path === "/admin/users" && method === "GET")
+        return ok({
+          users: [
+            ...[...this.users.values()].map((u) => ({ ...u.user, disabled: false, mailboxCount: this.mailboxes.size, lastSeenAt: iso(this.now()) })),
+            { id: "usr_jess", email: "jess@ellis.family", name: "Jess Moreau", role: "member", totpEnabled: true, passkeyCount: 2, createdAt: iso(this.now() - 200 * 86400_000), disabled: false, mailboxCount: 2, lastSeenAt: iso(this.now() - 5 * 3600_000) },
+          ],
+        });
+      if (seg[1] === "users" && seg[2] && seg[3] === "reset-password") return ok({ temporaryPassword: "violet-harbor-42-lantern" });
+      if (seg[1] === "users" && seg[2] && method === "PATCH") return ok({ id: seg[2], ...B });
+      if (seg[1] === "users" && seg[2] && method === "DELETE") return ok();
+      if (path === "/admin/invites" && method === "GET") return ok({ invites: [...this.invites.values()] });
+      if (path === "/admin/invites" && method === "POST") {
+        const code = Math.random().toString(36).slice(2, 10).toUpperCase();
+        const inv: Invite = { id: this.nid("inv"), code, url: `${this.hub.publicUrl}/invite/${code}`, email: B.email as string | undefined, role: (B.role as Invite["role"]) ?? "member", expiresAt: iso(this.now() + 7 * 86400_000), createdAt: iso(this.now()) };
+        this.invites.set(inv.id, inv);
+        return ok(inv);
+      }
+      if (seg[1] === "invites" && seg[2] && method === "DELETE") {
+        this.invites.delete(seg[2]);
+        return ok();
+      }
+      if (path === "/admin/providers" && method === "GET")
+        return ok({
+          google: { clientId: "1234567890-demo.apps.googleusercontent.com", hasSecret: true, redirectUri: `${this.hub.publicUrl}/api/v1/oauth/callback/google`, source: "admin" },
+          microsoft: { clientId: "", tenant: "common", source: "none" },
+        });
+      if (seg[1] === "providers" && method === "PUT") return this.handle({ ...req, method: "GET", url: "/api/v1/admin/providers" });
+      if (path === "/admin/sync-health")
+        return ok({
+          mailboxes: [...this.mailboxes.values()].map((m, i) => ({ mailbox: m, ownerEmail: user.email, messageCount: [...this.messages.values()].filter((x) => x.mailboxId === m.id).length, lagSeconds: 4 + i * 7 })),
+        });
+    }
+
+    // mailboxes
+    if (seg[0] === "mailboxes") {
+      if (path === "/mailboxes/discover" && method === "POST") return ok(this.discover(String(B.email ?? "")));
+      if (path === "/mailboxes" && method === "GET") return ok({ mailboxes: [...this.mailboxes.values()] });
+      if (path === "/mailboxes/check" && method === "POST") {
+        if (this.older) throw new HttpError(404, "not_found", "Not found");
+        const wanted = B?.mailboxId as ID | undefined;
+        if (wanted && !this.mailboxes.has(wanted)) throw new HttpError(404, "not_found", "Mailbox not found");
+        const ids = [...this.mailboxes.values()].filter((m) => (!wanted || m.id === wanted) && m.status !== "paused" && m.status !== "auth_error").map((m) => m.id);
+        this.checks.push(ids);
+        // The provider is asked in the background; what it has arrives through the change feed.
+        const found = this.atProvider.filter((m) => ids.includes(m.mailboxId ?? [...this.mailboxes.keys()][0]!));
+        for (const m of found) this.atProvider.splice(this.atProvider.indexOf(m), 1);
+        if (found.length) setTimeout(() => found.forEach((m) => this.deliver(m)), 0);
+        return ok({ mailboxIds: ids });
+      }
+      if (path === "/mailboxes" && method === "POST") {
+        const reqB = B as unknown as AddMailboxRequest;
+        if (reqB.kind === "password" && /wrong|bad/i.test(reqB.password)) throw new HttpError(422, "auth_failed", "The server rejected that password. If you use two-factor authentication, you need an app password.");
+        if (reqB.kind === "password" && reqB.imap.host.includes("unreachable")) throw new HttpError(422, "provider_error", `Couldn't connect to ${reqB.imap.host}:${reqB.imap.port}. Check the server name and port.`);
+        const d = this.discover(reqB.email);
+        return ok(this.addMailbox(reqB.email, reqB.kind === "jmap" ? "jmap" : "imap", d.providerLabel, reqB.displayName, { color: reqB.color }));
+      }
+      if (path === "/mailboxes/oauth/start" && method === "POST") {
+        const email = (B.loginHint as string) || "new.account@gmail.com";
+        const mb = B.mailboxId ? this.mailboxes.get(String(B.mailboxId)) : this.addMailbox(email, "gmail", "Gmail");
+        if (mb && B.mailboxId) {
+          const next = { ...mb, status: "live" as const, statusMessage: undefined };
+          this.mailboxes.set(mb.id, next);
+          this.emit("mailbox", "upsert", mb.id, next);
+        }
+        const returnTo = (B.returnTo as string) || "/settings/mailboxes";
+        return ok({ authUrl: `${returnTo}${returnTo.includes("?") ? "&" : "?"}mailboxAdded=${mb?.id}` });
+      }
+      if (path === "/mailboxes/oauth/device/start" && method === "POST") {
+        const flowId = this.nid("dfl");
+        this.deviceFlows.set(flowId, { polls: 0, loginHint: B.loginHint as string | undefined });
+        return ok({ flowId, userCode: "F7KQ-9XDM", verificationUri: "https://microsoft.com/devicelogin", expiresAt: iso(this.now() + 15 * 60_000), interval: 2 });
+      }
+      if (seg[1] === "oauth" && seg[2] === "device" && seg[3] && method === "GET") {
+        const f = this.deviceFlows.get(seg[3]);
+        if (!f) throw new HttpError(404, "not_found", "Unknown sign-in");
+        f.polls++;
+        if (f.polls < 4) return ok({ status: "pending" });
+        const mb = this.addMailbox(f.loginHint || "new.account@outlook.com", "microsoft", "Outlook");
+        this.deviceFlows.delete(seg[3]);
+        return ok({ status: "complete", mailbox: mb });
+      }
+      const mb = seg[1] ? this.mailboxes.get(seg[1]) : undefined;
+      if (!mb) throw new HttpError(404, "not_found", "Mailbox not found");
+      if (seg[2] === "credentials" && method === "PUT") {
+        if (B.password && /wrong|bad/i.test(String(B.password))) throw new HttpError(422, "auth_failed", "The server rejected that password.");
+        const next = { ...mb, status: "live" as const, statusMessage: undefined };
+        this.mailboxes.set(mb.id, next);
+        this.emit("mailbox", "upsert", mb.id, next);
+        return ok(next);
+      }
+      if (seg[2] === "resync" && method === "POST") {
+        const next = { ...mb, status: "backfilling" as const, backfill: { done: false, progress: 0.1 } };
+        this.mailboxes.set(mb.id, next);
+        this.emit("mailbox", "upsert", mb.id, next);
+        if (!this.timers.length) this.startTimers(false);
+        return ok();
+      }
+      if (method === "PATCH") {
+        const p = B as { paused?: boolean } & Partial<Mailbox>;
+        const { paused, ...rest } = p;
+        const next: Mailbox = { ...mb, ...rest, id: mb.id, status: paused === true ? "paused" : paused === false ? "live" : mb.status };
+        this.mailboxes.set(mb.id, next);
+        this.emit("mailbox", "upsert", mb.id, next);
+        return ok(next);
+      }
+      if (method === "DELETE") {
+        this.mailboxes.delete(mb.id);
+        this.emit("mailbox", "delete", mb.id);
+        for (const f of [...this.folders.values()]) if (f.mailboxId === mb.id) {
+          this.folders.delete(f.id);
+          this.emit("folder", "delete", f.id);
+        }
+        for (const i of [...this.identities.values()]) if (i.mailboxId === mb.id) {
+          this.identities.delete(i.id);
+          this.emit("identity", "delete", i.id);
+        }
+        const tids = new Set<ID>();
+        for (const m of [...this.messages.values()]) if (m.mailboxId === mb.id) {
+          this.messages.delete(m.id);
+          tids.add(m.threadId);
+        }
+        for (const t of tids) this.emitThread(t, false);
+        this.emit("invalidate", "upsert", "threads", {});
+        return ok();
+      }
+    }
+
+    // organization
+    if (seg[0] === "identities") return this.crud(this.identities, "identity", method, seg[1], B, "idn", "identities");
+    if (seg[0] === "spaces") return this.crud(this.spaces, "space", method, seg[1], B, "spc", "spaces");
+    if (seg[0] === "tags") return this.crud(this.tags, "tag", method, seg[1], B, "tag", "tags");
+    if (seg[0] === "templates") return this.crud(this.templates, "template", method, seg[1], B, "tpl", "templates");
+    if (seg[0] === "splits") return this.crud(this.splits, "split", method, seg[1], { builtin: false, enabled: true, ...B }, "spl", "splits");
+    if (seg[0] === "folders") {
+      if (method === "GET") return ok({ folders: [...this.folders.values()] });
+      if (method === "POST" && !seg[1]) {
+        const parent = B.parentId ? this.folders.get(String(B.parentId)) : undefined;
+        const f: Folder = {
+          id: this.nid("fld"),
+          mailboxId: String(B.mailboxId),
+          name: String(B.name),
+          path: parent ? `${parent.path}/${B.name}` : String(B.name),
+          parentId: parent?.id,
+          role: "custom",
+          selectable: true,
+          unreadCount: 0,
+          totalCount: 0,
+          favorite: false,
+          hidden: false,
+          sortOrder: this.folders.size,
+        };
+        this.folders.set(f.id, f);
+        this.emit("folder", "upsert", f.id, f);
+        return ok(f);
+      }
+      const res = this.crud(this.folders, "folder", method, seg[1], B, "fld", "folders");
+      if (method === "PATCH" && res.body) {
+        const pref = this.folderPref(res.body as Folder);
+        this.emit("folderPref", "upsert", pref.id, pref);
+      }
+      return res;
+    }
+    if (path === "/folder-prefs" && method === "GET") return ok({ folderPrefs: [...this.folders.values()].map((f) => this.folderPref(f)) });
+    if (path === "/marks" && method === "GET") return ok({ marks: [...this.marks.values()] });
+    if (path === "/marks" && method === "POST") return ok({ marks: this.applyMarks((B.updates as MarkUpdate[]) ?? []) });
+    if (path === "/senders" && method === "GET") return ok({ senders: [...this.senders.values()] });
+    if (path === "/senders" && method === "POST") return ok(this.applySender(B as unknown as SenderUpdate));
+    if (path === "/vault/mailboxes" && method === "GET") {
+      const client = req.headers["X-MC-Client"];
+      if (client !== "desktop" && client !== "ios" && client !== "android") {
+        throw new HttpError(403, "forbidden", "Mailbox credentials are only available to the desktop and mobile apps");
+      }
+      const mailboxes: VaultMailbox[] = [...this.mailboxes.values()].map((mb) => ({ mailboxId: mb.id, provider: mb.provider, email: mb.email, updatedAt: iso(this.now()) }));
+      return ok({ mailboxes });
+    }
+    if (seg[0] === "alerts") {
+      const res = this.ruleData.handle(method, seg, q, B ?? {});
+      if (res) return res;
+    }
+    if (seg[0] === "rules") {
+      if (seg[1] === "test" && method === "POST" && !B.conditions && !B.exceptions && !B.steps) {
+        // A query-only test (as older clients send it) also counts whole conversations.
+        const ids = (B.mailboxIds as ID[]) ?? [];
+        const matches = this.allSummaries()
+          .filter((t) => (!ids.length || t.mailboxIds.some((m) => ids.includes(m))) && this.matchesSearch(t, String(B.query ?? "")))
+          .sort((a, b) => compareThreads(a, b, "all"));
+        const ext = this.ruleData.handle(method, seg, q, B)!.body as Record<string, unknown>;
+        return ok({ ...ext, count: matches.length, sample: matches.slice(0, 10) });
+      }
+      if (seg[1] === "test" || seg[1] === "activity" || seg[1] === "captured" || seg[1] === "queue") {
+        const res = this.ruleData.handle(method, seg, q, B ?? {});
+        if (res) return res;
+      }
+      if (seg[1] === "settings") {
+        if (method === "GET") return ok(this.ruleSettings);
+        if (method === "PUT") {
+          this.ruleSettings = { ...this.ruleSettings, ...(B as Partial<RuleSettings>), limits: { ...this.ruleSettings.limits, ...((B as Partial<RuleSettings>).limits ?? {}) } };
+          return ok(this.ruleSettings);
+        }
+      }
+      if (method === "PATCH" && seg[1] && !seg[2]) {
+        const prev = this.rules.get(seg[1]);
+        if (prev) this.ruleData.prepareUpdate(prev, B);
+      }
+      if (seg[2] === "apply" && method === "POST") return ok({ matched: Math.floor(this.r() * 30) });
+      if (method === "POST" && !seg[1]) {
+        const wanted = this.clientId(B, "rul");
+        const prev = wanted ? this.rules.get(wanted) : undefined;
+        if (prev) return ok(prev);
+        this.ruleData.prepareCreate(B);
+        const steps = (B.steps as RuleStep[] | undefined) ?? [];
+        const input = B as unknown as Partial<Rule>;
+        const rule: Rule = {
+          ...(B as unknown as Rule),
+          conditions: input.conditions ?? [],
+          exceptions: input.exceptions ?? [],
+          match: input.match ?? "all",
+          mode: input.mode ?? (steps.some((st) => RULE_SENDING_STEPS.includes(st.type)) ? "test" : "live"),
+          steps,
+          id: wanted ?? this.nid("rul"),
+          matchCount: 0,
+          createdAt: iso(this.now()),
+          sortOrder: this.rules.size,
+        };
+        this.rules.set(rule.id, rule);
+        this.emit("rule", "upsert", rule.id, rule);
+        return ok(rule);
+      }
+      return this.crud(this.rules, "rule", method, seg[1], B, "rul", "rules");
+    }
+
+    // reading
+    if (path === "/threads" && method === "GET") {
+      const query: ThreadListQuery = {
+        view: (q.get("view") ?? "inbox") as ViewId,
+        q: q.get("q") ?? undefined,
+        space: q.get("space") ?? undefined,
+        mailbox: q.get("mailbox") ?? undefined,
+        split: q.get("split") ?? undefined,
+      };
+      const limit = Math.min(200, Number(q.get("limit") ?? 50));
+      const cursor = q.get("cursor");
+      const ctx = this.ctx();
+      let list = this.allSummaries();
+      if (query.view === "search") {
+        const scoped = { ...query, view: "all" as ViewId };
+        list = list.filter((t) => matchesQuery(t, { ...scoped, view: "search" }, ctx) !== false && this.matchesSearch(t, query.q ?? ""));
+        if (query.mailbox) list = list.filter((t) => t.mailboxIds.includes(query.mailbox!));
+      } else {
+        const custom = query.split && !["people", "notifications", "newsletters"].includes(query.split) ? this.splits.get(query.split) : undefined;
+        list = list.filter((t) => {
+          if (custom) return matchesQuery(t, { ...query, split: undefined }, ctx) === true && this.matchesSearch(t, custom.query ?? "");
+          return matchesQuery(t, query, ctx) === true;
+        });
+      }
+      list.sort((a, b) => compareThreads(a, b, query.view));
+      // Keyset paging like the Hub: the cursor names the last row of the previous page (pinned,
+      // sort key, id), so rows that arrive or leave above it never shift the next page.
+      let offset = 0;
+      if (cursor && /^\d+$/.test(cursor)) offset = Number(cursor); // cursors saved by older versions
+      else if (cursor) {
+        const after = decodeListCursor(cursor);
+        if (!after) throw new HttpError(400, "invalid_request", "Invalid cursor");
+        offset = list.findIndex((t) => compareThreads(after, t, query.view) < 0);
+        if (offset < 0) offset = list.length;
+      }
+      const page = list.slice(offset, offset + limit);
+      const last = page[page.length - 1];
+      return ok({ threads: page, nextCursor: last && offset + limit < list.length ? encodeListCursor(last) : null });
+    }
+    if (path === "/threads/lookup" && method === "GET") {
+      const wanted = normalizeMessageIdHeader(q.get("messageIdHeader") ?? "");
+      if (!wanted) throw new HttpError(400, "invalid_request", "messageIdHeader is required");
+      for (const m of this.messages.values()) {
+        if (normalizeMessageIdHeader(m.messageIdHeader) === wanted && this.summary(m.threadId)) return ok({ threadId: m.threadId, messageId: m.id });
+      }
+      throw new HttpError(404, "not_found", "That message isn't on this device yet");
+    }
+    if (seg[0] === "threads" && seg[1] && method === "GET") {
+      const s = this.summary(seg[1]);
+      if (!s) throw new HttpError(404, "not_found", "Conversation not found");
+      const messages = this.threadMessages(seg[1]);
+      const newest = [...messages].reverse().find((m) => !m.isDraft);
+      // Like the Hub: the newest message's body rides along when it is stored already.
+      const newestBody = !this.older && newest && this.bodies.has(newest.id) ? this.renderBody(newest, undefined) : undefined;
+      return ok({ thread: s, messages, ...(newestBody ? { newestBody } : {}) });
+    }
+    if (path === "/counts" && method === "GET") return ok(this.counts({ space: q.get("space") ?? undefined, mailbox: q.get("mailbox") ?? undefined }));
+    if (seg[0] === "messages" && seg[1]) {
+      const m = this.messages.get(seg[1]);
+      if (!m) throw new HttpError(404, "not_found", "Message not found");
+      if (!seg[2]) return ok(m);
+      if (seg[2] === "body") return ok(this.renderBody(m, (q.get("remote") as "load" | "block" | null) ?? undefined));
+      if (seg[2] === "raw") {
+        const b = this.bodies.get(m.id);
+        const raw = `From: ${m.from.name ?? ""} <${m.from.email}>\r\nTo: ${m.to.map((a) => a.email).join(", ")}\r\nSubject: ${m.subject}\r\nDate: ${new Date(m.date).toUTCString()}\r\nMessage-ID: ${m.messageIdHeader}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${b?.html ?? ""}`;
+        return { status: 200, body: raw, contentType: "message/rfc822" };
+      }
+    }
+    if ((seg[0] === "attachments" || seg[0] === "uploads") && seg[1] && method === "GET") {
+      const a = this.attachmentBlob(seg[1]);
+      if (!a) throw new HttpError(404, "not_found", "Attachment not found");
+      return { status: 200, body: a.blob, contentType: a.type };
+    }
+    if (path === "/search/suggest" && method === "GET") {
+      const term = (q.get("q") ?? "").toLowerCase();
+      const last = term.split(/\s+/).pop() ?? "";
+      const out: SearchSuggestion[] = [];
+      const bare = last.replace(/^[a-z_]+:/, "");
+      if (bare.length >= 1) {
+        for (const c of this.contacts.values()) {
+          if ((c.name ?? "").toLowerCase().includes(bare) || c.emails.some((e) => e.includes(bare))) out.push({ kind: "contact", label: c.name ? `${c.name} <${c.emails[0]}>` : c.emails[0]!, insert: `from:${c.emails[0]}` });
+          if (out.length >= 5) break;
+        }
+        for (const f of this.folders.values()) if (f.role === "custom" && f.name.toLowerCase().includes(bare)) out.push({ kind: "folder", label: f.path, insert: `in:"${f.path}"` });
+        for (const t of this.tags.values()) if (t.name.toLowerCase().includes(bare)) out.push({ kind: "tag", label: t.name, insert: `tag:"${t.name}"` });
+      }
+      for (const o of SEARCH_OPERATORS) if (last && o.op.startsWith(last) && o.op !== last) out.push({ kind: "operator", label: `${o.op} — ${o.description}`, insert: o.op });
+      return ok({ suggestions: out.slice(0, 10) });
+    }
+    if (path === "/commands" && method === "POST") {
+      const f = this.failCommands;
+      if (f && f.count > 0 && !f.perCommand) {
+        f.count--;
+        throw new HttpError(f.status, f.code, "Simulated failure");
+      }
+      const results = ((B.commands as Command[]) ?? []).map((c) => {
+        if (f && f.count > 0 && f.perCommand) {
+          f.count--;
+          return { id: c.id, ok: false, error: { code: f.code, message: "The provider rejected this change" } };
+        }
+        return this.applyCommand(c);
+      });
+      return ok(this.older ? { results } : { results, cursor: this.seq });
+    }
+
+    // compose
+    if (path === "/uploads" && method === "POST") {
+      const { file, inline } = readUpload(body);
+      if (!file) throw new HttpError(400, "invalid_request", "No file");
+      const upload: Upload = { id: this.nid("upl"), filename: file.name || "file", contentType: file.type || "application/octet-stream", size: file.size ?? 0 };
+      if (inline) upload.contentId = `${upload.id}@postern`;
+      this.uploads.set(upload.id, { upload, blob: file.blob ?? makeBlob("", upload.contentType) });
+      return ok(upload);
+    }
+    if (path === "/compose/prefill" && method === "POST") return ok(this.prefill(B.mode as "reply", String(B.messageId)));
+    if (path === "/compose/identity" && method === "POST") {
+      const to = (B.to as Array<{ email: string }>) ?? [];
+      const domains = new Set(to.map((a) => domainOf(a.email)));
+      let pickId: ID | undefined;
+      for (const m of [...this.messages.values()].sort((a, b) => b.date.localeCompare(a.date))) {
+        if (domains.has(domainOf(m.from.email))) {
+          pickId = [...this.identities.values()].find((i) => i.mailboxId === m.mailboxId && i.isDefault)?.id;
+          if (pickId) break;
+        }
+      }
+      if (!pickId && B.mailboxId) pickId = [...this.identities.values()].find((i) => i.mailboxId === B.mailboxId)?.id;
+      return ok({ identityId: pickId ?? [...this.identities.values()][0]?.id });
+    }
+    if (seg[0] === "drafts") {
+      if (method === "GET" && !seg[1]) return ok({ drafts: [...this.drafts.values()] });
+      if (method === "POST" && !seg[1]) {
+        const wanted = this.clientId(B, "drf");
+        const prev = wanted ? this.drafts.get(wanted) : undefined;
+        if (prev) return ok(prev);
+        const d = this.draftFromInput({ ...(B as unknown as DraftInput), id: wanted });
+        this.drafts.set(d.id, d);
+        this.emit("draft", "upsert", d.id, d);
+        if (d.threadId) this.emitThread(d.threadId, false);
+        return ok(d);
+      }
+      let d = seg[1] ? this.drafts.get(seg[1]) : undefined;
+      if (!d) throw new HttpError(404, "not_found", "Draft not found");
+      if (method === "PUT") return ok(this.updateDraft(d, B));
+      if (seg[2] === "send" && method === "POST" && !this.older && !this.engineMode) {
+        // Like the Hub (compose/outbox.go handleSend): `draft` is saved first, exactly like a PUT;
+        // without it, `baseUpdatedAt` refuses to send over a newer save. A device engine and an
+        // older Hub ignore both and send what they have.
+        if (B.draft && typeof B.draft === "object") d = this.updateDraft(d, B.draft as Record<string, unknown>);
+        else if (typeof B.baseUpdatedAt === "string" && B.baseUpdatedAt !== d.updatedAt) throw new HttpError(409, "conflict", "The draft was changed on another device", { draft: d });
+      }
+      if (method === "DELETE") {
+        this.drafts.delete(d.id);
+        this.emit("draft", "delete", d.id);
+        if (d.threadId) this.emitThread(d.threadId, false);
+        return ok();
+      }
+      if (seg[2] === "send" && method === "POST") {
+        if (!d.to.length && !d.cc.length && !d.bcc.length) throw new HttpError(400, "invalid_request", "Add at least one recipient");
+        const undo = Number(B.undoSeconds ?? this.settings.undoSendSeconds);
+        const sendAt = B.sendAt ? String(B.sendAt) : iso(this.now() + undo * 1000);
+        const item: OutboxItem & { followUpAt?: string } = {
+          id: this.nid("obx"),
+          draftId: d.id,
+          identityId: d.identityId ?? [...this.identities.keys()][0]!,
+          subject: d.subject,
+          to: d.to,
+          status: "scheduled",
+          sendAt,
+          isUndoWindow: !B.sendAt,
+          createdAt: iso(this.now()),
+          followUpAt: B.followUpAt as string | undefined,
+          // Engine mode: immediate sends (and send-later while the Hub is away) go out from this device.
+          ...(this.engineMode ? { owner: B.sendAt && this.hubOnline ? ("hub" as const) : ("device" as const) } : {}),
+        };
+        this.outbox.set(item.id, item);
+        this.emit("outbox", "upsert", item.id, item);
+        if (!this.timers.length) this.startTimers(false);
+        if (!B.sendAt && undo === 0) this.performSend(item);
+        return ok(item);
+      }
+    }
+    if (seg[0] === "outbox") {
+      if (method === "GET" && !seg[1]) return ok({ items: [...this.outbox.values()] });
+      const item = seg[1] ? this.outbox.get(seg[1]) : undefined;
+      if (!item) throw new HttpError(404, "not_found", "Not found");
+      if (seg[2] === "cancel" && method === "POST") {
+        if (item.status === "sent") throw new HttpError(409, "conflict", "Already sent");
+        const next = { ...item, status: "canceled" as const };
+        this.outbox.set(item.id, next);
+        this.emit("outbox", "upsert", item.id, next);
+        const d = this.drafts.get(item.draftId);
+        return ok(d);
+      }
+      if (seg[2] === "send-now" && method === "POST") {
+        this.performSend(item);
+        return ok(this.outbox.get(item.id));
+      }
+    }
+
+    // contacts
+    if (seg[0] === "contacts") {
+      if (!seg[1] && method === "GET") {
+        const term = (q.get("q") ?? "").toLowerCase();
+        const limit = Number(q.get("limit") ?? 20);
+        const me = this.myEmails();
+        const list = [...this.contacts.values()]
+          .filter((c) => !c.emails.some((e) => me.has(e)))
+          .filter((c) => !term || (c.name ?? "").toLowerCase().includes(term) || c.emails.some((e) => e.toLowerCase().includes(term)))
+          .sort((a, b) => b.sentCount * 3 + b.messageCount - (a.sentCount * 3 + a.messageCount));
+        return ok({ contacts: list.slice(0, limit) });
+      }
+      const c = seg[1] ? this.contacts.get(seg[1]) : undefined;
+      if (!c) throw new HttpError(404, "not_found", "Contact not found");
+      if (method === "GET") {
+        const recent = this.allSummaries()
+          .filter((t) => t.participants.some((p) => c.emails.includes(p.email)))
+          .sort((a, b) => compareThreads(a, b, "all"))
+          .slice(0, 10);
+        return ok({ contact: c, recentThreads: recent });
+      }
+      if (method === "PATCH") {
+        const next = { ...c, ...B, id: c.id } as Contact;
+        this.contacts.set(c.id, next);
+        this.emit("contact", "upsert", c.id, next);
+        return ok(next);
+      }
+    }
+
+    // AI
+    if (seg[0] === "ai") {
+      if (path === "/ai/config" && method === "GET") return ok(this.aiConfig);
+      if (path === "/ai/config" && method === "PUT") {
+        this.aiConfig = { provider: (B.provider as "anthropic") ?? "anthropic", model: (B.model as string) || this.aiConfig.model, hasKey: !!B.apiKey || this.aiConfig.hasKey };
+        return ok(this.aiConfig);
+      }
+      if (path === "/ai/summarize") {
+        const msgs = this.threadMessages(String(B.threadId));
+        const people = [...new Set(msgs.map((m) => m.from.name ?? m.from.email))];
+        return ok({ summary: `${people.join(", ")} discussed “${msgs[0]?.subject ?? ""}”. ${msgs.at(-1)?.snippet.split(/[.!?]/)[0] ?? ""}. No action is required from you unless you want to reply.` });
+      }
+      if (path === "/ai/draft") return ok({ html: "<p>Thanks — this looks good to me. I'll follow up with details by Friday.</p>" });
+    }
+
+    throw new HttpError(404, "not_found", `No route for ${method} ${path}`);
+  }
+}
+
+/** Path + query parsing without the URL API (React Native's URL is incomplete). */
+function parseUrl(url: string): { pathname: string; query: { get(k: string): string | null; has(k: string): boolean; raw: string } } {
+  const noOrigin = url.replace(/^[a-z]+:\/\/[^/]+/i, "");
+  const [pathPart = "/", qs = ""] = noOrigin.split("?");
+  const map = new Map<string, string>();
+  for (const pair of qs.split("&")) {
+    if (!pair) continue;
+    const i = pair.indexOf("=");
+    const k = decodeURIComponent((i >= 0 ? pair.slice(0, i) : pair).replace(/\+/g, " "));
+    const v = decodeURIComponent((i >= 0 ? pair.slice(i + 1) : "").replace(/\+/g, " "));
+    if (!map.has(k)) map.set(k, v);
+  }
+  return { pathname: pathPart, query: { get: (k: string) => map.get(k) ?? null, has: (k: string) => map.has(k), raw: qs } };
+}
+
+/** AbortError without relying on DOMException (absent in React Native). */
+function abortError(): Error {
+  const D = (globalThis as { DOMException?: new (msg: string, name: string) => Error }).DOMException;
+  if (typeof D === "function") return new D("Aborted", "AbortError");
+  const e = new Error("Aborted");
+  e.name = "AbortError";
+  return e;
+}
+
+/** Blob construction that degrades on runtimes with partial Blob support. */
+function makeBlob(content: string, type: string): Blob {
+  try {
+    return new Blob([content], { type });
+  } catch {
+    return { size: content.length, type, text: async () => content } as unknown as Blob;
+  }
+}
+
+/**
+ * Read the "file" and "inline" fields of an upload body. Browsers/Node have
+ * FormData.get; React Native's FormData only exposes getParts().
+ */
+function readUpload(body: unknown): { file: { name?: string; type?: string; size?: number; blob?: Blob } | null; inline: boolean } {
+  const form = body as { get?: (k: string) => unknown; getParts?: () => Array<{ fieldName: string; string?: string; name?: string; type?: string; uri?: string }> };
+  if (form && typeof form.get === "function") {
+    const f = form.get("file") as (Blob & { name?: string }) | null;
+    return { file: f ? { name: f.name, type: f.type, size: f.size, blob: f } : null, inline: form.get("inline") === "1" };
+  }
+  if (form && typeof form.getParts === "function") {
+    const parts = form.getParts();
+    const f = parts.find((p) => p.fieldName === "file");
+    const inline = parts.find((p) => p.fieldName === "inline")?.string === "1";
+    return { file: f ? { name: f.name, type: f.type, size: 0 } : null, inline };
+  }
+  return { file: null, inline: false };
+}
+
+function minimalPdf(title: string): string {
+  const text = title.replace(/[()\\]/g, "");
+  const stream = `BT /F1 20 Tf 72 720 Td (${text}) Tj ET BT /F1 12 Tf 72 690 Td (Demo document generated by FakeHub.) Tj ET`;
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return out;
+}
+
+function encodeListCursor(t: ThreadSummary): string {
+  return JSON.stringify({ p: t.pinned ? 1 : 0, k: threadSortKey(t), i: t.id });
+}
+
+/** The sort position a cursor stands for, as a thread summary `compareThreads` can take. */
+function decodeListCursor(cursor: string): ThreadSummary | null {
+  try {
+    const c = JSON.parse(cursor) as { p?: number; k?: string; i?: string };
+    if (typeof c.k !== "string" || typeof c.i !== "string") return null;
+    return { id: c.i, lastMessageAt: c.k, pinned: !!c.p } as ThreadSummary;
+  } catch {
+    return null;
+  }
+}
+
+/** In-memory WebSocket connected to a FakeHub. */
+export class FakeSocket implements SocketLike {
+  readyState = 0;
+  authed = false;
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onclose: ((ev: { code?: number; reason?: string }) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+
+  constructor(private hub: FakeHub) {
+    setTimeout(() => {
+      if (this.readyState !== 0) return;
+      if (hub.offline || hub.blockSockets) {
+        this.readyState = 3;
+        this.onerror?.({});
+        this.onclose?.({ code: 1006 });
+        return;
+      }
+      this.readyState = 1;
+      hub.attach(this);
+      this.onopen?.({});
+      if (hub.signedIn) {
+        this.authed = true;
+        this.deliver(hub.hello());
+      } else {
+        this.deliver({ type: "error", code: "unauthorized", message: "Sign in to continue" });
+        this.serverClose();
+      }
+    }, 0);
+  }
+
+  send(data: string): void {
+    if (this.readyState !== 1) throw new Error("socket not open");
+    let msg: { type: string; token?: string };
+    try {
+      msg = JSON.parse(data) as { type: string; token?: string };
+    } catch {
+      return;
+    }
+    if (msg.type === "ping") this.deliver({ type: "pong" });
+    if (msg.type === "auth" && !this.authed && this.hub.signedIn) {
+      this.authed = true;
+      this.deliver(this.hub.hello());
+    }
+  }
+
+  deliver(msg: ServerWsMessage): void {
+    if (this.readyState !== 1) return;
+    const data = JSON.stringify(msg);
+    setTimeout(() => this.onmessage?.({ data }), 0);
+  }
+
+  close(code = 1000): void {
+    if (this.readyState >= 2) return;
+    this.readyState = 3;
+    this.hub.detach(this);
+    setTimeout(() => this.onclose?.({ code }), 0);
+  }
+
+  /** Server-initiated close. */
+  serverClose(): void {
+    this.close(1006);
+  }
+}

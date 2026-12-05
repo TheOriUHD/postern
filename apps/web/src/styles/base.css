@@ -1,0 +1,1259 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+}
+
+:focus {
+  outline: none;
+}
+
+/*
+ * Keyboard focus: an outline that follows the element's own shape. It never replaces a
+ * box-shadow (many borders here are drawn with one) and never changes the corner radius, so
+ * round things stay round.
+ */
+:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+/* Text fields show a caret and their own frame (see .input); no second ring around them. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="file"]):focus-visible,
+textarea:focus-visible,
+select.select:focus-visible,
+[contenteditable="true"]:focus-visible {
+  outline: none;
+}
+
+/* A dialog takes focus itself when its content changes (a step in a flow): no ring around the
+   whole dialog. Its controls still show theirs. */
+[role="dialog"]:focus-visible,
+[role="alertdialog"]:focus-visible {
+  outline: none;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+
+/* Scrollbars: thin and quiet */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ─────────────────────────── buttons ── */
+
+.btn {
+  --btn-bg: var(--raised);
+  --btn-fg: var(--ink);
+  --btn-border: var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  box-shadow: inset 0 0 0 1px var(--btn-border), var(--shadow-1);
+  font-weight: 550;
+  font-size: 13px;
+  white-space: nowrap;
+  user-select: none;
+  text-decoration: none;
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) ease,
+    box-shadow var(--dur-1) ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+}
+
+.btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    --btn-bg: color-mix(in oklab, var(--raised) 92%, var(--ink));
+  }
+  .btn-primary:hover:not(:disabled) {
+    --btn-bg: color-mix(in oklab, var(--accent) 88%, black);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    --btn-bg: var(--hover);
+  }
+  .btn-danger:hover:not(:disabled) {
+    --btn-bg: color-mix(in oklab, var(--danger) 88%, black);
+  }
+}
+
+.btn-primary {
+  --btn-bg: var(--accent);
+  --btn-fg: var(--accent-ink);
+  --btn-border: transparent;
+}
+
+.btn-danger {
+  --btn-bg: var(--danger);
+  --btn-fg: var(--on-danger);
+  --btn-border: transparent;
+}
+
+.btn-ghost {
+  --btn-bg: transparent;
+  --btn-border: transparent;
+  box-shadow: none;
+}
+
+.btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-radius: var(--radius-sm);
+}
+
+.btn-lg {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+  border-radius: var(--radius);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  flex: none;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
+  background: var(--press);
+}
+
+.icon-btn[data-active="true"] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+
+.icon-btn-sm {
+  width: 26px;
+  height: 26px;
+}
+
+.icon-btn-sm svg {
+  width: 14px;
+  height: 14px;
+}
+
+.link-btn {
+  color: var(--accent-text);
+  font-weight: 550;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ─────────────────────────── forms ── */
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field > label,
+.label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.hint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.error-text {
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius);
+  border: 0;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-size: 14px;
+  transition: box-shadow 140ms ease;
+}
+
+.textarea {
+  height: auto;
+  min-height: 84px;
+  padding: 9px 11px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--faint);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible,
+.input:focus,
+.textarea:focus {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px color-mix(in oklab, var(--accent) 20%, transparent);
+}
+
+.input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23808a84' stroke-width='1.6' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+}
+
+.input-sm,
+.select-sm {
+  height: 32px;
+  font-size: 13px;
+}
+
+.input-mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.checkbox {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  background: var(--raised);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.checkbox:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.checkbox:checked::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid var(--accent-ink);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+.switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  flex: none;
+  transition: background-color 160ms ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 180ms var(--ease-out);
+}
+
+.switch[data-state="checked"],
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.switch[data-state="checked"]::after,
+.switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  gap: 2px;
+}
+
+.segmented button {
+  position: relative;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.segmented button[aria-pressed="true"],
+.segmented button[data-state="on"] {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line);
+}
+
+.segmented button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ─────────────────────────── misc primitives ── */
+
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    inset 0 -1px 0 var(--line-strong);
+  line-height: 1;
+}
+
+.kbd + .kbd {
+  margin-left: 3px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chip-fg, var(--ink-2));
+  background: var(--chip-bg, var(--surface-2));
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot, var(--muted));
+  flex: none;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--muted));
+  flex: none;
+}
+
+.avatar {
+  --size: 32px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--size) * 0.38);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: hsl(var(--hue) 45% 30%);
+  background: hsl(var(--hue) 55% 88%);
+  flex: none;
+  user-select: none;
+}
+
+:root[data-theme="dark"] .avatar {
+  color: hsl(var(--hue) 60% 82%);
+  background: hsl(var(--hue) 30% 24%);
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  animation: spin 600ms linear infinite;
+  flex: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.skeleton {
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--hover) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.banner svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+
+.banner-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  box-shadow: none;
+}
+
+.banner-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: none;
+}
+
+.banner-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  box-shadow: none;
+}
+
+.banner .banner-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner .banner-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--line);
+  border: 0;
+  margin: 0;
+}
+
+/* ─────────────────────────── popovers, menus, dialogs ── */
+
+.menu,
+.popover {
+  min-width: 200px;
+  max-height: var(--radix-dropdown-menu-content-available-height, 70vh);
+  overflow: auto;
+  padding: 5px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  /* Above every surface a menu can be opened from: the full-screen composer and dialogs too. */
+  z-index: var(--z-menu);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-popover-content-transform-origin, top left));
+  animation: pop-in var(--dur-2) var(--ease-out);
+}
+
+.menu[data-state="closed"],
+.popover[data-state="closed"] {
+  animation: pop-out var(--dur-1) ease-in forwards;
+}
+
+.popover {
+  padding: 12px;
+  max-height: none;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.menu-label {
+  padding: 6px 9px 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  color: var(--faint);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--hit);
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--ink);
+  cursor: default;
+  user-select: none;
+  outline: none;
+  width: 100%;
+  text-align: left;
+}
+
+.menu-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  flex: none;
+}
+
+.menu-item[data-highlighted],
+.menu-item:hover {
+  background: var(--hover);
+}
+
+.menu-item:active {
+  background: var(--press);
+}
+
+.menu-item[data-disabled] {
+  opacity: 0.45;
+}
+
+.menu-item .menu-right {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 12px;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.menu-item-danger,
+.menu-item-danger svg {
+  color: var(--danger);
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--line);
+}
+
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: var(--z-dialog-scrim);
+  animation: fade-in var(--dur-2) ease;
+}
+
+.dialog-overlay[data-state="closed"] {
+  animation: fade-out var(--dur-1) ease-in forwards;
+}
+
+.dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: var(--z-dialog);
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-xl);
+  background: var(--raised);
+  box-shadow: var(--shadow-dialog);
+  animation: dialog-in var(--dur-3) var(--ease-out);
+}
+
+.dialog[data-state="closed"] {
+  animation: dialog-out var(--dur-2) ease-in forwards;
+}
+
+/* The X every dialog has. Last in the DOM (so it is never focused first), drawn in the corner. */
+.dialog .dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.dialog.has-close .dialog-header {
+  padding-right: 52px;
+}
+
+/* A dialog that is a form: Enter submits. The form itself takes no part in the layout. */
+.dialog-form {
+  display: contents;
+}
+
+.dialog-wide {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.dialog-header {
+  padding: 20px 22px 4px;
+}
+
+.dialog-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 620;
+  letter-spacing: -0.012em;
+}
+
+.dialog-desc {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.dialog-body {
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 22px 20px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -49%) scale(0.98);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
+}
+
+.tooltip {
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: var(--z-tooltip);
+  box-shadow: var(--shadow-pop);
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+  animation: pop-in var(--dur-1) var(--ease-out);
+}
+
+.tooltip[data-state="closed"] {
+  animation: fade-out 80ms ease-in forwards;
+}
+
+.tooltip .kbd {
+  background: color-mix(in oklab, var(--surface) 16%, transparent);
+  color: var(--surface);
+  box-shadow: none;
+}
+
+/* ─────────────────────────── toasts (sonner) ── */
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: var(--width, 356px);
+  min-height: 44px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: var(--shadow-pop);
+  font-size: 13.5px;
+  font-family: var(--font-ui);
+}
+
+.toast [data-icon] svg {
+  width: 16px;
+  height: 16px;
+}
+
+.toast [data-content] {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast [data-description] {
+  opacity: 0.7;
+  font-size: 12.5px;
+}
+
+.toast [data-button] {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--surface) 14%, transparent);
+  color: var(--surface);
+  font-weight: 600;
+  font-size: 12.5px;
+  flex: none;
+  transition: background-color 120ms ease;
+}
+
+.toast [data-button]:hover {
+  background: color-mix(in oklab, var(--surface) 24%, transparent);
+}
+
+.toast[data-type="error"] {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.toast[data-type="error"] [data-button] {
+  background: color-mix(in oklab, var(--on-danger) 16%, transparent);
+  color: var(--on-danger);
+}
+
+/* ─────────────────────────── hit areas ── */
+
+/*
+ * Controls that look lower than --hit (32px; 44px on phones and touch screens) still take
+ * clicks on that much height: an invisible pad above and below. Pads never grow sideways,
+ * because toolbars pack buttons 1px apart and a pad must not steal a neighbour's edge.
+ * (.icon-btn is a real 32px square; .icon-btn-sm stays 26px wide for the dense rows that use it.)
+ */
+.btn-sm,
+.icon-btn,
+.switch,
+.swatch,
+.pick-chip {
+  position: relative;
+}
+
+.btn-sm::after,
+.icon-btn::after,
+.switch::before,
+.segmented button::after,
+.pick-chip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: max(100%, var(--hit));
+  transform: translateY(-50%);
+}
+
+/* Colour swatches sit 6px apart, so their pads can grow in both directions without overlapping. */
+.swatch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 32px);
+  height: max(100%, var(--hit));
+  transform: translate(-50%, -50%);
+}
+
+/* ─────────────────────────── app shell ── */
+
+/* Start screen: nothing flashes when the saved mail is ready within a blink. */
+.splash-logo,
+.splash-wait {
+  opacity: 0;
+  animation: appear var(--dur-2) ease forwards;
+}
+
+.splash-logo {
+  animation-delay: 150ms;
+}
+
+.splash-wait {
+  animation-delay: 700ms;
+}
+
+/* The mail screen while Settings is open: kept alive (scroll, selection, composers), not shown. */
+.mail-layer.is-parked {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mail-layer.is-parked * {
+  visibility: hidden !important;
+}
+
+/* ── desktop app window (macOS inset title bar, K-017) ──
+ * The desktop app sets <html data-mc-titlebar="inset"> when the window buttons are drawn over the
+ * page and data-mc-fullscreen in full screen (see app/client.ts). The mail screen has its own drag
+ * regions (app.css "desktop app window"); every other page gets `.window-drag` (App.tsx). Numbers:
+ * a 38 px strip, the buttons at x 16, y 12 (apps/desktop shell-policy.ts TITLEBAR).
+ */
+.window-drag {
+  display: none;
+}
+
+:root[data-mc-titlebar="inset"]:not([data-mc-fullscreen]) {
+  --window-titlebar: 38px;
+}
+
+:root[data-mc-titlebar="inset"]:not([data-mc-fullscreen]) .window-drag {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--window-titlebar);
+  z-index: 1;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* Wide Settings: over the navigation column only, whose top leaves room for it. */
+@media (min-width: 761px) {
+  :root[data-mc-titlebar="inset"]:not([data-mc-fullscreen]) .window-drag.is-settings {
+    right: auto;
+    width: 240px;
+  }
+  :root[data-mc-titlebar="inset"]:not([data-mc-fullscreen]) .set-nav {
+    padding-top: calc(var(--window-titlebar) + 4px);
+  }
+}
+
+/* Narrow Settings: the page starts below the strip, so nothing scrolls under it. */
+@media (max-width: 760px) {
+  :root[data-mc-titlebar="inset"]:not([data-mc-fullscreen]) .settings {
+    padding-top: var(--window-titlebar);
+    box-sizing: border-box;
+  }
+}
+
+/*
+ * A drag region keeps moving the window even under something drawn on top of it. Everything that
+ * floats in from a portal (dialogs, menus, popovers, tooltips, the palette, composers, lightbox)
+ * is never a drag region, and the parked mail screen has none at all.
+ */
+:root[data-mc-titlebar] body > :not(#root),
+:root[data-mc-titlebar] body > :not(#root) *,
+:root[data-mc-titlebar] .restart-notice {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.mail-layer.is-parked :is(.drag-region, .no-drag) {
+  -webkit-app-region: none !important;
+  app-region: none !important;
+}
+
+/* A collapsed sidebar must have a way back: the list's menu button shows on wide windows too. */
+@media (min-width: 981px) {
+  .app.is-collapsed .only-narrow {
+    display: inline-grid;
+  }
+}
+
+/* Connection notice (extends .offline-pill): one line, can be put away. */
+.conn-pill {
+  max-width: calc(100vw - 24px);
+  padding-right: 4px;
+  z-index: var(--z-pill);
+}
+
+/*
+ * W-031: bottom left instead of top centre, where it covered the conversation toolbar and the
+ * search field. Clicks pass through it to whatever is underneath; only its X takes them.
+ */
+.offline-pill.conn-pill {
+  top: auto;
+  left: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: none;
+  max-width: min(420px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.offline-pill.conn-pill .conn-pill-close {
+  pointer-events: auto;
+}
+
+/* "Can't reach your Hub" start screen: the automatic retry and the ways out. */
+.splash-msg .hint {
+  max-width: 380px;
+  text-wrap: pretty;
+}
+
+.splash-retry {
+  font-variant-numeric: tabular-nums;
+}
+
+.splash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* Desktop app: shown while Postern restarts behind the window after a problem. */
+.restart-notice {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: var(--z-toast);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  animation: fade-in var(--dur-2) ease;
+}
+
+.restart-notice strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.conn-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conn-pill-close {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: inherit;
+  flex: none;
+}
+
+.conn-pill-close::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: var(--hit);
+  height: var(--hit);
+  transform: translate(-50%, -50%);
+}
+
+.conn-pill-close:hover {
+  background: color-mix(in oklab, currentColor 14%, transparent);
+}
+
+@media (max-width: 760px) {
+  .conn-pill-text {
+    white-space: normal;
+  }
+}
+
+/* A part of the app that crashed: says so and offers a way back. */
+.crash {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 220px;
+  height: 100%;
+  padding: 32px 24px;
+  text-align: center;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.crash-page {
+  height: 100dvh;
+  background: var(--canvas);
+}
+
+.crash-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.crash-body {
+  max-width: 380px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.crash-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Shortcut lists */
+.keys-none {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.help-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Palette and pickers close at once: their scrim must not linger. */
+.palette-overlay[data-state="closed"],
+.picker-overlay[data-state="closed"] {
+  animation-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spinner {
+    animation-duration: 900ms !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* Touch screens: no keycaps until a hardware keyboard has been used (main.tsx sets .has-keyboard).
+   Keys inside a sentence (.keys-inline) stay, the sentence needs them. */
+@media (hover: none) and (pointer: coarse) {
+  :root:not(.has-keyboard) .keys:not(.keys-inline),
+  :root:not(.has-keyboard) .reading-tips {
+    display: none;
+  }
+}

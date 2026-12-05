@@ -1,0 +1,27 @@
+# Postern Hub image used by GoReleaser (.goreleaser.yaml → dockers).
+# GoReleaser places the already-built, static `postern-hub` binary in the build
+# context, so this image only adds the runtime layer. For a from-source build use
+# deploy/docker/Dockerfile instead.
+ARG ALPINE_VERSION=3.22
+FROM alpine:${ALPINE_VERSION}
+RUN set -eu; \
+    apk add --no-cache ca-certificates tzdata; \
+    addgroup -S -g 10001 postern; \
+    adduser -S -D -H -u 10001 -G postern -h /data -s /sbin/nologin postern; \
+    mkdir -p /data /key; \
+    chown postern:postern /data /key; \
+    chmod 0700 /data /key
+COPY postern-hub /usr/local/bin/postern-hub
+# The pre-rename command name keeps working (`docker compose exec hub mailclient-hub doctor`).
+RUN ln -s postern-hub /usr/local/bin/mailclient-hub
+ENV POSTERN_DATA_DIR=/data \
+    POSTERN_KEY_FILE=/key/hub.key \
+    POSTERN_LISTEN=:8080
+USER 10001:10001
+WORKDIR /data
+VOLUME ["/data", "/key"]
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/api/v1/info || exit 1
+ENTRYPOINT ["postern-hub"]
+CMD ["serve"]

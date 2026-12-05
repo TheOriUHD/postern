@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+out/
+*.tsbuildinfo
+hub/bin/
+relay/bin/
+# The Hub embeds the web build from here. Only .keep is tracked so a fresh
+# clone compiles (go:embed needs the directory); the "not built" page lives in
+# hub/internal/webui/placeholder.html.
+!hub/internal/webui/dist/
+hub/internal/webui/dist/*
+!hub/internal/webui/dist/.keep
+
+# Expo / React Native
+apps/mobile/.expo/
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/web-build/
+
+# Electron
+apps/desktop/release/
+apps/desktop/resources/hub/
+
+# Local data
+/data/
+*.db
+*.db-wal
+*.db-shm
+hub.key
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+coverage/
+
+# Stray binaries from `go build` inside hub/ or relay/
+/hub/hub
+/relay/relay

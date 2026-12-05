@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Check each Go module on its own, exactly as the release builds them.
+  GOWORK: "off"
+
+jobs:
+  go:
+    name: Go (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [hub, relay]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.*
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test -race -count=1 ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  go-arm64:
+    name: Go tests on arm64 (hub)
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hub/go.mod
+          cache-dependency-path: hub/go.*
+      - run: go test -count=1 ./...
+
+  cross-compile:
+    name: Build hub ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux/amd64, linux/arm64, darwin/arm64, darwin/amd64, windows/amd64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hub/go.mod
+          cache-dependency-path: hub/go.*
+      - name: Cross-compile
+        run: scripts/build-hub.sh --skip-web --target "${{ matrix.target }}"
+      - name: Show binaries
+        run: ls -l hub/bin/
+
+  web:
+    name: TypeScript (typecheck, test, build web)
+    runs-on: ubuntu-latest
+    env:
+      # The desktop app's Electron binary is not needed here.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build web app
+        run: |
+          if [ -f apps/web/package.json ]; then
+            pnpm build:web
+          else
+            echo "apps/web not present; skipping"
+          fi
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck and build
+        shell: bash
+        run: |
+          if [ -f apps/desktop/package.json ]; then
+            pnpm --filter @postern/desktop typecheck
+            pnpm --filter @postern/desktop test
+            pnpm --filter @postern/desktop build
+          else
+            echo "apps/desktop not present; skipping"
+          fi
+      # Launches Electron with a throwaway profile: connect screen, a fake Hub,
+      # the desktop bridge and the navigation policy. macOS runners have a display.
+      - name: Smoke test (Electron)
+        if: runner.os == 'macOS'
+        run: pnpm --filter @postern/desktop smoke
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          find scripts deploy -name '*.sh' -print0 | xargs -0 -r shellcheck
+      - name: bash -n
+        run: |
+          find scripts deploy -name '*.sh' -print0 | xargs -0 -r -n1 bash -n

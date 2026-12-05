@@ -1,0 +1,1006 @@
+import { displayName, formatAddress, isFreemailDomain, siteDomainOf } from "@postern/core";
+import type { Address, ID, Message, MessageBody, ThreadSummary } from "@postern/protocol";
+import {
+  AlarmClock,
+  Archive,
+  ArrowLeft,
+  Ban,
+  BellOff,
+  BellRing,
+  ChevronDown,
+  ChevronUp,
+  Code,
+  Copy,
+  CornerUpLeft,
+  Crown,
+  ExternalLink,
+  Forward,
+  FolderInput,
+  Inbox,
+  Mail,
+  MoreHorizontal,
+  Pin,
+  Printer,
+  Reply,
+  ReplyAll,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Tag as TagIcon,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { desktop } from "../../app/client";
+import { useCollection, useDateFormat, useHasCapability, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useThread, useThreadMessages } from "../../app/hooks";
+import { useMC } from "../../app/session";
+import { ui, useMailRoute, viewPath } from "../../app/ui";
+import { useConfirm } from "../../components/confirm";
+import { Avatar, cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner, Tip } from "../../components/ui";
+import { copyWithToast } from "../../lib/clipboard";
+import { errorText } from "../../lib/errors";
+import { formatCount, plural, t } from "../../lib/i18n";
+import { useResolvedTheme } from "../../lib/theme";
+import { ComposerView } from "../compose/LazyComposer";
+import { compose, openCompose } from "../compose/store";
+import { useThreadActions } from "./actions";
+import { AttachmentList } from "./Attachments";
+import { refocusMail } from "./focus";
+import { InviteCard } from "./InviteCard";
+import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
+import { MailBody, TextBody } from "./MailBody";
+
+export function ReadingPane({ threadId }: { threadId: ID | null }) {
+  if (!threadId) return <ReadingPlaceholder />;
+  return <ThreadView key={threadId} threadId={threadId} />;
+}
+
+function Tip2({ keys, label }: { keys?: string; label: string }) {
+  if (!keys) return null;
+  return (
+    <div>
+      <dt>
+        <Keys keys={keys} />
+      </dt>
+      <dd>{label}</dd>
+    </div>
+  );
+}
+
+function ReadingPlaceholder() {
+  const next = useShortcutKeys("nav.next");
+  const archive = useShortcutKeys("thread.archive");
+  const palette = useShortcutKeys("app.palette");
+  const help = useShortcutKeys("app.help");
+  return (
+    <section className="reading-pane reading-empty" aria-label={t("Reading pane")}>
+      <div className="reading-empty-inner">
+        <p className="reading-empty-title display">{t("Pick a conversation")}</p>
+        <dl className="reading-tips">
+          <Tip2 keys={next} label={t("Move through the list")} />
+          <Tip2 keys={archive} label={t("Archive")} />
+          <Tip2 keys={palette} label={t("Do anything")} />
+          <Tip2 keys={help} label={t("All shortcuts")} />
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function recipientsLine(m: Message, me: string[]): string {
+  const opts = { me, meLabel: t("me") };
+  const all = [...m.to, ...m.cc];
+  if (!all.length) return t("to undisclosed recipients");
+  const names = all.slice(0, 3).map((a) => displayName(a, opts));
+  return t("to {names}", { names: names.join(", ") + (all.length > 3 ? ` +${all.length - 3}` : "") });
+}
+
+function ScreenerBanner({ thread }: { thread: ThreadSummary }) {
+  const actions = useThreadActions();
+  const sender = thread.participants[0] ?? thread.lastFrom;
+  return (
+    <div className="banner screener-banner">
+      <Mail aria-hidden />
+      <div className="banner-body">
+        <strong>{t("{name} is writing to you for the first time.", { name: sender.name ?? sender.email })}</strong> {t("Let their mail into your Inbox?")}
+        <div className="banner-actions">
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => actions.screen(sender.email, "allow", [thread.id])}>
+            {t("Allow")}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => actions.screen(sender.email, "block", [thread.id])}>
+            {t("Screen out")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A message's body: the copy on this device first (memory, then saved), then the server's. A
+ * newer copy (the first one, a refreshed one, images allowed) replaces it as it arrives.
+ */
+function useBody(messageId: ID, enabled: boolean) {
+  const mc = useMC();
+  const [remote, setRemote] = useState<"load" | undefined>(undefined);
+  const [body, setBody] = useState<MessageBody | undefined>(() => mc.peekBody(messageId));
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loadingImages, setLoadingImages] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const ctrl = new AbortController();
+    const got = (b: MessageBody) => {
+      setBody(b);
+      setError(null);
+      if (remote) setLoadingImages(false);
+    };
+    const now = mc.peekBody(messageId, remote);
+    if (now) got(now);
+    const off = mc.subscribeBody(messageId, remote, got);
+    mc.getBody(messageId, remote, ctrl.signal)
+      .then(got)
+      .catch((e: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setError(e);
+        setLoadingImages(false);
+      });
+    return () => {
+      ctrl.abort();
+      off();
+    };
+  }, [messageId, remote, enabled, attempt, mc]);
+  return {
+    body,
+    error,
+    retry: () => {
+      setError(null);
+      setAttempt((a) => a + 1);
+    },
+    loadingImages,
+    loadImages: () => {
+      setLoadingImages(true);
+      setRemote("load");
+    },
+  };
+}
+
+function printConversation() {
+  window.dispatchEvent(new Event("mc:print-conversation"));
+}
+
+interface CardProps {
+  m: Message;
+  thread: ThreadSummary;
+  expanded: boolean;
+  isLast: boolean;
+  /** Every message id of the conversation, in order, and this one's place (for "Mark as unread from here"). */
+  allIds: readonly ID[];
+  index: number;
+  onToggle: (id: ID) => void;
+}
+
+const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, isLast, allIds, index }: CardProps) {
+  const fmt = useDateFormat();
+  const me = useMyEmails();
+  const actions = useThreadActions();
+  const theme = useResolvedTheme();
+  const contacts = useCollection("contact");
+  const mailboxes = useCollection("mailbox");
+  const kReply = useShortcutKeys("thread.reply");
+  const kReplyAll = useShortcutKeys("thread.replyAll");
+  const kForward = useShortcutKeys("thread.forward");
+  const { body, error, retry, loadImages, loadingImages } = useBody(m.id, expanded);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [showQuote, setShowQuote] = useState(false);
+  const [hasQuote, setHasQuote] = useState(false);
+  const fromMe = me.includes(m.from.email.toLowerCase());
+  // "Always load from amazon.de": offered for company domains, never for gmail.com and the like.
+  const site = siteDomainOf(m.from.email);
+  const senderDomain = site && site.includes(".") && !isFreemailDomain(site) ? site : null;
+  const sender = m.from.email.toLowerCase();
+  const contact = useMemo(() => {
+    for (const c of contacts.values()) if (c.emails.some((e) => e.toLowerCase() === sender)) return c;
+    return undefined;
+  }, [contacts, sender]);
+  const vip = contact?.vip ?? (thread.isVip && !fromMe && thread.participants.length === 1);
+  const mailbox = mailboxes.get(m.mailboxId);
+  const name = fromMe ? (m.from.name ?? t("me")) : (m.from.name ?? m.from.email);
+  const reply = (mode: "reply" | "replyAll" | "forward") => openCompose({ prefill: { mode, messageId: m.id }, threadId: thread.id });
+  const toggle = () => onToggle(m.id);
+
+  if (!expanded) {
+    return (
+      <button type="button" className="msg msg-collapsed" onClick={toggle} aria-expanded={false} aria-label={t("Message from {name}, {when}. Show it", { name, when: fmt.full(m.date) })}>
+        <Avatar address={m.from} size={26} />
+        <span className="msg-c-from">{fromMe ? t("me") : name}</span>
+        <span className="msg-c-snippet">{m.snippet}</span>
+        <time className="msg-c-date tabular" dateTime={m.date}>
+          {fmt.list(m.date)}
+        </time>
+      </button>
+    );
+  }
+
+  const who = (
+    <>
+      <Avatar address={m.from} size={34} />
+      <span className="msg-who">
+        <span className="msg-from">
+          <span className="msg-name">{name}</span>
+          {vip && <Crown className="msg-vip" role="img" aria-label={t("VIP")} />}
+          {m.from.name && <span className="msg-email">{m.from.email}</span>}
+        </span>
+        <span className="msg-to">
+          <span className="msg-to-names">{recipientsLine(m, me)}</span>
+          {mailbox && (
+            <span className="msg-via" style={{ "--dot": mailbox.color } as React.CSSProperties}>
+              <span className="dot" /> {mailbox.email}
+            </span>
+          )}
+        </span>
+      </span>
+    </>
+  );
+
+  return (
+    <article className={cx("msg", !m.seen && "is-unread")} aria-label={t("Message from {name}", { name })}>
+      <header className="msg-head">
+        {isLast ? (
+          <div className="msg-head-main">{who}</div>
+        ) : (
+          <button type="button" className="msg-head-main msg-head-toggle" onClick={toggle} aria-expanded aria-label={t("Message from {name}. Hide it", { name })}>
+            {who}
+          </button>
+        )}
+        <div className="msg-side">
+          {body && body.trackersBlocked > 0 && (
+            <Tip label={plural(body.trackersBlocked, "{n} tracker blocked", "{n} trackers blocked")}>
+              <span className="trackers" tabIndex={0} role="img" aria-label={plural(body.trackersBlocked, "{n} tracker blocked", "{n} trackers blocked")}>
+                <ShieldCheck aria-hidden /> <span className="tabular">{formatCount(body.trackersBlocked)}</span>
+              </span>
+            </Tip>
+          )}
+          <time className="msg-date tabular" dateTime={m.date}>
+            {fmt.full(m.date)}
+          </time>
+          <IconButton size="sm" label={isLast ? t("Reply") : t("Reply to this message")} keys={isLast ? kReply : undefined} onClick={() => reply("reply")}>
+            <Reply />
+          </IconButton>
+          <Menu>
+            <MenuTrigger asChild>
+              <IconButton size="sm" label={t("More actions for this message")}>
+                <MoreHorizontal />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent align="end">
+              <MenuItem icon={<Reply />} right={isLast && kReply ? <Keys keys={kReply} /> : undefined} onSelect={() => reply("reply")}>
+                {t("Reply")}
+              </MenuItem>
+              <MenuItem icon={<ReplyAll />} right={isLast && kReplyAll ? <Keys keys={kReplyAll} /> : undefined} onSelect={() => reply("replyAll")}>
+                {t("Reply all")}
+              </MenuItem>
+              <MenuItem icon={<Forward />} right={isLast && kForward ? <Keys keys={kForward} /> : undefined} onSelect={() => reply("forward")}>
+                {t("Forward")}
+              </MenuItem>
+              <MenuSep />
+              <MenuItem icon={<Mail />} onSelect={() => actions.markUnreadFrom(allIds.slice(index), thread.id)}>
+                {isLast ? t("Mark as unread") : t("Mark as unread from here")}
+              </MenuItem>
+              <MenuItem icon={<Copy />} onSelect={() => void copyWithToast(formatAddress(m.from), t("Address copied"))}>
+                {t("Copy sender address")}
+              </MenuItem>
+              {!fromMe && (
+                <MenuItem icon={<Crown />} onSelect={() => actions.vip(m.from.email, !vip)}>
+                  {vip ? t("Remove from VIPs") : t("Mark sender as VIP")}
+                </MenuItem>
+              )}
+              <MenuItem icon={<Code />} onSelect={() => setSourceOpen(true)}>
+                {t("View source")}
+              </MenuItem>
+              <MenuItem icon={<Printer />} onSelect={printConversation}>
+                {t("Print conversation")}
+              </MenuItem>
+              <MenuSep />
+              <MenuItem icon={<Trash2 />} onSelect={() => actions.trashMessage(m.id, thread.id)}>
+                {t("Move this message to Trash")}
+              </MenuItem>
+              {!fromMe && (
+                <MenuItem icon={<Ban />} danger onSelect={() => actions.block(m.from.email)}>
+                  {t("Block {email}", { email: m.from.email })}
+                </MenuItem>
+              )}
+            </MenuContent>
+          </Menu>
+        </div>
+      </header>
+
+      {m.warnings.some((w) => w.kind !== "first_time_sender") && (
+        <div className="banner banner-danger msg-warning" role="alert">
+          <TriangleAlert aria-hidden />
+          <div className="banner-body">
+            <strong>{t("Be careful with this message.")}</strong>
+            <ul className="warn-list">
+              {m.warnings
+                .filter((w) => w.kind !== "first_time_sender")
+                .map((w, i) => (
+                  <li key={i}>{w.message}</li>
+                ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {m.invite && <InviteCard invite={m.invite} messageId={m.id} />}
+
+      {body?.remoteContent === "blocked" && (
+        <div className="banner remote-banner">
+          <ShieldAlert aria-hidden />
+          <div className="banner-body">
+            {t("Images are hidden so the sender can't see when you read this.")}
+            <div className="banner-actions">
+              <button type="button" className="btn btn-sm" onClick={loadImages} disabled={loadingImages} aria-busy={loadingImages}>
+                {loadingImages && <Spinner size={12} />} {loadingImages ? t("Loading images…") : t("Load images")}
+              </button>
+              {!fromMe && m.from.email && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  disabled={loadingImages}
+                  onClick={() => {
+                    actions.allowImages(m.from.email);
+                    loadImages();
+                  }}
+                >
+                  {t("Always load images from {sender}", { sender: m.from.email })}
+                </button>
+              )}
+              {!fromMe && senderDomain && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  disabled={loadingImages}
+                  onClick={() => {
+                    actions.allowImagesFromDomain(senderDomain);
+                    loadImages();
+                  }}
+                >
+                  {t("Always load from {domain}", { domain: senderDomain })}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="msg-body">
+        {!body && !error && (
+          <div className="msg-loading" aria-busy="true" aria-label={t("Loading the message")}>
+            <div className="skeleton" style={{ width: "72%", height: 12 }} />
+            <div className="skeleton" style={{ width: "88%", height: 12 }} />
+            <div className="skeleton" style={{ width: "54%", height: 12 }} />
+          </div>
+        )}
+        {error && !body ? (
+          <div className="msg-error" role="alert">
+            <p>{m.bodyState === "unavailable" ? t("This message's content isn't available from your mail provider.") : t("Couldn't load this message. {reason}", { reason: errorText(error) })}</p>
+            {m.bodyState !== "unavailable" && (
+              <button type="button" className="btn btn-sm" onClick={retry}>
+                {t("Try again")}
+              </button>
+            )}
+          </div>
+        ) : null}
+        {body?.html ? <MailBody html={body.html} dark={theme === "dark"} title={m.subject || t("Message")} showQuote={showQuote} onQuote={setHasQuote} /> : body?.text ? <TextBody text={body.text} /> : null}
+        {body?.html && hasQuote && (
+          <button type="button" className="quote-toggle msg-quote-toggle" onClick={() => setShowQuote((s) => !s)} aria-expanded={showQuote}>
+            <MoreHorizontal aria-hidden />
+            <span className="sr-only">{showQuote ? t("Hide quoted text") : t("Show quoted text")}</span>
+          </button>
+        )}
+      </div>
+
+      <AttachmentList attachments={m.attachments} hasInvite={!!m.invite} />
+      <SourceDialog open={sourceOpen} onOpenChange={setSourceOpen} messageId={m.id} />
+    </article>
+  );
+});
+
+function SourceDialog({ open, onOpenChange, messageId }: { open: boolean; onOpenChange: (o: boolean) => void; messageId: ID }) {
+  const mc = useMC();
+  const [state, setState] = useState<{ raw?: string; error?: unknown } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    setState(null);
+    const ctrl = new AbortController();
+    mc.api.messages
+      .raw(messageId)
+      .then((raw) => !ctrl.signal.aborted && setState({ raw }))
+      .catch((error: unknown) => !ctrl.signal.aborted && setState({ error }));
+    return () => ctrl.abort();
+  }, [open, messageId, mc, attempt]);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t("Message source")} wide>
+      {state === null ? (
+        <Spinner label={t("Loading the source")} />
+      ) : state.error ? (
+        <div className="msg-error" role="alert">
+          <p>{t("Couldn't load the source. {reason}", { reason: errorText(state.error) })}</p>
+          <button type="button" className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>
+            {t("Try again")}
+          </button>
+        </div>
+      ) : (
+        <pre className="source-pre">{state.raw}</pre>
+      )}
+    </Dialog>
+  );
+}
+
+function AiSummary({ threadId }: { threadId: ID }) {
+  const mc = useMC();
+  const [state, setState] = useState<{ status: "idle" | "loading" | "done" | "error"; text?: string; error?: unknown }>({ status: "idle" });
+  const run = () => {
+    setState({ status: "loading" });
+    mc.api.ai
+      .summarize(threadId)
+      .then((r) => setState({ status: "done", text: r.summary }))
+      .catch((error: unknown) => setState({ status: "error", error }));
+  };
+  if (state.status === "idle")
+    return (
+      <button type="button" className="btn btn-sm btn-ghost ai-btn" onClick={run}>
+        <Sparkles aria-hidden /> {t("Summarize")}
+      </button>
+    );
+  return (
+    <div className={cx("ai-summary", state.status === "error" && "is-error")} aria-live="polite">
+      <Sparkles aria-hidden />
+      <div>
+        {state.status === "loading" ? (
+          <Spinner size={14} label={t("Summarizing")} />
+        ) : state.status === "error" ? (
+          <>
+            {t("Couldn't summarize this conversation. {reason}", { reason: errorText(state.error) })}{" "}
+            <button type="button" className="link-btn" onClick={run}>
+              {t("Try again")}
+            </button>
+          </>
+        ) : (
+          state.text
+        )}
+      </div>
+      <IconButton size="sm" label={t("Dismiss summary")} onClick={() => setState({ status: "idle" })}>
+        <X />
+      </IconButton>
+    </div>
+  );
+}
+
+const isDone = (s: { loaded: boolean; nextCursor: string | null }) => s.loaded && !s.nextCursor;
+
+function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
+  const mc = useMC();
+  const actions = useThreadActions();
+  const route = useMailRoute();
+  const folders = useCollection("folder");
+  const counts = useSingleton("counts");
+  const [confirm, confirmDialog] = useConfirm();
+  const k = {
+    back: useShortcutKeys("nav.back"),
+    archive: useShortcutKeys("thread.archive"),
+    trash: useShortcutKeys("thread.trash"),
+    snooze: useShortcutKeys("thread.snooze"),
+    move: useShortcutKeys("thread.move"),
+    tag: useShortcutKeys("thread.tag"),
+    star: useShortcutKeys("thread.star"),
+    unread: useShortcutKeys("thread.unread"),
+    pin: useShortcutKeys("thread.pin"),
+    followUp: useShortcutKeys("thread.followUp"),
+    mute: useShortcutKeys("thread.mute"),
+    spam: useShortcutKeys("thread.spam"),
+    prev: useShortcutKeys("nav.prev"),
+    next: useShortcutKeys("nav.next"),
+  };
+  const ids = [thread.id];
+  const roles = thread.folderIds.map((f) => folders.get(f)?.role ?? "");
+  const inTrash = roles.includes("trash") || route.view === "trash";
+  const inSpam = roles.includes("spam") || route.view === "spam";
+  const listIds = ui.useStore((s) => s.listIds);
+  const complete = useListSelect(route.query, isDone);
+  const idx = listIds.indexOf(thread.id);
+  const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: listIds.length, complete });
+  const pos = positionOf(idx, listIds.length, total, complete);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const goTo = (id: ID | undefined) => {
+    if (!id) return;
+    ui.set({ focusedId: id });
+    route.openThread(id, true);
+  };
+  const older = () => {
+    if (idx < 0) return;
+    if (idx < listIds.length - 1) return goTo(listIds[idx + 1]);
+    if (complete) return;
+    // The last loaded one: load the next page, then go on.
+    setLoadingOlder(true);
+    const q = route.query;
+    void mc.cache.loadMore(q).finally(() => {
+      setLoadingOlder(false);
+      const now = mc.cache.getState(q).ids;
+      goTo(now[now.indexOf(thread.id) + 1]);
+    });
+  };
+  const snoozed = !!thread.snoozedUntil && Date.parse(thread.snoozedUntil) > Date.now();
+  const deleteForever = () =>
+    confirm({
+      title: t("Delete this conversation forever?"),
+      description: t("It is removed from your mail provider too. This can't be undone."),
+      confirmLabel: t("Delete forever"),
+      run: () => actions.deleteForever(ids),
+    });
+  return (
+    <div className="reading-toolbar drag-region" role="toolbar" aria-label={t("Conversation actions")}>
+      <IconButton className="reading-back" label={t("Back to list")} keys={k.back} onClick={() => route.closeThread()}>
+        <ArrowLeft />
+      </IconButton>
+      {thread.inInbox ? (
+        <IconButton label={t("Archive")} keys={k.archive} onClick={() => actions.archive(ids)}>
+          <Archive />
+        </IconButton>
+      ) : (
+        <IconButton label={t("Move to Inbox")} onClick={() => actions.moveToInbox(ids)}>
+          <Inbox />
+        </IconButton>
+      )}
+      {inTrash || inSpam ? (
+        <IconButton label={t("Delete forever")} onClick={deleteForever}>
+          <Trash2 />
+        </IconButton>
+      ) : (
+        <IconButton label={t("Move to Trash")} keys={k.trash} onClick={() => actions.trash(ids)}>
+          <Trash2 />
+        </IconButton>
+      )}
+      <IconButton label={snoozed ? t("Change snooze") : t("Snooze")} keys={k.snooze} active={snoozed} onClick={() => ui.set({ picker: { kind: "snooze", threadIds: ids } })}>
+        <AlarmClock />
+      </IconButton>
+      <IconButton label={t("Move to folder")} keys={k.move} onClick={() => ui.set({ picker: { kind: "move", threadIds: ids } })}>
+        <FolderInput />
+      </IconButton>
+      <IconButton label={t("Tag")} keys={k.tag} onClick={() => ui.set({ picker: { kind: "tag", threadIds: ids } })}>
+        <TagIcon />
+      </IconButton>
+      <IconButton label={thread.flagged ? t("Remove star") : t("Star")} keys={k.star} active={thread.flagged} aria-pressed={thread.flagged} onClick={() => actions.star(ids)}>
+        <Star />
+      </IconButton>
+      <Menu>
+        <MenuTrigger asChild>
+          <IconButton label={t("More actions")}>
+            <MoreHorizontal />
+          </IconButton>
+        </MenuTrigger>
+        <MenuContent align="start">
+          <MenuItem icon={<Mail />} right={k.unread ? <Keys keys={k.unread} /> : undefined} onSelect={() => actions.markRead(ids, false)}>
+            {t("Mark as unread")}
+          </MenuItem>
+          <MenuItem icon={<Pin />} right={k.pin ? <Keys keys={k.pin} /> : undefined} onSelect={() => actions.pin(ids)}>
+            {thread.pinned ? t("Unpin") : t("Pin to the top of the Inbox")}
+          </MenuItem>
+          <MenuItem icon={<BellRing />} right={k.followUp ? <Keys keys={k.followUp} /> : undefined} onSelect={() => ui.set({ picker: { kind: "followUp", threadIds: ids } })}>
+            {thread.followUpAt ? t("Change follow-up…") : t("Set a follow-up…")}
+          </MenuItem>
+          <MenuItem icon={<BellOff />} right={k.mute ? <Keys keys={k.mute} /> : undefined} onSelect={() => actions.mute(ids)}>
+            {thread.muted ? t("Unmute") : t("Mute conversation")}
+          </MenuItem>
+          <MenuSep />
+          {inSpam ? (
+            <MenuItem icon={<Inbox />} onSelect={() => actions.spam(ids, false)}>
+              {t("Not spam")}
+            </MenuItem>
+          ) : (
+            <MenuItem icon={<ShieldAlert />} right={k.spam ? <Keys keys={k.spam} /> : undefined} onSelect={() => actions.spam(ids, true)}>
+              {t("Report spam")}
+            </MenuItem>
+          )}
+          {(inTrash || inSpam) && (
+            <MenuItem icon={<Trash2 />} danger onSelect={deleteForever}>
+              {t("Delete forever…")}
+            </MenuItem>
+          )}
+          <MenuSep />
+          <MenuItem icon={<Printer />} onSelect={printConversation}>
+            {t("Print conversation")}
+          </MenuItem>
+          {desktop && (
+            <MenuItem icon={<ExternalLink />} onSelect={() => window.open(new URL(viewPath(route.view, { threadId: thread.id, q: route.q, mailbox: route.mailbox, split: route.split }), location.href).href, "_blank")}>
+              {t("Open in new window")}
+            </MenuItem>
+          )}
+        </MenuContent>
+      </Menu>
+      <span className="grow" />
+      {pos && (
+        <span className="reading-pos tabular" aria-label={t("Conversation {at} of {of}", { at: formatCount(pos.at), of: pos.more ? `${formatCount(pos.of)}+` : formatCount(pos.of) })}>
+          {t("{at} of {of}", { at: formatCount(pos.at), of: pos.more ? `${formatCount(pos.of)}+` : formatCount(pos.of) })}
+        </span>
+      )}
+      <IconButton label={t("Newer")} keys={k.prev} disabled={idx <= 0} onClick={() => goTo(listIds[idx - 1])}>
+        <ChevronUp />
+      </IconButton>
+      <IconButton label={t("Older")} keys={k.next} disabled={idx < 0 || (idx >= listIds.length - 1 && complete) || loadingOlder} aria-busy={loadingOlder} onClick={older}>
+        {loadingOlder ? <Spinner size={14} /> : <ChevronDown />}
+      </IconButton>
+      {confirmDialog}
+    </div>
+  );
+}
+
+const NO_IDS: readonly ID[] = [];
+const idCache = new WeakMap<readonly Message[], readonly ID[]>();
+/** The ids of a message list, the same array for the same list (the store keeps the list's identity). */
+function messageIds(list: readonly Message[] | undefined): readonly ID[] {
+  if (!list) return NO_IDS;
+  let ids = idCache.get(list);
+  if (!ids) {
+    ids = list.map((m) => m.id);
+    idCache.set(list, ids);
+  }
+  return ids;
+}
+
+type Rendered = { kind: "msg"; m: Message; i: number } | { kind: "more"; n: number };
+
+function ThreadView({ threadId }: { threadId: ID }) {
+  const mc = useMC();
+  const settings = useSettings();
+  const route = useMailRoute();
+  const thread = useThread(threadId);
+  const messages = useThreadMessages(threadId);
+  const fmt = useDateFormat();
+  const actions = useThreadActions();
+  const tags = useCollection("tag");
+  const mailboxes = useCollection("mailbox");
+  const drafts = useCollection("draft");
+  const aiAvailable = useHasCapability("ai") && settings.aiEnabled;
+  const kReply = useShortcutKeys(settings.defaultReply === "replyAll" ? "thread.replyAll" : "thread.reply");
+  const [status, setStatus] = useState<"loading" | "ready" | "error" | "gone">(messages ? "ready" : "loading");
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState<Set<ID> | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const markedRef = useRef(false);
+  const windows = compose.useStore((s) => s.windows);
+  const inlineComposers = windows.filter((w) => w.threadId === threadId && !w.full);
+  const listIds = ui.useStore((s) => s.listIds);
+
+  // What is on this device shows at once; the request only brings it up to date.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    mc.loadThread(threadId, ctrl.signal)
+      .then(() => {
+        setStatus("ready");
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        if (ctrl.signal.aborted) return;
+        if (mc.store.threadMessages(threadId)) {
+          setStatus("ready");
+          return;
+        }
+        const code = (e as { code?: string; status?: number } | null)?.code;
+        const httpStatus = (e as { status?: number } | null)?.status;
+        setError(e);
+        setStatus(code === "not_found" || httpStatus === 404 ? "gone" : "error");
+      });
+    return () => ctrl.abort();
+  }, [threadId, mc, attempt]);
+
+  // Messages that arrive by another way (restored, prefetched, the change feed) end the wait too.
+  useEffect(() => {
+    if (messages && status === "loading") setStatus("ready");
+  }, [messages, status]);
+
+  // The conversations next to this one are fetched ahead: J / K open them without waiting.
+  useEffect(() => {
+    for (const id of neighbours(listIds, threadId)) mc.prefetchThread(id);
+  }, [listIds, threadId, mc]);
+
+  // Mark as read per settings (once per open). Depends on "is it unread", not on the summary
+  // object, which is replaced by every refresh and would restart the 2 s wait.
+  const unread = (thread?.unreadCount ?? 0) > 0;
+  useEffect(() => {
+    if (status !== "ready" || !unread || markedRef.current) return;
+    if (settings.markReadOnOpen === "never") return;
+    const doMark = () => {
+      markedRef.current = true;
+      mc.commands.markRead([threadId], true);
+    };
+    if (settings.markReadOnOpen === "immediately") doMark();
+    else {
+      const timer = setTimeout(doMark, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [status, unread, settings.markReadOnOpen, mc, threadId]);
+
+  // Initial expansion: the last message and anything unread.
+  useEffect(() => {
+    if (!messages || expanded) return;
+    const s = new Set<ID>();
+    messages.forEach((m, i) => {
+      if (i === messages.length - 1 || !m.seen || !settings.conversationView) s.add(m.id);
+    });
+    setExpanded(s);
+  }, [messages, expanded, settings.conversationView]);
+
+  // Printing shows every message.
+  useEffect(() => {
+    const onPrint = () => {
+      const all = mc.store.threadMessages(threadId) ?? [];
+      setExpanded(new Set(all.map((m) => m.id)));
+      setShowAll(true);
+      document.body.classList.add("is-printing");
+      // Give the bodies a moment to draw.
+      setTimeout(() => {
+        window.print();
+        document.body.classList.remove("is-printing");
+      }, 400);
+    };
+    window.addEventListener("mc:print-conversation", onPrint);
+    return () => window.removeEventListener("mc:print-conversation", onPrint);
+  }, [mc, threadId]);
+
+  const toggle = useCallback(
+    (id: ID) =>
+      setExpanded((prev) => {
+        const next = new Set(prev ?? []);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+
+  if (status === "gone" || (!thread && status !== "loading" && !messages)) {
+    return (
+      <section className="reading-pane" aria-label={t("Conversation")}>
+        <div className="reading-toolbar">
+          <IconButton className="reading-back" label={t("Back to list")} onClick={() => route.closeThread()}>
+            <ArrowLeft />
+          </IconButton>
+        </div>
+        <div className="reading-empty reading-gone">
+          <div className="reading-empty-inner">
+            <p className="reading-empty-title display">{t("This conversation is gone")}</p>
+            <p className="muted">{t("It may have been deleted or moved on another device.")}</p>
+            <button
+              type="button"
+              className="btn"
+              autoFocus
+              onClick={() => {
+                route.closeThread();
+                refocusMail();
+              }}
+            >
+              {t("Close")}
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const exp = expanded ?? new Set<ID>();
+  const list = messages ?? [];
+  const ids = messageIds(messages);
+
+  // Long runs of read messages fold into "N earlier messages".
+  const rendered: Rendered[] = [];
+  let run: Array<{ m: Message; i: number }> = [];
+  const flush = () => {
+    if (run.length >= 3 && !showAll) {
+      rendered.push({ kind: "msg", ...run[0]! });
+      rendered.push({ kind: "more", n: run.length - 1 });
+    } else for (const r of run) rendered.push({ kind: "msg", ...r });
+    run = [];
+  };
+  list.forEach((m, i) => {
+    if (!exp.has(m.id) && i !== list.length - 1) run.push({ m, i });
+    else {
+      flush();
+      rendered.push({ kind: "msg", m, i });
+    }
+  });
+  flush();
+
+  const threadDraft = [...drafts.values()].find((d) => d.threadId === threadId);
+  const last = list[list.length - 1];
+  const unsub = [...list].reverse().find((m) => m.listUnsubscribe)?.listUnsubscribe;
+  const reply = (mode: "reply" | "replyAll" | "forward") => {
+    if (threadDraft && mode !== "forward") openCompose({ draftId: threadDraft.id, threadId });
+    else if (last) openCompose({ prefill: { mode, messageId: last.id }, threadId });
+  };
+  const snoozed = !!thread?.snoozedUntil && Date.parse(thread.snoozedUntil) > Date.now();
+
+  return (
+    <section className="reading-pane" aria-label={thread?.subject || t("Conversation")}>
+      {thread && <ThreadToolbar thread={thread} />}
+      <div className="reading-scroll" tabIndex={-1} data-focus-home>
+        <div className="reading-inner">
+          <header className="thread-head">
+            <h1 className="thread-subject display">{thread ? thread.subject || t("(no subject)") : list[0]?.subject || " "}</h1>
+            <div className="thread-chips">
+              {thread?.mailboxIds.map((id) => {
+                const mb = mailboxes.get(id);
+                return mb ? (
+                  <span key={id} className="chip mb-chip" style={{ "--dot": mb.color } as React.CSSProperties}>
+                    <span className="chip-dot" /> {mb.email}
+                  </span>
+                ) : null;
+              })}
+              {thread?.tagIds.map((id) => {
+                const tag = tags.get(id);
+                return tag ? (
+                  <span key={id} className="chip tag-chip" style={{ "--chip-bg": `color-mix(in oklab, ${tag.color} 14%, transparent)`, "--chip-fg": `color-mix(in oklab, ${tag.color} 75%, var(--ink))` } as React.CSSProperties}>
+                    {tag.name}
+                    <button type="button" className="chip-x" onClick={() => actions.tag([threadId], id, false)} aria-label={t("Remove the tag {tag}", { tag: tag.name })}>
+                      <X aria-hidden />
+                    </button>
+                  </span>
+                ) : null;
+              })}
+              {snoozed && (
+                <span className="chip chip-info">
+                  <AlarmClock aria-hidden /> {t("Snoozed until {when}", { when: fmt.future(thread!.snoozedUntil!) })}
+                  <button type="button" className="chip-x chip-x-text" onClick={() => actions.unsnooze([threadId])}>
+                    {t("Unsnooze")}
+                  </button>
+                </span>
+              )}
+              {thread?.followUpAt && (
+                <span className="chip chip-info">
+                  <BellRing aria-hidden /> {t("Follow-up {when}", { when: fmt.future(thread.followUpAt) })}
+                  <button type="button" className="chip-x" onClick={() => actions.followUp([threadId], null)} aria-label={t("Remove the follow-up")}>
+                    <X aria-hidden />
+                  </button>
+                </span>
+              )}
+              {thread?.muted && (
+                <span className="chip">
+                  <BellOff aria-hidden /> {t("Muted")}
+                </span>
+              )}
+              {unsub && <UnsubscribeButton threadId={threadId} sender={thread?.lastFrom} />}
+            </div>
+            {aiAvailable && <AiSummary threadId={threadId} />}
+          </header>
+
+          {thread?.screened && <ScreenerBanner thread={thread} />}
+
+          {status === "loading" && !messages && (
+            <div className="msg" aria-busy="true" aria-label={t("Loading the conversation")}>
+              <div className="msg-loading">
+                <div className="skeleton" style={{ width: "40%", height: 13 }} />
+                <div className="skeleton" style={{ width: "86%", height: 12 }} />
+                <div className="skeleton" style={{ width: "78%", height: 12 }} />
+              </div>
+            </div>
+          )}
+          {status === "error" && (
+            <div className="banner banner-danger" role="alert">
+              <TriangleAlert aria-hidden />
+              <div className="banner-body">
+                {t("Couldn't open this conversation. {reason}", { reason: errorText(error) })}
+                <div className="banner-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setStatus("loading");
+                      setAttempt((a) => a + 1);
+                    }}
+                  >
+                    {t("Try again")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="msgs">
+            {rendered.map((r) =>
+              r.kind === "more" ? (
+                <button key="more" type="button" className="msg-more" onClick={() => setShowAll(true)}>
+                  <span>{plural(r.n, "{n} earlier message", "{n} earlier messages")}</span>
+                </button>
+              ) : thread ? (
+                <MessageCard key={r.m.id} m={r.m} thread={thread} expanded={exp.has(r.m.id) || r.i === list.length - 1} isLast={r.i === list.length - 1} allIds={ids} index={r.i} onToggle={toggle} />
+              ) : null,
+            )}
+          </div>
+
+          <SendingReplies threadId={threadId} subject={thread?.subject ?? ""} />
+
+          {inlineComposers.map((w) => (
+            <ComposerView key={w.key} win={w} inline />
+          ))}
+
+          {status === "ready" && inlineComposers.length === 0 && last && (
+            <div className="reply-bar">
+              <button type="button" className="reply-bar-btn" onClick={() => reply(settings.defaultReply)}>
+                <CornerUpLeft aria-hidden />
+                <span>{threadDraft ? t("Continue your draft…") : settings.defaultReply === "replyAll" ? t("Reply all…") : t("Reply…")}</span>
+                {kReply && <Keys keys={kReply} />}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => reply(settings.defaultReply === "replyAll" ? "reply" : "replyAll")} aria-label={settings.defaultReply === "replyAll" ? t("Reply") : t("Reply all")}>
+                {settings.defaultReply === "replyAll" ? <Reply aria-hidden /> : <ReplyAll aria-hidden />} <span className="btn-label">{settings.defaultReply === "replyAll" ? t("Reply") : t("Reply all")}</span>
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => reply("forward")} aria-label={t("Forward")}>
+                <Forward aria-hidden /> <span className="btn-label">{t("Forward")}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Replies on their way (inside the undo-send window, or being sent): shown under the
+ * conversation at once, instead of appearing only once the Hub delivers them.
+ */
+function SendingReplies({ threadId, subject }: { threadId: ID; subject: string }) {
+  const outbox = useCollection("outbox");
+  const drafts = useCollection("draft");
+  const items = useMemo(() => [...outbox.values()].filter((o) => (o.status === "sending" || (o.status === "scheduled" && o.isUndoWindow)) && replyBelongsTo(o, threadId, subject, drafts)), [outbox, drafts, threadId, subject]);
+  if (!items.length) return null;
+  return (
+    <div className="sending-list" aria-live="polite">
+      {items.map((o) => (
+        <div key={o.id} className="msg msg-sending">
+          <Spinner size={12} />
+          <span className="msg-sending-text">{t("Sending your reply to {names}…", { names: o.to.map((a) => displayName(a)).join(", ") || t("no recipients") })}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function UnsubscribeButton({ threadId, sender }: { threadId: ID; sender?: Address }) {
+  const [open, setOpen] = useState(false);
+  const actions = useThreadActions();
+  return (
+    <>
+      <button type="button" className="chip chip-action" onClick={() => setOpen(true)}>
+        {t("Unsubscribe")}
+      </button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("Unsubscribe from {name}?", { name: sender?.name ?? sender?.email ?? t("this list") })}
+        description={t("The sender is asked to stop. Mail you already have stays where it is.")}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setOpen(false);
+                void actions.unsubscribe(threadId);
+                actions.archive([threadId]);
+              }}
+            >
+              {t("Unsubscribe and archive")}
+            </button>
+          </>
+        }
+      />
+    </>
+  );
+}

@@ -1,0 +1,500 @@
+import { ApiError, domainOf, isHubUnreachableError, isValidEmail, userMessage } from "@postern/core";
+import type { DeviceFlowStart, DiscoverResult, ServerConfig } from "@postern/protocol";
+import * as Clipboard from "expo-clipboard";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { Icon } from "@/components/Icon";
+import { useSnackbar } from "@/components/Snackbar";
+import { Button, Field, Section, Text } from "@/components/ui";
+import { useClient, useClientRoute, useIsDemo, useSession } from "@/data/ClientProvider";
+import { useHubOffline } from "@/data/hooks";
+import { deviceNoun } from "@/lib/device";
+import { haptic } from "@/lib/haptics";
+import { usePalette } from "@/theme/ThemeProvider";
+import { MIN_TOUCH, radius, space } from "@/theme/tokens";
+import { mono } from "@/theme/typography";
+
+const SECURITY: ServerConfig["security"][] = ["tls", "starttls", "none"];
+
+const GOOGLE_NEEDS_HUB = "Adding a Google account needs your Hub, and it can't be reached right now.";
+
+/** Close the in-app browser if it is open (iOS; Android closes it itself when the app returns). */
+function closeBrowser(): void {
+  if (Platform.OS === "ios") void Promise.resolve(WebBrowser.dismissBrowser()).catch(() => undefined);
+}
+
+/**
+ * Add (or sign in again to) a mailbox, entirely in the app:
+ * - Google: the Hub's web app opens in a browser sheet (see `openWebAppForGoogle` for why);
+ *   the sheet closes by itself as soon as the mailbox has arrived.
+ * - Microsoft: a short code is shown; it is typed on Microsoft's sign-in page.
+ * - Everything else: password / app password / API token, with server settings looked up.
+ */
+export default function AddMailbox() {
+  const params = useLocalSearchParams<{ email?: string; reauth?: string }>();
+  const p = usePalette();
+  const client = useClient();
+  const router = useRouter();
+  const snack = useSnackbar();
+  const demo = useIsDemo();
+  const { state } = useSession();
+  const hubUrl = state.status === "signedIn" && state.session.mode === "hub" ? state.session.hubUrl : null;
+  const direct = useClientRoute()?.mode === "direct";
+  const hubOffline = useHubOffline();
+  const reauth = params.reauth;
+
+  const [email, setEmail] = useState(params.email ?? "");
+  const [found, setFound] = useState<DiscoverResult | null>(null);
+  const [native, setNative] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [secret, setSecret] = useState("");
+  const [imap, setImap] = useState<ServerConfig>({ host: "", port: 993, security: "tls" });
+  const [smtp, setSmtp] = useState<ServerConfig>({ host: "", port: 465, security: "tls" });
+  const [advanced, setAdvanced] = useState(false);
+  const [deviceFlow, setDeviceFlow] = useState<DeviceFlowStart | null>(null);
+  const alive = useRef(true);
+  const autoStarted = useRef(false);
+
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  const done = (address: string) => {
+    haptic.success();
+    snack.show({ message: reauth ? "Signed in again. Mail picks up where it stopped." : `${address} added. Its mail is downloading now.` });
+    router.back();
+  };
+
+  /**
+   * The Hub can't be reached, but a password mailbox can still be added: this device checks
+   * the sign-in itself and tells the Hub later. Google needs the Hub.
+   */
+  const offlineManual = (address: string) => {
+    const domain = domainOf(address);
+    if (/^(gmail|googlemail)\.com$/.test(domain)) {
+      setError(GOOGLE_NEEDS_HUB);
+      return;
+    }
+    setFound({
+      email: address,
+      provider: "imap",
+      providerLabel: domain,
+      authMethods: ["password"],
+      help: `Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This ${deviceNoun()} connects to your mail provider itself and tells your Hub later.`,
+    });
+    setUsername(address);
+    setImap({ host: `imap.${domain}`, port: 993, security: "tls" });
+    setSmtp({ host: `smtp.${domain}`, port: 465, security: "tls" });
+    setNative(true);
+    setAdvanced(true);
+  };
+
+  const discover = async () => {
+    const address = email.trim();
+    if (!isValidEmail(address)) {
+      setError("Enter the full email address, like you@example.com.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await client.api.mailboxes.discover(address);
+      if (!alive.current) return;
+      setFound(r);
+      setUsername(r.usernameHint ?? address);
+      if (r.imap) setImap(r.imap);
+      if (r.smtp) setSmtp(r.smtp);
+      const oauth = r.authMethods[0] === "oauth" || r.authMethods[0] === "oauth_device";
+      setNative(!oauth);
+      if (!r.imap && r.provider === "imap") setAdvanced(true);
+    } catch (err) {
+      if (!alive.current) return;
+      if (isHubUnreachableError(err)) offlineManual(address);
+      else setError(userMessage(err, "The settings for this address couldn't be looked up. Try again."));
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  // "Sign in again" arrives with the address filled in: look it up without another tap (once).
+  const startWith = reauth ? params.email : undefined;
+  useEffect(() => {
+    if (autoStarted.current || !startWith) return;
+    autoStarted.current = true;
+    void discover();
+  });
+
+  const save = async () => {
+    if (!found) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (reauth) {
+        const m = await client.api.mailboxes.updateCredentials(reauth, found.provider === "jmap" ? { token: secret } : { password: secret, username, imap, smtp });
+        client.store.upsert("mailbox", m);
+      } else if (found.provider === "jmap" && found.jmapSessionUrl && found.authMethods.includes("token")) {
+        const m = await client.api.mailboxes.add({ kind: "jmap", email: email.trim(), displayName: displayName || undefined, sessionUrl: found.jmapSessionUrl, token: secret });
+        client.store.upsert("mailbox", m);
+      } else {
+        const m = await client.api.mailboxes.add({
+          kind: "password",
+          email: email.trim(),
+          displayName: displayName || undefined,
+          username: username || undefined,
+          password: secret,
+          imap,
+          smtp,
+        });
+        client.store.upsert("mailbox", m);
+      }
+      done(email.trim());
+    } catch (err) {
+      haptic.error();
+      setError(
+        err instanceof ApiError && err.code === "auth_failed"
+          ? "Your mail provider didn't accept this sign-in. Many providers want an app password here instead of your normal password."
+          : err instanceof ApiError && err.code === "provider_error" && !isHubUnreachableError(err)
+            ? "Your mail provider's server couldn't be reached. Check the server settings and try again."
+            : userMessage(err, "The mailbox couldn't be added. Check the details and try again."),
+      );
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  /** True once the mailbox this screen is about is there (new) or accepted its sign-in again. */
+  const arrived = (): boolean => {
+    const address = email.trim().toLowerCase();
+    for (const m of client.store.values("mailbox")) {
+      if (reauth ? m.id === reauth && m.status !== "auth_error" : m.email.toLowerCase() === address) return true;
+    }
+    return false;
+  };
+
+  // Google hands the sign-in back to the Hub's web page, and the Hub only accepts it from a
+  // browser that is signed in to its web app (a cookie). The phone's browser sheet is not (the
+  // app signs in with a device token), so a sign-in started from here can never finish. Until
+  // the Hub has a hand-back for apps, Google accounts are added in the web app, opened here in
+  // the sheet: it signs in there once, adds the mailbox, and the mailbox reaches this device
+  // through sync; the sheet closes by itself when it arrives.
+  const openWebAppForGoogle = async () => {
+    if (demo || !hubUrl) {
+      setError("Signing in to a mail provider isn't part of the demo.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const off = client.store.subscribe("mailbox", () => {
+      if (arrived()) closeBrowser();
+    });
+    try {
+      await WebBrowser.openBrowserAsync(`${hubUrl}/settings/mailboxes`);
+      // The sheet is closed (by us or by the user). Give sync a moment if it was the user.
+      if (!arrived()) await client.sync.pull().catch(() => undefined);
+      if (!alive.current) return;
+      if (arrived()) done(email.trim());
+    } catch (err) {
+      if (alive.current) setError(userMessage(err, "The web app couldn't be opened. Try again."));
+    } finally {
+      off();
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  // Microsoft: a short code, typed on Microsoft's sign-in page. No redirect back is needed.
+  const startDeviceFlow = async () => {
+    if (demo) {
+      setError("Signing in to a mail provider isn't part of the demo.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const flow = await client.api.mailboxes.deviceStart({ provider: "microsoft", loginHint: email.trim(), ...(reauth ? { mailboxId: reauth } : {}) });
+      if (alive.current) setDeviceFlow(flow);
+    } catch (err) {
+      haptic.error();
+      if (alive.current) setError(userMessage(err, "The sign-in couldn't be started. Try again."));
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  // While a code is showing, ask every few seconds whether the sign-in went through.
+  useEffect(() => {
+    if (!deviceFlow) return;
+    let stopped = false;
+    const every = Math.max(2, deviceFlow.interval) * 1000;
+    const deadline = Date.parse(deviceFlow.expiresAt) || Date.now() + 15 * 60_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      if (stopped) return;
+      if (Date.now() > deadline) {
+        setDeviceFlow(null);
+        setError("That code ran out of time. Start again to get a new one.");
+        return;
+      }
+      try {
+        const s = await client.api.mailboxes.deviceStatus(deviceFlow.flowId);
+        if (stopped) return;
+        if (s.status === "complete") {
+          if (s.mailbox) client.store.upsert("mailbox", s.mailbox);
+          closeBrowser();
+          haptic.success();
+          snack.show({ message: reauth ? "Signed in again. Mail picks up where it stopped." : `${s.mailbox?.email ?? "The mailbox"} added. Its mail is downloading now.` });
+          router.back();
+          return;
+        }
+        if (s.status === "expired" || s.status === "error") {
+          closeBrowser();
+          haptic.error();
+          setDeviceFlow(null);
+          // The Hub's sentences are plain ("Sign-in was declined.", "You signed in as … but this mailbox is …").
+          setError(s.message?.trim() || (s.status === "expired" ? "That code ran out of time. Start again to get a new one." : "Microsoft didn't finish the sign-in. Start again."));
+          return;
+        }
+      } catch (err) {
+        // The sign-in is gone (the Hub restarted): asking again would wait until the code expires.
+        if (err instanceof ApiError && err.status === 404) {
+          if (stopped) return;
+          closeBrowser();
+          setDeviceFlow(null);
+          setError("That sign-in was lost. Start again to get a new code.");
+          return;
+        }
+        /* any other failed check is not the end: ask again */
+      }
+      timer = setTimeout(() => void tick(), every);
+    };
+    timer = setTimeout(() => void tick(), every);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [deviceFlow, client, reauth, router, snack]);
+
+  const openDeviceSignIn = async () => {
+    if (!deviceFlow) return;
+    await Clipboard.setStringAsync(deviceFlow.userCode).catch(() => undefined);
+    haptic.selection();
+    snack.show({ message: "Code copied. Paste it on Microsoft's page." });
+    await WebBrowser.openBrowserAsync(deviceFlow.verificationUri).catch(() => undefined);
+  };
+
+  const useToken = found?.provider === "jmap" && found.authMethods.includes("token");
+  const viaDeviceCode = found?.authMethods[0] === "oauth_device";
+  // Google hands back to the Hub: not while it can't be reached.
+  const providerBlocked = hubOffline && !!found && !native && !viaDeviceCode;
+  const errorNote = error ? (
+    <Text variant="footnote" tone="danger" style={styles.center} accessibilityLiveRegion="polite" accessibilityRole="alert">
+      {error}
+    </Text>
+  ) : null;
+
+  return (
+    <KeyboardAwareScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      style={{ backgroundColor: p.groupedBackground }}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      bottomOffset={40}
+    >
+      <Field
+        label="Email address"
+        value={email}
+        onChangeText={(t) => {
+          setEmail(t);
+          setFound(null);
+          setDeviceFlow(null);
+          setError(null);
+        }}
+        placeholder="you@example.com"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        textContentType="emailAddress"
+        autoFocus={!params.email}
+        returnKeyType="next"
+        onSubmitEditing={discover}
+        editable={!reauth}
+      />
+      {!found ? (
+        <>
+          {errorNote}
+          <Button title="Continue" loading={busy} disabled={!email.trim()} onPress={discover} />
+        </>
+      ) : null}
+
+      {found && !native && !deviceFlow ? (
+        <View style={[styles.card, { backgroundColor: p.surface }]}>
+          <Text variant="headline">Sign in with {found.providerLabel}</Text>
+          <Text variant="subhead" tone="secondary">
+            {viaDeviceCode
+              ? `You'll get a short code to enter on ${found.providerLabel}'s sign-in page. Postern never sees your password.`
+              : `${found.providerLabel} accounts are ${reauth ? "signed in again" : "added"} in your Hub's web app for now. It opens here: sign in to your Hub if it asks, then ${reauth ? "choose Sign in again for this mailbox" : "choose Add mailbox"}. The mailbox shows up on this ${deviceNoun()} by itself, and this page closes. Postern never sees your password.`}
+          </Text>
+          {providerBlocked ? (
+            <Text variant="subhead" tone="secondary" accessibilityLiveRegion="polite">
+              {GOOGLE_NEEDS_HUB}
+            </Text>
+          ) : null}
+          {errorNote}
+          <Button
+            title={viaDeviceCode ? `Sign in with ${found.providerLabel}` : "Open the web app"}
+            icon={viaDeviceCode ? "globe" : "openExternal"}
+            loading={busy}
+            disabled={providerBlocked}
+            onPress={viaDeviceCode ? startDeviceFlow : openWebAppForGoogle}
+          />
+          {found.authMethods.includes("password") ? (
+            <Button
+              title="Use an app password instead"
+              kind="plain"
+              onPress={() => {
+                setError(null);
+                setNative(true);
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {found && deviceFlow ? (
+        <View style={[styles.card, { backgroundColor: p.surface }]}>
+          <Text variant="headline">Enter this code at {found.providerLabel}</Text>
+          <View style={[styles.code, { backgroundColor: p.fill }]} accessible accessibilityLabel={`Code ${deviceFlow.userCode.split("").join(" ")}`}>
+            <Text variant="title1" style={{ fontFamily: mono, letterSpacing: 3 }} selectable>
+              {deviceFlow.userCode}
+            </Text>
+          </View>
+          <Text variant="subhead" tone="secondary">
+            The button copies the code and opens {found.providerLabel}&apos;s sign-in page. Paste the code there and sign in. This screen moves on by itself.
+          </Text>
+          <Button title="Copy code and open sign-in" icon="openExternal" onPress={() => void openDeviceSignIn()} />
+          <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLabel="Waiting for the sign-in">
+            <ActivityIndicator color={p.textSecondary} />
+            <Text variant="footnote" tone="secondary">
+              Waiting for the sign-in…
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {found && native ? (
+        <>
+          <View style={[styles.card, { backgroundColor: p.surface }]}>
+            <Text variant="headline">{found.providerLabel}</Text>
+            {found.help ? (
+              <Text variant="subhead" tone="secondary">
+                {found.help}
+              </Text>
+            ) : null}
+            {found.appPasswordUrl ? (
+              <Pressable onPress={() => void WebBrowser.openBrowserAsync(found.appPasswordUrl!)} accessibilityRole="link" style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                <Icon name="openExternal" size={15} color={p.accent} />
+                <Text variant="subhead" tone="accent" weight="600">
+                  {useToken ? "Create an API token" : "Create an app password"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {!reauth ? <Field label="Your name (shown to recipients)" value={displayName} onChangeText={setDisplayName} autoCapitalize="words" textContentType="name" /> : null}
+          {!useToken ? <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" /> : null}
+          <Field
+            label={useToken ? "API token" : "Password or app password"}
+            value={secret}
+            onChangeText={setSecret}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="password"
+          />
+          {!useToken ? (
+            <Pressable
+              onPress={() => setAdvanced((a) => !a)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: advanced }}
+              style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+            >
+              <Icon name={advanced ? "chevronUp" : "chevronDown"} size={14} color={p.accent} />
+              <Text variant="subhead" tone="accent">
+                Server settings
+              </Text>
+            </Pressable>
+          ) : null}
+          {advanced && !useToken ? (
+            <Section title="Incoming mail (IMAP)" style={styles.section}>
+              <ServerFields value={imap} onChange={setImap} />
+            </Section>
+          ) : null}
+          {advanced && !useToken ? (
+            <Section title="Outgoing mail (SMTP)" style={styles.section}>
+              <ServerFields value={smtp} onChange={setSmtp} />
+            </Section>
+          ) : null}
+          {/* Above the button, so the keyboard never hides what went wrong. */}
+          {errorNote}
+          <Button title={reauth ? "Sign in" : "Add mailbox"} loading={busy} disabled={!secret || (!useToken && (!imap.host || !smtp.host))} onPress={save} />
+          <Text variant="footnote" tone="secondary" style={styles.center}>
+            {direct
+              ? `The sign-in is checked first, then kept encrypted on your Hub and on this ${deviceNoun()}.`
+              : `Your Hub checks the sign-in and keeps it encrypted. It is not kept on this ${deviceNoun()}.`}
+          </Text>
+        </>
+      ) : null}
+    </KeyboardAwareScrollView>
+  );
+}
+
+function ServerFields({ value, onChange }: { value: ServerConfig; onChange: (v: ServerConfig) => void }) {
+  const p = usePalette();
+  return (
+    <View style={styles.server}>
+      <Field label="Server" value={value.host} onChangeText={(host) => onChange({ ...value, host: host.trim() })} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+      <Field label="Port" value={String(value.port || "")} onChangeText={(t) => onChange({ ...value, port: Number(t.replace(/\D/g, "")) || 0 })} keyboardType="number-pad" />
+      <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Encryption">
+        {SECURITY.map((s) => (
+          <Pressable
+            key={s}
+            onPress={() => {
+              if (value.security !== s) haptic.selection();
+              onChange({ ...value, security: s });
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: value.security === s }}
+            style={[styles.segmentItem, { backgroundColor: value.security === s ? p.accent : p.fill }]}
+          >
+            <Text variant="footnote" weight="600" style={{ color: value.security === s ? p.accentText : p.text }}>
+              {s === "tls" ? "SSL/TLS" : s === "starttls" ? "STARTTLS" : "None"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: space.lg, gap: 14, paddingBottom: 60 },
+  card: { borderRadius: radius.xl - 2, padding: space.lg, gap: 10 },
+  code: { alignSelf: "center", paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.md },
+  waiting: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, minHeight: 32 },
+  link: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: MIN_TOUCH },
+  pressed: { opacity: 0.5 },
+  section: { marginHorizontal: 0, marginTop: space.xs },
+  server: { padding: space.md, gap: 10 },
+  segment: { flexDirection: "row", gap: space.sm },
+  segmentItem: { flex: 1, minHeight: MIN_TOUCH, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  center: { textAlign: "center" },
+});

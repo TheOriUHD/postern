@@ -1,0 +1,384 @@
+import { ApiError, parseMailto, type PairingRequest } from "@postern/core";
+import type { MailNotification, OutboxItem } from "@postern/protocol";
+import { Laptop, Smartphone } from "lucide-react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { desktop, windowFocused } from "../app/client";
+import { useCollection, useSingleton } from "../app/hooks";
+import { useMC } from "../app/session";
+import { isLocalView, ShellHosted, toggleSidebar, ui, useMailRoute } from "../app/ui";
+import { Dialog } from "../components/ui";
+import { errorText, readable } from "../lib/errors";
+import { formatCount, t } from "../lib/i18n";
+import { notificationTag, notifyChannel, windowTitle } from "../lib/notifyRules";
+import { bodyFromText, sentByMe } from "./compose/shared";
+import { openCompose } from "./compose/store";
+import { SETTINGS_SECTIONS } from "./settings/sections";
+
+const VERB: Record<string, string> = {
+  "thread.archive": "archive that",
+  "thread.moveToInbox": "move that to the Inbox",
+  "thread.trash": "move that to Trash",
+  "thread.markRead": "change the read status",
+  "thread.flag": "star that",
+  "thread.move": "move that",
+  "thread.snooze": "snooze that",
+  "thread.followUp": "set the follow-up",
+  "thread.spam": "report that as spam",
+  "thread.tag": "change the tag",
+  "thread.pin": "pin that",
+  "thread.mute": "mute that",
+  "thread.delete": "delete that",
+};
+
+const VIEW_TITLE: Record<string, string> = {
+  inbox: "Inbox",
+  starred: "Starred",
+  snoozed: "Snoozed",
+  followups: "Follow-ups",
+  screener: "Screener",
+  drafts: "Drafts",
+  scheduled: "Scheduled",
+  sent: "Sent",
+  all: "All mail",
+  archive: "Archive",
+  spam: "Spam",
+  trash: "Trash",
+  search: "Search",
+};
+
+/**
+ * Desktop notifications only hand a `threadId` back on click. Notifications that carry a
+ * Message-ID header (thread ids differ per device when apps fetch mail themselves) are sent
+ * with a key into this map instead and resolved on click, when this computer has most likely
+ * synced the message.
+ */
+const pendingClicks = new Map<string, Pick<MailNotification, "threadId" | "messageIdHeader">>();
+const NOTIFICATION_KEY = "ntf:";
+
+function clickKey(n: MailNotification): string | undefined {
+  if (!n.messageIdHeader) return n.threadId;
+  const key = NOTIFICATION_KEY + n.id;
+  pendingClicks.set(key, { threadId: n.threadId, messageIdHeader: n.messageIdHeader });
+  while (pendingClicks.size > 50) pendingClicks.delete(pendingClicks.keys().next().value!);
+  return key;
+}
+
+/** Where the user is, for the window title: the view, folder, tag or settings section. */
+function usePlaceTitle(): string {
+  const route = useMailRoute();
+  const folders = useCollection("folder");
+  const tags = useCollection("tag");
+  const path = route.location.pathname;
+  return useMemo(() => {
+    if (route.inMail) {
+      const v = route.view;
+      if (v.startsWith("folder:")) return folders.get(v.slice(7))?.name ?? t("Folder");
+      if (v.startsWith("tag:")) return tags.get(v.slice(4))?.name ?? t("Tag");
+      return t(VIEW_TITLE[v] ?? "Inbox");
+    }
+    if (path.startsWith("/settings")) {
+      const section = SETTINGS_SECTIONS.find((s) => path === `/settings/${s.id}`);
+      return section ? `${t("Settings")}: ${t(section.label)}` : t("Settings");
+    }
+    return "";
+  }, [route.inMail, route.view, path, folders, tags]);
+}
+
+/**
+ * In-app toasts, browser/desktop notifications, badge, mailto: and desktop menu commands.
+ * The app shell runs this once for every signed-in screen (Settings included). Screens below the
+ * shell that still call it get a no-op, so nothing is announced or handled twice.
+ */
+export function useNotifications(byId: Map<string, () => void>) {
+  const hosted = useContext(ShellHosted);
+  useAppNotifications(byId, !hosted);
+}
+
+/** The real thing. `enabled` false keeps the hook mounted but silent (signed out, or hosted by the shell). */
+export function useAppNotifications(byId: Map<string, () => void>, enabled = true) {
+  const mc = useMC();
+  const route = useMailRoute();
+  const counts = useSingleton("counts");
+  const deviceSettings = useSingleton("deviceSettings");
+  const place = usePlaceTitle();
+  // Read at event time, so the listeners below subscribe once and never miss or replay anything.
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
+  const deviceRef = useRef(deviceSettings);
+  deviceRef.current = deviceSettings;
+
+  // Opens the conversation a notification is about: the Message-ID lookup finds this device's own
+  // thread; the notification's threadId is the fallback.
+  const openRef = useRef(async (n: Pick<MailNotification, "threadId" | "messageIdHeader">) => {
+    const threadId = await mc.resolveNotificationThread(n, { waitMs: 4000 });
+    if (threadId) routeRef.current.navigate(`/mail/inbox/${encodeURIComponent(threadId)}`);
+    else toast(t("That message isn't on this device yet. Try again in a moment."));
+  });
+
+  // Mail notifications from the WebSocket.
+  useEffect(() => {
+    if (!enabled) return;
+    return mc.sync.events.on("notification", (n) => {
+      const open = () => void openRef.current(n);
+      const canOpen = !!(n.threadId || n.messageIdHeader);
+      const device = deviceRef.current;
+      const channel = notifyChannel({
+        desktop: !!desktop,
+        focused: windowFocused(),
+        visible: document.visibilityState === "visible",
+        enabled: device.notifications,
+        permitted: !!desktop || ("Notification" in window && Notification.permission === "granted"),
+      });
+      if (channel === "system") {
+        if (desktop) {
+          // Second line on macOS: which mailbox it arrived in (older desktop builds ignore it).
+          const mailbox = n.mailboxId ? mc.store.get("mailbox", n.mailboxId)?.email : undefined;
+          desktop.notify({ id: n.id, title: n.title, body: n.body, threadId: clickKey(n), silent: !device.sound, ...(mailbox ? { subtitle: mailbox } : {}) });
+        }
+        else {
+          const note = new Notification(n.title, { body: n.body, tag: notificationTag(n), icon: "/icons/icon-192.png", silent: !device.sound });
+          note.onclick = () => {
+            window.focus();
+            open();
+          };
+        }
+      } else if (channel === "toast") {
+        if (n.kind === "sendFailed") toast.error(n.title, { description: n.body, id: `ntf-${n.id}` });
+        else toast(n.title, { description: n.body, action: canOpen ? { label: t("Open"), onClick: open } : undefined, duration: 5000, id: `ntf-${n.id}` });
+      }
+    });
+  }, [mc, enabled]);
+
+  // Rejected commands roll back; say so.
+  useEffect(() => {
+    if (!enabled) return;
+    return mc.outbox.events.on("failed", ({ command, error }) => {
+      const reason = readable(error.message) ?? t("Try again in a moment.");
+      toast.error(t("Couldn't {verb}, so it was put back. {reason}", { verb: t(VERB[command.type] ?? "save that change"), reason }));
+    });
+  }, [mc, enabled]);
+
+  // Sent / failed notices for messages sent from this tab.
+  useEffect(() => {
+    if (!enabled) return;
+    const prev = new Map<string, OutboxItem["status"]>();
+    for (const o of mc.store.all("outbox").values()) prev.set(o.id, o.status);
+    return mc.store.subscribe("outbox", () => {
+      for (const o of mc.store.all("outbox").values()) {
+        const before = prev.get(o.id);
+        prev.set(o.id, o.status);
+        if (before === o.status || !sentByMe.has(o.id)) continue;
+        if (o.status === "sent") {
+          sentByMe.delete(o.id);
+          toast(t("Sent"), { description: o.subject || undefined, duration: 2500, id: `sent-${o.id}` });
+        } else if (o.status === "failed") {
+          toast.error(o.subject ? t("Couldn't send “{subject}”", { subject: o.subject }) : t("Couldn't send your message"), {
+            description: readable(o.error) ?? t("It's still in your drafts. Open it to check the addresses and send again."),
+            action: {
+              label: t("Edit"),
+              onClick: () => {
+                // Opens in place: composers float above Settings too (the mail screen is always mounted).
+                openCompose({ draftId: o.draftId });
+              },
+            },
+            id: `sent-${o.id}`,
+          });
+        }
+      }
+    });
+  }, [mc, enabled]);
+
+  // Badge with inbox unread (desktop app / installed PWA) and the window title.
+  const unread = counts?.views.inbox?.unread ?? 0;
+  useEffect(() => {
+    if (!enabled) return;
+    if (desktop) desktop.setBadge(unread);
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (nav.setAppBadge) void (unread ? nav.setAppBadge(unread) : nav.clearAppBadge?.())?.catch(() => undefined);
+  }, [unread, enabled]);
+  useEffect(() => {
+    if (!enabled) return;
+    document.title = windowTitle({ unread, place, count: formatCount });
+  }, [unread, place, enabled]);
+  useEffect(() => {
+    if (!enabled) return;
+    return () => {
+      document.title = "Postern";
+    };
+  }, [enabled]);
+
+  // Desktop bridge: mailto:, menu commands, notification clicks. Subscribed once for the whole
+  // signed-in app, so they work on every screen.
+  useEffect(() => {
+    if (!desktop || !enabled) return;
+    const by = (id: string) => () => byIdRef.current.get(id)?.();
+    const answer = (id: string, hint: string) => () => {
+      const r = routeRef.current;
+      if (r.inMail && r.threadId && !isLocalView(r.view)) byIdRef.current.get(id)?.();
+      else toast(t(hint), { id: "desktop-reply-hint", duration: 2500 });
+    };
+    const commands: Record<string, () => void> = {
+      compose: by("compose.new"),
+      search: by("nav.search"),
+      settings: () => {
+        if (!routeRef.current.location.pathname.startsWith("/settings")) routeRef.current.navigate("/settings");
+      },
+      goInbox: () => routeRef.current.goView("inbox"),
+      toggleSidebar,
+      commandPalette: () => ui.set({ paletteOpen: !ui.get().paletteOpen }),
+      nextThread: by("nav.next"),
+      previousThread: by("nav.prev"),
+      // The same thing R / A / F do on the open conversation. With none open, say what's needed.
+      reply: answer("thread.reply", "Open a conversation to reply to it."),
+      replyAll: answer("thread.replyAll", "Open a conversation to reply to it."),
+      forward: answer("thread.forward", "Open a conversation to forward it."),
+    };
+    // The desktop shell drops menu commands sent while no page listens (three ⌘N presses on the
+    // start screen never become three composers later); a mailto: link or notification click
+    // that opened the app is handed over as soon as we subscribe.
+    const offs = [
+      desktop.onMailto((url) => {
+        const p = parseMailto(url);
+        if (!p) return;
+        // A mailto: link opens its composer where the user is, Settings included.
+        openCompose({ initial: { to: p.to, cc: p.cc, bcc: p.bcc, subject: p.subject, html: bodyFromText(p.body) } });
+      }),
+      desktop.onNotificationClick((key) => {
+        if (!key) return;
+        const pending = pendingClicks.get(key);
+        if (pending) {
+          pendingClicks.delete(key);
+          void openRef.current(pending);
+        } else if (!key.startsWith(NOTIFICATION_KEY)) routeRef.current.navigate(`/mail/inbox/${encodeURIComponent(key)}`);
+      }),
+      desktop.onCommand((cmd) => {
+        const id = String(cmd);
+        // The fixed menu commands, then the items this app added to the menu (registry ids).
+        const run = Object.prototype.hasOwnProperty.call(commands, id) ? commands[id] : byIdRef.current.get(id);
+        run?.();
+      }),
+    ];
+    return () => offs.forEach((off) => off());
+  }, [enabled]);
+
+  // Service worker notification clicks (web push) post a message to the page.
+  useEffect(() => {
+    if (!enabled) return;
+    const onMsg = (e: MessageEvent) => {
+      const data = e.data as { type?: string; threadId?: string; messageIdHeader?: string } | undefined;
+      if (data?.type === "open-thread" && (data.threadId || data.messageIdHeader)) void openRef.current({ threadId: data.threadId, messageIdHeader: data.messageIdHeader });
+    };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, [enabled]);
+}
+
+/** "Sign in on a new device?" — shown on every signed-in device when someone uses a code from "Connect a device". */
+export function PairingApprovals() {
+  const mc = useMC();
+  const [queue, setQueue] = useState<PairingRequest[]>([]);
+  const [busy, setBusy] = useState(false);
+  // The Hub wants proof it's really you before a browser lets an app in (it will hold your mailbox sign-ins).
+  const [needPw, setNeedPw] = useState(false);
+  const [pw, setPw] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      mc.sync.events.on("pairingRequest", (r) => {
+        // The "Connect a device" dialog has done its job once its code was used: this prompt
+        // replaces it (never two dialogs on top of each other) and carries the code along.
+        ui.set({ pairOpen: false });
+        setQueue((q) => [...q.filter((x) => x.claimId !== r.claimId), r]);
+      }),
+    [mc],
+  );
+  const req = queue[0];
+  const done = () => {
+    setQueue((q) => q.slice(1));
+    setNeedPw(false);
+    setPw("");
+    setPwError(null);
+  };
+  const decide = async (approve: boolean) => {
+    if (!req || busy) return;
+    setBusy(true);
+    try {
+      if (approve) await mc.api.pairing.approve(req.claimId, pw || undefined);
+      else await mc.api.pairing.deny(req.claimId);
+      toast(approve ? t("{name} is signed in", { name: req.deviceName }) : t("Sign-in denied"));
+    } catch (e) {
+      if (approve && e instanceof ApiError && e.code === "reauth_required") {
+        // Stay on the dialog and ask for the password (or say it was wrong).
+        setPwError(needPw && pw ? t("That password isn't right.") : null);
+        setNeedPw(true);
+        setBusy(false);
+        return;
+      }
+      toast.error(approve ? t("Couldn't approve the sign-in. {reason}", { reason: errorText(e) }) : t("Couldn't deny the sign-in. {reason}", { reason: errorText(e) }));
+    } finally {
+      setBusy(false);
+    }
+    done();
+  };
+  const client = req?.client === "ios" ? "iOS" : req?.client === "android" ? "Android" : req?.client === "desktop" ? t("Desktop app") : t("Web browser");
+  return (
+    <Dialog
+      open={!!req}
+      onOpenChange={(o) => !o && void decide(false)}
+      outsideClose={false}
+      title={t("Sign in on {name}?", { name: req?.deviceName ?? "" })}
+      description={
+        req?.code
+          ? t("A device used your code to sign in. Approve only if it's the device you're holding and it shows the same code.")
+          : t("Someone is using a code from “Connect a device” to sign in to your account. Approve only if that's you, on a device you're holding.")
+      }
+      footer={
+        // Deny comes first and takes the focus: a key press meant for something else must never approve a new device.
+        <>
+          <button type="button" className="btn" onClick={() => void decide(false)} disabled={busy}>
+            {t("Deny")}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => void decide(true)} disabled={busy || (needPw && !pw)}>
+            {t("Approve")}
+          </button>
+        </>
+      }
+    >
+      {req && (
+        <div className="pair-req">
+          {req.client === "ios" || req.client === "android" ? <Smartphone /> : <Laptop />}
+          <div>
+            <div className="pair-req-name">{req.deviceName}</div>
+            <div className="hint">{client}</div>
+          </div>
+          {req.code && (
+            <div className="pair-req-code">
+              <div className="pair-code mono" aria-label={t("Code")}>
+                {req.code}
+              </div>
+              <div className="hint">{t("Same code on the device?")}</div>
+            </div>
+          )}
+        </div>
+      )}
+      {req && needPw && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void decide(true);
+          }}
+        >
+          <label className="label" htmlFor="pair-pw">
+            {t("Your Hub password, to confirm it's you")}
+          </label>
+          <input id="pair-pw" className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+          {pwError && <span className="error-text">{pwError}</span>}
+        </form>
+      )}
+    </Dialog>
+  );
+}

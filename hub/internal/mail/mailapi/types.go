@@ -1,0 +1,331 @@
+// Package mailapi holds the Go mirrors of the mail protocol types and the
+// interfaces between the mail subsystem's parts:
+//
+//   - mail-core (package mail and its subpackages except compose/automation)
+//     implements Core.
+//   - mail/compose (drafts, uploads, sending, outbox, templates) and
+//     mail/automation (rules, unsubscribe, calendar replies, AI) use Core and
+//     implement Automation / CommandHandler.
+//
+// JSON tags MUST match packages/protocol/src/index.ts exactly. Slices that the
+// protocol types as arrays must be non-nil when encoded (use the New* helpers
+// or make([]T, 0)).
+package mailapi
+
+import "postern/hub/internal/core"
+
+// Address is protocol Address.
+type Address = core.Address
+
+// Identity is protocol Identity.
+type Identity struct {
+	ID            string `json:"id"`
+	MailboxID     string `json:"mailboxId"`
+	Email         string `json:"email"`
+	Name          string `json:"name"`
+	SignatureHTML string `json:"signatureHtml"`
+	ReplyTo       string `json:"replyTo,omitempty"`
+	IsDefault     bool   `json:"isDefault"`
+	SortOrder     int    `json:"sortOrder"`
+}
+
+// Attachment is protocol Attachment.
+type Attachment struct {
+	ID          string `json:"id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"contentType"`
+	Size        int64  `json:"size"`
+	Inline      bool   `json:"inline"`
+	ContentID   string `json:"contentId,omitempty"`
+	// SizeEstimated: the part was not downloaded yet; Size is an estimate.
+	SizeEstimated bool `json:"sizeEstimated,omitempty"`
+}
+
+// SecurityWarning is protocol SecurityWarning.
+type SecurityWarning struct {
+	Kind    string `json:"kind"`
+	Message string `json:"message"`
+}
+
+// InviteAttendee is an attendee of a CalendarInvite.
+type InviteAttendee struct {
+	Name   string `json:"name,omitempty"`
+	Email  string `json:"email"`
+	Status string `json:"status"` // needs-action | accepted | tentative | declined
+}
+
+// CalendarInvite is protocol CalendarInvite.
+type CalendarInvite struct {
+	Method    string           `json:"method"`
+	UID       string           `json:"uid"`
+	Summary   string           `json:"summary"`
+	Start     string           `json:"start"`
+	End       string           `json:"end,omitempty"`
+	AllDay    bool             `json:"allDay"`
+	Location  string           `json:"location,omitempty"`
+	Organizer *Address         `json:"organizer,omitempty"`
+	Attendees []InviteAttendee `json:"attendees"`
+	MyStatus  string           `json:"myStatus,omitempty"`
+}
+
+// ListUnsubscribe is protocol Message.listUnsubscribe.
+type ListUnsubscribe struct {
+	URL      string `json:"url,omitempty"`
+	Mailto   string `json:"mailto,omitempty"`
+	OneClick bool   `json:"oneClick"`
+}
+
+// Message is protocol Message.
+type Message struct {
+	ID              string            `json:"id"`
+	ThreadID        string            `json:"threadId"`
+	MailboxID       string            `json:"mailboxId"`
+	FolderIDs       []string          `json:"folderIds"`
+	From            Address           `json:"from"`
+	To              []Address         `json:"to"`
+	Cc              []Address         `json:"cc"`
+	Bcc             []Address         `json:"bcc"`
+	ReplyTo         []Address         `json:"replyTo"`
+	Subject         string            `json:"subject"`
+	Date            string            `json:"date"`
+	Snippet         string            `json:"snippet"`
+	Seen            bool              `json:"seen"`
+	Flagged         bool              `json:"flagged"`
+	Answered        bool              `json:"answered"`
+	IsDraft         bool              `json:"isDraft"`
+	TagIDs          []string          `json:"tagIds"`
+	Attachments     []Attachment      `json:"attachments"`
+	Size            int64             `json:"size"`
+	MessageIDHeader string            `json:"messageIdHeader"`
+	InReplyTo       string            `json:"inReplyTo,omitempty"`
+	References      []string          `json:"references"`
+	ListUnsubscribe *ListUnsubscribe  `json:"listUnsubscribe,omitempty"`
+	Warnings        []SecurityWarning `json:"warnings"`
+	Invite          *CalendarInvite   `json:"invite,omitempty"`
+	BodyState       string            `json:"bodyState"` // available | fetchable | unavailable
+}
+
+// ThreadSummary is protocol ThreadSummary.
+type ThreadSummary struct {
+	ID             string    `json:"id"`
+	Subject        string    `json:"subject"`
+	Snippet        string    `json:"snippet"`
+	Participants   []Address `json:"participants"`
+	LastFrom       Address   `json:"lastFrom"`
+	MessageCount   int       `json:"messageCount"`
+	UnreadCount    int       `json:"unreadCount"`
+	LastMessageAt  string    `json:"lastMessageAt"`
+	MailboxIDs     []string  `json:"mailboxIds"`
+	FolderIDs      []string  `json:"folderIds"`
+	TagIDs         []string  `json:"tagIds"`
+	Flagged        bool      `json:"flagged"`
+	HasAttachments bool      `json:"hasAttachments"`
+	DraftCount     int       `json:"draftCount"`
+	InInbox        bool      `json:"inInbox"`
+	Pinned         bool      `json:"pinned"`
+	Muted          bool      `json:"muted"`
+	SnoozedUntil   string    `json:"snoozedUntil,omitempty"`
+	FollowUpAt     string    `json:"followUpAt,omitempty"`
+	Category       string    `json:"category"` // people | notifications | newsletters
+	IsVIP          bool      `json:"isVip"`
+	Screened       bool      `json:"screened"`
+	// SortKey is the position of the thread in every list ordered by the
+	// server: the later of LastMessageAt and the time a snooze or follow-up
+	// brought it back. Clients must sort on it (not on LastMessageAt) to
+	// agree with the server's order.
+	SortKey string `json:"sortKey,omitempty"`
+}
+
+// ThreadDetail is protocol ThreadDetail.
+type ThreadDetail struct {
+	Thread   ThreadSummary `json:"thread"`
+	Messages []Message     `json:"messages"`
+}
+
+// Upload is protocol Upload.
+type Upload struct {
+	ID          string `json:"id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"contentType"`
+	Size        int64  `json:"size"`
+	ContentID   string `json:"contentId,omitempty"`
+}
+
+// DraftInput is protocol DraftInput (also UpdateDraftRequest with BaseUpdatedAt).
+type DraftInput struct {
+	// ID is a client-generated id (POST /drafts, offline-first creates).
+	ID                         string    `json:"id,omitempty"`
+	IdentityID                 *string   `json:"identityId"`
+	To                         []Address `json:"to"`
+	Cc                         []Address `json:"cc"`
+	Bcc                        []Address `json:"bcc"`
+	Subject                    string    `json:"subject"`
+	HTML                       string    `json:"html"`
+	Text                       string    `json:"text,omitempty"`
+	AttachmentIDs              []string  `json:"attachmentIds"`
+	ReplyMode                  string    `json:"replyMode,omitempty"`
+	InReplyToMessageID         string    `json:"inReplyToMessageId,omitempty"`
+	ForwardOfMessageID         string    `json:"forwardOfMessageId,omitempty"`
+	IncludeOriginalAttachments bool      `json:"includeOriginalAttachments,omitempty"`
+	// Reply headers captured by the engine that created the reply, so the Hub
+	// can build it without having the original (direct mode).
+	InReplyToHeader  string   `json:"inReplyToHeader,omitempty"`
+	ReferencesHeader []string `json:"referencesHeader,omitempty"`
+	BaseUpdatedAt    string   `json:"baseUpdatedAt,omitempty"`
+}
+
+// Draft is protocol Draft.
+type Draft struct {
+	ID                         string    `json:"id"`
+	IdentityID                 *string   `json:"identityId"`
+	To                         []Address `json:"to"`
+	Cc                         []Address `json:"cc"`
+	Bcc                        []Address `json:"bcc"`
+	Subject                    string    `json:"subject"`
+	HTML                       string    `json:"html"`
+	Text                       string    `json:"text,omitempty"`
+	Attachments                []Upload  `json:"attachments"`
+	ReplyMode                  string    `json:"replyMode,omitempty"`
+	InReplyToMessageID         string    `json:"inReplyToMessageId,omitempty"`
+	ForwardOfMessageID         string    `json:"forwardOfMessageId,omitempty"`
+	IncludeOriginalAttachments bool      `json:"includeOriginalAttachments,omitempty"`
+	InReplyToHeader            string    `json:"inReplyToHeader,omitempty"`
+	ReferencesHeader           []string  `json:"referencesHeader,omitempty"`
+	ThreadID                   string    `json:"threadId,omitempty"`
+	CreatedAt                  string    `json:"createdAt"`
+	UpdatedAt                  string    `json:"updatedAt"`
+	LastDeviceID               string    `json:"lastDeviceId,omitempty"`
+}
+
+// OutboxItem is protocol OutboxItem.
+type OutboxItem struct {
+	// Owner is "hub" or "device" (offline-first devices, DIRECT-MODE.md §11.2).
+	Owner         string    `json:"owner,omitempty"`
+	ID            string    `json:"id"`
+	DraftID       string    `json:"draftId"`
+	IdentityID    string    `json:"identityId"`
+	Subject       string    `json:"subject"`
+	To            []Address `json:"to"`
+	Status        string    `json:"status"` // scheduled | sending | sent | failed | canceled
+	SendAt        string    `json:"sendAt"`
+	IsUndoWindow  bool      `json:"isUndoWindow"`
+	Error         string    `json:"error,omitempty"`
+	SentMessageID string    `json:"sentMessageId,omitempty"`
+	CreatedAt     string    `json:"createdAt"`
+}
+
+// Template is protocol Template.
+type Template struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Shortcut  string `json:"shortcut,omitempty"`
+	Subject   string `json:"subject,omitempty"`
+	HTML      string `json:"html"`
+	SortOrder int    `json:"sortOrder"`
+}
+
+// RuleActions is protocol RuleActions.
+type RuleActions struct {
+	Archive        bool     `json:"archive,omitempty"`
+	MarkRead       bool     `json:"markRead,omitempty"`
+	Flag           bool     `json:"flag,omitempty"`
+	Trash          bool     `json:"trash,omitempty"`
+	Spam           bool     `json:"spam,omitempty"`
+	AddTagIDs      []string `json:"addTagIds,omitempty"`
+	MoveToFolderID string   `json:"moveToFolderId,omitempty"`
+	Category       string   `json:"category,omitempty"`
+	Notify         string   `json:"notify,omitempty"` // always | never
+}
+
+// Rule is protocol Rule. A rule matches a message when its Query (if not
+// empty) matches AND its Conditions match (Match: all | any; none = true)
+// AND none of its Exceptions matches.
+type Rule struct {
+	ID             string          `json:"id"`
+	Name           string          `json:"name"`
+	Enabled        bool            `json:"enabled"`
+	Query          string          `json:"query"`
+	MailboxIDs     []string        `json:"mailboxIds"`
+	Conditions     []RuleCondition `json:"conditions"`
+	Exceptions     []RuleCondition `json:"exceptions"`
+	Match          string          `json:"match"` // all | any
+	Mode           string          `json:"mode"`  // live | test
+	Actions        RuleActions     `json:"actions"`
+	Steps          []RuleStep      `json:"steps"`
+	StopProcessing bool            `json:"stopProcessing"`
+	SortOrder      int             `json:"sortOrder"`
+	MatchCount     int             `json:"matchCount"`
+	LastMatchedAt  string          `json:"lastMatchedAt,omitempty"`
+	CreatedAt      string          `json:"createdAt"`
+	UpdatedAt      string          `json:"updatedAt,omitempty"`
+
+	// Fingerprint identifies the matcher-relevant definition (match,
+	// conditions, exceptions) for the compiled-matcher cache; "" = compute.
+	Fingerprint string `json:"-"`
+}
+
+// Normalize fills defaults for fields older Hubs (or mirrors) leave out.
+func (r *Rule) Normalize() {
+	if r.MailboxIDs == nil {
+		r.MailboxIDs = []string{}
+	}
+	if r.Conditions == nil {
+		r.Conditions = []RuleCondition{}
+	}
+	if r.Exceptions == nil {
+		r.Exceptions = []RuleCondition{}
+	}
+	if r.Steps == nil {
+		r.Steps = []RuleStep{}
+	}
+	if r.Match != RuleMatchAny {
+		r.Match = RuleMatchAll
+	}
+	if r.Mode != RuleModeTest {
+		r.Mode = RuleModeLive
+	}
+}
+
+// Command is the protocol Command union flattened into one struct. Type
+// selects which fields are meaningful.
+type Command struct {
+	ID         string   `json:"id"`
+	Type       string   `json:"type"`
+	ThreadIDs  []string `json:"threadIds,omitempty"`
+	ThreadID   string   `json:"threadId,omitempty"`
+	MessageIDs []string `json:"messageIds,omitempty"`
+	MessageID  string   `json:"messageId,omitempty"`
+	FolderID   string   `json:"folderId,omitempty"`
+	TagID      string   `json:"tagId,omitempty"`
+	Email      string   `json:"email,omitempty"`
+	Read       *bool    `json:"read,omitempty"`
+	Flagged    *bool    `json:"flagged,omitempty"`
+	Spam       *bool    `json:"spam,omitempty"`
+	Add        *bool    `json:"add,omitempty"`
+	Pinned     *bool    `json:"pinned,omitempty"`
+	Muted      *bool    `json:"muted,omitempty"`
+	VIP        *bool    `json:"vip,omitempty"`
+	Blocked    *bool    `json:"blocked,omitempty"`
+	Allow      *bool    `json:"allow,omitempty"`
+	Until      *string  `json:"until,omitempty"` // snooze; nil/absent/null = clear
+	At         *string  `json:"at,omitempty"`    // follow-up; nil = clear
+	Decision   string   `json:"decision,omitempty"`
+	Response   string   `json:"response,omitempty"`
+}
+
+// CommandError is protocol CommandResult.error.
+type CommandError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// CommandResult is protocol CommandResult.
+type CommandResult struct {
+	ID    string        `json:"id"`
+	OK    bool          `json:"ok"`
+	Error *CommandError `json:"error,omitempty"`
+	Data  any           `json:"data,omitempty"`
+}
+
+// Bool returns a pointer to b (for Command fields).
+func Bool(b bool) *bool { return &b }

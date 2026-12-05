@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="platform.js"></script>
+    <script src="find.js" defer></script>
+  </head>
+  <body class="find">
+    <form class="find-bar" id="find-form" role="search" novalidate>
+      <input id="find-text" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Find on page" aria-label="Find on page" autofocus />
+      <span class="find-count" id="find-count" aria-live="polite"></span>
+      <button type="button" class="find-btn" id="find-prev" aria-label="Previous match" title="Previous match">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+      <button type="button" class="find-btn" id="find-next" aria-label="Next match" title="Next match">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+      <button type="button" class="find-btn" id="find-close" aria-label="Close" title="Close">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      </button>
+    </form>
+  </body>
+</html>

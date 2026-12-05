@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Postern</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="platform.js"></script>
+    <script src="offline.js" defer></script>
+  </head>
+  <body class="offline">
+    <div class="titlebar" aria-hidden="true"></div>
+    <main class="shell">
+      <div class="content">
+        <div class="glyph" id="glyph" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path
+              d="M9.5 24h13.25a5.75 5.75 0 0 0 .9-11.43A8 8 0 0 0 8.4 14.1 5 5 0 0 0 9.5 24Z"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <path d="M6 5l20 22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="spinner big" id="spinner" hidden aria-hidden="true"></div>
+        <h1 id="title"></h1>
+        <p class="lede" id="detail"></p>
+        <span class="host" id="host" hidden></span>
+        <div class="buttons">
+          <button type="button" class="primary" id="retry"><span class="label">Try again</span></button>
+          <button type="button" class="secondary" id="logs" hidden>Open Log Folder</button>
+          <button type="button" class="secondary" id="change">Use a Different Hub…</button>
+        </div>
+        <p class="countdown" id="countdown" aria-live="polite"></p>
+        <details class="details centered" id="raw" hidden>
+          <summary>Details</summary>
+          <pre></pre>
+        </details>
+      </div>
+    </main>
+  </body>
+</html>

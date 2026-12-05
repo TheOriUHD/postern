@@ -1,0 +1,24 @@
+Postern
+Copyright (c) 2026 The Postern authors
+
+Postern is licensed under the PolyForm Noncommercial License 1.0.0 with an
+Additional Permission. See LICENSE.md.
+
+Third-party components
+----------------------
+
+Postern is built on third-party software. Each component keeps its own
+license; the Postern license does not change those terms.
+
+- Go modules used by the Hub and the push relay: listed in hub/go.mod,
+  hub/go.sum, relay/go.mod and relay/go.sum. Their license files ship with each
+  module's source.
+- npm packages used by the web, desktop and mobile apps: listed in
+  pnpm-lock.yaml. Their license files ship inside each package.
+- The desktop app bundles Electron, which includes Chromium, Node.js and their
+  dependencies. Their licenses are included in the packaged app
+  (LICENSE.electron.txt and LICENSES.chromium.html next to the executable).
+
+Every release also comes with a software bill of materials (SBOM) attached to
+the release on GitHub. It lists the exact components and versions in each
+binary and image.

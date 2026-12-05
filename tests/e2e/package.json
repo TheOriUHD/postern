@@ -1,0 +1,12 @@
+{
+  "name": "postern-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests: real Hub + devmail test server, exercised through the public API.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 hub.e2e.test.ts direct.e2e.test.ts offline.e2e.test.ts",
+    "test:hub": "node --test --test-concurrency=1 hub.e2e.test.ts",
+    "test:direct": "node --test --test-concurrency=1 direct.e2e.test.ts",
+    "test:offline": "node --test --test-concurrency=1 offline.e2e.test.ts"
+  }
+}

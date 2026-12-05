@@ -1,0 +1,32 @@
+# Build-context filter for deploy/docker/Dockerfile (BuildKit reads <Dockerfile>.dockerignore).
+.git
+.github
+**/node_modules
+.pnpm-store
+**/.DS_Store
+**/*.log
+**/coverage
+
+# Build output (but NOT hub/internal/webui/dist: go:embed needs the directory and its tracked .keep)
+hub/bin
+relay/bin
+apps/web/dist
+packages/**/dist
+**/*.tsbuildinfo
+
+# Apps the Hub image does not need. Their package.json files stay, so the pnpm
+# workspace still matches pnpm-lock.yaml for `pnpm install --frozen-lockfile --filter`.
+apps/mobile/*
+!apps/mobile/package.json
+apps/desktop/*
+!apps/desktop/package.json
+
+# Local data and secrets — never bake these into an image
+data
+relay-data
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/hub.key
+**/.env
+**/.env.*

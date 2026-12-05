@@ -1,0 +1,87 @@
+Mime-Version: 1.0
+Date: Sun, 08 Nov 2026 09:00:00 +0000
+From: "Alice Smith" <alice@acme.test>
+To: =?utf-8?q?Zo=C3=AB_=C3=85ngstr=C3=B6m?= <zoe@client.test>
+Subject: =?utf-8?q?Re:_Gr=C3=B6=C3=9Fenordnung?=
+Message-Id: <01jtestmsgid0001@acme.test>
+In-Reply-To: <orig-2@client.test>
+References: <root@client.test> <orig-2@client.test>
+User-Agent: Postern/test
+Content-Type: multipart/mixed; boundary=BOUNDARY-0
+
+--BOUNDARY-0
+Content-Type: multipart/related; boundary=BOUNDARY-1
+
+--BOUNDARY-1
+Content-Type: multipart/alternative; boundary=BOUNDARY-2
+
+--BOUNDARY-2
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hallo Zo=C3=AB, anbei der Bericht:
+
+[Diagramm]
+
+--=20
+Alice Smith
+ACME
+
+On Mon, 2 Nov 2026 at 10:04, Zo=C3=AB =C3=85ngstr=C3=B6m <zoe@client.test> =
+wrote:
+
+> Siehe Logo:
+>
+> [logo]
+--BOUNDARY-2
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv=3D"Content-Type" content=3D"text/html; charset=3Dutf-8">
+</head>
+<body>
+<p>Hallo Zo=C3=AB, anbei der Bericht:</p><img src=3D"cid:upl_test0001@poste=
+rn" alt=3D"Diagramm"><p><br></p>
+<div class=3D"mc-signature" data-mc-signature=3D"idn_work"><b>Alice Smith</=
+b><br>ACME</div>
+<div class=3D"mc-quote">
+<div class=3D"mc-attribution">On Mon, 2 Nov 2026 at 10:04, Zo=C3=AB =C3=85n=
+gstr=C3=B6m &lt;zoe@client.test&gt; wrote:</div>
+<blockquote type=3D"cite" style=3D"margin:0 0 0 .8ex;border-left:1px solid =
+#ccc;padding-left:1ex">
+<p>Siehe Logo:</p><img src=3D"cid:logo@client" alt=3D"logo">
+</blockquote>
+</div>
+</body>
+</html>
+
+--BOUNDARY-2--
+
+--BOUNDARY-1
+Content-Type: image/png; name=Diagramm.png
+Content-Disposition: inline; filename=Diagramm.png
+Content-Id: <upl_test0001@postern>
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgpjaGFydA==
+--BOUNDARY-1
+Content-Type: image/gif; name=logo.gif
+Content-Disposition: inline; filename=logo.gif
+Content-Id: <logo@client>
+Content-Transfer-Encoding: base64
+
+R0lGODlhLWxvZ28=
+--BOUNDARY-1--
+
+--BOUNDARY-0
+Content-Type: application/pdf;
+ name="=?utf-8?q?Pr=C3=BCfbericht_=E2=80=93_Gr=C3=B6=C3=9Fe.pdf?="
+Content-Disposition: attachment;
+ filename*=utf-8''Pr%C3%BCfbericht%20%E2%80%93%20Gr%C3%B6%C3%9Fe.pdf
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQgZmFrZQ==
+--BOUNDARY-0--

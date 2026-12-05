@@ -1,0 +1,22 @@
+# Postern push relay image used by GoReleaser (.goreleaser.yaml → dockers).
+# GoReleaser places the prebuilt static `postern-relay` binary in the build context.
+# For a from-source build use relay/Dockerfile.
+ARG ALPINE_VERSION=3.22
+FROM alpine:${ALPINE_VERSION}
+RUN set -eu; \
+    apk add --no-cache ca-certificates tzdata; \
+    addgroup -S -g 10001 relay; \
+    adduser -S -D -H -u 10001 -G relay -h /data -s /sbin/nologin relay; \
+    mkdir -p /data; \
+    chown relay:relay /data; \
+    chmod 0700 /data
+COPY postern-relay /usr/local/bin/postern-relay
+ENV RELAY_LISTEN=:8090 \
+    RELAY_DATA_DIR=/data
+USER 10001:10001
+WORKDIR /data
+VOLUME ["/data"]
+EXPOSE 8090
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8090/healthz || exit 1
+ENTRYPOINT ["postern-relay"]

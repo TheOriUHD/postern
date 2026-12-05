@@ -1,0 +1,4 @@
+# Built by apps/mobile/scripts/build-engine.sh (gomobile bind); never commit.
+ios/Engine.xcframework/
+android/libs/
+android/build/
