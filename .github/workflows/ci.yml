@@ -30,7 +30,7 @@ jobs:
         working-directory: ${{ matrix.module }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: ${{ matrix.module }}/go.mod
           cache-dependency-path: ${{ matrix.module }}/go.*
@@ -49,7 +49,7 @@ jobs:
         working-directory: hub
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: hub/go.mod
           cache-dependency-path: hub/go.*
@@ -64,7 +64,7 @@ jobs:
         target: [linux/amd64, linux/arm64, darwin/arm64, darwin/amd64, windows/amd64]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: hub/go.mod
           cache-dependency-path: hub/go.*
