@@ -5,11 +5,13 @@
 #
 #   iOS      modules/mail-engine/ios/Engine.xcframework   (ios + iossimulator)
 #   Android  modules/mail-engine/android/libs/engine.aar  (needs Android SDK + NDK)
+#   macOS    apps/mac/Engine.xcframework                  (arm64 + x86_64, for the Mac app)
 #
 # Usage:
 #   apps/mobile/scripts/build-engine.sh            # iOS (default)
 #   apps/mobile/scripts/build-engine.sh android    # Android AAR
-#   apps/mobile/scripts/build-engine.sh all        # both
+#   apps/mobile/scripts/build-engine.sh macos      # macOS framework for apps/mac
+#   apps/mobile/scripts/build-engine.sh all        # iOS and Android
 #
 # Prerequisites (once):
 #   go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
@@ -26,12 +28,13 @@
 #   BIND_DIR       throwaway module dir (default apps/mobile/build/engine-bind)
 #   IOS_MIN        minimum iOS version (default 15.1, Expo SDK 58's floor)
 #   ANDROID_API    minimum Android API level (default 24)
+#   MACOS_MIN      minimum macOS version (default 15.0)
 #   ENGINE_TAGS    extra Go build tags
 set -euo pipefail
 
 TARGET="${1:-ios}"
-case "$TARGET" in ios | android | all) ;; *)
-  echo "usage: $0 [ios|android|all]" >&2
+case "$TARGET" in ios | android | macos | all) ;; *)
+  echo "usage: $0 [ios|android|macos|all]" >&2
   exit 2
   ;;
 esac
@@ -43,6 +46,7 @@ MODULE_DIR="$MOBILE_DIR/modules/mail-engine"
 BIND_DIR="${BIND_DIR:-$MOBILE_DIR/build/engine-bind}"
 IOS_MIN="${IOS_MIN:-15.1}"
 ANDROID_API="${ANDROID_API:-24}"
+MACOS_MIN="${MACOS_MIN:-15.0}"
 PKG="postern/hub/engine"
 
 export PATH="$(go env GOPATH)/bin:$PATH"
@@ -129,6 +133,19 @@ build_ios() {
   du -sh "$out"
 }
 
+build_macos() {
+  local out="$ROOT/apps/mac/Engine.xcframework"
+  mkdir -p "$(dirname "$out")"
+  echo "==> gomobile bind -target=macos → $out"
+  rm -rf "$out"
+  (
+    cd "$BIND_DIR"
+    MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN" gomobile bind -target=macos -trimpath -ldflags="-s -w" \
+      ${TAGS_FLAG[@]+"${TAGS_FLAG[@]}"} -o "$out" "$PKG"
+  )
+  du -sh "$out"
+}
+
 build_android() {
   # Not runnable on a machine without the Android SDK/NDK. Produces an AAR with
   # Java package `engine` (class engine.Engine: start/stop/status) that
@@ -151,6 +168,7 @@ build_android() {
 case "$TARGET" in
   ios) build_ios ;;
   android) build_android ;;
+  macos) build_macos ;;
   all)
     build_ios
     build_android

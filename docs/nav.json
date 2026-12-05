@@ -1,0 +1,94 @@
+[
+  {
+    "label": "Start here",
+    "pages": ["index.md", "how-it-works.md", "requirements.md", "setup.md", "setup-with-ai.md"]
+  },
+  {
+    "label": "Reaching your Hub",
+    "pages": ["reach.md", "reach/tailscale.md", "reach/reverse-proxy.md", "reach/cloudflare.md", "reach/lan.md", "reach/https.md"]
+  },
+  {
+    "label": "Connect mailboxes",
+    "pages": [
+      "providers.md",
+      "providers/gmail.md",
+      "providers/google-workspace.md",
+      "providers/microsoft.md",
+      "providers/icloud.md",
+      "providers/yahoo.md",
+      "providers/fastmail.md",
+      "providers/imap.md",
+      "providers/jmap.md"
+    ]
+  },
+  {
+    "label": "Apps",
+    "pages": ["apps.md", "apps/web.md", "apps/desktop.md", "apps/ios.md", "apps/android.md", "apps/pairing.md", "apps/offline.md"]
+  },
+  {
+    "label": "Using Postern",
+    "pages": [
+      "using/inbox.md",
+      "using/search.md",
+      "using/compose.md",
+      "using/later.md",
+      "using/screener.md",
+      "using/tags.md",
+      "using/shortcuts.md",
+      "using/notifications.md",
+      "using/settings.md"
+    ]
+  },
+  {
+    "label": "Rules",
+    "pages": [
+      "rules.md",
+      "rules/conditions.md",
+      "rules/steps.md",
+      "rules/test-mode.md",
+      "rules/activity.md",
+      "rules/sending-queue.md",
+      "rules/captured-mail.md",
+      "rules/limits.md",
+      "rules/alerts.md",
+      "rules/webhooks.md",
+      "rules/mailmanager.md"
+    ]
+  },
+  {
+    "label": "Push relay",
+    "pages": ["relay.md", "relay/run-your-own.md", "relay/what-it-sees.md"]
+  },
+  {
+    "label": "Administration",
+    "pages": [
+      "admin/users.md",
+      "admin/sign-in.md",
+      "admin/admin-panel.md",
+      "admin/backups.md",
+      "admin/upgrades.md",
+      "admin/logs.md",
+      "admin/doctor.md",
+      "migrating-from-mailclient.md"
+    ]
+  },
+  {
+    "label": "Reference",
+    "pages": [
+      "configuration.md",
+      "reference/cli.md",
+      "reference/ports-and-paths.md",
+      "reference/api.md",
+      "reference/capabilities.md",
+      "development.md"
+    ]
+  },
+  {
+    "label": "Security",
+    "pages": ["security.md", "security/encryption.md", "security/mail-rendering.md", "security/hardening.md"]
+  },
+  {
+    "label": "Help",
+    "pages": ["troubleshooting.md", "faq.md", "agents.md", "license.md"]
+  }
+]

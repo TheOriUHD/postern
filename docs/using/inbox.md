@@ -1,0 +1,281 @@
+---
+description: The unified inbox and folders, Spaces, the split inbox, conversations, Smart From, everyday actions, bulk actions, one-click unsubscribe and how remote images load.
+sidebar: Inbox and conversations
+---
+
+# Inbox and conversations
+
+This page explains what you see in the mail screen of the web app and what each action does at
+your mail provider. The desktop and phone apps show the same screens and follow the same rules.
+
+![The unified inbox in the web app, with a message open beside the list](../../apps/site/public/img/inbox-light.webp)
+
+## The unified inbox
+
+**Inbox** shows the inbox of every connected mailbox in one list, newest first. A conversation
+from a Gmail account and one from an IMAP server sit side by side. Nothing is copied between
+mailboxes: each message stays in the mailbox it arrived in, and actions are carried out in that
+mailbox.
+
+The Inbox leaves out conversations that are:
+
+- **snoozed** (they come back at the snooze time, see [Snooze, send later and follow-ups](later.md)),
+- **held in the Screener** (see [Screener](screener.md)),
+- **muted** (muting also archives them, see [Mute](#pin-mute-and-vip)).
+
+**Pinned** conversations come first, under the heading **Pinned**; the rest follows under
+**Everything else**.
+
+When you have two or more mailboxes, a bar above the Inbox list (**Unread by mailbox**) shows how
+your unread mail is spread across them, one coloured band per mailbox with its unread count.
+Click a band or its name to show only that mailbox. The list then shows a chip
+**Only you@example.com**; click the chip (or the band again) to **Show all mailboxes**.
+
+Clicking a mailbox's address in the sidebar opens that mailbox's Inbox alone. The arrow next to
+it shows or hides its folders.
+
+## Unified folders
+
+The top of the sidebar lists views that combine all mailboxes:
+
+| Entry | What it shows |
+|---|---|
+| **Inbox** | The inbox of every mailbox (see above). |
+| **Starred** | Starred conversations (flagged at the provider), from any folder except Trash and Spam. |
+| **Snoozed** | Conversations you snoozed, with the time they come back. |
+| **Follow-ups** | Conversations with a follow-up reminder. |
+| **Screener** | Mail from first-time senders waiting for your decision. Only shown while the Screener is on. |
+| **Drafts** | Your Postern drafts, with a count. Drafts are kept on your Hub and follow you to every device. |
+| **Scheduled** | Messages waiting to be sent later, and messages that could not be sent. Only shown when there is one. |
+| **Sent** | Sent mail of every mailbox. |
+| **All mail** | Everything except Trash and Spam. |
+| **Archive** | Archived conversations (out of the Inbox). |
+| **Spam** | Spam or junk of every mailbox. |
+| **Trash** | Deleted mail of every mailbox. |
+
+A number next to an entry counts **unread conversations** (bold). Drafts and Scheduled count
+items instead. A red number next to Scheduled means messages that were not sent.
+
+Below these come:
+
+- **Favorites**: folders you marked as favourites, each with a dot in its mailbox's colour.
+- **Mailboxes**: every mailbox with its folders. A warning sign means it needs attention: an
+  icon you can click opens **Settings → Mailboxes** (for example to **Reconnect** a mailbox that
+  needs you to sign in again), and a progress ring shows a mailbox that is still downloading.
+- **Tags**: your tags, each with its unread count (see [Tags](tags.md)).
+
+The line at the bottom of the sidebar says whether mail is **Up to date**, still downloading
+(**Downloading mail, 40% done**), or whether a mailbox **needs you to sign in again**.
+
+## Spaces
+
+A **Space** is a group of mailboxes with its own unified inbox, folders, counts and search, for
+example "Work" with two company mailboxes and "Personal" with the rest. A mailbox can be in
+several Spaces.
+
+**Create a Space:** open **Settings → Spaces** and click **New space**. Give it a **Name**
+(up to 60 characters), pick a **Color**, tick the **Mailboxes** that belong to it and click
+**Save**.
+
+**Edit or delete:** in **Settings → Spaces**, click **Edit** next to a Space, or the bin icon to
+delete it. Deleting a Space removes only the grouping; its mailboxes and their mail stay.
+
+**Switch:** the Space switcher at the top of the sidebar shows the current Space (or
+**All mailboxes**). Open it and pick a Space, **All mailboxes**, or **Edit spaces…**. The command
+palette has the same choices (**Switch to Work**, **Show all mailboxes**).
+
+While a Space is chosen, every list, count and search covers only its mailboxes, and the search
+box says **Search Work**. If you were looking at a folder of a mailbox that is not in the new
+Space, Postern goes to the Space's Inbox. The chosen Space is remembered per browser or app, not
+synced: your phone can show "Personal" while your laptop shows "Work".
+
+> [!NOTE]
+> Spaces sync across your devices. Which Space is selected does not.
+
+## Split inbox
+
+The split inbox shows your Inbox with section buttons above the list (**Inbox sections**):
+**Everything** and one button per section, each with its unread count. A section filters the
+list; it does not move mail.
+
+Turn it on in **Settings → Reading & sending → Split inbox**, or in **Settings → Split inbox**,
+where you also choose the sections. There are three built-in sections, sorted automatically by
+the Hub when mail arrives:
+
+| Section | What goes there |
+|---|---|
+| **People** | Everything that is not one of the two below. |
+| **Notifications** | Automatic mail: `Auto-Submitted` messages, senders such as `notifications@` or `alerts@`, no-reply senders with transactional subjects, verification codes, password resets, shipping notices. |
+| **Newsletters** | Mailing lists and bulk mail (list and bulk-sender headers). |
+
+You can turn each built-in section off. You can also add your own: type a **Tab name** and a
+query written like a search (for example `from:@client.com`), then click **Add tab**. Every
+[search operator](search.md#operators) works. A custom section can be renamed, changed, turned
+off or deleted; deleting it only removes the button, its mail stays in your Inbox.
+
+## Mailbox colours and the spine
+
+Every mailbox has a colour, set in **Settings → Mailboxes → Color**. The colour appears:
+
+- as the **spine**, a thin vertical bar at the left edge of each conversation in a list, with one
+  segment per mailbox the conversation lives in (a conversation between two of your own
+  mailboxes shows two segments). It is strong for unread conversations and faded for read ones;
+- as a dot next to folders, in the **From** menu of the composer, and in the **Unread by mailbox**
+  bar.
+
+## Conversations
+
+Postern groups messages into conversations. A message joins a conversation when the provider
+says so (a Gmail thread, an Outlook conversation, a JMAP thread) or when its `Message-ID`,
+`In-Reply-To` or `References` headers point to a message already in it. The header rule works
+across mailboxes, so a conversation can contain messages from more than one of your mailboxes.
+Copies of the same message in several folders are shown once.
+
+A conversation row shows the sender (and how many messages it holds), the subject, the first
+words, up to two tags and small icons: crown for a VIP sender, pin, muted, follow-up set,
+attachment, star. Snoozed conversations show the time they come back instead of the date.
+
+![A three-message conversation](../../apps/site/public/img/thread.webp)
+
+Open a conversation to read it. By default only the newest and unread messages open in full;
+read ones are folded to one line. Click a folded message to open it. Turn this off with
+**Settings → Appearance → Fold messages you've read**. Quoted text is hidden behind
+**Show quoted text**.
+
+Each message has its own menu: **Reply**, **Reply all**, **Forward**, **Mark as unread** (or
+**Mark as unread from here** for an earlier message), **Copy sender address**, **Mark sender as
+VIP**, **View source**, **Print conversation**, **Move this message to Trash** and **Block**
+the sender.
+
+The arrows **Newer** and **Older** in the toolbar move through the list; the position is shown as
+**3 of 50**. Calendar invitations show a card with **Going**, **Maybe** and **Can't go**.
+
+When a message is opened depends on **Settings → Reading & sending → Mark as read**: **When
+opened** (default), **After 2 seconds**, or **Only when I say so**.
+
+## Smart From
+
+When you reply, Postern picks the address to reply from by itself. In this order it takes:
+
+1. the address the original message was sent to (in To, Cc or Bcc, or in delivery headers such
+   as `Delivered-To`), matching exactly, then with plus-addressing (`you+shop@example.com`
+   matches `you@example.com`), then a catch-all domain of one of your addresses; when you reply
+   to your own message, the address you sent it from;
+2. the address you last used to write to these recipients, then to their company domain
+   (public services such as gmail.com do not count);
+3. the default address of the mailbox the message is in;
+4. your first address.
+
+For a new message, steps 2 to 4 apply. If you pick an address yourself and you usually write to
+that domain from another one, the composer warns **You usually write to example.com from
+you@example.com.** with a **Switch** button. More in [Compose](compose.md#identities-and-the-from-address).
+
+## Actions
+
+These actions work on one conversation (the open one, or the one under the keyboard cursor) or
+on every selected conversation. Each is sent to the mailbox the messages live in.
+
+| Action | Where | What happens at the provider |
+|---|---|---|
+| **Archive** | toolbar, row (hover), `E` | Leaves the Inbox. Gmail removes the Inbox label; IMAP moves the messages to the Archive folder (created if the server has none); Microsoft and JMAP move them to the archive folder. |
+| **Move to Trash** | toolbar, row, `#` | Moves to the mailbox's Trash. |
+| **Delete forever** | toolbar in Trash and Spam | Deletes at the provider after you confirm. **They are removed from your mail provider too. This can't be undone.** |
+| **Move to Inbox** | toolbar in Trash and Spam | Moves back to the Inbox. |
+| **Report spam** / **Not spam** | **More actions**, `!` | Moves to Spam or back to the Inbox. |
+| **Mark as read** / **Mark as unread** | row, **More actions**, `Shift+I`, `Shift+U` | Sets or clears the read flag. |
+| **Star** / **Remove star** | toolbar, row, `S` | Sets or clears the flag (Gmail: Starred). |
+| **Move to folder** | toolbar, `V` | Opens a folder picker; type to filter. Moves within the same mailbox. |
+| **Tag** | toolbar, `L` | Opens the tag picker; see [Tags](tags.md). |
+| **Snooze** | toolbar, row, `H` | See [Snooze](later.md#snooze). |
+
+After you archive or delete the open conversation, Postern opens the next (older) one. Change
+this in **Settings → Reading & sending → After archiving or deleting**: **Open the next (older)
+conversation**, **Open the previous (newer) conversation**, or **Go back to the list**.
+
+Most actions show a short notice with **Undo**. You can also press `Z` (or `⌘Z` / `Ctrl+Z`) to
+undo the last action, up to 60 seconds after it, and up to 20 steps back.
+
+### Pin, mute and VIP
+
+These are Postern features. They are kept on your Hub and synced to your devices, not stored at
+the provider, so other mail programs do not see them.
+
+- **Pin to the top of the Inbox** (`P`): the conversation stays above the rest of the Inbox.
+- **Mute conversation** (`M`): archives the conversation, and new replies skip your Inbox and do
+  not notify you. **Unmute** to stop.
+- **Mark sender as VIP**: a crown marks their mail, **Notify me about → VIPs only** still
+  notifies you about them, and VIPs pass quiet hours and the Screener.
+- **Block**: future mail from that address goes to Spam, and it does not notify you. Unblock in
+  **Settings → Senders**.
+
+## Selecting several conversations
+
+| How | Result |
+|---|---|
+| Click the checkbox at the left of a row (it appears on hover), or press `X` | Selects that conversation. |
+| Shift-click a checkbox | Selects the range from the last one you clicked. |
+| The checkbox above the list, or `⌘A` / `Ctrl+A` | Selects every loaded conversation. |
+| **Select all 50 loaded** in the selection bar | Selects every conversation loaded so far (**Select all 120** once the whole list is loaded). |
+| **Clear selection** or `Esc` | Clears it. |
+
+The selection bar offers **Archive** (or **Move to Inbox** in Trash and Spam), **Move to Trash**
+(or **Delete forever**), **Mark as read** / **Mark as unread**, **Snooze**, and under **More
+actions**: **Star**, **Move to folder…**, **Tag…** and **Report spam** (or **Not spam**).
+Keyboard shortcuts act on the whole selection.
+
+## One-click unsubscribe
+
+When a message carries a `List-Unsubscribe` header, the conversation header shows an
+**Unsubscribe** button. It asks **Unsubscribe from Sender?** (**The sender is asked to stop.
+Mail you already have stays where it is.**) and offers **Unsubscribe and archive**, which
+archives the conversation and then:
+
+| What the sender offers | What Postern does | What you see |
+|---|---|---|
+| One-click unsubscribe (RFC 8058) over HTTPS | The Hub sends the unsubscribe request itself. | **Unsubscribed. You shouldn't get more mail from this list.** |
+| Only a web link | Opens the sender's page in a new tab. | **The sender's unsubscribe page is open in a new tab. Finish there.** |
+| Only an email address | Nothing is sent for you yet. | The same "Unsubscribed" notice. |
+
+> [!WARNING]
+> For lists that offer only an email address for unsubscribing, Postern does not send that email
+> yet, even though it says **Unsubscribed**. If mail keeps arriving, unsubscribe on the sender's
+> website or block the sender.
+
+The Hub only contacts public internet addresses for this. If the one-click request fails and
+the list offers nothing else, you see **Couldn't unsubscribe.** with the reason.
+
+## Remote images
+
+Pictures loaded from the internet can tell a sender when you opened a message. Postern removes
+known tracking pixels from every message and decides per message whether the remaining remote
+images load. Choose the rule in **Settings → Reading & sending → Pictures in messages**:
+
+| Choice | Images load by themselves |
+|---|---|
+| **Ask every time** | Never. |
+| **Load from people I know** (default) | From people you wrote to, senders and domains you allowed, your own mailbox domains, and established senders (see below). |
+| **Always load** | Always. |
+
+Under **Load from people I know**, an established sender is a company domain whose mail your
+provider verified (DMARC, or a DKIM signature of that domain) and that has sent you at least 3
+messages over at least 3 days, fewer than half of them in Spam. Images never load by themselves
+for mail in Spam, mail with a forged-sender or lookalike-domain warning, or unknown people on
+public mail services such as gmail.com. Images in mail you sent always load.
+
+When images are held back, the message shows **Images are hidden so the sender can't see when
+you read this.** with these buttons:
+
+- **Load images**: only this message, this time.
+- **Always load images from sender@example.com**: from now on for this sender.
+- **Always load from example.com**: for every address at that company domain. Not offered for
+  public mail services.
+
+Allowed senders and domains are listed in **Settings → Senders** under **Always show images**,
+where you can take them back.
+
+**Where images are fetched from.** Images never load straight from the sender's server into your
+browser. In the web app they go through your Hub's image proxy: the sender sees your Hub's
+address, not your device's. The desktop and phone apps run the same proxy inside the app, so
+there the request comes from the device's own internet connection. The proxy only fetches
+public addresses, only serves real image files, and limits size and time. More in
+[Mail rendering](../security/mail-rendering.md).

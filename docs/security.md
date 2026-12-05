@@ -1,219 +1,202 @@
+---
+description: Postern's threat model, its trust boundaries, how sign-in is protected, how to report a vulnerability and how to verify releases.
+sidebar: Overview
+---
+
 # Security
 
-A Hub holds the keys to every mailbox of its users. This page explains what we protect
-against, how, and what you should do as an operator.
+A Hub holds the keys to every mailbox of its users. This page explains what Postern protects
+against and what it does not, who has to be trusted for what, and how sign-in is protected.
+The other pages in this section go into detail:
 
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+- [Encryption at rest](security/encryption.md): the master key, per-user keys, what is
+  encrypted and what is not.
+- [How mail is shown safely](security/mail-rendering.md): HTML cleaning, sandboxing, remote
+  images and tracking.
+- [Hardening checklist](security/hardening.md): what to do as the person who runs a Hub.
 
-- [Threat model](#threat-model)
-- [What is encrypted where](#what-is-encrypted-where)
-- [The key file](#the-key-file)
-- [Accounts and sessions](#accounts-and-sessions)
-- [The web surface](#the-web-surface)
-- [Mail content](#mail-content)
-- [Push notifications and the relay](#push-notifications-and-the-relay)
-- [Apps](#apps)
-- [Operator checklist](#operator-checklist)
-- [Verifying releases](#verifying-releases)
+To report a vulnerability, see [Reporting a vulnerability](#reporting-a-vulnerability).
+
+## What Postern protects
+
+- Your **mailbox credentials**: passwords, app passwords and OAuth tokens for your providers.
+- Your **mail**: message bodies, attachments and the raw messages the Hub keeps.
+- Your **Hub account**: password, second factors, sessions.
+- As far as possible, **who you write with**: by keeping push notifications content-free if
+  you want, and by loading remote images through a proxy.
 
 ## Threat model
 
-**What we protect:** your mailbox credentials (passwords, app passwords, OAuth tokens), your
-mail (bodies, attachments), your Hub login, and the metadata of who you talk to.
-
-**Main threats:**
-
 | Threat | Main defenses |
 |---|---|
-| A bug or weak password lets someone into the Hub over the network | Small attack surface, strong login (passkeys, TOTP, OIDC), CSRF protection, no CORS, strict headers, Tailscale-first docs |
-| A stolen disk, VM snapshot or backup | Data encrypted with keys from a separate key file; sealed mode |
-| A malicious or compromised update | Signed releases, checksums, SBOM, few dependencies, `govulncheck` in CI |
-| A stolen or lost device | Apps hold no provider credentials, only a revocable session; remote revoke wipes the cache |
-| Hostile email (scripts, trackers, phishing, SSRF) | Sanitizing on the Hub, sandboxed rendering, image proxy, private-address guards |
-| The push relay or Apple/Google reading your mail | Content-free pushes by default |
+| Someone on the network tries to get into the Hub | Few public endpoints, rate limits on every sign-in path, passkeys and TOTP, step-up for sensitive changes, CSRF protection, no CORS, strict security headers. The default listen address is `127.0.0.1`. |
+| A stolen disk, VM snapshot or backup of the data folder | Credentials, message bodies and attachments are encrypted with keys that come from a separate key file, which backups never contain. The key file can be sealed with a passphrase. |
+| Hostile email (scripts, tracking pixels, phishing overlays, attempts to make the Hub probe your network) | The Hub cleans HTML with an allow-list, apps render it with scripts off and a strict Content Security Policy, remote images go through a proxy that refuses private addresses, known trackers are removed. |
+| A lost or stolen phone or computer | Every app is a device you can revoke in **Settings → Devices**. Revoking ends its session at once; the app wipes its local data and keys the next time it reaches the Hub. Tokens on the device sit in the system's secure storage. |
+| The push relay, Apple or Google reading notification text | Previews can be turned off, then pushes carry no sender, subject or text. The relay stores nothing about messages. |
+| A tampered download | Releases are planned to be signed with cosign and to ship checksums and SBOMs. See [Verifying releases](#verifying-releases). |
 
-**Out of scope:** an attacker with root on the running Hub (they can read memory, where keys
-must live while the Hub runs), a compromised mail provider, and a malicious Hub admin. On a
-shared Hub, **the admin can ultimately access other users' data**, because they control the
-machine and the key file. Only use a Hub run by someone you trust.
+### Out of scope
 
-## What is encrypted where
+- **Root on the running Hub machine.** The Hub has to hold its keys in memory while it runs,
+  so someone with root on that machine can read everything.
+- **A malicious Hub admin.** On a shared Hub, the admin controls the machine and the key file
+  and can ultimately read other users' data. Only use a Hub run by someone you trust.
+- **A compromised mail provider.** Your provider has your mail anyway.
+- **Metadata on the Hub.** Subjects, addresses, dates and the search index are stored
+  without application-level encryption; use disk encryption if that matters to you (see
+  [Encryption at rest](security/encryption.md)).
+- **Bugs in browsers or operating systems** that break their own sandboxes.
 
-| Data | Where | Protection |
+## Trust boundaries
+
+| Party | What it has | What you trust it with |
 |---|---|---|
-| Provider passwords, app passwords, OAuth tokens | `hub.db` | Sealed with the user's data key (AES-256-GCM), bound to the mailbox ID |
-| Message bodies, raw messages, attachments, uploads | `<data-dir>/blobs/` | Sealed per user with their data key |
-| Per-user data keys | `hub.db` | Wrapped by the master key |
-| Hub-wide secrets (Google client secret, VAPID private key, relay secret) | `hub.db` (`secret:*` entries) | Sealed with the master key |
-| Master key | key file (`POSTERN_KEY_FILE`) | Separate from the data dir; optionally sealed with a passphrase |
-| Headers, subjects, addresses, search index, settings | `hub.db` | Not encrypted at the application level. Use disk encryption (LUKS) if you need it. |
-| Hub login passwords | `hub.db` | Argon2id hashes |
-| Session tokens | `hub.db` | Only a hash is stored |
-| Traffic between apps and Hub | network | TLS when you use HTTPS (Tailscale, proxy or built-in) |
+| **The Hub** (and whoever runs its machine) | The master key, every user's data key, mailbox credentials, the mail it keeps. | Everything. It is the center of the system. |
+| **The apps** (web, desktop, iOS, Android) | A revocable session. Desktop and mobile apps that connect to providers directly also get the mailbox credentials from the Hub (after you approve the device) and keep their own copy of mail. | Your mail and credentials on that device, protected by the system's secure storage and the device's own security. |
+| **Mail providers** (Gmail, Microsoft, IMAP servers, ...) | Your mail. They see the Hub's IP address (and, in direct mode, your device's). | What they already have. Postern never sends them more than a mail client must. |
+| **The push relay** | Device push tokens and, with previews on, sender, subject and first words, for the moment it forwards them. Stores only Hub registrations. | Not reading or keeping notification text. With previews off you do not need to trust it with any mail content. See [What the relay sees](relay/what-it-sees.md). |
+| **Apple and Google push services** | Whatever the relay forwards. | The same as the relay. |
+| **Your reverse proxy or tunnel** (Caddy, nginx, Traefik, Tailscale, Cloudflare Tunnel) | All traffic in clear text, if it terminates TLS. | Everything that passes through it, including session tokens. Run it yourself or pick a provider you trust. |
+| **Cloudflare** (if you use Cloudflare Tunnel) | Terminates TLS for your Hub's public address, so it sees all traffic in clear text, including mail you open in the web app. | The same as a reverse proxy. Cloudflare Access adds a second lock in front of the Hub. See [Cloudflare Tunnel](reach/cloudflare.md). |
+| **Remote image hosts** | The IP address that fetched the image (your Hub's, or your device's in direct mode) and the fact that you opened the mail. | Nothing, as long as images stay blocked for senders you do not know. |
 
-Each user has their own random data key. Deleting a user deletes their wrapped key, which
-makes everything encrypted for them unreadable ("crypto-shredding").
+## Sign-in protections
 
-Credentials are decrypted only in memory when the Hub talks to the provider, and they are
-**never logged**. The web app never receives them. The desktop and phone apps are mail clients
-of their own, so each one fetches the sign-ins once from the Hub after you approve the device
-(see [apps.md](apps.md)) and keeps them in the operating system's secure storage.
+### Passwords and second factors
 
-## The key file
+- Passwords must be at least 10 characters. They are stored as Argon2id hashes (64 MB of
+  memory, 3 passes).
+- Two-step verification: **TOTP** codes from an authenticator app, with one-time recovery
+  codes, and **passkeys** (WebAuthn). Passkeys need the Hub to be opened over HTTPS with
+  `POSTERN_PUBLIC_URL` set. Both are set up under **Settings → Security**.
+- **Single sign-on** (OIDC) is available if the admin configures it. See
+  [Sign-in methods](admin/sign-in.md).
+- Registration is **By invite** or **Closed** (**Settings → Admin → Your Hub → New
+  accounts**). There is no open sign-up.
 
-The master key is a random 256-bit key in a file, created (mode `0600`) on first start.
+### Rate limits
 
-- **Keep it outside the data directory** so a copy of the data or a backup alone reveals
-  nothing. Packages use `/var/lib/postern-key/hub.key`, Docker uses a separate volume
-  mounted at `/key`.
-- **Back it up separately** from your data backups, e.g. in a password manager. Without it,
-  encrypted data can't be recovered.
-- Hub backups (`postern-hub backup` and scheduled backups) never include it.
+The Hub limits every sign-in path. The limits are token buckets kept in memory: a burst is
+allowed, then attempts refill at a fixed rate. They reset when the Hub restarts.
 
-### Sealed mode
+| What | Counted per | Burst | Refill |
+|---|---|---|---|
+| Sign-in attempts | Client IP | 20 | 1 every 15 seconds |
+| Failed password or code (lockout) | Account | 5 | 1 every minute |
+| Pairing claims | Client IP | 10 | 1 every 30 seconds |
+| Registration and first setup | Client IP | 5 | 1 every minute |
+| Other public sign-in endpoints (invite lookups, app sign-in tokens, passkey steps) | Client IP | 30 | 1 every 5 seconds |
+| Turning on TOTP | User | 5 | 1 every minute |
 
-`postern-hub keygen --sealed` creates a key file that is itself encrypted with a passphrase
-(Argon2id key derivation). The Hub then needs `POSTERN_KEY_PASSPHRASE` to start. This protects a
-stolen key file, as long as the passphrase isn't stored next to it. Pass it via a Docker secret,
-a systemd credential, or type it at startup; an env file on the same disk defeats the purpose.
+Over a limit, the Hub answers "Too many attempts. Please wait a moment and try again." with
+HTTP 429 and a `Retry-After` header. A successful sign-in resets the account's counter.
 
-### Rotating the key
+The client IP is the connection's address, unless `POSTERN_TRUST_PROXY` is on and the request
+comes from one of `POSTERN_TRUSTED_PROXIES`. Behind a reverse proxy, turn trust on, or every
+client shares the proxy's address and its limits. See the
+[Hardening checklist](security/hardening.md#trust-only-your-own-proxy).
 
-`postern-hub rotate-key [--sealed]` creates a new master key and re-encrypts every user
-data key and every hub-wide secret with it. Do this if you think the key file was exposed.
-Back up the new key file right away.
+### Step-up for sensitive changes
 
-## Accounts and sessions
+Some actions ask you to prove again that it is you, even though you are signed in:
 
-- **Passwords** (at least 10 characters) are hashed with **Argon2id**.
-- **Second factors:** TOTP with one-time recovery codes, or **passkeys** (WebAuthn, needs
-  HTTPS). Hubs can also offer **OIDC** single sign-on.
-- **Sessions** use random 32-byte tokens. The Hub stores only a hash, so a leaked database
-  can't be used to sign in. Browsers and the desktop app get an `HttpOnly` cookie
-  (`mc_session`); mobile apps send a bearer token.
-- **Devices:** every signed-in app is a device you can see, rename and revoke. Revoking ends
-  its session immediately; the app wipes its local cache the next time it connects.
-- **New devices** sign in through the system browser on the Hub's own login page, or are
-  approved by QR pairing from a signed-in device (short-lived codes, confirmed on the existing
-  device).
-- **Security log:** sign-ins, failed sign-ins, pairings, revocations, password and 2FA
-  changes, added and removed mailboxes and exports are recorded and visible to the user.
-- Changing your password signs out your other sessions.
+- changing your password, or setting a first password on an account that has none;
+- changing your sign-in email;
+- turning off two-step verification;
+- deleting your account;
+- approving a device that will fetch your mailbox credentials (pairing, or signing in an
+  app through the browser).
 
-## The web surface
+Accounts with a password confirm with the password. Accounts without one confirm with a TOTP
+code, or count as confirmed if they signed in on this session within the last 10 minutes.
+Otherwise the Hub answers "For your security, please confirm it's you: sign out, sign in
+again and retry within 10 minutes." Wrong passwords and codes count toward the account
+lockout above.
+
+### Sessions and devices
+
+- A session is a random 32-byte token. The Hub stores only its hash, so a copy of the
+  database cannot be used to sign in.
+- The web app and the desktop app get an `HttpOnly` cookie (`mc_session`, `SameSite=Lax`,
+  `Secure` over HTTPS). Mobile apps send the token as a bearer token and keep it in the iOS
+  Keychain or Android Keystore.
+- Sessions slide: 30 days after the last use for web and desktop, 90 days for iOS and
+  Android.
+- Every signed-in app is a device in **Settings → Devices**, where you can rename or revoke
+  it. Revoking ends the session immediately.
+- Changing your password signs out your other devices.
+- New devices sign in through the Hub's own sign-in page in the system browser, or by
+  [pairing](apps/pairing.md): a code valid for 5 minutes that a signed-in device has to
+  approve.
+- **Settings → Security → Recent security activity** lists sign-ins, failed sign-ins,
+  pairings, revoked devices and changes to passwords and two-step verification.
+
+### The web surface
 
 - **CSRF:** every state-changing `/api/` request must carry the `X-MC-Client` header, which
-  browsers can't send cross-origin without a CORS preflight, and the Hub never grants CORS.
-  Requests with an `Origin` header must also be same-origin.
-- **Headers:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
-  `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, a restrictive
-  `Permissions-Policy`, and HSTS over HTTPS.
-- **Reverse proxies:** `X-Forwarded-*` headers are ignored unless `POSTERN_TRUST_PROXY` is on.
-  Only turn it on when the Hub is reachable solely through the proxy.
-- **Development mode** (`POSTERN_DEV`) relaxes several checks. Never run a reachable Hub with it.
+  a browser cannot send cross-site without a CORS preflight, and the Hub never answers
+  preflights. Requests with an `Origin` header must also come from the Hub's own origin.
+- **Headers on every response:** `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`,
+  `Cross-Origin-Opener-Policy: same-origin`,
+  `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, and
+  `Strict-Transport-Security` over HTTPS.
+- **Content Security Policy** on every HTML page, with `script-src 'self'` and no inline
+  scripts. See [How mail is shown safely](security/mail-rendering.md).
+- **Outgoing requests** for Web Push, UnifiedPush, remote images, rule webhooks and
+  autodiscovery refuse loopback and link-local addresses (cloud metadata), and most refuse
+  private networks too.
+- **Development mode** (`POSTERN_DEV`) relaxes several of these checks. Never use it on a
+  Hub that others can reach.
 
-## Mail content
+## Reporting a vulnerability
 
-- **HTML is sanitized on the Hub** with an allow-list sanitizer, and **rendered in a sandboxed
-  iframe/WebView with scripts disabled** in every app. Two layers, so one bug isn't enough.
-- **Remote images** load according to your setting (`block`, `known` senders only (the
-  default), or `allow`), and always **through your Hub's image proxy**: signed URLs, size and
-  type limits, no cookies, no referrer. Senders see your Hub's IP, not your device's.
-- **SSRF guards:** the image proxy, one-click unsubscribe and autodiscovery refuse private,
-  loopback and link-local addresses, so a malicious email can't make your Hub probe your
-  home network.
-- **Deletes go to Trash.** The Hub never mass-deletes mail at the provider because of a sync
-  problem; the provider is always the source of truth.
+Please do not open a public issue for security problems. Use GitHub's private vulnerability
+reporting: on the [repository](https://github.com/TheOriUHD/postern), go to **Security →
+Advisories → Report a vulnerability**.
 
-## Push notifications and the relay
+Include what is affected (Hub, push relay, web, desktop or mobile app) and the version, steps
+to reproduce, the impact as you see it, and whether you want to be credited. Remove real
+mail content, passwords and tokens from logs first.
 
-Apple and Google only accept pushes signed with the app developer's credentials, so phone
-notifications go through a small **push relay**.
-
-- **Show previews on mobile** (`notifyPreviewOnMobile`) is on by default: the push includes the
-  sender, the subject and the first line. That text passes through the relay and Apple's or
-  Google's push service.
-- **Turn it off and pushes carry no mail content.** The relay then sees "device X has news",
-  a thread ID and a badge count. The app fetches what it needs directly from your Hub.
-- The relay stores only registration data: each Hub's ID, the name and version it sent, and a
-  **hash** of its secret. It keeps no device list and no message history. Its logs never include payloads or full device tokens.
-- Each Hub is rate-limited.
-- Relay push is optional: leave `POSTERN_RELAY_URL` empty and phones rely on background refresh
-  instead. (The Hub can also push to UnifiedPush endpoints; the Android app doesn't register
-  one yet.)
-- **Web Push** (browsers) is encrypted end-to-end to the browser and doesn't use the relay.
-
-Details: [relay.md](relay.md).
-
-## Apps
-
-All apps hold only a revocable Hub session, **never provider credentials**.
-
-**Desktop (Electron):**
-
-- renderer processes run with `contextIsolation`, the Chromium `sandbox` and no Node.js
-  integration; the only bridge to the system is a small, typed API
-  (`window.mailclientDesktop`);
-- only your Hub's origin loads inside the app. Every other link opens in your default browser,
-  and only `http`, `https` and `mailto` links are passed on;
-- permission requests (camera, microphone, location, ...) are denied, except notifications;
-- the app's own pages (connect screen, offline page) use a strict Content Security Policy;
-- automatic updates are only enabled for signed builds.
-
-**Mobile:** sign-in happens in the system browser (ASWebAuthenticationSession / Custom Tabs),
-so the app never sees your password. Optional biometric app lock.
-
-**Web:** served by your Hub, so it always matches your Hub's version; the session cookie is
-`HttpOnly`.
-
-## Operator checklist
-
-- [ ] Use **Tailscale** unless you need public access. If public, use **HTTPS**.
-- [ ] Public Hub behind Cloudflare Tunnel? Put **Cloudflare Access** in front of it (service token for the apps, email policy for browsers; `POSTERN_ACCESS_CLIENT_ID`/`POSTERN_ACCESS_CLIENT_SECRET`). The Hub hands the token only to signed-in apps, and a block never signs a device out.
-- [ ] Don't expose plain HTTP to the internet.
-- [ ] Turn on **2FA** (passkey or TOTP) for every account, especially admins.
-- [ ] Keep the **key file outside the data directory** and back it up separately.
-- [ ] Back up the data directory regularly, off the machine. Test a restore once.
-- [ ] Keep the Hub **up to date**. The admin panel tells you when a release is out.
-- [ ] Never run with `POSTERN_DEV` on a reachable Hub. Only set `POSTERN_TRUST_PROXY` behind a proxy.
-- [ ] Use full-disk encryption on machines that might be stolen (laptops, NAS in a shared space).
-- [ ] Run `postern-hub doctor` after changes.
+The project aims to acknowledge reports within 3 working days and to agree on a timeline
+within 14 days. The full policy, including what is in and out of scope, is in
+[SECURITY.md](../SECURITY.md).
 
 ## Verifying releases
 
-Every release publishes:
+> [!IMPORTANT]
+> No release of Postern has been published yet, so there is nothing to verify today. If you
+> build from source, you verify the source instead: clone from
+> `https://github.com/TheOriUHD/postern` and check the commit you build.
 
-- `checksums.txt`: SHA-256 checksums of every archive and package;
-- **cosign** signatures (keyless, issued to the project's GitHub release workflow) for the
-  checksums file and the Docker images;
-- an **SBOM** (software bill of materials) for each archive.
+The release configuration (`.goreleaser.yaml`) is set up so that every release will publish:
 
-Check a download:
+- `checksums.txt` with the SHA-256 checksum of every archive and package;
+- `checksums.txt.sig` and `checksums.txt.pem`: a keyless **cosign** signature of the
+  checksums file, issued to the project's GitHub release workflow;
+- cosign signatures for the container images `ghcr.io/theoriuhd/postern-hub` and
+  `ghcr.io/theoriuhd/postern-relay`;
+- an SBOM (software bill of materials) for each archive.
 
-```sh
-sha256sum --check --ignore-missing checksums.txt
-```
-
-Verify the Docker image signature:
-
-```sh
-cosign verify ghcr.io/theoriuhd/postern-hub:1 \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/TheOriUHD/postern/\.github/workflows/release\.yml@refs/tags/v'
-```
-
-Verify the checksums file (download `checksums.txt.sig` and `checksums.txt.pem` from the same
-release):
+Once releases exist, verify a download like this. First check the checksums file's signature
+(download `checksums.txt`, `checksums.txt.sig` and `checksums.txt.pem` from the same release):
 
 ```sh
-cosign verify-blob checksums.txt \
-  --signature checksums.txt.sig --certificate checksums.txt.pem \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/TheOriUHD/postern/'
+cosign verify-blob --certificate checksums.txt.pem --signature checksums.txt.sig \
+  --certificate-identity-regexp 'https://github.com/TheOriUHD/postern/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
 ```
 
-A valid checksums file plus a matching `sha256sum` proves the archive came from the project's
-release workflow.
+Then check the archive against it:
 
-Builds use `-trimpath` and are statically linked (`CGO_ENABLED=0`), so they are easy to
-reproduce from the tagged source.
+```sh
+sha256sum -c checksums.txt --ignore-missing
+```
+
+A valid signature plus a matching checksum shows that the archive was built by the
+project's release workflow on GitHub. Container images are signed by digest; verify them
+with `cosign verify` and the same identity and issuer.
+
+Builds use `-trimpath` and are statically linked (`CGO_ENABLED=0`).

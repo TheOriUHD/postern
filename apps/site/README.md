@@ -8,10 +8,10 @@ framework, no trackers, nothing loaded from other servers.
 apps/site/
   index.html, privacy/index.html, 404.html   the pages
   src/styles.css, src/main.js                bundled and hashed into dist/assets/
-  src/docs/                                  the docs' layout script, styles and entry
+  src/docs.js, src/docs.css                  the docs' script and styles (entry: src/docs.js)
   docs-plugin/                               the Vite plugin that turns ../../docs/*.md into pages
   public/                                    copied as is: fonts/, img/, favicon.svg, og.png,
-                                             theme.js, robots.txt, _headers
+                                             theme.js, docs-os.js, robots.txt, _headers
   scripts/check-dist.mjs                     runs after every build (see below)
   scripts/screenshots.mjs, scripts/webp.sh   how the screenshots are made
 ```
@@ -51,7 +51,14 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 - Caching: `/assets/*` and `/fonts/*` never change under the same name
   (`Cache-Control: public, max-age=31536000, immutable`); `/img/*` can be cached for a day; the
-  HTML files should be revalidated (`no-cache` or a short max-age).
+  HTML files should be revalidated (`no-cache` or a short max-age). The same goes for
+  everything under `/docs/` (pages, Markdown copies, search index); `/llms.txt` and
+  `/llms-full.txt` can be cached for an hour. `_headers` has these rules.
+- Content types: `.md` as `text/markdown; charset=utf-8`, `.txt` as
+  `text/plain; charset=utf-8`, `.json` as `application/json`. Most static hosts do this by
+  default; `_headers` sets it explicitly for the two llms files.
+- Serve `/docs/x/` from `docs/x/index.html`, like `/privacy/`, and redirect `/docs/x` to
+  `/docs/x/` (most static hosts do this for directories).
 - No redirects are needed. Optionally redirect `www.` to the bare domain and `/privacy` to
   `/privacy/`.
 

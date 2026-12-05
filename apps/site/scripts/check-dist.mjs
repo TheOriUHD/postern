@@ -15,7 +15,7 @@ function walk(dir) {
 }
 
 const files = walk(dist);
-for (const required of ["index.html", "privacy/index.html", "404.html", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js"]) {
+for (const required of ["index.html", "privacy/index.html", "404.html", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "llms.txt", "llms-full.txt"]) {
   if (!existsSync(join(dist, required))) problems.push(`missing ${required}`);
 }
 

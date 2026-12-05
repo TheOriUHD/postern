@@ -1,14 +1,17 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
+import docs from "./docs-plugin/index.mjs";
 
 const root = import.meta.dirname;
 
 // A plain multi-page static site: every page is an HTML file, Vite only bundles and hashes
-// the stylesheet and the one small script. Everything under public/ is copied as is.
+// the stylesheets and the small scripts. Everything under public/ is copied as is.
+// The docs plugin adds /docs/ (from the repository's docs/*.md), llms.txt and sitemap.xml.
 export default defineConfig({
   root,
   base: "/",
   appType: "mpa",
+  plugins: [docs()],
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -21,6 +24,6 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 4321, strictPort: true },
+  server: { port: 4321, strictPort: true, fs: { allow: [resolve(root, "../..")] } },
   preview: { port: 4173 },
 });
