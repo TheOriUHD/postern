@@ -1,18 +1,23 @@
 # Website
 
-The public site at **https://postern.theoriginuhd.de**: a home page and a privacy page. Plain
-HTML and CSS, one small script, built with Vite. No framework, no trackers, nothing loaded from
-other servers.
+The public site at **https://postern.theoriginuhd.de**: a home page, a privacy page and the
+documentation under `/docs/`. Plain HTML and CSS, two small scripts, built with Vite. No
+framework, no trackers, nothing loaded from other servers.
 
 ```
 apps/site/
   index.html, privacy/index.html, 404.html   the pages
   src/styles.css, src/main.js                bundled and hashed into dist/assets/
+  src/docs/                                  the docs' layout script, styles and entry
+  docs-plugin/                               the Vite plugin that turns ../../docs/*.md into pages
   public/                                    copied as is: fonts/, img/, favicon.svg, og.png,
-                                             theme.js, robots.txt, sitemap.xml, _headers
+                                             theme.js, robots.txt, _headers
   scripts/check-dist.mjs                     runs after every build (see below)
   scripts/screenshots.mjs, scripts/webp.sh   how the screenshots are made
 ```
+
+The documentation's text lives in the repository's `docs/` folder, not here. See
+[Documentation](#documentation) below.
 
 ## Build
 
@@ -55,13 +60,14 @@ The JSON-LD block in `index.html` is data, not a script, so the CSP above does n
 
 ## Look and copy
 
-- Identity comes from the app: its icon (the gate with the three mailbox chevrons), the
-  neutral greys and type of `apps/web/src/styles/tokens.css` (Bricolage Grotesque for titles,
-  Instrument Sans for text, JetBrains Mono for commands), and the three mailbox colours as the
-  only saturated element: the "unread spectrum" on top of the hero screenshot, the mailbox
-  spine on list rows, and the threads in the "How it works" gate.
-- Light and dark follow the system; the switch in the header remembers a choice in
-  `localStorage` (`postern-site-theme`). `public/theme.js` sets it before the first paint.
+- A product page, not a readme: a short centred headline, the app itself as the hero, few
+  words per section and one action ("Get started", which opens the setup guide in `/docs/`).
+- White page, near-black ink, the app's blue for actions. Instrument Sans for everything,
+  JetBrains Mono for commands. The three mailbox colours are the only other colour: the spine
+  on list points and the threads through the gate in "A small server of your own".
+- Screenshots sit in tinted panels ("stages") and are cropped by them.
+- Light is the default for everyone. The switch in the header turns on dark and remembers it
+  in `localStorage`; the system setting is not followed.
 - Fonts are the Latin subsets from the `@fontsource-variable` packages, under the SIL Open Font
   License (`public/fonts/LICENSE.txt`).
 - Writing: plain, short sentences, sentence case, no em dashes, no hype. Only claim what the
@@ -69,6 +75,94 @@ The JSON-LD block in `index.html` is data, not a script, so the CSP above does n
   additional permission), never "open source". Keep the status honest (early beta, apps not in
   stores yet).
 - The one animation (dots moving along the gate threads) is off with reduced motion.
+
+## Documentation
+
+The docs are Markdown files in the repository's `docs/` folder, the single source for both
+GitHub and the website. `docs/nav.json` lists every page, in sidebar order, grouped into
+sections. Only files listed there become pages; `docs/dev/` (the developer contract and design
+notes) and the short pointer files such as `docs/self-hosting.md` stay GitHub-only.
+
+The plugin in `docs-plugin/` renders them at build time (markdown-it, highlight.js), with no
+framework and no inline scripts or styles, so the site's strict CSP applies unchanged.
+
+### What the build writes
+
+| Path in `dist/` | What |
+|---|---|
+| `docs/index.html`, `docs/<page>/index.html` | Every page. `docs/a/b.md` becomes `/docs/a/b/`, `docs/index.md` becomes `/docs/`. |
+| `docs/<page>.md`, `docs/<page>/index.md` | The page as plain Markdown, with absolute links (for agents and scripts). `/docs/index.md` is the start page. |
+| `docs/search-index.json` | The search index, loaded the first time someone uses search. |
+| `llms.txt` | An index of the docs in the [llms.txt](https://llmstxt.org) format, in sidebar order. |
+| `llms-full.txt` | Every page's Markdown in one file. |
+| `sitemap.xml` | Home, privacy and every docs page, each with the date of its last commit. |
+| `assets/docs-*.js`, `assets/docs-*.css` | The docs' script and styles (hashed, cached for a year). |
+
+The build fails if a page in `nav.json` is missing, a link between pages or to an anchor is
+broken, a repository file a page links to does not exist, an em dash appears in the text, or
+a variant group on a page with a method selector does not cover every method.
+
+### Writing a page
+
+- Start with a short frontmatter block, then one `# Title` in sentence case:
+
+  ```md
+  ---
+  description: One sentence that says what the page covers (meta description, llms.txt).
+  sidebar: Short label        # optional, defaults to the title
+  os: [docker, debian, fedora, raspi, desktop]   # optional: shows the method selector
+  ---
+
+  # Connect a Gmail account
+  ```
+
+- Links: write relative links to other `.md` files (`[Gmail](providers/gmail.md#app-password)`).
+  They work on GitHub, and the build turns them into site URLs. Relative links to other
+  repository files (`../deploy/caddy/Caddyfile`) become links to the file on GitHub. Anchors
+  are GitHub's: the heading text in lower case, spaces as hyphens, punctuation removed.
+- Notes use GitHub's alert syntax: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`,
+  `> [!CAUTION]`.
+- A blockquote that starts with `**Check:**` or `**If it did not work:**` is shown as a check
+  or a fix box. Every setup step ends with both.
+- Code blocks always name a language (`sh`, `yaml`, `ini`, `json`, `nginx`, `text`, ...). Every
+  block gets a copy button, so `sh` blocks contain only commands: no `$` prompts, and output
+  goes in a separate `text` block.
+- Pictures: link the files in `apps/site/public/img/` relatively
+  (`![Alt text](../apps/site/public/img/rules.webp)`); they are served from `/img/`.
+
+### Install methods (the selector)
+
+A page whose frontmatter has `os:` shows a selector at the top. The choice is stored in
+`localStorage` (`postern-docs-os`) and applies on every page. Wrap the text that differs:
+
+```md
+::: os docker
+Docker Compose text and commands.
+:::
+::: os debian fedora raspi
+Text shared by the three systemd installs.
+:::
+::: os desktop
+What to do with the desktop app's built-in Hub.
+:::
+```
+
+Consecutive `::: os` blocks form a group, and every group must cover each method in the
+page's `os:` list. Without JavaScript all variants are shown, each under its name.
+
+| Id | Label |
+|---|---|
+| `docker` | Docker Compose |
+| `debian` | Debian and Ubuntu |
+| `fedora` | Fedora and RHEL |
+| `raspi` | Raspberry Pi OS |
+| `desktop` | Desktop app (built-in Hub) |
+
+### Writing style
+
+Plain, short sentences. Sentence case headings. No hype and no em dashes. Name UI elements in
+bold as they appear (**Settings → Mailboxes**). Only document what the code does today, and say
+plainly what does not exist yet.
 
 ## Screenshots
 

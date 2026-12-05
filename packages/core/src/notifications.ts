@@ -10,8 +10,10 @@ export function normalizeMessageIdHeader(header: string): string {
 export interface ResolveThreadOptions {
   signal?: AbortSignal;
   /**
-   * Keep retrying a `not_found` lookup for up to this long (ms). In direct mode a notification can
-   * arrive from the Hub before this device's engine has synced the message. Default 0 (one try).
+   * Keep retrying for up to this long (ms) while the lookup says `not_found` or cannot be
+   * reached at all. In direct mode a notification can arrive from the Hub before this device's
+   * engine has synced the message, and an app opened from a notification may ask before its
+   * engine answers again. Default 0 (one try).
    */
   waitMs?: number;
   /** Delay between retries (default 500 ms). */
@@ -40,7 +42,8 @@ export async function resolveNotificationThread(
       return n.threadId;
     } catch (err) {
       if (opts.signal?.aborted) return undefined;
-      const retry = err instanceof ApiError && err.code === "not_found" && Date.now() < deadline;
+      const waitable = err instanceof ApiError && (err.code === "not_found" || err.isNetwork || (err.status >= 500 && err.status !== 501));
+      const retry = waitable && Date.now() < deadline;
       if (!retry) return n.threadId;
     }
     await sleep(opts.intervalMs ?? 500, opts.signal).catch(() => undefined);

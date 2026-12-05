@@ -68,7 +68,17 @@ export function forgetContactPhotos(): void {
   if (photos.size) publish(new Map());
 }
 
+let siteIcons = true;
+
+/** Demo mode has made-up senders: looking their domains up would show a stranger's logo. */
+export function setSiteIcons(on: boolean): void {
+  if (siteIcons === on) return;
+  siteIcons = on;
+  publish(photos);
+}
+
 function siteIcon(email: string): string | null {
+  if (!siteIcons) return null;
   const site = siteDomainOf(email);
   if (!site || !site.includes(".") || isFreemailDomain(site) || !/^[a-z0-9.-]+$/.test(site)) return null;
   return `https://icons.duckduckgo.com/ip3/${site}.ico`;

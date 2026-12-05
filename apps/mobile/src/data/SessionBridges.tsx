@@ -10,7 +10,7 @@ import { useDraftOwner } from "@/lib/draftOwner";
 import { syncLocalDrafts } from "@/lib/draftSession";
 import { haptic } from "@/lib/haptics";
 import { ACTION_ARCHIVE, ACTION_MARK_READ, dismissStaleMailNotifications, enablePush, notificationTarget, pushPermission, registerMailCategory, registerPushToken, resolveThreadId, type MailTarget } from "@/lib/push";
-import { askForContactPhotos, contactPhotosState, loadContactPhotos } from "@/lib/senderPictures";
+import { askForContactPhotos, contactPhotosState, loadContactPhotos, setSiteIcons } from "@/lib/senderPictures";
 
 import { useClient, useClientRoute, useIsDemo } from "./ClientProvider";
 import { useEngineStatus, useSingleton } from "./hooks";
@@ -52,6 +52,10 @@ export function SessionBridges() {
   const route = useClientRoute();
   const { owner } = useDraftOwner();
   const ready = route === null || route.baseUrl !== "";
+
+  useEffect(() => {
+    setSiteIcons(!demo);
+  }, [demo]);
 
   // Text left on this phone by a killed app reaches the server at launch (once the mail
   // connection has an address) and each time the app comes back to the front.

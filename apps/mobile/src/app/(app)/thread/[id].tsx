@@ -49,20 +49,29 @@ function ThreadLookup({ messageIdHeader, hubThreadId }: { messageIdHeader?: stri
   const p = usePalette();
   const direct = useClientRoute()?.mode === "direct";
   const [failed, setFailed] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    // On this device's own copy the Hub's thread id means nothing: only the Message-ID finds it,
-    // and mail that arrived a second ago may need a moment to get here.
+    setSlow(false);
+    const slowTimer = setTimeout(() => setSlow(true), 5000);
+    // On this device's own copy the Hub's thread id means nothing: only the Message-ID finds it.
+    // Mail that arrived a second ago has to be fetched first (the lookup itself starts that), and
+    // an app woken by the tap may need a moment before its mail engine answers. Keep looking for
+    // half a minute before asking the person to do anything.
     void client
-      .resolveNotificationThread({ threadId: direct ? undefined : hubThreadId, messageIdHeader }, { signal: ctrl.signal, waitMs: direct ? 9000 : 0, intervalMs: 700 })
+      .resolveNotificationThread({ threadId: direct ? undefined : hubThreadId, messageIdHeader }, { signal: ctrl.signal, waitMs: direct ? 30_000 : 6000, intervalMs: 600 })
       .then((found) => {
         if (ctrl.signal.aborted) return;
+        clearTimeout(slowTimer);
         if (found) router.setParams({ id: found, messageIdHeader: undefined, threadId: undefined });
         else setFailed(true);
       });
-    return () => ctrl.abort();
+    return () => {
+      clearTimeout(slowTimer);
+      ctrl.abort();
+    };
   }, [client, router, direct, hubThreadId, messageIdHeader, attempt]);
 
   return (
@@ -88,7 +97,7 @@ function ThreadLookup({ messageIdHeader, hubThreadId }: { messageIdHeader?: stri
         <View style={styles.opening} accessible accessibilityLabel="Opening message">
           <Spinner />
           <Text variant="subhead" tone="secondary">
-            Opening message…
+            {slow ? "Getting this message from your mailbox…" : "Opening message…"}
           </Text>
         </View>
       )}

@@ -1,9 +1,8 @@
 // The only script on the site: the theme switch and the copy buttons. Without it the page
-// follows the system theme and the commands can still be selected and copied by hand.
+// stays light and the commands can still be selected and copied by hand.
 
 const root = document.documentElement;
 const KEY = "postern-site-theme";
-const media = window.matchMedia("(prefers-color-scheme: dark)");
 
 function setTheme(theme, remember) {
   root.dataset.theme = theme;
@@ -26,17 +25,6 @@ if (toggle) {
   setTheme(root.dataset.theme === "dark" ? "dark" : "light", false);
   toggle.addEventListener("click", () => setTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
 }
-
-// Follow the system while the visitor has not picked a theme here.
-media.addEventListener("change", (e) => {
-  let saved = null;
-  try {
-    saved = localStorage.getItem(KEY);
-  } catch {
-    saved = null;
-  }
-  if (!saved) setTheme(e.matches ? "dark" : "light", false);
-});
 
 for (const button of document.querySelectorAll("[data-copy]")) {
   const code = button.parentElement?.querySelector("code");
