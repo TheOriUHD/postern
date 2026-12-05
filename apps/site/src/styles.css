@@ -634,8 +634,61 @@ h3 {
   font-size: 0.9688rem;
   color: var(--ink-2);
 }
-.tiles-apps {
-  margin-top: clamp(40px, 6vw, 72px);
+
+/* ---------- Apps per platform ---------- */
+
+.platforms {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.platforms li {
+  padding: 22px 24px 24px;
+  border-radius: 14px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+}
+.platform-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.platforms h3 {
+  font-size: 1.125rem;
+}
+.platforms p {
+  margin-top: 10px;
+  font-size: 0.9688rem;
+  color: var(--ink-2);
+}
+.status {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.status-ready {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+@media (max-width: 900px) {
+  .platforms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .platforms {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 900px) {
   .tiles {

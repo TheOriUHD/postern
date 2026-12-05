@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Postern: one inbox for all your mailboxes, hosted by you</title>
-<meta name="description" content="Postern is a mail client for web, desktop and phone. You run its small server, the Hub, on your own machine. Unified inbox, rules that run while your devices are off, and no telemetry.">
+<meta name="description" content="Postern is a mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web. Its small server, the Hub, runs on your own machine. Unified inbox, rules that run while your devices are off, and no telemetry.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://postern.theoriginuhd.de/">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Postern">
 <meta property="og:title" content="Postern: one inbox for all your mailboxes, hosted by you">
-<meta property="og:description" content="A mail client for web, desktop and phone that signs in to a small server you run yourself. Your mail and passwords stay with you.">
+<meta property="og:description" content="A mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web, with a small server you run yourself. Your mail and passwords stay with you.">
 <meta property="og:url" content="https://postern.theoriginuhd.de/">
 <meta property="og:image" content="https://postern.theoriginuhd.de/og.png">
 <meta property="og:image:width" content="1200">
@@ -43,6 +43,7 @@
     <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
     <nav class="nav" aria-label="Main">
       <a href="/#features">Features</a>
+      <a href="/#apps">Apps</a>
       <a href="/#rules">Rules</a>
       <a href="/#privacy">Privacy</a>
       <a href="/docs/">Docs</a>
@@ -63,7 +64,7 @@
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-copy">
       <h1 id="hero-title">One inbox for all your mailboxes, hosted by you.</h1>
-      <p class="lead">Postern brings Gmail, Outlook, iCloud, Fastmail and any IMAP account into one fast mail app for web, desktop and phone. It runs on a small server you own, so your mail and passwords stay with you.</p>
+      <p class="lead">Postern is a mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web. It brings Gmail, Outlook, iCloud, Fastmail and any IMAP account into one inbox, and it runs on a small server you own, so your mail and passwords stay with you.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="/docs/setup/">Get started<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         <a class="btn btn-quiet" href="#how">See how it works</a>
@@ -112,8 +113,8 @@
 
       <div class="feature feature-phone">
         <div class="feature-text">
-          <h3>The same inbox in your pocket</h3>
-          <p>The iPhone and Android apps are made for one-handed triage: swipe to archive or snooze, reply from the notification, and keep reading when you are offline.</p>
+          <h3>On iPhone, iPad and Android</h3>
+          <p>The phone apps are built for the phone, not a website in a frame. Swipe to archive or snooze, archive straight from the notification, and keep reading and writing when you are offline.</p>
           <p>Add a phone by scanning a QR code on a device that is already signed in.</p>
         </div>
         <figure class="stage stage-phone"><img src="/img/phone-600.webp" srcset="/img/phone-600.webp 600w, /img/phone.webp 1170w" sizes="300px" width="1170" height="2532" loading="lazy" decoding="async" alt="The inbox on a phone: a search field, split inbox tabs and a list of conversations marked with mailbox colours."></figure>
@@ -130,7 +131,25 @@
     </div>
   </section>
 
-  <section class="section section-tint" id="rules" aria-labelledby="rules-title">
+  <section class="section section-tint" id="apps" aria-labelledby="apps-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="apps-title">An app for every device you read mail on</h2>
+        <p>Postern is a mail client you install. The apps keep their own copy of your mail, work offline, send system notifications and open <code>mailto:</code> links. You can use it in place of Apple Mail, Outlook or Thunderbird.</p>
+      </div>
+      <ul class="platforms">
+        <li><div class="platform-head"><h3>iPhone and iPad</h3><span class="status">Coming to the App Store</span></div><p>Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading.</p></li>
+        <li><div class="platform-head"><h3>Mac</h3><span class="status">Native app coming soon</span></div><p>A Mac app written for macOS is in development. Until it ships, the desktop app runs on Mac in beta.</p></li>
+        <li><div class="platform-head"><h3>Windows</h3><span class="status">Native app coming soon</span></div><p>A Windows app is planned next. Until it ships, the desktop app runs on Windows in beta.</p></li>
+        <li><div class="platform-head"><h3>Android</h3><span class="status">Beta</span></div><p>The same app as on iPhone, built for Android. Build it from source for now.</p></li>
+        <li><div class="platform-head"><h3>Linux</h3><span class="status">Beta</span></div><p>The desktop app as AppImage, deb and rpm, with tray icon, notifications and keyboard shortcuts.</p></li>
+        <li><div class="platform-head"><h3>Web</h3><span class="status status-ready">Included</span></div><p>Built into your Hub. Open its address in any browser and sign in. Installs as a web app too.</p></li>
+      </ul>
+      <p class="more"><a href="/docs/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <section class="section" id="rules" aria-labelledby="rules-title">
     <div class="wrap">
       <div class="section-head">
         <h2 id="rules-title">Rules that run while your devices are off</h2>
@@ -155,11 +174,11 @@
     </div>
   </section>
 
-  <section class="section" id="how" aria-labelledby="how-title">
+  <section class="section section-tint" id="how" aria-labelledby="how-title">
     <div class="wrap">
       <div class="section-head">
         <h2 id="how-title">A small server of your own</h2>
-        <p>A postern is the small private gate in a castle wall. Yours is the Hub: one program on a machine that stays on. It connects to your mailboxes, and your apps connect to it.</p>
+        <p>The Hub is one program on a machine that stays on. It connects to your mailboxes, and your apps connect to it.</p>
       </div>
       <div class="gate">
         <div class="gate-side gate-from">
@@ -192,9 +211,9 @@
         <div class="gate-side gate-to">
           <h3>Your apps</h3>
           <ul>
+            <li>iPhone, iPad and Android</li>
+            <li>Mac, Windows and Linux</li>
             <li>Web</li>
-            <li>macOS, Windows and Linux</li>
-            <li>iPhone and Android</li>
           </ul>
         </div>
       </div>
@@ -250,13 +269,6 @@ docker compose up -d</code></pre><button class="copy" type="button" data-copy hi
         <p class="fine">Then open <code>http://localhost:8080</code> and create your account.</p>
       </div>
     </div>
-    <div class="wrap">
-      <ul class="tiles tiles-apps" id="apps">
-        <li><h3>Web</h3><p>Built into your Hub. Open its address and sign in.</p></li>
-        <li><h3>macOS, Windows and Linux</h3><p>In beta. Downloads will be published on <a href="https://github.com/TheOriUHD/postern/releases">GitHub Releases</a>.</p></li>
-        <li><h3>iPhone and Android</h3><p>In beta. Store listings are on the way; until then you can build from source.</p></li>
-      </ul>
-    </div>
   </section>
 
   <section class="section section-faq" id="faq" aria-labelledby="faq-title">
@@ -295,7 +307,7 @@ docker compose up -d</code></pre><button class="copy" type="button" data-copy hi
   <section class="closing" aria-labelledby="closing-title">
     <div class="wrap">
       <svg class="closing-mark" aria-hidden="true"><use href="#mark"/></svg>
-      <h2 id="closing-title">Your mail, behind your own gate.</h2>
+      <h2 id="closing-title">Try Postern with your own mail.</h2>
       <div class="cta-row">
         <a class="btn btn-primary" href="/docs/setup/">Get started<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         <a class="btn btn-quiet" href="https://github.com/TheOriUHD/postern"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Source on GitHub</a>
@@ -309,12 +321,13 @@ docker compose up -d</code></pre><button class="copy" type="button" data-copy hi
   <div class="wrap footer-grid">
     <div class="footer-brand">
       <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
-      <p>A self-hosted mail client for web, desktop and phone.</p>
+      <p>A self-hosted mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web.</p>
     </div>
     <nav class="footer-col" aria-label="Product">
       <h2>Product</h2>
       <ul>
         <li><a href="/#features">Features</a></li>
+        <li><a href="/#apps">Apps</a></li>
         <li><a href="/#rules">Rules</a></li>
         <li><a href="/#privacy">Privacy</a></li>
         <li><a href="/#install">Install</a></li>

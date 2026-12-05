@@ -44,8 +44,6 @@ Postern is a mail client in two parts:
 
 It is not a mail server. It hosts no addresses and receives no SMTP. Your mail stays with your provider.
 
-*A postern is a small private gate in a castle wall: your own entrance to your mail.*
-
 > **About the project.** Postern is an independent project by one person. It is not affiliated with or endorsed by Google, Microsoft, Apple or any mail provider.
 
 <br>
