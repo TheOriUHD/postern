@@ -40,7 +40,7 @@ hoisted `node_modules` because React Native resolves packages most reliably that
 ## Prerequisites
 
 - **Go 1.27** or newer
-- **Node.js 22** or newer and **pnpm 11** (`corepack enable` picks the right pnpm version)
+- **Node.js 24** or newer and **pnpm 11** (`corepack enable` picks the right pnpm version)
 - For the mobile app: the Expo tooling (Xcode / Android Studio for simulators)
 
 ```sh

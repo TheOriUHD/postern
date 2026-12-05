@@ -19,7 +19,7 @@
     "icons": "node scripts/icons.mjs",
     "bundle-hub": "node scripts/bundle-hub.mjs",
     "dist": "node scripts/dist.mjs",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
