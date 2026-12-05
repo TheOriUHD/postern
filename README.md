@@ -264,7 +264,7 @@ By default the Hub only listens on `127.0.0.1:8080`. That is deliberate: do not 
 | **Cloudflare Tunnel** | No open ports (Cloudflare sits in the path). |
 | **LAN only** | A desktop at home. Phones sync only when you are home. |
 
-Step-by-step guides: [docs/self-hosting.md](docs/self-hosting.md).
+Step-by-step guides: [docs/reach.md](docs/reach.md).
 
 <br>
 
@@ -292,16 +292,21 @@ Details: [docs/apps.md](docs/apps.md).
 
 ## Documentation
 
+The full documentation, with search, is at <https://postern.theoriginuhd.de/docs/>. Its source is the [docs/](docs/) folder:
+
 | Doc | What is in it |
 |---|---|
-| [Self-hosting](docs/self-hosting.md) | Install, first run, reachability, HTTPS, backups, upgrades, troubleshooting |
+| [Setup guide](docs/setup.md) | Build, install and start the Hub, first account, master key backup |
+| [Reaching your Hub](docs/reach.md) | Tailscale, reverse proxy, Cloudflare Tunnel, LAN only, HTTPS |
+| [Administration](docs/admin/admin-panel.md) | Users, sign-in methods, backups, upgrades, logs, `doctor` |
 | [Configuration](docs/configuration.md) | Every environment variable and flag |
-| [Providers](docs/providers/) | Step-by-step mailbox setup |
+| [Providers](docs/providers.md) | Step-by-step mailbox setup |
 | [Apps](docs/apps.md) | Web, desktop, mobile, pairing |
 | [Rules](docs/rules.md) | Conditions, steps, Test mode, the queue, captured mail, alerts |
 | [Security](docs/security.md) | Threat model, encryption, hardening |
 | [Push relay](docs/relay.md) | How mobile push works and how to run your own relay |
 | [Development](docs/development.md) | Repo layout, dev setup, tests |
+| [Troubleshooting](docs/troubleshooting.md) | Symptoms, causes and fixes |
 
 ## Development
 

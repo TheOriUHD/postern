@@ -255,7 +255,7 @@
   <section class="section" id="install" aria-labelledby="install-title">
     <div class="wrap install">
       <div class="install-text">
-        <h2 id="install-title">Running in a few minutes</h2>
+        <h2 id="install-title">Set it up on a machine you own</h2>
         <p>You need a Linux machine that stays on, with Docker. The setup guide walks you through every step for your system, from the first command to your first mailbox.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="/docs/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
@@ -263,10 +263,10 @@
         </div>
       </div>
       <div class="install-code">
-        <div class="code"><pre><code>mkdir postern &amp;&amp; cd postern
-curl -fsSLO https://raw.githubusercontent.com/TheOriUHD/postern/main/deploy/docker/compose.yaml
-docker compose up -d</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
-        <p class="fine">Then open <code>http://localhost:8080</code> and create your account.</p>
+        <div class="code"><pre><code>git clone https://github.com/TheOriUHD/postern.git &amp;&amp; cd postern
+docker build -f deploy/docker/Dockerfile -t ghcr.io/theoriuhd/postern-hub:local .
+POSTERN_VERSION=local docker compose -f deploy/docker/compose.yaml up -d</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
+        <p class="fine">Until the first release, the image is built from source, which takes 5 to 15 minutes. Then open <code>http://localhost:8080</code> and create your account.</p>
       </div>
     </div>
   </section>
