@@ -1,0 +1,703 @@
+import { shallowEqual, type ListState } from "@postern/core";
+import type { Counts, ID, Mailbox, ThreadListQuery } from "@postern/protocol";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { AlarmClock, Archive, CircleAlert, FolderInput, Inbox, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ShieldAlert, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { toast } from "sonner";
+import { useCollection, useConnection, useDateFormat, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
+import { useMC } from "../../app/session";
+import { clearSelection, setSidebarCollapsed, ui, useMailRoute, type AnyView } from "../../app/ui";
+import { cx, IconButton, Keys, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
+import { useConfirm } from "../../components/confirm";
+import { errorText } from "../../lib/errors";
+import { formatCount, plural, t } from "../../lib/i18n";
+import { openCompose } from "../compose/store";
+import { useThreadActions } from "./actions";
+import { EmptyView } from "./EmptyView";
+import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, ROW_HEIGHT, rowRange, toggleSelection, viewTotal, type ListItem, type ScrollAnchor } from "./listModel";
+import { SearchBar } from "./SearchBar";
+import { hasScope, resultCount, searchTerms, unscopedQuery } from "./searchModel";
+import { outboxSummary } from "./sidebarModel";
+import { ThreadRow, type RowContext } from "./ThreadRow";
+
+export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollection<"folder">>, tags: ReturnType<typeof useCollection<"tag">>, q?: string): string {
+  if (view.startsWith("folder:")) return folders.get(view.slice(7))?.name ?? t("Folder");
+  if (view.startsWith("tag:")) return tags.get(view.slice(4))?.name ?? t("Tag");
+  const names: Record<string, string> = {
+    inbox: t("Inbox"),
+    starred: t("Starred"),
+    snoozed: t("Snoozed"),
+    followups: t("Follow-ups"),
+    screener: t("Screener"),
+    sent: t("Sent"),
+    all: t("All mail"),
+    archive: t("Archive"),
+    spam: t("Spam"),
+    trash: t("Trash"),
+    drafts: t("Drafts"),
+    scheduled: t("Scheduled"),
+    search: q ? `“${q}”` : t("Search"),
+  };
+  return names[view] ?? view;
+}
+
+/** What the list screen needs to know about its list, besides the rows. Re-renders only when one of these changes. */
+interface ListMeta {
+  loaded: boolean;
+  /** The first load failed and nothing is shown. */
+  error: ListState["error"] | null;
+  loadingMore: boolean;
+  loadMoreError: ListState["loadMoreError"] | null;
+  refreshing: boolean;
+  refreshError: ListState["refreshError"] | null;
+  /** Every row of the view is loaded. */
+  complete: boolean;
+}
+
+const listMeta = (s: ListState): ListMeta => ({
+  loaded: s.loaded,
+  error: s.status === "error" && !s.ids.length ? (s.error ?? null) : null,
+  loadingMore: s.loadingMore,
+  loadMoreError: s.loadMoreError ?? null,
+  refreshing: s.refreshing,
+  refreshError: s.refreshError ?? null,
+  complete: s.loaded && !s.nextCursor,
+});
+
+/** A spinner that only shows when the work takes longer than a moment, so quick background refreshes don't flicker. */
+function useDelayed(on: boolean, ms = 300): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setShown(false);
+      return;
+    }
+    const timer = setTimeout(() => setShown(true), ms);
+    return () => clearTimeout(timer);
+  }, [on, ms]);
+  return shown;
+}
+
+/**
+ * Short legend names that still tell mailboxes apart: the domain when it is unique, otherwise the
+ * part before the @, and the provider too when the same address is connected twice.
+ */
+export function spectrumNames(mailboxes: Pick<Mailbox, "id" | "email" | "providerLabel">[]): Map<ID, string> {
+  const count = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
+  const lower = mailboxes.map((m) => m.email.toLowerCase());
+  // Count distinct addresses: one address connected twice still has a unique name.
+  const distinct = [...new Set(lower)];
+  const domains = count(distinct.map((e) => e.split("@")[1] ?? e));
+  const locals = count(distinct.map((e) => e.split("@")[0] ?? e));
+  const emails = count(lower);
+  const out = new Map<ID, string>();
+  mailboxes.forEach((m, i) => {
+    const e = lower[i]!;
+    const [local = m.email, domain = m.email] = m.email.split("@");
+    let name = domains.get(e.split("@")[1] ?? e) === 1 ? domain : locals.get(e.split("@")[0] ?? e) === 1 ? local : m.email;
+    if ((emails.get(e) ?? 0) > 1) name = `${name} · ${m.providerLabel}`;
+    out.set(m.id, name);
+  });
+  return out;
+}
+
+/** The signature: how today's unread mail is spread across your mailboxes. Click a band to show only that mailbox, again to show all. */
+function UnreadSpectrum({ mailboxes, counts, active, onPick }: { mailboxes: Mailbox[]; counts: Counts | null; active?: ID; onPick: (id: ID | null) => void }) {
+  if (mailboxes.length < 2) return null;
+  const bands = mailboxes.map((m) => ({ m, n: counts?.mailboxes[m.id]?.inboxUnread ?? 0 }));
+  const total = bands.reduce((s, b) => s + b.n, 0);
+  const names = spectrumNames(mailboxes);
+  return (
+    <div className="spectrum" role="group" aria-label={t("Unread by mailbox")}>
+      <div className="spectrum-bar" aria-hidden>
+        {bands.map(({ m, n }) => (
+          <button
+            key={m.id}
+            type="button"
+            tabIndex={-1}
+            className={cx("spectrum-band", active === m.id && "is-active", active && active !== m.id && "is-dim")}
+            style={{ flexGrow: total ? Math.max(n, total * 0.04) : 1, background: m.color }}
+            onClick={() => onPick(active === m.id ? null : m.id)}
+          />
+        ))}
+      </div>
+      <div className="spectrum-legend">
+        {bands.map(({ m, n }) => (
+          <button
+            key={m.id}
+            type="button"
+            className={cx("spectrum-key", active === m.id && "is-active", active && active !== m.id && "is-dim")}
+            aria-pressed={active === m.id}
+            aria-label={active === m.id ? t("Show all mailboxes") : t("Show only {email}, {n} unread", { email: m.email, n: formatCount(n) })}
+            onClick={() => onPick(active === m.id ? null : m.id)}
+          >
+            <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />
+            <span className="spectrum-name" title={m.email}>{names.get(m.id)}</span>
+            <span className="tabular spectrum-n">{formatCount(n)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Inbox sections. They filter the list rather than switch panels, so they are toggle buttons, not
+ * tabs. When they don't fit, the row scrolls sideways: the cut edge fades, and the active one is
+ * kept in view.
+ */
+function SplitTabs({ counts, split, onPick }: { counts: Counts | null; split?: string; onPick: (s: string | null) => void }) {
+  const splits = useCollection("split");
+  const enabled = useMemo(() => [...splits.values()].filter((s) => s.enabled).sort((a, b) => a.sortOrder - b.sortOrder), [splits]);
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const start = el.scrollLeft > 1;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [enabled.length]);
+
+  // Keep the active section in view (picked from the keyboard or a link while scrolled away).
+  useEffect(() => {
+    const active = ref.current?.querySelector<HTMLElement>(".split-tab.is-active");
+    active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [split]);
+
+  if (!enabled.length) return null;
+  return (
+    <div ref={ref} className={cx("split-tabs", edges.start && "fade-start", edges.end && "fade-end")} role="group" aria-label={t("Inbox sections")}>
+      <button type="button" aria-pressed={!split} className={cx("split-tab", !split && "is-active")} onClick={() => onPick(null)}>
+        {t("Everything")}
+      </button>
+      {enabled.map((s) => {
+        const n = counts?.splits[s.id]?.unread ?? 0;
+        return (
+          <button key={s.id} type="button" aria-pressed={split === s.id} className={cx("split-tab", split === s.id && "is-active")} onClick={() => onPick(s.id)}>
+            {t(s.name)}
+            {n > 0 && (
+              <span className="split-n tabular" aria-label={t("{n} unread", { n: formatCount(n) })}>
+                {formatCount(n)}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loaded: readonly ID[]; complete: boolean }) {
+  const actions = useThreadActions();
+  const mc = useMC();
+  const [confirm, confirmDialog] = useConfirm();
+  const kArchive = useShortcutKeys("thread.archive");
+  const kTrash = useShortcutKeys("thread.trash");
+  const kSnooze = useShortcutKeys("thread.snooze");
+  const kMove = useShortcutKeys("thread.move");
+  const kTag = useShortcutKeys("thread.tag");
+  const kStar = useShortcutKeys("thread.star");
+  const kSpam = useShortcutKeys("thread.spam");
+  const allUnread = ids.every((id) => (mc.store.get("thread", id)?.unreadCount ?? 0) > 0);
+  const inTrashOrSpam = view === "trash" || view === "spam";
+  const all = ids.length >= loaded.length;
+  return (
+    <div className="bulk-bar" role="toolbar" aria-label={t("Selected conversations")}>
+      <IconButton label={t("Clear selection")} keys="esc" onClick={clearSelection}>
+        <X />
+      </IconButton>
+      <span className="bulk-count tabular" aria-live="polite">
+        {plural(ids.length, "{n} selected", "{n} selected")}
+      </span>
+      {!all && (
+        <button type="button" className="link-btn bulk-all" onClick={() => ui.set({ selection: new Set(loaded) })}>
+          {complete ? t("Select all {n}", { n: formatCount(loaded.length) }) : t("Select all {n} loaded", { n: formatCount(loaded.length) })}
+        </button>
+      )}
+      <span className="grow" />
+      {inTrashOrSpam ? (
+        <IconButton label={t("Move to Inbox")} onClick={() => actions.moveToInbox(ids)}>
+          <Inbox />
+        </IconButton>
+      ) : (
+        <IconButton label={t("Archive")} keys={kArchive} onClick={() => actions.archive(ids)}>
+          <Archive />
+        </IconButton>
+      )}
+      {inTrashOrSpam ? (
+        <IconButton
+          label={t("Delete forever")}
+          onClick={() =>
+            confirm({
+              title: plural(ids.length, "Delete {n} conversation forever?", "Delete {n} conversations forever?"),
+              description: t("They are removed from your mail provider too. This can't be undone."),
+              confirmLabel: t("Delete forever"),
+              run: () => actions.deleteForever(ids),
+            })
+          }
+        >
+          <Trash2 />
+        </IconButton>
+      ) : (
+        <IconButton label={t("Move to Trash")} keys={kTrash} onClick={() => actions.trash(ids)}>
+          <Trash2 />
+        </IconButton>
+      )}
+      <IconButton label={allUnread ? t("Mark as read") : t("Mark as unread")} onClick={() => actions.markRead(ids, allUnread)}>
+        {allUnread ? <MailOpen /> : <Mail />}
+      </IconButton>
+      <IconButton label={t("Snooze")} keys={kSnooze} onClick={() => ui.set({ picker: { kind: "snooze", threadIds: ids } })}>
+        <AlarmClock />
+      </IconButton>
+      <Menu>
+        <MenuTrigger asChild>
+          <IconButton label={t("More actions")}>
+            <MoreHorizontal />
+          </IconButton>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuItem icon={<Star />} right={kStar ? <ShortcutHint keys={kStar} /> : undefined} onSelect={() => actions.star(ids)}>
+            {t("Star")}
+          </MenuItem>
+          <MenuItem icon={<FolderInput />} right={kMove ? <ShortcutHint keys={kMove} /> : undefined} onSelect={() => ui.set({ picker: { kind: "move", threadIds: ids } })}>
+            {t("Move to folder…")}
+          </MenuItem>
+          <MenuItem icon={<TagIcon />} right={kTag ? <ShortcutHint keys={kTag} /> : undefined} onSelect={() => ui.set({ picker: { kind: "tag", threadIds: ids } })}>
+            {t("Tag…")}
+          </MenuItem>
+          <MenuSep />
+          {view === "spam" ? (
+            <MenuItem icon={<Inbox />} onSelect={() => actions.spam(ids, false)}>
+              {t("Not spam")}
+            </MenuItem>
+          ) : (
+            <MenuItem icon={<ShieldAlert />} right={kSpam ? <ShortcutHint keys={kSpam} /> : undefined} onSelect={() => actions.spam(ids, true)}>
+              {t("Report spam")}
+            </MenuItem>
+          )}
+        </MenuContent>
+      </Menu>
+      {confirmDialog}
+    </div>
+  );
+}
+
+/** Key caps at the end of a menu row, in the user's own bindings. */
+export function ShortcutHint({ keys }: { keys: string }) {
+  return <Keys keys={keys} />;
+}
+
+/** Messages that could not be sent: visible from every list until they are dealt with. */
+function FailedSends() {
+  const outbox = useCollection("outbox");
+  const route = useMailRoute();
+  const { failed } = useMemo(() => outboxSummary(outbox.values()), [outbox]);
+  if (!failed) return null;
+  return (
+    <button type="button" className="failed-banner" onClick={() => route.goView("scheduled")}>
+      <CircleAlert aria-hidden />
+      <span>{plural(failed, "{n} message couldn't be sent.", "{n} messages couldn't be sent.")}</span>
+      <span className="failed-banner-action">{t("Review")}</span>
+    </button>
+  );
+}
+
+/** The button left of the search: opens the slide-in sidebar on narrow windows, brings a collapsed sidebar back on wide ones. */
+export function SidebarButton() {
+  const collapsed = ui.useStore((s) => s.sidebarCollapsed);
+  const keys = useShortcutKeys("app.sidebar");
+  return (
+    <IconButton
+      className="only-narrow list-menu-btn"
+      label={collapsed ? t("Show sidebar") : t("Open menu")}
+      keys={collapsed ? keys : undefined}
+      onClick={() => {
+        const narrow = typeof window !== "undefined" && window.matchMedia("(max-width: 980px)").matches;
+        if (!narrow && collapsed) setSidebarCollapsed(false);
+        else ui.set({ sidebarOpen: true });
+      }}
+    >
+      <MenuIcon />
+    </IconButton>
+  );
+}
+
+/** Phones: "New message" sits in the header instead of floating over the rows. */
+export function PhoneComposeButton() {
+  return (
+    <IconButton className="only-phone" label={t("New message")} onClick={() => openCompose({})}>
+      <SquarePen />
+    </IconButton>
+  );
+}
+
+const stableJoin = (xs: readonly string[]) => xs.join("\u0000");
+
+export function ThreadList() {
+  const mc = useMC();
+  const route = useMailRoute();
+  const settings = useSettings();
+  const counts = useSingleton("counts");
+  const conn = useConnection();
+  const mailboxes = useCollection("mailbox");
+  const tags = useCollection("tag");
+  const folders = useCollection("folder");
+  const spaces = useCollection("space");
+  const myEmails = useMyEmails();
+  const fmt = useDateFormat();
+  const query: ThreadListQuery = useStableQuery(route.query);
+  const ids = useListIds(query);
+  const meta = useListSelect(query, listMeta, shallowEqual);
+  const selection = ui.useStore((s) => s.selection);
+  const focusedId = ui.useStore((s) => s.focusedId);
+  const actions = useThreadActions();
+  const parentRef = useRef<HTMLDivElement>(null);
+  const compact = settings.density === "compact";
+  const rowH = compact ? ROW_HEIGHT.compact : ROW_HEIGHT.comfortable;
+
+  const space = route.spaceId ? spaces.get(route.spaceId) : undefined;
+  const sortedMailboxes = useMemo(() => [...mailboxes.values()].filter((m) => !space || space.mailboxIds.includes(m.id)).sort((a, b) => a.sortOrder - b.sortOrder), [mailboxes, space]);
+
+  useEffect(() => {
+    ui.set({ listIds: ids });
+  }, [ids]);
+
+  const isInbox = route.view === "inbox";
+  const pinned = useMemo(() => (isInbox ? pinnedPrefix(ids, (id) => !!mc.store.get("thread", id)?.pinned) : 0), [ids, isInbox, mc]);
+  const items = useMemo(() => buildItems(ids, pinned, { pinned: t("Pinned"), rest: t("Everything else") }), [ids, pinned]);
+  const itemsRef = useRef<ListItem[]>(items);
+  itemsRef.current = items;
+  const queryRef = useRef(query);
+  queryRef.current = query;
+
+  /** Tell the list cache which rows are on screen: it loads the next page and re-checks stale rows there. */
+  const report = useCallback(
+    (range: { startIndex: number; endIndex: number } | null) => {
+      if (!range) return;
+      const r = rowRange(itemsRef.current, range.startIndex, range.endIndex);
+      if (r) mc.cache.setViewport(queryRef.current, r.first, r.last);
+    },
+    [mc],
+  );
+
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: (i) => (itemsRef.current[i]?.kind === "header" ? HEADER_HEIGHT : rowH),
+    overscan: 8,
+    getItemKey: (i) => itemsRef.current[i]?.key ?? i,
+    onChange: (v) => report(v.range),
+  });
+
+  useEffect(() => {
+    virtualizer.measure();
+  }, [rowH, virtualizer]);
+
+  // New rows (a page arrived, a refresh): the range may not have moved, but what it covers did.
+  useEffect(() => {
+    report(virtualizer.range);
+  }, [items, query, report, virtualizer]);
+
+  // ── keep what the user looks at in place ──
+  // Rows that arrive above the first visible row (new mail while scrolled down) would push the
+  // list down; the position is moved with them. At the very top new mail simply appears.
+  const anchorRef = useRef<ScrollAnchor | null>(null);
+  const takeAnchor = useCallback(() => {
+    const el = parentRef.current;
+    if (!el) return;
+    const list = itemsRef.current;
+    let top = 0;
+    for (const it of list) {
+      const h = it.kind === "header" ? HEADER_HEIGHT : rowH;
+      if (top + h > el.scrollTop) {
+        anchorRef.current = { key: it.key, within: el.scrollTop - top };
+        return;
+      }
+      top += h;
+    }
+    anchorRef.current = null;
+  }, [rowH]);
+  useLayoutEffect(() => {
+    const el = parentRef.current;
+    if (!el) return;
+    const next = anchoredScrollTop(anchorRef.current, el.scrollTop, items, rowH);
+    if (next !== null) el.scrollTop = next;
+    takeAnchor();
+  }, [items, rowH, takeAnchor]);
+  useEffect(() => {
+    const el = parentRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", takeAnchor, { passive: true });
+    return () => el.removeEventListener("scroll", takeAnchor);
+  }, [takeAnchor]);
+
+  // ── scroll the cursor into view, only when the cursor itself moves ──
+  // J / K, Newer / Older and "go to the next one after archiving" move it; rows loading, a
+  // refresh or new mail never do, and neither does a row picked with the pointer.
+  const pickedRef = useRef<ID | null>(null);
+  const prevCursorRef = useRef<ID | null>(null);
+  const pendingRevealRef = useRef<ID | null>(null);
+  const cursor = focusedId ?? route.threadId;
+  useEffect(() => {
+    const target = revealTarget(prevCursorRef.current, cursor, pickedRef.current);
+    prevCursorRef.current = cursor;
+    pickedRef.current = null;
+    pendingRevealRef.current = null;
+    if (!target) return;
+    const idx = itemIndexOf(itemsRef.current, target);
+    if (idx >= 0) virtualizer.scrollToIndex(idx, { align: "auto" });
+    // A conversation opened by link whose row has not arrived yet: once, when it does.
+    else pendingRevealRef.current = target;
+  }, [cursor, virtualizer]);
+  useEffect(() => {
+    const target = pendingRevealRef.current;
+    if (!target) return;
+    const idx = itemIndexOf(items, target);
+    if (idx < 0) return;
+    pendingRevealRef.current = null;
+    virtualizer.scrollToIndex(idx, { align: "center" });
+  }, [items, virtualizer]);
+
+  // A different list: start at its top with nothing selected.
+  const placeKey = `${route.view}|${route.split ?? ""}|${route.mailbox ?? ""}|${route.q ?? ""}|${route.spaceId ?? ""}`;
+  const firstPlace = useRef(true);
+  useEffect(() => {
+    if (firstPlace.current) {
+      firstPlace.current = false;
+      return;
+    }
+    parentRef.current?.scrollTo({ top: 0 });
+    anchorRef.current = null;
+    clearSelection();
+    ui.set({ focusedId: null });
+  }, [placeKey]);
+
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const onOpen = useCallback((id: ID, e: MouseEvent, touch: boolean) => {
+    const route = routeRef.current;
+    const s = ui.get();
+    // Selecting on a phone (after a long press): taps add and remove instead of opening.
+    if (e.metaKey || e.ctrlKey || (touch && s.selection.size > 0)) {
+      ui.set({ selection: toggleSelection(s.selection, id), anchorId: id });
+      return;
+    }
+    if (e.shiftKey) {
+      ui.set({ selection: extendSelection(s.listIds, s.selection, s.anchorId ?? route.threadId ?? s.focusedId, id), anchorId: s.anchorId ?? id });
+      return;
+    }
+    if (s.selection.size) clearSelection();
+    pickedRef.current = id;
+    ui.set({ focusedId: id, anchorId: id });
+    route.openThread(id);
+  }, []);
+
+  const onToggleSelect = useCallback((id: ID, range: boolean) => {
+    const s = ui.get();
+    if (range && s.anchorId) ui.set({ selection: extendSelection(s.listIds, s.selection, s.anchorId, id) });
+    else ui.set({ selection: toggleSelection(s.selection, id), anchorId: id });
+  }, []);
+
+  const onSnooze = useCallback((id: ID) => ui.set({ picker: { kind: "snooze", threadIds: [id] } }), []);
+
+  // Row context: one object for as long as what it holds is the same. A mailbox's download
+  // progress or a new identity must not re-render every row.
+  const colorKey = stableJoin([...mailboxes.values()].map((m) => `${m.id}=${m.color}`));
+  const mailboxColors = useMemo(() => new Map([...mailboxes.values()].map((m) => [m.id, m.color])), [colorKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meKey = stableJoin(myEmails);
+  const me = useMemo(() => myEmails, [meKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const terms = useMemo(() => (route.view === "search" ? searchTerms(route.q) : []), [route.view, route.q]);
+  const ctx = useMemo<RowContext>(
+    () => ({
+      mailboxColors,
+      tags,
+      me,
+      view: route.view,
+      compact,
+      terms,
+      swipeLeft: settings.swipeLeft,
+      swipeRight: settings.swipeRight,
+      listDate: fmt.list,
+      futureDate: fmt.future,
+      prefetch: (id) => mc.prefetchThread(id),
+    }),
+    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, fmt, mc],
+  );
+
+  // ── refresh ──
+  const [manual, setManual] = useState(false);
+  const spinning = useDelayed(meta.refreshing || manual);
+  const refresh = () => {
+    setManual(true);
+    void mc
+      .refresh(query)
+      .then((r) => {
+        if (!r.ok && !r.timedOut) {
+          const err = mc.cache.getState(query).refreshError;
+          toast.error(t("Couldn't check for new mail. {reason}", { reason: errorText(err) }), { id: "list-refresh" });
+        }
+      })
+      .finally(() => setManual(false));
+  };
+
+  const title = viewTitle(route.view, folders, tags, route.q);
+  const filterMailbox = route.mailbox ? mailboxes.get(route.mailbox) : undefined;
+  const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: ids.length, complete: meta.complete });
+  const unread = isInbox ? (route.split ? counts?.splits[route.split]?.unread : filterMailbox ? counts?.mailboxes[filterMailbox.id]?.inboxUnread : counts?.views.inbox?.unread) : undefined;
+  let sub: string | null = null;
+  if (route.view === "search") {
+    if (meta.loaded) {
+      const r = resultCount(ids.length, meta.complete);
+      sub = r.n === 0 ? t("No results") : r.more ? t("{n}+ results", { n: formatCount(r.n) }) : plural(r.n, "{n} result", "{n} results");
+    }
+  } else if (isInbox) {
+    if (unread) sub = plural(unread, "{n} unread", "{n} unread");
+  } else if (typeof total === "number" && total > 0) {
+    sub = plural(total, "{n} conversation", "{n} conversations");
+  }
+
+  const ready = meta.loaded && (mailboxes.size > 0 || !!conn.lastSyncAt);
+  const feeding = filterMailbox ? [filterMailbox] : sortedMailboxes;
+  const kind = emptyKind({ view: route.view, split: route.split, ready, mailboxes: feeding, filtered: !!filterMailbox });
+
+  const showSkeleton = !meta.loaded && !meta.error;
+  const vItems = virtualizer.getVirtualItems();
+  const activeDescendant = cursor && itemIndexOf(items, cursor) >= 0 ? `row-${cursor}` : undefined;
+
+  return (
+    <section className="list-pane" aria-label={title}>
+      <header className="list-head drag-region">
+        <div className="list-search-row">
+          <SidebarButton />
+          <SearchBar />
+          <PhoneComposeButton />
+        </div>
+        <FailedSends />
+        {selection.size > 0 ? (
+          <BulkBar ids={[...selection]} view={route.view} loaded={ids} complete={meta.complete} />
+        ) : (
+          <div className="list-title-row">
+            <h1 className="list-title display">{title}</h1>
+            {sub && (
+              <span className="list-sub tabular" aria-live={route.view === "search" ? "polite" : undefined}>
+                {sub}
+              </span>
+            )}
+            <span className="grow" />
+            <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
+              <RefreshCw />
+            </IconButton>
+            {ids.length > 0 && (
+              <label className="select-all">
+                <input type="checkbox" className="checkbox" checked={false} onChange={() => ui.set({ selection: new Set(ids) })} aria-label={t("Select all")} />
+              </label>
+            )}
+          </div>
+        )}
+        {route.view === "search" && (hasScope(route.q) || filterMailbox) && (
+          <div className="filter-row">
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => route.goView("search", { q: unscopedQuery(route.q ?? "") })}>
+              {t("Search all mail instead")}
+            </button>
+          </div>
+        )}
+        {filterMailbox && (
+          <div className="filter-row">
+            <button type="button" className="filter-chip" onClick={() => route.setFilter({ mailbox: null })} style={{ "--mb": filterMailbox.color } as React.CSSProperties} aria-label={t("Show all mailboxes")}>
+              <span className="dot" style={{ "--dot": filterMailbox.color } as React.CSSProperties} />
+              <span className="filter-chip-label">{t("Only {email}", { email: filterMailbox.email })}</span>
+              <X aria-hidden />
+            </button>
+          </div>
+        )}
+        {isInbox && !route.split && sortedMailboxes.length > 1 && <UnreadSpectrum mailboxes={sortedMailboxes} counts={counts} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
+        {isInbox && settings.splitInbox && <SplitTabs counts={counts} split={route.split} onPick={(s) => route.setFilter({ split: s })} />}
+      </header>
+      <div
+        ref={parentRef}
+        className="list-scroll"
+        role="listbox"
+        tabIndex={0}
+        aria-label={title}
+        aria-multiselectable="true"
+        aria-busy={showSkeleton}
+        aria-activedescendant={activeDescendant}
+        onFocus={(e) => {
+          // Reached with Tab: put the cursor on a row so J / K / Enter have something to work on.
+          if (e.target !== e.currentTarget || ui.get().focusedId || !e.currentTarget.matches(":focus-visible")) return;
+          const first = route.threadId ?? ids[0];
+          if (first) ui.set({ focusedId: first });
+        }}
+      >
+        {showSkeleton && <ListSkeleton compact={compact} />}
+        {meta.error && (
+          <div className="list-error" role="alert">
+            <p>{meta.error.isNetwork ? t("You're offline and nothing from this list is saved on this device yet.") : t("Couldn't load these conversations. {reason}", { reason: errorText(meta.error) })}</p>
+            <button type="button" className="btn btn-sm" onClick={() => void mc.cache.load(query, { force: true })}>
+              {t("Try again")}
+            </button>
+          </div>
+        )}
+        {meta.loaded && !ids.length && !meta.error && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
+        {ids.length > 0 && (
+          <div className="vlist" role="presentation" style={{ height: virtualizer.getTotalSize() }}>
+            {vItems.map((v) => {
+              const it = items[v.index];
+              if (!it) return null;
+              return (
+                <div key={v.key} className="vrow" role="presentation" style={{ transform: `translateY(${v.start}px)`, height: v.size }}>
+                  {it.kind === "header" ? (
+                    <div className="list-section" role="presentation">
+                      {it.label}
+                    </div>
+                  ) : <ThreadRow id={it.id} active={route.threadId === it.id} ctx={ctx} onOpen={onOpen} onToggleSelect={onToggleSelect} actions={actions} onSnooze={onSnooze} />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {ids.length > 0 && (meta.loadingMore || meta.loadMoreError) && (
+          <div className="list-more" role={meta.loadMoreError ? "alert" : undefined}>
+            {meta.loadMoreError ? (
+              <>
+                <span>{meta.loadMoreError.isNetwork ? t("Couldn't load older conversations while offline.") : t("Couldn't load older conversations.")}</span>
+                <button type="button" className="btn btn-sm" onClick={() => void mc.cache.loadMore(query)}>
+                  {t("Try again")}
+                </button>
+              </>
+            ) : (
+              <Spinner size={14} label={t("Loading older conversations")} />
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ListSkeleton({ compact }: { compact: boolean }) {
+  const h = compact ? ROW_HEIGHT.compact : ROW_HEIGHT.comfortable;
+  return (
+    <div className="list-skeleton" aria-hidden>
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i} className="skeleton-row" style={{ height: h }}>
+          <div className="skeleton" style={{ width: `${30 + ((i * 17) % 30)}%`, height: 11 }} />
+          {!compact && <div className="skeleton" style={{ width: `${55 + ((i * 23) % 35)}%`, height: 11 }} />}
+          {!compact && <div className="skeleton skeleton-faint" style={{ width: `${70 + ((i * 13) % 25)}%`, height: 9 }} />}
+        </div>
+      ))}
+    </div>
+  );
+}

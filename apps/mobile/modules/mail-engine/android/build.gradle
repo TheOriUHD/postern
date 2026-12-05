@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.postern'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.mailengine"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+// The gomobile AAR (Java package `engine`, class engine.Engine) is built by
+// apps/mobile/scripts/build-engine.sh android into libs/engine.aar. Without it
+// the module still builds and rejects start() with "engine not available on
+// this build"; MailEngineModule.kt loads the class reflectively.
+//
+// Note: AGP refuses direct local .aar dependencies when *bundling this library
+// as an AAR* (bundleReleaseAar). Building the app (assembleDebug/Release of
+// :app) is fine. If a full-project `assembleRelease` trips over it, publish the
+// AAR to a local Maven repo instead and depend on it by coordinates.
+def engineAar = file('libs/engine.aar')
+dependencies {
+  if (engineAar.exists()) {
+    implementation files(engineAar)
+  }
+}

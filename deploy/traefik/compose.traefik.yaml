@@ -1,0 +1,52 @@
+# Postern Hub behind Traefik v3 (Docker labels).
+#
+# Assumes an existing Traefik with:
+#   - an entrypoint named "websecure" (:443) and a certificate resolver named "letsencrypt"
+#   - the Docker provider watching an external network named "traefik"
+# Adjust the names to your setup. Start with:
+#   POSTERN_DOMAIN=mail.example.com docker compose -f compose.traefik.yaml up -d
+#
+# Traefik forwards WebSockets and X-Forwarded-* headers by default.
+
+name: postern
+
+services:
+  hub:
+    image: ghcr.io/theoriuhd/postern-hub:${POSTERN_VERSION:-${MAILCLIENT_VERSION:-latest}}
+    restart: unless-stopped
+    environment:
+      POSTERN_PUBLIC_URL: https://${POSTERN_DOMAIN:-${MAILCLIENT_DOMAIN:-mail.example.com}}
+      POSTERN_TRUST_PROXY: "true"
+      POSTERN_RELAY_URL: ${POSTERN_RELAY_URL:-${MC_RELAY_URL:-}}
+    volumes:
+      - postern-data:/data
+      - postern-key:/key
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - traefik
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik
+      traefik.http.routers.postern.rule: Host(`${POSTERN_DOMAIN:-${MAILCLIENT_DOMAIN:-mail.example.com}}`)
+      traefik.http.routers.postern.entrypoints: websecure
+      traefik.http.routers.postern.tls: "true"
+      traefik.http.routers.postern.tls.certresolver: letsencrypt
+      traefik.http.services.postern.loadbalancer.server.port: "8080"
+
+volumes:
+  # Installs from before the rename: POSTERN_DATA_VOLUME=mailclient_mailclient-data and
+  # POSTERN_KEY_VOLUME=mailclient_mailclient-key keep the old volumes (docs/migrating-from-mailclient.md).
+  postern-data:
+    name: ${POSTERN_DATA_VOLUME:-postern_postern-data}
+  postern-key:
+    name: ${POSTERN_KEY_VOLUME:-postern_postern-key}
+
+networks:
+  traefik:
+    external: true

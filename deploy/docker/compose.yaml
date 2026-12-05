@@ -1,0 +1,84 @@
+# Postern Hub — Docker Compose
+#
+# Quick start (Hub reachable on this machine at http://localhost:8080):
+#
+#   mkdir postern && cd postern
+#   curl -fsSLO https://raw.githubusercontent.com/TheOriUHD/postern/main/deploy/docker/compose.yaml
+#   docker compose up -d
+#
+# Public HTTPS with automatic certificates (Caddy): point a DNS name at this machine,
+# open ports 80 and 443, then create a .env file next to this file:
+#
+#   POSTERN_DOMAIN=mail.example.com
+#   POSTERN_PUBLIC_URL=https://mail.example.com
+#   POSTERN_TRUST_PROXY=true
+#
+# and start with the caddy profile:
+#
+#   docker compose --profile caddy up -d
+#
+# Older .env files with MC_* / MAILCLIENT_* names keep working (they are read as a fallback).
+# Every variable is listed in .env.example (deploy/docker/.env.example).
+# Full guide: docs/self-hosting.md.
+
+name: postern
+
+services:
+  hub:
+    image: ghcr.io/theoriuhd/postern-hub:${POSTERN_VERSION:-${MAILCLIENT_VERSION:-latest}}
+    restart: unless-stopped
+    # Localhost only by default. For LAN access set POSTERN_BIND=8080
+    # (or 0.0.0.0:8080) in .env — prefer Tailscale or HTTPS for anything else.
+    ports:
+      - "${POSTERN_BIND:-${MAILCLIENT_BIND:-127.0.0.1:8080}}:8080"
+    environment:
+      POSTERN_PUBLIC_URL: ${POSTERN_PUBLIC_URL:-${MC_PUBLIC_URL:-}}
+      POSTERN_TRUST_PROXY: ${POSTERN_TRUST_PROXY:-${MC_TRUST_PROXY:-false}}
+      POSTERN_RELAY_URL: ${POSTERN_RELAY_URL:-${MC_RELAY_URL:-}}
+      POSTERN_LOG_FORMAT: ${POSTERN_LOG_FORMAT:-${MC_LOG_FORMAT:-text}}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - postern-data:/data # database, encrypted blobs, backups
+      - postern-key:/key # master key: back it up SEPARATELY from /data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+
+  caddy:
+    image: caddy:2
+    profiles: ["caddy"]
+    restart: unless-stopped
+    depends_on:
+      - hub
+    environment:
+      POSTERN_DOMAIN: ${POSTERN_DOMAIN:-${MAILCLIENT_DOMAIN:-}}
+    # Equivalent to deploy/caddy/Caddyfile: automatic HTTPS, WebSockets and
+    # X-Forwarded-* headers are handled by `caddy reverse-proxy`.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        [ -n "$$POSTERN_DOMAIN" ] || { echo "caddy profile: set POSTERN_DOMAIN in .env" >&2; exit 1; };
+        exec caddy reverse-proxy --from "$$POSTERN_DOMAIN" --to hub:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  # Installs from before the rename to Postern keep their volumes: set
+  # POSTERN_DATA_VOLUME=mailclient_mailclient-data and POSTERN_KEY_VOLUME=mailclient_mailclient-key
+  # in .env (docs/migrating-from-mailclient.md).
+  postern-data:
+    name: ${POSTERN_DATA_VOLUME:-postern_postern-data}
+  postern-key:
+    name: ${POSTERN_KEY_VOLUME:-postern_postern-key}
+  caddy-data:
+  caddy-config:

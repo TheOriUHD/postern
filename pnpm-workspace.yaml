@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  electron-winstaller: false
+  esbuild: true
+
+# React Native / Expo resolve packages most reliably from a flat node_modules.
+nodeLinker: hoisted

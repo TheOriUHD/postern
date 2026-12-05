@@ -1,0 +1,81 @@
+# Postern Hub — systemd unit
+#
+# Installed by the .deb/.rpm packages (as /usr/lib/systemd/system/postern-hub.service)
+# and by deploy/install.sh (as /etc/systemd/system/postern-hub.service).
+#
+#   sudo systemctl enable --now postern-hub
+#   journalctl -u postern-hub -f
+#
+# Configuration: /etc/postern/hub.env (see docs/configuration.md).
+# Local overrides: `sudo systemctl edit postern-hub`.
+# An env file from before the rename (MC_* names) still works, but the POSTERN_* defaults below
+# win over MC_* lines: rename them (sed -i "s/^\(#\?\)MC_/\1POSTERN_/" hub.env), see
+# docs/migrating-from-mailclient.md.
+
+[Unit]
+Description=Postern Hub (self-hosted mail sync server)
+Documentation=https://github.com/TheOriUHD/postern/blob/main/docs/self-hosting.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=postern
+Group=postern
+
+# Defaults; /etc/postern/hub.env overrides them.
+Environment=POSTERN_DATA_DIR=/var/lib/postern
+Environment=POSTERN_KEY_FILE=/var/lib/postern-key/hub.key
+Environment=POSTERN_LISTEN=127.0.0.1:8080
+EnvironmentFile=-/etc/postern/hub.env
+
+ExecStart=/usr/bin/postern-hub serve
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# /var/lib/postern (data) and /var/lib/postern-key (master key, kept outside
+# the data directory so a copied data dir or backup alone cannot decrypt anything).
+StateDirectory=postern postern-key
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/postern
+UMask=0077
+
+# Many mailboxes keep IMAP IDLE connections open.
+LimitNOFILE=65536
+
+# ── Hardening ───────────────────────────────────────────────────────────────
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Built-in TLS (POSTERN_TLS_DOMAIN) binds :443 and :80. Then replace the two lines above with:
+#CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+# Backups written outside the data dir (POSTERN_BACKUP_DIR) need write access, e.g.:
+#ReadWritePaths=/srv/backups/postern
+
+[Install]
+WantedBy=multi-user.target

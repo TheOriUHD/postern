@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Desktop App Options</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="platform.js"></script>
+    <script src="options.js" defer></script>
+  </head>
+  <body class="options">
+    <main class="options-main">
+      <h1>Desktop App Options</h1>
+      <p class="lede">What belongs to this computer. Everything about your mail and account is in Postern's Settings.</p>
+
+      <section class="group" aria-labelledby="g-shortcut">
+        <h2 id="g-shortcut">Quick compose from anywhere</h2>
+        <div class="row">
+          <div class="row-text">
+            <label for="quick-enabled">Start a new message from any app</label>
+            <p class="row-hint" id="quick-hint">Off: Postern takes no shortcut away from other apps.</p>
+          </div>
+          <input type="checkbox" class="switch" id="quick-enabled" aria-describedby="quick-hint" />
+        </div>
+        <div class="row" id="quick-row" hidden>
+          <div class="row-text">
+            <span class="row-label">Shortcut</span>
+            <p class="row-hint" id="quick-status"></p>
+          </div>
+          <button type="button" class="secondary keycap" id="quick-record"></button>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="g-background">
+        <h2 id="g-background">In the background</h2>
+        <div class="row" id="tray-row">
+          <div class="row-text">
+            <label for="tray-enabled" id="tray-label">Show Postern in the menu bar</label>
+            <p class="row-hint" id="tray-hint">Unread count and New Message, one click away.</p>
+          </div>
+          <input type="checkbox" class="switch" id="tray-enabled" aria-describedby="tray-hint" />
+        </div>
+        <div class="row" id="keep-row" hidden>
+          <div class="row-text">
+            <label for="keep-enabled">Keep running when the window is closed</label>
+            <p class="row-hint" id="keep-hint">New mail keeps being announced. Needs the icon near the clock to bring the window back.</p>
+          </div>
+          <input type="checkbox" class="switch" id="keep-enabled" aria-describedby="keep-hint" />
+        </div>
+        <div class="row" id="login-row">
+          <div class="row-text">
+            <label for="login-enabled">Open Postern when you log in</label>
+            <p class="row-hint" id="login-hint"></p>
+          </div>
+          <input type="checkbox" class="switch" id="login-enabled" aria-describedby="login-hint" />
+        </div>
+        <div class="row sub" id="login-hidden-row" hidden>
+          <div class="row-text">
+            <label for="login-hidden">Open it in the background</label>
+          </div>
+          <input type="checkbox" class="switch" id="login-hidden" />
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="g-writing">
+        <h2 id="g-writing">Writing</h2>
+        <div class="row">
+          <div class="row-text">
+            <label for="spell-enabled">Check spelling while typing</label>
+            <p class="row-hint" id="spell-hint"></p>
+          </div>
+          <input type="checkbox" class="switch" id="spell-enabled" aria-describedby="spell-hint" />
+        </div>
+        <div class="langs" id="spell-langs" hidden></div>
+      </section>
+
+      <section class="group" aria-labelledby="g-links">
+        <h2 id="g-links">Email links</h2>
+        <div class="row">
+          <div class="row-text">
+            <span class="row-label">Default mail app</span>
+            <p class="row-hint" id="default-hint"></p>
+          </div>
+          <button type="button" class="secondary" id="default-make">Make Default</button>
+          <span class="badge" id="default-badge" hidden>Postern is the default</span>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="g-mail" id="mail-group" hidden>
+        <h2 id="g-mail">Mail on this computer</h2>
+        <ul class="mail-list" id="mail-list"></ul>
+      </section>
+
+      <section class="group" aria-labelledby="g-about">
+        <h2 id="g-about">About</h2>
+        <div class="row">
+          <div class="row-text">
+            <span class="row-label" id="version"></span>
+            <p class="row-hint" id="updates-hint"></p>
+          </div>
+          <button type="button" class="secondary" id="updates-check">Check for Updates…</button>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <span class="row-label">Logs</span>
+            <p class="row-hint">What Postern wrote down while it ran, for when something goes wrong.</p>
+          </div>
+          <button type="button" class="secondary" id="logs-open">Open Log Folder</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postern: a self-hosted mail client for all your mailboxes</title>
+<meta name="description" content="Postern is a mail client for web, desktop and phone. You run its small server, the Hub, on your own machine. Unified inbox, rules that run while your devices are off, and no telemetry.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eaebee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://postern.theoriginuhd.de/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Postern">
+<meta property="og:title" content="Postern: a self-hosted mail client for all your mailboxes">
+<meta property="og:description" content="A mail client for web, desktop and phone that signs in to a small server you run yourself. Your mail and passwords stay with you.">
+<meta property="og:url" content="https://postern.theoriginuhd.de/">
+<meta property="og:image" content="https://postern.theoriginuhd.de/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Postern logo next to the unified inbox of the web app.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Postern","url":"https://postern.theoriginuhd.de/","description":"A self-hosted mail client: a small server (the Hub) you run yourself, and web, macOS, Windows, Linux, iOS and Android apps that sign in to it.","applicationCategory":"CommunicationApplication","operatingSystem":"Linux (server); web, macOS, Windows, Linux, iOS, Android (apps)","license":"https://polyformproject.org/licenses/noncommercial/1.0.0","isAccessibleForFree":true,"codeRepository":"https://github.com/TheOriUHD/postern","image":"https://postern.theoriginuhd.de/og.png","screenshot":["https://postern.theoriginuhd.de/img/inbox-light.webp","https://postern.theoriginuhd.de/img/rules.webp"]}</script>
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/src/styles.css">
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="mark" viewBox="0 0 32 32"><path fill="currentColor" d="M4 29.5V14a12 12 0 0 1 24 0v15.5h-4.2V14.2a7.8 7.8 0 0 0-15.6 0v15.3Z"/><rect fill="currentColor" x="9.4" y="16.6" width="13.2" height="9.4" rx="2"/><path d="M10.9 18.3 16 21.97l5.1-3.67" fill="none" stroke="#e0623f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 18.3 16 20.6l3.2-2.3" fill="none" stroke="#4b63e6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 18.3 16 19.31l1.4-1.01" fill="none" stroke="#169873" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57l-.02-2.04c-3.34.73-4.04-1.6-4.04-1.6-.55-1.4-1.34-1.77-1.34-1.77-1.08-.74.09-.73.09-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#rules">Rules</a>
+      <a href="#privacy">Your data</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="nav-short" href="#install">Install</a>
+    <div class="bar-end">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Use dark theme" hidden>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <a class="icon-btn" href="https://github.com/TheOriUHD/postern" aria-label="Postern on GitHub"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <p class="status"><span class="status-dot" aria-hidden="true"></span>Early beta. Free for noncommercial use. No telemetry.</p>
+      <h1 id="hero-title">All your mailboxes in one app, served from your own machine.</h1>
+      <p class="lead">Postern is a mail client for the web, your desktop and your phone. You run its small server, the Hub, at home or on a VPS. Every app signs in to it, and your mail and passwords never touch the project's servers.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#install">Install the Hub<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-quiet" href="https://github.com/TheOriUHD/postern"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Source on GitHub</a>
+      </div>
+    </div>
+    <div class="wrap wrap-wide">
+      <figure class="shot shot-hero">
+        <div class="spectrum" aria-hidden="true"><span></span><span></span><span></span></div>
+        <img class="only-light" src="/img/inbox-light.webp" srcset="/img/inbox-light-1280.webp 1280w, /img/inbox-light.webp 2560w" sizes="(min-width: 1360px) 1296px, calc(100vw - 32px)" width="2560" height="1600" fetchpriority="high" decoding="async" alt="The Postern web app in light mode. The sidebar lists Inbox, Starred, Snoozed, Screener and three mailboxes. The unified inbox shows 22 unread conversations from three mailboxes, with a coloured bar per mailbox, and an open message about Q4 planning.">
+        <img class="only-dark" src="/img/inbox-dark.webp" srcset="/img/inbox-dark-1280.webp 1280w, /img/inbox-dark.webp 2560w" sizes="(min-width: 1360px) 1296px, calc(100vw - 32px)" width="2560" height="1600" loading="lazy" decoding="async" alt="The Postern web app in dark mode. The sidebar lists Inbox, Starred, Snoozed, Screener and three mailboxes. The unified inbox shows 22 unread conversations from three mailboxes, with a coloured bar per mailbox, and an open message about Q4 planning.">
+        <figcaption>The unified inbox in the web app. Every screenshot on this page uses the app's demo data.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="how-title">How it works</h2>
+        <p>A postern is a small private gate in a castle wall. The Hub is yours: one program you run on a machine that stays on. It connects to the mailboxes you already have, and your apps connect to it.</p>
+      </div>
+
+      <div class="gate">
+        <div class="gate-side gate-from">
+          <h3>Your mailboxes</h3>
+          <ul>
+            <li>Gmail and Google Workspace</li>
+            <li>Microsoft 365 and Outlook.com</li>
+            <li>iCloud, Yahoo and AOL</li>
+            <li>Fastmail</li>
+            <li>Any IMAP and SMTP server</li>
+          </ul>
+        </div>
+        <div class="gate-art">
+          <svg viewBox="0 0 640 300" role="img" aria-labelledby="gate-desc">
+            <title id="gate-desc">Three mailbox lines pass through an arch labelled Hub and continue to your apps.</title>
+            <g class="threads" fill="none" stroke-width="5" stroke-linecap="round">
+              <path class="t-blue" d="M8 64C130 64 150 206 242 206H398C490 206 510 64 632 64"/>
+              <path class="t-red" d="M8 156C130 156 150 229 242 229H398C490 229 510 156 632 156"/>
+              <path class="t-green" d="M8 266C130 266 150 252 242 252H398C490 252 510 266 632 266"/>
+            </g>
+            <g class="flow" fill="none" stroke-width="5" stroke-linecap="round" aria-hidden="true">
+              <path d="M8 64C130 64 150 206 242 206H398C490 206 510 64 632 64"/>
+              <path d="M8 156C130 156 150 229 242 229H398C490 229 510 156 632 156"/>
+              <path d="M8 266C130 266 150 252 242 252H398C490 252 510 266 632 266"/>
+            </g>
+            <path class="arch" d="M218 300V140a102 102 0 0 1 204 0v160h-24V140a78 78 0 0 0-156 0v160Z"/>
+            <rect class="hub-chip" x="270" y="140" width="100" height="40" rx="9"/>
+            <text class="hub-label" x="320" y="166" text-anchor="middle">Hub</text>
+          </svg>
+          <p class="gate-caption">Runs on a home server, NAS, Raspberry Pi or VPS (Linux, amd64 or arm64).</p>
+        </div>
+        <div class="gate-side gate-to">
+          <h3>Your apps</h3>
+          <ul>
+            <li>Web, served by your Hub</li>
+            <li>macOS, Windows and Linux</li>
+            <li>iOS and Android</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cols-3 how-notes">
+        <div>
+          <h3>The Hub keeps things running</h3>
+          <p>It watches your inboxes and runs what has to happen while your devices are off: rules, snooze wake-ups, follow-up reminders and scheduled sends. It is not a mail server. It hosts no addresses and receives no mail by SMTP.</p>
+        </div>
+        <div>
+          <h3>Desktop and phone apps are full mail clients</h3>
+          <p>They connect straight to your providers and keep their own copy of your mail. If the Hub is unreachable they keep working, sending included, and sync the changes when it is back.</p>
+        </div>
+        <div>
+          <h3>Set up once, signed in everywhere</h3>
+          <p>Mailboxes, signatures, rules, tags, templates, drafts and settings live on the Hub. Add a phone by scanning a QR code on a device that is already signed in.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="features-title">Built for people with many mailboxes</h2>
+        <p>Work, personal, the family address, an old account you still check. Postern puts them side by side without mixing them up.</p>
+      </div>
+
+      <div class="feature">
+        <div class="feature-text">
+          <h3>One inbox, or one mailbox at a time</h3>
+          <p>See every mailbox in one inbox, or group them into Spaces like Work and Personal. Each mailbox has its own colour, on every row and in the bar under the title, so you always know where a message came from.</p>
+          <ul class="ticks">
+            <li>Unified Sent, Drafts, Archive, Trash, Spam and Starred.</li>
+            <li>Replies go out from the address the mail was sent to.</li>
+            <li>Split inbox: people, notifications and newsletters.</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <a href="/img/thread.webp"><img src="/img/thread-1280.webp" srcset="/img/thread-1280.webp 1280w, /img/thread.webp 2560w" sizes="(min-width: 1100px) 720px, calc(100vw - 40px)" width="2560" height="1600" loading="lazy" decoding="async" alt="A conversation about a hiring loop with three messages from two people. The first message has a PDF attachment. The inbox list is on the left, with the sidebar hidden."></a>
+          <figcaption>A conversation, with the sidebar hidden.</figcaption>
+        </figure>
+      </div>
+
+      <div class="feature feature-flip">
+        <div class="feature-text">
+          <h3>Search that knows where you are</h3>
+          <p>Search every mailbox at once, or only the mailbox or folder you have open. One click widens it to all mail.</p>
+          <p>Narrow it down with <code>from:</code>, <code>mailbox:</code>, <code>has:attachment</code> or <code>older_than:30d</code>.</p>
+        </div>
+        <figure class="shot">
+          <a href="/img/search.webp"><img src="/img/search-1280.webp" srcset="/img/search-1280.webp 1280w, /img/search.webp 2560w" sizes="(min-width: 1100px) 720px, calc(100vw - 40px)" width="2560" height="1600" loading="lazy" decoding="async" alt="Search results for acme, limited to one mailbox. A chip reads Only jordan@northwind.studio, with a button to search all mail instead. Four results are listed and one is open."></a>
+          <figcaption>Search limited to one mailbox.</figcaption>
+        </figure>
+      </div>
+
+      <div class="feature feature-phone">
+        <div class="feature-text">
+          <h3>On your phone too</h3>
+          <p>The iOS and Android apps are made for one-handed triage: swipe actions, quick replies, an offline copy of your mail and an optional biometric lock.</p>
+          <p>New mail can wake your phone through a small push relay. By default a push only says that there is new mail; the app then fetches the rest from your Hub. You can run your own relay.</p>
+        </div>
+        <figure class="shot shot-phone">
+          <a href="/img/phone.webp"><img src="/img/phone-600.webp" srcset="/img/phone-600.webp 600w, /img/phone.webp 1170w" sizes="300px" width="1170" height="2532" loading="lazy" decoding="async" alt="The inbox at phone width: a search field, the unread count, the coloured bar per mailbox, split inbox tabs and a list of conversations."></a>
+          <figcaption>The inbox at phone width.</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="sub-head">The small things</h3>
+      <ul class="tools">
+        <li><strong>Screener.</strong> Turn it on and first-time senders wait until you let them in.</li>
+        <li><strong>Snooze and send later.</strong> Both run on the Hub, so your devices can be off.</li>
+        <li><strong>Undo send.</strong> Up to 30 seconds to take a message back.</li>
+        <li><strong>Follow-up reminders.</strong> A reminder if nobody replies by a date you pick.</li>
+        <li><strong>Templates.</strong> Reuse the replies you write often.</li>
+        <li><strong>Keyboard first.</strong> Shortcuts for everything and a command palette.</li>
+        <li><strong>One-click unsubscribe.</strong> Where the sender supports it.</li>
+        <li><strong>Strong sign-in.</strong> Passkeys, password with TOTP, or single sign-on (OIDC).</li>
+        <li><strong>Room for the family.</strong> One Hub can hold several users, each with their own data and keys.</li>
+      </ul>
+
+      <h3 class="sub-head">Works with the mail you have</h3>
+      <div class="providers" role="list">
+        <div class="provider" role="listitem"><strong>Gmail and Google Workspace</strong><span>IMAP with an app password, or the Gmail API with your own Google OAuth client</span></div>
+        <div class="provider" role="listitem"><strong>Microsoft 365 and Outlook.com</strong><span>Microsoft Graph, signed in with a short code</span></div>
+        <div class="provider" role="listitem"><strong>Fastmail</strong><span>JMAP with an API token, or IMAP</span></div>
+        <div class="provider" role="listitem"><strong>iCloud, Yahoo, AOL and any other server</strong><span>IMAP and SMTP with a password or app password</span></div>
+      </div>
+      <p class="fine"><a href="https://github.com/TheOriUHD/postern/tree/main/docs/providers">Step-by-step guides for each provider</a></p>
+    </div>
+  </section>
+
+  <section class="section section-band" id="rules" aria-labelledby="rules-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="rules-title">Rules that work while your devices are off</h2>
+        <p>Rules run on your Hub the moment mail arrives, across all your mailboxes. They can sort and tag, and they can also send mail on. So they are built to be tried before they act.</p>
+      </div>
+
+      <figure class="shot shot-wide">
+        <a href="/img/rules.webp"><img src="/img/rules-1280.webp" srcset="/img/rules-1280.webp 1280w, /img/rules.webp 2560w" sizes="(min-width: 1260px) 1200px, calc(100vw - 40px)" width="2560" height="2000" loading="lazy" decoding="async" alt="The rule editor for a rule named Invoices to bookkeeping, set to Test mode. It matches subjects containing invoice with attachments, except mail from ledgerly.com, then adds a tag and redirects to books@ellis-accounting.de. A panel on the right, Test against recent mail, shows that 1 of the last 50 messages matches and what the rule would do."></a>
+        <figcaption>A redirect rule in Test mode, checked against recent mail.</figcaption>
+      </figure>
+
+      <div class="cols-3 rule-points">
+        <div>
+          <h3>Test mode first</h3>
+          <p>A rule in Test mode changes nothing. It writes what it would have done to the activity log. New rules that send mail start in Test mode, and <em>Test against recent mail</em> shows which of your 50 newest messages match.</p>
+        </div>
+        <div>
+          <h3>More than sorting</h3>
+          <p>Move, tag, copy or delete. Redirect or forward to up to five addresses. Capture a message into an encrypted copy on the Hub. Send an automatic reply, notify yourself, or call a webhook.</p>
+        </div>
+        <div>
+          <h3>Guards built in</h3>
+          <p>Limits per rule and per mailbox stop a mistake from flooding anyone. Loop guards skip bounces and automatic mail. An automatic reply goes to each sender at most once a day per mailbox.</p>
+        </div>
+      </div>
+
+      <div class="feature feature-flip queue">
+        <div class="feature-text">
+          <h3>Nothing gets lost on the way</h3>
+          <p>Mail that rules send goes through a sending queue. If a send fails, Postern tries again on a schedule. If it can't tell whether a message went out, it checks your Sent folder, and if it still doesn't know, it asks you instead of sending twice.</p>
+          <p>Every item can be retried, sent to another address, restored to your mailbox or downloaded. Many rule actions can be undone from the activity log. Alerts can also go to ntfy, Discord or Gotify.</p>
+        </div>
+        <figure class="shot">
+          <a href="/img/queue.webp"><img src="/img/queue-1280.webp" srcset="/img/queue-1280.webp 1280w, /img/queue.webp 2560w" sizes="(min-width: 1100px) 720px, calc(100vw - 40px)" width="2560" height="1600" loading="lazy" decoding="async" alt="The sending queue in settings. Redirected messages show their steps (copy saved, taken out of the mailbox, ready to send, sent, done), a status such as Paused or Needs you, the reason, and buttons to retry, change the recipient, restore to the mailbox or download the .eml file."></a>
+          <figcaption>The sending queue, with every step of every message.</figcaption>
+        </figure>
+      </div>
+      <p class="fine"><a href="https://github.com/TheOriUHD/postern/blob/main/docs/rules.md">How rules work, in detail</a></p>
+    </div>
+  </section>
+
+  <section class="section" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="privacy-title">Your data stays on your machines</h2>
+        <p>The Hub holds the keys to every mailbox you add, so it is built to keep them safe and to talk to as few others as possible.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>No telemetry</dt><dd>Postern has no analytics and no usage reporting. The desktop app checks GitHub for new versions, and you can turn that off.</dd></div>
+        <div><dt>Logins encrypted at rest</dt><dd>Mailbox passwords and tokens are sealed with a key per user, wrapped by a master key kept outside the data folder. They are only decrypted when needed and never written to logs.</dd></div>
+        <div><dt>Safe to open</dt><dd>HTML mail is cleaned on the Hub and shown without scripts. By default, remote images load only for senders you know, and always through your Hub, so senders don't see your IP address.</dd></div>
+        <div><dt>Push you control</dt><dd>Phone notifications show sender and subject by default, and that text passes through your relay and Apple or Google. Turn previews off and they carry no mail content. Desktop and browser notifications don't use the relay at all.</dd></div>
+        <div><dt>Your devices, your call</dt><dd>Every signed-in app is listed under Devices. Revoke one and its session ends; it deletes its local mail the next time it connects.</dd></div>
+        <div><dt>Releases you can check</dt><dd>Each release comes with checksums, signatures and a software bill of materials.</dd></div>
+      </dl>
+      <p class="fine"><a href="https://github.com/TheOriUHD/postern/blob/main/docs/security.md">Threat model and encryption details</a></p>
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="install-title">Install in three steps</h2>
+        <p>You need a Linux machine that stays on, amd64 or arm64, with Docker. A Raspberry Pi 4 or 5 is enough for a household.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Start the Hub</h3>
+          <p>Download the compose file and start it. The Hub listens on <code>127.0.0.1:8080</code> only, on purpose.</p>
+          <div class="code"><pre><code>mkdir postern &amp;&amp; cd postern
+curl -fsSLO https://raw.githubusercontent.com/TheOriUHD/postern/main/deploy/docker/compose.yaml
+docker compose up -d</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
+        </li>
+        <li>
+          <h3>Create your account</h3>
+          <p>Open <code>http://localhost:8080</code> on that machine. The setup wizard asks for a setup code that only someone with access to the server can read:</p>
+          <div class="code"><pre><code>docker compose exec hub postern-hub setup-code</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
+          <p>Then choose how your devices reach the Hub. Tailscale is the easiest; a reverse proxy with HTTPS or a Cloudflare Tunnel work too.</p>
+        </li>
+        <li>
+          <h3>Add mailboxes and apps</h3>
+          <p>In <strong>Settings, Mailboxes</strong>, enter an address. The Hub detects the provider and shows the easiest way to connect. Open your Hub's address in a browser, enter it in the desktop app, or pair your phone with a QR code.</p>
+        </li>
+      </ol>
+      <p class="fine">Prefer no Docker? There is an install script for a binary with systemd, and .deb and .rpm packages. <a href="https://github.com/TheOriUHD/postern/blob/main/docs/self-hosting.md">Read the self-hosting guide</a></p>
+
+      <h3 class="sub-head" id="apps">Get the apps</h3>
+      <div class="apps">
+        <div class="app"><strong>Web</strong><span>Built into your Hub. Open its address and sign in. Nothing to install or update.</span></div>
+        <div class="app"><strong>macOS, Windows and Linux</strong><span>Downloads will be on <a href="https://github.com/TheOriUHD/postern/releases">GitHub Releases</a>.</span></div>
+        <div class="app"><strong>iOS and Android</strong><span>Build them from source for now. There is no store listing yet.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <h2 id="faq-title">Questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Is it ready to use?</summary>
+          <p>Postern is in early development. It works, but expect rough edges and breaking changes until 1.0. Keep backups of your Hub.</p>
+        </details>
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes. There is no paid tier and no account with the project. You can run the Hub and the apps for your own mail, including work mail. Selling Postern or running it as a service for others is not allowed.</p>
+        </details>
+        <details>
+          <summary>Is it open source?</summary>
+          <p>It is source-available. The code is public under the PolyForm Noncommercial License 1.0.0, with an extra permission to use it for your own mail for any purpose. That is not an open source license as the OSI defines it.</p>
+        </details>
+        <details>
+          <summary>Do I need a server?</summary>
+          <p>You need a machine that stays on for the Hub: a home server, NAS, Raspberry Pi or VPS. Linux is the supported platform. Desktop builds that include a Hub can also run one on your computer while the app is open, which is fine for trying it, but then mail only syncs while the app runs.</p>
+        </details>
+        <details>
+          <summary>Do I have to open ports or get a domain?</summary>
+          <p>No. The Hub needs no inbound ports for mail sync, so it works behind NAT. Tailscale is the recommended way for your devices to reach it. A domain with HTTPS is only needed if you want a public address.</p>
+        </details>
+        <details>
+          <summary>Does Postern replace my email provider?</summary>
+          <p>No. Postern is a client. Your addresses stay with Gmail, Microsoft, Fastmail or your own mail server, and Postern connects to them.</p>
+        </details>
+        <details>
+          <summary>Where do my mailbox passwords go?</summary>
+          <p>They are encrypted on your Hub. The desktop and phone apps fetch them once to connect directly to your providers and store them encrypted on the device. The Hub logs every fetch, and revoking a device wipes its copy.</p>
+        </details>
+        <details>
+          <summary>Where are the desktop and phone apps?</summary>
+          <p>Desktop downloads for macOS, Windows and Linux will be published on GitHub Releases. The iOS and Android apps have no store listing yet, so for now you build them from source.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section license" aria-labelledby="license-title">
+    <div class="wrap">
+      <h2 id="license-title">License</h2>
+      <p>Postern is source-available under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial License 1.0.0</a>, plus an additional permission.</p>
+      <ul class="ticks license-list">
+        <li>You may run the Hub and the apps for any purpose to handle your own mail, including work mail.</li>
+        <li>You may read, change and share the source for noncommercial purposes.</li>
+        <li class="no">You may not sell it, sublicense it, or offer it to others as a hosted or commercial service.</li>
+      </ul>
+      <p class="fine">This summary is not legal advice. <a href="https://github.com/TheOriUHD/postern/blob/main/LICENSE.md">LICENSE.md</a> is the binding text.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
+      <p>A postern is a small private gate in a castle wall.</p>
+    </div>
+    <nav aria-label="Footer">
+      <ul>
+        <li><a href="https://github.com/TheOriUHD/postern">GitHub</a></li>
+        <li><a href="https://github.com/TheOriUHD/postern/blob/main/docs/self-hosting.md">Self-hosting guide</a></li>
+        <li><a href="https://github.com/TheOriUHD/postern/blob/main/SECURITY.md">Report a security issue</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="wrap footer-note">
+    <p>This site sets no cookies and loads nothing from other servers.</p>
+  </div>
+</footer>
+</body>
+</html>

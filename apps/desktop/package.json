@@ -1,0 +1,36 @@
+{
+  "name": "@postern/desktop",
+  "productName": "Postern",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Postern for macOS, Windows and Linux: connects to your own Hub.",
+  "author": "The Postern authors",
+  "license": "SEE LICENSE IN ../../LICENSE.md",
+  "homepage": "https://github.com/TheOriUHD/postern",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "start": "node scripts/build.mjs && electron .",
+    "smoke": "node scripts/build.mjs && electron . --smoke-test",
+    "e2e:direct": "node scripts/build.mjs && node scripts/e2e-direct.mjs",
+    "screenshot": "node scripts/build.mjs && electron . --smoke-test --screenshot=release/connect.png",
+    "icons": "node scripts/icons.mjs",
+    "bundle-hub": "node scripts/bundle-hub.mjs",
+    "dist": "node scripts/dist.mjs",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@postern/protocol": "workspace:*",
+    "@resvg/resvg-js": "2.6.2",
+    "@types/node": "^24.19.2",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
+    "esbuild": "0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

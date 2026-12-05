@@ -1,0 +1,89 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "devmail",
+      "runtimeExecutable": "go",
+      "runtimeArgs": [
+        "run",
+        "./hub/cmd/devmail",
+        "--imap",
+        "127.0.0.1:1143",
+        "--smtp",
+        "127.0.0.1:1025",
+        "--http",
+        "127.0.0.1:1080"
+      ],
+      "port": 1080
+    },
+    {
+      "name": "hub",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "POSTERN_DEV=1",
+        "POSTERN_BACKUP_INTERVAL=0",
+        "./hub/bin/postern-hub",
+        "serve",
+        "--data-dir",
+        "./data/dev",
+        "--listen",
+        "127.0.0.1:8080"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "devmail-big",
+      "runtimeExecutable": "go",
+      "runtimeArgs": [
+        "run",
+        "./hub/cmd/devmail",
+        "--imap",
+        "127.0.0.1:2143",
+        "--smtp",
+        "127.0.0.1:2025",
+        "--http",
+        "127.0.0.1:2080",
+        "--per-account",
+        "25000",
+        "--days",
+        "1500"
+      ],
+      "port": 2080
+    },
+    {
+      "name": "hub-big",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "POSTERN_DEV=1",
+        "POSTERN_BACKUP_INTERVAL=0",
+        "./hub/bin/postern-hub",
+        "serve",
+        "--data-dir",
+        "./data/big",
+        "--listen",
+        "127.0.0.1:8090"
+      ],
+      "port": 8090
+    },
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@postern/web",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@postern/site",
+        "preview"
+      ],
+      "port": 4173
+    }
+  ]
+}

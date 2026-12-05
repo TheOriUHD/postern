@@ -1,0 +1,27 @@
+{
+  "name": "@postern/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform-neutral Postern client: API client, sync engine, entity store, thread list cache, optimistic outbox, FakeHub.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./idb": "./src/idb.ts",
+    "./fake": "./src/fake/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@postern/protocol": "workspace:*",
+    "chrono-node": "^2.10.3"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.7",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.0"
+  }
+}

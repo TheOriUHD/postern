@@ -1,0 +1,277 @@
+package mail
+
+import (
+	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/provider"
+)
+
+// Protocol mirrors owned by mail-core (packages/protocol/src/index.ts). The
+// shared ones (Message, ThreadSummary, Identity, ...) live in mailapi.
+
+// ServerConfig is protocol ServerConfig.
+type ServerConfig = provider.ServerConfig
+
+// Mailbox is protocol Mailbox.
+type Mailbox struct {
+	ID            string        `json:"id"`
+	Email         string        `json:"email"`
+	DisplayName   string        `json:"displayName"`
+	Provider      string        `json:"provider"`
+	ProviderLabel string        `json:"providerLabel"`
+	Color         string        `json:"color"`
+	Status        string        `json:"status"`
+	StatusMessage string        `json:"statusMessage,omitempty"`
+	LastSyncAt    string        `json:"lastSyncAt,omitempty"`
+	Backfill      Backfill      `json:"backfill"`
+	Notify        string        `json:"notify"`
+	SortOrder     int           `json:"sortOrder"`
+	CreatedAt     string        `json:"createdAt"`
+	IMAP          *ServerConfig `json:"imap,omitempty"`
+	SMTP          *ServerConfig `json:"smtp,omitempty"`
+	Username      string        `json:"username,omitempty"`
+}
+
+// Backfill is protocol Mailbox.backfill.
+type Backfill struct {
+	Done     bool    `json:"done"`
+	Progress float64 `json:"progress"`
+}
+
+// DiscoverResult is protocol DiscoverResult.
+type DiscoverResult struct {
+	Email          string        `json:"email"`
+	Provider       string        `json:"provider"`
+	ProviderLabel  string        `json:"providerLabel"`
+	AuthMethods    []string      `json:"authMethods"`
+	IMAP           *ServerConfig `json:"imap,omitempty"`
+	SMTP           *ServerConfig `json:"smtp,omitempty"`
+	JMAPSessionURL string        `json:"jmapSessionUrl,omitempty"`
+	AppPasswordURL string        `json:"appPasswordUrl,omitempty"`
+	UsernameHint   string        `json:"usernameHint,omitempty"`
+	Help           string        `json:"help,omitempty"`
+}
+
+// AddMailboxRequest is the protocol AddMailboxRequest union.
+type AddMailboxRequest struct {
+	// ID and IdentityID are client-generated (a device engine that added the
+	// mailbox while the Hub was unreachable replays the request with the ids
+	// it already uses, DIRECT-MODE.md §11.4).
+	ID          string        `json:"id,omitempty"`
+	IdentityID  string        `json:"identityId,omitempty"`
+	Kind        string        `json:"kind"` // password | jmap
+	Email       string        `json:"email"`
+	DisplayName string        `json:"displayName"`
+	Username    string        `json:"username"`
+	Password    string        `json:"password"`
+	IMAP        *ServerConfig `json:"imap"`
+	SMTP        *ServerConfig `json:"smtp"`
+	SessionURL  string        `json:"sessionUrl"`
+	Token       string        `json:"token"`
+	Color       string        `json:"color"`
+	// kind "oauth" (device engines only): provider + refreshToken.
+	Provider     string `json:"provider,omitempty"`
+	RefreshToken string `json:"refreshToken,omitempty"`
+}
+
+// UpdateMailboxRequest is protocol UpdateMailboxRequest.
+type UpdateMailboxRequest struct {
+	DisplayName *string `json:"displayName"`
+	Color       *string `json:"color"`
+	Notify      *string `json:"notify"`
+	SortOrder   *int    `json:"sortOrder"`
+	Paused      *bool   `json:"paused"`
+}
+
+// UpdateCredentialsRequest is protocol UpdateCredentialsRequest.
+type UpdateCredentialsRequest struct {
+	Password *string       `json:"password"`
+	Token    *string       `json:"token"`
+	Username *string       `json:"username"`
+	IMAP     *ServerConfig `json:"imap"`
+	SMTP     *ServerConfig `json:"smtp"`
+}
+
+// OAuthStartRequest is protocol OAuthStartRequest.
+type OAuthStartRequest struct {
+	Provider  string `json:"provider"`
+	LoginHint string `json:"loginHint"`
+	ReturnTo  string `json:"returnTo"`
+	MailboxID string `json:"mailboxId"`
+}
+
+// DeviceFlowStartRequest is protocol DeviceFlowStartRequest.
+type DeviceFlowStartRequest struct {
+	Provider  string `json:"provider"`
+	LoginHint string `json:"loginHint"`
+	MailboxID string `json:"mailboxId"`
+}
+
+// DeviceFlowStart is protocol DeviceFlowStart.
+type DeviceFlowStart struct {
+	FlowID          string `json:"flowId"`
+	UserCode        string `json:"userCode"`
+	VerificationURI string `json:"verificationUri"`
+	ExpiresAt       string `json:"expiresAt"`
+	Interval        int    `json:"interval"`
+}
+
+// DeviceFlowStatus is protocol DeviceFlowStatus.
+type DeviceFlowStatus struct {
+	Status  string   `json:"status"`
+	Mailbox *Mailbox `json:"mailbox,omitempty"`
+	Message string   `json:"message,omitempty"`
+}
+
+// Folder is protocol Folder.
+type Folder struct {
+	ID          string `json:"id"`
+	MailboxID   string `json:"mailboxId"`
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	ParentID    string `json:"parentId,omitempty"`
+	Role        string `json:"role"`
+	Selectable  bool   `json:"selectable"`
+	UnreadCount int    `json:"unreadCount"`
+	TotalCount  int    `json:"totalCount"`
+	Favorite    bool   `json:"favorite"`
+	Hidden      bool   `json:"hidden"`
+	SortOrder   int    `json:"sortOrder"`
+}
+
+// Space is protocol Space.
+type Space struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Color      string   `json:"color"`
+	Icon       string   `json:"icon,omitempty"`
+	MailboxIDs []string `json:"mailboxIds"`
+	SortOrder  int      `json:"sortOrder"`
+}
+
+// Tag is protocol Tag.
+type Tag struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Color     string `json:"color"`
+	SortOrder int    `json:"sortOrder"`
+}
+
+// Split is protocol Split.
+type Split struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Builtin   bool   `json:"builtin"`
+	Query     string `json:"query,omitempty"`
+	Enabled   bool   `json:"enabled"`
+	SortOrder int    `json:"sortOrder"`
+}
+
+// Contact is protocol Contact.
+type Contact struct {
+	ID              string   `json:"id"`
+	Name            string   `json:"name,omitempty"`
+	Emails          []string `json:"emails"`
+	VIP             bool     `json:"vip"`
+	Blocked         bool     `json:"blocked"`
+	AllowImages     bool     `json:"allowImages"`
+	Screening       string   `json:"screening"`
+	LastContactedAt string   `json:"lastContactedAt,omitempty"`
+	MessageCount    int      `json:"messageCount"`
+	SentCount       int      `json:"sentCount"`
+}
+
+// MessageBody is protocol MessageBody.
+type MessageBody struct {
+	MessageID       string `json:"messageId"`
+	HTML            string `json:"html,omitempty"`
+	Text            string `json:"text,omitempty"`
+	RemoteContent   string `json:"remoteContent"`
+	TrackersBlocked int    `json:"trackersBlocked"`
+}
+
+// ThreadPage is protocol ThreadPage.
+type ThreadPage struct {
+	Threads    []mailapi.ThreadSummary `json:"threads"`
+	NextCursor *string                 `json:"nextCursor"`
+}
+
+// CountPair is {total, unread}.
+type CountPair struct {
+	Total  int `json:"total"`
+	Unread int `json:"unread"`
+}
+
+// Counts is protocol Counts.
+type Counts struct {
+	Views     map[string]CountPair    `json:"views"`
+	Splits    map[string]CountPair    `json:"splits"`
+	Mailboxes map[string]MailboxCount `json:"mailboxes"`
+	Tags      map[string]CountPair    `json:"tags"`
+}
+
+// MailboxCount is Counts.mailboxes[id].
+type MailboxCount struct {
+	InboxUnread int `json:"inboxUnread"`
+}
+
+// SearchSuggestion is protocol SearchSuggestion.
+type SearchSuggestion struct {
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Insert string `json:"insert"`
+}
+
+// ProviderApps is protocol ProviderApps.
+type ProviderApps struct {
+	Google    GoogleApp    `json:"google"`
+	Microsoft MicrosoftApp `json:"microsoft"`
+}
+
+// GoogleApp is ProviderApps.google.
+type GoogleApp struct {
+	ClientID    string `json:"clientId"`
+	HasSecret   bool   `json:"hasSecret"`
+	RedirectURI string `json:"redirectUri"`
+	Source      string `json:"source"`
+}
+
+// MicrosoftApp is ProviderApps.microsoft.
+type MicrosoftApp struct {
+	ClientID string `json:"clientId"`
+	Tenant   string `json:"tenant"`
+	Source   string `json:"source"`
+}
+
+// SyncHealth is protocol SyncHealth.
+type SyncHealth struct {
+	Mailbox      Mailbox `json:"mailbox"`
+	OwnerEmail   string  `json:"ownerEmail"`
+	MessageCount int     `json:"messageCount"`
+	LastError    string  `json:"lastError,omitempty"`
+	LastErrorAt  string  `json:"lastErrorAt,omitempty"`
+	LagSeconds   *int64  `json:"lagSeconds,omitempty"`
+}
+
+// Mailbox statuses (protocol MailboxStatus).
+const (
+	StatusConnecting  = "connecting"
+	StatusBackfilling = "backfilling"
+	StatusLive        = "live"
+	StatusDegraded    = "degraded"
+	StatusAuthError   = "auth_error"
+	StatusPaused      = "paused"
+)
+
+// Change-log entity names emitted by mail-core.
+const (
+	entMailbox    = "mailbox"
+	entFolder     = "folder"
+	entIdentity   = "identity"
+	entSpace      = "space"
+	entTag        = "tag"
+	entThread     = "thread"
+	entMessage    = "message"
+	entSplit      = "split"
+	entContact    = "contact"
+	entInvalidate = "invalidate"
+)

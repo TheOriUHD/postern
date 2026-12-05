@@ -1,0 +1,30 @@
+# Postern Hub behind Caddy (automatic HTTPS).
+#
+# 1. Point mail.example.com at this server; open ports 80 and 443.
+# 2. Replace mail.example.com below and copy this file to /etc/caddy/Caddyfile.
+# 3. In /etc/postern/hub.env (or the container environment) set:
+#      POSTERN_PUBLIC_URL=https://mail.example.com
+#      POSTERN_TRUST_PROXY=true
+#      POSTERN_LISTEN=127.0.0.1:8080
+# 4. sudo systemctl reload caddy
+#
+# Caddy proxies WebSockets (/api/v1/ws) and sets X-Forwarded-For/-Proto/-Host
+# automatically. With Docker Compose, use the "caddy" profile instead
+# (deploy/docker/compose.yaml) — it runs the same configuration.
+
+mail.example.com {
+	encode zstd gzip
+
+	# Attachments up to POSTERN_MAX_UPLOAD_MB (default 25 MB) plus MIME overhead.
+	request_body {
+		max_size 40MB
+	}
+
+	reverse_proxy 127.0.0.1:8080 {
+		# Stream responses (downloads, long-lived requests) without buffering.
+		flush_interval -1
+	}
+
+	# No access log on purpose: request URLs can carry signed image-proxy tokens.
+	# Add a `log` block if you need one.
+}

@@ -1,0 +1,103 @@
+# electron-builder configuration for Postern desktop.
+# Build: pnpm --filter @postern/desktop dist   (scripts/dist.mjs wraps electron-builder)
+#
+# Signing and notarization are picked up from environment variables when set:
+#   macOS:   CSC_LINK, CSC_KEY_PASSWORD; notarization with APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID
+#            (or APPLE_API_KEY + APPLE_API_KEY_ID + APPLE_API_ISSUER)
+#   Windows: WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD
+# Without them, builds are unsigned and auto-update stays off.
+appId: app.postern.desktop
+productName: Postern
+copyright: Copyright © 2026 The Postern authors
+directories:
+  output: release
+  buildResources: packaging # not "build/": the repo .gitignore ignores build directories
+
+# main/preload/renderer are bundled by esbuild into dist/, so no node_modules ship.
+files:
+  - dist/**
+  - assets/**
+  - package.json
+  - "!**/*.map"
+asar: true
+npmRebuild: false
+
+# Optional embedded Hub: scripts/bundle-hub.mjs puts a per-platform binary in
+# resources/hub/<os>-<arch>/ ; missing directories are simply skipped.
+extraResources:
+  - from: resources/hub/${os}-${arch}
+    to: hub
+    filter:
+      - "**/*"
+
+protocols:
+  - name: Email
+    schemes: [mailto]
+    role: Viewer
+
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  # Unsigned Apple Silicon builds: re-apply the ad-hoc signature after flipping fuses
+  # (otherwise the kernel kills the modified binary). Real signing happens afterwards.
+  resetAdHocDarwinSignature: true
+
+publish:
+  - provider: github
+    owner: TheOriUHD
+    repo: postern
+    releaseType: release
+
+mac:
+  category: public.app-category.productivity
+  icon: packaging/icon.icns
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
+  darkModeSupport: true
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip # required by the macOS auto-updater
+      arch: [arm64, x64]
+  extendInfo:
+    NSHumanReadableCopyright: Copyright © 2026 The Postern authors
+dmg:
+  artifactName: Postern-${version}-${arch}.dmg
+  title: Postern ${version}
+
+win:
+  icon: packaging/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Postern-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  shortcutName: Postern
+
+linux:
+  icon: packaging/icons
+  category: Network;Email;Office
+  synopsis: Fast mail client for your self-hosted Postern Hub
+  description: Postern connects to your own Hub and keeps every mailbox in sync across devices.
+  maintainer: Postern maintainers <maintainers@example.org>
+  vendor: Postern
+  mimeTypes:
+    - x-scheme-handler/mailto
+  target:
+    - target: AppImage
+      arch: [x64, arm64]
+    - target: deb
+      arch: [x64, arm64]
+    - target: rpm
+      arch: [x64]
+  artifactName: Postern-${version}-${arch}.${ext}

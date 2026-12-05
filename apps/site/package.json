@@ -1,0 +1,15 @@
+{
+  "name": "@postern/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The public website for Postern (postern.theoriginuhd.de). Static HTML and CSS, built with Vite.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/check-dist.mjs",
+    "preview": "vite preview --port 4173 --strictPort"
+  },
+  "devDependencies": {
+    "vite": "^8.3.6"
+  }
+}
