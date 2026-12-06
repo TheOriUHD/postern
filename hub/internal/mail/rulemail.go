@@ -8,6 +8,7 @@ import (
 
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/provider"
+	"postern/hub/internal/quiet"
 	"postern/hub/internal/store"
 )
 
@@ -85,6 +86,7 @@ func (s *Service) ImportMessage(ctx context.Context, userID, mailboxID, folderID
 			remote = r
 		}
 	}
+	defer quiet.Begin(quiet.ProviderWrite)()
 	err = w.interactive(ctx, true, false, func(a provider.Adapter, _ provider.Caps) error {
 		imp, ok := a.(provider.Importer)
 		if !ok {
@@ -123,6 +125,7 @@ func (s *Service) CopyMessage(ctx context.Context, userID, messageID, folderID s
 		return err
 	}
 	if s.capsOf(ctx, mbx).Labels {
+		defer quiet.Begin(quiet.ProviderWrite)()
 		err := w.interactive(ctx, true, true, func(a provider.Adapter, _ provider.Caps) error {
 			_, err := a.Apply(ctx, provider.Operation{Kind: provider.OpAddLabel, Refs: []provider.MessageRef{m.ref()}, TargetFolderRemoteID: f.RemoteID})
 			return err

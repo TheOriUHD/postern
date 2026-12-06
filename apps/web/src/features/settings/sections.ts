@@ -32,5 +32,5 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "reading", label: "Reading & sending", group: "App", keywords: "images undo send swipe" },
   { id: "shortcuts", label: "Keyboard shortcuts", group: "App", keywords: "keys hotkeys" },
   { id: "ai", label: "AI assist", group: "App" },
-  { id: "admin", label: "Admin", group: "Hub", admin: true, keywords: "users invites hub" },
+  { id: "admin", label: "Admin", group: "Hub", admin: true, keywords: "users invites hub updates version upgrade" },
 ];

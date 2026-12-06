@@ -56,6 +56,9 @@ export interface SyncEvents {
   changes: Change[];
   /** A changes pull (or bootstrap) finished successfully: the store is up to date with the server. */
   synced: undefined;
+  /** The Hub is about to restart into a new version (updating), or won't after all. Apps say
+   *  "Your Hub is updating" instead of "offline" while it restarts. */
+  hubUpdating: { version: string; updating: boolean };
   [k: string]: unknown;
 }
 
@@ -679,6 +682,12 @@ export class SyncEngine {
       case "session.revoked":
         void this.handleRevoked();
         break;
+      case "hub.updating": {
+        const hub = this.store.getSingleton("hub");
+        if (hub) this.store.setSingleton("hub", { ...hub, updating: msg.updating });
+        this.events.emit("hubUpdating", { version: msg.version, updating: msg.updating });
+        break;
+      }
       case "pong":
         if (this.pongTimer) clearTimeout(this.pongTimer);
         this.pongTimer = null;

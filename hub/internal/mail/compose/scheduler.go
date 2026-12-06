@@ -13,6 +13,7 @@ import (
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/provider"
+	"postern/hub/internal/quiet"
 	"postern/hub/internal/store"
 )
 
@@ -339,6 +340,8 @@ func permanentf(format string, args ...any) error {
 
 // processItem sends one due outbox item.
 func (s *Service) processItem(ctx context.Context, e schedEntry) {
+	// From the claim to the stored result: an update waits until it is done.
+	defer quiet.Begin(quiet.Send)()
 	item, ok, err := s.beginSending(ctx, e)
 	if err != nil {
 		s.log.Error("claim outbox item", "id", e.id, "err", err)

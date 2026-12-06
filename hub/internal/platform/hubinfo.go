@@ -34,6 +34,8 @@ type HubInfo struct {
 	PublicURL         *string `json:"publicUrl"`
 	Auth              hubAuth `json:"auth"`
 	WebPushPublicKey  *string `json:"webPushPublicKey"`
+	// Updating: the Hub is installing an update and restarts in a moment.
+	Updating bool `json:"updating,omitempty"`
 }
 
 type hubAuth struct {
@@ -185,6 +187,7 @@ func (p *Platform) hubInfo(ctx context.Context, r *http.Request) (HubInfo, error
 			Registration: p.registrationMode(ctx),
 		},
 		WebPushPublicKey: pub,
+		Updating:         p.updating.Load(),
 	}, nil
 }
 

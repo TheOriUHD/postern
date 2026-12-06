@@ -10,6 +10,7 @@ import (
 	"postern/hub/internal/core"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/provider"
+	"postern/hub/internal/quiet"
 	"postern/hub/internal/store"
 )
 
@@ -421,6 +422,8 @@ func (w *worker) execOp(ctx context.Context, op *opRow) (bool, error) {
 	if err := w.acquire(ctx); err != nil {
 		return false, err
 	}
+	// A change on its way to the provider: an update waits until it is done.
+	defer quiet.Begin(quiet.ProviderWrite)()
 	var res provider.OperationResult
 	var applyErr error
 	var targetRemote string

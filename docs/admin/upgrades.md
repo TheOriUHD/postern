@@ -141,13 +141,36 @@ the Hub first and the apps after it. The Hub also receives the security fixes, s
 
 ## Knowing when there is a new version
 
-The Hub does **not** check for updates. It contacts no update server, GitHub included, and the
-admin panel shows only the running version. To hear about new versions, watch the repository on
-GitHub (**Watch → Custom → Releases** on github.com/TheOriUHD/postern) or follow its commits.
+The Hub asks Postern's download server (`https://postern-updates.theoriginuhd.de`) for the newest
+version 20 seconds after it starts and then every 10 minutes. **Settings → Admin → Updates** shows
+the running version, the newest one with a **What's new** link, and **Check now**. The request
+carries nothing about your mail or accounts (see [Updates](../updates.md#what-a-check-sends)).
+`POSTERN_UPDATE_FEED=off` turns the checks off.
 
-Only two parts of Postern ask GitHub for the latest version: `deploy/install.sh` (when you run it
-without `--version`) and the desktop app (**Check for Updates…**, and automatic updates in signed
-builds unless `POSTERN_DISABLE_UPDATES=1` is set).
+**Channel**: **Stable** (the default) or **Beta**, which gets new versions first. Switching back
+to Stable never installs an older version; the Hub waits until Stable catches up.
+
+## Automatic updates
+
+A Hub that can replace itself shows **Update automatically** (on by default) and **Update now**:
+
+| Installed with | Updates itself? |
+|---|---|
+| The installer, with its self-update units (`deploy/systemd/README.md`) | Yes. The Hub downloads the new binary and checks its signature; a small root service swaps it in and restarts the Hub. |
+| Docker, with the `updater` service of `compose.yaml` and the image tag `latest` | Yes. The updater pulls the new image and recreates the Hub. |
+| Docker without the updater, or with `POSTERN_VERSION` pinned | No. The page shows `docker compose pull && docker compose up -d`. |
+| The `.deb` or `.rpm` package | No. Install the new package with your package manager. |
+| Built from source, or a Hub installed as `mailclient-hub` | No. The page shows the newest version; update as described above. |
+
+An automatic update waits until your Hub is quiet: no message is being sent, no change is being
+written to a mail provider and no backup is running. Open apps show that the Hub is updating
+while it restarts, which takes a few seconds. If the new version doesn't start within two
+minutes, the Hub goes back to the old one and says why on the Updates page. It tries that version
+again after 5 minutes, then after 15, then once an hour, until a newer version comes out or you
+press **Update now**.
+
+Going back restores the program, not the database: see [Going back](#going-back) if a new
+version changed it.
 
 ## Once releases exist
 

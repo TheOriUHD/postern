@@ -1,0 +1,53 @@
+# Postern Hub self-update — the small root step
+#
+# Started by postern-hub-update.path when the Hub has downloaded an update. Runs the
+# installed binary (root-owned) as `postern-hub update-apply`, which:
+#   - reads request.json and the archive from the Hub's folder into memory, never
+#     following symlinks, and checks the Ed25519 signature (built-in key), size and
+#     sha512 itself; only a newer version for this CPU is accepted;
+#   - keeps the current binary as /var/lib/postern-update/postern-hub.prev;
+#   - replaces its own executable (the path below) atomically and restarts postern-hub;
+#   - waits up to --timeout for the new Hub to report itself running, else puts the
+#     previous binary back and restarts again;
+#   - writes the outcome to /var/lib/postern-update/result.json for the Hub to show.
+#
+# ExecStart must name the same binary as postern-hub.service (installers rewrite
+# /usr/bin/postern-hub like there). Install contract: deploy/systemd/README.md.
+
+[Unit]
+Description=Postern Hub: install a downloaded update
+Documentation=https://github.com/TheOriUHD/postern/blob/main/docs/admin/upgrades.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/postern-hub update-apply --state-dir /var/lib/postern/update --unit postern-hub.service --timeout 2min
+TimeoutStartSec=10min
+# /var/lib/postern-update: the previous binary and result.json, readable by the Hub.
+StateDirectory=postern-update
+StateDirectoryMode=0755
+UMask=0022
+
+# ── Hardening ───────────────────────────────────────────────────────────────
+# Root, but only what the swap needs: read the Hub's folder, write the binary's folder.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/usr/bin -/usr/local/bin -/var/lib/postern/update
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

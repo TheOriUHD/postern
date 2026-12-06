@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,6 +14,7 @@ import (
 	"postern/hub/internal/clientmode"
 	"postern/hub/internal/config"
 	"postern/hub/internal/platform"
+	"postern/hub/internal/updates"
 	"postern/hub/internal/version"
 )
 
@@ -34,6 +36,9 @@ Usage:
   postern-hub import-mailmanager <mailmanager.db> [--user EMAIL] [--dry-run]
                                       Import MailManager's rules (in Test mode; stop the Hub first)
   postern-hub version                 Print version information
+  postern-hub updater                 Run the Docker updater service (compose.yaml's updater)
+  postern-hub update-apply            Install a downloaded update (root; run by
+                                      postern-hub-update.service, deploy/systemd/README.md)
 
 Global flags (also available as environment variables; the legacy MC_* names
 from before the rename to Postern are still read):
@@ -70,6 +75,17 @@ func run(ctx context.Context, cmd string, args []string) error {
 	case "help":
 		fmt.Print(usage)
 		return nil
+	case "updater":
+		// The compose updater: holds the Docker socket, recreates the Hub.
+		return updates.RunUpdater(ctx, os.Getenv, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	case "update-apply":
+		// The systemd install's root helper (postern-hub-update.service).
+		log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+		h, err := updates.HelperFromFlags(args, version.Version, log)
+		if err != nil {
+			return err
+		}
+		return h.Run(ctx)
 	}
 	for _, a := range args {
 		if a == "-h" || a == "--help" {

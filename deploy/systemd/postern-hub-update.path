@@ -1,0 +1,19 @@
+# Postern Hub self-update — watches for a downloaded update
+#
+# The Hub (user postern) downloads and verifies a new version, then writes
+# /var/lib/postern/update/request.json. This unit starts postern-hub-update.service,
+# which checks it all again as root, swaps the binary and restarts the Hub.
+# Install contract: deploy/systemd/README.md.
+#
+#   sudo systemctl enable --now postern-hub-update.path
+
+[Unit]
+Description=Postern Hub: watch for a downloaded update
+Documentation=https://github.com/TheOriUHD/postern/blob/main/docs/admin/upgrades.md
+
+[Path]
+PathExists=/var/lib/postern/update/request.json
+Unit=postern-hub-update.service
+
+[Install]
+WantedBy=paths.target

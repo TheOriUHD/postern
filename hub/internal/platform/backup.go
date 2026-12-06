@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"postern/hub/internal/config"
+	"postern/hub/internal/quiet"
 	"postern/hub/internal/store"
 	"postern/hub/internal/version"
 )
@@ -248,6 +249,7 @@ func (p *Platform) runScheduledBackup(ctx context.Context) {
 		return
 	}
 	defer p.backupBusy.Unlock()
+	defer quiet.Begin(quiet.Backup)()
 	start := time.Now()
 	path, err := writeBackup(ctx, p.d.Store, p.cfg, p.cfg.Backup.Dir)
 	if err != nil {

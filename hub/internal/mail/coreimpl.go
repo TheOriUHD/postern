@@ -15,6 +15,7 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/sanitize"
 	"postern/hub/internal/provider"
+	"postern/hub/internal/quiet"
 	"postern/hub/internal/store"
 )
 
@@ -89,6 +90,8 @@ func (s *Service) WithAdapter(ctx context.Context, userID, mailboxID string, fn 
 	if err != nil {
 		return err
 	}
+	// Callers write through it (send, rule actions): an update waits for it.
+	defer quiet.Begin(quiet.ProviderWrite)()
 	return w.interactive(ctx, true, false, fn)
 }
 

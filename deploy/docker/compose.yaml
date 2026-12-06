@@ -17,6 +17,11 @@
 #
 #   docker compose --profile caddy up -d
 #
+# Updates: the Hub checks for new versions and, with "Update automatically" on (Settings ›
+# Admin › Updates), installs them through the updater service below. It needs the image tag
+# "latest" (the default; a POSTERN_VERSION pinned in .env is left alone). Without the
+# updater: docker compose pull && docker compose up -d.
+#
 # Older .env files with MC_* / MAILCLIENT_* names keep working (they are read as a fallback).
 # Every variable is listed in .env.example (deploy/docker/.env.example).
 # Full guide: docs/self-hosting.md.
@@ -36,10 +41,16 @@ services:
       POSTERN_TRUST_PROXY: ${POSTERN_TRUST_PROXY:-${MC_TRUST_PROXY:-false}}
       POSTERN_RELAY_URL: ${POSTERN_RELAY_URL:-${MC_RELAY_URL:-}}
       POSTERN_LOG_FORMAT: ${POSTERN_LOG_FORMAT:-${MC_LOG_FORMAT:-text}}
+      # The updater below. Set POSTERN_UPDATER_URL= (empty) in .env when you remove it.
+      POSTERN_UPDATER_URL: ${POSTERN_UPDATER_URL-http://updater:7342}
       TZ: ${TZ:-UTC}
     volumes:
       - postern-data:/data # database, encrypted blobs, backups
       - postern-key:/key # master key: back it up SEPARATELY from /data
+      - postern-updater:/updater:ro # the updater's token (the updater writes it)
+    networks:
+      - default
+      - updater
     read_only: true
     tmpfs:
       - /tmp
@@ -48,6 +59,33 @@ services:
     cap_drop:
       - ALL
     stop_grace_period: 30s
+
+  # Installs Hub updates when the Hub asks (Settings › Admin › Updates). It is the Hub's own
+  # image run as `postern-hub updater`. It holds the Docker socket (root on this machine), so
+  # it can do only one thing: pull ghcr.io/theoriuhd/postern-hub:<version> and recreate the hub
+  # service from it, putting the old container back if the new Hub doesn't come up. It talks
+  # to the Hub only over the internal "updater" network, with a token it writes into the
+  # postern-updater volume. Remove this service to update by hand (see the top of this file).
+  updater:
+    image: ghcr.io/theoriuhd/postern-hub:${POSTERN_VERSION:-${MAILCLIENT_VERSION:-latest}}
+    command: ["updater"]
+    restart: unless-stopped
+    # Root for the Docker socket; no capabilities beyond that.
+    user: "0:0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - postern-updater:/updater
+    networks:
+      - updater
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    # The image's health check asks the Hub's port, which the updater doesn't have.
+    healthcheck:
+      disable: true
 
   caddy:
     image: caddy:2
@@ -82,3 +120,10 @@ volumes:
     name: ${POSTERN_KEY_VOLUME:-postern_postern-key}
   caddy-data:
   caddy-config:
+  postern-updater:
+
+networks:
+  default:
+  # Only the Hub and the updater; no way out (image pulls are done by Docker itself).
+  updater:
+    internal: true

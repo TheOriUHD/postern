@@ -11,6 +11,7 @@ import { copyWithToast } from "../../lib/clipboard";
 import { formatCount, inSentence, plural, t } from "../../lib/i18n";
 import { Empty, errorMessage, HubOffline, Loaded, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack } from "./common";
 import { formatLag, mailboxStatusText } from "./mailboxStatus";
+import { UpdatesSection } from "./Updates";
 
 function uptime(s: number): string {
   const d = Math.floor(s / 86400);
@@ -197,6 +198,8 @@ export function AdminSettings() {
           <Segmented label={t("New accounts")} value={hub?.auth.registration ?? "invite"} onChange={(v) => void saveHub({ registration: v })} options={[{ value: "invite", label: t("By invite") }, { value: "closed", label: t("Closed") }]} />
         </Row>
       </Section>
+
+      <UpdatesSection />
 
       <Section title={t("People")}>
         <Loaded load={users} what={t("the people on your Hub")}>

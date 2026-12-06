@@ -237,4 +237,20 @@ describe("SyncEngine protocol details (scripted socket, fake timers)", () => {
     expect(revoked).toBe(true);
     expect(store.getSingleton("user")).toBeNull();
   });
+
+  it("passes on that the Hub is updating", async () => {
+    vi.useFakeTimers();
+    const { engine, store } = scripted([]);
+    const heard: Array<{ version: string; updating: boolean }> = [];
+    engine.events.on("hubUpdating", (e) => heard.push(e));
+    await engine.start();
+    store.setSingleton("hub", { name: "Hub", version: "0.9.0", apiVersion: 1, capabilities: [], setupRequired: false, publicUrl: null, auth: { password: true, passkeys: false, oidc: null, registration: "invite" }, webPushPublicKey: null });
+    const ws = ScriptSocket.all[0]!;
+    ws.open();
+    ws.receive({ type: "hub.updating", version: "0.9.1", updating: true });
+    expect(heard).toEqual([{ version: "0.9.1", updating: true }]);
+    expect(store.getSingleton("hub")?.updating).toBe(true);
+    ws.receive({ type: "hub.updating", version: "0.9.1", updating: false });
+    expect(store.getSingleton("hub")?.updating).toBe(false);
+  });
 });

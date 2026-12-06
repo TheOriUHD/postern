@@ -19,5 +19,6 @@ export * from "./util/query";
 export * from "./util/mailto";
 export * from "./util/edge";
 export * from "./util/images";
+export * from "./util/version";
 export * from "./engine";
 export * from "./attachments";

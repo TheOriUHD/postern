@@ -2,6 +2,7 @@ import {
   API_BASE,
   CLIENT_HEADER,
   type AdminStatus,
+  type HubUpdateStatus,
   type AdminUser,
   type AddMailboxRequest,
   type AiConfig,
@@ -644,6 +645,11 @@ export class ApiClient {
     setGoogle: (input: GoogleAppInput) => this.put<ProviderApps>("/admin/providers/google", input),
     setMicrosoft: (input: MicrosoftAppInput) => this.put<ProviderApps>("/admin/providers/microsoft", input),
     syncHealth: () => this.get<{ mailboxes: SyncHealth[] }>("/admin/sync-health"),
+    /** The Hub's own updates (Settings › Admin › Updates). */
+    updates: () => this.get<HubUpdateStatus>("/admin/updates"),
+    setUpdates: (req: { auto?: boolean; channel?: HubUpdateStatus["channel"] }) => this.patch<HubUpdateStatus>("/admin/updates", req),
+    checkUpdates: () => this.post<HubUpdateStatus>("/admin/updates/check"),
+    installUpdate: () => this.post<HubUpdateStatus>("/admin/updates/install"),
   };
 
   // ───────────────────────────── mail: mailboxes ──

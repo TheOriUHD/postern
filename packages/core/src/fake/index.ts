@@ -10,6 +10,7 @@ import {
   type AddMailboxRequest,
   type ApiErrorBody,
   type AuthResult,
+  type HubUpdateStatus,
   type Bootstrap,
   type Change,
   type ClientKind,
@@ -169,6 +170,16 @@ export class FakeHub {
   attachmentData = new Map<ID, AttachmentData>();
   uploads = new Map<ID, { upload: Upload; blob: Blob }>();
   invites = new Map<ID, Invite>();
+  updates: HubUpdateStatus = {
+    current: "0.9.0",
+    channel: "stable",
+    auto: true,
+    method: "systemd",
+    canInstall: true,
+    latest: { version: "0.9.1", notes: "https://postern.theoriginuhd.de/changelog/#0.9.1" },
+    available: true,
+    state: "idle",
+  };
   securityEvents: SecurityEvent[] = [];
   passkeys: Array<{ id: ID; name: string; createdAt: string; lastUsedAt?: string }> = [];
   pairingClaims = new Map<ID, { code: string; status: "pending" | "approved" | "denied" | "expired"; deviceName: string; client: ClientKind; pollToken: string; expiresAt: string }>();
@@ -1878,6 +1889,12 @@ export class FakeHub {
           microsoft: { clientId: "", tenant: "common", source: "none" },
         });
       if (seg[1] === "providers" && method === "PUT") return this.handle({ ...req, method: "GET", url: "/api/v1/admin/providers" });
+      if (path === "/admin/updates" || path.startsWith("/admin/updates/")) {
+        if (method === "PATCH") this.updates = { ...this.updates, ...(B as Partial<HubUpdateStatus>) };
+        if (path === "/admin/updates/check") this.updates = { ...this.updates, checkedAt: iso(this.now()) };
+        if (path === "/admin/updates/install") this.updates = { ...this.updates, state: "installing" };
+        return ok(this.updates);
+      }
       if (path === "/admin/sync-health")
         return ok({
           mailboxes: [...this.mailboxes.values()].map((m, i) => ({ mailbox: m, ownerEmail: user.email, messageCount: [...this.messages.values()].filter((x) => x.mailboxId === m.id).length, lagSeconds: 4 + i * 7 })),

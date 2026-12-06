@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"postern/hub/internal/platform"
 	"postern/hub/internal/providers"
 	"postern/hub/internal/store"
+	"postern/hub/internal/updates"
 	"postern/hub/internal/vault"
 	"postern/hub/internal/version"
 )
@@ -56,6 +58,7 @@ type Hub struct {
 	Platform *platform.Platform
 	Mail     *mail.Service
 	Server   *api.Server
+	Updates  *updates.Service
 }
 
 // Build opens the data directory and constructs every subsystem.
@@ -98,10 +101,12 @@ func Build(ctx context.Context, cfg *config.Config, log *slog.Logger) (*Hub, err
 	}
 	srv := api.New(cfg, log, plat)
 	srv.Compress(true) // the Hub is reached over a network (the device engine is not)
+	upd := newUpdates(cfg, log, st, plat)
 	// Mail routes first so the platform's web-app catch-all ("/") is registered last.
 	m.Routes(srv)
+	upd.Routes(srv)
 	plat.Routes(srv)
-	return &Hub{Deps: d, Platform: plat, Mail: m, Server: srv}, nil
+	return &Hub{Deps: d, Platform: plat, Mail: m, Server: srv, Updates: upd}, nil
 }
 
 // Close releases resources.
@@ -154,6 +159,7 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	}
 	runBG("platform", h.Platform.Run)
 	runBG("mail", h.Mail.Run)
+	runBG("updates", h.Updates.Run)
 
 	httpSrv := &http.Server{
 		Addr:              cfg.Listen,
@@ -187,19 +193,31 @@ func Run(ctx context.Context, cfg *config.Config) error {
 		httpSrv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
 
+	addr := httpSrv.Addr
+	if addr == "" {
+		addr = ":http"
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		cancel()
+		wg.Wait()
+		return fmt.Errorf("http: %w", err)
+	}
 	go func() {
 		var err error
 		if httpSrv.TLSConfig != nil {
 			log.Info("listening (TLS)", "addr", httpSrv.Addr)
-			err = httpSrv.ListenAndServeTLS(cfg.TLS.CertFile, cfg.TLS.KeyFile)
+			err = httpSrv.ServeTLS(ln, cfg.TLS.CertFile, cfg.TLS.KeyFile)
 		} else {
 			log.Info("listening", "addr", httpSrv.Addr)
-			err = httpSrv.ListenAndServe()
+			err = httpSrv.Serve(ln)
 		}
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errc <- fmt.Errorf("http: %w", err)
 		}
 	}()
+	// Serving: the signal an update waits for before it keeps this version.
+	h.Updates.Started(ctx)
 
 	var runErr error
 	select {

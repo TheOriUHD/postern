@@ -133,6 +133,8 @@ export interface HubInfo {
    *  right now, and how many local changes wait to be synced to it. */
   hubOnline?: boolean;
   pendingChanges?: number;
+  /** The Hub is installing an update and restarts in a moment (Hubs from 0.9; see "hub.updating"). */
+  updating?: boolean;
 }
 
 /** POST /api/v1/setup — only while setupRequired. Creates the admin and signs in. */
@@ -1497,6 +1499,50 @@ export interface Invite {
 }
 /** PATCH /api/v1/admin/settings {hubName?, registration?} → HubInfo */
 
+/** How this Hub was installed, which decides how it is updated (docs/dev/UPDATES.md). */
+export type HubUpdateMethod =
+  | "systemd" // deploy/install.sh with the self-update units: the Hub updates itself
+  | "docker" // Docker Compose with the updater service: the Hub updates itself
+  | "docker-manual" // Docker without the updater
+  | "package" // .deb / .rpm
+  | "desktop" // the Hub inside the desktop app
+  | "manual"; // built from source, an install from before the rename, anything else
+
+/**
+ * GET /api/v1/admin/updates → HubUpdateStatus
+ * PATCH /api/v1/admin/updates {auto?, channel?} → HubUpdateStatus
+ * POST /api/v1/admin/updates/check → HubUpdateStatus (asks the feed now)
+ * POST /api/v1/admin/updates/install → 202 HubUpdateStatus ("Update now"; 409 when it can't)
+ */
+export interface HubUpdateStatus {
+  /** The running version. */
+  current: string;
+  channel: "stable" | "beta";
+  /** "Update automatically" (on by default). */
+  auto: boolean;
+  method: HubUpdateMethod;
+  /** The Hub can install updates itself ("Update now" is offered). */
+  canInstall: boolean;
+  /** How to update by hand, when the Hub can't (or for Docker, as a fallback). */
+  howTo?: string;
+  /** The newest version on the channel, once the feed was read. */
+  latest?: { version: string; date?: string; notes?: string };
+  /** latest is newer than current (and allowed on the channel). */
+  available: boolean;
+  checkedAt?: ISODate;
+  checkError?: string;
+  state: "idle" | "checking" | "downloading" | "waiting" | "installing" | "failed";
+  /** While waiting: what the Hub waits for ("send", "provider write", "backup"). */
+  busy?: string[];
+  /** Why the last update failed. */
+  error?: string;
+  failedVersion?: string;
+  /** When an automatic update of failedVersion is tried again. */
+  retryAt?: ISODate;
+  /** Why a Hub that could update itself can't right now (the Docker updater is missing, a pinned image tag). */
+  problem?: string;
+}
+
 /** GET /api/v1/admin/providers → ProviderApps; PUT /api/v1/admin/providers/google|microsoft */
 export interface ProviderApps {
   google: { clientId: string; hasSecret: boolean; redirectUri: string; source: "env" | "admin" | "none" };
@@ -1739,6 +1785,8 @@ export type ServerWsMessage =
   | { type: "session.revoked" }
   | { type: "pong" }
   | { type: "engine.status"; hubOnline: boolean; pendingChanges: number; lastSyncAt?: ISODate } // engine mode only
+  /** The Hub is about to restart into `version` (updating: true), or won't after all (false). */
+  | { type: "hub.updating"; version: string; updating: boolean }
   | { type: "error"; code: ErrorCode; message: string };
 
 export type ClientWsMessage = { type: "auth"; token: string } | { type: "ping" };

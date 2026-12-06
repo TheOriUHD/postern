@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"postern/hub/internal/api"
@@ -63,6 +64,9 @@ type Platform struct {
 
 	capsMu    sync.Mutex
 	extraCaps map[string]bool
+
+	// updating: an update is being installed (AnnounceUpdating).
+	updating atomic.Bool
 
 	statusMu   sync.Mutex
 	blobCache  cachedSize

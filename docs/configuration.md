@@ -233,6 +233,17 @@ Access turns it away. Setup: [Cloudflare](reach/cloudflare.md).
 `doctor` checks that the relay answers. The relay has its own settings (`RELAY_*`, `APNS_*`,
 `FCM_*`), described in [Run your own relay](relay/run-your-own.md).
 
+## Updates
+
+| Variable | Default | Docker | What it does |
+|---|---|---|---|
+| `POSTERN_UPDATE_FEED` | `https://postern-updates.theoriginuhd.de` | `compose.override.yaml` | Where the Hub looks for new versions. `off` stops the checks (Settings › Admin › Updates then says so). |
+| `POSTERN_SELF_UPDATE` | empty | – | `systemd` lets a Hub installed with the self-update units hand updates to the root helper. Set by `postern-hub.service.d/self-update.conf`, not by hand ([deploy/systemd/README.md](https://github.com/TheOriUHD/postern/blob/main/deploy/systemd/README.md)). |
+| `POSTERN_UPDATER_URL` | empty | set by `compose.yaml` | The compose `updater` service (`http://updater:7342`). Empty: the Hub doesn't update itself and shows the manual commands. |
+| `POSTERN_UPDATER_TOKEN_FILE` | `/updater/token` | – | The token the updater writes and the Hub reads. |
+
+How updates are checked and installed: [Upgrades](admin/upgrades.md#automatic-updates).
+
 ## Single sign-on (OIDC)
 
 | Variable | Default | Docker | What it does |
