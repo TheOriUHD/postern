@@ -2,7 +2,7 @@
   "name": "@postern/desktop",
   "productName": "Postern",
   "desktopName": "postern.desktop",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
   "description": "Postern for Linux: connects to your own Hub.",
   "author": "The Postern authors",
