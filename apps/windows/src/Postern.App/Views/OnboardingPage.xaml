@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Postern.App.Views.OnboardingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Border MaxWidth="480" Padding="40,36" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12">
+            <StackPanel Spacing="16">
+                <Image Source="ms-appx:///Assets/Postern-256.png" Width="56" Height="56" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Welcome to Postern" />
+                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="Postern gets your mail from your Postern Hub, the mail service you or your family run. Enter its address to connect this computer." />
+
+                <InfoBar x:Name="Message" IsClosable="True" IsOpen="False" />
+
+                <TextBox x:Name="HubBox" Header="Hub address" PlaceholderText="mail.example.com"
+                         InputScope="Url" IsSpellCheckEnabled="False" TextChanged="OnHubTextChanged" KeyDown="OnHubKeyDown"
+                         AutomationProperties.Name="Hub address" />
+
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button x:Name="ContinueButton" Style="{StaticResource AccentButtonStyle}" Content="Continue" IsEnabled="False" Click="OnContinue" MinWidth="120" />
+                    <Button x:Name="CancelButton" Content="Cancel" Visibility="Collapsed" Click="OnCancel" />
+                    <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
+                    <TextBlock x:Name="BusyText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+
+                <HyperlinkButton x:Name="OpenHubLink" Content="Open the Hub in your browser" Visibility="Collapsed" Click="OnOpenHub" Padding="0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

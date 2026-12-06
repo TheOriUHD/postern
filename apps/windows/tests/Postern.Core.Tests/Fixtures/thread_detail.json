@@ -1,0 +1,86 @@
+{
+  "thread": {
+    "id": "thr_01m93fahfekzqfd623gwd5z088",
+    "subject": "Aggregation theory, revisited",
+    "snippet": "Aggregation theory, revisited Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum. Cras",
+    "participants": [
+      {
+        "name": "Weekly Insights",
+        "email": "newsletter@weekly-insights.example"
+      }
+    ],
+    "lastFrom": {
+      "name": "Weekly Insights",
+      "email": "newsletter@weekly-insights.example"
+    },
+    "messageCount": 1,
+    "unreadCount": 1,
+    "lastMessageAt": "2026-12-05T12:49:06.000Z",
+    "mailboxIds": [
+      "mbx_01m93facpptm95rpd5kyetc8rp"
+    ],
+    "folderIds": [
+      "fld_taiyeuy6klj4skowyn47rgkytd"
+    ],
+    "tagIds": [],
+    "flagged": false,
+    "hasAttachments": false,
+    "draftCount": 0,
+    "inInbox": true,
+    "pinned": false,
+    "muted": false,
+    "category": "newsletters",
+    "isVip": false,
+    "screened": false,
+    "sortKey": "2026-12-05T12:49:06.000Z"
+  },
+  "messages": [
+    {
+      "id": "msg_qancuevefquvcncdb7xqwaxzml",
+      "threadId": "thr_01m93fahfekzqfd623gwd5z088",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "folderIds": [
+        "fld_taiyeuy6klj4skowyn47rgkytd"
+      ],
+      "from": {
+        "name": "Weekly Insights",
+        "email": "newsletter@weekly-insights.example"
+      },
+      "to": [
+        {
+          "name": "Alex Rivera",
+          "email": "you@personal.test"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "replyTo": [],
+      "subject": "Aggregation theory, revisited",
+      "date": "2026-12-05T12:49:06.000Z",
+      "snippet": "Aggregation theory, revisited Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum. Cras",
+      "seen": false,
+      "flagged": false,
+      "answered": false,
+      "isDraft": false,
+      "tagIds": [],
+      "attachments": [],
+      "size": 2541,
+      "messageIdHeader": "245.c0810a63@weekly-insights.example",
+      "references": [],
+      "listUnsubscribe": {
+        "url": "https://weekly-insights.example/unsubscribe?list=weekly&u=7f3a9",
+        "mailto": "mailto:unsubscribe@weekly-insights.example?subject=unsubscribe-weekly",
+        "oneClick": false
+      },
+      "warnings": [],
+      "bodyState": "available"
+    }
+  ],
+  "newestBody": {
+    "messageId": "msg_qancuevefquvcncdb7xqwaxzml",
+    "html": "<div style=\"margin: 0; background: #f4f4f4\"><table width=\"600\" align=\"center\" style=\"background: #fff; font-family: Helvetica,Arial,sans-serif\"><tbody><tr><td><img width=\"600\" alt=\"Weekly Insights\"/></td></tr><tr><td style=\"padding: 24px\"><h1>Aggregation theory, revisited</h1><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum. Cras mattis consectetur purus sit amet fermentum.</p><p><img width=\"552\" alt=\"\"/></p><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum. Cras mattis consectetur purus sit amet fermentum.</p><p><a href=\"https://weekly-insights.example/read?id=52\" target=\"_blank\" rel=\"noopener noreferrer\">Read more →</a></p></td></tr><tr><td style=\"font-size: 12px; color: #888; padding: 24px\">You are receiving this because you subscribed. <a href=\"https://weekly-insights.example/unsubscribe?list=weekly&amp;u=7f3a9\" target=\"_blank\" rel=\"noopener noreferrer\">Unsubscribe</a></td></tr></tbody></table></div>",
+    "text": "Aggregation theory, revisited\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum. Cras mattis consectetur purus sit amet fermentum.\n\nUnsubscribe: https://weekly-insights.example/unsubscribe",
+    "remoteContent": "blocked",
+    "trackersBlocked": 1
+  }
+}

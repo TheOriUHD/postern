@@ -1,0 +1,115 @@
+{
+  "cursor": 354,
+  "changes": [
+    {
+      "seq": 348,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_ad5fkdjl5wczxy5fb47oaefses",
+      "data": {
+        "id": "fld_ad5fkdjl5wczxy5fb47oaefses",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Inbox",
+        "path": "Inbox",
+        "role": "inbox",
+        "selectable": true,
+        "unreadCount": 7,
+        "totalCount": 101,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 0
+      }
+    },
+    {
+      "seq": 352,
+      "entity": "thread",
+      "op": "upsert",
+      "id": "thr_01m93fsahc9061600hsh9vx876",
+      "data": {
+        "id": "thr_01m93fsahc9061600hsh9vx876",
+        "subject": "Fixture ping",
+        "snippet": "Hello from the fixture run.",
+        "participants": [
+          {
+            "email": "jordan@example.test"
+          }
+        ],
+        "lastFrom": {
+          "email": "jordan@example.test"
+        },
+        "messageCount": 1,
+        "unreadCount": 1,
+        "lastMessageAt": "2026-12-05T16:14:53.000Z",
+        "mailboxIds": [
+          "mbx_01m93facpbwzekxnc8vy71mkh0"
+        ],
+        "folderIds": [
+          "fld_ad5fkdjl5wczxy5fb47oaefses"
+        ],
+        "tagIds": [],
+        "flagged": false,
+        "hasAttachments": false,
+        "draftCount": 0,
+        "inInbox": true,
+        "pinned": false,
+        "muted": false,
+        "category": "people",
+        "isVip": false,
+        "screened": false,
+        "sortKey": "2026-12-05T16:14:53.000Z"
+      }
+    },
+    {
+      "seq": 353,
+      "entity": "message",
+      "op": "upsert",
+      "id": "msg_75gmoadvf5n2bwqsxmplqdqh4b",
+      "data": {
+        "id": "msg_75gmoadvf5n2bwqsxmplqdqh4b",
+        "threadId": "thr_01m93fsahc9061600hsh9vx876",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "folderIds": [
+          "fld_ad5fkdjl5wczxy5fb47oaefses"
+        ],
+        "from": {
+          "email": "jordan@example.test"
+        },
+        "to": [
+          {
+            "email": "you@work.test"
+          }
+        ],
+        "cc": [],
+        "bcc": [],
+        "replyTo": [],
+        "subject": "Fixture ping",
+        "date": "2026-12-05T16:14:53.000Z",
+        "snippet": "Hello from the fixture run.",
+        "seen": false,
+        "flagged": false,
+        "answered": false,
+        "isDraft": false,
+        "tagIds": [],
+        "attachments": [],
+        "size": 459,
+        "messageIdHeader": "1796487293278053000.38da6b00@example.test",
+        "references": [],
+        "warnings": [
+          {
+            "kind": "first_time_sender",
+            "message": "This is the first message from jordan@example.test. Be careful with links and attachments."
+          }
+        ],
+        "bodyState": "available"
+      }
+    },
+    {
+      "seq": 354,
+      "entity": "invalidate",
+      "op": "upsert",
+      "id": "counts",
+      "data": {}
+    }
+  ],
+  "hasMore": false
+}

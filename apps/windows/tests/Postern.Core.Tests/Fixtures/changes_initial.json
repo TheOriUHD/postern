@@ -1,0 +1,349 @@
+{
+  "cursor": 20,
+  "changes": [
+    {
+      "seq": 1,
+      "entity": "user",
+      "op": "upsert",
+      "id": "usr_01m93facn8mxp4tgb4tmqx7edw",
+      "data": {
+        "id": "usr_01m93facn8mxp4tgb4tmqx7edw",
+        "email": "pat@example.test",
+        "name": "Pat",
+        "role": "admin",
+        "totpEnabled": false,
+        "passkeyCount": 0,
+        "createdAt": "2026-12-05T16:06:44.136Z"
+      }
+    },
+    {
+      "seq": 2,
+      "entity": "device",
+      "op": "upsert",
+      "id": "dev_01m93fahbvxz7ehs0c826xjesz",
+      "data": {
+        "id": "dev_01m93fahbvxz7ehs0c826xjesz",
+        "name": "Engine laptop",
+        "client": "ios",
+        "platform": "iOS",
+        "createdAt": "2026-12-05T16:06:48.955Z",
+        "lastSeenAt": "2026-12-05T16:06:48.955Z",
+        "lastIp": "127.0.0.1",
+        "current": true,
+        "pushEnabled": false
+      }
+    },
+    {
+      "seq": 3,
+      "entity": "settings",
+      "op": "upsert",
+      "id": "account",
+      "data": {
+        "theme": "system",
+        "accent": "#3b6cf6",
+        "density": "comfortable",
+        "readingPane": "right",
+        "conversationView": true,
+        "markReadOnOpen": "immediately",
+        "undoSendSeconds": 10,
+        "remoteImages": "known",
+        "splitInbox": false,
+        "screener": false,
+        "swipeLeft": "archive",
+        "swipeRight": "read",
+        "shortcuts": "default",
+        "customShortcuts": {},
+        "notifyMode": "all",
+        "quietHours": {
+          "enabled": false,
+          "start": "22:00",
+          "end": "07:00"
+        },
+        "notifyPreviewOnMobile": true,
+        "defaultReply": "reply",
+        "sendShortcut": "mod+enter",
+        "afterArchive": "next",
+        "language": "system",
+        "timeFormat": "system",
+        "aiEnabled": false,
+        "hubMailCopy": "auto"
+      }
+    },
+    {
+      "seq": 4,
+      "entity": "deviceSettings",
+      "op": "upsert",
+      "id": "dev_01m93fahbvxz7ehs0c826xjesz",
+      "data": {
+        "notifications": true,
+        "sound": true,
+        "cacheDays": 90,
+        "appLock": false
+      }
+    },
+    {
+      "seq": 7,
+      "entity": "identity",
+      "op": "upsert",
+      "id": "idn_01m93facpbwzekxnc8vyfp4c08",
+      "data": {
+        "id": "idn_01m93facpbwzekxnc8vyfp4c08",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "email": "you@work.test",
+        "name": "You",
+        "signatureHtml": "",
+        "isDefault": true,
+        "sortOrder": 0
+      }
+    },
+    {
+      "seq": 8,
+      "entity": "identity",
+      "op": "upsert",
+      "id": "idn_01m93facpsayyay6nmxr5rgzsp",
+      "data": {
+        "id": "idn_01m93facpsayyay6nmxr5rgzsp",
+        "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+        "email": "you@personal.test",
+        "name": "You",
+        "signatureHtml": "",
+        "isDefault": true,
+        "sortOrder": 1
+      }
+    },
+    {
+      "seq": 9,
+      "entity": "space",
+      "op": "upsert",
+      "id": "spc_01m93facqah500mmnq7bh5ty2a",
+      "data": {
+        "id": "spc_01m93facqah500mmnq7bh5ty2a",
+        "name": "Work",
+        "color": "#2f5fe8",
+        "mailboxIds": [],
+        "sortOrder": 0
+      }
+    },
+    {
+      "seq": 10,
+      "entity": "split",
+      "op": "upsert",
+      "id": "people",
+      "data": {
+        "id": "people",
+        "name": "People",
+        "builtin": true,
+        "enabled": true,
+        "sortOrder": 0
+      }
+    },
+    {
+      "seq": 11,
+      "entity": "split",
+      "op": "upsert",
+      "id": "notifications",
+      "data": {
+        "id": "notifications",
+        "name": "Notifications",
+        "builtin": true,
+        "enabled": true,
+        "sortOrder": 1
+      }
+    },
+    {
+      "seq": 12,
+      "entity": "split",
+      "op": "upsert",
+      "id": "newsletters",
+      "data": {
+        "id": "newsletters",
+        "name": "Newsletters",
+        "builtin": true,
+        "enabled": true,
+        "sortOrder": 2
+      }
+    },
+    {
+      "seq": 13,
+      "entity": "mailbox",
+      "op": "upsert",
+      "id": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "data": {
+        "id": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "email": "you@work.test",
+        "displayName": "You",
+        "provider": "imap",
+        "providerLabel": "IMAP",
+        "color": "#2f5fe8",
+        "status": "backfilling",
+        "backfill": {
+          "done": false,
+          "progress": 0
+        },
+        "notify": "default",
+        "sortOrder": 0,
+        "createdAt": "2026-12-05T16:06:44.171Z",
+        "imap": {
+          "host": "127.0.0.1",
+          "port": 21143,
+          "security": "none"
+        },
+        "smtp": {
+          "host": "127.0.0.1",
+          "port": 21025,
+          "security": "none"
+        },
+        "username": "you@work.test"
+      }
+    },
+    {
+      "seq": 14,
+      "entity": "mailbox",
+      "op": "upsert",
+      "id": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "data": {
+        "id": "mbx_01m93facpptm95rpd5kyetc8rp",
+        "email": "you@personal.test",
+        "displayName": "You",
+        "provider": "imap",
+        "providerLabel": "IMAP",
+        "color": "#e8632f",
+        "status": "backfilling",
+        "backfill": {
+          "done": false,
+          "progress": 0
+        },
+        "notify": "default",
+        "sortOrder": 1,
+        "createdAt": "2026-12-05T16:06:44.185Z",
+        "imap": {
+          "host": "127.0.0.1",
+          "port": 21143,
+          "security": "none"
+        },
+        "smtp": {
+          "host": "127.0.0.1",
+          "port": 21025,
+          "security": "none"
+        },
+        "username": "you@personal.test"
+      }
+    },
+    {
+      "seq": 15,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_ad5fkdjl5wczxy5fb47oaefses",
+      "data": {
+        "id": "fld_ad5fkdjl5wczxy5fb47oaefses",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Inbox",
+        "path": "Inbox",
+        "role": "inbox",
+        "selectable": true,
+        "unreadCount": 6,
+        "totalCount": 100,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 0
+      }
+    },
+    {
+      "seq": 16,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_hygdupjtnvusmkp5pd3hdbdofv",
+      "data": {
+        "id": "fld_hygdupjtnvusmkp5pd3hdbdofv",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Sent",
+        "path": "Sent",
+        "role": "sent",
+        "selectable": true,
+        "unreadCount": 0,
+        "totalCount": 8,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 2
+      }
+    },
+    {
+      "seq": 17,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_raulaainbfb4ljfbpbfvsbny4c",
+      "data": {
+        "id": "fld_raulaainbfb4ljfbpbfvsbny4c",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Drafts",
+        "path": "Drafts",
+        "role": "drafts",
+        "selectable": true,
+        "unreadCount": 0,
+        "totalCount": 2,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 1
+      }
+    },
+    {
+      "seq": 18,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_ocwbuer6dhs6dsr5sgsokjhtmd",
+      "data": {
+        "id": "fld_ocwbuer6dhs6dsr5sgsokjhtmd",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Archive",
+        "path": "Archive",
+        "role": "archive",
+        "selectable": true,
+        "unreadCount": 0,
+        "totalCount": 29,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 3
+      }
+    },
+    {
+      "seq": 19,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_6uiqdrdd4b5ms2ru7jri6ut5ai",
+      "data": {
+        "id": "fld_6uiqdrdd4b5ms2ru7jri6ut5ai",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Clients",
+        "path": "Clients",
+        "role": "custom",
+        "selectable": true,
+        "unreadCount": 0,
+        "totalCount": 0,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 10
+      }
+    },
+    {
+      "seq": 20,
+      "entity": "folder",
+      "op": "upsert",
+      "id": "fld_jy5kfjcxe2g5fpf6pt3ro6qtou",
+      "data": {
+        "id": "fld_jy5kfjcxe2g5fpf6pt3ro6qtou",
+        "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+        "name": "Acme",
+        "path": "Clients/Acme",
+        "parentId": "fld_6uiqdrdd4b5ms2ru7jri6ut5ai",
+        "role": "custom",
+        "selectable": true,
+        "unreadCount": 0,
+        "totalCount": 1,
+        "favorite": false,
+        "hidden": false,
+        "sortOrder": 10
+      }
+    }
+  ],
+  "hasMore": true
+}

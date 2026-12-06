@@ -1,0 +1,32 @@
+{
+  "name": "Dev Hub",
+  "version": "dev",
+  "apiVersion": 1,
+  "capabilities": [
+    "calendarInvites",
+    "followUp",
+    "imageProxy",
+    "invites",
+    "pairing",
+    "rules",
+    "screener",
+    "search",
+    "sendLater",
+    "sendWithDraft",
+    "snooze",
+    "splits",
+    "templates",
+    "totp",
+    "undoSend",
+    "webPush"
+  ],
+  "setupRequired": false,
+  "publicUrl": null,
+  "auth": {
+    "password": true,
+    "passkeys": false,
+    "oidc": null,
+    "registration": "invite"
+  },
+  "webPushPublicKey": "BECS7GOgI_PFLEziFKfzpm3fcfa8qweerAIOcHvPVjk-DKI2T-G4B3_7KrAghdZ7vdYpE0-6EHbsgcSVH2tZLeU"
+}

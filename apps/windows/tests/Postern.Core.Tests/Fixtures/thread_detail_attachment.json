@@ -1,0 +1,116 @@
+{
+  "thread": {
+    "id": "thr_01m93faheayrgxtxdvf7ake1jy",
+    "subject": "Invitation: Atlas weekly sync @ Tue Dec 8 15:00 UTC",
+    "snippet": "Priya Shah has invited you to Atlas weekly sync. When: Tue, 08 Dec 2026 15:00:00 UTC Where: Zoom Accept / Decline in your calendar app.",
+    "participants": [
+      {
+        "name": "Priya Shah",
+        "email": "priya@acme.example"
+      }
+    ],
+    "lastFrom": {
+      "name": "Priya Shah",
+      "email": "priya@acme.example"
+    },
+    "messageCount": 1,
+    "unreadCount": 1,
+    "lastMessageAt": "2026-12-04T08:54:36.000Z",
+    "mailboxIds": [
+      "mbx_01m93facpbwzekxnc8vy71mkh0"
+    ],
+    "folderIds": [
+      "fld_ad5fkdjl5wczxy5fb47oaefses"
+    ],
+    "tagIds": [],
+    "flagged": false,
+    "hasAttachments": true,
+    "draftCount": 0,
+    "inInbox": true,
+    "pinned": false,
+    "muted": false,
+    "category": "people",
+    "isVip": false,
+    "screened": false,
+    "sortKey": "2026-12-04T08:54:36.000Z"
+  },
+  "messages": [
+    {
+      "id": "msg_3fklmxi7zhnt3n4tqgzvq4fprh",
+      "threadId": "thr_01m93faheayrgxtxdvf7ake1jy",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "folderIds": [
+        "fld_ad5fkdjl5wczxy5fb47oaefses"
+      ],
+      "from": {
+        "name": "Priya Shah",
+        "email": "priya@acme.example"
+      },
+      "to": [
+        {
+          "name": "Alex Rivera",
+          "email": "you@work.test"
+        },
+        {
+          "name": "Jordan Lee",
+          "email": "jordan@acme.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "replyTo": [],
+      "subject": "Invitation: Atlas weekly sync @ Tue Dec 8 15:00 UTC",
+      "date": "2026-12-04T08:54:36.000Z",
+      "snippet": "Priya Shah has invited you to Atlas weekly sync. When: Tue, 08 Dec 2026 15:00:00 UTC Where: Zoom Accept / Decline in your calendar app.",
+      "seen": false,
+      "flagged": false,
+      "answered": false,
+      "isDraft": false,
+      "tagIds": [],
+      "attachments": [
+        {
+          "id": "att_01m93fahkb994qa6r9tt6f4y9z",
+          "filename": "invite.ics",
+          "contentType": "application/ics",
+          "size": 594,
+          "inline": false
+        }
+      ],
+      "size": 2500,
+      "messageIdHeader": "40.61e3003e@acme.example",
+      "references": [],
+      "warnings": [],
+      "invite": {
+        "method": "REQUEST",
+        "uid": "atlas-sync-1642244928@acme.example",
+        "summary": "Atlas weekly sync",
+        "start": "2026-12-08T15:00:00.000Z",
+        "end": "2026-12-08T16:00:00.000Z",
+        "allDay": false,
+        "location": "Zoom",
+        "organizer": {
+          "name": "Priya Shah",
+          "email": "priya@acme.example"
+        },
+        "attendees": [
+          {
+            "email": "you@work.test",
+            "status": "needs-action"
+          },
+          {
+            "email": "jordan@acme.example",
+            "status": "needs-action"
+          }
+        ],
+        "myStatus": "needs-action"
+      },
+      "bodyState": "available"
+    }
+  ],
+  "newestBody": {
+    "messageId": "msg_3fklmxi7zhnt3n4tqgzvq4fprh",
+    "text": "Priya Shah has invited you to Atlas weekly sync.\n\nWhen: Tue, 08 Dec 2026 15:00:00 UTC\nWhere: Zoom\n\nAccept / Decline in your calendar app.",
+    "remoteContent": "none",
+    "trackersBlocked": 0
+  }
+}

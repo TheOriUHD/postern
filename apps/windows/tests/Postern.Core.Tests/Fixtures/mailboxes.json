@@ -1,0 +1,60 @@
+{
+  "mailboxes": [
+    {
+      "id": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "email": "you@work.test",
+      "displayName": "You",
+      "provider": "imap",
+      "providerLabel": "IMAP",
+      "color": "#2f5fe8",
+      "status": "live",
+      "lastSyncAt": "2026-12-05T16:06:49.659Z",
+      "backfill": {
+        "done": true,
+        "progress": 1
+      },
+      "notify": "default",
+      "sortOrder": 0,
+      "createdAt": "2026-12-05T16:06:44.171Z",
+      "imap": {
+        "host": "127.0.0.1",
+        "port": 21143,
+        "security": "none"
+      },
+      "smtp": {
+        "host": "127.0.0.1",
+        "port": 21025,
+        "security": "none"
+      },
+      "username": "you@work.test"
+    },
+    {
+      "id": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "email": "you@personal.test",
+      "displayName": "You",
+      "provider": "imap",
+      "providerLabel": "IMAP",
+      "color": "#e8632f",
+      "status": "live",
+      "lastSyncAt": "2026-12-05T16:06:49.615Z",
+      "backfill": {
+        "done": true,
+        "progress": 1
+      },
+      "notify": "default",
+      "sortOrder": 1,
+      "createdAt": "2026-12-05T16:06:44.185Z",
+      "imap": {
+        "host": "127.0.0.1",
+        "port": 21143,
+        "security": "none"
+      },
+      "smtp": {
+        "host": "127.0.0.1",
+        "port": 21025,
+        "security": "none"
+      },
+      "username": "you@personal.test"
+    }
+  ]
+}

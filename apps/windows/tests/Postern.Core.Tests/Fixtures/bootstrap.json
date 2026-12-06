@@ -1,0 +1,465 @@
+{
+  "cursor": 347,
+  "device": {
+    "client": "ios",
+    "createdAt": "2026-12-05T16:06:48.955Z",
+    "current": true,
+    "id": "dev_01m93fahbvxz7ehs0c826xjesz",
+    "lastIp": "127.0.0.1",
+    "lastSeenAt": "2026-12-05T16:06:48.955Z",
+    "name": "Engine laptop",
+    "platform": "iOS",
+    "pushEnabled": false
+  },
+  "drafts": [],
+  "folderPrefs": [],
+  "folders": [
+    {
+      "id": "fld_ad5fkdjl5wczxy5fb47oaefses",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Inbox",
+      "path": "Inbox",
+      "role": "inbox",
+      "selectable": true,
+      "unreadCount": 6,
+      "totalCount": 100,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 0
+    },
+    {
+      "id": "fld_raulaainbfb4ljfbpbfvsbny4c",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Drafts",
+      "path": "Drafts",
+      "role": "drafts",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 2,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 1
+    },
+    {
+      "id": "fld_hygdupjtnvusmkp5pd3hdbdofv",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Sent",
+      "path": "Sent",
+      "role": "sent",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 8,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 2
+    },
+    {
+      "id": "fld_ocwbuer6dhs6dsr5sgsokjhtmd",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Archive",
+      "path": "Archive",
+      "role": "archive",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 29,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 3
+    },
+    {
+      "id": "fld_w6scxs4iq3l6qk2co2l5giuot7",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Junk",
+      "path": "Junk",
+      "role": "spam",
+      "selectable": true,
+      "unreadCount": 4,
+      "totalCount": 4,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 7
+    },
+    {
+      "id": "fld_x4jytwydwufq2oczwpvq56q6zp",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Trash",
+      "path": "Trash",
+      "role": "trash",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 3,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 8
+    },
+    {
+      "id": "fld_6uiqdrdd4b5ms2ru7jri6ut5ai",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Clients",
+      "path": "Clients",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 0,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "fld_jy5kfjcxe2g5fpf6pt3ro6qtou",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Acme",
+      "path": "Clients/Acme",
+      "parentId": "fld_6uiqdrdd4b5ms2ru7jri6ut5ai",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 1,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "fld_oye633wzlkru763mhrrcfxiyko",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Projects",
+      "path": "Projects",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 0,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "fld_445imftgz4j4c2vmvzvzxhap4m",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "name": "Atlas",
+      "path": "Projects/Atlas",
+      "parentId": "fld_oye633wzlkru763mhrrcfxiyko",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 3,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "fld_taiyeuy6klj4skowyn47rgkytd",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Inbox",
+      "path": "Inbox",
+      "role": "inbox",
+      "selectable": true,
+      "unreadCount": 5,
+      "totalCount": 83,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 0
+    },
+    {
+      "id": "fld_nj6uniyfrotos6wzdmo5rlwuid",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Drafts",
+      "path": "Drafts",
+      "role": "drafts",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 2,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 1
+    },
+    {
+      "id": "fld_h66h5msvzvvpcgnlocbbp4urol",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Sent",
+      "path": "Sent",
+      "role": "sent",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 5,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 2
+    },
+    {
+      "id": "fld_pdaxs4b2ps255hkt4777xutbs4",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Archive",
+      "path": "Archive",
+      "role": "archive",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 27,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 3
+    },
+    {
+      "id": "fld_fuyk7au56m7duerf3uhc7jaz65",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Junk",
+      "path": "Junk",
+      "role": "spam",
+      "selectable": true,
+      "unreadCount": 4,
+      "totalCount": 4,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 7
+    },
+    {
+      "id": "fld_dgktagi4mpzkobi2t7b527sy7m",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Trash",
+      "path": "Trash",
+      "role": "trash",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 3,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 8
+    },
+    {
+      "id": "fld_ns5epbt3qiwzwqcoz5yq672m7s",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Family",
+      "path": "Family",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 3,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "fld_z62fttjp6bhyhjo3j6lp6eu6wk",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Receipts",
+      "path": "Receipts",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 1,
+      "totalCount": 21,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "fld_r3f4l6pbq6fkayxx63qhg33cke",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "name": "Travel",
+      "path": "Travel",
+      "role": "custom",
+      "selectable": true,
+      "unreadCount": 0,
+      "totalCount": 2,
+      "favorite": false,
+      "hidden": false,
+      "sortOrder": 10
+    }
+  ],
+  "hub": {
+    "apiVersion": 1,
+    "auth": {
+      "password": true,
+      "passkeys": false,
+      "oidc": null,
+      "registration": "invite"
+    },
+    "capabilities": [
+      "calendarInvites",
+      "followUp",
+      "imageProxy",
+      "invites",
+      "pairing",
+      "rules",
+      "screener",
+      "search",
+      "sendLater",
+      "snooze",
+      "splits",
+      "templates",
+      "totp",
+      "undoSend",
+      "webPush"
+    ],
+    "engineVersion": "dev",
+    "hubUrl": "http://127.0.0.1:28080",
+    "mode": "engine",
+    "name": "Dev Hub",
+    "publicUrl": null,
+    "setupRequired": false,
+    "version": "dev",
+    "webPushPublicKey": "BECS7GOgI_PFLEziFKfzpm3fcfa8qweerAIOcHvPVjk-DKI2T-G4B3_7KrAghdZ7vdYpE0-6EHbsgcSVH2tZLeU"
+  },
+  "identities": [
+    {
+      "id": "idn_01m93facpbwzekxnc8vyfp4c08",
+      "mailboxId": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "email": "you@work.test",
+      "name": "You",
+      "signatureHtml": "",
+      "isDefault": true,
+      "sortOrder": 0
+    },
+    {
+      "id": "idn_01m93facpsayyay6nmxr5rgzsp",
+      "mailboxId": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "email": "you@personal.test",
+      "name": "You",
+      "signatureHtml": "",
+      "isDefault": true,
+      "sortOrder": 1
+    }
+  ],
+  "mailboxes": [
+    {
+      "id": "mbx_01m93facpbwzekxnc8vy71mkh0",
+      "email": "you@work.test",
+      "displayName": "You",
+      "provider": "imap",
+      "providerLabel": "IMAP",
+      "color": "#2f5fe8",
+      "status": "live",
+      "lastSyncAt": "2026-12-05T16:06:49.659Z",
+      "backfill": {
+        "done": true,
+        "progress": 1
+      },
+      "notify": "default",
+      "sortOrder": 0,
+      "createdAt": "2026-12-05T16:06:44.171Z",
+      "imap": {
+        "host": "127.0.0.1",
+        "port": 21143,
+        "security": "none"
+      },
+      "smtp": {
+        "host": "127.0.0.1",
+        "port": 21025,
+        "security": "none"
+      },
+      "username": "you@work.test"
+    },
+    {
+      "id": "mbx_01m93facpptm95rpd5kyetc8rp",
+      "email": "you@personal.test",
+      "displayName": "You",
+      "provider": "imap",
+      "providerLabel": "IMAP",
+      "color": "#e8632f",
+      "status": "live",
+      "lastSyncAt": "2026-12-05T16:06:49.615Z",
+      "backfill": {
+        "done": true,
+        "progress": 1
+      },
+      "notify": "default",
+      "sortOrder": 1,
+      "createdAt": "2026-12-05T16:06:44.185Z",
+      "imap": {
+        "host": "127.0.0.1",
+        "port": 21143,
+        "security": "none"
+      },
+      "smtp": {
+        "host": "127.0.0.1",
+        "port": 21025,
+        "security": "none"
+      },
+      "username": "you@personal.test"
+    }
+  ],
+  "marks": [],
+  "outbox": [],
+  "rules": [],
+  "senders": [],
+  "serverTime": "2026-12-05T16:07:05.734Z",
+  "settings": {
+    "account": {
+      "theme": "system",
+      "accent": "#3b6cf6",
+      "density": "comfortable",
+      "readingPane": "right",
+      "conversationView": true,
+      "markReadOnOpen": "immediately",
+      "undoSendSeconds": 10,
+      "remoteImages": "known",
+      "splitInbox": false,
+      "screener": false,
+      "swipeLeft": "archive",
+      "swipeRight": "read",
+      "shortcuts": "default",
+      "customShortcuts": {},
+      "notifyMode": "all",
+      "quietHours": {
+        "enabled": false,
+        "start": "22:00",
+        "end": "07:00"
+      },
+      "notifyPreviewOnMobile": true,
+      "defaultReply": "reply",
+      "sendShortcut": "mod+enter",
+      "afterArchive": "next",
+      "language": "system",
+      "timeFormat": "system",
+      "aiEnabled": false,
+      "hubMailCopy": "auto"
+    },
+    "device": {
+      "notifications": true,
+      "sound": true,
+      "cacheDays": 90,
+      "appLock": false
+    }
+  },
+  "spaces": [
+    {
+      "id": "spc_01m93facqah500mmnq7bh5ty2a",
+      "name": "Work",
+      "color": "#2f5fe8",
+      "mailboxIds": [],
+      "sortOrder": 0
+    }
+  ],
+  "splits": [
+    {
+      "id": "people",
+      "name": "People",
+      "builtin": true,
+      "enabled": true,
+      "sortOrder": 0
+    },
+    {
+      "id": "notifications",
+      "name": "Notifications",
+      "builtin": true,
+      "enabled": true,
+      "sortOrder": 1
+    },
+    {
+      "id": "newsletters",
+      "name": "Newsletters",
+      "builtin": true,
+      "enabled": true,
+      "sortOrder": 2
+    }
+  ],
+  "tags": [],
+  "templates": [],
+  "user": {
+    "id": "usr_01m93facn8mxp4tgb4tmqx7edw",
+    "email": "pat@example.test",
+    "name": "Pat",
+    "role": "admin",
+    "totpEnabled": false,
+    "passkeyCount": 0,
+    "createdAt": "2026-12-05T16:06:44.136Z"
+  }
+}

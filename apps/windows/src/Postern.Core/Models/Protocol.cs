@@ -1,0 +1,408 @@
+// C# mirror of the parts of packages/protocol/src/index.ts the Windows app uses.
+// Field names and optionality follow the TypeScript interfaces exactly; the JSON
+// uses camelCase (see PosternJson). Enumerations that the server may extend
+// (status, role, provider, …) stay strings, so a newer engine never breaks decoding.
+// Keep this file in step with the protocol package; the tests decode JSON captured
+// from a real engine (tests/Postern.Core.Tests/Fixtures).
+
+using System.Text.Json;
+
+namespace Postern.Core.Models;
+
+public sealed record Address
+{
+    public string? Name { get; init; }
+    public string Email { get; init; } = "";
+
+    /// <summary>Name when present, else the address.</summary>
+    public string Display => string.IsNullOrWhiteSpace(Name) ? Email : Name!;
+}
+
+public sealed record ApiErrorBody
+{
+    public ApiError? Error { get; init; }
+}
+
+public sealed record ApiError
+{
+    public string Code { get; init; } = "";
+    public string Message { get; init; } = "";
+    public JsonElement? Details { get; init; }
+}
+
+// ─────────────────────────────────────────────── Hub info, auth ──
+
+public sealed record HubInfo
+{
+    public string Name { get; init; } = "";
+    public string Version { get; init; } = "";
+    public int ApiVersion { get; init; }
+    public List<string> Capabilities { get; init; } = [];
+    public bool SetupRequired { get; init; }
+    public bool? SetupCodeRequired { get; init; }
+    public string? PublicUrl { get; init; }
+    public HubAuthInfo Auth { get; init; } = new();
+    public string? WebPushPublicKey { get; init; }
+    /// <summary>"hub" or "engine" (served by a device's local mail engine).</summary>
+    public string? Mode { get; init; }
+    public string? HubUrl { get; init; }
+    public string? EngineVersion { get; init; }
+    public bool? HubOnline { get; init; }
+    public int? PendingChanges { get; init; }
+}
+
+public sealed record HubAuthInfo
+{
+    public bool Password { get; init; }
+    public bool Passkeys { get; init; }
+    public OidcInfo? Oidc { get; init; }
+    /// <summary>"invite" or "closed".</summary>
+    public string Registration { get; init; } = "";
+}
+
+public sealed record OidcInfo
+{
+    public string Name { get; init; } = "";
+}
+
+public sealed record User
+{
+    public string Id { get; init; } = "";
+    public string Email { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Role { get; init; } = "";
+    public bool TotpEnabled { get; init; }
+    public int PasskeyCount { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
+
+public sealed record Device
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>"web" | "desktop" | "ios" | "android".</summary>
+    public string Client { get; init; } = "";
+    public string Platform { get; init; } = "";
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset LastSeenAt { get; init; }
+    public string? LastIp { get; init; }
+    public bool Current { get; init; }
+    public bool PushEnabled { get; init; }
+}
+
+/// <summary>Result of a sign-in; POST /api/v1/auth/app-token returns it with <see cref="Token"/>.</summary>
+public sealed record AuthResult
+{
+    public User User { get; init; } = new();
+    public Device Device { get; init; } = new();
+    public string? Token { get; init; }
+    /// <summary>Access-gateway (Cloudflare Access) headers to send on every request to the Hub.</summary>
+    public Dictionary<string, string>? EdgeHeaders { get; init; }
+}
+
+// ─────────────────────────────────────────────────── Mailboxes ──
+
+public sealed record ServerConfig
+{
+    public string Host { get; init; } = "";
+    public int Port { get; init; }
+    /// <summary>"tls" | "starttls" | "none".</summary>
+    public string Security { get; init; } = "";
+    public bool? InsecureSkipVerify { get; init; }
+}
+
+public sealed record BackfillState
+{
+    public bool Done { get; init; }
+    /// <summary>0..1</summary>
+    public double Progress { get; init; }
+}
+
+public sealed record Mailbox
+{
+    public string Id { get; init; } = "";
+    public string Email { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+    /// <summary>"imap" | "gmail" | "microsoft" | "jmap".</summary>
+    public string Provider { get; init; } = "";
+    public string ProviderLabel { get; init; } = "";
+    /// <summary>Hex colour, the mailbox's marker on every row.</summary>
+    public string Color { get; init; } = "";
+    /// <summary>"connecting" | "backfilling" | "live" | "degraded" | "auth_error" | "paused".</summary>
+    public string Status { get; init; } = "";
+    public string? StatusMessage { get; init; }
+    public DateTimeOffset? LastSyncAt { get; init; }
+    public BackfillState Backfill { get; init; } = new();
+    /// <summary>"default" | "all" | "vip" | "none".</summary>
+    public string Notify { get; init; } = "";
+    public int SortOrder { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public ServerConfig? Imap { get; init; }
+    public ServerConfig? Smtp { get; init; }
+    public string? Username { get; init; }
+}
+
+public sealed record Space
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Color { get; init; } = "";
+    public string? Icon { get; init; }
+    public List<string> MailboxIds { get; init; } = [];
+    public int SortOrder { get; init; }
+}
+
+public static class FolderRoles
+{
+    public const string Inbox = "inbox", Sent = "sent", Drafts = "drafts", Archive = "archive", Trash = "trash",
+        Spam = "spam", All = "all", Important = "important", Starred = "starred", Custom = "custom";
+}
+
+public sealed record Folder
+{
+    public string Id { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>"Clients/Acme"</summary>
+    public string Path { get; init; } = "";
+    public string? ParentId { get; init; }
+    /// <summary>See <see cref="FolderRoles"/>.</summary>
+    public string Role { get; init; } = "";
+    public bool Selectable { get; init; }
+    public int UnreadCount { get; init; }
+    public int TotalCount { get; init; }
+    public bool Favorite { get; init; }
+    public bool Hidden { get; init; }
+    public int SortOrder { get; init; }
+}
+
+public sealed record Tag
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Color { get; init; } = "";
+    public int SortOrder { get; init; }
+}
+
+// ─────────────────────────────────────────── Threads, messages ──
+
+public sealed record ThreadSummary
+{
+    public string Id { get; init; } = "";
+    public string Subject { get; init; } = "";
+    public string Snippet { get; init; } = "";
+    public List<Address> Participants { get; init; } = [];
+    public Address LastFrom { get; init; } = new();
+    public int MessageCount { get; init; }
+    public int UnreadCount { get; init; }
+    public DateTimeOffset LastMessageAt { get; init; }
+    public List<string> MailboxIds { get; init; } = [];
+    public List<string> FolderIds { get; init; } = [];
+    public List<string> TagIds { get; init; } = [];
+    public bool Flagged { get; init; }
+    public bool HasAttachments { get; init; }
+    public int DraftCount { get; init; }
+    public bool InInbox { get; init; }
+    public bool Pinned { get; init; }
+    public bool Muted { get; init; }
+    public DateTimeOffset? SnoozedUntil { get; init; }
+    public DateTimeOffset? FollowUpAt { get; init; }
+    /// <summary>"people" | "notifications" | "newsletters".</summary>
+    public string Category { get; init; } = "";
+    public bool IsVip { get; init; }
+    public bool Screened { get; init; }
+    /// <summary>Server list position; absent on older engines (use LastMessageAt).</summary>
+    public DateTimeOffset? SortKey { get; init; }
+}
+
+public sealed record Attachment
+{
+    public string Id { get; init; } = "";
+    public string Filename { get; init; } = "";
+    public string ContentType { get; init; } = "";
+    public long Size { get; init; }
+    public bool? SizeEstimated { get; init; }
+    public bool Inline { get; init; }
+    public string? ContentId { get; init; }
+}
+
+public sealed record SecurityWarning
+{
+    /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender".</summary>
+    public string Kind { get; init; } = "";
+    public string Message { get; init; } = "";
+}
+
+public sealed record InviteAttendee
+{
+    public string? Name { get; init; }
+    public string Email { get; init; } = "";
+    public string Status { get; init; } = "";
+}
+
+public sealed record CalendarInvite
+{
+    public string Method { get; init; } = "";
+    public string Uid { get; init; } = "";
+    public string Summary { get; init; } = "";
+    public DateTimeOffset Start { get; init; }
+    public DateTimeOffset? End { get; init; }
+    public bool AllDay { get; init; }
+    public string? Location { get; init; }
+    public Address? Organizer { get; init; }
+    public List<InviteAttendee> Attendees { get; init; } = [];
+    public string? MyStatus { get; init; }
+}
+
+public sealed record ListUnsubscribe
+{
+    public string? Url { get; init; }
+    public string? Mailto { get; init; }
+    public bool OneClick { get; init; }
+}
+
+public sealed record Message
+{
+    public string Id { get; init; } = "";
+    public string ThreadId { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public List<string> FolderIds { get; init; } = [];
+    public Address From { get; init; } = new();
+    public List<Address> To { get; init; } = [];
+    public List<Address> Cc { get; init; } = [];
+    public List<Address> Bcc { get; init; } = [];
+    public List<Address> ReplyTo { get; init; } = [];
+    public string Subject { get; init; } = "";
+    public DateTimeOffset Date { get; init; }
+    public string Snippet { get; init; } = "";
+    public bool Seen { get; init; }
+    public bool Flagged { get; init; }
+    public bool Answered { get; init; }
+    public bool IsDraft { get; init; }
+    public List<string> TagIds { get; init; } = [];
+    public List<Attachment> Attachments { get; init; } = [];
+    public long Size { get; init; }
+    public string MessageIdHeader { get; init; } = "";
+    public string? InReplyTo { get; init; }
+    public List<string> References { get; init; } = [];
+    public ListUnsubscribe? ListUnsubscribe { get; init; }
+    public List<SecurityWarning> Warnings { get; init; } = [];
+    public CalendarInvite? Invite { get; init; }
+    /// <summary>"available" | "fetchable" | "unavailable".</summary>
+    public string BodyState { get; init; } = "";
+}
+
+public sealed record MessageBody
+{
+    public string MessageId { get; init; } = "";
+    /// <summary>Sanitised HTML from the engine; still rendered with scripts off and a strict CSP.</summary>
+    public string? Html { get; init; }
+    public string? Text { get; init; }
+    /// <summary>"none" | "blocked" | "loaded".</summary>
+    public string RemoteContent { get; init; } = "";
+    public int TrackersBlocked { get; init; }
+}
+
+public sealed record ThreadDetail
+{
+    public ThreadSummary Thread { get; init; } = new();
+    /// <summary>Oldest first.</summary>
+    public List<Message> Messages { get; init; } = [];
+    public MessageBody? NewestBody { get; init; }
+}
+
+public sealed record ThreadPage
+{
+    public List<ThreadSummary> Threads { get; init; } = [];
+    public string? NextCursor { get; init; }
+}
+
+public sealed record CountPair
+{
+    public int Total { get; init; }
+    public int Unread { get; init; }
+}
+
+public sealed record MailboxCount
+{
+    public int InboxUnread { get; init; }
+}
+
+public sealed record Counts
+{
+    public Dictionary<string, CountPair> Views { get; init; } = [];
+    public Dictionary<string, CountPair> Splits { get; init; } = [];
+    public Dictionary<string, MailboxCount> Mailboxes { get; init; } = [];
+    public Dictionary<string, CountPair> Tags { get; init; } = [];
+}
+
+public sealed record CheckMailResult
+{
+    public List<string> MailboxIds { get; init; } = [];
+}
+
+// ───────────────────────────────────────────────────────── Sync ──
+
+/// <summary>
+/// GET /api/v1/sync/bootstrap. Only the parts the Windows app uses so far; the other
+/// keys of the protocol's Bootstrap (settings, rules, drafts, …) are skipped when decoding.
+/// </summary>
+public sealed record Bootstrap
+{
+    public long Cursor { get; init; }
+    public DateTimeOffset ServerTime { get; init; }
+    public HubInfo Hub { get; init; } = new();
+    public User User { get; init; } = new();
+    public Device Device { get; init; } = new();
+    public List<Mailbox> Mailboxes { get; init; } = [];
+    public List<Folder> Folders { get; init; } = [];
+    public List<Space> Spaces { get; init; } = [];
+    public List<Tag> Tags { get; init; } = [];
+}
+
+public sealed record ChangesPage
+{
+    public long Cursor { get; init; }
+    public List<Change> Changes { get; init; } = [];
+    public bool HasMore { get; init; }
+}
+
+public sealed record Change
+{
+    public long Seq { get; init; }
+    public string Entity { get; init; } = "";
+    /// <summary>"upsert" | "delete".</summary>
+    public string Op { get; init; } = "";
+    public string Id { get; init; } = "";
+    public JsonElement? Data { get; init; }
+}
+
+public sealed record MailNotification
+{
+    public string Id { get; init; } = "";
+    /// <summary>"mail" | "followup" | "snooze" | "sendFailed" | "system".</summary>
+    public string Kind { get; init; } = "";
+    public string? ThreadId { get; init; }
+    public string? MessageId { get; init; }
+    public string? MessageIdHeader { get; init; }
+    public string? MailboxId { get; init; }
+    public Address? From { get; init; }
+    public string Title { get; init; } = "";
+    public string Body { get; init; } = "";
+    public DateTimeOffset At { get; init; }
+}
+
+public sealed record ThreadLookup
+{
+    public string ThreadId { get; init; } = "";
+    public string MessageId { get; init; } = "";
+}
+
+// ─────────────────────────────────────────────── Request bodies ──
+
+public sealed record AppTokenRequest(string Code, string CodeVerifier);
+
+public sealed record CheckMailRequest
+{
+    public string? MailboxId { get; init; }
+}

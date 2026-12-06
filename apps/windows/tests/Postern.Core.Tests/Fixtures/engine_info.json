@@ -1,0 +1,36 @@
+{
+  "apiVersion": 1,
+  "auth": {
+    "password": true,
+    "passkeys": false,
+    "oidc": null,
+    "registration": "invite"
+  },
+  "capabilities": [
+    "calendarInvites",
+    "followUp",
+    "imageProxy",
+    "invites",
+    "pairing",
+    "rules",
+    "screener",
+    "search",
+    "sendLater",
+    "snooze",
+    "splits",
+    "templates",
+    "totp",
+    "undoSend",
+    "webPush"
+  ],
+  "engineVersion": "dev",
+  "hubOnline": true,
+  "hubUrl": "http://127.0.0.1:28080",
+  "mode": "engine",
+  "name": "Dev Hub",
+  "pendingChanges": 0,
+  "publicUrl": null,
+  "setupRequired": false,
+  "version": "dev",
+  "webPushPublicKey": "BECS7GOgI_PFLEziFKfzpm3fcfa8qweerAIOcHvPVjk-DKI2T-G4B3_7KrAghdZ7vdYpE0-6EHbsgcSVH2tZLeU"
+}

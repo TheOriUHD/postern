@@ -1,0 +1,101 @@
+using System.Text.Json;
+using Postern.Core.Json;
+
+namespace Postern.Core.Models;
+
+/// <summary>
+/// Messages the engine sends on GET /api/v1/ws (protocol ServerWsMessage). The
+/// client authenticates with {"type":"auth","token":…} as its first message.
+/// </summary>
+public abstract record ServerWsMessage
+{
+    /// <summary>Parses one text frame; null for anything that is not a JSON object with a type.</summary>
+    public static ServerWsMessage? Parse(string text)
+    {
+        JsonElement root;
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            root = doc.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var t) || t.ValueKind != JsonValueKind.String)
+            return null;
+        var ctx = PosternJsonContext.Default;
+        try
+        {
+            return t.GetString() switch
+            {
+                "hello" => root.Deserialize(ctx.WsHello),
+                "changes" => root.Deserialize(ctx.WsChanges),
+                "notification" => root.Deserialize(ctx.WsNotification),
+                "pairing.request" => root.Deserialize(ctx.WsPairingRequest),
+                "session.revoked" => new WsSessionRevoked(),
+                "pong" => new WsPong(),
+                "engine.status" => root.Deserialize(ctx.WsEngineStatus),
+                "error" => root.Deserialize(ctx.WsError),
+                var other => new WsUnknown { Type = other ?? "" },
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
+
+public sealed record WsHello : ServerWsMessage
+{
+    public long Cursor { get; init; }
+    public DateTimeOffset ServerTime { get; init; }
+    public string DeviceId { get; init; } = "";
+}
+
+public sealed record WsChanges : ServerWsMessage
+{
+    public long Cursor { get; init; }
+}
+
+public sealed record WsNotification : ServerWsMessage
+{
+    public MailNotification Notification { get; init; } = new();
+}
+
+public sealed record WsPairingRequest : ServerWsMessage
+{
+    public string ClaimId { get; init; } = "";
+    public string DeviceName { get; init; } = "";
+    public string Client { get; init; } = "";
+    public DateTimeOffset ExpiresAt { get; init; }
+    public string? Code { get; init; }
+}
+
+public sealed record WsSessionRevoked : ServerWsMessage;
+
+public sealed record WsPong : ServerWsMessage;
+
+/// <summary>Engine mode only: whether the Hub is reachable and how many local changes wait for it.</summary>
+public sealed record WsEngineStatus : ServerWsMessage
+{
+    public bool HubOnline { get; init; }
+    public int PendingChanges { get; init; }
+    public DateTimeOffset? LastSyncAt { get; init; }
+}
+
+public sealed record WsError : ServerWsMessage
+{
+    public string Code { get; init; } = "";
+    public string Message { get; init; } = "";
+}
+
+/// <summary>A type this client does not know yet (newer engine): ignored.</summary>
+public sealed record WsUnknown : ServerWsMessage
+{
+    public string Type { get; init; } = "";
+}
+
+public sealed record WsAuth(string Type, string Token);
+public sealed record WsPing(string Type);

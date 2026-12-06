@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Postern.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Brand accent #2f5fe8 instead of the user's Windows accent, in both themes. -->
+            <Color x:Key="SystemAccentColor">#2F5FE8</Color>
+            <Color x:Key="SystemAccentColorLight1">#4A74EF</Color>
+            <Color x:Key="SystemAccentColorLight2">#6F91F3</Color>
+            <Color x:Key="SystemAccentColorLight3">#9AB2F7</Color>
+            <Color x:Key="SystemAccentColorDark1">#2550CC</Color>
+            <Color x:Key="SystemAccentColorDark2">#1D41A6</Color>
+            <Color x:Key="SystemAccentColorDark3">#163282</Color>
+
+            <SolidColorBrush x:Key="PosternAccentBrush" Color="#2F5FE8" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

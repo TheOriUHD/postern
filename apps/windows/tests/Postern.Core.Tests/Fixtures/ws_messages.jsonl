@@ -1,0 +1,6 @@
+{"type":"hello","cursor":347,"serverTime":"2026-12-05T16:14:52.763Z","deviceId":"dev_01m93fahbvxz7ehs0c826xjesz"}
+{"hubOnline":true,"lastSyncAt":"2026-12-05T16:14:49.020Z","pendingChanges":0,"type":"engine.status"}
+{"type":"changes","cursor":348}
+{"type":"notification","notification":{"id":"ntf_01m93fsahh4zdgj60hvgnzjcp5","kind":"mail","threadId":"thr_01m93fsahc2y28ftprz27gb316","messageId":"msg_75gmoadvf5n2bwqsxmplqdqh4b","messageIdHeader":"1796487293278053000.38da6b00@example.test","mailboxId":"mbx_01m93facpbwzekxnc8vy71mkh0","from":{"email":"jordan@example.test"},"title":"jordan@example.test","body":"Fixture ping","at":"2026-12-05T16:14:53.489Z"}}
+{"type":"changes","cursor":354}
+{"type":"pong"}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows app's data layer: engine supervisor, typed API client, live updates.
+       No Windows dependencies, so the tests also run on macOS and Linux. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Postern.Core</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Postern.Core.Tests" />
+  </ItemGroup>
+</Project>

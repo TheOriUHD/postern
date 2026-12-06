@@ -1,0 +1,180 @@
+{
+  "threads": [
+    {
+      "id": "thr_01m93fahfekzqfd623gwd5z088",
+      "subject": "Aggregation theory, revisited",
+      "snippet": "Aggregation theory, revisited Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum. Cras",
+      "participants": [
+        {
+          "name": "Weekly Insights",
+          "email": "newsletter@weekly-insights.example"
+        }
+      ],
+      "lastFrom": {
+        "name": "Weekly Insights",
+        "email": "newsletter@weekly-insights.example"
+      },
+      "messageCount": 1,
+      "unreadCount": 1,
+      "lastMessageAt": "2026-12-05T12:49:06.000Z",
+      "mailboxIds": [
+        "mbx_01m93facpptm95rpd5kyetc8rp"
+      ],
+      "folderIds": [
+        "fld_taiyeuy6klj4skowyn47rgkytd"
+      ],
+      "tagIds": [],
+      "flagged": false,
+      "hasAttachments": false,
+      "draftCount": 0,
+      "inInbox": true,
+      "pinned": false,
+      "muted": false,
+      "category": "newsletters",
+      "isVip": false,
+      "screened": false,
+      "sortKey": "2026-12-05T12:49:06.000Z"
+    },
+    {
+      "id": "thr_01m93faheayrgxtxdvezbj9m85",
+      "subject": "Re: [postern/hub] Retry-After handling (#294)",
+      "snippet": "You are receiving this because you were mentioned. View it on GitHub: https://github.example/postern/hub/pull/294",
+      "participants": [
+        {
+          "name": "GitHub",
+          "email": "notifications@github.example"
+        }
+      ],
+      "lastFrom": {
+        "name": "GitHub",
+        "email": "notifications@github.example"
+      },
+      "messageCount": 1,
+      "unreadCount": 1,
+      "lastMessageAt": "2026-12-05T03:00:13.000Z",
+      "mailboxIds": [
+        "mbx_01m93facpbwzekxnc8vy71mkh0"
+      ],
+      "folderIds": [
+        "fld_ad5fkdjl5wczxy5fb47oaefses"
+      ],
+      "tagIds": [],
+      "flagged": false,
+      "hasAttachments": false,
+      "draftCount": 0,
+      "inInbox": true,
+      "pinned": false,
+      "muted": false,
+      "category": "notifications",
+      "isVip": false,
+      "screened": false,
+      "sortKey": "2026-12-05T03:00:13.000Z"
+    },
+    {
+      "id": "thr_01m93faheayrgxtxdvf26awq0a",
+      "subject": "Chips, clouds and a quiet acquisition",
+      "snippet": "Chips, clouds and a quiet acquisition Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Maecenas faucibus mollis interdum.",
+      "participants": [
+        {
+          "name": "The Daily Byte",
+          "email": "hello@dailybyte.example"
+        }
+      ],
+      "lastFrom": {
+        "name": "The Daily Byte",
+        "email": "hello@dailybyte.example"
+      },
+      "messageCount": 1,
+      "unreadCount": 0,
+      "lastMessageAt": "2026-12-04T21:43:24.000Z",
+      "mailboxIds": [
+        "mbx_01m93facpbwzekxnc8vy71mkh0"
+      ],
+      "folderIds": [
+        "fld_ad5fkdjl5wczxy5fb47oaefses"
+      ],
+      "tagIds": [],
+      "flagged": false,
+      "hasAttachments": false,
+      "draftCount": 0,
+      "inInbox": true,
+      "pinned": false,
+      "muted": false,
+      "category": "newsletters",
+      "isVip": false,
+      "screened": false,
+      "sortKey": "2026-12-04T21:43:24.000Z"
+    },
+    {
+      "id": "thr_01m93fahfekzqfd623h31xp7ac",
+      "subject": "Your account has been limited – action required",
+      "snippet": "Dear customer, We noticed unusual activity. Your account has been limited. Verify your identity within 24 hours: https://paypal.com.account-verify.paypa1-support.test/login PayPal Security",
+      "participants": [
+        {
+          "name": "PayPal",
+          "email": "security@paypa1-support.test"
+        }
+      ],
+      "lastFrom": {
+        "name": "PayPal",
+        "email": "security@paypa1-support.test"
+      },
+      "messageCount": 1,
+      "unreadCount": 1,
+      "lastMessageAt": "2026-12-04T20:54:36.000Z",
+      "mailboxIds": [
+        "mbx_01m93facpptm95rpd5kyetc8rp"
+      ],
+      "folderIds": [
+        "fld_taiyeuy6klj4skowyn47rgkytd"
+      ],
+      "tagIds": [],
+      "flagged": false,
+      "hasAttachments": false,
+      "draftCount": 0,
+      "inInbox": true,
+      "pinned": false,
+      "muted": false,
+      "category": "notifications",
+      "isVip": false,
+      "screened": false,
+      "sortKey": "2026-12-04T20:54:36.000Z"
+    },
+    {
+      "id": "thr_01m93fahfekzqfd623h8vxd90e",
+      "subject": "Security alert: new sign-in on Mac (#725)",
+      "snippet": "If this was you, you can ignore this message. (725)",
+      "participants": [
+        {
+          "name": "Accounts",
+          "email": "no-reply@accounts.example"
+        }
+      ],
+      "lastFrom": {
+        "name": "Accounts",
+        "email": "no-reply@accounts.example"
+      },
+      "messageCount": 1,
+      "unreadCount": 1,
+      "lastMessageAt": "2026-12-04T14:21:25.000Z",
+      "mailboxIds": [
+        "mbx_01m93facpptm95rpd5kyetc8rp"
+      ],
+      "folderIds": [
+        "fld_taiyeuy6klj4skowyn47rgkytd"
+      ],
+      "tagIds": [],
+      "flagged": false,
+      "hasAttachments": false,
+      "draftCount": 0,
+      "inInbox": true,
+      "pinned": false,
+      "muted": false,
+      "category": "notifications",
+      "isVip": false,
+      "screened": false,
+      "sortKey": "2026-12-04T14:21:25.000Z"
+    }
+  ],
+  "nextCursor": "eyJwIjowLCJrIjoiMjAyNi0xMi0wNFQxNDoyMToyNS4wMDBaIiwiaSI6InRocl8wMW05M2ZhaGZla3pxZmQ2MjNoOHZ4ZDkwZSJ9"
+}

@@ -1,0 +1,51 @@
+{
+  "views": {
+    "followups": {
+      "total": 0,
+      "unread": 0
+    },
+    "inbox": {
+      "total": 177,
+      "unread": 11
+    },
+    "screener": {
+      "total": 0,
+      "unread": 0
+    },
+    "snoozed": {
+      "total": 0,
+      "unread": 0
+    },
+    "spam": {
+      "total": 8,
+      "unread": 8
+    },
+    "starred": {
+      "total": 21,
+      "unread": 0
+    }
+  },
+  "splits": {
+    "newsletters": {
+      "total": 92,
+      "unread": 2
+    },
+    "notifications": {
+      "total": 76,
+      "unread": 8
+    },
+    "people": {
+      "total": 9,
+      "unread": 1
+    }
+  },
+  "mailboxes": {
+    "mbx_01m93facpbwzekxnc8vy71mkh0": {
+      "inboxUnread": 6
+    },
+    "mbx_01m93facpptm95rpd5kyetc8rp": {
+      "inboxUnread": 5
+    }
+  },
+  "tags": {}
+}

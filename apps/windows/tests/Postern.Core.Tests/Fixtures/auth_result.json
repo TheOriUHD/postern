@@ -1,0 +1,23 @@
+{
+  "user": {
+    "id": "usr_01m93facn8mxp4tgb4tmqx7edw",
+    "email": "pat@example.test",
+    "name": "Pat",
+    "role": "admin",
+    "totpEnabled": false,
+    "passkeyCount": 0,
+    "createdAt": "2026-12-05T16:06:44.136Z"
+  },
+  "device": {
+    "id": "dev_01m93fahbvxz7ehs0c826xjesz",
+    "name": "Engine laptop",
+    "client": "ios",
+    "platform": "iOS",
+    "createdAt": "2026-12-05T16:06:48.955Z",
+    "lastSeenAt": "2026-12-05T16:06:48.955Z",
+    "lastIp": "127.0.0.1",
+    "current": true,
+    "pushEnabled": false
+  },
+  "token": "test-token-not-real"
+}
