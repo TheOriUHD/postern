@@ -64,23 +64,37 @@ internal static class Ui
 public enum NavKind { Section, View, Space, Mailbox, Folder, Tag, Favorite }
 
 /// <summary>One row of the navigation pane.</summary>
-public sealed class NavItem
+public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
 {
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// Takes the changing parts (counts, names, colours) of the same row, newly built: the
+    /// sidebar updates rows in place instead of rebuilding the list, which made it jump while
+    /// mail synced and whenever a conversation was opened (its unread count changed).
+    /// </summary>
+    public void Take(NavItem o)
+    {
+        Label = o.Label; Title = o.Title; Glyph = o.Glyph; Marker = o.Marker; Unread = o.Unread; CountKind = o.CountKind;
+        Tip = o.Tip; Query = o.Query; Expanded = o.Expanded;
+        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(string.Empty));
+    }
+
     public NavKind Kind { get; init; }
     public string Key { get; init; } = "";
-    public string Label { get; init; } = "";
+    public string Label { get; set; } = "";
     /// <summary>Segoe Fluent Icons glyph (views and folders).</summary>
-    public string Glyph { get; init; } = "";
-    public Brush Marker { get; init; } = Ui.Transparent;
-    public string Unread { get; init; } = "";
+    public string Glyph { get; set; } = "";
+    public Brush Marker { get; set; } = Ui.Transparent;
+    public string Unread { get; set; } = "";
     public Thickness Indent { get; init; }
     public bool Expandable { get; init; }
     public bool Expanded { get; set; }
     public string? MailboxId { get; init; }
     public string? TagId { get; init; }
     /// <summary>Thread list for this row; null for section headers.</summary>
-    public ThreadListQuery? Query { get; init; }
-    public string Title { get; init; } = "";
+    public ThreadListQuery? Query { get; set; }
+    public string Title { get; set; } = "";
 
     public Visibility GlyphVisibility => Kind is NavKind.View or NavKind.Folder ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>A colour dot instead of an icon: mailboxes, spaces, tags and favourite folders (their mailbox's colour).</summary>
@@ -88,7 +102,7 @@ public sealed class NavItem
     /// <summary>The folder a favourite opens (folder id).</summary>
     public string? FolderId { get; init; }
     /// <summary>Tooltip (a favourite's path and mailbox); null for none.</summary>
-    public string? Tip { get; init; }
+    public string? Tip { get; set; }
     public Visibility SectionActionVisibility => SectionAction is null ? Visibility.Collapsed : Visibility.Visible;
     /// <summary>A section header's button ("+" after Mailboxes): its accessible name.</summary>
     public string? SectionAction { get; init; }
@@ -96,7 +110,7 @@ public sealed class NavItem
     public string Chevron => Expanded ? "" : "";
     public FontWeight Weight => Kind == NavKind.Mailbox ? FontWeights.SemiBold : FontWeights.Normal;
     /// <summary>What the number means (web sidebarModel NavCount): unread (accent), items (quiet: Drafts, Scheduled), failed (red).</summary>
-    public string CountKind { get; init; } = "unread";
+    public string CountKind { get; set; } = "unread";
     public string UnreadText => CountKind == "unread" ? Unread : "";
     public string ItemsText => CountKind == "items" ? Unread : "";
     public string FailedText => CountKind == "failed" ? Unread : "";

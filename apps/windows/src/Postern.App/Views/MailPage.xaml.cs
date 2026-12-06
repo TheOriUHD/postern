@@ -58,8 +58,7 @@ public sealed partial class MailPage : UserControl
         _search = search;
         _windowHandle = windowHandle;
         InitializeComponent();
-        AccountName.Text = _s.State.User?.Name is { Length: > 0 } n ? n : _s.State.User?.Email ?? "";
-        AccountHub.Text = string.IsNullOrEmpty(_s.Account.HubName) ? _s.Account.Hub.Host : $"{_s.Account.HubName} · {_s.Account.Hub.Host}";
+        UpdateAccountLine();
 
         _s.NavigationChanged += BuildNav;
         _s.MailChanged += OnMailChanged;
@@ -123,6 +122,41 @@ public sealed partial class MailPage : UserControl
                 broken.StatusMessage ?? "Its mail provider stopped accepting the saved sign-in. Fix it in your Hub's settings.", ("Open the Hub", OpenHub));
         else
             ConnectionBar.IsOpen = false;
+        UpdateSyncStatus();
+    }
+
+    /// <summary>The sidebar's "Downloading mail" line: shown while a mailbox is still fetching its mail.</summary>
+    private void UpdateSyncStatus()
+    {
+        var busy = _s.State.Mailboxes.Where(m => m.Status is "connecting" or "backfilling").ToList();
+        if (busy.Count == 0 || !_s.HubOnline)
+        {
+            SyncStatus.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var pct = ListModel.SyncPercent(_s.State.Mailboxes);
+        var connecting = busy.All(m => m.Status == "connecting");
+        SyncStatusText.Text = connecting ? "Connecting to your mail" : busy.Count == 1 ? $"Downloading {busy[0].Email}" : $"Downloading {busy.Count} mailboxes";
+        SyncStatusPercent.Text = connecting ? "" : $"{pct}%";
+        SyncStatusBar.IsIndeterminate = connecting;
+        SyncStatusBar.Value = pct;
+        var tip = string.Join("\n", busy.Select(m => $"{m.Email}: {(m.Status == "connecting" ? "connecting" : $"{Math.Round(m.Backfill.Progress * 100)}%")}"));
+        ToolTipService.SetToolTip(SyncStatus, tip);
+        AutomationProperties.SetName(SyncStatus, connecting ? "Connecting to your mail" : $"Downloading mail, {pct}% done");
+        SyncStatus.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>The account at the foot of the sidebar: the person, then their Hub's name (its address in the tooltip).</summary>
+    private void UpdateAccountLine()
+    {
+        var user = _s.State.User;
+        AccountName.Text = user?.Name is { Length: > 0 } n ? n : user?.Email ?? "";
+        var hubName = _s.State.Hub?.Name is { Length: > 0 } h ? h : _s.Account.HubName;
+        var host = _s.Account.Hub.Host;
+        AccountHub.Text = string.IsNullOrEmpty(hubName) ? host : hubName;
+        var tip = string.Join("\n", new[] { user?.Email, string.IsNullOrEmpty(hubName) ? host : $"{hubName} · {host}" }.Where(t => !string.IsNullOrEmpty(t)));
+        ToolTipService.SetToolTip(AccountButton, tip);
+        AutomationProperties.SetName(AccountButton, $"Account: {AccountName.Text}, {tip.Replace("\n", ", ")}");
     }
 
     private void ShowBar(InfoBarSeverity severity, string title, string message, (string Label, Action Act)? action)
@@ -246,19 +280,32 @@ public sealed partial class MailPage : UserControl
             }
         }
 
-        _nav.Clear();
-        _nav.AddRange(items);
-        _suppressNav = true;
-        NavList.ItemsSource = null;
-        NavList.ItemsSource = _nav;
-        if (_currentNav is not null && _searchText is null)
-            NavList.SelectedItem = _nav.FirstOrDefault(i => i.Key == _currentNav.Key);
-        _suppressNav = false;
+        if (ReferenceEquals(NavList.ItemsSource, _nav) && _nav.Select(i => i.Key).SequenceEqual(items.Select(i => i.Key)))
+        {
+            // Same rows, new counts or names: update them where they are, so the list doesn't redraw
+            // and jump (it used to on every count change, all through a sync and on every opened mail).
+            for (var i = 0; i < items.Count; i++) _nav[i].Take(items[i]);
+        }
+        else
+        {
+            _nav.Clear();
+            _nav.AddRange(items);
+            _suppressNav = true;
+            var scroll = FindChild<ScrollViewer>(NavList);
+            var offset = scroll?.VerticalOffset ?? 0;
+            NavList.ItemsSource = null;
+            NavList.ItemsSource = _nav;
+            if (_currentNav is not null && _searchText is null)
+                NavList.SelectedItem = _nav.FirstOrDefault(i => i.Key == _currentNav.Key);
+            _suppressNav = false;
+            // A mailbox's folders shown or hidden, a tag added: keep the place in the list.
+            if (scroll is not null && offset > 0)
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => scroll.ChangeView(null, offset, null, true));
+        }
         UpdateConnectionBar();
-        AccountName.Text = _s.State.User?.Name is { Length: > 0 } n ? n : _s.State.User?.Email ?? "";
+        UpdateAccountLine();
         AccountAvatar.Address = _s.State.User is { } me ? new Address { Name = me.Name, Email = me.Email } : null;
         UpdateListChrome();
-        AccountHub.Text = string.IsNullOrEmpty(_s.State.Hub?.Name ?? _s.Account.HubName) ? _s.Account.Hub.Host : $"{_s.State.Hub?.Name ?? _s.Account.HubName} · {_s.Account.Hub.Host}";
         // The space, tag, folder or mailbox on screen was deleted (here or on another device): back to the Inbox.
         if (_currentNav is { Kind: NavKind.Space or NavKind.Tag or NavKind.Folder or NavKind.Mailbox } gone && _nav.All(i => i.Key != gone.Key))
         {

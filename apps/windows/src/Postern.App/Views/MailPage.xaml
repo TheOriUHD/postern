@@ -26,28 +26,28 @@
         </DataTemplate>
 
         <DataTemplate x:Key="NavItemTemplate" x:DataType="local:NavItem">
-            <Grid Height="34" Padding="{x:Bind Indent}" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName}" ToolTipService.ToolTip="{x:Bind Tip}">
+            <Grid Height="34" Padding="{x:Bind Indent}" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Tip, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <FontIcon Glyph="{x:Bind Glyph}" FontSize="15" Visibility="{x:Bind GlyphVisibility}" />
-                <Ellipse Width="10" Height="10" Fill="{x:Bind Marker}" Visibility="{x:Bind MarkerVisibility}" />
-                <TextBlock Grid.Column="1" Text="{x:Bind Label}" FontWeight="{x:Bind Weight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="15" Visibility="{x:Bind GlyphVisibility}" />
+                <Ellipse Width="10" Height="10" Fill="{x:Bind Marker, Mode=OneWay}" Visibility="{x:Bind MarkerVisibility}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Label, Mode=OneWay}" FontWeight="{x:Bind Weight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind UnreadText}" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{x:Bind UnreadText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" />
-                    <TextBlock Text="{x:Bind ItemsText}" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{x:Bind ItemsText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="{x:Bind FailedText}" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{x:Bind FailedText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" FontWeight="SemiBold" />
                 </StackPanel>
                 <Button Grid.Column="3" Visibility="{x:Bind ChevronVisibility}" Click="OnToggleMailbox"
                         Width="28" Height="28" Padding="0" Background="Transparent" BorderThickness="0"
                         AutomationProperties.Name="Show or hide folders" ToolTipService.ToolTip="Show or hide folders">
-                    <FontIcon Glyph="{x:Bind Chevron}" FontSize="10" />
+                    <FontIcon Glyph="{x:Bind Chevron, Mode=OneWay}" FontSize="10" />
                 </Button>
             </Grid>
         </DataTemplate>
@@ -331,6 +331,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Button x:Name="NewMessageButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="4,0,4,8" Padding="12,7"
                     Click="OnNewMessage" AutomationProperties.AutomationId="NewMessageButton" AutomationProperties.Name="New message"
@@ -379,16 +380,41 @@
                     <TextBlock Grid.Column="1" Text="Restart to update" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </Grid>
             </Button>
-            <Button x:Name="AccountButton" Grid.Row="4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+            <!-- Mail still downloading (a new mailbox, the first sync): how far along, as on the Mac and the web. -->
+            <Grid x:Name="SyncStatus" Grid.Row="4" Visibility="Collapsed" Margin="12,8,12,2" RowSpacing="6"
+                  AutomationProperties.AutomationId="SyncStatus">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE896;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SyncStatusText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Downloading mail" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SyncStatusPercent" Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               VerticalAlignment="Center" />
+                </Grid>
+                <ProgressBar x:Name="SyncStatusBar" Grid.Row="1" Minimum="0" Maximum="100" />
+            </Grid>
+            <Button x:Name="AccountButton" Grid.Row="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     Background="Transparent" BorderThickness="0" Padding="10,8" Margin="0,4,0,0"
                     AutomationProperties.Name="Account">
-                <StackPanel Orientation="Horizontal" Spacing="10">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <local:AvatarView x:Name="AccountAvatar" Size="26" VerticalAlignment="Center" />
-                    <StackPanel>
-                        <TextBlock x:Name="AccountName" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="AccountHub" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="AccountName" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock x:Name="AccountHub" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </StackPanel>
-                </StackPanel>
+                </Grid>
                 <Button.Flyout>
                     <MenuFlyout Placement="TopEdgeAlignedLeft">
                         <MenuFlyoutItem Text="Settings" Click="OnOpenSettings" AutomationProperties.AutomationId="SettingsMenuItem">
