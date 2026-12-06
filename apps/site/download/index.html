@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Postern</title>
+<meta name="description" content="Postern for Mac, Windows and Linux, the iPhone and Apple Watch apps, and how to run the Hub, the small server every Postern app connects to.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://postern.theoriginuhd.de/download/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Postern">
+<meta property="og:title" content="Download Postern">
+<meta property="og:description" content="Postern for Mac, Windows and Linux, and the one-line installer for the Hub, the small server the apps connect to.">
+<meta property="og:url" content="https://postern.theoriginuhd.de/download/">
+<meta property="og:image" content="https://postern.theoriginuhd.de/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Postern logo next to the unified inbox of the web app.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/src/styles.css">
+<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/download.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="mark" viewBox="0 0 32 32"><path fill="currentColor" d="M4 29.5V14a12 12 0 0 1 24 0v15.5h-4.2V14.2a7.8 7.8 0 0 0-15.6 0v15.3Z"/><rect fill="currentColor" x="9.4" y="16.6" width="13.2" height="9.4" rx="2"/><path d="M10.9 18.3 16 21.97l5.1-3.67" fill="none" stroke="#e0623f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 18.3 16 20.6l3.2-2.3" fill="none" stroke="#4b63e6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 18.3 16 19.31l1.4-1.01" fill="none" stroke="#169873" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57l-.02-2.04c-3.34.73-4.04-1.6-4.04-1.6-.55-1.4-1.34-1.77-1.34-1.77-1.08-.74.09-.73.09-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Features</a>
+      <a href="/#apps">Apps</a>
+      <a href="/#rules">Rules</a>
+      <a href="/#privacy">Privacy</a>
+      <a href="/docs/">Docs</a>
+    </nav>
+    <div class="bar-end">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Use dark theme" hidden>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <a class="icon-btn" href="https://github.com/TheOriUHD/postern" aria-label="Postern on GitHub"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></a>
+      <a class="btn btn-primary btn-small" href="/download/" aria-current="page">Download</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="dl-hero" aria-labelledby="dl-title">
+    <div class="wrap">
+      <h1 id="dl-title">Download Postern</h1>
+      <p class="lead">Apps for Mac, Windows and Linux. The iPhone, iPad and Apple Watch apps are coming to the App Store. <span class="dl-version" data-version-line></span></p>
+      <p class="dl-hub-note">Every app connects to a Hub: a small server you run yourself, or one someone runs for you. <a href="#hub">No Hub yet? Set one up first.</a></p>
+      <nav class="dl-jump" aria-label="On this page">
+        <a href="#desktop">Desktop apps</a>
+        <a href="#mobile">iPhone, iPad and Apple Watch</a>
+        <a href="#hub">Run your own Hub</a>
+      </nav>
+    </div>
+  </section>
+
+  <section class="dl-section" id="desktop" aria-labelledby="desktop-title">
+    <div class="wrap dl-wrap">
+      <h2 id="desktop-title">Desktop apps</h2>
+      <div class="dl-card">
+        <div class="tabs" role="tablist" aria-label="Operating system" hidden>
+          <button class="tab" role="tab" id="tab-macos" aria-controls="os-macos" aria-selected="true" type="button" data-os="macos">macOS</button>
+          <button class="tab" role="tab" id="tab-windows" aria-controls="os-windows" aria-selected="false" tabindex="-1" type="button" data-os="windows">Windows</button>
+          <button class="tab" role="tab" id="tab-linux" aria-controls="os-linux" aria-selected="false" tabindex="-1" type="button" data-os="linux">Linux</button>
+        </div>
+
+        <div class="os-panel" id="os-macos" role="tabpanel" aria-labelledby="tab-macos" tabindex="0" data-os="macos">
+          <h3>Postern for Mac</h3>
+          <div class="dl-actions">
+            <a class="btn btn-primary" href="https://postern-updates.theoriginuhd.de/download/macos-universal-dmg" data-primary><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-primary-label>Download for Mac</span></a>
+          </div>
+          <p class="dl-meta" data-primary-meta data-requires="macOS 15 or later, Apple silicon and Intel">macOS 15 or later, Apple silicon and Intel</p>
+          <ul class="builds" aria-label="All Mac downloads">
+            <li data-build="macos-universal-dmg"><span class="build-name">Mac<small>Apple silicon and Intel</small></span><span class="build-kind">.dmg</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/macos-universal-dmg">Download</a></li>
+          </ul>
+          <ol class="steps">
+            <li>Open the disk image and drag Postern to Applications.</li>
+            <li>Open Postern and sign in to your Hub. The app is signed and notarized, so it opens like any other app.</li>
+            <li>Postern updates itself. Keep it in Applications so it can.</li>
+          </ol>
+        </div>
+
+        <div class="os-panel" id="os-windows" role="tabpanel" aria-labelledby="tab-windows" tabindex="0" data-os="windows">
+          <h3>Postern for Windows</h3>
+          <div class="dl-actions">
+            <a class="btn btn-primary" href="https://postern-updates.theoriginuhd.de/download/windows-x64-setup" data-primary><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-primary-label>Download for Windows</span></a>
+          </div>
+          <p class="dl-meta" data-primary-meta data-requires="Windows 10 and 11">Windows 10 and 11</p>
+          <ul class="builds" aria-label="All Windows downloads">
+            <li data-build="windows-x64-setup"><span class="build-name">Windows 10 and 11<small>x64</small></span><span class="build-kind">.exe</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/windows-x64-setup">Download</a></li>
+            <li data-build="windows-arm64-setup"><span class="build-name">Windows 10 and 11 on ARM<small>ARM64</small></span><span class="build-kind">.exe</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/windows-arm64-setup">Download</a></li>
+          </ul>
+          <ol class="steps">
+            <li>Run the installer. It installs Postern for your user account and needs no admin rights.</li>
+            <li>The installer isn’t code-signed yet. If Windows shows “Windows protected your PC”, choose More info, then Run anyway.</li>
+            <li>Open Postern and sign in to your Hub. Postern updates itself.</li>
+          </ol>
+          <p class="fine">Windows 10 needs version 1809 or later.</p>
+        </div>
+
+        <div class="os-panel" id="os-linux" role="tabpanel" aria-labelledby="tab-linux" tabindex="0" data-os="linux">
+          <h3>Postern for Linux</h3>
+          <p class="dl-about">The Linux app is the web app in a desktop window, with a tray icon and system notifications. It opens <code>mailto:</code> links.</p>
+          <div class="dl-actions">
+            <a class="btn btn-primary" href="https://postern-updates.theoriginuhd.de/download/linux-x64-deb" data-primary><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-primary-label>Download for Linux</span></a>
+          </div>
+          <p class="dl-meta" data-primary-meta data-requires="Debian and Ubuntu">Debian and Ubuntu</p>
+          <ul class="builds" aria-label="All Linux downloads">
+            <li data-build="linux-x64-deb"><span class="build-name">Debian and Ubuntu<small>x86-64</small></span><span class="build-kind">.deb</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/linux-x64-deb">Download</a></li>
+            <li data-build="linux-arm64-deb"><span class="build-name">Debian and Ubuntu<small>ARM64</small></span><span class="build-kind">.deb</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/linux-arm64-deb">Download</a></li>
+            <li data-build="linux-x64-appimage"><span class="build-name">Any distribution<small>x86-64</small></span><span class="build-kind">AppImage</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/linux-x64-appimage">Download</a></li>
+            <li data-build="linux-arm64-appimage"><span class="build-name">Any distribution<small>ARM64</small></span><span class="build-kind">AppImage</span><span class="build-size" data-size></span><a class="build-get" href="https://postern-updates.theoriginuhd.de/download/linux-arm64-appimage">Download</a></li>
+          </ul>
+          <ol class="steps">
+            <li>For the <code>.deb</code>, run <code>sudo apt install ./<span data-file="deb">Postern*.deb</span></code> in the folder you saved it to.</li>
+            <li>For the AppImage, run <code>chmod +x <span data-file="appimage">Postern*.AppImage</span></code>, then open it.</li>
+            <li>Sign in to your Hub.</li>
+          </ol>
+        </div>
+      </div>
+
+      <p class="dl-links">
+        <a href="/docs/updates/">Release notes<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a href="/docs/apps/">About the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a href="/docs/development/">Build from source<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </p>
+    </div>
+  </section>
+
+  <section class="dl-section" id="mobile" aria-labelledby="mobile-title">
+    <div class="wrap dl-wrap">
+      <h2 id="mobile-title">iPhone, iPad and Apple Watch</h2>
+      <ul class="platforms platforms-2">
+        <li><div class="platform-head"><h3>iPhone and iPad</h3><span class="status">Coming to the App Store</span></div><p>Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading. Add it to your Hub by scanning a QR code on a device that is already signed in.</p></li>
+        <li><div class="platform-head"><h3>Apple Watch</h3><span class="status">Comes with the iPhone app</span></div><p>A companion to the iPhone app, and it signs in through it. Read your inbox, reply by dictation or with a quick reply, and archive or snooze. A widget and complications show your unread count.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section-tint" id="hub" aria-labelledby="hub-title">
+    <div class="wrap install">
+      <div class="install-text">
+        <h2 id="hub-title">Run your own Hub</h2>
+        <p>The Hub is the small server the apps connect to. It fetches your mail, runs your rules and keeps your settings. It needs a Linux machine that stays on: a home server, a NAS, a Raspberry Pi or a small VPS.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/docs/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+      <div class="install-code">
+        <div class="code"><pre><code>curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
+        <p class="fine">A short wizard asks whether to run the Hub in Docker or as a system service, and how your devices will reach it. Then it starts the Hub, which keeps itself up to date.</p>
+        <p class="fine">Prefer Docker Compose? The <a href="/docs/setup/">setup guide</a> has the compose file and the commands.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
+      <p>A self-hosted mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web.</p>
+    </div>
+    <nav class="footer-col" aria-label="Product">
+      <h2>Product</h2>
+      <ul>
+        <li><a href="/#features">Features</a></li>
+        <li><a href="/#apps">Apps</a></li>
+        <li><a href="/download/">Download</a></li>
+        <li><a href="/#rules">Rules</a></li>
+        <li><a href="/#privacy">Privacy</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-col" aria-label="Documentation">
+      <h2>Docs</h2>
+      <ul>
+        <li><a href="/docs/setup/">Setup guide</a></li>
+        <li><a href="/docs/providers/">Connect mailboxes</a></li>
+        <li><a href="/docs/rules/">Rules</a></li>
+        <li><a href="/docs/security/">Security</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-col" aria-label="Project">
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/TheOriUHD/postern">GitHub</a></li>
+        <li><a href="/docs/license/">License</a></li>
+        <li><a href="https://github.com/TheOriUHD/postern/security/advisories/new">Report a security issue</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="wrap footer-note">
+    <p>© 2026 Philipp Henning Buß. Source-available under PolyForm Noncommercial 1.0.0.</p>
+    <p>This site sets no cookies and loads nothing from third parties.</p>
+  </div>
+</footer>
+</body>
+</html>

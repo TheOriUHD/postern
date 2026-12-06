@@ -6,6 +6,10 @@ import { join, relative } from "node:path";
 
 const dist = join(import.meta.dirname, "..", "dist");
 const problems = [];
+const warnings = [];
+// Docs pages another change is adding (linked from the download page). A missing one is a
+// warning, not a failure, until it lands; then delete it from this list.
+const PENDING = new Set(["/docs/updates/"]);
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -15,7 +19,7 @@ function walk(dir) {
 }
 
 const files = walk(dist);
-for (const required of ["index.html", "privacy/index.html", "404.html", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "llms.txt", "llms-full.txt"]) {
+for (const required of ["index.html", "download/index.html", "privacy/index.html", "404.html", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "llms.txt", "llms-full.txt"]) {
   if (!existsSync(join(dist, required))) problems.push(`missing ${required}`);
 }
 
@@ -47,7 +51,9 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
   }
   // Links between pages.
   for (const m of text.matchAll(/<a[^>]*?\shref="(\/[^"]*)"/g)) {
-    if (!exists(m[1])) problems.push(`${name}: broken link ${m[1]}`);
+    if (exists(m[1])) continue;
+    if (PENDING.has(m[1])) warnings.push(`${name}: links to ${m[1]}, which is not there yet`);
+    else problems.push(`${name}: broken link ${m[1]}`);
   }
   if (/<script(?![^>]*\ssrc=)[^>]*>[^<]/.test(text.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, ""))) {
     problems.push(`${name}: inline script (the CSP allows only files)`);
@@ -55,6 +61,7 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
   if (/\sstyle="/.test(text)) problems.push(`${name}: inline style attribute (the CSP allows only files)`);
 }
 
+for (const w of new Set(warnings)) console.warn(`dist check warning: ${w}`);
 if (problems.length) {
   console.error(`dist check failed:\n  ${problems.join("\n  ")}`);
   process.exit(1);

@@ -20,6 +20,7 @@ export default defineConfig({
       input: {
         home: resolve(root, "index.html"),
         privacy: resolve(root, "privacy/index.html"),
+        download: resolve(root, "download/index.html"),
         notFound: resolve(root, "404.html"),
       },
     },

@@ -54,7 +54,7 @@
         <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
       </button>
       <a class="icon-btn" href="https://github.com/TheOriUHD/postern" aria-label="Postern on GitHub"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></a>
-      <a class="btn btn-primary btn-small" href="/docs/setup/">Get started</a>
+      <a class="btn btn-primary btn-small" href="/download/">Download</a>
     </div>
   </div>
 </header>
@@ -66,7 +66,7 @@
       <h1 id="hero-title">One inbox for all your mailboxes, hosted by you.</h1>
       <p class="lead">Postern is a mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web. It brings Gmail, Outlook, iCloud, Fastmail and any IMAP account into one inbox, and it runs on a small server you own, so your mail and passwords stay with you.</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="/docs/setup/">Get started<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-primary" href="/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         <a class="btn btn-quiet" href="#how">See how it works</a>
       </div>
       <p class="hero-note">Free for your own mail. Source-available. No telemetry.</p>
@@ -138,14 +138,15 @@
         <p>Postern is a mail client you install. The apps keep their own copy of your mail, work offline, send system notifications and open <code>mailto:</code> links. You can use it in place of Apple Mail, Outlook or Thunderbird.</p>
       </div>
       <ul class="platforms">
+        <li><div class="platform-head"><h3>Mac</h3><a class="status status-ready" href="/download/#macos">Download</a></div><p>A native app for macOS 15 or later, on Apple silicon and Intel. Signed and notarized, and it updates itself.</p></li>
+        <li><div class="platform-head"><h3>Windows</h3><a class="status status-ready" href="/download/#windows">Download</a></div><p>A native app for Windows 10 and 11, on x64 and ARM64. Installs without admin rights and updates itself.</p></li>
+        <li><div class="platform-head"><h3>Linux</h3><a class="status status-ready" href="/download/#linux">Download</a></div><p>The web app in a desktop window, as AppImage and .deb, with a tray icon and system notifications.</p></li>
         <li><div class="platform-head"><h3>iPhone and iPad</h3><span class="status">Coming to the App Store</span></div><p>Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading.</p></li>
-        <li><div class="platform-head"><h3>Mac</h3><span class="status">Native app coming soon</span></div><p>A Mac app written for macOS is in development. Until it ships, the desktop app runs on Mac in beta.</p></li>
-        <li><div class="platform-head"><h3>Windows</h3><span class="status">Native app coming soon</span></div><p>A Windows app is planned next. Until it ships, the desktop app runs on Windows in beta.</p></li>
+        <li><div class="platform-head"><h3>Apple Watch</h3><span class="status">Comes with the iPhone app</span></div><p>A companion to the iPhone app. Read your inbox, reply by dictation or a quick reply, archive and snooze.</p></li>
         <li><div class="platform-head"><h3>Android</h3><span class="status">Beta</span></div><p>The same app as on iPhone, built for Android. Build it from source for now.</p></li>
-        <li><div class="platform-head"><h3>Linux</h3><span class="status">Beta</span></div><p>The desktop app as AppImage, deb and rpm, with tray icon, notifications and keyboard shortcuts.</p></li>
         <li><div class="platform-head"><h3>Web</h3><span class="status status-ready">Included</span></div><p>Built into your Hub. Open its address in any browser and sign in. Installs as a web app too.</p></li>
       </ul>
-      <p class="more"><a href="/docs/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+      <p class="more more-row"><a href="/download/">Download the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a> <a href="/docs/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -256,17 +257,15 @@
     <div class="wrap install">
       <div class="install-text">
         <h2 id="install-title">Set it up on a machine you own</h2>
-        <p>You need a Linux machine that stays on, with Docker. The setup guide walks you through every step for your system, from the first command to your first mailbox.</p>
+        <p>You need a Linux machine that stays on. One command installs the Hub, and the setup guide walks you through every step, from the first command to your first mailbox.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="/docs/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           <a class="btn btn-quiet" href="/docs/setup-with-ai/">Let an AI agent set it up</a>
         </div>
       </div>
       <div class="install-code">
-        <div class="code"><pre><code>git clone https://github.com/TheOriUHD/postern.git &amp;&amp; cd postern
-docker build -f deploy/docker/Dockerfile -t ghcr.io/theoriuhd/postern-hub:local .
-POSTERN_VERSION=local docker compose -f deploy/docker/compose.yaml up -d</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
-        <p class="fine">Until the first release, the image is built from source, which takes 5 to 15 minutes. Then open <code>http://localhost:8080</code> and create your account.</p>
+        <div class="code"><pre><code>curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
+        <p class="fine">A short wizard sets the Hub up in Docker or as a system service. Then open its address, create your account and <a href="/download/">download the apps</a>.</p>
       </div>
     </div>
   </section>
@@ -309,8 +308,8 @@ POSTERN_VERSION=local docker compose -f deploy/docker/compose.yaml up -d</code><
       <svg class="closing-mark" aria-hidden="true"><use href="#mark"/></svg>
       <h2 id="closing-title">Try Postern with your own mail.</h2>
       <div class="cta-row">
-        <a class="btn btn-primary" href="/docs/setup/">Get started<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <a class="btn btn-quiet" href="https://github.com/TheOriUHD/postern"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Source on GitHub</a>
+        <a class="btn btn-primary" href="/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-quiet" href="/docs/setup/">Open the setup guide</a>
       </div>
     </div>
   </section>
@@ -328,6 +327,7 @@ POSTERN_VERSION=local docker compose -f deploy/docker/compose.yaml up -d</code><
       <ul>
         <li><a href="/#features">Features</a></li>
         <li><a href="/#apps">Apps</a></li>
+        <li><a href="/download/">Download</a></li>
         <li><a href="/#rules">Rules</a></li>
         <li><a href="/#privacy">Privacy</a></li>
         <li><a href="/#install">Install</a></li>
@@ -354,7 +354,7 @@ POSTERN_VERSION=local docker compose -f deploy/docker/compose.yaml up -d</code><
   </div>
   <div class="wrap footer-note">
     <p>© 2026 Philipp Henning Buß. Source-available under PolyForm Noncommercial 1.0.0.</p>
-    <p>This site sets no cookies and loads nothing from other servers.</p>
+    <p>This site sets no cookies and loads nothing from third parties.</p>
   </div>
 </footer>
 </body>

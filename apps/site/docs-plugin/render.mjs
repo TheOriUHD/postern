@@ -617,6 +617,7 @@ export function buildDocs(assets) {
   const today = new Date().toISOString().slice(0, 10);
   const entries = [
     { loc: `${SITE}/`, date: gitDate("apps/site/index.html") },
+    { loc: `${SITE}/download/`, date: gitDate("apps/site/download/index.html") },
     { loc: `${SITE}/privacy/`, date: gitDate("apps/site/privacy/index.html") },
     ...pages.map((p) => ({ loc: SITE + p.url, date: gitDate(`docs/${p.file}`) })),
   ];

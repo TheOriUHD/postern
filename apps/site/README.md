@@ -2,12 +2,16 @@
 
 The public site at **https://postern.theoriginuhd.de**: a home page, a privacy page and the
 documentation under `/docs/`. Plain HTML and CSS, two small scripts, built with Vite. No
-framework, no trackers, nothing loaded from other servers.
+framework, no trackers, nothing loaded from third parties. The one exception to "only this
+origin": the download page reads `stable/latest.json` from the update server
+(`postern-updates.theoriginuhd.de`, see docs/dev/UPDATES.md) for the version and file sizes.
 
 ```
 apps/site/
-  index.html, privacy/index.html, 404.html   the pages
+  index.html, download/index.html,
+  privacy/index.html, 404.html               the pages
   src/styles.css, src/main.js                bundled and hashed into dist/assets/
+  src/download.js                            the download page's tabs, version and sizes
   src/docs.js, src/docs.css                  the docs' script and styles (entry: src/docs.js)
   docs-plugin/                               the Vite plugin that turns ../../docs/*.md into pages
   public/                                    copied as is: fonts/, img/, favicon.svg, og.png,
@@ -48,6 +52,10 @@ Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
 Cross-Origin-Opener-Policy: same-origin
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 ```
+
+  On `/download/`, `connect-src` also allows `https://postern-updates.theoriginuhd.de`, so the
+  page can read the version and sizes (the update server must answer `stable/latest.json` with
+  `Access-Control-Allow-Origin`). Without it, the page still works, just without them.
 
 - Caching: `/assets/*` and `/fonts/*` never change under the same name
   (`Cache-Control: public, max-age=31536000, immutable`); `/img/*` can be cached for a day; the
