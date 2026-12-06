@@ -60,12 +60,19 @@ Review notes for App Store Connect (App Review Information → Notes):
 > Push notifications need the Hub's owner to turn on notifications in Settings →
 > Notifications; the demo Hub cannot send pushes.
 
-## Not checked from here: App Store Connect
+## App Store Connect (checked 2026-12-06)
 
-The listing ("Postern: Self-Hosted Mail") can only be checked in App Store Connect:
-description, keywords, category (Productivity), age rating, support URL, privacy policy URL,
-the App Privacy questionnaire ("Data Not Collected"), the review information (sign-in and
-notes above), and the watch screenshots under the Apple Watch tab.
+Version record **0.9.3** (was 1.0; a build only attaches to the version with its own number).
+Filled in: description, promotional text, keywords, support and marketing URLs, copyright,
+iPhone (4), iPad (3) and Apple Watch (5, 49 mm) screenshots, contact details, App Review
+sign-in (`appreview@example.com`, sign-in required) and the notes above. App Privacy: "Data
+Not Collected" with the privacy policy URL.
+
+Still open there: the reviewer password (the owner pastes it from
+`~/.private_keys/postern-app-review.txt`; agents don't type passwords into Apple's site), the
+**Publish** button on App Privacy, a build (none uploaded yet), and the China mainland
+notices (only if China is in the availability list). The description's "Nothing goes through
+our servers" predates the official relay: push notifications now pass through it.
 
 ## Submitting
 
