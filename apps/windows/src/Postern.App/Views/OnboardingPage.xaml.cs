@@ -74,22 +74,39 @@ public sealed partial class OnboardingPage : UserControl
         SetBusy("Looking for your Hub…", cancellable: true);
         try
         {
-            var info = await new HubClient(HubHttp).GetInfoAsync(hub, ct: _check.Token);
-            if (info.SetupRequired)
+            // A Hub behind Cloudflare Access answers this check with the gateway's sign-in page
+            // instead. That's fine: the sign-in window shows the gateway's page first, then the
+            // Hub's, as the Mac app does. The Hub's name is fetched once signed in.
+            string hubName = "";
+            try
             {
-                Show(InfoBarSeverity.Informational, $"{(string.IsNullOrEmpty(info.Name) ? "This Hub" : info.Name)} isn't set up yet",
-                    "Open it in your browser to create the first account, then come back and continue.");
-                OpenHubLink.Visibility = Visibility.Visible;
-                return;
+                var info = await new HubClient(HubHttp).GetInfoAsync(hub, ct: _check.Token);
+                if (info.SetupRequired)
+                {
+                    Show(InfoBarSeverity.Informational, $"{(string.IsNullOrEmpty(info.Name) ? "This Hub" : info.Name)} isn't set up yet",
+                        "Open it in your browser to create the first account, then come back and continue.");
+                    OpenHubLink.Visibility = Visibility.Visible;
+                    return;
+                }
+                hubName = info.Name;
+            }
+            catch (PosternApiException ex) when (ex.Code == "gateway")
+            {
+                Log.Info($"{hub} is behind an access gateway; signing in through it");
             }
             SetBusy("Finish signing in in the window that opened…", cancellable: true);
-            _signIn = SignInWindow.Open(hub, info.Name);
+            _signIn = SignInWindow.Open(hub, hubName);
             var result = await _signIn.Result;
             _signIn = null;
             switch (result)
             {
                 case SignInResult.Success ok:
-                    var account = new Account(hub, info.Name, ok.Auth.Token!, ok.Auth.EdgeHeaders, 0);
+                    if (hubName.Length == 0)
+                    {
+                        try { hubName = (await new HubClient(HubHttp).GetInfoAsync(hub, ok.Auth.EdgeHeaders, _check.Token)).Name; }
+                        catch (Exception nameError) when (nameError is PosternApiException or HttpRequestException) { Log.Info($"hub name after sign-in: {nameError.Message}"); }
+                    }
+                    var account = new Account(hub, hubName, ok.Auth.Token!, ok.Auth.EdgeHeaders, 0);
                     AccountStore.Save(account);
                     Log.Info($"signed in to {hub} as device {ok.Auth.Device.Id}");
                     SignedIn?.Invoke(account);
