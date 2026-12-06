@@ -107,7 +107,7 @@ public sealed partial class MailPage
             ReaderBack.Visibility = Visibility.Collapsed;
             return;
         }
-        var reading = Reader.Visibility == Visibility.Visible;
+        var reading = Reader.Visibility == Visibility.Visible || ReaderFailed.Visibility == Visibility.Visible;
         ListPane.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
         ReaderPane.Visibility = reading ? Visibility.Visible : Visibility.Collapsed;
         ReaderBack.Visibility = reading ? Visibility.Visible : Visibility.Collapsed;
@@ -158,7 +158,7 @@ public sealed partial class MailPage
             ShowBodyMessage("This conversation is too large to show at once.");
             return;
         }
-        BodyMessage.Visibility = Visibility.Collapsed;
+        BodyMessagePanel.Visibility = Visibility.Collapsed;
         Body.Visibility = Visibility.Visible;
         _internalNavigation = true;
         Body.CoreWebView2.NavigateToString(doc);
@@ -222,7 +222,10 @@ public sealed partial class MailPage
         if (args.ItemContainer?.ContentTemplateRoot is SwipeControl sc) ConfigureSwipe(sc);
         // What a screen reader says for the row (otherwise the item's type name).
         if (args.Item is ThreadItem t && args.ItemContainer is { } c)
+        {
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(c, t.AutomationName);
+            PrepareRow(c, t);
+        }
     }
 
     private async Task OnSwipeAsync(string action, SwipeControl sc)
@@ -479,7 +482,15 @@ public sealed partial class MailPage
         var source = ShowsWholeConversation && _detail is { } d ? d.Messages.Where(x => !x.IsDraft).SelectMany(x => x.Attachments) : m.Attachments;
         // Inline pictures are part of the text; the invite's .ics is shown as the invite card.
         _shownAttachments = source.Where(a => !a.Inline && !(m.Invite is not null && IsCalendar(a))).ToList();
-        Attachments.ItemsSource = _shownAttachments.Select(a => new AttachmentItem(a)).ToList();
+        var items = _shownAttachments.Select(a => new AttachmentItem(a)).ToList();
+        // Pictures as thumbnails, everything else as file tiles (web Attachments: att-grid and att-list).
+        var pictures = items.Where(i => i.IsImage).ToList();
+        AttachmentThumbs.ItemsSource = pictures;
+        AttachmentThumbs.Visibility = pictures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var files = items.Where(i => !i.IsImage).ToList();
+        Attachments.ItemsSource = files;
+        Attachments.Visibility = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var p in pictures) _ = LoadThumbAsync(p, m.Id);
         var n = _shownAttachments.Count;
         var total = _shownAttachments.Sum(a => a.Size);
         var about = _shownAttachments.Any(a => a.SizeEstimated == true) ? "about " : "";
@@ -535,7 +546,10 @@ public sealed partial class MailPage
 
     private async void OnAttachmentClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is AttachmentItem item) await OpenAttachmentAsync(item.Attachment);
+        if (e.ClickedItem is not AttachmentItem item) return;
+        // Pictures and PDFs are previewed here (web AttachmentPreview); other files open in their app.
+        if (item.IsPreviewable) await ShowPreviewAsync(item.Attachment);
+        else await OpenAttachmentAsync(item.Attachment);
     }
 
     /// <summary>Opens the attachment in the app Windows uses for its type (Windows itself refuses programs).</summary>
@@ -707,13 +721,55 @@ public sealed partial class MailPage
 }
 
 /// <summary>One attachment in the reading pane.</summary>
-public sealed class AttachmentItem(Attachment a)
+public sealed class AttachmentItem(Attachment a) : System.ComponentModel.INotifyPropertyChanged
 {
     public Attachment Attachment { get; } = a;
     public string Name => string.IsNullOrWhiteSpace(Attachment.Filename) ? "attachment" : Attachment.Filename;
+    public bool IsImage => Attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Shown in the preview (web: image/* and application/pdf).</summary>
+    public bool IsPreviewable => IsImage || Attachment.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
+    public string PreviewName => $"Preview {Name}";
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    private ImageSource? _thumb;
+    private bool _loading = true, _failed;
+
+    /// <summary>The picture's thumbnail, once it is here.</summary>
+    public ImageSource? Thumb
+    {
+        get => _thumb;
+        set
+        {
+            _thumb = value;
+            _loading = false;
+            Changed(nameof(Thumb), nameof(Loading));
+        }
+    }
+
+    public bool Loading => _loading;
+
+    /// <summary>The thumbnail couldn't be loaded: a picture-off icon instead (web ImageOff).</summary>
+    public bool Failed
+    {
+        get => _failed;
+        set
+        {
+            _failed = value;
+            _loading = false;
+            Changed(nameof(Failed), nameof(FailedVisibility), nameof(Loading));
+        }
+    }
+
+    public Visibility FailedVisibility => _failed ? Visibility.Visible : Visibility.Collapsed;
+
+    private void Changed(params string[] names)
+    {
+        foreach (var n in names) PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
+    }
+
     public string SizeText => (Attachment.SizeEstimated == true ? "about " : "") + Ui.Size(Attachment.Size);
     public string AutomationName => $"{Name}, {SizeText}";
-    public string Tooltip => $"{Name}\nClick to open · right-click to save · drag to a folder";
+    public string Tooltip => IsPreviewable ? $"{Name}\nClick to preview · right-click to save · drag to a folder" : $"{Name}\nClick to open · right-click to save · drag to a folder";
 
     private string Kind
     {

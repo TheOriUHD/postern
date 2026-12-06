@@ -44,16 +44,26 @@ public static class Program
                 main.Activated += (_, e) => App.OnRedirected(e);
                 return false;
             }
+            if (!IsRunning(main.ProcessId))
+            {
+                // The registered Postern was ended (killed or crashed) but its registration lingers:
+                // start normally rather than hand over to nobody.
+                Log.Info($"--- start: the registered Postern (pid {main.ProcessId}, key {key}) is gone; starting anyway");
+                FirstActivation = activation;
+                return false;
+            }
             Log.Info($"--- second start ({activation.Kind}): handing over to the running Postern (pid {main.ProcessId}, key {key})");
             // The running Postern may bring its window to the front.
             Services.Desktop.Native.AllowSetForegroundWindow((int)main.ProcessId);
             // Redirect off the STA thread and wait for it here (nothing runs on this thread yet).
             var done = new ManualResetEventSlim();
+            var handedOver = false;
             _ = Task.Run(async () =>
             {
                 try
                 {
                     await main.RedirectActivationToAsync(activation);
+                    handedOver = true;
                 }
                 catch (Exception e)
                 {
@@ -64,7 +74,12 @@ public static class Program
                     done.Set();
                 }
             });
-            done.Wait(TimeSpan.FromSeconds(10));
+            if (done.Wait(TimeSpan.FromSeconds(10)) && !handedOver && !IsRunning(main.ProcessId))
+            {
+                Log.Info("--- start: the running Postern went away during the hand-over; starting anyway");
+                FirstActivation = activation;
+                return false;
+            }
             return true;
         }
         catch (Exception e)
@@ -73,6 +88,19 @@ public static class Program
             Log.Info("single instance: " + e.Message);
             FirstActivation = activation;
             return false;
+        }
+    }
+
+    private static bool IsRunning(uint pid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return !p.HasExited;
+        }
+        catch (Exception)
+        {
+            return false; // not there (or ended)
         }
     }
 }

@@ -11,7 +11,7 @@ public class SmokeTests
         Assert.SkipUnless(App.Configured, "POSTERN_UI_EXE not set (run through scripts/dev-hub.ps1 -UiTest)");
         using var app = new App(theme);
         var list = app.Find("ThreadList", seconds: 120);
-        var first = FlaUI.Core.Tools.Retry.WhileNull(() => list.FindFirstChild(app.By.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)),
+        var first = FlaUI.Core.Tools.Retry.WhileNull(() => list.FindFirstChild(app.Conversation),
             TimeSpan.FromSeconds(30)).Result;
         Assert.NotNull(first);
         first!.Click();

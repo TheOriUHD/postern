@@ -80,9 +80,11 @@ public sealed class RuleQueuePage : SettingsPage
     /// ruleQueueCount.ts). A Hub without the queue (501) counts 0 and is not asked again; other
     /// failures keep the last count.
     /// </summary>
-    public static async Task<int> AttentionCountAsync(SettingsContext ctx)
+    public static Task<int> AttentionCountAsync(SettingsContext ctx) => AttentionCountAsync(ctx.Api);
+
+    /// <summary>The same count for the mail window's "Rule mail needs you" link.</summary>
+    public static async Task<int> AttentionCountAsync(Postern.Core.Api.PosternApiClient api)
     {
-        var api = ctx.Api;
         if (!ReferenceEquals(_unsupportedFor, api))
         {
             _unsupportedFor = api;

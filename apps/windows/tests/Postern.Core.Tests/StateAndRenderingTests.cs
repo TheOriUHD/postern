@@ -64,6 +64,16 @@ public class MailStateTests
     }
 
     [Fact]
+    public void SettingsChange_AsksForTheSettingsAgain()
+    {
+        var s = Booted();
+        var sum = s.Apply(new ChangesPage { Cursor = 999, Changes = [new Change { Seq = 999, Entity = "settings", Op = "upsert", Id = "account" }] });
+        Assert.True(sum.Settings);
+        Assert.False(sum.Threads);
+        Assert.False(s.Apply(new ChangesPage { Cursor = 1000 }).Settings);
+    }
+
+    [Fact]
     public void Cursor_NeverMovesBack()
     {
         var s = Booted();

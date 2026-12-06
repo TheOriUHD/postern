@@ -29,6 +29,8 @@ public static class AppPaths
     /// <summary>Attachments opened or dragged out (attachments\&lt;id&gt;\&lt;name&gt;); cleared of old files at start.</summary>
     public static string AttachmentCache => Path.Combine(Root, "attachments");
     public static string SignInWebViewData => Path.Combine(Root, "WebView2-signin");
+    /// <summary>Copies of unsaved messages (one JSON file each) until the server has them (compose LocalDrafts).</summary>
+    public static string ComposeDrafts => Path.Combine(Root, "compose-drafts");
 
     /// <summary>The engine next to the app: engine\postern-hub.exe.</summary>
     public static string EngineBinary => Path.Combine(AppContext.BaseDirectory, "engine", "postern-hub.exe");

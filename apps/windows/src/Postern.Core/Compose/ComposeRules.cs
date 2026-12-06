@@ -79,4 +79,11 @@ public static partial class ComposeRules
     /// <summary>The window title: the subject, else what kind of message it is (web titleOf).</summary>
     public static string Title(string subject, string? replyMode, bool isReply) =>
         subject.Trim().Length > 0 ? subject.Trim() : replyMode == "forward" ? "Forward" : isReply ? "Reply" : "New message";
+
+    /// <summary>
+    /// "Draft a reply with AI" is offered (web Composer.tsx: <c>useHasCapability("ai") &amp;&amp;
+    /// settings.aiEnabled</c>, and the window belongs to a conversation).
+    /// </summary>
+    public static bool AiDraftAvailable(IEnumerable<string>? capabilities, bool aiEnabled, string? threadId) =>
+        aiEnabled && !string.IsNullOrEmpty(threadId) && capabilities?.Contains("ai") == true;
 }

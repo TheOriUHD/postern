@@ -45,7 +45,7 @@ public class IntegrationTests
     private static AutomationElement FirstRow(App app)
     {
         var list = app.Find("ThreadList", seconds: 120);
-        return Retry.WhileNull(() => list.FindFirstChild(app.By.ByControlType(ControlType.ListItem)), TimeSpan.FromSeconds(60)).Result
+        return Retry.WhileNull(() => list.FindFirstChild(app.Conversation), TimeSpan.FromSeconds(60)).Result
             ?? throw new InvalidOperationException("no conversations in the list");
     }
 
@@ -83,7 +83,8 @@ public class IntegrationTests
         // type again (as a person would) until the query is in the box.
         for (var i = 0; i < 3; i++)
         {
-            box.Click();
+            // The text field itself: the box's group can span its suggestion list.
+            (box.FindFirstDescendant(c => c.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)) ?? box).Click();
             App.Wait(300);
             App.Keys(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
             App.Type(query);
@@ -222,35 +223,81 @@ public class IntegrationTests
     [Theory]
     [InlineData("light")]
     [InlineData("dark")]
-    public void Attachments_ListOpenAndSaveAll(string theme)
+    public void Attachments_ThumbnailsPreviewOpenAndSaveAll(string theme)
     {
         Skip();
         using var app = new App(theme);
         FirstRow(app);
         SearchAndOpen(app, "Photos from the trip");
         // The photos are on the first message of the conversation.
-        if (!Shown(app.TryFind("Attachments", seconds: 3)))
+        var from = App.LogText().Length;
+        if (!Shown(app.TryFind("AttachmentThumbs", seconds: 3)))
         {
             var messages = app.Find("MessageList");
             messages.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First().Click();
         }
-        var list = app.Find("Attachments");
-        WaitUntil(() => list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Length == 2, 20, "two attachments");
+        // Pictures show as thumbnails (GET /attachments/{id}?thumb=px, the size for this screen's scale).
+        var list = app.Find("AttachmentThumbs");
+        WaitUntil(() => list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Length == 2, 20, "two thumbnails");
         var names = list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Select(i => i.Properties.Name.ValueOrDefault ?? "").ToList();
-        Assert.Contains(names, n => n.StartsWith("beach.png", StringComparison.Ordinal));
-        Assert.Contains(names, n => n.StartsWith("sunset.png", StringComparison.Ordinal));
+        Assert.Contains("Preview beach.png", names);
+        Assert.Contains("Preview sunset.png", names);
         Assert.StartsWith("2 attachments", app.Find("AttachmentsTitle").Properties.Name.ValueOrDefault);
+        Assert.Matches(@"thumb \.png (64|128|256|512|1024)px", App.WaitForLog("attachment: thumb .png", from, 20));
         App.Wait(1200);
         app.Shot("attachments");
 
-        if (theme != "light") return;
+        // A click previews the picture: its name and size, Open, Download and Close.
+        from = App.LogText().Length;
+        list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First(i => i.Properties.Name.ValueOrDefault == "Preview beach.png").Click();
+        Assert.Equal("beach.png", app.Find("PreviewTitle", seconds: 15).Properties.Name.ValueOrDefault);
+        app.Find("PreviewImage", seconds: 20);
+        Assert.Contains("shown", App.WaitForLog("attachment: preview .png shown", from, 20));
+        Assert.Equal("Download beach.png", app.Find("PreviewDownload").Properties.Name.ValueOrDefault);
+        Assert.Equal("Open beach.png", app.Find("PreviewOpen").Properties.Name.ValueOrDefault);
+        App.Wait(800);
+        app.Shot("attachment-preview");
+
+        if (theme != "light")
+        {
+            app.Click("PreviewClose");
+            WaitUntil(() => !Shown(app.TryFind("PreviewTitle", seconds: 0.5)), 10, "the preview to close");
+            PreviewPdfAndFailure(app);
+            return;
+        }
+
+        app.Click("PreviewClose");
+        WaitUntil(() => !Shown(app.TryFind("PreviewTitle", seconds: 0.5)), 10, "the preview to close");
+        PreviewPdfAndFailure(app);
+        App.Wait(800);
+        SearchAndOpen(app, "Photos from the trip");
+        if (!Shown(app.TryFind("AttachmentThumbs", seconds: 3)))
+            app.Find("MessageList").FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First().Click();
+        list = app.Find("AttachmentThumbs");
+        WaitUntil(() => list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Length == 2, 20, "two thumbnails again");
+        list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First(i => i.Properties.Name.ValueOrDefault == "Preview beach.png").Click();
+        app.Find("PreviewImage", seconds: 20);
+
+        // Open: the file is fetched to the cache and handed to Windows.
+        from = App.LogText().Length;
+        app.Click("PreviewOpen");
+        Assert.Contains("-> True", App.WaitForLog("attachment: open .png", from, 30));
+        App.Wait(2500);
+        Capture.Screen().ToFile(Path.Combine(App.Shots, "attachment-opened.png"));
+        // Close the viewer Windows opened (Paint or Photos), found by the file's name in its title.
+        var viewer = app.Automation.GetDesktop().FindFirstChild(app.By.ByControlType(ControlType.Window)
+            .And(app.By.ByName("beach", PropertyConditionFlags.MatchSubstring)));
+        if (viewer is not null && viewer.Properties.ProcessId.ValueOrDefault != app.ProcessId) viewer.AsWindow().Close();
+        app.Window.SetForeground();
+        app.Click("PreviewClose");
+        WaitUntil(() => !Shown(app.TryFind("PreviewTitle", seconds: 0.5)), 10, "the preview to close");
 
         // Save all: pick a fresh folder in the folder dialog (typed into its name box).
         var dir = Path.Combine(Path.GetTempPath(), "postern-ui-save-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
         try
         {
-            var from = App.LogText().Length;
+            from = App.LogText().Length;
             app.Click("SaveAllAttachments");
             // The folder dialog (a classic #32770 window; UI Automation puts it under its owner).
             AutomationElement? Dialog() =>
@@ -272,21 +319,55 @@ public class IntegrationTests
             var line = App.WaitForLog("attachments: saved", from, 30);
             Assert.Contains("saved 2 of 2", line);
             Assert.True(File.Exists(Path.Combine(dir, "beach.png")) && File.Exists(Path.Combine(dir, "sunset.png")), "both photos saved in " + dir);
-
-            // Open: the file is fetched to the cache and handed to Windows.
-            from = App.LogText().Length;
-            list.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First().Click();
-            Assert.Contains("-> True", App.WaitForLog("attachment: open .png", from, 30));
-            App.Wait(2500);
-            Capture.Screen().ToFile(Path.Combine(App.Shots, "attachment-opened.png"));
-            // Close the viewer Windows opened (Paint or Photos), found by the file's name in its title.
-            var viewer = app.Automation.GetDesktop().FindFirstChild(app.By.ByControlType(ControlType.Window)
-                .And(app.By.ByName("beach", PropertyConditionFlags.MatchSubstring)));
-            if (viewer is not null && viewer.Properties.ProcessId.ValueOrDefault != app.ProcessId) viewer.AsWindow().Close();
         }
         finally
         {
             try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// A PDF previews as its pages (the seeded invoice); a picture that can't be shown (Debug hook
+    /// dev-reading.txt "preview fail") says "This file can't be shown here. Download it to open it."
+    /// </summary>
+    private static void PreviewPdfAndFailure(App app)
+    {
+        var hook = Path.Combine(Path.GetDirectoryName(App.EngineFile)!, "dev-reading.txt");
+        try
+        {
+            App.Wait(800); // the closing preview lets go of the keyboard
+            SearchAndOpen(app, "Invoice #2026-117");
+            if (!Shown(app.TryFind("Attachments", seconds: 3)))
+                app.Find("MessageList").FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First().Click();
+            var files = app.Find("Attachments", seconds: 15);
+            var from = App.LogText().Length;
+            WaitUntil(() => files.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Length == 1, 15, "the invoice");
+            files.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First().Click();
+            Assert.Equal("Invoice-2026-117.pdf", app.Find("PreviewTitle", seconds: 15).Properties.Name.ValueOrDefault);
+            app.Find("PreviewPdf", seconds: 20);
+            Assert.Contains("pages", App.WaitForLog("attachment: preview .pdf shown", from, 20));
+            App.Wait(800);
+            app.Shot("attachment-preview-pdf");
+            app.Click("PreviewClose");
+            WaitUntil(() => !Shown(app.TryFind("PreviewTitle", seconds: 0.5)), 10, "the preview to close");
+
+            File.WriteAllText(hook, "preview fail");
+            App.Wait(800);
+            SearchAndOpen(app, "Photos from the trip");
+            if (!Shown(app.TryFind("AttachmentThumbs", seconds: 3)))
+                app.Find("MessageList").FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First().Click();
+            var thumbs = app.Find("AttachmentThumbs", seconds: 15);
+            WaitUntil(() => thumbs.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Length == 2, 15, "the thumbnails");
+            thumbs.FindAllChildren(app.By.ByControlType(ControlType.ListItem)).First(i => i.Properties.Name.ValueOrDefault == "Preview sunset.png").Click();
+            Assert.Equal("This file can't be shown here. Download it to open it.", app.Find("PreviewFailed", seconds: 15).Properties.Name.ValueOrDefault);
+            App.Wait(500);
+            app.Shot("attachment-preview-failed");
+            app.Click("PreviewClose");
+            WaitUntil(() => !Shown(app.TryFind("PreviewTitle", seconds: 0.5)), 10, "the preview to close");
+        }
+        finally
+        {
+            File.Delete(hook);
         }
     }
 
@@ -297,7 +378,7 @@ public class IntegrationTests
     /// the shell, so the check is the app's log plus a screenshot of the screen.
     /// </summary>
     [Fact]
-    public void NewMail_WhileAway_RaisesAWindowsNotification()
+    public async Task NewMail_WhileAway_RaisesAWindowsNotification()
     {
         Skip();
         using var app = new App("light");
@@ -316,7 +397,7 @@ public class IntegrationTests
                 ["subject"] = subject,
                 ["text"] = "Are we still on for the dry run? This message checks Postern's Windows notification.",
             };
-            var r = http.PostAsync(App.DevMail + "/send", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json")).Result;
+            var r = await http.PostAsync(App.DevMail + "/send", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"));
             Assert.True(r.IsSuccessStatusCode, "devmail /send: " + (int)r.StatusCode);
         }
         var notify = App.WaitForLog("notify: mail", from, 120);

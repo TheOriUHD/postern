@@ -7,6 +7,7 @@ using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Models;
 using Postern.Core.Rendering;
+using Postern.Core.Search;
 using Postern.Core.State;
 
 namespace Postern.App.Views;
@@ -86,6 +87,8 @@ public sealed partial class MailPage : UserControl
 
         InitActions();
         InitReading();
+        InitList();
+        InitThread();
 #if DEBUG
         AddDropHook();
 #endif
@@ -184,6 +187,7 @@ public sealed partial class MailPage : UserControl
         View("archive", "Archive", "\uE7B8", false);
         View("spam", "Spam", "\uE7BA", false);
         View("trash", "Trash", "\uE74D", false);
+        AddFavorites(items);
 
         if (state.Spaces.Count > 0)
         {
@@ -208,15 +212,17 @@ public sealed partial class MailPage : UserControl
                 });
         }
 
+        // The heading stays without mailboxes too: its "+" adds the first one.
+        items.Add(new NavItem { Kind = NavKind.Section, Key = "section:mailboxes", Label = "Mailboxes", SectionAction = "Add a mailbox" });
         if (state.Mailboxes.Count > 0)
         {
-            items.Add(new NavItem { Kind = NavKind.Section, Key = "section:mailboxes", Label = "Mailboxes" });
             foreach (var mb in state.Mailboxes)
             {
                 var expanded = !_collapsed.Contains(mb.Id);
                 items.Add(new NavItem
                 {
-                    Kind = NavKind.Mailbox, Key = "mailbox:" + mb.Id, MailboxId = mb.Id, Label = mb.Email, Title = mb.Email,
+                    // Its inbox, narrowed to it: the list says "Inbox" with an "Only {email}" chip (web).
+                    Kind = NavKind.Mailbox, Key = "mailbox:" + mb.Id, MailboxId = mb.Id, Label = mb.Email, Title = "Inbox",
                     Marker = Ui.Brush(mb.Color), Expandable = true, Expanded = expanded,
                     Unread = UnreadText(_counts?.Mailboxes.GetValueOrDefault(mb.Id)?.InboxUnread ?? 0),
                     Query = new ThreadListQuery { View = "inbox", Mailbox = mb.Id },
@@ -247,6 +253,8 @@ public sealed partial class MailPage : UserControl
         _suppressNav = false;
         UpdateConnectionBar();
         AccountName.Text = _s.State.User?.Name is { Length: > 0 } n ? n : _s.State.User?.Email ?? "";
+        AccountAvatar.Address = _s.State.User is { } me ? new Address { Name = me.Name, Email = me.Email } : null;
+        UpdateListChrome();
         AccountHub.Text = string.IsNullOrEmpty(_s.State.Hub?.Name ?? _s.Account.HubName) ? _s.Account.Hub.Host : $"{_s.State.Hub?.Name ?? _s.Account.HubName} · {_s.Account.Hub.Host}";
         // The space, tag, folder or mailbox on screen was deleted (here or on another device): back to the Inbox.
         if (_currentNav is { Kind: NavKind.Space or NavKind.Tag or NavKind.Folder or NavKind.Mailbox } gone && _nav.All(i => i.Key != gone.Key))
@@ -372,14 +380,23 @@ public sealed partial class MailPage : UserControl
         }
         SpecialList.Visibility = Visibility.Collapsed;
         ThreadList.Visibility = Visibility.Visible;
+        UpdateListChrome();
         var selectedId = keepSelection ? (ThreadList.SelectedItem as ThreadItem)?.Id : null;
         if (!keepSelection || _threads is null)
         {
-            _threads = new ThreadCollection((cursor, ct) => api.GetThreadsAsync(query with { Cursor = cursor, Limit = 50 }, ct), Wrap);
+            _terms = query.View == "search" ? SearchModel.SearchTerms(query.Q) : [];
+            _threads = new ThreadCollection((cursor, ct) => LoadPageAsync(api, query, cursor, ct), Wrap, sections: query.View == "inbox");
             _threads.LoadFailed += e => Log.Info("threads: " + e.Message);
+            _threads.PagingChanged += UpdatePaging;
+            // A different list: it starts at its top with nothing selected (web ThreadList placeKey).
             _suppressThread = true;
+            ThreadList.SelectionMode = ListViewSelectionMode.Extended;
             ThreadList.ItemsSource = _threads;
             _suppressThread = false;
+            _anchorId = null;
+            ScrollListToTop();
+            UpdatePaging();
+            UpdateSelectionUi();
             ListBusy.IsActive = true;
             ListEmpty.Visibility = Visibility.Collapsed;
             if (!keepSelection) ShowReaderEmpty();
@@ -388,8 +405,8 @@ public sealed partial class MailPage : UserControl
         {
             await _threads.RefreshAsync(cts.Token);
             if (cts.IsCancellationRequested) return;
-            _lastListIds = _threads.Select(t => t.Id).ToList();
-            if (!_listFocused && _threads.Count > 0 && XamlRoot is not null)
+            _lastListIds = _threads.Rows.Select(t => t.Id).ToList();
+            if (!_listFocused && _threads.RowCount > 0 && XamlRoot is not null)
             {
                 // At start the window hands focus to the first control, the search box in the title
                 // bar: the list should have it, so j/k/e work at once and no suggestions pop up.
@@ -404,8 +421,8 @@ public sealed partial class MailPage : UserControl
                     ThreadList.Focus(FocusState.Programmatic);
                 }
             }
-            SetEmptyFor(query);
-            ListEmpty.Visibility = _threads.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateEmpty();
+            UpdatePaging();
             if (selectedId is not null)
             {
                 _suppressThread = true;
@@ -419,7 +436,7 @@ public sealed partial class MailPage : UserControl
         catch (PosternApiException e)
         {
             Log.Info("threads: " + e.Message);
-            if (_threads.Count == 0)
+            if (_threads.RowCount == 0)
             {
                 SetEmpty("\uE783", "Couldn't load this list", e.Message);
                 ListEmpty.Visibility = Visibility.Visible;
@@ -459,6 +476,8 @@ public sealed partial class MailPage : UserControl
             BuildNav();
             UpdateSplitTabs();
             UpdateListSubtitle();
+            UpdateListChrome();
+            UpdatePosition();
         }
         catch (PosternApiException e)
         {
@@ -468,6 +487,7 @@ public sealed partial class MailPage : UserControl
 
     private void OnMailChanged(ChangeSummary c)
     {
+        if (c.Threads) _prefetched.Clear();
         if (c.Counts) _ = LoadCountsAsync();
         if (c.Threads) _ = LoadDraftCountsAsync();
         if (c.Threads)
@@ -516,10 +536,14 @@ public sealed partial class MailPage : UserControl
     private void OnThreadSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressThread) return;
+        // Section headers are never part of a selection (Shift+click across one, Ctrl+A).
+        foreach (var h in e.AddedItems.OfType<ThreadItem>().Where(x => x.IsHeader).ToList()) ThreadList.SelectedItems.Remove(h);
         UpdateSelectionUi();
         if (ThreadList.SelectionMode == ListViewSelectionMode.Multiple || ThreadList.SelectedItems.Count != 1) return;
         if (ThreadList.SelectedItem is ThreadItem t)
         {
+            if (t.IsHeader) return;
+            _anchorId = t.Id;
             if (t.Id == _shownThreadId) return;
             _ = LoadThreadAsync(t.Id, keepMessage: false);
         }
@@ -536,6 +560,7 @@ public sealed partial class MailPage : UserControl
         Reader.Visibility = Visibility.Collapsed;
         ReaderEmpty.Visibility = Visibility.Visible;
         ReaderEmptyText.Text = "Select a conversation to read it";
+        OnThreadClosed();
         UpdatePaneVisibility();
     }
 
@@ -547,12 +572,15 @@ public sealed partial class MailPage : UserControl
         var cts = _readerCts = new CancellationTokenSource();
         var keepId = keepMessage ? _shownMessage?.Id : null;
         _shownThreadId = threadId;
+        if (_inline is not null && _inlineThreadId != threadId) CloseInline();
         try
         {
-            var d = await api.GetThreadAsync(threadId, cts.Token);
+            await DevReadingHookAsync("thread", cts.Token);
+            var d = await FetchThreadAsync(api, threadId, cts.Token);
             if (cts.IsCancellationRequested) return;
             _detail = d;
             ReaderEmpty.Visibility = Visibility.Collapsed;
+            ReaderFailed.Visibility = Visibility.Collapsed;
             Reader.Visibility = Visibility.Visible;
             UpdatePaneVisibility();
             ReaderSubject.Text = string.IsNullOrWhiteSpace(d.Thread.Subject) ? "(no subject)" : d.Thread.Subject;
@@ -565,13 +593,16 @@ public sealed partial class MailPage : UserControl
             UpdateReaderChrome();
             if (!keepMessage) _ = MarkReadOnOpenAsync(d);
             var items = d.Messages.Select(m => new MessageItem(m, Ui.Brush(_s.State.Mailbox(m.MailboxId)?.Color))).ToList();
-            MessageList.ItemsSource = items;
-            MessageList.Visibility = items.Count > 1 && !ShowsWholeConversation ? Visibility.Visible : Visibility.Collapsed;
             var pick = items.FirstOrDefault(i => i.Message.Id == keepId)
                 ?? items.LastOrDefault(i => !i.Message.IsDraft)
                 ?? items.LastOrDefault();
+            if (ShowsWholeConversation && items.Count > 0) pick = items.LastOrDefault(i => !i.Message.IsDraft) ?? items[^1];
+            _suppressMessage = true;
+            MessageList.ItemsSource = FoldMessages(d, items, pick);
+            _suppressMessage = false;
+            MessageList.Visibility = items.Count > 1 && !ShowsWholeConversation ? Visibility.Visible : Visibility.Collapsed;
+            OnThreadShown(d);
             if (pick is null) return;
-            if (ShowsWholeConversation) pick = items.LastOrDefault(i => !i.Message.IsDraft) ?? items[^1];
             if (items.Count > 1 && !ShowsWholeConversation)
             {
                 MessageList.SelectedItem = pick; // shows it through OnMessageSelectionChanged
@@ -585,13 +616,26 @@ public sealed partial class MailPage : UserControl
         catch (PosternApiException e)
         {
             Log.Info("thread: " + e.Message);
+            if (cts.IsCancellationRequested) return;
             if (e.Code == "not_found") ShowReaderEmpty();
+            // A refresh of the conversation already shown keeps it; opening one that fails says so.
+            else if (!keepMessage || _detail?.Thread.Id != threadId) ShowReaderFailed(threadId, e);
         }
     }
 
     private void OnMessageSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MessageList.SelectedItem is MessageItem m && m.Message.Id != _shownMessage?.Id) _ = ShowMessageAsync(m.Message, null);
+        if (_suppressMessage) return;
+        if (MessageList.SelectedItem is FoldItem)
+        {
+            UnfoldMessages();
+            return;
+        }
+        if (MessageList.SelectedItem is MessageItem m && m.Message.Id != _shownMessage?.Id)
+        {
+            _foldOpen.Add(m.Message.Id);
+            _ = ShowMessageAsync(m.Message, null);
+        }
     }
 
     private async Task ShowMessageAsync(Message m, string? remote)
@@ -600,6 +644,7 @@ public sealed partial class MailPage : UserControl
         if (api is null) return;
         _shownMessage = m;
         MsgFrom.Text = string.IsNullOrEmpty(m.From.Name) ? m.From.Email : $"{m.From.Name} <{m.From.Email}>";
+        MsgAvatar.Address = m.From;
         var to = new List<string>();
         if (m.To.Count > 0) to.Add("To " + Ui.People(m.To));
         if (m.Cc.Count > 0) to.Add("Cc " + Ui.People(m.Cc));
@@ -617,12 +662,13 @@ public sealed partial class MailPage : UserControl
         ImagesShown = false;
 
         var cts = _readerCts ?? new CancellationTokenSource();
-        BodyBusy.IsActive = true;
+        var cached = remote is null && _detail?.NewestBody is { } nb && nb.MessageId == m.Id ? nb : null;
+        // The text is on its way: three quiet lines instead of the previous message (web msg-loading).
+        if (cached is null && remote is null) ShowBodySkeleton(true);
         try
         {
-            var body = remote is null && _detail?.NewestBody is { } nb && nb.MessageId == m.Id
-                ? nb
-                : await api.GetMessageBodyAsync(m.Id, remote, cts.Token);
+            if (cached is null) await DevReadingHookAsync("body", cts.Token);
+            var body = cached ?? await api.GetMessageBodyAsync(m.Id, remote, cts.Token);
             if (cts.IsCancellationRequested || _shownMessage?.Id != m.Id) return;
             ImagesShown = body.RemoteContent == "blocked";
             if (ImagesShown) BuildImagesBar(m);
@@ -635,13 +681,11 @@ public sealed partial class MailPage : UserControl
         catch (PosternApiException e)
         {
             Log.Info("body: " + e.Message);
-            ShowBodyMessage(m.BodyState == "unavailable"
-                ? "This message's text isn't available on this computer."
-                : "Couldn't load this message. " + e.Message);
+            if (!cts.IsCancellationRequested && _shownMessage?.Id == m.Id) ShowBodyError(m, e);
         }
         finally
         {
-            BodyBusy.IsActive = false;
+            if (_shownMessage?.Id == m.Id) ShowBodySkeleton(false);
         }
     }
 
@@ -701,7 +745,11 @@ public sealed partial class MailPage : UserControl
                 e.Handled = true;
                 OpenExternal(e.Uri);
             };
-            core.NavigationCompleted += (_, e) => _lastBodyResult = e.IsSuccess ? "ok" : e.WebErrorStatus.ToString();
+            core.NavigationCompleted += (sender, e) =>
+            {
+                _lastBodyResult = e.IsSuccess ? "ok" : e.WebErrorStatus.ToString();
+                if (e.IsSuccess) _ = FitBodyAsync();
+            };
             core.DownloadStarting += (_, e) => e.Cancel = true;
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.ContextMenuRequested += (_, e) =>
@@ -743,7 +791,7 @@ public sealed partial class MailPage : UserControl
             ShowBodyMessage(body.Text is { Length: > 0 } t ? t : "This message is too large to show here.");
             return;
         }
-        BodyMessage.Visibility = Visibility.Collapsed;
+        BodyMessagePanel.Visibility = Visibility.Collapsed;
         Body.Visibility = Visibility.Visible;
         Body.DefaultBackgroundColor = string.IsNullOrEmpty(body.Html) && dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Microsoft.UI.Colors.White;
         _internalNavigation = true;
@@ -753,8 +801,10 @@ public sealed partial class MailPage : UserControl
     private void ShowBodyMessage(string text)
     {
         Body.Visibility = Visibility.Collapsed;
+        ShowBodySkeleton(false);
         BodyMessage.Text = text;
-        BodyMessage.Visibility = Visibility.Visible;
+        BodyRetry.Visibility = Visibility.Collapsed;
+        BodyMessagePanel.Visibility = Visibility.Visible;
     }
 
     private static void OpenExternal(string uri)
@@ -840,8 +890,8 @@ public sealed partial class MailPage : UserControl
 
     private async Task<string?> FirstThreadIdAsync()
     {
-        for (var i = 0; i < 80 && (_threads is null || _threads.Count == 0); i++) await Task.Delay(250);
-        return _threads?.FirstOrDefault()?.Id;
+        for (var i = 0; i < 80 && (_threads is null || _threads.RowCount == 0); i++) await Task.Delay(250);
+        return _threads?.Rows.FirstOrDefault()?.Id;
     }
 
     // ───────────────────────────────────────────────── smoke ──
@@ -849,9 +899,9 @@ public sealed partial class MailPage : UserControl
     /// <summary>For --smoke-seconds: what the window shows right now, in the log. True when mail was listed and a message body rendered.</summary>
     public bool SmokeReport()
     {
-        var threads = _threads?.Count ?? 0;
+        var threads = _threads?.RowCount ?? 0;
         Log.Info($"smoke: nav items={_nav.Count} (mailboxes={_nav.Count(n => n.Kind == NavKind.Mailbox)}, folders={_nav.Count(n => n.Kind == NavKind.Folder)}, spaces={_nav.Count(n => n.Kind == NavKind.Space)})");
-        Log.Info($"smoke: list '{_listTitle}' threads={threads} first='{_threads?.FirstOrDefault()?.Subject}'");
+        Log.Info($"smoke: list '{_listTitle}' threads={threads} first='{_threads?.Rows.FirstOrDefault()?.Subject}'");
         Log.Info($"smoke: reading pane thread={_shownThreadId} messages={_detail?.Messages.Count} body={_lastBodyResult} webview={_bodyReady}");
         return threads > 0 && _bodyReady && _lastBodyResult == "ok";
     }
@@ -859,7 +909,7 @@ public sealed partial class MailPage : UserControl
     /// <summary>For --smoke-seconds: open the first conversation so the reading pane is exercised too.</summary>
     public async Task SmokeOpenFirstAsync()
     {
-        for (var i = 0; i < 40 && (_threads is null || _threads.Count == 0); i++) await Task.Delay(250);
-        if (_threads is { Count: > 0 }) ThreadList.SelectedIndex = 0;
+        for (var i = 0; i < 40 && (_threads is null || _threads.RowCount == 0); i++) await Task.Delay(250);
+        if (_threads?.Rows.FirstOrDefault() is { } first) ThreadList.SelectedItem = first;
     }
 }

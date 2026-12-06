@@ -67,6 +67,8 @@ internal sealed class ComposeEditor : Grid
     public event Action<EditorFile>? FileAdded;
     public event Action<string>? FileTooLarge;
     public event Action<FormatState>? StateChanged;
+    /// <summary>";shortcut" + Tab/Enter put a template in (its id): the window applies the template's subject.</summary>
+    public event Action<string>? TemplateApplied;
 
     public bool IsReady => _ready.Task.IsCompleted && _web.CoreWebView2 is not null;
 
@@ -116,9 +118,11 @@ internal sealed class ComposeEditor : Grid
             core.WebMessageReceived += OnMessage;
             var loaded = new TaskCompletionSource();
             core.NavigationCompleted += (_, _) => loaded.TrySetResult();
-            core.NavigateToString(Page(_initialHtml, _dark, _sendOnEnter));
+            core.NavigateToString(Page(_initialHtml, _dark, _sendOnEnter, _templatesJson));
             await loaded.Task;
             _ready.TrySetResult();
+            // Templates that arrived while the page was loading.
+            Run($"setTemplates({_templatesJson})");
         }
         catch (Exception e)
         {
@@ -207,6 +211,9 @@ internal sealed class ComposeEditor : Grid
                     // not base64: ignore
                 }
                 break;
+            case "template":
+                if ((string?)m!["id"] is { } tid) TemplateApplied?.Invoke(tid);
+                break;
             case "tooLarge":
                 FileTooLarge?.Invoke((string?)m!["name"] ?? "");
                 break;
@@ -227,7 +234,7 @@ internal sealed class ComposeEditor : Grid
         if (!IsReady) return _initialHtml;
         var json = await _web.CoreWebView2.ExecuteScriptAsync("getHtml()");
         var html = JsonSerializer.Deserialize<string>(json) ?? "";
-        return html.Length == 0 || html is "<p><br></p>" or "<br>" ? DraftHtml.EmptyBody : html;
+        return html.Length == 0 || html is "<p></p>" or "<p><br></p>" or "<br>" ? DraftHtml.EmptyBody : html;
     }
 
     public void SetBody(string html)
@@ -267,9 +274,52 @@ internal sealed class ComposeEditor : Grid
 
     public void InsertHtml(string html) => Run($"insertHtml({J(html)})");
 
+    private string _templatesJson = "[]";
+
+    /// <summary>The templates ";shortcut" can insert (their HTML cleaned like a paste).</summary>
+    public void SetTemplates(IReadOnlyList<ComposeTemplate> templates)
+    {
+        var list = new JsonArray(templates.Select(t => (JsonNode)new JsonObject
+        {
+            ["id"] = t.Id,
+            ["name"] = t.Name,
+            ["shortcut"] = t.Shortcut,
+            ["html"] = PasteSanitizer.Sanitize(t.Html),
+        }).ToArray());
+        _templatesJson = list.ToJsonString();
+        Run($"setTemplates({_templatesJson})");
+    }
+
+    /// <summary>linkifyjs, the link finder TipTap's autolink uses in the web composer (Assets/Editor, MIT).</summary>
+    private static readonly Lazy<string> Linkify = new(() =>
+    {
+        try
+        {
+            return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "Editor", "linkify.min.js"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Info("compose editor: no linkify, links are not made while typing: " + e.Message);
+            return "";
+        }
+    });
+
     public void AppendHtml(string html) => Run($"appendHtml({J(html)})");
 
     public void InsertImage(string uploadId, string alt) => Run($"insertImage({J(ImageHost + uploadId)},{J(alt)})");
+
+    /// <summary>The composer is gone (an inline one leaves the reading pane): its browser is released now, not when the window closes.</summary>
+    public void Close()
+    {
+        try
+        {
+            _web.Close();
+        }
+        catch (Exception e)
+        {
+            Log.Info("compose editor: close: " + e.Message);
+        }
+    }
 
     public void FocusText(bool end = false)
     {
@@ -290,7 +340,14 @@ internal sealed class ComposeEditor : Grid
 
     public void RemoveLink() => Run("removeLink()");
 
-    private static string Page(string html, bool dark, bool sendOnEnter) => $$"""
+    // The page. Keep it in step with the web composer (apps/web/src/features/compose/Editor.tsx,
+    // TipTap StarterKit with headings 2 and 3, autolink with defaultProtocol https, the image node,
+    // the placeholder): the same input rules while typing, the same ;shortcut templates, and on
+    // save the same HTML TipTap writes (getHtml normalises Chromium's editing markup: <b> → <strong>,
+    // <i> → <em>, <strike> → <s>, text of list items and quotes in <p>, links with TipTap's
+    // target/rel, an empty paragraph as <p></p>, a paragraph after a last block, TipTap's TrailingNode).
+    // NOTE: no "{{" or "}}" inside the script: this is an interpolated raw string.
+    private static string Page(string html, bool dark, bool sendOnEnter, string templatesJson) => $$"""
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
         <style>
@@ -302,11 +359,18 @@ internal sealed class ComposeEditor : Grid
           #ed.empty:before{content:attr(data-placeholder);color:#8a8a8a;position:absolute;pointer-events:none}
           body.dark #ed.empty:before{color:#9a9a9a}
           p{margin:0} ul,ol{margin:.3em 0;padding-left:1.6em}
+          h2{font-size:1.3em;line-height:1.3;font-weight:600;margin:.7em 0 .3em}
+          h3{font-size:1.12em;line-height:1.35;font-weight:600;margin:.6em 0 .25em}
+          #ed>h2:first-child,#ed>h3:first-child{margin-top:0}
+          hr{border:0;border-top:1px solid #d0d0d0;margin:.9em 0} body.dark hr{border-top-color:#555}
           a{color:#2f5fe8} body.dark a{color:#8fabff}
           img{max-width:100%;height:auto}
           blockquote{margin:.3em 0 .3em .2em;padding-left:.9em;border-left:3px solid #c9c9c9}
           body.dark blockquote{border-left-color:#5a5a5a}
-          pre,code{font-family:Cascadia Mono,Consolas,monospace;font-size:13px}
+          pre,code{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px}
+          code{background:rgba(127,127,127,.14);border-radius:4px;padding:0 3px}
+          pre{background:rgba(127,127,127,.12);border-radius:6px;padding:8px 10px;margin:.4em 0;white-space:pre-wrap}
+          pre code{background:transparent;padding:0}
           .icon{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-size:12px}
           button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}
           #sig{display:none;margin-top:18px;gap:10px;align-items:flex-start;color:#5f5f5f}
@@ -331,26 +395,37 @@ internal sealed class ComposeEditor : Grid
           #qstatus{font-size:12px;color:#8a8a8a;margin-top:18px;display:none} #qstatus.on{display:block}
           body.drop #wrap{outline:2px dashed #2f5fe8;outline-offset:-8px;border-radius:8px}
           button:focus-visible{outline:2px solid #2f5fe8;outline-offset:1px}
+          #tplhint{display:none;position:fixed;right:12px;bottom:10px;align-items:center;gap:8px;padding:5px 6px 5px 10px;border-radius:6px;
+            background:#1b1b1b;color:#fff;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+          body.dark #tplhint{background:#f0f0f0;color:#1b1b1b}
+          #tplhint.on{display:inline-flex}
+          #tplhint kbd{font:11px/1 "Segoe UI",sans-serif;padding:3px 6px;border-radius:4px;background:rgba(255,255,255,.18)}
+          body.dark #tplhint kbd{background:rgba(0,0,0,.12)}
         </style></head>
         <body class="{{(dark ? "dark" : "")}}"><div id="wrap">
-          <div id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Message" data-placeholder="Write your message"></div>
+          <div id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Message body" data-placeholder="Write your message…"></div>
           <div id="sig" role="group" aria-label="Signature"><span class="dash">—</span><div class="html"></div>
             <span class="acts"><button id="sigEdit" class="icon" title="Edit the signature for this message" aria-label="Edit the signature for this message">&#xE70F;</button><button id="sigRemove" class="icon" title="Leave the signature off this message" aria-label="Leave the signature off this message">&#xE711;</button></span></div>
           <div id="qstatus" role="status"></div>
           <div id="quote"><button id="qtoggle" class="pill" aria-expanded="false">··· Show quoted text</button><span id="qacts"><button id="qedit" class="link">Edit quoted text</button><button id="qremove" class="link">Remove</button></span>
             <div id="qtext" tabindex="0" role="group" aria-label="Quoted text"></div></div>
         </div>
+        <div id="tplhint" role="status"><span>Insert template <strong id="tplname"></strong></span><kbd>Tab</kbd></div>
+        <script>{{Linkify.Value}}</script>
         <script>
           const ed = document.getElementById('ed');
           const post = o => window.chrome.webview.postMessage(JSON.stringify(o));
+          const ZW = '\u200B';
           let sel = null, sendOnEnter = {{(sendOnEnter ? "true" : "false")}}, stateQueued = false, internalDrag = false;
+          let templates = {{templatesJson}}, hit = null, hitAt = null, ruling = false;
           document.execCommand('defaultParagraphSeparator', false, 'p');
-          function isEmpty(){ return ed.textContent.trim() === '' && !ed.querySelector('img,li,blockquote,hr'); }
+          function isEmpty(){ return ed.textContent.replace(/\u200B/g, '').trim() === '' && !ed.querySelector('img,li,blockquote,hr,h2,h3,pre'); }
           function mark(){ ed.classList.toggle('empty', isEmpty()); }
           function notify(){ mark(); post({t:'changed'}); }
-          function getHtml(){ return isEmpty() ? '' : ed.innerHTML.trim(); }
-          function setHtml(h){ ed.innerHTML = (h && h.trim() && h.trim() !== '<p></p>') ? h : '<p><br></p>'; mark(); }
+          function getHtml(){ return isEmpty() ? '' : normalize(ed).trim(); }
+          function setHtml(h){ ed.innerHTML = (h && h.trim() && h.trim() !== '<p></p>') ? h : '<p><br></p>'; ed.querySelectorAll('p:empty').forEach(p => p.appendChild(document.createElement('br'))); mark(); }
           function setDark(d){ document.body.classList.toggle('dark', d); }
+          function setTemplates(list){ templates = list || []; clearHit(); }
           function saveSel(){ const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) sel = s.getRangeAt(0).cloneRange(); }
           function restoreSel(){ ed.focus(); if (sel) { const s = getSelection(); s.removeAllRanges(); s.addRange(sel); } }
           function focusStart(){ ed.focus(); const r = document.createRange(); r.setStart(ed, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); saveSel(); }
@@ -359,6 +434,7 @@ internal sealed class ComposeEditor : Grid
           function exec(cmd, val){ restoreSel(); document.execCommand(cmd, false, val ?? null); saveSel(); notify(); queueState(); }
           function unwrap(el){ const p = el.parentNode; while (el.firstChild) p.insertBefore(el.firstChild, el); p.removeChild(el); }
           function toggleQuote(){ restoreSel(); const q = closest('blockquote'); if (q) unwrap(q); else document.execCommand('formatBlock', false, 'blockquote'); saveSel(); notify(); queueState(); }
+          function toggleHeading(level){ restoreSel(); const h = closest('h' + level); document.execCommand('formatBlock', false, h ? 'p' : 'h' + level); saveSel(); notify(); queueState(); }
           function clearFormat(){ restoreSel(); document.execCommand('removeFormat'); document.execCommand('unlink'); const h = closest('h1,h2,h3,h4,h5,h6,pre'); if (h) document.execCommand('formatBlock', false, 'p'); saveSel(); notify(); queueState(); }
           function insertHtml(h){ restoreSel(); document.execCommand('insertHTML', false, h); saveSel(); notify(); }
           function appendHtml(h){ ed.insertAdjacentHTML('beforeend', h); focusEnd(); notify(); }
@@ -381,20 +457,220 @@ internal sealed class ComposeEditor : Grid
           function queueState(){ if (stateQueued) return; stateQueued = true; requestAnimationFrame(() => { stateQueued = false;
             const q = c => { try { return document.queryCommandState(c); } catch { return false; } };
             post({t:'state', b:q('bold'), i:q('italic'), u:q('underline'), s:q('strikeThrough'), ul:q('insertUnorderedList'), ol:q('insertOrderedList'), bq:!!closest('blockquote'), a:!!closest('a')}); }); }
-          document.addEventListener('selectionchange', () => { saveSel(); if (document.activeElement === ed) queueState(); });
-          ed.addEventListener('input', notify);
+
+          // ── the HTML TipTap would write for the same text
+          const BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|HR|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH)$/;
+          const isBlock = n => n.nodeType === 1 && BLOCK.test(n.nodeName);
+          function rename(el, tag){ const n = document.createElement(tag); for (const a of Array.from(el.attributes)) n.setAttribute(a.name, a.value); while (el.firstChild) n.appendChild(el.firstChild); el.replaceWith(n); return n; }
+          function wrapRuns(el){
+            let run = [];
+            const flush = () => {
+              if (!run.length) return;
+              const blank = run.every(n => (n.nodeType === 3 && !n.data.replace(/\u200B/g, '').trim()) || n.nodeName === 'BR');
+              if (blank && run.every(n => n.nodeType === 3)) run.forEach(n => n.remove());
+              else { const p = document.createElement('p'); run[0].before(p); run.forEach(n => p.appendChild(n)); }
+              run = [];
+            };
+            for (const n of Array.from(el.childNodes)) { if (isBlock(n)) flush(); else run.push(n); }
+            flush();
+          }
+          function normalize(root){
+            const c = root.cloneNode(true);
+            const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); const texts = []; while (w.nextNode()) texts.push(w.currentNode);
+            texts.forEach(t => { if (t.data.indexOf(ZW) >= 0) { t.data = t.data.replace(/\u200B/g, ''); if (!t.data) t.remove(); } });
+            c.querySelectorAll('span,font').forEach(unwrap);
+            c.querySelectorAll('b').forEach(e => rename(e, 'strong'));
+            c.querySelectorAll('i').forEach(e => rename(e, 'em'));
+            c.querySelectorAll('strike,del').forEach(e => rename(e, 's'));
+            c.querySelectorAll('div').forEach(d => { if (Array.from(d.childNodes).some(isBlock)) unwrap(d); else rename(d, 'p'); });
+            c.querySelectorAll('a').forEach(a => { const href = a.getAttribute('href') || ''; for (const x of Array.from(a.attributes)) a.removeAttribute(x.name); a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); a.setAttribute('href', href); });
+            wrapRuns(c);
+            c.querySelectorAll('li,blockquote').forEach(wrapRuns);
+            c.querySelectorAll('p').forEach(p => { if (p.childNodes.length === 1 && p.firstChild.nodeName === 'BR') p.firstChild.remove(); const last = p.lastChild; if (last && last.nodeName === 'BR' && p.childNodes.length > 1) last.remove(); });
+            const lastEl = c.lastElementChild;
+            if (lastEl && lastEl.nodeName !== 'P') c.appendChild(document.createElement('p'));
+            return c.innerHTML;
+          }
+
+          // ── text around the caret
+          function caretRange(){ const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return null; const r = s.getRangeAt(0); return ed.contains(r.startContainer) ? r : null; }
+          function blockOf(n){ if (n.nodeType === 3) n = n.parentNode; while (n && n !== ed) { if (/^(P|DIV|H[1-6]|LI|PRE)$/.test(n.nodeName)) return n; n = n.parentNode; } return ed; }
+          function offsetIn(block, node, off){ const r = document.createRange(); r.selectNodeContents(block); r.setEnd(node, off); return r.toString().length; }
+          function textTo(block, off){ const r = document.createRange(); r.selectNodeContents(block); return r.toString().slice(0, off); }
+          function pointAt(block, n){ const w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT); let t, last = null; while ((t = w.nextNode())) { if (n <= t.data.length) return [t, n]; n -= t.data.length; last = t; } return last ? [last, last.data.length] : [block, 0]; }
+          function select(block, a, b){ const r = document.createRange(); const p = pointAt(block, a), q = pointAt(block, b); r.setStart(p[0], p[1]); r.setEnd(q[0], q[1]); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return r; }
+          function caretTo(block, off){ const p = pointAt(block, off); const r = document.createRange(); r.setStart(p[0], p[1]); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+          function inCode(n){ if (n.nodeType === 3) n = n.parentNode; const c = n && n.closest ? n.closest('code,pre') : null; return !!c && ed.contains(c); }
+          function after(el){ const nx = el.nextSibling; let t;
+            if (nx && nx.nodeType === 3 && nx.data.length) t = nx; else { t = document.createTextNode(ZW); el.parentNode.insertBefore(t, nx); }
+            const r = document.createRange(); r.setStart(t, t.data === ZW ? 1 : 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+          function scrub(){ const c = caretRange(); if (!c) return; const n = c.startContainer; if (n.nodeType !== 3 || n.data.indexOf(ZW) < 0 || n.data === ZW) return;
+            const off = c.startOffset; const before = n.data.slice(0, off).split(ZW).length - 1; n.data = n.data.replace(/\u200B/g, '');
+            const r = document.createRange(); r.setStart(n, Math.max(0, off - before)); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+
+          // ── markdown while typing (TipTap StarterKit input rules)
+          function blockRules(block, t){
+            const tag = block.nodeName, para = tag === 'P' || tag === 'DIV', head = tag === 'H2' || tag === 'H3';
+            if (block === ed || block.closest('li')) return false;
+            let m, run = null;
+            if ((para || head) && /^\s*>\s$/.test(t)) run = () => document.execCommand('formatBlock', false, 'blockquote');
+            else if (para && /^\s*([-+*])\s$/.test(t)) run = () => document.execCommand('insertUnorderedList');
+            else if (para && (m = /^(\d+)\.\s$/.exec(t))) { const start = +m[1]; run = () => { document.execCommand('insertOrderedList'); const ol = closest('ol'); if (ol && start !== 1) ol.setAttribute('start', String(start)); }; }
+            else if ((para || head) && /^(#{2,2})\s$/.test(t)) run = () => document.execCommand('formatBlock', false, 'h2');
+            else if ((para || head) && /^(#{2,3})\s$/.test(t)) run = () => document.execCommand('formatBlock', false, 'h3');
+            else if ((para || head) && (m = /^```([a-z]+)?[\s\n]$/.exec(t) || /^~~~([a-z]+)?[\s\n]$/.exec(t))) { const lang = m[1]; run = () => codeBlock(lang); }
+            else if (para && /^(?:---|—-|___\s|\*\*\*\s)$/.test(t)) run = () => rule();
+            if (!run) return false;
+            select(block, 0, t.length);
+            document.execCommand('delete');
+            run();
+            return true;
+          }
+          function trailing(el){ if (!el.nextElementSibling && el.parentNode === ed) { const p = document.createElement('p'); p.appendChild(document.createElement('br')); ed.appendChild(p); } }
+          function codeBlock(lang){
+            document.execCommand('formatBlock', false, 'pre');
+            const pre = closest('pre'); if (!pre) return;
+            const code = document.createElement('code'); if (lang) code.className = 'language-' + lang;
+            while (pre.firstChild) code.appendChild(pre.firstChild);
+            if (!code.firstChild) code.appendChild(document.createElement('br'));
+            pre.appendChild(code); trailing(pre);
+            const r = document.createRange(); r.setStart(code, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          }
+          function rule(){
+            const c = caretRange(); if (!c) return; const block = blockOf(c.startContainer); if (block === ed) return;
+            const hr = document.createElement('hr'); block.before(hr);
+            if (!block.textContent.replace(/\u200B/g, '').length && !block.querySelector('br')) block.appendChild(document.createElement('br'));
+            const r = document.createRange(); r.setStart(block, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          }
+          const MARKS = [
+            [/(?:^|\s)(\*\*(?!\s+\*\*)((?:[^*]+))\*\*(?!\s+\*\*))$/, 'bold'],
+            [/(?:^|\s)(__(?!\s+__)((?:[^_]+))__(?!\s+__))$/, 'bold'],
+            [/(^|[^`])`([^`]+)`(?!`)$/, 'code'],
+            [/(?:^|\s)(\*(?!\s+\*)((?:[^*]+))\*(?!\s+\*))$/, 'italic'],
+            [/(?:^|\s)(_(?!\s+_)((?:[^_]+))_(?!\s+_))$/, 'italic'],
+            [/(?:^|\s)(~~(?!\s+~~)((?:[^~]+))~~(?!\s+~~))$/, 'strikeThrough'],
+          ];
+          function markRules(block, t){
+            for (const [re, kind] of MARKS) {
+              const m = re.exec(t); if (!m) continue;
+              const full = m[0], cap = m[m.length - 1]; if (!cap) continue;
+              const from = t.length - full.length, lead = full.search(/\S/);
+              const textStart = from + full.indexOf(cap), textEnd = textStart + cap.length;
+              if (textEnd < t.length) { select(block, textEnd, t.length); document.execCommand('delete'); }
+              if (textStart > from + lead) { select(block, from + lead, textStart); document.execCommand('delete'); }
+              const a = from + lead, b = a + cap.length;
+              select(block, a, b);
+              if (kind === 'code') { document.execCommand('insertHTML', false, '<code>' + esc(cap) + '</code>' + ZW); }
+              else {
+                document.execCommand(kind);
+                caretTo(block, b);
+                // The mark stops here (TipTap removeStoredMark): what is typed next is plain again.
+                if (document.queryCommandState(kind)) document.execCommand(kind);
+              }
+              return true;
+            }
+            return false;
+          }
+
+          // ── links while typing (TipTap autolink: linkifyjs, defaultProtocol https)
+          const WS = /[\u0000-\u0020\u00A0\u1680\u180E\u2000-\u2029\u205F\u3000]/;
+          function validStructure(tokens){ if (tokens.length === 1) return tokens[0].isLink; if (tokens.length === 3 && tokens[1].isLink) return ['()', '[]'].includes(tokens[0].value + tokens[2].value); return false; }
+          function shouldAutoLink(url){
+            const hasProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(url), maybe = /^[a-z][a-z0-9+.-]*:/i.test(url);
+            if (hasProtocol || (maybe && !url.includes('@'))) return true;
+            const host = (url.includes('@') ? url.split('@').pop() : url).split(/[/?#:]/)[0];
+            if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
+            return /\./.test(host);
+          }
+          function autolink(block, end){
+            if (typeof linkify === 'undefined' || end <= 0) return false;
+            const t = textTo(block, end);
+            const words = t.split(WS).filter(Boolean); if (!words.length) return false;
+            const word = words[words.length - 1];
+            if (t.length - word.length !== t.lastIndexOf(word) || !t.endsWith(word)) return false;
+            const at = t.length - word.length;
+            const tokens = linkify.tokenize(word).map(x => x.toObject('https'));
+            if (!validStructure(tokens)) return false;
+            const keep = caretRange() ? caretRange().cloneRange() : null;
+            let done = false;
+            for (const l of tokens.filter(x => x.isLink)) {
+              if (!l.value || !shouldAutoLink(l.value)) continue;
+              const r = select(block, at + l.start, at + l.end);
+              const anc = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer;
+              if ((anc.closest && anc.closest('a,code,pre')) || r.cloneContents().querySelector('a,code')) continue;
+              document.execCommand('createLink', false, l.href);
+              const a = closest('a'); if (a) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); }
+              done = true;
+            }
+            if (!done && keep) { const s = getSelection(); s.removeAllRanges(); s.addRange(keep); }
+            return done;
+          }
+
+          // ── ;shortcut templates
+          function clearHit(){ hit = null; hitAt = null; document.getElementById('tplhint').classList.remove('on'); }
+          function findHit(){
+            const c = caretRange(); if (!c || !templates.length) { clearHit(); return; }
+            const block = blockOf(c.startContainer), off = offsetIn(block, c.startContainer, c.startOffset);
+            const before = textTo(block, off).slice(-24);
+            const m = /(?:^|\s);([\w-]{2,})$/.exec(before);
+            const tpl = m ? templates.find(x => x.shortcut && x.shortcut.toLowerCase() === m[1].toLowerCase()) : null;
+            if (!tpl) { clearHit(); return; }
+            hit = tpl; hitAt = [c.startContainer, c.startOffset];
+            document.getElementById('tplname').textContent = tpl.name;
+            document.getElementById('tplhint').classList.add('on');
+          }
+          function applyHit(){
+            const tpl = hit; clearHit();
+            const c = caretRange(); if (!c || !tpl) return;
+            const block = blockOf(c.startContainer), off = offsetIn(block, c.startContainer, c.startOffset);
+            const len = (tpl.shortcut || '').length + 1;
+            select(block, Math.max(0, off - len), off);
+            document.execCommand('insertHTML', false, tpl.html);
+            saveSel(); notify(); post({t:'template', id: tpl.id});
+          }
+
+          document.addEventListener('selectionchange', () => {
+            saveSel(); if (document.activeElement === ed) queueState();
+            if (hit) { const c = caretRange(); if (!c || !hitAt || c.startContainer !== hitAt[0] || c.startOffset !== hitAt[1]) clearHit(); }
+          });
+          ed.addEventListener('input', e => {
+            if (ruling) return;
+            ruling = true;
+            try {
+              if (!e.isComposing && e.inputType === 'insertText' && e.data) {
+                const c = caretRange();
+                if (c && !inCode(c.startContainer)) {
+                  const block = blockOf(c.startContainer), off = offsetIn(block, c.startContainer, c.startOffset), t = textTo(block, off);
+                  const applied = blockRules(block, t) || markRules(block, t);
+                  if (!applied && WS.test(e.data.slice(-1)) && autolink(block, off - 1)) caretTo(block, off);
+                }
+              }
+              scrub();
+            } finally { ruling = false; }
+            findHit();
+            notify(); queueState();
+          });
           document.addEventListener('keydown', e => {
             const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
             const cmd = c => { e.preventDefault(); e.stopPropagation(); post({t:'cmd', c}); };
             if (mod && k === 'enter') return cmd('send');
             if (sendOnEnter && k === 'enter' && !mod && !e.shiftKey && !e.altKey && e.target === ed) return cmd('send');
-            if (k === 'escape') return cmd('escape');
+            if (hit && e.target === ed && (k === 'tab' || k === 'enter') && !mod && !e.altKey) { e.preventDefault(); e.stopPropagation(); applyHit(); return; }
+            if (k === 'escape') { if (hit) { clearHit(); } return cmd('escape'); }
+            if (mod && e.altKey && (k === '2' || k === '3') && e.target === ed) { e.preventDefault(); toggleHeading(+k); return; }
             if (mod && e.shiftKey && k === 'a') return cmd('attach');
             if (mod && !e.shiftKey && k === 'k') return cmd('link');
             if (mod && k === 's') return cmd('save');
             if (mod && k === 'w') return cmd('close');
             if (mod && ['p','f','r','g','h','j','l','n','o','t','d','e','u'].includes(k) && !(k === 'u' && e.target === ed)) e.preventDefault();
             if (mod && !e.shiftKey && ['b','i','u'].includes(k) && e.target === ed) setTimeout(() => { notify(); queueState(); }, 0);
+            if (k === 'enter' && !mod && e.target === ed && !e.isComposing) {
+              const c = caretRange(); if (!c) return;
+              if (inCode(c.startContainer) && closest('pre')) { e.preventDefault(); document.execCommand('insertLineBreak'); notify(); return; }
+              const block = blockOf(c.startContainer), off = offsetIn(block, c.startContainer, c.startOffset);
+              ruling = true;
+              try { if (autolink(block, off)) { const a = closest('a'); if (a) after(a); else caretTo(block, off); } } finally { ruling = false; }
+            }
           });
           function sendFiles(files, inline){
             for (const f of files) {

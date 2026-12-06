@@ -18,19 +18,19 @@ Notes that apply to every item:
 - Paths in "web source" are relative to apps/web/src (features/...) or packages/core/src (core:...).
 - "client-side" means the behaviour needs no API call.
 
-## Status summary (2026-12-05, phase 2)
+## Status summary (2026-12-06, phase 3)
 
 | Section | [x] | [~] | [ ] | [-] |
 |---|---|---|---|---|
-| 1. Mail list and navigation | 28 | 48 | 17 | 0 |
-| 2. Thread and message actions | 49 | 34 | 12 | 0 |
-| 3. Selection, bulk, undo | 15 | 17 | 2 | 0 |
-| 4. Compose | 21 | 58 | 8 | 0 |
-| 5. Search | 6 | 33 | 1 | 0 |
+| 1. Mail list and navigation | 45 | 48 | 0 | 0 |
+| 2. Thread and message actions | 61 | 33 | 1 | 0 |
+| 3. Selection, bulk, undo | 17 | 17 | 0 | 0 |
+| 4. Compose | 29 | 58 | 0 | 0 |
+| 5. Search | 7 | 33 | 0 | 0 |
 | 6. Palette and shortcuts | 8 | 57 | 0 | 0 |
-| 7. Settings | 22 | 155 | 6 | 1 |
-| 8. Notifications and everything else | 20 | 32 | 4 | 8 |
-| **Total (662)** | **169** | **434** | **50** | **9** |
+| 7. Settings | 24 | 155 | 4 | 1 |
+| 8. Notifications and everything else | 21 | 32 | 3 | 8 |
+| **Total (662)** | **212** | **433** | **8** | **9** |
 
 How the markers were checked:
 
@@ -38,7 +38,7 @@ How the markers were checked:
   covered it (tests/Postern.UiTests), or a screenshot of it was reviewed in light and dark.
 - Most `[~]` items are settings flows and editor details. They are built and compile, but
   no test has run them yet.
-- 8 of the 50 `[ ]` items have no UI in the web app either. They are defined in the API or
+- All 8 remaining `[ ]` items have no UI in the web app either. They are defined in the API or
   the protocol but unused:
   - `message.flag` and `folder.markAllRead`
   - the space icon
@@ -71,8 +71,8 @@ How the markers were checked:
 - [x] Brand header with the Hub name — features/mail/Sidebar.tsx — GET /info — in the sidebar footer ("Dev Hub · 127.0.0.1")
 - [x] New message button in the sidebar — features/mail/Sidebar.tsx — client-side (opens composer) — ComposeTests
 - [~] Space switcher menu: "All mailboxes", each space, "Edit spaces…" — features/mail/Sidebar.tsx — GET /spaces, client-side filter via `space` query parameter — spaces are sidebar entries (and palette "Switch to …", "Show all mailboxes"); no switcher menu or "Edit spaces…" entry
-- [ ] Favorites group (folders with `favorite`) — features/mail/Sidebar.tsx — GET /folders, GET /folder-prefs
-- [ ] Mailboxes group with a "+" button that opens the add-mailbox dialog — features/mail/Sidebar.tsx — GET /mailboxes — mailboxes are listed; adding one is in Settings and the palette ("Add a mailbox…")
+- [x] Favorites group (folders with `favorite`) — features/mail/Sidebar.tsx — GET /folders, GET /folder-prefs — folders marked favorite listed after the views with path · address as tooltip; opens the folder (MailActionTests.List_FavoritesAddMailboxAndRuleQueueLink, sidebar-favorites-light)
+- [x] Mailboxes group with a "+" button that opens the add-mailbox dialog — features/mail/Sidebar.tsx — GET /mailboxes — "+" (Add a mailbox) opens the add-mailbox dialog over the mail window (List_FavoritesAddMailboxAndRuleQueueLink, sidebar-add-mailbox-light)
 - [~] Per-mailbox collapsible section; open state stored per mailbox (web uses localStorage `mc-mb-open-{id}`) — features/mail/Sidebar.tsx — client-side — chevron per mailbox; open state kept for the session only
 - [x] Per-mailbox colour tab — features/mail/Sidebar.tsx — GET /mailboxes (`color`) — colour dot per mailbox and colour spine per row (screenshots)
 - [~] Mailbox health badges: Reconnect (auth_error), download progress ring (backfilling or connecting), warning (degraded), Paused — features/mail/Sidebar.tsx — GET /mailboxes (`status`, `progress`, `paused`), engine.status over WebSocket — built from mailbox status; the dev mailboxes are always healthy, so not seen
@@ -80,7 +80,7 @@ How the markers were checked:
 - [~] "Add your first mailbox" button when there are no mailboxes — features/mail/Sidebar.tsx — client-side — onboarding page when there are no mailboxes; not UI-tested (the dev account has mailboxes)
 - [x] Tags group with colour dot and unread count — features/mail/Sidebar.tsx — GET /tags — screenshots
 - [~] Hub link status line: "Hub offline · n changes waiting", "Syncing…" — features/mail/Sidebar.tsx — engine.status over WebSocket, `Outbox.pendingCount` — connection bar above the list; not shown in tests (Hub always reachable)
-- [ ] "Rule mail needs you" link to the rule sending queue — features/mail/Sidebar.tsx — GET /rules/queue — the rule sending queue is in Settings only
+- [x] "Rule mail needs you" link to the rule sending queue — features/mail/Sidebar.tsx — GET /rules/queue — "Rule mail needs you, N" above the account, opens Settings → rule sending queue (List_FavoritesAddMailboxAndRuleQueueLink with --dev-rule-attention)
 - [x] Sidebar footer with avatar, user name and status line, plus a settings button — features/mail/Sidebar.tsx — GET /auth/session — name, Hub and settings button (screenshots)
 - [~] Footer status text: "Offline. Changes are sent when you're back.", "n mailbox(es) need you to sign in again", "n mailbox(es) have trouble getting mail", "Downloading mail, pct% done", "Connecting…", "No mailboxes yet", "Up to date" — features/mail/Sidebar.tsx (`footerStatus`) — GET /mailboxes, WebSocket engine.status — a connection bar instead of the footer texts
 - [~] Show or hide the sidebar — features/shell/Shell.tsx, lib/shortcuts.ts (mod+.) — client-side — Ctrl+. and the palette; not UI-tested
@@ -92,8 +92,8 @@ How the markers were checked:
 - [x] Refresh button: checks for new mail (spinner after 300 ms, error "Couldn't check for new mail.") — features/mail/ThreadList.tsx, core:client.ts (`checkMail`, `refresh`) — POST /mailboxes/check {mailboxId?} — clicked by every test that waits for new mail
 - [~] Select-all checkbox in the header — features/mail/ThreadList.tsx — client-side — Select mode button (checkboxes) plus Ctrl+A instead of a header checkbox; verified in MultiSelect
 - [~] Failed-sends banner "n message couldn't be sent. Review" linking to Scheduled — features/mail/ThreadList.tsx — GET /outbox — "Review" banner; no failed send in the tests
-- [ ] Mailbox filter chip "Only {email}" with clear — features/mail/ThreadList.tsx — client-side, `mailbox` query parameter
-- [ ] Unread spectrum by mailbox (inbox, no split, more than one mailbox) — features/mail/ThreadList.tsx — GET /counts
+- [x] Mailbox filter chip "Only {email}" with clear — features/mail/ThreadList.tsx — client-side, `mailbox` query parameter — "Only {email}" chip from the spectrum or a sidebar mailbox, clears with one click (List_MailboxFilterChipAndUnreadSpectrum, list-filter-chip-*)
+- [x] Unread spectrum by mailbox (inbox, no split, more than one mailbox) — features/mail/ThreadList.tsx — GET /counts — bands weighted by unread (min 4 %), legend names from ListModel.SpectrumNames, click filters (List_MailboxFilterChipAndUnreadSpectrum, list-spectrum-*; Core ListAndHighlightTests)
 - [~] Split tabs: "Everything" plus enabled splits with unread counts, edge fades when scrolling; shown when the Split inbox setting is on and the view is inbox — features/mail/SplitTabs.tsx — GET /splits, GET /threads?split=<id> — SelectorBar tabs with unread counts from GET /counts, shown when splitInbox is on in the inbox; built, not run in a UI test (the dev Hub has split inbox off).
 - [~] "Search all mail instead" link when a scoped search or mailbox filter is active — features/mail/ThreadList.tsx — client-side
 
@@ -113,20 +113,20 @@ How the markers were checked:
 - [~] Star toggle — features/mail/ThreadRow.tsx — command thread.flag — star icon on starred rows; starring is by menu, s and the reader bar, not a click on the row
 - [~] Time column: list date, or the snoozed-until time in the Snoozed view — features/mail/ThreadRow.tsx, core:util/dates.ts — GET /threads (`snoozedUntil`) — list dates seen; the snoozed-until time not checked
 - [~] Subject, snippet, and up to 2 tag chips (comfortable density only) — features/mail/ThreadRow.tsx — GET /threads (`tagIds`) — subject and snippet seen; tag chips not screenshot-checked
-- [ ] Search-term highlighting in sender, subject and snippet — features/mail/ThreadRow.tsx, core:searchModel.ts (`searchTerms`, `highlightParts`) — client-side
-- [ ] Hover quick actions after 120 ms (which also prefetches the thread): Archive, Trash, Mark read/unread, Snooze, Star — features/mail/ThreadRow.tsx — commands thread.archive, thread.trash, thread.markRead, thread.snooze, thread.flag; GET /threads/{id}
+- [x] Search-term highlighting in sender, subject and snippet — features/mail/ThreadRow.tsx, core:searchModel.ts (`searchTerms`, `highlightParts`) — client-side — TextHighlighters on sender, subject, snippet (List_SearchWordsAreMarked, search-highlight-*; Core SearchTerms/HighlightParts tests)
+- [x] Hover quick actions after 120 ms (which also prefetches the thread): Archive, Trash, Mark read/unread, Snooze, Star — features/mail/ThreadRow.tsx — commands thread.archive, thread.trash, thread.markRead, thread.snooze, thread.flag; GET /threads/{id} — buttons show on pointer enter, fetch ahead after 120 ms (used when opened), each action works (List_QuickActionsUnderThePointerFetchAheadAndPinnedSections, list-hover-actions-light)
 - [~] Swipe actions on touch, left and right per setting (Archive, Move to Trash, Mark read/unread, Star, Snooze, Nothing); long press selects — features/mail/ThreadRow.tsx, settings `swipeLeft` `swipeRight` — client-side, then the matching command — SwipeControl per row with the swipeLeft/swipeRight actions; Mark read verified with injected touch (IntegrationTests.Swipe_RunsTheConfiguredAction). Long press to select not done.
-- [ ] Section headers "Pinned" and "Everything else" (inbox only, when pinned threads exist) — features/mail/ThreadList.tsx — GET /threads (`sortKey` with pinned prefix) — pinned conversations sort first, without headers
+- [x] Section headers "Pinned" and "Everything else" (inbox only, when pinned threads exist) — features/mail/ThreadList.tsx — GET /threads (`sortKey` with pinned prefix) — pseudo rows kept by ThreadCollection, not selectable (List_QuickActionsUnderThePointerFetchAheadAndPinnedSections, list-pinned-sections-light)
 - [x] Row context menu or equivalent for the actions in group 2 — features/mail/ThreadRow.tsx — see group 2 — MailActionTests.ContextMenu (archive, star, snooze, move, new tag)
 
 ### 1.4 Paging, loading and errors
 
 - [~] Page size 50 (server max 200); load more when the viewport is within 15 rows of the end — core:threadCache.ts (`setViewport`) — GET /threads?cursor&limit — incremental loading (ISupportIncrementalLoading) by cursor
-- [ ] "Loading older conversations" indicator — features/mail/ThreadList.tsx — client-side
-- [ ] Paging error "Couldn't load older conversations(.| while offline.)" with Try again — features/mail/ThreadList.tsx — GET /threads
+- [x] "Loading older conversations" indicator — features/mail/ThreadList.tsx — client-side — footer with progress ring (List_PagingIndicatorErrorAndTryAgain, list-loading-older-*)
+- [x] Paging error "Couldn't load older conversations(.| while offline.)" with Try again — features/mail/ThreadList.tsx — GET /threads — both messages and Try again (List_PagingIndicatorErrorAndTryAgain with the dev-paging.txt hook, list-paging-error-*)
 - [~] First-load error: "You're offline and nothing from this list is saved on this device yet." or "Couldn't load these conversations. {reason}", with Try again — features/mail/ThreadList.tsx — GET /threads — "Couldn't load this list" with the reason; no Try again button (Refresh does it)
 - [~] Skeleton rows (9) while loading — features/mail/ThreadList.tsx — client-side — a progress ring instead of skeleton rows
-- [ ] Scroll anchoring so rows added above do not move the view; changing place resets the scroll and clears the selection — features/mail/ThreadList.tsx — client-side
+- [x] Scroll anchoring so rows added above do not move the view; changing place resets the scroll and clears the selection — features/mail/ThreadList.tsx — client-side — KeepItemsInView when scrolled, KeepScrollOffset at the top; a new place scrolls to the top and clears the selection (List_ScrollAnchoringAndANewPlaceStartsAtTheTop)
 - [x] Revalidate the list after sync changes, WebSocket hints and on resume — core:threadCache.ts, core:sync — GET /sync/changes, WebSocket /ws — every action test sees the list follow the engine's change feed
 - [~] Cached list works offline (list served from the local engine store) — core:threadCache.ts — engine-local GET /threads — the list comes from the local engine; offline not tested
 - [~] Ordering follows server `sortKey` — core:threadCache.ts — GET /threads
@@ -134,10 +134,10 @@ How the markers were checked:
 ### 1.5 Empty states
 
 - [~] No mailboxes: "Add a mailbox to get started" with button — features/mail/EmptyStates.tsx — client-side — onboarding page; not UI-tested
-- [ ] Syncing: progress bar and "Downloading your mail" — features/mail/EmptyStates.tsx — GET /mailboxes (`progress`)
-- [ ] Reconnect: "This mailbox needs you to sign in again" with Reconnect — features/mail/EmptyStates.tsx — GET /mailboxes (`status`) — reconnect is in Settings → Mailboxes
+- [x] Syncing: progress bar and "Downloading your mail" — features/mail/EmptyStates.tsx — GET /mailboxes (`progress`) — progress bar and "{email} is N% done." (List_EmptyStatesDownloadingReconnectAndSplit with --dev-mailbox-status, empty-downloading-*)
+- [x] Reconnect: "This mailbox needs you to sign in again" with Reconnect — features/mail/EmptyStates.tsx — GET /mailboxes (`status`) — with Reconnect, which opens Settings → Mailboxes (List_EmptyStatesDownloadingReconnectAndSplit, empty-reconnect-*)
 - [~] Filtered: "Nothing here" with "Show all mailboxes" — features/mail/EmptyStates.tsx — client-side — "Nothing here" for a mailbox's inbox; no "Show all mailboxes" button
-- [ ] Split: "All caught up here" — features/mail/EmptyStates.tsx — client-side
+- [x] Split: "All caught up here" — features/mail/EmptyStates.tsx — client-side — "Nothing new in this section." (List_EmptyStatesDownloadingReconnectAndSplit, empty-split-*)
 - [~] Inbox zero: "Nothing left to sort", "Your inbox is clear." or "Every inbox is clear, all {n} of them." — features/mail/EmptyStates.tsx — client-side — web wording; not screenshot-checked (the dev inbox is never empty)
 - [~] Per-view empty texts: Starred "No starred conversations", Snoozed "Nothing snoozed", Follow-ups "No follow-ups", Screener "No new senders waiting", Sent "Nothing sent yet", Archive "Archive is empty", All "No mail yet", Spam "No spam", Trash "Trash is empty", Search "No results" plus "Nothing matches “q”.", Folder "This folder is empty", Tag "Nothing tagged yet", Drafts "No drafts", Scheduled "Nothing scheduled" — features/mail/EmptyStates.tsx — client-side — web titles and sentences for every view; Follow-ups verified (followups-list-*)
 - [~] Welcome screen with no mailboxes: provider tiles (Google, Microsoft, iCloud, Other) and "Connect a device" — features/mail/Welcome.tsx — client-side — onboarding page with provider choices; not UI-tested
@@ -155,12 +155,12 @@ How the markers were checked:
 
 - [~] Empty reading pane "Pick a conversation" with key hints — features/mail/ReadingPane.tsx — client-side — "Select a conversation to read it", without key hints
 - [x] Reading pane layout right, bottom or off (off opens the thread full width) — features/shell/Shell.tsx — client-side, setting `readingPane` — Verified (IntegrationTests.ReadingPane_BottomAndOff, screenshots reading-pane-bottom/off-*).
-- [ ] Position "{at} of {of}" (total from counts or "450+") with Newer/Older buttons; Older may load more rows — features/mail/ThreadToolbar.tsx — GET /counts, GET /threads
+- [x] Position "{at} of {of}" (total from counts or "450+") with Newer/Older buttons; Older may load more rows — features/mail/ThreadToolbar.tsx — GET /counts, GET /threads — "1 of N", Newer/Older, Older at the end of a page loads the next one (MailActionTests.Reading_PositionNewerOlderAndTheNeighboursFetchedAhead; reader-position-*)
 - [~] Back to list — features/mail/ThreadToolbar.tsx — client-side — Back button when the reading pane is off (verified); no back button in the right/bottom layouts.
-- [ ] Neighbour threads prefetched — features/mail/ReadingPane.tsx — GET /threads/{id}
+- [x] Neighbour threads prefetched — features/mail/ReadingPane.tsx — GET /threads/{id} — the conversations above and below are fetched ahead; Older uses the prefetched one (Reading_PositionNewerOlderAndTheNeighboursFetchedAhead)
 - [x] Focused row (cursor) is separate from the selection; j/k move it, Enter opens it — features/mail/ThreadList.tsx — client-side — j/k move, Enter and o open the focused row (KeyboardShortcuts)
 - [~] "This conversation is gone" state when the thread is not found — features/mail/ReadingPane.tsx — GET /threads/{id} (404 not_found)
-- [ ] Load error banner with Try again — features/mail/ReadingPane.tsx — GET /threads/{id}
+- [x] Load error banner with Try again — features/mail/ReadingPane.tsx — GET /threads/{id} — "Couldn't open this conversation. {reason}" with Try again (Debug hook "thread fail"; MailActionTests.Reading_ErrorSkeletonBodyErrorFitAndFold, reader-error-light/dark)
 - [x] Window title `(n) Place · Postern` — app/App.tsx — client-side, from counts — DesktopRules.WindowTitle (Core tests); seen as "(11) Inbox · Postern" in UI runs.
 - [x] After archive/trash/spam/move from an open thread, go to next, previous or the list per the "After archiving or deleting" setting; Undo reopens it — features/mail/actions.ts (`afterRemoval`) — client-side — next conversation opens; Undo reopens the archived one (ReaderBar)
 
@@ -200,14 +200,14 @@ How the markers were checked:
 - [~] Unsubscribe chip, shown when a message has `listUnsubscribe`; dialog "Unsubscribe and archive" — features/mail/UnsubscribeChip.tsx — command thread.unsubscribe {threadId}; result `{method:"oneclick"|"mailto"|"url", url?}`; toast "Unsubscribed. You shouldn't get more mail from this list." — chip seen on the newsletter (reader-images-*); the dialog not UI-tested
 - [~] Unsubscribe with method url: open the URL in the system browser; toast "The sender's unsubscribe page is open in a new tab. Finish there." — features/mail/UnsubscribeChip.tsx — command thread.unsubscribe, then client-side open of `url`
 - [~] Unsubscribe error toast "Couldn't unsubscribe. {reason}" — features/mail/UnsubscribeChip.tsx — command thread.unsubscribe
-- [ ] AI "Summarize" button, shown when the Hub has capability `ai` and the AI buttons setting is on — features/mail/ThreadView.tsx — POST /ai/summarize
+- [x] AI "Summarize" button, shown when the Hub has capability `ai` and the AI buttons setting is on — features/mail/ThreadView.tsx — POST /ai/summarize — hidden without the capability or with the setting off; the request and its error ("Couldn't summarize this conversation. {reason}", Try again) verified against the dev Hub (no AI provider there, so no summary text) (MailActionTests.Reading_AiSummarize_OnlyWithTheCapabilityAndTheSetting, reader-ai-*)
 - [x] Screener banner "{name} is writing to you for the first time." with Allow / Screen out; toasts "{email} can reach your Inbox" / "{email} is screened out" (Undo re-allows) — features/mail/ScreenerBanner.tsx — command sender.screen {email, decision} — Screen out, Undo lets them in (and back out of Spam) (MailActionTests.Screener, light and dark)
 
 ### 2.4 Message cards
 
 - [~] Collapsed message row: avatar, name, snippet, date; click expands — features/mail/MessageCard.tsx — GET /threads/{id} — collapsed rows with name, snippet, date (screenshot); no avatar
 - [~] Expanded header: avatar, name, VIP mark, email, "to {names} +n", mailbox via-dot — features/mail/MessageCard.tsx — GET /threads/{id} — name, address, To and date; no avatar, VIP mark or via-dot
-- [ ] Avatar from initials with a colour derived from the address — components/ui.tsx — client-side
+- [x] Avatar from initials with a colour derived from the address — components/ui.tsx — client-side — initials and hsl colours from the address in the message header and the message list (List_Avatars, reader-avatars-*; Core Avatar tests)
 - [~] Trackers-blocked tooltip (count of blocked trackers) — features/mail/MessageCard.tsx — GET /messages/{id}/body (`trackersBlocked`)
 - [~] Reply button on each message — features/mail/MessageCard.tsx — client-side, opens composer with POST /compose/prefill — reply icon beside the date (screenshots); the menu entries are what was tested
 - [x] Message menu: Reply — features/mail/MessageMenu.tsx — POST /compose/prefill {mode:"reply"} — MailActionTests.MessageMenu
@@ -224,31 +224,31 @@ How the markers were checked:
 - [x] Remote-images banner "Images are hidden so the sender can't see when you read this." with "Load images" — features/mail/RemoteImagesBanner.tsx — GET /messages/{id}/body?remote=load — compact strip with Show images (reader-images-light/dark)
 - [~] "Always load images from {sender}"; toast "Images from {email} will always load" — features/mail/RemoteImagesBanner.tsx — command sender.allowImages {email, allow} — link seen in the strip; not clicked in a test
 - [~] "Always load from {domain}" (only for company domains, not free-mail domains); toast "{domain} will always load" — features/mail/RemoteImagesBanner.tsx — command sender.allowImages with email "@domain" — shown for a company domain (reader-images-*); not clicked in a test
-- [ ] Body loading skeleton — features/mail/MessageBody.tsx — client-side
-- [~] Body error "This message's content isn't available from your mail provider." or "Couldn't load this message. {reason}" with Try again — features/mail/MessageBody.tsx — GET /messages/{id}/body
+- [x] Body loading skeleton — features/mail/MessageBody.tsx — client-side — three pulsing bars while the body loads (Debug hook "body delay"; Reading_ErrorSkeletonBodyErrorFitAndFold, reader-skeleton-light/dark)
+- [x] Body error "This message's content isn't available from your mail provider." or "Couldn't load this message. {reason}" with Try again — features/mail/MessageBody.tsx — GET /messages/{id}/body — "Couldn't load this message." with Try again (Debug hook "body fail"; Reading_ErrorSkeletonBodyErrorFitAndFold, reader-body-error-light/dark); the unavailable wording by code
 - [x] HTML body rendering of engine-sanitised HTML in an isolated surface (web: shadow root or sandboxed iframe; Windows: WebView2 with scripts off) — features/mail/MessageBody.tsx — GET /messages/{id}/body — WebView2 with scripts off (reader-images-*)
 - [x] Plain-text body rendering when there is no HTML — features/mail/MessageBody.tsx — GET /messages/{id}/body — test messages (reader-open-*)
 - [x] Dark mode adaptation of mail HTML, with a light "paper" tone for designed mail — features/mail/MessageBody.tsx — client-side — plain mail follows dark; the designed newsletter keeps its light paper (reader-images-dark)
 - [~] Links open in the system browser; `mailto:` links open the composer (parsed by `parseMailto`: to, cc, bcc, subject, body) — features/mail/MessageBody.tsx, core:util/mailto.ts — client-side
 - [x] Blocked images show a placeholder — features/mail/MessageBody.tsx — GET /messages/{id}/body?remote=block — alt text in place of the blocked logo (reader-images-*)
 - [~] Quoted text folds behind a "…" toggle — features/mail/MailBody.tsx — client-side — same markers as the web ([data-quote], .gmail_quote, blockquote[type=cite], not when the quote comes first, e.g. a forward without a note); checkbox and CSS because scripts are off in the reader; Core test Build_HtmlFoldsQuotedHistoryWithoutScript; not seen on a quoted message yet
-- [ ] Width fit/zoom so wide mail fits the pane — features/mail/MessageBody.tsx — client-side
-- [ ] Fold of runs of 3 or more read, collapsed messages into "{n} earlier message(s)" (not when showAll) — features/mail/ThreadView.tsx — client-side
+- [x] Width fit/zoom so wide mail fits the pane — features/mail/MessageBody.tsx — client-side — a 1400 px wide mail is zoomed to the pane width (host script; scripts in the mail stay off) (Reading_ErrorSkeletonBodyErrorFitAndFold, reader-fit-light/dark)
+- [x] Fold of runs of 3 or more read, collapsed messages into "{n} earlier message(s)" (not when showAll) — features/mail/ThreadView.tsx — client-side — "3 earlier messages" in a five-message conversation; a click unfolds (Reading_ErrorSkeletonBodyErrorFitAndFold, reader-fold-light/dark)
 - [~] Initial expansion: last message plus unread ones; all messages when the Conversation view setting is off — features/mail/ThreadView.tsx — client-side, setting `conversationView` — last message expanded (screenshots); the Conversation view setting not checked
 - [~] Mark read on open per setting (immediately, after 2 seconds, never) — features/mail/ThreadView.tsx — command thread.markRead, setting `markReadOnOpen` — immediately (default) verified in ReaderBar; the delayed and never modes by code
-- [ ] Sending replies shown inline: "Sending your reply to {names}…" — features/mail/ThreadView.tsx — GET /outbox, client-side
-- [ ] Reply bar: "Reply…" or "Reply all…" per the Default reply setting, "Continue your draft…" if a thread draft exists, secondary Reply all/Reply and Forward buttons — features/mail/ReplyBar.tsx — GET /drafts, POST /compose/prefill
+- [x] Sending replies shown inline: "Sending your reply to {names}…" — features/mail/ThreadView.tsx — GET /outbox, client-side — "Sending your reply to Tess Tester…" until sent (MailActionTests.Reading_ReplyBarInlineReplyAndSending, reply-sending-light/dark)
+- [x] Reply bar: "Reply…" or "Reply all…" per the Default reply setting, "Continue your draft…" if a thread draft exists, secondary Reply all/Reply and Forward buttons — features/mail/ReplyBar.tsx — GET /drafts, POST /compose/prefill — follows the setting when it changes elsewhere; continues the kept draft (Reading_ReplyBarInlineReplyAndSending, reply-bar-*)
 
 ### 2.5 Attachments
 
-- [x] Attachment list header "{n} attachment(s) · about {size}" ("about" when `sizeEstimated`) — features/mail/Attachments.tsx — GET /threads/{id} — "2 attachments · 16 KB" verified (IntegrationTests.Attachments_ListOpenAndSaveAll).
+- [x] Attachment list header "{n} attachment(s) · about {size}" ("about" when `sizeEstimated`) — features/mail/Attachments.tsx — GET /threads/{id} — "2 attachments · 16 KB" verified (IntegrationTests.Attachments_ThumbnailsPreviewOpenAndSaveAll).
 - [x] Inline attachments and calendar attachments (when an invite is shown) are hidden from the list — features/mail/Attachments.tsx — client-side — Inline parts and the invite .ics (when the invite card shows) are left out.
-- [ ] Image attachments shown as thumbnails in a grid; thumbnail size chosen by pixel density from 64, 128, 256, 512, 1024 — features/mail/Attachments.tsx — GET /attachments/{id}?thumb=<px> — Images show as file tiles with an image icon; no thumbnails yet.
+- [x] Image attachments shown as thumbnails in a grid; thumbnail size chosen by pixel density from 64, 128, 256, 512, 1024 — features/mail/Attachments.tsx — GET /attachments/{id}?thumb=<px> — 132 px tiles; the size asked for follows the screen's scale (IntegrationTests.Attachments_ThumbnailsPreviewOpenAndSaveAll, attachments-light/dark)
 - [x] Non-image attachments shown as file rows — features/mail/Attachments.tsx — client-side — Tiles with type icon, name and size.
-- [ ] Preview lightbox for image/* and application/pdf (PDF in a frame) with a Download button — features/mail/AttachmentLightbox.tsx — GET /attachments/{id} — Not built; a click opens the file in its Windows app instead.
-- [ ] For other types: "This file can't be shown here. Download it to open it." — features/mail/AttachmentLightbox.tsx — client-side
+- [x] Preview lightbox for image/* and application/pdf (PDF in a frame) with a Download button — features/mail/AttachmentLightbox.tsx — GET /attachments/{id} — a click previews pictures and PDFs (pages rendered by Windows.Data.Pdf) with Open, Download and Close; other files open in their Windows app (Attachments_ThumbnailsPreviewOpenAndSaveAll, attachment-preview-*)
+- [x] For other types: "This file can't be shown here. Download it to open it." — features/mail/AttachmentLightbox.tsx — client-side — shown when a preview can't be drawn (Debug hook "preview fail"; Attachments_ThumbnailsPreviewOpenAndSaveAll, attachment-preview-failed-*)
 - [x] Download an attachment — features/mail/Attachments.tsx — GET /attachments/{id}?download=1 — Save as… (context menu) and Save all (folder dialog, verified saving 2 of 2); drag a tile out to Explorer. Dialogs use the Windows App SDK pickers (the old WinRT pickers fail when the app runs elevated).
-- [x] "Open {name}" in the default app (desktop bridge `openAttachment`) — features/mail/Attachments.tsx, lib/desktop.ts — GET /attachments/{id}?download=1, then open the saved file — Click opens: cached under %LOCALAPPDATA%\Postern\attachments (cleaned after 2 days) and launched; verified (.png opened in Paint).
+- [x] "Open {name}" in the default app (desktop bridge `openAttachment`) — features/mail/Attachments.tsx, lib/desktop.ts — GET /attachments/{id}?download=1, then open the saved file — Open (in the preview, or a click on a file that has no preview): cached under %LOCALAPPDATA%\Postern\attachments (cleaned after 2 days) and launched; verified (.png opened in Paint).
 
 ### 2.6 Calendar invites
 
@@ -264,8 +264,8 @@ How the markers were checked:
 - [x] Snooze preset "Next week": the next Monday that is at least 2 days away, 08:00 — core:util/snooze.ts — client-side — menu-snooze-*
 - [x] Snooze preset "In a month": same day next month, 08:00 — core:util/snooze.ts — client-side — menu-snooze-*
 - [x] Presets in the past or redundant are left out — core:util/snooze.ts — client-side — Core tests; "This weekend" left out on Saturday (menu-snooze-*)
-- [ ] Natural-language time input (`parseSnooze`): "tomorrow 9am", "friday at 5pm", "next monday", "in 3 days", "in 2 hours", "dec 24 3pm", "2026-12-24", "today 18:00", "9:30am"; a day without a time defaults to 08:00; past dates are rejected with "Couldn't understand that time" — core:util/snooze.ts, features/mail/WhenPicker.tsx — client-side — a date and time picker instead ("Pick a date and time…", verified)
-- [~] When picker UI: text field with placeholder "Try “tomorrow 9am” or “next monday”", live preview, Enter picks, Up/Down move the active preset, optional "Remove" link — features/mail/WhenPicker.tsx — client-side — date and time picker dialog (snooze-picker-light); no text field
+- [x] Natural-language time input (`parseSnooze`): "tomorrow 9am", "friday at 5pm", "next monday", "in 3 days", "in 2 hours", "dec 24 3pm", "2026-12-24", "today 18:00", "9:30am"; a day without a time defaults to 08:00; past dates are rejected with "Couldn't understand that time" — core:util/snooze.ts, features/mail/WhenPicker.tsx — client-side — SnoozeParser (Core tests); "banana" is refused and "tomorrow 9am" snoozes to 09:00 (MailActionTests.ReaderBar_EveryActionWithUndo, light; snooze-picker-light, snooze-picker-typed-light)
+- [~] When picker UI: text field with placeholder "Try “tomorrow 9am” or “next monday”", live preview, Enter picks, Up/Down move the active preset, optional "Remove" link — features/mail/WhenPicker.tsx — client-side — text field, live preview, presets and Enter verified for snooze (ReaderBar_EveryActionWithUndo; snooze-picker-light); the "Remove" link (the web uses it in the composer only) is not built
 - [x] Follow-up presets "Tomorrow", "In 3 days", "In a week", "In 2 weeks", all at 08:00; prompt "Remind me if nobody has replied by…" — features/mail/FollowUpPicker.tsx — command thread.followUp — In 3 days used (ReaderBar)
 - [x] Send-later presets: "This evening" (18:00, only if before 16:00), "Tomorrow morning" (08:00), "Tomorrow afternoon" (13:00), "Monday morning" (08:00) — features/compose/SendLater.tsx — POST /drafts/{id}/send {sendAt} — Tomorrow morning used (DraftsAndScheduled)
 
@@ -298,7 +298,7 @@ How the markers were checked:
 - [x] Click opens a conversation — features/mail/ThreadList.tsx — client-side
 - [x] Ctrl+click toggles a row in the selection — features/mail/ThreadList.tsx — client-side — MailActionTests.MultiSelect
 - [~] Shift+click extends the selection from the anchor (`extendSelection`) — features/mail/ThreadList.tsx, lib/ui.ts — client-side — ListView extended selection
-- [ ] Shift+X extends the selection by key — lib/shortcuts.ts — client-side
+- [x] Shift+X extends the selection by key — lib/shortcuts.ts — client-side — Shift + the select key extends from the anchor (List_ShiftXExtendsTheSelectionAndSelectAll; Core ExtendSelection test)
 - [~] Gutter checkbox per row — features/mail/ThreadRow.tsx — client-side — Select mode shows a checkbox on every row (verified)
 - [~] Select-all checkbox in the header: selects loaded rows — features/mail/ThreadList.tsx — client-side — Ctrl+A in Select mode (verified)
 - [x] x toggles selection of the focused row; mod+a selects all — lib/shortcuts.ts — client-side — MailActionTests.KeyboardShortcuts, MultiSelect
@@ -309,7 +309,7 @@ How the markers were checked:
 ### 3.2 Bulk bar
 
 - [x] "{n} selected" label and Clear button — features/mail/BulkBar.tsx — client-side — bulk-selection-*
-- [ ] "Select all {n}" or "Select all {n} loaded" — features/mail/BulkBar.tsx — GET /counts, client-side — Ctrl+A selects the loaded rows
+- [x] "Select all {n}" or "Select all {n} loaded" — features/mail/BulkBar.tsx — GET /counts, client-side — link in the bulk header, "loaded" while more pages exist (List_ShiftXExtendsTheSelectionAndSelectAll, bulk-select-all-link-light)
 - [x] Bulk Archive, or Move to Inbox when in Trash or Spam — features/mail/BulkBar.tsx — commands thread.archive, thread.moveToInbox; toast "Archived {n} conversations" — "Archived 2 conversations" with Undo (MultiSelect)
 - [~] Bulk Move to Trash, or Delete forever in Trash and Spam with confirm "Delete {n} conversation(s) forever?" — features/mail/BulkBar.tsx — commands thread.trash, thread.delete
 - [~] Bulk Mark read / unread; toast "Marked {n} as read/unread" — features/mail/BulkBar.tsx — command thread.markRead
@@ -351,7 +351,7 @@ How the markers were checked:
 - [~] Docked compose windows: at most 3 by width (`floor((width-20)/452)`, 1 when the width is 760 or less) — features/compose/ComposeHost.tsx — client-side — each message is its own Windows window instead of docked panels
 - [~] Minimized compose window — features/compose/ComposeWindow.tsx — client-side — Windows minimize
 - [~] Full-screen compose; Tab is trapped inside it — features/compose/ComposeWindow.tsx — client-side — Windows maximize
-- [ ] Inline compose within the thread for replies — features/compose/InlineCompose.tsx — client-side
+- [x] Inline compose within the thread for replies — features/compose/InlineCompose.tsx — client-side — the reply is written under the conversation (no subject field), kept as a draft when another conversation opens, then sent from there (Reading_ReplyBarInlineReplyAndSending, reply-inline-light/dark)
 - [~] `openCompose({draftId, initial, prefill, threadId, full})` reuses an existing window for the same draft or the same reply — features/compose/ComposeHost.tsx — client-side
 - [x] Window title: subject, or "Forward" / "Reply" / "New message" — features/compose/ComposeWindow.tsx — client-side — tests find compose windows by their subject title
 - [x] Esc closes the window (keeps it as a draft) or leaves full screen — features/compose/ComposeWindow.tsx — client-side — Esc keeps the draft (DraftsAndScheduled)
@@ -396,18 +396,18 @@ How the markers were checked:
 - [~] Bulleted list — features/compose/Editor.tsx — client-side
 - [~] Numbered list — features/compose/Editor.tsx — client-side
 - [~] Quote (blockquote) — features/compose/Editor.tsx — client-side
-- [ ] Headings levels 2 and 3 (configured in the editor) — features/compose/Editor.tsx — client-side
+- [x] Headings levels 2 and 3 (configured in the editor) — features/compose/Editor.tsx — client-side — ComposeTests.Editor_MarkdownAndLinksWhileTyping (## and ### and Ctrl+Alt+2/3 write <h2>/<h3>) + screenshot compose-markdown-*
 - [~] Link dialog "Paste or type a link" with `normalizeLink` (https:, mailto:, tel: kept; bare domain gets https://; email gets mailto:; other schemes refused with "That is not a link."), Apply, Remove link, Cancel — features/compose/LinkDialog.tsx, core:util/link.ts — client-side — a link dialog exists; the web wording and normalizeLink not checked
-- [ ] Autolink while typing — features/compose/Editor.tsx — client-side
-- [ ] Markdown shortcuts while typing — features/compose/Editor.tsx — client-side
+- [x] Autolink while typing — features/compose/Editor.tsx — client-side — ComposeTests.Editor_MarkdownAndLinksWhileTyping (example.com, mailto and https links get href/target/rel like TipTap's Link; vendored linkifyjs 4.4.0, the web's own linkifier) + screenshot compose-markdown-*
+- [x] Markdown shortcuts while typing — features/compose/Editor.tsx — client-side — ComposeTests.Editor_MarkdownAndLinksWhileTyping (StarterKit's input rules: **bold**, *italic*, ~~strike~~, `code`, > quote, - and 3. lists, ---, ```; the saved draft HTML equals the web composer's) + screenshot compose-markdown-*
 - [~] Inline images (no base64 data URLs) using `cid:` references — features/compose/Editor.tsx — POST /uploads?inline=1
 - [~] Placeholder "Write your message…" — features/compose/Editor.tsx — client-side
 - [~] Format bar toggle, remembered (web: `mc-compose-format`) — features/compose/ComposeWindow.tsx — client-side
-- [ ] Templates menu ("Templates — or type ;shortcut") — features/compose/TemplatesMenu.tsx — templates are managed in Settings; not insertable in compose yet
-- [ ] Typing `;shortcut` shows a hint; Tab or Enter applies the template; a template subject is applied when the subject is empty — features/compose/Editor.tsx — GET /templates
+- [x] Templates menu ("Templates — or type ;shortcut") — features/compose/TemplatesMenu.tsx — GET /templates — ComposeTests.Templates_FromTheMenuAndBySemicolonShortcut + screenshot compose-templates-menu-* (the button shows when there are templates; ";shortcut" follows the name, as this WinUI build doesn't draw a menu item's right-hand accelerator text)
+- [x] Typing `;shortcut` shows a hint; Tab or Enter applies the template; a template subject is applied when the subject is empty — features/compose/Editor.tsx — GET /templates — ComposeTests.Templates_FromTheMenuAndBySemicolonShortcut (hint "Insert template <name> Tab", Tab applies, the shortcut goes, the empty subject takes the template's) + screenshot compose-template-hint-*
 - [~] "Send with" setting changes the send key: Ctrl+Enter or Enter — features/compose/Editor.tsx — setting `sendShortcut`
 - [~] Paste or drop of files attaches them; all-image pastes become inline pictures — features/compose/Editor.tsx — POST /uploads
-- [ ] "Draft a reply with AI", shown when the Hub has capability `ai` and the AI buttons setting is on — features/compose/ComposeWindow.tsx — POST /ai/draft
+- [x] "Draft a reply with AI", shown when the Hub has capability `ai` and the AI buttons setting is on — features/compose/ComposeWindow.tsx — POST /ai/draft — ComposeTests.AiDraft_OnlyWithTheCapabilityAndTheSetting: hidden without capability `ai` (dev Hub), on a new message and with the setting off; shown on a reply with the Debug-only --dev-capability ai; the click reaches the dev Hub's POST /ai/draft and its error shows as "Couldn't write a draft" (screenshots compose-ai-button-*, compose-ai-error-*). Inserting a successful AI draft is not exercised (no AI provider on the dev Hub).
 
 ### 4.5 Attachments
 
@@ -443,7 +443,7 @@ How the markers were checked:
 - [~] Retry after failure with waits 3, 8, 20, 45, 60 s — features/compose/useDraft.ts — PUT /drafts/{id}
 - [x] Save state indicator "Saving…", "Saved", "Not saved" — features/compose/ComposeWindow.tsx — client-side — "Saved" in the compose title bar
 - [~] Conflict banner on 409: "This draft was changed on another device. Which version do you want to keep?" with Keep mine / Use the other version — features/compose/ConflictBanner.tsx — PUT /drafts/{id} with `baseUpdatedAt`, 409 `details.draft`
-- [ ] Local copy recovery at start ("Picked up where you left off…"), copies owner-scoped and expiring — features/compose/useDraft.ts — client-side
+- [x] Local copy recovery at start ("Picked up where you left off…"), copies owner-scoped and expiring — features/compose/useDraft.ts — client-side — ComposeTests.UnsavedText_ComesBackAfterACrash_OnlyForItsWriter (copy every 300 ms under %LOCALAPPDATA%\Postern\compose-drafts, 30-day expiry, another user's copies dropped, restored window saved to the Hub and the copy removed) + LocalDraftsTests + screenshot compose-restored-*
 - [~] Multi-window claim of a draft so two windows do not edit the same draft (web: BroadcastChannel) — features/compose/useDraft.ts — client-side — one window per draft in this app
 - [~] Close: an empty draft is deleted ("Empty draft deleted"), otherwise "Saved to Drafts" — features/compose/ComposeWindow.tsx — DELETE /drafts/{id}
 - [~] Discard with a 6 s undo ("Draft discarded" / "Draft is back"), then delete — features/compose/ComposeWindow.tsx — DELETE /drafts/{id} — "Draft discarded" with Undo
@@ -462,7 +462,7 @@ How the markers were checked:
 - [x] Search results use view `search` with `q` and `mailbox` — core:threadCache.ts — GET /threads?view=search&q&mailbox&space — IntegrationTests.Search
 - [~] Result count "n results" / "n+ results" / "No results" — features/mail/ThreadList.tsx — GET /threads
 - [~] "Search all mail instead" removes the scope — features/mail/ThreadList.tsx — client-side
-- [ ] Search highlighting of free-text terms and from/to/cc/subject values — core:searchModel.ts — client-side
+- [x] Search highlighting of free-text terms and from/to/cc/subject values — core:searchModel.ts — client-side — from/to/cc/subject values and free words, quoted phrases, longest first (Core ListAndHighlightTests; List_SearchWordsAreMarked)
 
 ### 5.2 Suggestions and recent searches
 
@@ -824,8 +824,8 @@ How the markers were checked:
 
 - [~] "Show AI buttons" switch — features/settings/Ai.tsx — PATCH /settings {account:{aiEnabled}} — The dev Hub has no `ai` capability: the page shows "isn't turned on for your Hub" (verified); the switch is built.
 - [~] AI service: Provider (Anthropic, or OpenAI-compatible/local), Model, Web address (OpenAI-compatible only), API key (write-only, `hasKey`), Save — features/settings/Ai.tsx — GET /ai/config, PUT /ai/config — Built; not run (no `ai` capability on the dev Hub).
-- [ ] Summarize a thread — features/mail/ThreadView.tsx — POST /ai/summarize
-- [ ] Draft with AI — features/compose/ComposeWindow.tsx — POST /ai/draft
+- [x] Summarize a thread — features/mail/ThreadView.tsx — POST /ai/summarize — see 2.1: Reading_AiSummarize_OnlyWithTheCapabilityAndTheSetting; request and error path verified, no summary text without an AI provider on the dev Hub
+- [x] Draft with AI — features/compose/ComposeWindow.tsx — POST /ai/draft — same as Compose "Draft a reply with AI": ComposeTests.AiDraft_OnlyWithTheCapabilityAndTheSetting; the request and its error path verified against the dev Hub, a successful draft's insertion not exercised (no AI provider there)
 
 ### 7.22 Admin (admin accounts only)
 
@@ -901,7 +901,7 @@ How the markers were checked:
 - [~] Locale from the `language` setting or the system — lib/i18n.ts — client-side
 - [x] Accent colour and theme applied to the whole app, including derived accent tones — lib/theme.ts — client-side — light and dark sweeps; the app theme is set at start so code-built parts follow it
 - [~] Density affects list rows and spacing — lib/theme.ts — client-side
-- [ ] Avatars from initials with a colour from the address — components/ui.tsx — client-side
+- [x] Avatars from initials with a colour from the address — components/ui.tsx — client-side — same Avatar as the reading pane and account button (List_Avatars, reader-avatars-*)
 - [~] Copy-to-clipboard toasts such as "Address copied" — components/ui.tsx — client-side
 - [x] Confirm dialogs for destructive actions — components/ui.tsx — client-side — "Stop and edit" confirm (DraftsAndScheduled)
 - [~] Contacts lookup used by compose autocomplete — core:api.ts — GET /contacts?q&limit

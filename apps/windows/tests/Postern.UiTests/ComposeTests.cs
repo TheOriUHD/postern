@@ -10,7 +10,7 @@ namespace Postern.UiTests;
 /// the conversation window shows a whole conversation. Light and dark.
 /// The recipient is you@side.test, a devmail account that is not one of the test mailboxes.
 /// </summary>
-public class ComposeTests
+public partial class ComposeTests
 {
     private const string Recipient = "you@side.test";
 
@@ -19,7 +19,7 @@ public class ComposeTests
     private static Window WaitForMail(App app)
     {
         var list = app.Find("ThreadList", seconds: 120);
-        Retry.WhileNull(() => list.FindFirstChild(app.By.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)), TimeSpan.FromSeconds(60));
+        Retry.WhileNull(() => list.FindFirstChild(app.Conversation), TimeSpan.FromSeconds(60));
         return app.Window;
     }
 
@@ -127,7 +127,7 @@ public class ComposeTests
         using var app = new App(theme);
         WaitForMail(app);
         var list = app.Find("ThreadList");
-        list.FindFirstChild(app.By.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem))!.Click();
+        list.FindFirstChild(app.Conversation)!.Click();
         app.Find("ReaderSubject");
         app.Click("MsgReply");
         var w = app.FindWindowWhere(x => x.Title.StartsWith("Re", StringComparison.Ordinal), 30);

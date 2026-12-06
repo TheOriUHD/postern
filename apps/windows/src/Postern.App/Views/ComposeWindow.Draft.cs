@@ -63,9 +63,24 @@ public sealed partial class ComposeWindow
             var dark = _root.ActualTheme == ElementTheme.Dark;
             var sendOnEnter = _session.Setting("sendShortcut", "mod+enter") == "enter";
             var editorInit = _editor.InitAsync(DraftHtml.EmptyBody, dark, sendOnEnter);
+            _owner = _session.State.User?.Id ?? "";
+            _threadId ??= _req.ThreadId;
             await LoadIdentitiesAsync();
+            var templates = LoadTemplatesAsync();
+            var restoreSave = false;
             switch (_req.Mode)
             {
+                case "restore" when _req.Restored is { } copy:
+                    await editorInit;
+                    await ApplyCopyAsync(copy);
+                    restoreSave = true;
+                    break;
+                case "draft" when _req.DraftId is { } did && _owner.Length > 0 && Local.Get(did, _owner) is { } kept:
+                    // This computer has newer text for the draft than the server (web session init).
+                    await editorInit;
+                    await ApplyCopyAsync(kept);
+                    restoreSave = true;
+                    break;
                 case "reply" or "replyAll" or "forward" when _req.MessageId is { } mid:
                     _replyMode = _req.Mode;
                     _quoteState = "loading";
@@ -97,7 +112,17 @@ public sealed partial class ComposeWindow
             }
             _loaded = true;
             _loading.Visibility = Visibility.Collapsed;
-            FocusFirst();
+            // Inline, a reply goes under its conversation: no subject to write (web: only a forward has one).
+            if (IsInline && IsReply && _replyMode != "forward")
+            {
+                _subjectRow.Visibility = Visibility.Collapsed;
+                if (_subjectDivider is not null) _subjectDivider.Visibility = Visibility.Collapsed;
+            }
+            if (restoreSave) ScheduleSave(10);
+            // A message opened again at start stays in the background (web: it does not take the focus).
+            if (_req.Restored is null) FocusFirst();
+            await templates;
+            await UpdateAiAsync();
         }
         catch (PosternApiException e)
         {
@@ -279,6 +304,7 @@ public sealed partial class ComposeWindow
         _applying = true;
         _draftId = (string?)d["id"];
         _base = (string?)d["updatedAt"];
+        _threadId ??= (string?)d["threadId"];
         _identityId = (string?)d["identityId"] ?? DefaultIdentity()?.Id;
         _userPickedFrom = true;
         _to.SetValue(AddressesOf(d["to"]));
@@ -304,6 +330,8 @@ public sealed partial class ComposeWindow
         _showQuote = _replyMode == "forward";
         _conflict = null;
         _applying = false;
+        // What is here now is the server's version: a kept copy has done its job (web adopt).
+        DropLocal();
         _touched.UnionWith(["to", "cc", "bcc", "subject", "identity", "attachments", "body"]);
         BuildFromList();
         PushSignature();
@@ -497,6 +525,7 @@ public sealed partial class ComposeWindow
         if (_sending || _closing) return;
         _rev++;
         if (_save is not ("saving" or "error")) SetSave("dirty");
+        ScheduleLocal();
         ScheduleSave(AutosaveMs);
     }
 
@@ -517,6 +546,7 @@ public sealed partial class ComposeWindow
     {
         _saveTimer?.Stop();
         _retryTimer?.Stop();
+        _localTimer?.Stop();
     }
 
     private void SetSave(string state, string? error = null)
@@ -621,7 +651,9 @@ public sealed partial class ComposeWindow
         var payload = input.ToJsonString();
         if (_draftId is null && !must && !await HasUserContentAsync())
         {
+            // Typed and deleted again before anything was saved: there is nothing to keep.
             _savedRev = rev;
+            DropLocal();
             SetSave("idle");
             return null;
         }
@@ -679,8 +711,11 @@ public sealed partial class ComposeWindow
                 d = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts", input) as JsonObject ?? throw Unexpected();
                 _createdHere = true;
             }
+            var oldKey = CopyId;
             _draftId = (string?)d["id"] ?? _draftId;
             _base = (string?)d["updatedAt"] ?? _base;
+            // The copy kept here follows the draft's id on the server from now on.
+            if (oldKey != CopyId) Local.Remove(oldKey);
             _lastPayload = payload;
             _wrote = true;
             _conflict = null;
@@ -692,6 +727,8 @@ public sealed partial class ComposeWindow
         {
             Log.Info("compose: save failed: " + e.Code + " " + e.Message);
             SetSave("error", e.Message);
+            // The text is only here now: keep a copy on this computer at once.
+            _ = PersistLocalNowAsync();
             if (_conflict is not null) _ = ResolveConflictAsync();
             else if (e.Code is "network" or "timeout" || e.Status is null or >= System.Net.HttpStatusCode.InternalServerError)
             {
@@ -722,7 +759,12 @@ public sealed partial class ComposeWindow
     private void ConfirmSaved(int rev)
     {
         if (rev > _savedRev) _savedRev = rev;
-        if (_savedRev >= _rev) SetSave(_draftId is null ? "idle" : "saved");
+        if (_savedRev >= _rev)
+        {
+            // Confirmed by the server: the copy kept here has done its job.
+            DropLocal();
+            SetSave(_draftId is null ? "idle" : "saved");
+        }
         else
         {
             SetSave("dirty");
@@ -797,6 +839,7 @@ public sealed partial class ComposeWindow
             {
                 var id = _draftId;
                 var created = _createdHere;
+                DropLocal();
                 ForceClose();
                 if (id is not null && created)
                 {
@@ -854,6 +897,7 @@ public sealed partial class ComposeWindow
             }
         }
         var id = _draftId;
+        DropLocal();
         ForceClose();
         if (id is null) return;
         try

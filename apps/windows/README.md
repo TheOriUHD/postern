@@ -82,6 +82,10 @@ Debug builds accept these options. Release builds ignore them.
   `settings:mailboxes/add`.
 - `--theme light|dark`: force the theme for this run. Unlike the theme in Settings, it is not saved.
 - `--smoke-seconds N`: open the first conversation, log what is on screen, and exit.
+- `--dev-mailbox-status EMAIL=STATUS[:PROGRESS]` (repeatable): show a mailbox with another
+  status, for example `you@work.test=backfilling:0.42` or `you@work.test=auth_error`. The list's
+  "Downloading your mail" and reconnect empty states need it, because devmail mailboxes are live.
+- `--dev-rule-attention N`: show "Rule mail needs you" with N, without a rule waiting in the queue.
 
 `POSTERN_APP_DATA` gives a run its own data folder.
 
@@ -116,10 +120,16 @@ with its own data folder, and drive it the way a user would. The suites:
 
 - SmokeTests
 - MailActionTests: reader bar, context and message menus, multi-select, drag, keyboard
-  shortcuts and palette, drafts and scheduled, screener, invite card
+  shortcuts and palette, drafts and scheduled, screener, invite card. The `List_` tests
+  (MailListTests.cs) cover the sidebar extras, filter chip and spectrum, search highlighting,
+  quick actions, pinned sections, paging, scroll anchoring, empty states, Shift+X and avatars.
+  The `Reading_` tests (ReadingTests.cs) cover the open conversation: position with Newer and
+  Older, the error banner, skeleton and body error, wide mail fit, the fold, the reply bar,
+  the reply written in the conversation, "Sending your reply…" and AI Summarize
 - ComposeTests
 - SettingsTests
-- IntegrationTests: attachments, reading pane, swipe, search, notification, mailto
+- IntegrationTests: attachment thumbnails and preview, reading pane, swipe, search,
+  notification, mailto
 
 Most tests run in light and dark. Run them from a Mac like this:
 
@@ -137,6 +147,13 @@ A few things are dev-only:
   machine's SSH session is elevated. For that case, Debug builds watch `dev-drop.txt` next
   to the engine file and drop the selected conversations on the sidebar item it names.
   `Drag_ConversationOntoArchiveAndAFolder` tries a real mouse drag first.
+- **Paging hook.** Debug builds read `dev-paging.txt` next to the engine file before loading
+  an older page of the list: `delay MS` slows it, `fail` fails it, `fail offline` fails it as a
+  network error. The `List_Paging…` test writes and removes it.
+- **Reading hook.** Debug builds read `dev-reading.txt` next to the engine file, one rule a
+  line: `thread fail`, `thread fail offline`, `body delay MS`, `body fail`, `thumb fail`,
+  `preview fail`. It breaks or slows opening a conversation, loading a message's text, a
+  thumbnail or the preview. The `Reading_` tests write and remove it.
 - **Startup theme.** It is stored in `desktop.json` (`"theme"`) and applied in the `App`
   constructor. Code-built brushes and collapsed parts then use the right theme from the
   first frame.
@@ -179,11 +196,12 @@ src/Postern.Core/             no UI; unit-tested
   Auth/                       PKCE, /app-login URL and postern://auth redirect, edge headers, Hub address/ID
   Engine/                     engine sidecar: protocol, process, supervisor (ready line, restart, stop)
   Live/                       WebSocket live updates with reconnect and ping
-  State/                      mailboxes, folders, spaces, tags kept current from /changes
+  State/                      mailboxes, folders, spaces, tags kept current from /changes; list rules (ListModel)
   Rendering/                  message body HTML: CSP, URL rewriting, request allow list, quote fold
   Commands/                   mail commands, snooze presets, keyboard shortcut matching
   Compose/                    draft HTML (port of draftHtml.ts), addresses and mailto:, send rules, paste cleanup
-  Search/                     search model (operators, suggestions)
+  Search/                     search model (operators, suggestions, highlighting)
+  Display/                    avatars (initials, colour from the address)
   Settings/                   settings sections, rule model, shortcut model, QR codes, texts
   Desktop/                    rules for the Windows integration (testable without Windows)
 src/Postern.App/              WinUI 3 app (unpackaged, self-contained)
@@ -204,12 +222,8 @@ with the reason given. `[ ]` is missing.
 ## Next
 
 1. The remaining `[ ]` items in PARITY.md, mainly:
-   - hover quick actions
-   - search highlighting
-   - attachment thumbnails and lightbox
-   - inline reply
-   - templates in compose
-   - AI buttons
+   - the protocol commands the web UI doesn't use either (message.flag, folder.markAllRead)
+   - settings without a web control (language, cache days, app lock)
 2. UI tests for the `[~]` settings flows.
 3. Signing and packaging (MSIX or a signed installer). Packaging would also bring a taskbar
    badge and the WinRT jump list.

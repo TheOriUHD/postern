@@ -18,6 +18,8 @@ public sealed record ChangeSummary
     public bool SignedOut { get; init; }
     /// <summary>Split inbox tabs were added, changed or removed: load them again.</summary>
     public bool Splits { get; init; }
+    /// <summary>The account's settings changed (here or on another device): load them again.</summary>
+    public bool Settings { get; init; }
 }
 
 /// <summary>
@@ -89,7 +91,7 @@ public sealed class MailState
     /// <summary>Applies one page from /sync/changes (in seq order) and advances the cursor.</summary>
     public ChangeSummary Apply(ChangesPage page)
     {
-        bool nav = false, threads = false, counts = false, signedOut = false, splits = false;
+        bool nav = false, threads = false, counts = false, signedOut = false, splits = false, settings = false;
         var threadIds = new HashSet<string>();
         var ctx = PosternJsonContext.Default;
         foreach (var c in page.Changes)
@@ -136,10 +138,13 @@ public sealed class MailState
                 case "device":
                     if (del && c.Id == DeviceId) signedOut = true;
                     break;
+                case "settings":
+                    settings = true;
+                    break;
             }
         }
         Cursor = Math.Max(Cursor, page.Cursor);
-        return new ChangeSummary { Navigation = nav, Threads = threads, Counts = counts, ThreadIds = threadIds, SignedOut = signedOut, Splits = splits };
+        return new ChangeSummary { Navigation = nav, Threads = threads, Counts = counts, ThreadIds = threadIds, SignedOut = signedOut, Splits = splits, Settings = settings };
     }
 
     private static T? Decode<T>(Change c, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : class

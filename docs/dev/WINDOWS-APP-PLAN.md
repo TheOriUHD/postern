@@ -169,6 +169,27 @@ Not in 1.0: offline compose queue beyond what the engine does, calendar.
   - `--dev-engine-file` writes the engine's address and token for the tests.
   - `dev-drop.txt` is the drag test hook.
   - `--open` opens a screen at start, such as `settings:tags` or `compose`.
+  - `--dev-mailbox-status` and `--dev-rule-attention` show mailbox states and rule queue
+    counts that devmail cannot produce. `dev-paging.txt` slows or fails the list's next page.
+- **List sections.** "Pinned" and "Everything else" are rows in the list's own collection
+  (disabled, not selectable), not ListView grouping, because grouping does not work with
+  incremental loading. The collection puts them right after every change.
+- **Pointer input in UI tests.** On the build machine's desktop session, moving the cursor
+  with SetCursorPos (FlaUI's `Mouse.MoveTo`) does not reach WinUI as pointer input. Hover
+  tests move the mouse with absolute `SendInput` moves (`MoveReal` in MailListTests.cs).
+- **Reading pane extras.** `dev-reading.txt` breaks or slows opening a conversation, a
+  message's text, a thumbnail or the preview, for the error and skeleton tests.
+  - Wide mail is scaled with a host script (`ExecuteScriptAsync`), which WebView2 runs even
+    though scripts are off in the mail document.
+  - The attachment preview is a ContentDialog: pictures as a BitmapImage, PDFs as page
+    images from Windows.Data.Pdf, so no second web view.
+  - The reply bar writes the reply inside the conversation, with the same ComposeWindow code
+    hosted in the reading pane. Toolbar, menus and shortcuts still open a compose window.
+  - A draft belongs to the open conversation when it answers one of its messages; its
+    `threadId` can be stale, because the Hub can give a conversation a new id.
+- **Single instance.** A second start hands over only to a Postern that is still running. If
+  the registered one is gone (killed, crashed, or stuck while it exits), the new start opens
+  normally instead of handing over to nobody.
 
 ## Open questions
 

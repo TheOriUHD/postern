@@ -11,6 +11,11 @@ namespace Postern.App.Services;
 ///   --theme light|dark                     force the app theme
 ///   --dev-engine-file PATH                 write the local engine's address and local token there
 ///                                          when it is ready (UI tests read the app's own state)
+///   --dev-mailbox-status EMAIL=STATUS[:P]  show a mailbox as STATUS (backfilling, connecting,
+///                                          auth_error…) with download progress P (0..1) in the
+///                                          list's empty states; repeatable (states devmail can't make)
+///   --dev-rule-attention N                 the rule sending queue has N messages that need you
+///   --dev-capability NAME                  act as if the Hub listed capability NAME (UI tests: ai)
 /// Debug builds also honour POSTERN_APP_DATA (see AppPaths).
 /// Used to check the app over SSH on the Windows build machine, where nobody can click.
 /// </summary>
@@ -22,6 +27,20 @@ public sealed record DevOptions(Uri? Hub, string? TokenFile, int SmokeSeconds, s
 
     /// <summary>--dev-engine-file (Debug): where to write {"url","token"} of the running engine.</summary>
     public static string? EngineFile { get; private set; }
+
+    /// <summary>--dev-mailbox-status (Debug): status and progress shown for a mailbox, by address.</summary>
+    public static Dictionary<string, (string Status, double Progress)> MailboxStatus { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>--dev-rule-attention (Debug): the rule queue count to show instead of the Hub's.</summary>
+    public static int? RuleAttention { get; private set; }
+    /// <summary>
+    /// --dev-capability NAME (Debug, repeatable): act as if the Hub listed this capability, so UI
+    /// tests can show UI the local dev Hub does not offer (the AI buttons). Requests still go to
+    /// the real dev Hub. Always empty in Release builds.
+    /// </summary>
+    public static IReadOnlySet<string> ExtraCapabilities => Extra;
+
+    private static readonly HashSet<string> Extra = [];
 
     public static DevOptions Parse(string[] args)
     {
@@ -49,8 +68,23 @@ public sealed record DevOptions(Uri? Hub, string? TokenFile, int SmokeSeconds, s
                 case "--dev-engine-file":
                     EngineFile = args[++i];
                     break;
+                case "--dev-capability":
+                    Extra.Add(args[++i]);
+                    break;
                 case "--smoke-seconds":
                     int.TryParse(args[++i], out smoke);
+                    break;
+                case "--dev-mailbox-status":
+                    var spec = args[++i].Split('=', 2);
+                    if (spec.Length == 2)
+                    {
+                        var st = spec[1].Split(':', 2);
+                        var p = st.Length > 1 && double.TryParse(st[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+                        MailboxStatus[spec[0]] = (st[0], p);
+                    }
+                    break;
+                case "--dev-rule-attention":
+                    if (int.TryParse(args[++i], out var n)) RuleAttention = n;
                     break;
             }
         }

@@ -125,7 +125,7 @@ public sealed partial class MailPage : ICommandContext
 
     // ───────────────────────────────────────────── targets ──
 
-    private List<ThreadItem> SelectedThreads => ThreadList.SelectedItems.OfType<ThreadItem>().ToList();
+    private List<ThreadItem> SelectedThreads => ThreadList.SelectedItems.OfType<ThreadItem>().Where(t => !t.IsHeader).ToList();
 
     /// <summary>The selection first, then the open conversation.</summary>
     private List<string> Targets()
@@ -361,7 +361,7 @@ public sealed partial class MailPage : ICommandContext
             // Message commands: the thread's read state / list is refreshed from the change feed.
             return;
         }
-        var selected = ThreadList.SelectedItems.OfType<ThreadItem>().Select(t => t.Id).ToHashSet();
+        var selected = SelectedThreads.Select(t => t.Id).ToHashSet();
         var removed = new List<string>();
         _suppressThread = true;
         try
@@ -369,7 +369,7 @@ public sealed partial class MailPage : ICommandContext
             for (var i = _threads.Count - 1; i >= 0; i--)
             {
                 var item = _threads[i];
-                if (!touched.Contains(item.Id)) continue;
+                if (item.IsHeader || !touched.Contains(item.Id)) continue;
                 ThreadSummary? t = item.Summary;
                 foreach (var c in cmds) if (t is not null) t = CommandLogic.Apply(c, t, Ctx);
                 if (t is null || ViewMembership.Matches(t, _query, Ctx, space, now) == false)
@@ -409,7 +409,7 @@ public sealed partial class MailPage : ICommandContext
             }
         }
         if (_shownThreadId is { } open && removed.Contains(open)) MoveOnFrom(open, removed);
-        ListEmpty.Visibility = _threads.Count == 0 && _threads.Loaded ? Visibility.Visible : Visibility.Collapsed;
+        UpdateEmpty();
         UpdateSelectionUi();
     }
 
@@ -421,6 +421,7 @@ public sealed partial class MailPage : ICommandContext
         var i = 0;
         for (; i < _threads.Count; i++)
         {
+            if (_threads[i].IsHeader) continue;
             var o = _threads[i].Summary;
             if (pinFirst && o.Pinned != item.Summary.Pinned) { if (item.Summary.Pinned) break; continue; }
             if (string.CompareOrdinal(Key(item.Summary), Key(o)) > 0) break;
@@ -587,48 +588,6 @@ public sealed partial class MailPage : ICommandContext
         return await d.ShowAsync() == ContentDialogResult.Primary;
     }
 
-    /// <summary>Pick a date and time (the web's free-text "when" field; here the Windows date and time pickers).</summary>
-    private async Task<DateTime?> PickWhenAsync(string title, string primary, DateTime initial)
-    {
-        var date = new CalendarDatePicker { Header = "Day", Date = initial.Date, MinDate = DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var time = new TimePicker { Header = "Time", SelectedTime = initial.TimeOfDay, MinuteIncrement = 5, HorizontalAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetAutomationId(date, "WhenDate");
-        AutomationProperties.SetAutomationId(time, "WhenTime");
-        var error = new TextBlock { Foreground = Settings.SettingsUi.Res("SystemFillColorCriticalBrush"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-        var d = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = title,
-            Content = new StackPanel { Spacing = 12, Width = 300, Children = { date, time, error } },
-            PrimaryButtonText = primary,
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            RequestedTheme = ActualTheme,
-        };
-        DateTime? result = null;
-        d.PrimaryButtonClick += (_, e) =>
-        {
-            if (date.Date is not { } day || time.SelectedTime is not { } t)
-            {
-                error.Text = "Pick a day and a time.";
-                error.Visibility = Visibility.Visible;
-                e.Cancel = true;
-                return;
-            }
-            var when = day.Date + t;
-            if (when <= DateTime.Now)
-            {
-                error.Text = "That time has passed. Pick a later one.";
-                error.Visibility = Visibility.Visible;
-                e.Cancel = true;
-                return;
-            }
-            result = when;
-        };
-        await d.ShowAsync();
-        return result;
-    }
-
     // ───────────────────────────────────────────── menus ──
 
     private static FontIcon Icon(string glyph) => new() { Glyph = glyph };
@@ -659,7 +618,7 @@ public sealed partial class MailPage : ICommandContext
         sub.Items.Add(new MenuFlyoutSeparator());
         sub.Items.Add(Item("Pick a date and time…", Glyph.Calendar, async () =>
         {
-            if (await PickWhenAsync("Snooze until", "Snooze", DateTime.Today.AddDays(1).AddHours(Presets.DefaultHour)) is { } when) await Snooze(ids, when);
+            if (await PickWhenAsync("Snooze until", "Snooze", Presets.Snooze(DateTime.Now)) is { } when) await Snooze(ids, when);
         }, auto: "Snooze-custom"));
         if (ids.Any(id => Summary(id)?.SnoozedUntil is not null))
             sub.Items.Add(Item("Unsnooze", Glyph.Inbox, () => Unsnooze(ids), auto: "Snooze-remove"));
@@ -681,7 +640,7 @@ public sealed partial class MailPage : ICommandContext
         sub.Items.Add(new MenuFlyoutSeparator());
         sub.Items.Add(Item("Pick a date and time…", Glyph.Calendar, async () =>
         {
-            if (await PickWhenAsync("Remind me if nobody has replied by", "Set follow-up", DateTime.Today.AddDays(3).AddHours(Presets.DefaultHour)) is { } when) await FollowUp(ids, when);
+            if (await PickWhenAsync("Remind me if nobody has replied by", "Set follow-up", Presets.FollowUp(DateTime.Now)) is { } when) await FollowUp(ids, when);
         }, auto: "FollowUp-custom"));
         if (ids.Any(id => Summary(id)?.FollowUpAt is not null))
             sub.Items.Add(Item("Remove follow-up", Glyph.Cancel, () => FollowUp(ids, null), auto: "FollowUp-remove"));
@@ -853,7 +812,7 @@ public sealed partial class MailPage : ICommandContext
     }
 
     /// <summary>Where a dragged conversation can go: a folder, Inbox, Archive, Trash, Spam, Starred, a tag.</summary>
-    private static bool CanDropOn(NavItem? n) => n is not null && (n.Kind == NavKind.Folder && n.Query is not null
+    private static bool CanDropOn(NavItem? n) => n is not null && (n.Kind is NavKind.Folder or NavKind.Favorite && n.Query is not null
         || n.Key is "view:inbox" or "view:archive" or "view:trash" or "view:spam" or "view:starred" || n.Kind == NavKind.Tag);
 
     private void OnNavDragOver(object sender, DragEventArgs e)
@@ -889,6 +848,7 @@ public sealed partial class MailPage : ICommandContext
             default:
                 if (target.Kind == NavKind.Tag && target.TagId is { } tagId && _s.State.Tag(tagId) is { } tag) await TagThreads(ids, tag, true);
                 else if (target.Kind == NavKind.Folder && target.Key.StartsWith("folder:", StringComparison.Ordinal) && _s.State.Folder(target.Key[7..]) is { } folder) await Move(ids, folder);
+                else if (target.Kind == NavKind.Favorite && target.FolderId is { } favId && _s.State.Folder(favId) is { } fav) await Move(ids, fav);
                 break;
         }
     }
@@ -945,11 +905,17 @@ public sealed partial class MailPage : ICommandContext
 
     private void UpdateSelectionUi()
     {
-        var n = ThreadList.SelectedItems.Count;
+        var n = SelectedThreads.Count;
         var bulk = n > 1 || ThreadList.SelectionMode == ListViewSelectionMode.Multiple;
         BulkHeader.Visibility = bulk ? Visibility.Visible : Visibility.Collapsed;
         ListHeader.Visibility = bulk ? Visibility.Collapsed : Visibility.Visible;
         BulkCount.Text = n == 0 ? "Select conversations" : $"{n} selected";
+        // "Select all 50 loaded" while more can be loaded, "Select all 12" once the list is complete (web BulkBar).
+        var loaded = _threads?.RowCount ?? 0;
+        BulkSelectAll.Visibility = bulk && n < loaded ? Visibility.Visible : Visibility.Collapsed;
+        BulkSelectAll.Content = _threads?.Complete == true
+            ? $"Select all {loaded.ToString("N0", CultureInfo.CurrentCulture)}"
+            : $"Select all {loaded.ToString("N0", CultureInfo.CurrentCulture)} loaded";
         foreach (var c in BulkBar.PrimaryCommands.OfType<AppBarButton>()) c.IsEnabled = n > 0;
         if (n > 1) ShowReaderSelection(n);
     }
@@ -1011,8 +977,6 @@ public sealed partial class MailPage : ICommandContext
             more.Items.Add(MoveMenu(ids));
             more.Items.Add(TagMenu(ids));
             more.Items.Add(_query.View == "spam" ? Item("Not spam", Glyph.Inbox, () => Spam(ids, false)) : Item("Report spam", Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
-            more.Items.Add(new MenuFlyoutSeparator());
-            more.Items.Add(Item($"Select all {_threads?.Count ?? 0} loaded", Glyph.SelectAll, () => { ThreadList.SelectAll(); return Task.CompletedTask; }, "select.all", "BulkSelectAll"));
         };
         BulkBar.PrimaryCommands.Add(Bar("More", Glyph.More, null, "BulkMore", flyout: more));
     }
@@ -1439,6 +1403,12 @@ public sealed partial class MailPage : ICommandContext
 
     private bool Dispatch(string combo, bool typing)
     {
+        // Shift with the "Select conversation" key (Shift+X) extends the selection from the anchor (web listModel extendSelection).
+        if (!typing && !_keys.SingleKeysOff && _keys.KeysFor("select.toggle") is { Length: 1 } toggle && combo == "shift+" + toggle)
+        {
+            _ = RunShortcutAsync("select.extend");
+            return true;
+        }
         var id = _keys.Feed(combo, DateTimeOffset.UtcNow, typing);
         if (id is null) return false;
         if (id.Length == 0) return true; // first key of a sequence
@@ -1468,12 +1438,14 @@ public sealed partial class MailPage : ICommandContext
                 {
                     if (!ThreadList.SelectedItems.Contains(row)) ThreadList.SelectedItems.Add(row);
                     else if (!entering) ThreadList.SelectedItems.Remove(row);
+                    _anchorId = row.Id;
                 }
                 _suppressThread = false;
                 UpdateSelectionUi();
                 break;
             }
-            case "select.all": ThreadList.SelectionMode = ListViewSelectionMode.Multiple; ThreadList.SelectAll(); UpdateSelectionUi(); break;
+            case "select.all": ThreadList.SelectionMode = ListViewSelectionMode.Multiple; SelectAllRows(); UpdateSelectionUi(); break;
+            case "select.extend": ExtendSelectionByKey(); break;
             case "thread.archive": await Archive(ids); break;
             case "thread.trash": if (InTrashOrSpam) await DeleteForever(ids); else await Trash(ids); break;
             case "thread.spam": await Spam(ids, _query.View != "spam"); break;
@@ -1507,13 +1479,13 @@ public sealed partial class MailPage : ICommandContext
 
     /// <summary>The conversation whose row has the keyboard focus, if any.</summary>
     private ThreadItem? FocusedThread(object? focused) =>
-        focused is ListViewItem lvi && ThreadList.ItemFromContainer(lvi) is ThreadItem t ? t : null;
+        focused is ListViewItem lvi && ThreadList.ItemFromContainer(lvi) is ThreadItem { IsHeader: false } t ? t : null;
 
     /// <summary>o / Enter: the row with the keyboard focus, else the selected one.</summary>
     private void OpenFocused()
     {
         var target = FocusedThread(FocusManager.GetFocusedElement(XamlRoot)) ?? ThreadList.SelectedItem as ThreadItem;
-        if (target is null) return;
+        if (target is null || target.IsHeader) return;
         if (ThreadList.SelectionMode == ListViewSelectionMode.Multiple) ThreadList.SelectionMode = ListViewSelectionMode.Extended;
         if (_shownThreadId == target.Id) return;
         ThreadList.SelectedItems.Clear();
@@ -1523,12 +1495,14 @@ public sealed partial class MailPage : ICommandContext
 
     private void MoveFocus(int delta)
     {
-        if (_threads is null || _threads.Count == 0) return;
-        var at = ThreadList.SelectedItem is ThreadItem cur ? _threads.IndexOf(cur) : -1;
-        var next = Math.Clamp(at + delta, 0, _threads.Count - 1);
+        if (_threads is null) return;
+        var rows = _threads.Rows.ToList();
+        if (rows.Count == 0) return;
+        var at = ThreadList.SelectedItem is ThreadItem cur ? rows.IndexOf(cur) : -1;
+        var next = rows[Math.Clamp(at + delta, 0, rows.Count - 1)];
         ThreadList.SelectedItems.Clear();
-        ThreadList.SelectedIndex = next;
-        ThreadList.ScrollIntoView(_threads[next]);
+        ThreadList.SelectedItem = next;
+        ThreadList.ScrollIntoView(next);
     }
 
     /// <summary>Opens a picker from the keyboard, under the reading pane's button when it is there.</summary>
@@ -1550,10 +1524,19 @@ public sealed partial class MailPage : ICommandContext
         col.Width = col.Width.Value > 0 ? new GridLength(0) : new GridLength(264);
     }
 
+    private bool? _compact;
+
     private void ApplyDensity()
     {
         var compact = _s.Setting("density", "comfortable") == "compact";
-        ThreadList.ItemTemplate = (DataTemplate)Resources[compact ? "ThreadTemplateCompact" : "ThreadTemplate"];
+        if (_compact == compact) return;
+        _compact = compact;
+        // A new selector: the ListView only re-templates its rows when the selector itself changes.
+        ThreadList.ItemTemplateSelector = new ThreadTemplateSelector
+        {
+            Row = (DataTemplate)Resources[compact ? "ThreadTemplateCompact" : "ThreadTemplate"],
+            Header = (DataTemplate)Resources["ThreadHeaderTemplate"],
+        };
     }
 }
 

@@ -106,7 +106,6 @@ public sealed partial class MailPage
     {
         string Key(string id, string with, string without) => KeyHint(id) is { Length: > 0 } k ? with.Replace("{key}", k, StringComparison.Ordinal) : without;
         var view = q.View;
-        if (q.Mailbox is not null && view == "inbox") { SetEmpty("\uE715", "Nothing here", "No conversations from this mailbox in this list."); return; }
         if (view.StartsWith("folder:", StringComparison.Ordinal)) { SetEmpty("\uE8B7", "This folder is empty", "Conversations you move here show up in this list."); return; }
         if (view.StartsWith("tag:", StringComparison.Ordinal)) { SetEmpty("\uE8EC", "Nothing tagged yet", Key("thread.tag", "Press {key} on a conversation to tag it.", "Tag a conversation to find it here.")); return; }
         switch (view)
@@ -356,6 +355,7 @@ public sealed partial class MailPage
             var items = (outbox?["items"] as JsonArray ?? []).OfType<JsonObject>().ToList();
             _outboxFailed = items.Count(i => (string?)i["status"] == "failed");
             _outboxCount = items.Count(i => (string?)i["status"] == "scheduled" && (bool?)i["isUndoWindow"] != true);
+            SetDraftsAndOutbox(drafts?["drafts"] as JsonArray, items);
             BuildNav();
             FailedBanner.IsOpen = _outboxFailed > 0 && _query.View != "scheduled";
             FailedBanner.Title = _outboxFailed == 1 ? "1 message couldn't be sent." : $"{_outboxFailed} messages couldn't be sent.";

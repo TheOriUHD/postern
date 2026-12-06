@@ -173,7 +173,7 @@ public sealed partial class MainWindow : Window
             case SessionStatus.Ready:
                 if (_mail is null)
                 {
-                    _mail = new MailPage(s, SearchBox, () => Hwnd);
+                    _mail = new MailPage(s, SearchBox, () => Hwnd) { HostWindow = this };
                     _mail.SignOutRequested += async () =>
                     {
                         Host.Content = new StatusPage(StatusPage.Mode.SigningOut, s.Account.HubName);
@@ -189,6 +189,8 @@ public sealed partial class MainWindow : Window
                     UpdateTitleBarRegions();
                     if (_dev.Open is { } open) DispatcherQueue.TryEnqueue(() => OpenDevTarget(open));
                     RunWhenReady();
+                    // Messages that were still open, unsaved, when Postern last stopped (compose local copies).
+                    DispatcherQueue.TryEnqueue(() => ComposeWindow.RestoreLocalCopies(s));
                 }
                 _mail.SetRestarting(false);
                 break;

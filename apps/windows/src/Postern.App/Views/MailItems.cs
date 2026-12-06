@@ -61,7 +61,7 @@ internal static class Ui
     public static string People(IEnumerable<Address> list) => string.Join(", ", list.Select(a => a.Display));
 }
 
-public enum NavKind { Section, View, Space, Mailbox, Folder, Tag }
+public enum NavKind { Section, View, Space, Mailbox, Folder, Tag, Favorite }
 
 /// <summary>One row of the navigation pane.</summary>
 public sealed class NavItem
@@ -83,7 +83,15 @@ public sealed class NavItem
     public string Title { get; init; } = "";
 
     public Visibility GlyphVisibility => Kind is NavKind.View or NavKind.Folder ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MarkerVisibility => Kind is NavKind.Mailbox or NavKind.Space or NavKind.Tag ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>A colour dot instead of an icon: mailboxes, spaces, tags and favourite folders (their mailbox's colour).</summary>
+    public Visibility MarkerVisibility => Kind is NavKind.Mailbox or NavKind.Space or NavKind.Tag or NavKind.Favorite ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>The folder a favourite opens (folder id).</summary>
+    public string? FolderId { get; init; }
+    /// <summary>Tooltip (a favourite's path and mailbox); null for none.</summary>
+    public string? Tip { get; init; }
+    public Visibility SectionActionVisibility => SectionAction is null ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>A section header's button ("+" after Mailboxes): its accessible name.</summary>
+    public string? SectionAction { get; init; }
     public Visibility ChevronVisibility => Expandable ? Visibility.Visible : Visibility.Collapsed;
     public string Chevron => Expanded ? "" : "";
     public FontWeight Weight => Kind == NavKind.Mailbox ? FontWeights.SemiBold : FontWeights.Normal;
@@ -110,14 +118,22 @@ public sealed class NavTemplateSelector : DataTemplateSelector
     protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
 }
 
-/// <summary>One conversation in the list.</summary>
+/// <summary>One conversation in the list, or a section header ("Pinned", "Everything else") between them.</summary>
 public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabel)
 {
     public ThreadSummary Summary { get; } = t;
     public string Id => Summary.Id;
 
+    /// <summary>The inbox's section headers (web listModel buildItems): not conversations, never selected.</summary>
+    public static ThreadItem Header(string key, string label) =>
+        new(new ThreadSummary { Id = HeaderPrefix + key }, Ui.Transparent, "") { HeaderLabel = label };
+
+    private const string HeaderPrefix = "\u0001section:";
+    public string? HeaderLabel { get; private init; }
+    public bool IsHeader => HeaderLabel is not null;
+
     /// <summary>Content identity (records with lists compare by reference): unchanged rows are left alone.</summary>
-    public string Fingerprint => _fingerprint ??= System.Text.Json.JsonSerializer.Serialize(Summary, Postern.Core.Json.PosternJsonContext.Default.ThreadSummary) + "|" + MailboxLabel;
+    public string Fingerprint => _fingerprint ??= IsHeader ? Id : System.Text.Json.JsonSerializer.Serialize(Summary, Postern.Core.Json.PosternJsonContext.Default.ThreadSummary) + "|" + MailboxLabel;
     private string? _fingerprint;
     public Brush Marker { get; } = marker;
     public string MailboxLabel { get; } = mailboxLabel;
@@ -143,8 +159,14 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     /// <summary>Up to two tag chips (comfortable density).</summary>
     public List<TagChip> TagChips { get; init; } = [];
     public Visibility TagVisibility => TagChips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-    public string AutomationName =>
+    public string AutomationName => IsHeader ? HeaderLabel! :
         $"{(IsUnread ? "Unread, " : "")}{Summary.LastFrom.Display}{(Summary.IsVip ? ", VIP" : "")}, {Subject}, {Date}{(Summary.HasAttachments ? ", has attachments" : "")}";
+
+    // The quick actions over a row under the pointer (web ThreadRow RowActions).
+    public string ReadLabel => IsUnread ? "Mark as read" : "Mark as unread";
+    public string ReadGlyph => IsUnread ? Glyph.Read : Glyph.Unread;
+    public string StarLabel => Summary.Flagged ? "Remove star" : "Star";
+    public string StarGlyph => Summary.Flagged ? Glyph.StarFilled : Glyph.Star;
 
     public override string ToString() => AutomationName;
 
@@ -165,6 +187,7 @@ public sealed class MessageItem(Message m, Brush marker)
     public Brush Marker { get; } = marker;
     public string From => Message.From.Display;
     public string FromAddress => Message.From.Email;
+    public Address FromPerson => Message.From;
     public string To => Message.To.Count == 0 ? "" : "To " + Ui.People(Message.To) + (Message.Cc.Count > 0 ? "; Cc " + Ui.People(Message.Cc) : "");
     public string Date => Ui.ShortDate(Message.Date);
     public string LongDate => Ui.LongDate(Message.Date);
@@ -174,24 +197,67 @@ public sealed class MessageItem(Message m, Brush marker)
     public override string ToString() => $"{(Message.Seen ? "" : "Unread, ")}{From}, {Date}, {Snippet}";
 }
 
-/// <summary>Conversations, loaded page by page as the list scrolls (ISupportIncrementalLoading).</summary>
+/// <summary>"{n} earlier messages" in a conversation's message list: a run of read messages folded away (web ThreadView msg-more).</summary>
+public sealed class FoldItem(int count)
+{
+    public int Count { get; } = count;
+    public string Text => Postern.Core.State.ListModel.EarlierText(Count);
+    public override string ToString() => Text;
+}
+
+/// <summary>The message list's templates: a message, or the fold of earlier messages.</summary>
+public sealed class MessageTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? Message { get; set; }
+    public DataTemplate? Fold { get; set; }
+
+    protected override DataTemplate SelectTemplateCore(object item) => item is FoldItem ? Fold! : Message!;
+    protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
+}
+
+/// <summary>
+/// Conversations, loaded page by page as the list scrolls (ISupportIncrementalLoading). In the
+/// inbox (<see cref="Sections"/>) pinned conversations come first under "Pinned", the rest under
+/// "Everything else": header items the collection keeps in place itself. A page that fails stays
+/// failed (<see cref="LoadMoreError"/>) until <see cref="RetryLoadMoreAsync"/>.
+/// </summary>
 public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISupportIncrementalLoading
 {
     private readonly Func<string?, CancellationToken, Task<ThreadPage>> _load;
     private readonly Func<ThreadSummary, ThreadItem> _wrap;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+    private readonly ThreadItem _pinnedHeader = ThreadItem.Header("pinned", "Pinned");
+    private readonly ThreadItem _restHeader = ThreadItem.Header("rest", "Everything else");
     private string? _next;
     private bool _loading;
+    private bool _fixing, _fixQueued;
 
-    public ThreadCollection(Func<string?, CancellationToken, Task<ThreadPage>> load, Func<ThreadSummary, ThreadItem> wrap)
+    public ThreadCollection(Func<string?, CancellationToken, Task<ThreadPage>> load, Func<ThreadSummary, ThreadItem> wrap, bool sections = false)
     {
         _load = load;
         _wrap = wrap;
+        Sections = sections;
     }
 
+    /// <summary>Pinned conversations under their own heading (the inbox).</summary>
+    public bool Sections { get; }
     public bool Loaded { get; private set; }
     public event Action<Exception>? LoadFailed;
+    /// <summary>Raised when <see cref="LoadingMore"/> or <see cref="LoadMoreError"/> change.</summary>
+    public event Action? PagingChanged;
 
-    public bool HasMoreItems => Loaded && _next is not null && !_loading;
+    /// <summary>The next page is on its way ("Loading older conversations").</summary>
+    public bool LoadingMore => _loading;
+    /// <summary>The last page failed; nothing more loads until a retry.</summary>
+    public PosternApiException? LoadMoreError { get; private set; }
+    /// <summary>Every conversation of the view is loaded.</summary>
+    public bool Complete => Loaded && _next is null && LoadMoreError is null;
+
+    public bool HasMoreItems => Loaded && _next is not null && !_loading && LoadMoreError is null;
+
+    /// <summary>The conversations, without the section headers.</summary>
+    public IEnumerable<ThreadItem> Rows => this.Where(t => !t.IsHeader);
+    public int RowCount => this.Count(t => !t.IsHeader);
 
     /// <summary>The first page (and, on refresh, the changes against what is shown, so the list keeps its scroll position).</summary>
     public async Task RefreshAsync(CancellationToken ct)
@@ -199,9 +265,14 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
         var page = await _load(null, ct);
         ct.ThrowIfCancellationRequested();
         var fresh = page.Threads.Select(_wrap).ToList();
-        if (!Loaded || page.NextCursor is null || Count <= page.Threads.Count)
+        if (!Loaded || page.NextCursor is null || RowCount <= page.Threads.Count)
         {
             _next = page.NextCursor;
+            if (LoadMoreError is not null)
+            {
+                LoadMoreError = null;
+                PagingChanged?.Invoke();
+            }
         }
         else
         {
@@ -209,10 +280,29 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
             var ids = fresh.Select(f => f.Id).ToHashSet();
             var last = page.Threads[^1];
             var lastKey = last.SortKey ?? last.LastMessageAt;
-            fresh.AddRange(this.Skip(page.Threads.Count).Where(x => !ids.Contains(x.Id) && (x.Summary.SortKey ?? x.Summary.LastMessageAt) <= lastKey));
+            fresh.AddRange(Rows.Skip(page.Threads.Count).Where(x => !ids.Contains(x.Id) && (x.Summary.SortKey ?? x.Summary.LastMessageAt) <= lastKey));
         }
-        Merge(fresh);
+        _fixing = true;
+        try
+        {
+            Merge(WithSections(fresh));
+        }
+        finally
+        {
+            _fixing = false;
+        }
         Loaded = true;
+    }
+
+    /// <summary>The rows with the section headers where they belong (the same header objects every time).</summary>
+    private List<ThreadItem> WithSections(List<ThreadItem> rows)
+    {
+        if (!Sections) return rows;
+        var pinned = Postern.Core.State.ListModel.PinnedPrefix(rows, r => r.Summary.Pinned);
+        var list = new List<ThreadItem>(rows);
+        foreach (var (index, key) in Postern.Core.State.ListModel.SectionHeaders(rows.Count, pinned))
+            list.Insert(index, key == "pinned" ? _pinnedHeader : _restHeader);
+        return list;
     }
 
     private void Merge(List<ThreadItem> fresh)
@@ -238,14 +328,52 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
         while (Count > fresh.Count) RemoveAt(Count - 1);
     }
 
+    protected override void OnCollectionChanged(System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        base.OnCollectionChanged(e);
+        // Rows removed, added or re-pinned by an action: put the headers right once it is done.
+        if (!Sections || _fixing || _fixQueued || _ui is null) return;
+        _fixQueued = true;
+        _ui.TryEnqueue(FixSections);
+    }
+
+    /// <summary>Moves, adds or removes the section headers so they match the rows (nothing when they already do).</summary>
+    public void FixSections()
+    {
+        _fixQueued = false;
+        if (!Sections) return;
+        var rows = Rows.ToList();
+        var want = WithSections(rows);
+        if (want.Count == Count && want.Select((x, i) => ReferenceEquals(x, this[i])).All(x => x)) return;
+        _fixing = true;
+        try
+        {
+            for (var i = Count - 1; i >= 0; i--) if (this[i].IsHeader && !want.Contains(this[i])) RemoveAt(i);
+            for (var i = 0; i < want.Count; i++)
+            {
+                if (!want[i].IsHeader) continue;
+                var at = IndexOf(want[i]);
+                if (at == i) continue;
+                if (at >= 0) Move(at, i);
+                else Insert(i, want[i]);
+            }
+        }
+        finally
+        {
+            _fixing = false;
+        }
+    }
+
     public IAsyncOperation<LoadMoreItemsResult> LoadMoreItemsAsync(uint count) =>
         System.Runtime.InteropServices.WindowsRuntime.AsyncInfo.Run(async ct =>
         {
-            if (_loading || _next is null) return new LoadMoreItemsResult { Count = 0 };
+            if (_loading || _next is null || LoadMoreError is not null) return new LoadMoreItemsResult { Count = 0 };
             _loading = true;
+            PagingChanged?.Invoke();
+            var cursor = _next;
             try
             {
-                var page = await _load(_next, ct);
+                var page = await _load(cursor, ct);
                 var known = this.Select(t => t.Id).ToHashSet();
                 var added = 0u;
                 foreach (var t in page.Threads)
@@ -257,15 +385,101 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
                 _next = page.NextCursor;
                 return new LoadMoreItemsResult { Count = added };
             }
-            catch (Exception e) when (e is PosternApiException or OperationCanceledException)
+            catch (OperationCanceledException)
             {
-                _next = null;
-                if (e is PosternApiException) LoadFailed?.Invoke(e);
+                // The list was replaced or scrolled away: the same page can be asked for again.
+                return new LoadMoreItemsResult { Count = 0 };
+            }
+            catch (PosternApiException e)
+            {
+                LoadMoreError = e;
+                LoadFailed?.Invoke(e);
                 return new LoadMoreItemsResult { Count = 0 };
             }
             finally
             {
                 _loading = false;
+                PagingChanged?.Invoke();
             }
         });
+
+    /// <summary>"Try again" after a page failed.</summary>
+    public async Task RetryLoadMoreAsync()
+    {
+        if (LoadMoreError is null || _loading) return;
+        LoadMoreError = null;
+        await LoadMoreItemsAsync(50).AsTask();
+    }
+}
+
+/// <summary>The list's row templates: comfortable or compact (Settings → Appearance → Density), and section headers.</summary>
+public sealed class ThreadTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? Row { get; set; }
+    public DataTemplate? Header { get; set; }
+
+    protected override DataTemplate SelectTemplateCore(object item) => item is ThreadItem { IsHeader: true } ? Header! : Row!;
+    protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
+}
+
+/// <summary>
+/// A round avatar with the initials of a person, in a colour from their address (web components/ui.tsx
+/// Avatar; Postern.Core.Display.Avatar). Follows the app theme.
+/// </summary>
+public sealed class AvatarView : Grid
+{
+    private readonly TextBlock _text = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        FontWeight = FontWeights.SemiBold,
+        CharacterSpacing = 10,
+        TextLineBounds = TextLineBounds.Tight,
+        IsTextScaleFactorEnabled = false,
+    };
+    private Address? _address;
+    private double _size = 32;
+
+    public AvatarView()
+    {
+        Children.Add(_text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        ActualThemeChanged += (_, _) => Update();
+        Loaded += (_, _) => Update();
+        Update();
+    }
+
+    public Address? Address
+    {
+        get => _address;
+        set
+        {
+            _address = value;
+            Update();
+        }
+    }
+
+    public double Size
+    {
+        get => _size;
+        set
+        {
+            _size = value;
+            Update();
+        }
+    }
+
+    /// <summary>The initials shown (UI tests read it).</summary>
+    public string Initials => _text.Text;
+
+    private void Update()
+    {
+        Width = Height = _size;
+        CornerRadius = new CornerRadius(_size / 2);
+        _text.FontSize = Math.Round(_size * 0.38);
+        _text.Text = Postern.Core.Display.Avatar.Initials(_address);
+        var (bg, fg) = Postern.Core.Display.Avatar.Colors(_address, ActualTheme == ElementTheme.Dark);
+        Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, bg.R, bg.G, bg.B));
+        _text.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, fg.R, fg.G, fg.B));
+    }
 }

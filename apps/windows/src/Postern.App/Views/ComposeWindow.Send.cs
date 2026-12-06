@@ -314,7 +314,7 @@ public sealed partial class ComposeWindow
 
         // The window steps aside at once; it comes back exactly as it was if sending fails.
         SetSending(true, "Sending…");
-        AppWindow.Hide();
+        HideHost();
         var when = sendAt is { } at ? Presets.Describe(at, DateTime.Now) : null;
         Notify(_session, new ComposeNotice(when is null ? "Sending…" : $"Scheduled for {when}", Ms: undo > 0 ? undo * 1000 : 4000,
             ActionLabel: undo > 0 ? "Undo" : null, Action: undo > 0 ? TakeBackAsync : null));
@@ -329,6 +329,7 @@ public sealed partial class ComposeWindow
             var item = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts/" + Uri.EscapeDataString(id) + "/send", req);
             outboxId = (string?)item?["id"];
             Log.Info($"compose: sent draft {id} as {outboxId} ({(string?)item?["status"]})");
+            DropLocal();
             ForceClose();
             if (wantUndo) await TakeBackAsync();
             else if (sendAt is not null && (string?)item?["owner"] == "device")
@@ -338,7 +339,7 @@ public sealed partial class ComposeWindow
         {
             Log.Info("compose: send failed: " + e.Message);
             SetSending(false);
-            AppWindow.Show();
+            ShowHost();
             Activate();
             if (wantUndo)
             {

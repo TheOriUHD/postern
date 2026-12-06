@@ -285,6 +285,7 @@ public sealed class AppSession : IAsyncDisposable
                     Counts = total.Counts || s.Counts,
                     SignedOut = total.SignedOut || s.SignedOut,
                     Splits = total.Splits || s.Splits,
+                    Settings = total.Settings || s.Settings,
                 };
                 if (!page.HasMore) break;
             }
@@ -294,6 +295,8 @@ public sealed class AppSession : IAsyncDisposable
                 return;
             }
             if (total.Navigation) NavigationChanged?.Invoke();
+            // Settings changed on another device (or by the Hub): applied here too (web store "settings").
+            if (total.Settings) _ = LoadSettingsAsync();
             if (total.Threads || total.Counts) MailChanged?.Invoke(total with { ThreadIds = threadIds });
         }
         catch (PosternApiException e) when (e.Status == HttpStatusCode.Gone)
@@ -333,6 +336,8 @@ public sealed class AppSession : IAsyncDisposable
         await DisposeAsync();
         AccountStore.Delete();
         DeleteEngineData();
+        // Signed out on purpose: no unsaved message text stays behind (web resetCompose keepLocal false).
+        new Postern.Core.Compose.LocalDrafts(new Postern.Core.Compose.FolderDraftCopyStore(AppPaths.ComposeDrafts)).Clear();
         SetStatus(SessionStatus.SignedOut);
     }
 

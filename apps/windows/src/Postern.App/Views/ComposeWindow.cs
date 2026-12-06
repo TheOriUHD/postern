@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Postern.App.Services;
 using Postern.App.Views.Compose;
 using Postern.App.Views.Settings;
+using Postern.Core.Api;
 using Postern.Core.Compose;
 using Postern.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
@@ -17,9 +18,13 @@ using Windows.System;
 
 namespace Postern.App.Views;
 
-/// <summary>What to open a compose window for. Mode: new, reply, replyAll, forward, draft, mailto.</summary>
+/// <summary>What to open a compose window for. Mode: new, reply, replyAll, forward, draft, mailto, restore.</summary>
 /// <param name="IdentityId">"New message from {email}" (palette): that sender, kept even when Smart From would switch.</param>
-public sealed record ComposeRequest(string Mode, string? MessageId = null, string? DraftId = null, Addresses.MailtoParts? Mailto = null, string? IdentityId = null);
+/// <param name="ThreadId">The conversation the message answers (the AI draft needs it); looked up from the message when not given.</param>
+/// <param name="Restored">Mode restore: the copy of unsaved text this computer kept (<see cref="LocalDrafts"/>).</param>
+/// <param name="Full">Open the window maximized (the inline composer's "Open full screen").</param>
+public sealed record ComposeRequest(string Mode, string? MessageId = null, string? DraftId = null, Addresses.MailtoParts? Mailto = null, string? IdentityId = null,
+    string? ThreadId = null, System.Text.Json.Nodes.JsonObject? Restored = null, bool Full = false);
 
 /// <summary>What the compose window tells the mail window (sent, scheduled, saved, discarded), with Undo where it can.</summary>
 public sealed record ComposeNotice(string Text, bool Error = false, int Ms = 0, string? ActionLabel = null, Func<Task>? Action = null);
@@ -38,8 +43,13 @@ public sealed record ComposeNotice(string Text, bool Error = false, int Ms = 0, 
 /// ComposeSubject, ComposeBody, ComposeSend, ComposeSendLater, ComposeAttach, ComposePicture,
 /// ComposeRemind, ComposeDiscard, ComposeMore, ComposeStatus, ComposeTitle, ComposeInfo,
 /// ComposeAttachments, ComposeFormat* (format bar), ComposeLoading.
+///
+/// The same message can also be written inside the conversation it answers, under the reading
+/// pane (web InlineCompose: <see cref="OpenInline"/>): no title bar, the subject only for a
+/// forward, the save state in the command row, "Open full screen" and "Close and keep as draft"
+/// in More, and Esc does not close it. Otherwise everything is the same code.
 /// </summary>
-public sealed partial class ComposeWindow : Window
+public sealed partial class ComposeWindow
 {
     private static readonly List<ComposeWindow> OpenWindows = [];
 
@@ -58,10 +68,125 @@ public sealed partial class ComposeWindow : Window
             open.Activate();
             return;
         }
-        var w = new ComposeWindow(s, r);
+        var w = new ComposeWindow(s, r, null, null);
         OpenWindows.Add(w);
         w.Closed += (_, _) => OpenWindows.Remove(w);
-        w.Activate();
+        // A message opened again at start does not take the focus from what the person is doing (web: focusTick 0).
+        if (r.Restored is not null) w._window!.AppWindow.Show(activateWindow: false);
+        else
+        {
+            if (r.Full && w._window!.AppWindow.Presenter is OverlappedPresenter op) op.Maximize();
+            w.Activate();
+        }
+    }
+
+    /// <summary>
+    /// A draft that is already open (in a window or inline) is brought forward: true. The reply bar's
+    /// "Continue your draft…" uses it before writing the draft inline.
+    /// </summary>
+    public static bool BringForward(AppSession s, string draftId)
+    {
+        if (OpenWindows.FirstOrDefault(w => w._session == s && w._draftId == draftId) is not { } open) return false;
+        open.Activate();
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the message inside <paramref name="host"/> (the reading pane, under the conversation it
+    /// answers) instead of in a window of its own (web InlineCompose). <paramref name="ownerHwnd"/>
+    /// is the mail window's handle, for the file dialogs. Raises <see cref="Closed"/> when it is done.
+    /// </summary>
+    public static ComposeWindow? OpenInline(AppSession s, ComposeRequest r, Panel host, Func<nint> ownerHwnd)
+    {
+        Log.Info($"compose: open inline {r.Mode} {r.MessageId ?? r.DraftId}");
+        if (s.Api is null) return null;
+        var w = new ComposeWindow(s, r, host, ownerHwnd);
+        OpenWindows.Add(w);
+        w.Closed += (_, _) => OpenWindows.Remove(w);
+        return w;
+    }
+
+    /// <summary>Raised once the message is sent, saved and closed, or discarded (the window, or the inline composer, is gone).</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Written inside the reading pane (web InlineCompose), not in a window of its own.</summary>
+    public bool IsInline => _host is not null;
+
+    /// <summary>The conversation this message answers, when known.</summary>
+    public string? ThreadId => _threadId ?? _req.ThreadId;
+
+    /// <summary>The inline composer was asked to leave (another conversation opened): save and close like Esc in a window.</summary>
+    public Task CloseAndKeepDraftAsync() => CloseAndKeepAsync();
+
+    /// <summary>Brings the message forward: its window to the front, or the inline composer's text into focus.</summary>
+    public void Activate()
+    {
+        if (_window is not null) _window.Activate();
+        else
+        {
+            _root.StartBringIntoView();
+            _editor.FocusText();
+        }
+    }
+
+    private readonly Window? _window;
+    private readonly Panel? _host;
+    private readonly Func<nint>? _ownerHwnd;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+    private Microsoft.UI.Dispatching.DispatcherQueue DispatcherQueue => _dispatcher;
+
+    /// <summary>The window's title (an inline composer has none).</summary>
+    private string Title
+    {
+        set
+        {
+            if (_window is not null) _window.Title = value;
+        }
+    }
+
+    private void HideHost()
+    {
+        if (_window is not null) _window.AppWindow.Hide();
+        else _root.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowHost()
+    {
+        if (_window is not null) _window.AppWindow.Show();
+        else _root.Visibility = Visibility.Visible;
+    }
+
+    private void CloseHost()
+    {
+        if (_window is not null)
+        {
+            _window.Close();
+            return;
+        }
+        _host?.Children.Remove(_root);
+        _editor.Close();
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// At start: every message that was still open, unsaved, when Postern last stopped comes back in
+    /// a window of its own ("Picked up where you left off…"). Only the signed-in person's copies are
+    /// offered; anybody else's are deleted unseen (web: recovery.ts offerBack, store.ts restoreLocalDrafts).
+    /// </summary>
+    public static int RestoreLocalCopies(AppSession s)
+    {
+        if (s.State.User?.Id is not { Length: > 0 } user || s.Api is null) return 0;
+        Local.Clear(keepUserId: user);
+        var n = 0;
+        foreach (var copy in Local.List(user))
+        {
+            var id = (string?)copy["id"];
+            if (OpenWindows.Any(w => w._session == s && (w.CopyId == id || w._draftId == id))) continue;
+            Open(s, new ComposeRequest("restore", ThreadId: (string?)copy["threadId"], Restored: copy));
+            n++;
+        }
+        if (n > 0) Log.Info($"compose: {n} unsaved message(s) opened again");
+        return n;
     }
 
     private readonly AppSession _session;
@@ -72,6 +197,8 @@ public sealed partial class ComposeWindow : Window
     private readonly TextBlock _titleText = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 420 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 12 };
     private readonly InfoBar _info = new() { IsOpen = false, IsClosable = true, Margin = new Thickness(12, 0, 12, 8) };
+    private readonly InfoBar _restoredBar = new() { IsOpen = false, IsClosable = false, Severity = InfoBarSeverity.Informational, Margin = new Thickness(12, 0, 12, 8) };
+    private readonly Button _templatesButton, _aiButton;
     private readonly ComboBox _from = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 240, BorderThickness = new Thickness(0) };
     private readonly RecipientField _to, _cc, _bcc;
     private readonly Grid _ccRow = new(), _bccRow = new();
@@ -83,34 +210,42 @@ public sealed partial class ComposeWindow : Window
     private readonly Grid _attachRow = new() { Visibility = Visibility.Collapsed };
     private readonly Border _originalHint = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(16, 6, 16, 6) };
     private readonly Grid _loading = new();
+    private readonly Grid _subjectRow = new();
+    private Border? _subjectDivider;
     private readonly Button _send, _sendLater;
     private readonly DropDownButton _remind;
     private readonly Dictionary<string, ToggleButton> _format = [];
     private bool _syncingFormat;
 
-    private ComposeWindow(AppSession session, ComposeRequest req)
+    private ComposeWindow(AppSession session, ComposeRequest req, Panel? inlineHost, Func<nint>? ownerHwnd)
     {
         _session = session;
         _req = req;
+        _host = inlineHost;
+        _ownerHwnd = ownerHwnd;
         _editor = new ComposeEditor(LoadUploadAsync);
-        Title = "New message · Postern";
-        SystemBackdrop = new MicaBackdrop();
-        ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        try
+        if (inlineHost is null)
         {
-            AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Postern.ico"));
-        }
-        catch
-        {
-            // no icon in a bare build
-        }
-        var scale = Scale();
-        AppWindow.Resize(new SizeInt32((int)(780 * scale), (int)(680 * scale)));
-        if (AppWindow.Presenter is OverlappedPresenter p)
-        {
-            p.PreferredMinimumWidth = (int)(520 * scale);
-            p.PreferredMinimumHeight = (int)(440 * scale);
+            var win = _window = new Window();
+            win.Title = "New message · Postern";
+            win.SystemBackdrop = new MicaBackdrop();
+            win.ExtendsContentIntoTitleBar = true;
+            win.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            try
+            {
+                win.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Postern.ico"));
+            }
+            catch
+            {
+                // no icon in a bare build
+            }
+            var scale = Scale();
+            win.AppWindow.Resize(new SizeInt32((int)(780 * scale), (int)(680 * scale)));
+            if (win.AppWindow.Presenter is OverlappedPresenter p)
+            {
+                p.PreferredMinimumWidth = (int)(520 * scale);
+                p.PreferredMinimumHeight = (int)(440 * scale);
+            }
         }
 
         _to = new RecipientField(session, _brushes, "To", "ComposeTo", CcButtons(out _showCc, out _showBcc));
@@ -119,12 +254,24 @@ public sealed partial class ComposeWindow : Window
         _send = new Button();
         _sendLater = new Button();
         _remind = new DropDownButton();
+        _templatesButton = Subtle(Icon("\uE8A5"), "ComposeTemplates", "Insert template", "Insert template");
+        _templatesButton.Visibility = Visibility.Collapsed;
+        _aiButton = Subtle(Icon("\uE945"), "ComposeAiDraft", "Draft a reply with AI", "Draft a reply with AI");
+        _aiButton.Visibility = Visibility.Collapsed;
         _attachScroll = new ScrollViewer { Content = _attachList, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled };
 
         BuildLayout();
-        Content = _root;
-        SetTitleBar(_titleBar);
-        AppTheme.Register(this);
+        if (_window is not null)
+        {
+            _window.Content = _root;
+            _window.SetTitleBar(_titleBar);
+            AppTheme.Register(_window);
+        }
+        else
+        {
+            _host!.Children.Add(_root);
+            Id(_root, "InlineCompose", "Reply");
+        }
         _root.ActualThemeChanged += (_, _) =>
         {
             _brushes.Refresh();
@@ -136,12 +283,16 @@ public sealed partial class ComposeWindow : Window
         };
 
         WireEvents();
-        AppWindow.Closing += OnClosing;
+        if (_window is not null)
+        {
+            _window.AppWindow.Closing += OnClosing;
+            _window.Closed += (_, _) => Closed?.Invoke(this, EventArgs.Empty);
+        }
         Closed += (_, _) => StopTimers();
         _ = LoadAsync();
     }
 
-    private nint Hwnd => WinRT.Interop.WindowNative.GetWindowHandle(this);
+    private nint Hwnd => _window is not null ? WinRT.Interop.WindowNative.GetWindowHandle(_window) : _ownerHwnd?.Invoke() ?? 0;
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
@@ -235,9 +386,10 @@ public sealed partial class ComposeWindow : Window
         Grid.SetColumn(_status, 2);
         _titleBar.Children.Add(_status);
         _root.Children.Add(_titleBar);
+        if (IsInline) _titleBar.Visibility = Visibility.Collapsed;
 
         // ── commands: Send | send later, attach, picture, remind me … discard, more
-        var commands = new Grid { Padding = new Thickness(12, 0, 12, 10), ColumnSpacing = 4 };
+        var commands = new Grid { Padding = new Thickness(12, IsInline ? 8 : 0, 12, IsInline ? 8 : 10), ColumnSpacing = 4 };
         commands.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         commands.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         commands.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -267,6 +419,11 @@ public sealed partial class ComposeWindow : Window
         var picture = Subtle(Icon(""), "ComposePicture", "Insert a picture", "Insert a picture");
         picture.Click += async (_, _) => await PickPictureAsync();
         left.Children.Add(picture);
+        // Templates (web: shown when there are any) and "Draft a reply with AI" (capability ai + the AI buttons setting).
+        _templatesButton.Flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        left.Children.Add(_templatesButton);
+        _aiButton.Click += async (_, _) => await AiDraftAsync();
+        left.Children.Add(_aiButton);
         _remind.Content = IconText("", "Remind me");
         _remind.Background = Ui.Transparent;
         _remind.BorderThickness = new Thickness(0);
@@ -276,6 +433,13 @@ public sealed partial class ComposeWindow : Window
         commands.Children.Add(left);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        if (IsInline)
+        {
+            // Inline there is no title bar: the save state sits with the commands (web: composer-foot).
+            _titleBar.Children.Remove(_status);
+            _status.Margin = new Thickness(0, 0, 8, 0);
+            right.Children.Add(_status);
+        }
         var discard = Subtle(Icon(""), "ComposeDiscard", "Discard draft", "Discard draft");
         discard.Click += async (_, _) => await DiscardAsync();
         right.Children.Add(discard);
@@ -289,11 +453,20 @@ public sealed partial class ComposeWindow : Window
 
         // ── messages for this window (errors, conflicts, "signature left off · Undo")
         Id(_info, "ComposeInfo");
-        Grid.SetRow(_info, 2);
-        _root.Children.Add(_info);
+        Id(_restoredBar, "ComposeRestored");
+        _restoredBar.Message = "Picked up where you left off: this message was still open when Postern was last closed.";
+        var ok = new Button { Content = "OK" };
+        Id(ok, "ComposeRestoredOk", "OK");
+        ok.Click += (_, _) => _restoredBar.IsOpen = false;
+        _restoredBar.ActionButton = ok;
+        var bars = new StackPanel();
+        bars.Children.Add(_restoredBar);
+        bars.Children.Add(_info);
+        Grid.SetRow(bars, 2);
+        _root.Children.Add(bars);
 
         // ── the card: fields, attachments, format bar, text
-        var card = new Grid { Margin = new Thickness(12, 0, 12, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        var card = new Grid { Margin = new Thickness(12, 0, 12, IsInline ? 8 : 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         _brushes.Set(card, Grid.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         _brushes.Set(card, Grid.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         var rows = new[] { "from", "d", "to", "d", "cc", "bcc", "subject", "d", "attach", "hint", "format", "editor" };
@@ -332,12 +505,15 @@ public sealed partial class ComposeWindow : Window
         _bccRow.Visibility = Visibility.Collapsed;
         Add(_bccRow);
 
-        var subjectRow = new Grid { Padding = new Thickness(8, 4, 8, 4), MinHeight = 46 };
+        var subjectRow = _subjectRow;
+        subjectRow.Padding = new Thickness(8, 4, 8, 4);
+        subjectRow.MinHeight = 46;
         ThemeBrushes.Flat(_subject);
         Id(_subject, "ComposeSubject", "Subject");
         subjectRow.Children.Add(_subject);
         Add(subjectRow);
-        Add(Divider());
+        _subjectDivider = Divider();
+        Add(_subjectDivider);
 
         _attachRow.Padding = new Thickness(16, 8, 16, 8);
         Id(_attachList, "ComposeAttachments", "Attachments");
@@ -497,6 +673,12 @@ public sealed partial class ComposeWindow : Window
         _editor.Command += c => _ = OnEditorCommandAsync(c);
         _editor.FileAdded += f => _ = UploadAsync(f.Name, f.ContentType, f.Data, f.Inline);
         _editor.FileTooLarge += name => ShowInfo($"{name} is too large to attach here (25 MB at most).", InfoBarSeverity.Warning);
+        _editor.TemplateApplied += id =>
+        {
+            if (_templates.FirstOrDefault(t => t.Id == id) is { } tpl) ApplyTemplateSubject(tpl);
+        };
+        _session.SettingsChanged += OnSettingsChanged;
+        Closed += (_, _) => _session.SettingsChanged -= OnSettingsChanged;
 
         // Keys anywhere in the window (the text reports its own through ComposeEditor.Command).
         _root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKeyDown), true);
@@ -528,7 +710,7 @@ public sealed partial class ComposeWindow : Window
             e.Handled = true;
             _ = SaveNowAsync();
         }
-        else if (e.Key == VirtualKey.Escape && !e.Handled && !AnyPopupOpen())
+        else if (e.Key == VirtualKey.Escape && !e.Handled && !AnyPopupOpen() && !IsInline)
         {
             e.Handled = true;
             _ = CloseAndKeepAsync();
@@ -542,7 +724,9 @@ public sealed partial class ComposeWindow : Window
         switch (c)
         {
             case "send": await SendAsync(null); break;
-            case "escape": await CloseAndKeepAsync(); break;
+            case "escape":
+                if (!IsInline) await CloseAndKeepAsync();
+                break;
             case "close": await CloseAndKeepAsync(); break;
             case "attach": await PickAttachmentsAsync(); break;
             case "link": await AddLinkAsync(); break;
@@ -584,6 +768,8 @@ public sealed partial class ComposeWindow : Window
         }
         else _info.ActionButton = null;
         _info.IsOpen = true;
+        // A save problem or a conflict says more than "picked up where you left off" (web: the banner gives way).
+        if (severity is InfoBarSeverity.Error or InfoBarSeverity.Warning) _restoredBar.IsOpen = false;
     }
 
     private void HideInfo() => _info.IsOpen = false;
@@ -627,6 +813,12 @@ public sealed partial class ComposeWindow : Window
             i.Click += (_, _) => a();
             f.Items.Add(i);
             return i;
+        }
+        if (IsInline)
+        {
+            Item("Open full screen", "\uE740", "ComposeOpenFull", () => _ = OpenFullAsync());
+            Item("Close and keep as draft", "\uE711", "ComposeCloseKeep", () => _ = CloseAndKeepAsync());
+            f.Items.Add(new MenuFlyoutSeparator());
         }
         var canRestore = _signatureRemoved && !string.IsNullOrEmpty(_signature ?? CurrentIdentity?.SignatureHtml);
         Item("Add my signature", "", "ComposeAddSignature", RestoreSignature, canRestore);
@@ -691,8 +883,37 @@ public sealed partial class ComposeWindow : Window
 
     private void ForceClose()
     {
+        if (_forceClose) return;
         _forceClose = true;
         StopTimers();
-        Close();
+        CloseHost();
+    }
+
+    /// <summary>
+    /// The inline composer's "Open full screen": the message is saved and goes on in a maximized
+    /// window of its own (web: the composer leaves the conversation for the full-screen overlay).
+    /// </summary>
+    private async Task OpenFullAsync()
+    {
+        if (_sending || _closing) return;
+        _closing = true;
+        try
+        {
+            CommitRecipients();
+            var id = await SaveAsync(force: _conflict is not null, must: true);
+            if (id is null)
+            {
+                _closing = false;
+                return;
+            }
+            DropLocal();
+            ForceClose();
+            Open(_session, new ComposeRequest("draft", DraftId: id, ThreadId: ThreadId, Full: true));
+        }
+        catch (Exception e) when (e is PosternApiException or InvalidOperationException)
+        {
+            _closing = false;
+            ShowInfo(e.Message, InfoBarSeverity.Error, "Not saved yet.");
+        }
     }
 }

@@ -1,0 +1,633 @@
+using System.Globalization;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using Postern.App.Services;
+using Postern.Core.Api;
+using Postern.Core.Models;
+using Postern.Core.Search;
+using Postern.Core.State;
+
+namespace Postern.App.Views;
+
+/// <summary>
+/// The conversation list's parts beyond the rows themselves, as in the web app
+/// (features/mail/ThreadList.tsx, ThreadRow.tsx, EmptyView.tsx, Sidebar.tsx): the "Only {email}"
+/// filter chip and the unread spectrum, the empty states (downloading, reconnect, split, filtered),
+/// "Loading older conversations" and its error with Try again, scroll anchoring, search words
+/// marked in the rows, quick actions under the pointer (which also fetch the conversation ahead),
+/// "Select all" in the bulk bar and Shift+X, Favorites and "+" in the sidebar, and the
+/// "Rule mail needs you" link.
+/// </summary>
+public sealed partial class MailPage
+{
+    /// <summary>The window this page is in (set by MainWindow): dialogs that need a settings context go over it.</summary>
+    public Window? HostWindow { get; set; }
+
+    private IReadOnlyList<string> _terms = [];
+    private string? _anchorId;
+    private ScrollViewer? _listScroll;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _hoverTimer;
+    private FrameworkElement? _hoverRow;
+    private string? _hoverId;
+    private readonly Dictionary<string, (DateTime At, Task<ThreadDetail> Task)> _prefetched = [];
+    private DispatcherTimer? _ruleTimer;
+    private static readonly SolidColorBrush HighlightBrush = new(Windows.UI.Color.FromArgb(0x5C, 0xE8, 0xA3, 0x17));
+
+    private void InitList()
+    {
+        ThreadList.Loaded += (_, _) => HookListScroll();
+        _ruleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        _ruleTimer.Tick += async (_, _) => await LoadRuleAttentionAsync();
+        _ruleTimer.Start();
+        Unloaded += (_, _) => _ruleTimer?.Stop();
+        _s.ConnectionChanged += OnListConnectionChanged;
+        Unloaded += (_, _) => _s.ConnectionChanged -= OnListConnectionChanged;
+        _ = LoadRuleAttentionAsync();
+    }
+
+    private void OnListConnectionChanged() => OnUi(() =>
+    {
+        UpdateListChrome();
+        UpdateEmpty();
+    });
+
+    // ───────────────────────────────────────────── sidebar ──
+
+    /// <summary>Favorites: folders marked as favourite, with their mailbox's colour (web Sidebar "Favorites").</summary>
+    private void AddFavorites(List<NavItem> items)
+    {
+        var state = _s.State;
+        var order = state.Mailboxes.Select((m, i) => (m.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var favorites = state.AllFolders.Where(f => f.Favorite && order.ContainsKey(f.MailboxId))
+            .OrderBy(f => order[f.MailboxId]).ThenBy(f => f.SortOrder).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (favorites.Count == 0) return;
+        items.Add(new NavItem { Kind = NavKind.Section, Key = "section:favorites", Label = "Favorites" });
+        foreach (var f in favorites)
+        {
+            var mb = state.Mailbox(f.MailboxId);
+            // Spam, Drafts and Trash are not unread lists (web folderCount).
+            var count = f.Role is FolderRoles.Spam or FolderRoles.Drafts or FolderRoles.Trash ? 0 : f.UnreadCount;
+            items.Add(new NavItem
+            {
+                Kind = NavKind.Favorite, Key = "fav:" + f.Id, FolderId = f.Id, MailboxId = f.MailboxId, Label = f.Name, Title = f.Name,
+                Marker = Ui.Brush(mb?.Color), Tip = $"{f.Path} · {mb?.Email ?? ""}", Unread = UnreadText(count),
+                Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null,
+            });
+        }
+    }
+
+    /// <summary>A section header's button: "+" after Mailboxes adds a mailbox.</summary>
+    private void OnNavSectionAction(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is NavItem { Key: "section:mailboxes" }) ShowAddMailbox();
+    }
+
+    /// <summary>The add-mailbox dialog over the mail window (web: ui.addMailboxOpen), else in Settings.</summary>
+    private void ShowAddMailbox()
+    {
+        Log.Info("mailboxes: add from the mail window");
+        if (HostWindow is null)
+        {
+            Settings.SettingsWindow.Open(_s, "mailboxes/add");
+            return;
+        }
+        var ctx = new Settings.SettingsContext(_s, HostWindow, (message, label, action, error, ms) => ShowNotice(message, error, ms, label, action));
+        _ = Settings.AddMailboxDialog.ShowAsync(ctx);
+    }
+
+    /// <summary>Rule mail that couldn't be sent waits for the person: a way to it from the mail window (web RuleQueueLink).</summary>
+    private async Task LoadRuleAttentionAsync()
+    {
+        var n = 0;
+#if DEBUG
+        if (DevOptions.RuleAttention is { } dev) n = dev;
+        else
+#endif
+        if (_s.Api is { } api) n = await Settings.RuleQueuePage.AttentionCountAsync(api);
+        RuleQueueLink.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RuleQueueCount.Text = n.ToString("N0", CultureInfo.CurrentCulture);
+        AutomationProperties.SetName(RuleQueueLink, $"Rule mail needs you, {RuleQueueCount.Text}");
+    }
+
+    private void OnRuleQueueLink(object sender, RoutedEventArgs e) => Settings.SettingsWindow.Open(_s, "rule-queue");
+
+    // ─────────────────────────────── filter chip and unread spectrum ──
+
+    /// <summary>Mailboxes as the list sees them (Debug: --dev-mailbox-status shows states devmail can't produce).</summary>
+    private Mailbox Seen(Mailbox m)
+    {
+#if DEBUG
+        if (DevOptions.MailboxStatus.TryGetValue(m.Email, out var o))
+            return m with { Status = o.Status, Backfill = new BackfillState { Progress = o.Progress } };
+#endif
+        return m;
+    }
+
+    /// <summary>The mailboxes of the space on screen (all without one), in sidebar order.</summary>
+    private List<Mailbox> SpaceMailboxes()
+    {
+        var ids = _query.Space is { } sp ? _s.State.Space(sp)?.MailboxIds : null;
+        return _s.State.Mailboxes.Where(m => ids is null || ids.Contains(m.Id)).Select(Seen).ToList();
+    }
+
+    private Mailbox? FilterMailbox => _query.Mailbox is { } id && _s.State.Mailbox(id) is { } m ? Seen(m) : null;
+
+    /// <summary>The chip and the spectrum under the list title.</summary>
+    private void UpdateListChrome()
+    {
+        var filter = _searchText is null || _query.View == "search" ? FilterMailbox : null;
+        FilterChip.Visibility = filter is null ? Visibility.Collapsed : Visibility.Visible;
+        if (filter is not null)
+        {
+            FilterChipDot.Fill = Ui.Brush(filter.Color);
+            FilterChipText.Text = $"Only {filter.Email}";
+        }
+        UpdateSpectrum();
+    }
+
+    private string _spectrumKey = "";
+
+    /// <summary>
+    /// How the inbox's unread mail is spread across the mailboxes (web UnreadSpectrum): one band per
+    /// mailbox, as wide as its unread count, and a legend; a click shows only that mailbox, again all.
+    /// Inbox without a split, with more than one mailbox.
+    /// </summary>
+    private void UpdateSpectrum()
+    {
+        var mailboxes = SpaceMailboxes();
+        var show = _query.View == "inbox" && _query.Split is null && _searchText is null && mailboxes.Count > 1 && !IsSpecialView;
+        Spectrum.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        var active = _query.Mailbox;
+        var bands = mailboxes.Select(m => (M: m, N: _counts?.Mailboxes.GetValueOrDefault(m.Id)?.InboxUnread ?? 0)).ToList();
+        var key = string.Join("|", bands.Select(b => $"{b.M.Id}={b.N}={b.M.Color}={b.M.Email}")) + "|" + active + "|" + ActualTheme;
+        if (key == _spectrumKey) return;
+        _spectrumKey = key;
+        var total = bands.Sum(b => b.N);
+        var names = ListModel.SpectrumNames(mailboxes);
+        Spectrum.Children.Clear();
+
+        var bar = new Grid { Height = 10, ColumnSpacing = 3 };
+        AutomationProperties.SetAccessibilityView(bar, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        for (var i = 0; i < bands.Count; i++)
+        {
+            var (m, n) = bands[i];
+            var isActive = active == m.Id;
+            var dim = active is not null && !isActive;
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ListModel.SpectrumWeight(n, total), GridUnitType.Star), MinWidth = 10 });
+            var band = new Border
+            {
+                Height = isActive ? 10 : 6, CornerRadius = new CornerRadius(3), Background = Ui.Brush(m.Color), Opacity = dim ? 0.35 : 1,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            ToolTipService.SetToolTip(band, $"{m.Email}: {n.ToString("N0", CultureInfo.CurrentCulture)} unread");
+            var id = m.Id;
+            band.Tapped += (_, _) => PickMailbox(active == id ? null : id);
+            Grid.SetColumn(band, i);
+            bar.Children.Add(band);
+
+            var keyButton = new Button
+            {
+                Background = Ui.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(2, 1, 4, 1), MinHeight = 24,
+                Opacity = dim ? 0.35 : 1,
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Children =
+                    {
+                        new Rectangle { Width = 7, Height = 7, RadiusX = 2, RadiusY = 2, Fill = Ui.Brush(m.Color), VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock
+                        {
+                            Text = names.GetValueOrDefault(m.Id, m.Email), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                            Foreground = (Brush)Application.Current.Resources[isActive ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"],
+                            VerticalAlignment = VerticalAlignment.Center,
+                        },
+                        new TextBlock
+                        {
+                            Text = n.ToString("N0", CultureInfo.CurrentCulture), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                        },
+                    },
+                },
+            };
+            ToolTipService.SetToolTip(keyButton, m.Email);
+            AutomationProperties.SetName(keyButton, isActive ? "Show all mailboxes" : $"Show only {m.Email}, {n.ToString("N0", CultureInfo.CurrentCulture)} unread");
+            AutomationProperties.SetAutomationId(keyButton, "SpectrumKey-" + m.Email);
+            keyButton.Click += (_, _) => PickMailbox(active == id ? null : id);
+            legend.Children.Add(keyButton);
+        }
+        Spectrum.Children.Add(bar);
+        Spectrum.Children.Add(legend);
+    }
+
+    /// <summary>Narrows the inbox to one mailbox (null: all of them again).</summary>
+    private void PickMailbox(string? id)
+    {
+        Log.Info("list: mailbox filter " + (id is null ? "off" : "on"));
+        // Outside a space the sidebar has an entry for each case: the mailbox (its inbox) or the Inbox.
+        if (_query.Space is null && _searchText is null && _query.View == "inbox")
+        {
+            SelectNav(id is null ? "view:inbox" : "mailbox:" + id);
+            return;
+        }
+        _query = _query with { Mailbox = id, Cursor = null };
+        _ = ReloadListAsync(keepSelection: false);
+    }
+
+    private void OnClearMailboxFilter(object sender, RoutedEventArgs e)
+    {
+        if (_query.View == "inbox") PickMailbox(null);
+        else
+        {
+            _query = _query with { Mailbox = null, Cursor = null };
+            _ = ReloadListAsync(keepSelection: false);
+        }
+    }
+
+    // ───────────────────────────────────────────── empty states ──
+
+    private Action? _emptyAction;
+
+    /// <summary>
+    /// What an empty list says (web EmptyView, kind from listModel.emptyKind): downloading with its
+    /// progress, a mailbox that needs signing in again, a split that's done, a list narrowed to one
+    /// mailbox, the celebration for a sorted inbox, or the view's own sentence.
+    /// </summary>
+    private void UpdateEmpty()
+    {
+        if (_threads is null || IsSpecialView) return;
+        if (!_threads.Loaded || _threads.RowCount > 0)
+        {
+            ListEmpty.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var q = _query;
+        var filter = FilterMailbox;
+        List<Mailbox> feeding = filter is not null ? [filter] : SpaceMailboxes();
+        var ready = _s.State.Mailboxes.Count > 0 || _s.State.Cursor > 0;
+        var kind = q.View == "search" ? EmptyKind.Plain : ListModel.EmptyKindFor(q.View, q.Split, ready, feeding.Select(m => m.Status).ToList(), filter is not null);
+        if (kind == EmptyKind.Loading)
+        {
+            ListEmpty.Visibility = Visibility.Collapsed;
+            return;
+        }
+        ListEmptyProgress.Visibility = Visibility.Collapsed;
+        ListEmptyIcon.Visibility = Visibility.Visible;
+        SetAction(null, null);
+        switch (kind)
+        {
+            case EmptyKind.NoMailboxes:
+                SetEmpty("", "Add a mailbox to get started", "Connect Gmail, Outlook, iCloud or any other mail account. Your mail shows up here.");
+                SetAction("Add a mailbox", ShowAddMailbox);
+                break;
+            case EmptyKind.Syncing:
+            {
+                var busy = feeding.Where(m => m.Status is "connecting" or "backfilling").ToList();
+                var pct = ListModel.SyncPercent(feeding);
+                SetEmpty("", "Downloading your mail", busy.Count == 1
+                    ? $"{busy[0].Email} is {pct}% done. Conversations show up here as they arrive."
+                    : $"{pct}% done. Conversations show up here as they arrive.");
+                ListEmptyIcon.Visibility = Visibility.Collapsed;
+                ListEmptyProgress.Visibility = Visibility.Visible;
+                ListEmptyProgress.Value = Math.Max(4, pct);
+                AutomationProperties.SetName(ListEmptyProgress, $"Downloading mail, {pct}% done");
+                break;
+            }
+            case EmptyKind.Reconnect:
+            {
+                var mb = feeding.FirstOrDefault();
+                SetEmpty("", "This mailbox needs you to sign in again", mb is not null
+                    ? $"{mb.Email} can't get new mail until you reconnect it."
+                    : "Reconnect the mailbox to get new mail.");
+                SetAction("Reconnect", () => Settings.SettingsWindow.Open(_s, mb is null ? "mailboxes" : "mailboxes/reconnect:" + mb.Id));
+                break;
+            }
+            case EmptyKind.Filtered:
+                SetEmpty("", "Nothing here", filter is not null ? $"No conversations from {filter.Email} in this list." : "No conversations in this list.");
+                SetAction("Show all mailboxes", () => OnClearMailboxFilter(this, new RoutedEventArgs()));
+                break;
+            case EmptyKind.Split:
+                SetEmpty("", "All caught up here", "Nothing new in this section.");
+                break;
+            case EmptyKind.Zero:
+                SetEmpty("", "Nothing left to sort", feeding.Count > 1 ? $"Every inbox is clear, all {feeding.Count} of them." : "Your inbox is clear.");
+                break;
+            default:
+                SetEmptyFor(q);
+                if (filter is not null) SetAction("Show all mailboxes", () => OnClearMailboxFilter(this, new RoutedEventArgs()));
+                break;
+        }
+        ListEmpty.Visibility = Visibility.Visible;
+
+        void SetAction(string? label, Action? act)
+        {
+            _emptyAction = act;
+            ListEmptyAction.Content = label;
+            ListEmptyAction.Style = (Style)Application.Current.Resources[kind is EmptyKind.NoMailboxes or EmptyKind.Reconnect ? "AccentButtonStyle" : "DefaultButtonStyle"];
+            ListEmptyAction.Visibility = label is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void OnEmptyAction(object sender, RoutedEventArgs e) => _emptyAction?.Invoke();
+
+    // ───────────────────────────────────────────── paging ──
+
+    /// <summary>A page of the list. Debug: dev-paging.txt beside the engine file ("delay MS", "fail", "fail offline") slows or breaks the next pages.</summary>
+    private static async Task<ThreadPage> LoadPageAsync(PosternApiClient api, ThreadListQuery query, string? cursor, CancellationToken ct)
+    {
+#if DEBUG
+        if (cursor is not null && DevOptions.EngineFile is { } ef && System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ef) ?? ".", "dev-paging.txt") is var hook && File.Exists(hook))
+        {
+            var what = (await File.ReadAllTextAsync(hook, ct)).Trim();
+            Log.Info("dev: paging hook " + what);
+            if (what.StartsWith("delay", StringComparison.Ordinal) && int.TryParse(what[5..].Trim(), out var ms)) await Task.Delay(ms, ct);
+            else if (what == "fail offline") throw new PosternApiException(null, "network", "The engine can't be reached.");
+            else if (what == "fail") throw new PosternApiException(System.Net.HttpStatusCode.InternalServerError, "internal", "Something went wrong.");
+        }
+#endif
+        return await api.GetThreadsAsync(query with { Cursor = cursor, Limit = 50 }, ct);
+    }
+
+    /// <summary>"Loading older conversations", or "Couldn't load older conversations." with Try again (web list-more).</summary>
+    private void UpdatePaging()
+    {
+        var t = _threads;
+        UpdatePosition();
+        var error = t?.LoadMoreError;
+        var loading = t?.LoadingMore == true;
+        ListMore.Visibility = t is not null && t.RowCount > 0 && (loading || error is not null) ? Visibility.Visible : Visibility.Collapsed;
+        ListMoreRing.IsActive = loading && error is null;
+        ListMoreRing.Visibility = loading && error is null ? Visibility.Visible : Visibility.Collapsed;
+        ListMoreRetry.Visibility = error is not null ? Visibility.Visible : Visibility.Collapsed;
+        ListMoreText.Text = error is null ? "Loading older conversations"
+            : error.Code == "network" ? "Couldn't load older conversations while offline." : "Couldn't load older conversations.";
+        if (error is not null) Log.Info("list: a page failed: " + error.Message);
+    }
+
+    private async void OnRetryPage(object sender, RoutedEventArgs e)
+    {
+        if (_threads is { } t) await t.RetryLoadMoreAsync();
+    }
+
+    // ───────────────────────────────────────────── scrolling ──
+
+    private void HookListScroll()
+    {
+        if (_listScroll is not null) return;
+        _listScroll = FindChild<ScrollViewer>(ThreadList);
+        if (_listScroll is null) return;
+        _listScroll.ViewChanged += (_, _) => AnchorRows();
+        AnchorRows();
+    }
+
+    /// <summary>
+    /// Rows that arrive above the first visible one (new mail while scrolled down) would push the list
+    /// down: the rows on screen stay where they are. At the very top new mail simply appears (web
+    /// ThreadList anchoredScrollTop).
+    /// </summary>
+    private void AnchorRows()
+    {
+        if (_listScroll is null || ThreadList.ItemsPanelRoot is not ItemsStackPanel panel) return;
+        var mode = _listScroll.VerticalOffset <= 1 ? ItemsUpdatingScrollMode.KeepScrollOffset : ItemsUpdatingScrollMode.KeepItemsInView;
+        if (panel.ItemsUpdatingScrollMode != mode) panel.ItemsUpdatingScrollMode = mode;
+    }
+
+    private void ScrollListToTop()
+    {
+        HookListScroll();
+        _listScroll?.ChangeView(null, 0, null, true);
+        AnchorRows();
+    }
+
+    private static T? FindChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = VisualTreeHelper.GetChild(root, i);
+            if (c is T t) return t;
+            if (FindChild<T>(c) is { } found) return found;
+        }
+        return null;
+    }
+
+    // ───────────────────────────────────────── rows: headers and search words ──
+
+    /// <summary>Per row as it is shown: section headers can't be selected or focused; search words are marked.</summary>
+    private void PrepareRow(Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container, ThreadItem item)
+    {
+        if (item.IsHeader)
+        {
+            container.IsEnabled = false;
+            container.IsTabStop = false;
+            container.MinHeight = 0;
+            AutomationProperties.SetName(container, item.HeaderLabel);
+            return;
+        }
+        container.IsEnabled = true;
+        container.ClearValue(Control.IsTabStopProperty);
+        container.ClearValue(FrameworkElement.MinHeightProperty);
+        if (container.ContentTemplateRoot is not FrameworkElement root) return;
+        Mark(root.FindName("SenderText") as TextBlock, (item.Sender, 0));
+        Mark(root.FindName("SubjectText") as TextBlock, (item.Subject, 0));
+        Mark(root.FindName("SnippetText") as TextBlock, (item.Snippet, 0));
+        // Compact rows: subject, two spaces, snippet in one line.
+        Mark(root.FindName("CompactText") as TextBlock, (item.Subject, 0), (item.Snippet, item.Subject.Length + 2));
+        // A row that is re-created or re-used under the pointer keeps (or loses) its quick actions by conversation.
+        if (root.FindName("RowHover") is FrameworkElement hover)
+        {
+            var over = item.Id == _hoverId;
+            if (over && FindRowGrid(hover) is { } grid) _hoverRow = grid;
+            if (over) ShowHover(root, true);
+            else hover.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>Marks the search words in a text block (web ThreadRow Marked).</summary>
+    private void Mark(TextBlock? tb, params (string Text, int Offset)[] parts)
+    {
+        if (tb is null) return;
+        tb.TextHighlighters.Clear();
+        if (_terms.Count == 0) return;
+        TextHighlighter? h = null;
+        foreach (var (text, offset) in parts)
+            foreach (var (start, length) in SearchModel.HighlightRanges(text, _terms))
+            {
+                h ??= new TextHighlighter { Background = HighlightBrush };
+                h.Ranges.Add(new TextRange { StartIndex = start + offset, Length = length });
+            }
+        if (h is not null) tb.TextHighlighters.Add(h);
+    }
+
+    // ───────────────────────────────────────────── quick actions ──
+
+    private static FrameworkElement? FindRowGrid(FrameworkElement hover) => hover.Parent as FrameworkElement;
+
+    /// <summary>The pointer rests on a row: its quick actions show, and after 120 ms the conversation is fetched ahead (web ThreadRow).</summary>
+    private void OnRowPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || sender is not FrameworkElement row || row.DataContext is not ThreadItem { IsHeader: false } t) return;
+        if (_hoverRow is not null && !ReferenceEquals(_hoverRow, row)) ShowHover(_hoverRow, false);
+        _hoverRow = row;
+        _hoverId = t.Id;
+        ShowHover(row, true);
+        _hoverTimer ??= DispatcherQueue.CreateTimer();
+        _hoverTimer.Stop();
+        _hoverTimer.Interval = TimeSpan.FromMilliseconds(120);
+        _hoverTimer.IsRepeating = false;
+        _hoverTimer.Tick -= OnHoverTick;
+        _hoverTimer.Tick += OnHoverTick;
+        _hoverTimer.Start();
+    }
+
+    private void OnHoverTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        if (_hoverRow?.DataContext is ThreadItem { IsHeader: false } t) Prefetch(t.Id);
+    }
+
+    private void OnRowPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement row) return;
+        // The row also hears "exited" when something over it changes (a tooltip, a re-layout) while
+        // the pointer has not moved off: only leaving its bounds hides the quick actions.
+        var p = e.GetCurrentPoint(row).Position;
+        var inside = p.X >= 0 && p.Y >= 0 && p.X < row.ActualWidth && p.Y < row.ActualHeight;
+        if (inside && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) return;
+        // A row taken off the screen (the list replaced it with a fresh one for a changed conversation)
+        // says "exited" too: the new row under the pointer keeps the quick actions (PrepareRow).
+        if (!row.IsLoaded || row.ActualWidth <= 0) return;
+        ShowHover(row, false);
+        if (ReferenceEquals(row, _hoverRow) || (row.DataContext as ThreadItem)?.Id == _hoverId)
+        {
+            _hoverRow = null;
+            _hoverId = null;
+            _hoverTimer?.Stop();
+        }
+    }
+
+    private void ShowHover(FrameworkElement row, bool show)
+    {
+        if (row.FindName("RowHover") is not FrameworkElement hover) return;
+        hover.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show || hover is not Border { Child: Panel buttons }) return;
+        foreach (var b in buttons.Children.OfType<Button>())
+        {
+            var shortcut = b.Tag switch
+            {
+                "archive" => "thread.archive",
+                "trash" => "thread.trash",
+                "read" => (row.DataContext as ThreadItem)?.IsUnread == true ? "thread.read" : "thread.unread",
+                "snooze" => "thread.snooze",
+                _ => "thread.star",
+            };
+            var name = AutomationProperties.GetName(b);
+            var hint = KeyHint(shortcut);
+            ToolTipService.SetToolTip(b, hint.Length > 0 ? $"{name} ({hint})" : name);
+        }
+    }
+
+    private async void OnRowQuickAction(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.DataContext is not ThreadItem { IsHeader: false } t) return;
+        IReadOnlyList<string> ids = [t.Id];
+        Log.Info($"list: quick action {b.Tag}");
+        switch (b.Tag as string)
+        {
+            case "archive": await Archive(ids); break;
+            case "trash": await Trash(ids); break;
+            case "read": await MarkRead(ids, t.IsUnread); break;
+            case "star": await Star(ids, !t.Summary.Flagged); break;
+            case "snooze":
+                var f = new MenuFlyout();
+                var sub = SnoozeMenu(ids);
+                foreach (var i in sub.Items.ToList()) { sub.Items.Remove(i); f.Items.Add(i); }
+                f.ShowAt(b);
+                break;
+        }
+    }
+
+    /// <summary>Fetches a conversation ahead (the pointer rests on its row); opening it soon after uses the answer.</summary>
+    private void Prefetch(string id)
+    {
+        if (_s.Api is not { } api || id == _shownThreadId) return;
+        if (_prefetched.TryGetValue(id, out var p) && DateTime.UtcNow - p.At < TimeSpan.FromSeconds(30)) return;
+        var task = api.GetThreadAsync(id);
+        _prefetched[id] = (DateTime.UtcNow, task);
+        Log.Info("prefetch: thread " + id);
+        // Keep the cache small: the newest few.
+        foreach (var old in _prefetched.OrderByDescending(x => x.Value.At).Skip(8).Select(x => x.Key).ToList()) _prefetched.Remove(old);
+        _ = task.ContinueWith(_ => { }, TaskScheduler.Default);
+    }
+
+    /// <summary>The conversation: from a fetch ahead when it is fresh, else from the engine.</summary>
+    private Task<ThreadDetail> FetchThreadAsync(PosternApiClient api, string id, CancellationToken ct)
+    {
+        if (_prefetched.Remove(id, out var p) && DateTime.UtcNow - p.At < TimeSpan.FromSeconds(30) && !p.Task.IsFaulted && !p.Task.IsCanceled)
+        {
+            Log.Info("prefetch: used for " + id);
+            return p.Task.WaitAsync(ct);
+        }
+        return api.GetThreadAsync(id, ct);
+    }
+
+    // ───────────────────────────────────────────── selection ──
+
+    private void OnBulkSelectAll(object sender, RoutedEventArgs e)
+    {
+        ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
+        SelectAllRows();
+        UpdateSelectionUi();
+    }
+
+    /// <summary>Selects every loaded conversation (never the section headers).</summary>
+    private void SelectAllRows()
+    {
+        if (_threads is null) return;
+        if (!_threads.Any(t => t.IsHeader))
+        {
+            ThreadList.SelectAll();
+            return;
+        }
+        var start = -1;
+        for (var i = 0; i <= _threads.Count; i++)
+        {
+            var row = i < _threads.Count && !_threads[i].IsHeader;
+            if (row && start < 0) start = i;
+            if (!row && start >= 0)
+            {
+                ThreadList.SelectRange(new Microsoft.UI.Xaml.Data.ItemIndexRange(start, (uint)(i - start)));
+                start = -1;
+            }
+        }
+    }
+
+    /// <summary>Shift+X: the selection grows from the anchor to the focused row (web listModel extendSelection).</summary>
+    private void ExtendSelectionByKey()
+    {
+        if (_threads is null) return;
+        var row = FocusedThread(FocusManager.GetFocusedElement(XamlRoot)) ?? ThreadList.SelectedItem as ThreadItem;
+        if (row is null || row.IsHeader) return;
+        var ids = _threads.Rows.Select(t => t.Id).ToList();
+        var next = ListModel.ExtendSelection(ids, SelectedThreads.Select(t => t.Id), _anchorId ?? _shownThreadId, row.Id);
+        _anchorId ??= row.Id;
+        _suppressThread = true;
+        try
+        {
+            ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
+            foreach (var t in _threads.Rows.Where(t => next.Contains(t.Id) && !ThreadList.SelectedItems.Contains(t)).ToList())
+                ThreadList.SelectedItems.Add(t);
+        }
+        finally
+        {
+            _suppressThread = false;
+        }
+        Log.Info($"list: Shift+X, {next.Count} selected");
+        UpdateSelectionUi();
+    }
+}

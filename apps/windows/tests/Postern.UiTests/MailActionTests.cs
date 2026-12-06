@@ -23,7 +23,7 @@ namespace Postern.UiTests;
 /// seeded mail; devmail is in memory and starts fresh with every dev-hub.ps1 run. Settings, tags,
 /// drafts and scheduled sends the tests create on the Hub are removed again.
 /// </summary>
-public class MailActionTests
+public partial class MailActionTests
 {
     private const string Me = "you@work.test";
     private const string Sender = "Tess Tester <tess@acme-test.example>";
@@ -289,7 +289,7 @@ public class MailActionTests
     private static void FocusList(App app)
     {
         var s = Subject(app);
-        var row = s is null ? List(app).FindFirstChild(app.By.ByControlType(ControlType.ListItem)) : Row(app, s, 3);
+        var row = s is null ? List(app).FindFirstChild(app.Conversation) : Row(app, s, 3);
         row!.Click();
         App.Wait(400);
     }
@@ -598,16 +598,27 @@ public class MailActionTests
             WaitRow(app, subject, true);
             WaitSubject(app, s => s == subject, subject);
 
-            // Snooze with the date and time picker, Undo.
+            // Snooze with a typed time (web WhenPicker, parseSnooze), Undo. The presets show while nothing is typed.
             Bar(app, "ReaderSnooze");
             Menu(app, "Snooze-custom").Click();
-            app.Find("WhenDate", seconds: 10);
-            app.Find("WhenTime");
+            var when = app.Find("WhenText", seconds: 10);
+            Assert.Equal("When", Name(when));
+            Assert.Contains("Tomorrow", app.Find("WhenPresets").FindAllChildren().Select(Name));
             App.Wait(600);
             app.Shot("snooze-picker");
-            app.Click("PrimaryButton");
+            when.Focus();
+            TypeKeys("banana");
+            WaitUntil(() => Name(app.Find("WhenParsed")) == "Couldn't understand that time", 5, "“Couldn't understand that time”");
+            Assert.False(app.Find("PrimaryButton").IsEnabled, "Snooze is off for text it doesn't understand");
+            app.Shot("snooze-picker-typed");
+            Key(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+            TypeKeys("tomorrow 9am");
+            WaitUntil(() => Name(app.Find("WhenParsed")).StartsWith("tomorrow ", StringComparison.Ordinal), 5, "the preview of tomorrow 9am");
+            Key(VirtualKeyShort.RETURN);
             WaitRow(app, subject, false);
             WaitNote(app, "Snoozed until");
+            WaitUntil(() => ThreadNow(subject)["snoozedUntil"] is { } su && DateTime.Parse((string)su!, null, System.Globalization.DateTimeStyles.AdjustToUniversal).ToLocalTime() is var at
+                && at.Date == DateTime.Today.AddDays(1) && at.Hour == 9 && at.Minute == 0, 20, "snoozed until tomorrow 09:00 on the Hub");
             Undo(app);
             WaitRow(app, subject, true);
             WaitSubject(app, s => s == subject, subject);
@@ -885,7 +896,7 @@ public class MailActionTests
 
     private static void FocusAnyRowOrList(App app)
     {
-        var row = List(app).FindFirstChild(app.By.ByControlType(ControlType.ListItem));
+        var row = List(app).FindFirstChild(app.Conversation);
         if (row is not null) row.Click();
         else List(app).Click();
         App.Wait(400);
@@ -1196,7 +1207,7 @@ public class MailActionTests
             Key(VirtualKeyShort.ESCAPE);
 
             // Two selected.
-            var rows = List(app).FindAllChildren(app.By.ByControlType(ControlType.ListItem));
+            var rows = List(app).FindAllChildren(app.Conversation);
             rows[0].Click();
             App.Wait(500);
             using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) rows[1].Click();

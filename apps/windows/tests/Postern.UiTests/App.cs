@@ -25,17 +25,24 @@ public sealed class App : IDisposable
     public UIA3Automation Automation { get; } = new();
     public Window Window { get; private set; }
     public ConditionFactory By => Automation.ConditionFactory;
+
+    /// <summary>A conversation row of the list: a list item that can be selected (not a "Pinned" / "Everything else" heading).</summary>
+    public ConditionBase Conversation => By.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem).And(new PropertyCondition(Automation.PropertyLibrary.Element.IsEnabled, true));
     public string Theme { get; }
 
     /// <param name="theme">light or dark</param>
     /// <param name="open">--open target (settings[:section], compose, palette) or null</param>
-    public App(string theme = "light", string? open = null, bool signedIn = true, IEnumerable<string>? extra = null)
+    /// <param name="keepLocalDrafts">Keep the copies of unsaved compose text an earlier run left behind
+    /// (they would open again at start); by default every test starts without them.</param>
+    public App(string theme = "light", string? open = null, bool signedIn = true, IEnumerable<string>? extra = null, bool keepLocalDrafts = false)
     {
         Theme = theme;
+        if (!keepLocalDrafts && Directory.Exists(LocalDraftsFolder)) Directory.Delete(LocalDraftsFolder, true);
         var args = new List<string> { "--theme", theme };
         if (signedIn)
         {
             args.AddRange(["--dev-hub", Environment.GetEnvironmentVariable("POSTERN_UI_HUB")!, "--dev-token-file", Environment.GetEnvironmentVariable("POSTERN_UI_TOKEN_FILE")!]);
+            Directory.CreateDirectory(Path.GetDirectoryName(EngineFile)!);
             File.Delete(EngineFile);
             args.AddRange(["--dev-engine-file", EngineFile]);
         }
@@ -50,6 +57,24 @@ public sealed class App : IDisposable
     }
 
     public int ProcessId => _app.ProcessId;
+
+    /// <summary>The app's copies of unsaved compose text (AppPaths.ComposeDrafts in the test data folder).</summary>
+    public static string LocalDraftsFolder => Path.Combine(Environment.GetEnvironmentVariable("POSTERN_APP_DATA") ?? Path.GetTempPath(), "compose-drafts");
+
+    /// <summary>Ends the app and its engine at once, like a crash or a power cut (nothing gets to save).</summary>
+    public void Crash()
+    {
+        try
+        {
+            using var p = Process.GetProcessById(_app.ProcessId);
+            p.Kill(entireProcessTree: true);
+            p.WaitForExit(10_000);
+        }
+        catch (ArgumentException)
+        {
+            // already gone
+        }
+    }
 
     /// <summary>Where the app (Debug) writes its engine's address and local token: tests read the app's own state there.</summary>
     public static string EngineFile => Path.Combine(Environment.GetEnvironmentVariable("POSTERN_APP_DATA") ?? Path.GetTempPath(), "dev-engine.json");
@@ -150,6 +175,9 @@ public sealed class App : IDisposable
             _app.WaitWhileBusy(TimeSpan.FromSeconds(2));
             Thread.Sleep(1500);
             if (!_app.HasExited) _app.Kill();
+            // The next test's app would hand over to this one while it is still going away.
+            using var p = Process.GetProcessById(_app.ProcessId);
+            if (!p.WaitForExit(20_000)) Console.WriteLine($"ui test: Postern {p.Id} is still running after Kill");
         }
         catch (Exception)
         {

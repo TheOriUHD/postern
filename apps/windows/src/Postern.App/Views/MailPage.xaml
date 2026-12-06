@@ -9,12 +9,24 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="NavSectionTemplate" x:DataType="local:NavItem">
-            <TextBlock Text="{x:Bind Label}" Margin="4,14,0,2" Style="{StaticResource CaptionTextBlockStyle}"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Grid Margin="4,10,0,0" ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Label}" VerticalAlignment="Bottom" Margin="0,0,0,2" Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- "+" after Mailboxes: add a mailbox (web Sidebar nav-heading-action). -->
+                <Button Grid.Column="1" Visibility="{x:Bind SectionActionVisibility}" Click="OnNavSectionAction" Width="26" Height="24" Padding="0"
+                        Background="Transparent" BorderThickness="0" AutomationProperties.Name="{x:Bind SectionAction}"
+                        AutomationProperties.AutomationId="NavAddMailbox" ToolTipService.ToolTip="{x:Bind SectionAction}">
+                    <FontIcon Glyph="&#xE710;" FontSize="11" />
+                </Button>
+            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="NavItemTemplate" x:DataType="local:NavItem">
-            <Grid Height="34" Padding="{x:Bind Indent}" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName}">
+            <Grid Height="34" Padding="{x:Bind Indent}" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName}" ToolTipService.ToolTip="{x:Bind Tip}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
@@ -44,7 +56,8 @@
 
         <DataTemplate x:Key="ThreadTemplate" x:DataType="local:ThreadItem">
             <SwipeControl>
-            <Grid Padding="8,10,12,10" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName}">
+            <Grid Padding="8,10,12,10" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName}" Background="Transparent"
+                  PointerEntered="OnRowPointerEntered" PointerExited="OnRowPointerExited" PointerCanceled="OnRowPointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" />
@@ -62,7 +75,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Ellipse Width="8" Height="8" Margin="0,0,6,0" Fill="{StaticResource PosternAccentBrush}" Visibility="{x:Bind UnreadDot}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="SenderText" Grid.Column="1" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" />
                         <!-- VIP sender (the web's crown). -->
                         <Border Grid.Column="2" Visibility="{x:Bind VipChip}" CornerRadius="4" Padding="4,0,4,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                 Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" ToolTipService.ToolTip="VIP">
@@ -80,7 +93,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="SubjectText" Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <Border Visibility="{x:Bind DraftChip}" CornerRadius="6" Padding="5,0,5,1" Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}">
                                 <TextBlock Text="Draft" FontSize="11" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
@@ -92,7 +105,7 @@
                             <FontIcon Glyph="&#xE735;" FontSize="12" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" ToolTipService.ToolTip="Starred" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="{x:Bind Snippet}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"
+                    <TextBlock x:Name="SnippetText" Text="{x:Bind Snippet}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ItemsControl ItemsSource="{x:Bind TagChips}" Visibility="{x:Bind TagVisibility}" Margin="0,2,0,0">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -105,13 +118,36 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+                <!-- Quick actions while the pointer rests on the row (web ThreadRow RowActions); shown from code. -->
+                <Border x:Name="RowHover" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
+                        Padding="2" CornerRadius="6" BorderThickness="1" Canvas.ZIndex="5"
+                        Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="1">
+                        <Button Tag="archive" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Archive" AutomationProperties.AutomationId="RowArchive">
+                            <FontIcon Glyph="&#xE7B8;" FontSize="13" />
+                        </Button>
+                        <Button Tag="trash" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Move to Trash" AutomationProperties.AutomationId="RowTrash">
+                            <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                        </Button>
+                        <Button Tag="read" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind ReadLabel}" AutomationProperties.AutomationId="RowRead">
+                            <FontIcon Glyph="{x:Bind ReadGlyph}" FontSize="13" />
+                        </Button>
+                        <Button Tag="snooze" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Snooze" AutomationProperties.AutomationId="RowSnooze">
+                            <FontIcon Glyph="&#xE823;" FontSize="13" />
+                        </Button>
+                        <Button Tag="star" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind StarLabel}" AutomationProperties.AutomationId="RowStar">
+                            <FontIcon Glyph="{x:Bind StarGlyph}" FontSize="13" />
+                        </Button>
+                    </StackPanel>
+                </Border>
             </Grid>
             </SwipeControl>
         </DataTemplate>
 
         <DataTemplate x:Key="ThreadTemplateCompact" x:DataType="local:ThreadItem">
             <SwipeControl>
-            <Grid Height="36" Padding="8,0,12,0" ColumnSpacing="8" AutomationProperties.Name="{x:Bind AutomationName}">
+            <Grid Height="36" Padding="8,0,12,0" ColumnSpacing="8" AutomationProperties.Name="{x:Bind AutomationName}" Background="Transparent"
+                  PointerEntered="OnRowPointerEntered" PointerExited="OnRowPointerExited" PointerCanceled="OnRowPointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="8" />
@@ -122,8 +158,8 @@
                 </Grid.ColumnDefinitions>
                 <Rectangle Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" Margin="0,6" ToolTipService.ToolTip="{x:Bind MailboxLabel}" />
                 <Ellipse Grid.Column="1" Width="7" Height="7" Fill="{StaticResource PosternAccentBrush}" Visibility="{x:Bind UnreadDot}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                <TextBlock x:Name="SenderText" Grid.Column="2" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock x:Name="CompactText" Grid.Column="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                     <Run Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" /><Run Text="  " /><Run Text="{x:Bind Snippet}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </TextBlock>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -134,9 +170,47 @@
                 </StackPanel>
                 <TextBlock Grid.Column="5" Text="{x:Bind Date}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- Quick actions while the pointer rests on the row (web ThreadRow RowActions); shown from code. -->
+                <Border x:Name="RowHover" Grid.ColumnSpan="6" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
+                        Padding="2" CornerRadius="6" BorderThickness="1" Canvas.ZIndex="5"
+                        Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="1">
+                        <Button Tag="archive" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Archive" AutomationProperties.AutomationId="RowArchive">
+                            <FontIcon Glyph="&#xE7B8;" FontSize="13" />
+                        </Button>
+                        <Button Tag="trash" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Move to Trash" AutomationProperties.AutomationId="RowTrash">
+                            <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                        </Button>
+                        <Button Tag="read" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind ReadLabel}" AutomationProperties.AutomationId="RowRead">
+                            <FontIcon Glyph="{x:Bind ReadGlyph}" FontSize="13" />
+                        </Button>
+                        <Button Tag="snooze" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Snooze" AutomationProperties.AutomationId="RowSnooze">
+                            <FontIcon Glyph="&#xE823;" FontSize="13" />
+                        </Button>
+                        <Button Tag="star" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind StarLabel}" AutomationProperties.AutomationId="RowStar">
+                            <FontIcon Glyph="{x:Bind StarGlyph}" FontSize="13" />
+                        </Button>
+                    </StackPanel>
+                </Border>
             </Grid>
             </SwipeControl>
         </DataTemplate>
+
+        <!-- "Pinned" / "Everything else" between the inbox's rows (web .list-section). -->
+        <DataTemplate x:Key="ThreadHeaderTemplate" x:DataType="local:ThreadItem">
+            <TextBlock Text="{x:Bind HeaderLabel}" Margin="16,10,0,4" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40"
+                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" AutomationProperties.AutomationId="ListSection"
+                       TextLineBounds="Tight" />
+        </DataTemplate>
+
+        <Style x:Key="RowActionButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
 
         <DataTemplate x:Key="AttachmentTemplate" x:DataType="local:AttachmentItem">
             <Grid Width="220" Height="48" Padding="10,6" ColumnSpacing="10" CornerRadius="6" BorderThickness="1"
@@ -174,26 +248,59 @@
             </Grid>
         </DataTemplate>
 
+        <!-- A picture attachment: its thumbnail, 132 × 92 like the web's att-thumb. -->
+        <DataTemplate x:Key="AttachmentThumbTemplate" x:DataType="local:AttachmentItem">
+            <Grid Width="132" Height="92" CornerRadius="6" BorderThickness="1"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                  AutomationProperties.Name="{x:Bind PreviewName}" ToolTipService.ToolTip="{x:Bind Name}">
+                <Image Source="{x:Bind Thumb, Mode=OneWay}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <FontIcon Glyph="&#xE91B;" FontSize="20" Visibility="{x:Bind FailedVisibility, Mode=OneWay}"
+                          Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                <ProgressRing Width="14" Height="14" IsActive="{x:Bind Loading, Mode=OneWay}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- "3 earlier messages" between the first and the newest of a long read run (web msg-more). -->
+        <DataTemplate x:Key="MessageFoldTemplate" x:DataType="local:FoldItem">
+            <Grid Padding="0,4" ColumnSpacing="8" AutomationProperties.Name="{x:Bind Text}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Rectangle Height="1" VerticalAlignment="Center" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Border Grid.Column="1" CornerRadius="10" Padding="12,3" BorderThickness="1"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBlock Text="{x:Bind Text}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
+                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </Border>
+                <Rectangle Grid.Column="2" Height="1" VerticalAlignment="Center" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="MessageTemplate" x:DataType="local:MessageItem">
             <Grid Padding="0,8" ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Rectangle Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" />
-                <StackPanel Grid.Column="1" Spacing="1">
+                <local:AvatarView Grid.Column="1" Address="{x:Bind FromPerson}" Size="26" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Spacing="1">
                     <TextBlock Text="{x:Bind From}" FontWeight="{x:Bind Weight}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{x:Bind Snippet}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
                     <FontIcon Glyph="&#xE723;" FontSize="12" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="{x:Bind Date}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                ToolTipService.ToolTip="{x:Bind LongDate}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        <local:MessageTemplateSelector x:Key="MessageSelector" Message="{StaticResource MessageTemplate}" Fold="{StaticResource MessageFoldTemplate}" />
     </UserControl.Resources>
 
     <UserControl.KeyboardAccelerators>
@@ -222,6 +329,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Button x:Name="NewMessageButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="4,0,4,8" Padding="12,7"
                     Click="OnNewMessage" AutomationProperties.AutomationId="NewMessageButton" AutomationProperties.Name="New message"
@@ -241,11 +349,27 @@
                     </Style>
                 </ListView.ItemContainerStyle>
             </ListView>
-            <Button x:Name="AccountButton" Grid.Row="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+            <!-- Rule mail that couldn't be sent waits for the person (web Sidebar RuleQueueLink). -->
+            <Button x:Name="RuleQueueLink" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Background="Transparent" BorderThickness="0" Padding="12,7,10,7" Margin="0,4,0,0" Click="OnRuleQueueLink"
+                    AutomationProperties.AutomationId="RuleQueueLink" ToolTipService.ToolTip="Open the rule sending queue">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE7BA;" FontSize="15" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                    <TextBlock Grid.Column="1" Text="Rule mail needs you" Foreground="{ThemeResource SystemFillColorCautionBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock x:Name="RuleQueueCount" Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </Grid>
+            </Button>
+            <Button x:Name="AccountButton" Grid.Row="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Background="Transparent" BorderThickness="0" Padding="10,8" Margin="0,4,0,0"
                     AutomationProperties.Name="Account">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE77B;" FontSize="16" />
+                    <local:AvatarView x:Name="AccountAvatar" Size="26" VerticalAlignment="Center" />
                     <StackPanel>
                         <TextBlock x:Name="AccountName" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="AccountHub" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
@@ -287,8 +411,24 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <SelectorBar x:Name="SplitTabs" Grid.Row="1" Grid.ColumnSpan="3" Margin="-12,4,0,-6" Visibility="Collapsed"
+                <!-- The list narrowed to one mailbox (web ThreadList filter-chip). -->
+                <Button x:Name="FilterChip" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" Click="OnClearMailboxFilter" Margin="0,6,0,0"
+                        Padding="8,3,8,4" CornerRadius="13" MinHeight="0" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="FilterChip" AutomationProperties.Name="Show all mailboxes" ToolTipService.ToolTip="Show all mailboxes">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse x:Name="FilterChipDot" Width="8" Height="8" VerticalAlignment="Center" />
+                        <TextBlock x:Name="FilterChipText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="FilterChipText" />
+                        <FontIcon Glyph="&#xE711;" FontSize="9" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Button>
+                <!-- Unread by mailbox (web ThreadList UnreadSpectrum): built in code. -->
+                <StackPanel x:Name="Spectrum" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,8,4,0" Spacing="6"
+                            AutomationProperties.AutomationId="Spectrum" AutomationProperties.Name="Unread by mailbox" />
+                <SelectorBar x:Name="SplitTabs" Grid.Row="3" Grid.ColumnSpan="3" Margin="-12,4,0,-6" Visibility="Collapsed"
                              SelectionChanged="OnSplitTabChanged" AutomationProperties.AutomationId="SplitTabs" AutomationProperties.Name="Inbox sections" />
                 <StackPanel>
                     <TextBlock x:Name="ListTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ListTitle" />
@@ -317,29 +457,55 @@
                             AutomationProperties.Name="Clear the selection" AutomationProperties.AutomationId="ClearSelection">
                         <FontIcon Glyph="&#xE711;" FontSize="12" />
                     </Button>
-                    <TextBlock x:Name="BulkCount" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.AutomationId="BulkCount" />
+                    <!-- The count with "Select all N" under it, so the actions keep their room in a narrow list. -->
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="BulkCount" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.AutomationId="BulkCount" />
+                        <HyperlinkButton x:Name="BulkSelectAll" Visibility="Collapsed" Padding="0" Margin="0,-1,0,0" FontSize="12" Click="OnBulkSelectAll"
+                                         AutomationProperties.AutomationId="BulkSelectAll" />
+                    </StackPanel>
                 </StackPanel>
                 <CommandBar x:Name="BulkBar" Grid.Column="1" DefaultLabelPosition="Collapsed" HorizontalAlignment="Right" OverflowButtonVisibility="Auto"
                             AutomationProperties.AutomationId="BulkBar" />
             </Grid>
-            <ListView x:Name="ThreadList" Grid.Row="1" SelectionMode="Extended" ItemTemplate="{StaticResource ThreadTemplate}"
+            <ListView x:Name="ThreadList" Grid.Row="1" SelectionMode="Extended"
                       SelectionChanged="OnThreadSelectionChanged" IncrementalLoadingTrigger="Edge" DataFetchSize="2"
                       ContextRequested="OnThreadContextRequested" CanDragItems="True" DragItemsStarting="OnThreadDragStarting"
                       ContainerContentChanging="OnThreadContainerChanging"
                       AutomationProperties.AutomationId="ThreadList"
                       AutomationProperties.Name="Conversations">
+                <ListView.Resources>
+                    <!-- The only disabled items here are the section headers: full strength, not greyed. -->
+                    <x:Double x:Key="ListViewItemDisabledThemeOpacity">1</x:Double>
+                </ListView.Resources>
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                     </Style>
                 </ListView.ItemContainerStyle>
+                <!-- The next page on its way, or why it didn't come (web ThreadList list-more). -->
+                <ListView.Footer>
+                    <StackPanel x:Name="ListMore" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Padding="0,12,0,14" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="ListMore">
+                        <ProgressRing x:Name="ListMoreRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ListMoreText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="ListMoreText" />
+                        <Button x:Name="ListMoreRetry" Content="Try again" Click="OnRetryPage" Visibility="Collapsed" Padding="10,3"
+                                AutomationProperties.AutomationId="ListMoreRetry" />
+                    </StackPanel>
+                </ListView.Footer>
             </ListView>
-            <StackPanel x:Name="ListEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed">
+            <StackPanel x:Name="ListEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed"
+                        AutomationProperties.AutomationId="ListEmpty">
+                <ProgressBar x:Name="ListEmptyProgress" Width="180" Maximum="100" Visibility="Collapsed" Margin="0,0,0,8"
+                             AutomationProperties.AutomationId="ListEmptyProgress" AutomationProperties.Name="Downloading mail" />
                 <FontIcon x:Name="ListEmptyIcon" Glyph="&#xE715;" FontSize="32" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
-                <TextBlock x:Name="ListEmptyText" Text="No conversations here" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center" />
+                <TextBlock x:Name="ListEmptyText" Text="No conversations here" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center"
+                           AutomationProperties.AutomationId="ListEmptyText" />
                 <TextBlock x:Name="ListEmptyBody" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center"
-                           TextWrapping="Wrap" MaxWidth="260" Visibility="Collapsed" />
+                           TextWrapping="Wrap" MaxWidth="260" Visibility="Collapsed" AutomationProperties.AutomationId="ListEmptyBody" />
+                <Button x:Name="ListEmptyAction" HorizontalAlignment="Center" Margin="0,6,0,0" Visibility="Collapsed" Click="OnEmptyAction"
+                        AutomationProperties.AutomationId="ListEmptyAction" />
             </StackPanel>
             <ListView x:Name="SpecialList" Grid.Row="1" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True"
                       ItemTemplate="{StaticResource SpecialTemplate}" ItemClick="OnSpecialItemClick" ContextRequested="OnSpecialContextRequested"
@@ -373,6 +539,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel Padding="24,4,24,8" Spacing="4">
                     <!-- A Grid, not a StackPanel: the command bar needs a width to move what doesn't fit into "More options". -->
@@ -380,6 +548,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="ReaderBack" Visibility="Collapsed" Click="OnReaderBack" Background="Transparent" BorderThickness="0"
                                 VerticalAlignment="Center" Margin="8,0,0,0" Padding="8"
@@ -388,6 +557,22 @@
                         </Button>
                         <CommandBar x:Name="ReaderBar" Grid.Column="1" DefaultLabelPosition="Right" HorizontalAlignment="Left"
                                     AutomationProperties.AutomationId="ReaderBar" />
+                        <!-- "3 of 450+" with Newer / Older (web ThreadToolbar reading-pos). -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="4,0,12,0">
+                            <TextBlock x:Name="ReaderPos" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="ReaderPos" />
+                            <Button x:Name="ReaderNewer" Click="OnReaderNewer" Background="Transparent" BorderThickness="0" Padding="8"
+                                    AutomationProperties.Name="Newer" AutomationProperties.AutomationId="ReaderNewer">
+                                <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                            </Button>
+                            <Button x:Name="ReaderOlder" Click="OnReaderOlder" Background="Transparent" BorderThickness="0" Padding="8" Width="32"
+                                    AutomationProperties.Name="Older" AutomationProperties.AutomationId="ReaderOlder">
+                                <Grid>
+                                    <FontIcon x:Name="ReaderOlderIcon" Glyph="&#xE70D;" FontSize="12" />
+                                    <ProgressRing x:Name="ReaderOlderRing" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
                     </Grid>
                     <TextBlock x:Name="ReaderSubject" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="ReaderSubject" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -402,28 +587,61 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </StackPanel>
+                    <!-- Summarize (Hub capability ai and the AI buttons setting; web AiSummary). -->
+                    <Button x:Name="AiSummarize" Visibility="Collapsed" Click="OnAiSummarize" Background="Transparent" BorderThickness="0" Padding="6,4"
+                            Margin="-6,0,0,0" HorizontalAlignment="Left" AutomationProperties.Name="Summarize" AutomationProperties.AutomationId="AiSummarize">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE945;" FontSize="13" />
+                            <TextBlock Text="Summarize" />
+                        </StackPanel>
+                    </Button>
+                    <Border x:Name="AiSummary" Visibility="Collapsed" CornerRadius="8" Padding="12,8,4,8" BorderThickness="1"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            AutomationProperties.AutomationId="AiSummary">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE945;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <ProgressRing x:Name="AiSummaryRing" Width="14" Height="14" IsActive="False" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="Summarizing" AutomationProperties.AutomationId="AiSummaryRing" />
+                                <TextBlock x:Name="AiSummaryText" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="AiSummaryText" />
+                                <HyperlinkButton x:Name="AiSummaryRetry" Content="Try again" Padding="0" Click="OnAiSummarize" Visibility="Collapsed"
+                                                 AutomationProperties.AutomationId="AiSummaryRetry" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Click="OnAiDismiss" Background="Transparent" BorderThickness="0" Padding="8" VerticalAlignment="Top"
+                                    ToolTipService.ToolTip="Dismiss summary" AutomationProperties.Name="Dismiss summary" AutomationProperties.AutomationId="AiSummaryDismiss">
+                                <FontIcon Glyph="&#xE711;" FontSize="10" />
+                            </Button>
+                        </Grid>
+                    </Border>
                     <InfoBar x:Name="ScreenerBar" IsOpen="False" IsClosable="False" Severity="Informational" AutomationProperties.AutomationId="ScreenerBar" />
                     <Border x:Name="InviteCard" Visibility="Collapsed" Padding="14,10" CornerRadius="8" BorderThickness="1"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             AutomationProperties.AutomationId="InviteCard" />
                 </StackPanel>
 
-                <ListView x:Name="MessageList" Grid.Row="1" MaxHeight="220" SelectionMode="Single" ItemTemplate="{StaticResource MessageTemplate}"
+                <ListView x:Name="MessageList" Grid.Row="1" MaxHeight="220" SelectionMode="Single" ItemTemplateSelector="{StaticResource MessageSelector}"
                           SelectionChanged="OnMessageSelectionChanged" Padding="16,0" AutomationProperties.Name="Messages in this conversation"
                           ContextRequested="OnMessageContextRequested" AutomationProperties.AutomationId="MessageList" />
 
                 <StackPanel Grid.Row="2" Padding="24,8,24,8" Spacing="8" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel>
+                        <local:AvatarView x:Name="MsgAvatar" Size="34" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <StackPanel Grid.Column="1">
                             <TextBlock x:Name="MsgFrom" Style="{StaticResource BodyStrongTextBlockStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="MsgTo" Style="{StaticResource CaptionTextBlockStyle}" IsTextSelectionEnabled="True" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
                             <TextBlock x:Name="MsgDate" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                             <Button x:Name="MsgReply" Click="OnReplyMessage" Background="Transparent" BorderThickness="0" Padding="6"
                                     ToolTipService.ToolTip="Reply" AutomationProperties.Name="Reply to this message" AutomationProperties.AutomationId="MsgReply">
@@ -459,16 +677,35 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <!-- Pictures as thumbnails (web att-grid); a click previews them. -->
+                        <ListView x:Name="AttachmentThumbs" Grid.Row="1" Grid.ColumnSpan="2" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="200"
+                                  ItemTemplate="{StaticResource AttachmentThumbTemplate}" ItemClick="OnAttachmentClick" Visibility="Collapsed"
+                                  CanDragItems="True" DragItemsStarting="OnAttachmentDragStarting" ContextRequested="OnAttachmentContextRequested"
+                                  AutomationProperties.AutomationId="AttachmentThumbs" AutomationProperties.Name="Pictures">
+                            <ListView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsWrapGrid Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListView.ItemsPanel>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,8,6" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                        </ListView>
                         <TextBlock x:Name="AttachmentsTitle" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="AttachmentsTitle" />
                         <HyperlinkButton x:Name="SaveAllButton" Grid.Column="1" Content="Save all" Padding="6,2" Click="OnSaveAllAttachments"
                                          AutomationProperties.AutomationId="SaveAllAttachments" ToolTipService.ToolTip="Save every attachment into a folder" />
-                        <ListView x:Name="Attachments" Grid.Row="1" Grid.ColumnSpan="2" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="124"
+                        <ListView x:Name="Attachments" Grid.Row="2" Grid.ColumnSpan="2" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="124"
                                   ItemTemplate="{StaticResource AttachmentTemplate}" ItemClick="OnAttachmentClick"
                                   CanDragItems="True" DragItemsStarting="OnAttachmentDragStarting" ContextRequested="OnAttachmentContextRequested"
                                   AutomationProperties.AutomationId="Attachments" AutomationProperties.Name="Attachments">
@@ -488,13 +725,99 @@
                     </Grid>
                 </StackPanel>
 
-                <Grid Grid.Row="3" Margin="8,0,8,8" CornerRadius="6">
+                <!-- Replies on their way (web SendingReplies). -->
+                <StackPanel x:Name="SendingList" Grid.Row="4" Margin="16,0,16,8" Spacing="6" Visibility="Collapsed" AutomationProperties.AutomationId="SendingList"
+                            AutomationProperties.LiveSetting="Polite" />
+
+                <!-- "Reply…" with Reply all and Forward (web ReplyBar), or the reply being written right here (web InlineCompose). -->
+                <Grid x:Name="ReplyBar" Grid.Row="5" Margin="12,0,12,10" ColumnSpacing="4" Visibility="Collapsed" AutomationProperties.AutomationId="ReplyBar">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="ReplyBarMain" Click="OnReplyBarMain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="44" Padding="14,0"
+                            CornerRadius="8" AutomationProperties.AutomationId="ReplyBarMain">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE97A;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ReplyBarText" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Border x:Name="ReplyBarKeys" Grid.Column="2" CornerRadius="4" Padding="6,1" BorderThickness="1" VerticalAlignment="Center"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <TextBlock x:Name="ReplyBarKeysText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="ReplyBarAlt" Grid.Column="1" Click="OnReplyBarAlt" Background="Transparent" BorderThickness="0" Padding="10,8" VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ReplyBarAlt">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon x:Name="ReplyBarAltIcon" FontSize="14" />
+                            <TextBlock x:Name="ReplyBarAltText" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ReplyBarForward" Grid.Column="2" Click="OnReplyBarForward" Background="Transparent" BorderThickness="0" Padding="10,8" VerticalAlignment="Center"
+                            AutomationProperties.Name="Forward" AutomationProperties.AutomationId="ReplyBarForward">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE72D;" FontSize="14" />
+                            <TextBlock Text="Forward" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid x:Name="InlineHost" Grid.Row="5" Visibility="Collapsed" BorderThickness="0,1,0,0" Padding="0,8,0,0"
+                      BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" AutomationProperties.AutomationId="InlineHost" />
+
+                <!-- The body comes last in the tree: UI Automation clients stop at the web view's own
+                     content, so what is declared after it (the reply bar) could not be found. -->
+                <Grid x:Name="BodyArea" Grid.Row="3" Margin="8,0,8,8" CornerRadius="6" SizeChanged="OnBodySizeChanged">
+                    <StackPanel x:Name="BodyMessagePanel" Visibility="Collapsed" Margin="16" Spacing="10">
+                        <TextBlock x:Name="BodyMessage" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="BodyMessage"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Button x:Name="BodyRetry" Content="Try again" Visibility="Collapsed" Click="OnBodyRetry" AutomationProperties.AutomationId="BodyRetry" />
+                    </StackPanel>
+                    <!-- While the text is on its way: three quiet lines (web MessageBody msg-loading). -->
+                    <ContentControl x:Name="BodySkeleton" Visibility="Collapsed" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                                    AutomationProperties.AutomationId="BodySkeleton" AutomationProperties.Name="Loading the message">
+                        <StackPanel x:Name="BodySkeletonBars" Spacing="10" Padding="16,18" VerticalAlignment="Top" Opacity="0.7">
+                            <Grid Height="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72*" />
+                                    <ColumnDefinition Width="28*" />
+                                </Grid.ColumnDefinitions>
+                                <Border CornerRadius="4" Background="{ThemeResource ControlStrongFillColorDisabledBrush}" />
+                            </Grid>
+                            <Grid Height="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="88*" />
+                                    <ColumnDefinition Width="12*" />
+                                </Grid.ColumnDefinitions>
+                                <Border CornerRadius="4" Background="{ThemeResource ControlStrongFillColorDisabledBrush}" />
+                            </Grid>
+                            <Grid Height="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="54*" />
+                                    <ColumnDefinition Width="46*" />
+                                </Grid.ColumnDefinitions>
+                                <Border CornerRadius="4" Background="{ThemeResource ControlStrongFillColorDisabledBrush}" />
+                            </Grid>
+                        </StackPanel>
+                    </ContentControl>
                     <controls:WebView2 x:Name="Body" DefaultBackgroundColor="White" />
-                    <TextBlock x:Name="BodyMessage" Visibility="Collapsed" Margin="16" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <ProgressRing x:Name="BodyBusy" IsActive="False" Width="28" Height="28" />
                 </Grid>
             </Grid>
+
+            <!-- The conversation couldn't be opened (web ThreadView status error). -->
+            <StackPanel x:Name="ReaderFailed" Visibility="Collapsed" Padding="24,16,24,16" Spacing="10" AutomationProperties.AutomationId="ReaderFailed">
+                <TextBlock x:Name="ReaderFailedSubject" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                <InfoBar x:Name="ReaderErrorBar" Severity="Error" IsOpen="True" IsClosable="False" AutomationProperties.AutomationId="ReaderErrorBar">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="ReaderErrorRetry" Content="Try again" Click="OnReaderRetry" AutomationProperties.AutomationId="ReaderErrorRetry" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+            </StackPanel>
 
             <StackPanel x:Name="ReaderEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
                 <Image Source="ms-appx:///Assets/Postern-256.png" Width="56" Height="56" Opacity="0.35" />
