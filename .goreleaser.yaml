@@ -259,7 +259,7 @@ snapshot:
   version_template: '{{ if index .Env "POSTERN_VERSION" }}{{ .Env.POSTERN_VERSION }}{{ else }}{{ incpatch .Version }}-next{{ end }}'
 
 changelog:
-  use: github
+  use: git   # local history: the new tag is only pushed after the build
   sort: asc
   filters:
     exclude:
