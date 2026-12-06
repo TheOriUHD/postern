@@ -860,6 +860,10 @@ func (s *Service) fail(ctx context.Context, r *obRow, err error) error {
 		return s.reschedule(ctx, r, mailapi.OutboundWaiting, class, msg, s.now().Add(d), true)
 	}
 	werr := s.reschedule(ctx, r, mailapi.OutboundNeedsAttention, class, msg, s.now(), true)
+	// A job waiting for the user no longer holds a sibling's removal
+	// (stageRemove): wake a sibling that already waits on this one, or it
+	// sleeps out orderWait for nothing (and a drain stops before it).
+	s.wakeSiblings(ctx, r)
 	kind := AlertQueueNeedsAttention
 	text := "A rule mail needs your attention: " + clip(msg, 200)
 	if class == errAuth {
