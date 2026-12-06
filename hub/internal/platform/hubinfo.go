@@ -66,7 +66,7 @@ func (p *Platform) registrationMode(ctx context.Context) string {
 // their owners through RegisterCapabilities.
 var mailCapabilities = []string{
 	"search", "rules", "splits", "screener", "sendLater", "undoSend", "snooze", "followUp",
-	"templates", "imageProxy", "calendarInvites", "sendWithDraft",
+	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets",
 }
 
 // isLocalHost reports whether host (no port) is a loopback name, which

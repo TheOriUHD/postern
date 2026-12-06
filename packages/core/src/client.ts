@@ -10,6 +10,7 @@ import type { SocketFactory, Transport } from "./transport";
 import { deepEqual } from "./util/equal";
 import type { Unsubscribe } from "./util/emitter";
 import { sleep } from "./util/id";
+import { queryMailboxIds } from "./views";
 
 export interface MailClientOptions {
   baseUrl?: string;
@@ -480,7 +481,7 @@ export class MailClient {
     let checking: ID[] | null = null;
     const work = (async () => {
       if (opts.check !== false && this.checkSupported !== false && !this.api.held) {
-        const check = this.checkMail(query?.mailbox).then((ids) => {
+        const check = this.checkMail(queryMailboxIds(query?.mailbox).length === 1 ? query?.mailbox : undefined).then((ids) => {
           checking = ids;
           // Without a live socket nothing announces what the check finds: look again shortly.
           if (ids && this.started && !this.sync.connection.get().live && !this.followUpPull) {

@@ -2,7 +2,7 @@ import type { ID, ThreadListQuery, ThreadPage, ThreadSummary } from "@postern/pr
 import type { ApiClient, ApiError } from "./api";
 import type { EntityStore, Selection, StoreChange } from "./store";
 import { stableKey } from "./util/id";
-import { compareThreads, matchesQuery, sortSignature, type PredicateContext } from "./views";
+import { compareThreads, matchesQuery, queryMailboxIds, sortSignature, type PredicateContext } from "./views";
 
 export type ListStatus = "idle" | "loading" | "loadingMore" | "revalidating" | "error";
 
@@ -910,7 +910,7 @@ export class ThreadListCache {
    */
   invalidate(filter?: { mailboxId?: ID; replace?: boolean }): void {
     for (const e of this.entries.values()) {
-      if (filter?.mailboxId && e.query.mailbox && e.query.mailbox !== filter.mailboxId) continue;
+      if (filter?.mailboxId && e.query.mailbox && !queryMailboxIds(e.query.mailbox).includes(filter.mailboxId)) continue;
       e.epoch++;
       if (filter?.replace && e.state.loaded) e.replace = true;
       if (e.refresh) e.refresh.rerun = true;

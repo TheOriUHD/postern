@@ -487,6 +487,14 @@ func TestHTTPReadingAPI(t *testing.T) {
 	if code := e.getJSON("/api/v1/counts?mailbox=mbx_nope", userA, nil); code != 404 {
 		t.Fatal("counts unknown mailbox")
 	}
+	// A set of mailboxes, joined by commas: every member has to be the user's own.
+	var setPage ThreadPage
+	if code := e.getJSON("/api/v1/threads?view=inbox&mailbox="+f.mbx.ID+","+f.mbx.ID, userA, &setPage); code != 200 || len(setPage.Threads) != 1 {
+		t.Fatalf("mailbox set: %d, %d threads", code, len(setPage.Threads))
+	}
+	if code := e.getJSON("/api/v1/threads?view=inbox&mailbox="+f.mbx.ID+",mbx_nope", userA, nil); code != 404 {
+		t.Fatalf("mailbox set with an unknown member: %d", code)
+	}
 	// Commands via HTTP.
 	resp, b = e.do("POST", "/api/v1/commands", userA, map[string]any{"commands": []map[string]any{
 		{"id": "h1", "type": "thread.markRead", "threadIds": []string{f.thread}, "read": true}}})

@@ -101,7 +101,9 @@ export type Capability =
    *  (and never to a device engine, which passes its Hub's capabilities through). */
   | "sendWithDraft"
   /** POST /devices/current/companions: a phone app signs in its watch directly (no pairing prompt). */
-  | "companionDevices";
+  | "companionDevices"
+  /** `mailbox` of GET /threads and GET /counts takes several ids joined by commas. */
+  | "mailboxSets";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -883,7 +885,8 @@ export interface ThreadListQuery {
   view: ViewId;
   q?: string;
   space?: ID;
-  mailbox?: ID;
+  /** One mailbox id, or several joined by commas where the server lists capability "mailboxSets". */
+  mailbox?: string;
   split?: string;
   cursor?: string;
   limit?: number;

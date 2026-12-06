@@ -1,4 +1,4 @@
-import type { EntityStore, StoreKey } from "@postern/core";
+import { mailboxFilterValue, queryMailboxIds, type EntityStore, type StoreKey } from "@postern/core";
 import type { ID, Split, ThreadListQuery, ThreadSummary, ViewId } from "@postern/protocol";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -18,6 +18,7 @@ import { Chip, HeaderButton, Text, TextButton } from "@/components/ui";
 import { useThreadActions, type ThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
 import { useDateFormat } from "@/data/dateFormat";
+import { NO_MAILBOXES, toggleMailbox } from "@/data/mailboxChips";
 import { useCollection, useEntity, useList, useListIds, useListMeta, useMailboxColors, useMyEmails, useSettings, useSingleton, useStableQuery, useStoreSelect } from "@/data/hooks";
 import { usePref } from "@/data/prefs";
 import { refreshList } from "@/data/refresh";
@@ -86,7 +87,9 @@ export default function ThreadListScreen() {
   const spaceId = params.space ?? (unified && !params.mailbox ? (prefSpace ?? undefined) : undefined);
   const inSpace = useEntity("space", spaceId);
   const folder = useEntity("folder", view.startsWith("folder:") ? view.slice(7) : undefined);
-  const [mailboxFilter, setMailboxFilter] = useState<ID | null>(null);
+  // Mailboxes picked in the chips (none: all of them). Several at once where the server takes a set.
+  const [mailboxFilter, setMailboxFilter] = useState<readonly ID[]>(NO_MAILBOXES);
+  const mailboxSets = useSingleton("hub")?.capabilities.includes("mailboxSets") ?? false;
   const [split, setSplit] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -98,7 +101,7 @@ export default function ThreadListScreen() {
   const query = useStableQuery({
     view,
     space: spaceId,
-    mailbox: params.mailbox ?? mailboxFilter ?? undefined,
+    mailbox: params.mailbox ?? mailboxFilterValue(mailboxFilter),
     split: showSplits && split ? split : undefined,
   });
   const ids = useListIds(query);
@@ -160,6 +163,27 @@ export default function ThreadListScreen() {
       if (first <= 0) animateNextChange();
     });
   }, [client, query, animateNextChange]);
+
+  /**
+   * A filter chip swaps the whole list. FlashList would otherwise keep the row that
+   * was first on screen where it is, and that row sits far down in the unfiltered list:
+   * the list stays at its top instead.
+   */
+  const keepTop = useCallback(() => listRef.current?.prepareForLayoutAnimationRender(), []);
+  const pickMailbox = useCallback(
+    (id: ID) => {
+      keepTop();
+      setMailboxFilter((now) => toggleMailbox(now, id, visibleMailboxes.length, mailboxSets));
+    },
+    [keepTop, visibleMailboxes.length, mailboxSets],
+  );
+  const pickSplit = useCallback(
+    (id: string | null) => {
+      keepTop();
+      setSplit(id);
+    },
+    [keepTop],
+  );
 
   /** Tell core which rows are on screen: it loads the next page and re-checks stale rows from that. */
   const reportViewport = useCallback(() => {
@@ -257,11 +281,11 @@ export default function ThreadListScreen() {
         ) : null}
         <ListStatus query={query} refreshFailed={refreshFailed || !!meta.refreshError} />
         <ConnectionBanner />
-        {showSplits ? <SplitChips splits={splits} selected={split} onSelect={setSplit} /> : null}
-        {filterable && visibleMailboxes.length > 1 ? <MailboxChips mailboxes={visibleMailboxes} selected={mailboxFilter} onSelect={setMailboxFilter} /> : null}
+        {showSplits ? <SplitChips splits={splits} selected={split} onSelect={pickSplit} /> : null}
+        {filterable && visibleMailboxes.length > 1 ? <MailboxChips mailboxes={visibleMailboxes} selected={mailboxFilter} onSelect={pickMailbox} /> : null}
       </View>
     ),
-    [scope, query, refreshFailed, meta.refreshError, showSplits, splits, split, filterable, visibleMailboxes, mailboxFilter],
+    [scope, query, refreshFailed, meta.refreshError, showSplits, splits, split, filterable, visibleMailboxes, mailboxFilter, pickMailbox, pickSplit],
   );
 
   const empty = useMemo(() => <ListEmpty query={query} meta={meta} />, [query, meta]);
@@ -394,10 +418,11 @@ function readableFolders(store: EntityStore, query: ThreadListQuery): ID[] {
   if (query.view.startsWith("folder:")) return [query.view.slice(7)];
   if (query.view !== "inbox") return [];
   const scope = query.space ? store.get("space", query.space) : undefined;
+  const only = queryMailboxIds(query.mailbox);
   const out: ID[] = [];
   for (const f of store.values("folder")) {
     if (f.role !== "inbox") continue;
-    if (query.mailbox && f.mailboxId !== query.mailbox) continue;
+    if (only.length && !only.includes(f.mailboxId)) continue;
     if (scope && !scope.mailboxIds.includes(f.mailboxId)) continue;
     out.push(f.id);
   }
@@ -440,7 +465,7 @@ const SplitChips = memo(function SplitChips({ splits, selected, onSelect }: { sp
   );
 });
 
-const MailboxChips = memo(function MailboxChips({ mailboxes, selected, onSelect }: { mailboxes: MailboxChip[]; selected: ID | null; onSelect: (id: ID | null) => void }) {
+const MailboxChips = memo(function MailboxChips({ mailboxes, selected, onSelect }: { mailboxes: MailboxChip[]; selected: readonly ID[]; onSelect: (id: ID) => void }) {
   return (
     <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
       {mailboxes.map((m) => (
@@ -448,11 +473,11 @@ const MailboxChips = memo(function MailboxChips({ mailboxes, selected, onSelect 
           key={m.id}
           label={chipLabel(m.email, mailboxes)}
           color={m.color}
-          selected={selected === m.id}
-          accessibilityLabel={`Only ${m.email}`}
+          selected={selected.includes(m.id)}
+          accessibilityLabel={selected.length && !selected.includes(m.id) ? `Also ${m.email}` : `Only ${m.email}`}
           onPress={() => {
             haptic.selection();
-            onSelect(selected === m.id ? null : m.id);
+            onSelect(m.id);
           }}
         />
       ))}

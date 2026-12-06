@@ -539,12 +539,14 @@ func engineInfo(hubInfo json.RawMessage, hubURL string) map[string]json.RawMessa
 	// The engine's send ignores `draft`, whatever the Hub supports.
 	var caps []string
 	if json.Unmarshal(out["capabilities"], &caps) == nil {
+		// Lists come from the engine itself, so it takes mailbox sets whatever the Hub does.
 		kept := caps[:0]
 		for _, c := range caps {
-			if c != "sendWithDraft" {
+			if c != "sendWithDraft" && c != "mailboxSets" {
 				kept = append(kept, c)
 			}
 		}
+		kept = append(kept, "mailboxSets")
 		out["capabilities"], _ = json.Marshal(kept)
 	}
 	out["mode"] = json.RawMessage(`"engine"`)

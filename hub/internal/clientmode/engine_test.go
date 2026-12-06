@@ -1233,8 +1233,9 @@ func TestEdgeHeadersThroughGateway(t *testing.T) {
 }
 
 func TestEngineInfoDropsSendWithDraft(t *testing.T) {
-	out := engineInfo(json.RawMessage(`{"capabilities":["search","sendWithDraft","sendLater"]}`), "http://hub")
-	if string(out["capabilities"]) != `["search","sendLater"]` {
+	out := engineInfo(json.RawMessage(`{"capabilities":["search","sendWithDraft","mailboxSets","sendLater"]}`), "http://hub")
+	// Mailbox sets are the engine's own (it serves the lists), listed once whatever the Hub says.
+	if string(out["capabilities"]) != `["search","sendLater","mailboxSets"]` {
 		t.Fatalf("capabilities: %s", out["capabilities"])
 	}
 }

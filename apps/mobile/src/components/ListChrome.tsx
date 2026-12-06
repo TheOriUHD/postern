@@ -1,4 +1,4 @@
-import type { EntityStore, StoreKey } from "@postern/core";
+import { queryMailboxIds, type EntityStore, type StoreKey } from "@postern/core";
 import type { ID, ThreadListQuery } from "@postern/protocol";
 import { useRouter } from "expo-router";
 import { memo, useEffect, useMemo, useState } from "react";
@@ -34,12 +34,13 @@ interface SyncSummary {
 
 const SYNC_KEYS: readonly StoreKey[] = ["mailbox", "space"];
 
-function makeSyncSelector(mailboxId: ID | undefined, spaceId: ID | undefined): (store: EntityStore) => SyncSummary {
+function makeSyncSelector(mailbox: string | undefined, spaceId: ID | undefined): (store: EntityStore) => SyncSummary {
   return (store) => {
     const scope = spaceId ? store.get("space", spaceId) : undefined;
+    const only = queryMailboxIds(mailbox);
     const out: SyncSummary = { count: 0, total: store.size("mailbox"), downloading: null, connecting: false, attentionId: null, attentionText: null, attentionTone: null };
     for (const m of store.values("mailbox")) {
-      if (mailboxId && m.id !== mailboxId) continue;
+      if (only.length && !only.includes(m.id)) continue;
       if (scope && !scope.mailboxIds.includes(m.id)) continue;
       out.count++;
       if (m.status === "backfilling") out.downloading = Math.min(out.downloading ?? 100, Math.round((m.backfill?.progress ?? 0) * 100));

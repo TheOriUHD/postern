@@ -1,4 +1,4 @@
-import { term, type EntityStore } from "@postern/core";
+import { queryMailboxIds, term, type EntityStore } from "@postern/core";
 import type { ThreadListQuery } from "@postern/protocol";
 import type { Href } from "expo-router";
 
@@ -32,7 +32,8 @@ const VIEW_OPERATOR: Record<string, string> = {
 export function searchHref(query: ThreadListQuery): Href {
   const params: Record<string, string> = {};
   if (VIEW_OPERATOR[query.view] || query.view.startsWith("folder:") || query.view.startsWith("tag:")) params.scopeView = query.view;
-  if (query.mailbox) params.scopeMailbox = query.mailbox;
+  // A search can be scoped to one mailbox; a set of them searches everywhere.
+  if (query.mailbox && queryMailboxIds(query.mailbox).length === 1) params.scopeMailbox = query.mailbox;
   if (query.space) params.scopeSpace = query.space;
   return { pathname: "/search", params };
 }

@@ -63,7 +63,7 @@ import { domainOf } from "../util/address";
 import { htmlToText } from "../util/mailto";
 import { normalizeMessageIdHeader } from "../notifications";
 import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
-import { compareThreads, hasRole, isSnoozed, matchesQuery, threadSortKey, type PredicateContext } from "../views";
+import { compareThreads, hasRole, isSnoozed, matchesQuery, queryMailboxIds, threadSortKey, type PredicateContext } from "../views";
 import { FakeRules } from "./rules";
 import { demoImageDataUri, demoImageSvg, generateDemoData, rng, type AttachmentData, type BodyRecord, type ThreadMeta } from "./data";
 
@@ -251,6 +251,7 @@ export class FakeHub {
         "gmailOAuth",
         "microsoftOAuth",
         "sendWithDraft",
+        "mailboxSets",
       ],
       setupRequired: start === "setup",
       publicUrl: "https://mail.ellis.family",
@@ -2097,7 +2098,7 @@ export class FakeHub {
       if (query.view === "search") {
         const scoped = { ...query, view: "all" as ViewId };
         list = list.filter((t) => matchesQuery(t, { ...scoped, view: "search" }, ctx) !== false && this.matchesSearch(t, query.q ?? ""));
-        if (query.mailbox) list = list.filter((t) => t.mailboxIds.includes(query.mailbox!));
+        if (query.mailbox) list = list.filter((t) => queryMailboxIds(query.mailbox).some((m) => t.mailboxIds.includes(m)));
       } else {
         const custom = query.split && !["people", "notifications", "newsletters"].includes(query.split) ? this.splits.get(query.split) : undefined;
         list = list.filter((t) => {

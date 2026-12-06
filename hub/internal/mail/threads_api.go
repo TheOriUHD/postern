@@ -240,10 +240,22 @@ func (s *Service) filterMailboxes(ctx context.Context, userID, space, mailbox st
 	}
 	var set []string
 	if mailbox != "" {
-		if _, err := s.loadMailbox(ctx, s.d.Store.R, userID, mailbox); err != nil {
+		// One id, or several joined by commas (capability "mailboxSets").
+		seen := map[string]bool{}
+		for _, id := range strings.Split(mailbox, ",") {
+			id = strings.TrimSpace(id)
+			if id == "" || seen[id] {
+				continue
+			}
+			if _, err := s.loadMailbox(ctx, s.d.Store.R, userID, id); err != nil {
+				return nil, httpx.NotFound("Mailbox")
+			}
+			seen[id] = true
+			set = append(set, id)
+		}
+		if set == nil {
 			return nil, httpx.NotFound("Mailbox")
 		}
-		set = []string{mailbox}
 	}
 	if space != "" {
 		var raw string
@@ -258,9 +270,13 @@ func (s *Service) filterMailboxes(ctx context.Context, userID, space, mailbox st
 			for _, id := range ids {
 				in[id] = true
 			}
-			if !in[mailbox] {
-				set = []string{}
+			kept := []string{}
+			for _, id := range set {
+				if in[id] {
+					kept = append(kept, id)
+				}
 			}
+			set = kept
 		}
 	}
 	return nonNil(set), nil

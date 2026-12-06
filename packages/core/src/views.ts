@@ -27,13 +27,23 @@ export function parseView(view: ViewId): { kind: "folder" | "tag"; id: ID } | { 
   return { kind: "builtin", id: view };
 }
 
+/** The mailboxes a list query's `mailbox` names: one id, or several joined by commas. Empty: no filter. */
+export function queryMailboxIds(mailbox: string | undefined): ID[] {
+  return mailbox ? mailbox.split(",").filter(Boolean) : [];
+}
+
+/** A set of mailboxes as a query's `mailbox` (sorted, so the same set is the same list). */
+export function mailboxFilterValue(ids: readonly ID[]): string | undefined {
+  return ids.length ? [...new Set(ids)].sort().join(",") : undefined;
+}
+
 /**
  * Client-side view membership: does thread `t` belong in the result of `query`?
  * Returns undefined when the client can't decide (search, custom splits, unknown space) —
  * callers then keep the current state and revalidate from the Hub.
  */
 export function matchesQuery(t: ThreadSummary, query: ThreadListQuery, ctx: PredicateContext): boolean | undefined {
-  if (query.mailbox && !t.mailboxIds.includes(query.mailbox)) return false;
+  if (query.mailbox && !queryMailboxIds(query.mailbox).some((m) => t.mailboxIds.includes(m))) return false;
   if (query.space) {
     const space = ctx.spaces.get(query.space);
     if (!space) return undefined;
