@@ -20,8 +20,8 @@
     "chrono-node": "^2.10.3"
   },
   "devDependencies": {
-    "fake-indexeddb": "^6.2.7",
+    "fake-indexeddb": "^6.2.8",
     "typescript": "^5.9.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
