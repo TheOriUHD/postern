@@ -44,6 +44,7 @@ public final class ThreadDetailStore {
             let d = try await store.api.thread(threadId)
             let firstLoad = messages.isEmpty
             thread = d.thread
+            store.remember([d.thread])
             messages = d.messages
             error = nil
             if let b = d.newestBody { bodies[b.messageId] = .loaded(b) }

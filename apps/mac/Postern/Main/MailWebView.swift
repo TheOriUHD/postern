@@ -34,15 +34,15 @@ struct MailWebView: NSViewRepresentable {
         // Designed mail sits on a white sheet with rounded corners (a layer mask: SwiftUI's
         // clipShape does not clip a hosted web view reliably).
         view.wantsLayer = true
-        view.layer?.cornerRadius = appearance == .sheet ? 8 : 0
-        view.layer?.masksToBounds = appearance == .sheet
         return view
     }
 
     func updateNSView(_ view: MailBodyWebView, context: Context) {
         let dark = colorScheme == .dark && appearance == .themed
-        let key = "\(html.hashValue)|\(dark)|\(appearance)|\(engineOrigin ?? "")"
+        let key = "\(html.hashValue)|\(colorScheme == .dark)|\(appearance)|\(engineOrigin ?? "")"
         guard context.coordinator.loadedKey != key else { return }
+        view.layer?.cornerRadius = appearance == .themed ? 0 : 10
+        view.layer?.masksToBounds = appearance != .themed
         context.coordinator.loadedKey = key
         let look = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua) ?? view.effectiveAppearance
         let doc = EmailDocument.build(.init(

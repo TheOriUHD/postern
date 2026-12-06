@@ -17,8 +17,8 @@ struct PosternApp: App {
     }
 
     var body: some Scene {
-        Window("Postern", id: WindowID.main) {
-            MailWindowRoot()
+        WindowGroup("Postern", id: WindowID.main, for: SidebarItem.self) { $item in
+            MailWindowRoot(initial: item)
                 .environment(session)
         }
         .defaultSize(width: 1320, height: 820)
@@ -26,9 +26,17 @@ struct PosternApp: App {
         .commands {
             SidebarCommands()
             ToolbarCommands()
+            TextEditingCommands()
             MailCommands()
-            CommandGroup(replacing: .newItem) {}
         }
+
+        WindowGroup("New Message", id: WindowID.compose, for: ComposeRequest.self) { $request in
+            ComposeWindowRoot(request: request)
+                .environment(session)
+        }
+        .defaultSize(width: 760, height: 660)
+        .restorationBehavior(.disabled)
+        .commands { ComposeCommands() }
 
         Window("Welcome to Postern", id: WindowID.welcome) {
             WelcomeView()
@@ -44,6 +52,20 @@ struct PosternApp: App {
             SettingsView()
                 .environment(session)
         }
+
+        WindowGroup("Rule", id: SettingsWindowID.rule, for: RuleWindowTarget.self) { $target in
+            RuleEditorWindow(target: target ?? RuleWindowTarget())
+                .environment(session)
+        }
+        .defaultSize(width: 980, height: 720)
+        .restorationBehavior(.disabled)
+
+        Window("Hub Administration", id: SettingsWindowID.admin) {
+            AdminWindow()
+                .environment(session)
+        }
+        .defaultSize(width: 900, height: 640)
+        .restorationBehavior(.disabled)
     }
 }
 
@@ -55,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let s = Self.session, s.hasSavedSession {
             Task { await s.resume() }
         }
+        #if DEBUG
+        SettingsDevLaunch.openIfAsked()
+        #endif
     }
 
     func applicationWillTerminate(_ notification: Notification) {

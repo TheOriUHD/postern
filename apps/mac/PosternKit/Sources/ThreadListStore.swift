@@ -44,6 +44,7 @@ public final class ThreadListStore {
             let page = try await store.api.threads(query, limit: Self.pageSize)
             guard gen == generation else { return }
             threads = page.threads
+            store.remember(page.threads)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
             error = nil
@@ -66,6 +67,7 @@ public final class ThreadListStore {
             guard gen == generation else { return }
             let known = Set(threads.map(\.id))
             threads.append(contentsOf: page.threads.filter { !known.contains($0.id) })
+            store.remember(page.threads)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
@@ -79,6 +81,7 @@ public final class ThreadListStore {
         let gen = generation
         guard let page = try? await store.api.threads(query, limit: limit), gen == generation else { return }
         threads = page.threads
+        store.remember(page.threads)
         nextCursor = page.nextCursor
         hasMore = page.nextCursor != nil
         error = nil
@@ -99,14 +102,14 @@ public final class ThreadListStore {
         switch e {
         case .upsert(let t):
             if let i = threads.firstIndex(where: { $0.id == t.id }) {
-                if query.mayContain(t) {
+                if query.mayContain(t, folders: store.folderIndex) {
                     let moved = threads[i].sortKey != t.sortKey || threads[i].pinned != t.pinned
                     threads[i] = t
                     if moved { scheduleRefresh() }
                 } else {
                     threads.remove(at: i)
                 }
-            } else if query.view != "search", query.mayContain(t) {
+            } else if query.view != "search", query.mayContain(t, folders: store.folderIndex) {
                 scheduleRefresh()
             }
         case .delete(let id):

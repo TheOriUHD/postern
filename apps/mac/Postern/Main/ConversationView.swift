@@ -1,13 +1,16 @@
+import AppKit
 import PosternKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The reading pane: the conversation's subject, then each message, oldest first.
-/// Read history is folded to one line; unread and newest messages are open.
+/// The reading pane: subject and state, then each message, oldest first. Read history is
+/// folded; unread and newest messages are open. Replies are written under the conversation.
 struct ConversationView: View {
     let detail: ThreadDetailStore
-    let store: MailStore
-    let engineOrigin: String?
+    let model: WindowModel
+    @State private var showFolded = false
+
+    private var store: MailStore { model.store }
 
     var body: some View {
         Group {
@@ -20,49 +23,75 @@ struct ConversationView: View {
                     Button("Try Again") { Task { await detail.load() } }
                 }
             } else if detail.messages.isEmpty {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ConversationSkeleton()
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        header
-                        ForEach(detail.messages) { m in
-                            Divider().padding(.horizontal, 20)
-                            MessageView(message: m, detail: detail, store: store, engineOrigin: engineOrigin)
-                                .id(m.id)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            header
+                            if detail.thread?.screened == true, let sender = detail.messages.last(where: { !$0.isDraft })?.from {
+                                ScreenerBanner(email: sender.email, name: sender.displayName, model: model)
+                                    .padding(.horizontal, 20)
+                                    .padding(.bottom, 12)
+                            }
+                            messages
+                            replyArea
+                                .id("reply")
                         }
+                        .padding(.bottom, 28)
                     }
-                    .padding(.bottom, 24)
+                    .onChange(of: model.inlineReply?.id) { _, id in
+                        if id != nil { withAnimation { proxy.scrollTo("reply", anchor: .bottom) } }
+                    }
                 }
             }
         }
         .background(Color(nsColor: .textBackgroundColor))
     }
 
+    // MARK: Header
+
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(subject)
-                .font(.title2.weight(.semibold))
+                .font(.system(size: 20, weight: .semibold))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 6) {
+            FlowLayout(spacing: 6) {
                 ForEach(mailboxes) { mb in
-                    Chip(text: mb.title, color: mb.swiftColor, symbol: "tray.fill")
+                    MailChip(text: mb.title, color: mb.swiftColor, symbol: "tray.fill")
                 }
                 ForEach(tags) { tag in
-                    Chip(text: tag.name, color: tag.swiftColor, symbol: "tag.fill")
+                    MailChip(text: tag.name, color: tag.swiftColor, symbol: "tag.fill") {
+                        model.setTag([detail.threadId], tag: tag, add: false)
+                    }
                 }
-                if let n = detail.thread?.messageCount, n > 1 {
-                    Text("\(n) messages")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                if let t = detail.thread {
+                    if let s = t.snoozedUntil, s > Date() {
+                        MailChip(text: String(localized: "Snoozed until \(MailDate.long(s))"), color: .purple, symbol: "clock.fill",
+                                 removeLabel: "Unsnooze") { model.snooze([t.id], until: nil) }
+                    }
+                    if let f = t.followUpAt {
+                        MailChip(text: String(localized: "Follow-up \(MailDate.long(f))"), color: .purple, symbol: "arrowshape.turn.up.backward.badge.clock",
+                                 removeLabel: "Remove Follow-Up") { model.followUp([t.id], at: nil) }
+                    }
+                    if t.muted { MailChip(text: String(localized: "Muted"), color: .secondary, symbol: "bell.slash.fill") }
+                    if t.pinned { MailChip(text: String(localized: "Pinned"), color: .orange, symbol: "pin.fill") }
+                    if let m = detail.messages.last(where: { $0.listUnsubscribe != nil }) {
+                        Button {
+                            model.confirmation = .unsubscribe(t, m)
+                        } label: {
+                            MailChip(text: String(localized: "Unsubscribe"), color: .accentColor, symbol: "envelope.badge.shield.half.filled")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Unsubscribe from this mailing list and archive the conversation")
+                    }
                 }
             }
         }
         .padding(.horizontal, 20)
         .padding(.top, 18)
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
     }
 
     private var subject: String {
@@ -71,18 +100,120 @@ struct ConversationView: View {
     }
 
     private var mailboxes: [Mailbox] {
-        (detail.thread?.mailboxIds ?? []).compactMap { store.mailbox($0) }
+        store.mailboxes.count > 1 ? (detail.thread?.mailboxIds ?? []).compactMap { store.mailbox($0) } : []
     }
 
     private var tags: [PosternKit.Tag] {
         (detail.thread?.tagIds ?? []).compactMap { store.tag($0) }
     }
+
+    // MARK: Messages
+
+    /// Runs of three or more folded messages become one "N earlier messages" line.
+    private enum Item: Identifiable {
+        case message(Message)
+        case folded([Message])
+        var id: String {
+            switch self {
+            case .message(let m): m.id
+            case .folded(let ms): "fold-" + (ms.first?.id ?? "")
+            }
+        }
+    }
+
+    private var items: [Item] {
+        let shown = detail.messages.filter { !$0.isDraft }
+        guard !showFolded, store.settings.conversationView else { return shown.map(Item.message) }
+        var out: [Item] = []
+        var run: [Message] = []
+        func flush() {
+            if run.count >= 3 { out.append(.folded(run)) } else { out += run.map(Item.message) }
+            run = []
+        }
+        for (i, m) in shown.enumerated() {
+            if !detail.isExpanded(m.id) && i > 0 && i < shown.count - 1 { run.append(m) } else { flush(); out.append(.message(m)) }
+        }
+        flush()
+        return out
+    }
+
+    private var messages: some View {
+        ForEach(items) { item in
+            switch item {
+            case .message(let m):
+                Divider().padding(.horizontal, 20)
+                MessageView(message: m, detail: detail, model: model)
+                    .id(m.id)
+            case .folded(let ms):
+                Divider().padding(.horizontal, 20)
+                Button {
+                    withAnimation(.snappy) { showFolded = true }
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text("\(ms.count) earlier messages")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: Reply
+
+    @ViewBuilder
+    private var replyArea: some View {
+        if let r = model.inlineReply {
+            VStack(spacing: 0) {
+                ComposeView(model: r, style: .inline, close: { model.endInlineReply() }, popOut: { model.popOutInlineReply() })
+            }
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+            .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                if let d = store.drafts.first(where: { $0.threadId == detail.threadId }) {
+                    Button {
+                        model.compose(.init(kind: .draft(id: d.id)))
+                    } label: {
+                        Label("Continue Your Draft…", systemImage: "pencil")
+                    }
+                    .buttonStyle(.link)
+                }
+                HStack(spacing: 8) {
+                    let primary: ReplyMode = store.settings.defaultReply == .replyAll ? .replyAll : .reply
+                    Button { model.reply(primary) } label: {
+                        Label(primary == .reply ? "Reply" : "Reply All", systemImage: primary == .reply ? "arrowshape.turn.up.left" : "arrowshape.turn.up.left.2")
+                    }
+                    Button { model.reply(primary == .reply ? .replyAll : .reply) } label: {
+                        Label(primary == .reply ? "Reply All" : "Reply", systemImage: primary == .reply ? "arrowshape.turn.up.left.2" : "arrowshape.turn.up.left")
+                    }
+                    Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+                }
+                .controlSize(.large)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+        }
+    }
 }
 
-struct Chip: View {
+/// A rounded label with a colour and symbol; with `remove`, an × appears on hover.
+struct MailChip: View {
     let text: String
     let color: Color
     let symbol: String
+    var removeLabel: LocalizedStringKey = "Remove"
+    var remove: (() -> Void)?
+    @State private var hover = false
 
     var body: some View {
         HStack(spacing: 4) {
@@ -91,57 +222,95 @@ struct Chip: View {
                 .foregroundStyle(color)
             Text(text)
                 .lineLimit(1)
+            if let remove, hover {
+                Button(action: remove) {
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help(removeLabel)
+                .accessibilityLabel(removeLabel)
+            }
         }
         .font(.caption)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(color.opacity(0.12), in: Capsule())
+        .background(color.opacity(0.13), in: Capsule())
+        .onHover { hover = $0 }
     }
 }
 
-/// One message: folded to a line, or open with its header, warnings and body.
+/// First-time sender held by the Screener: let them in or screen them out.
+private struct ScreenerBanner: View {
+    let email: String
+    let name: String
+    let model: WindowModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.crop.circle.badge.questionmark")
+                .font(.title2)
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("First mail from \(name)").font(.headline)
+                Text("Let \(email) reach your Inbox from now on?").font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Screen Out") { model.screen(email, allow: false) }
+            Button("Allow") { model.screen(email, allow: true) }
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(12)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// One message: folded to a line, or open with its header, warnings, body and files.
 struct MessageView: View {
     let message: Message
     let detail: ThreadDetailStore
-    let store: MailStore
-    let engineOrigin: String?
+    let model: WindowModel
     @State private var bodyHeight: CGFloat = 40
     @State private var hovering = false
+    @State private var darkened: Bool?
+    @AppStorage("darkenDesignedMail") private var darkenByDefault = false
+    @Environment(\.colorScheme) private var scheme
 
     private var expanded: Bool { detail.isExpanded(message.id) }
+    private var store: MailStore { model.store }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             headerRow
-                .contentShape(Rectangle())
-                .onTapGesture { detail.toggle(message.id) }
-                .onHover { hovering = $0 }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(expanded ? "Folds this message" : "Shows this message")
             if expanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(message.warnings, id: \.self) { w in
-                        Banner(symbol: "exclamationmark.shield.fill", tint: .orange, text: w.message)
+                    ForEach(message.warnings.filter { $0.kind != "first_time_sender" }, id: \.self) { w in
+                        Banner(symbol: "exclamationmark.shield.fill", tint: .red, text: w.message)
+                    }
+                    if let invite = message.invite {
+                        InviteCard(invite: invite) { model.respond(message, $0) }
                     }
                     bodyView
                     if !message.fileAttachments.isEmpty {
-                        AttachmentStrip(attachments: message.fileAttachments)
+                        AttachmentStrip(attachments: message.fileAttachments, api: store.api)
                     }
                 }
-                .padding(.leading, 20 + 36 + 10)
+                .padding(.leading, 20 + 36 + 12)
                 .padding(.trailing, 20)
                 .padding(.bottom, 16)
             }
         }
+        .onHover { hovering = $0 }
+        .contextMenu { MessageMenu(message: message, detail: detail, model: model) }
     }
 
     private var headerRow: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             AvatarView(address: message.from, size: 36)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(message.from.displayName)
-                        .font(.headline)
+                        .font(.system(size: 13.5, weight: message.seen ? .semibold : .bold))
                         .lineLimit(1)
                     if expanded, message.from.name != nil {
                         Text(message.from.email)
@@ -149,13 +318,15 @@ struct MessageView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
+                            .textSelection(.enabled)
                     }
+                    if !message.seen { Circle().fill(Color.accentColor).frame(width: 7, height: 7) }
                     Spacer(minLength: 8)
-                    if message.flagged {
-                        Image(systemName: "flag.fill").foregroundStyle(.orange).font(.caption)
-                    }
-                    if !message.fileAttachments.isEmpty {
-                        Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption)
+                    if expanded && hovering {
+                        hoverActions
+                    } else {
+                        if message.flagged { Image(systemName: "star.fill").foregroundStyle(.orange).font(.caption) }
+                        if !message.fileAttachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
                     }
                     Text(expanded ? MailDate.long(message.date) : MailDate.short(message.date))
                         .font(.callout)
@@ -175,20 +346,60 @@ struct MessageView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        .background(hovering && !expanded ? Color.primary.opacity(0.03) : .clear)
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
+        .background(hovering && !expanded ? Color.primary.opacity(0.035) : .clear)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(expanded ? "Folds this message" : "Shows this message")
+    }
+
+    /// Reply, Reply All, Forward and More, shown while the pointer is over an open message.
+    private var hoverActions: some View {
+        HStack(spacing: 2) {
+            iconButton("arrowshape.turn.up.left", "Reply") { model.reply(.reply, to: message) }
+            iconButton("arrowshape.turn.up.left.2", "Reply All") { model.reply(.replyAll, to: message) }
+            iconButton("arrowshape.turn.up.right", "Forward") { model.reply(.forward, to: message) }
+            if isDesigned && scheme == .dark {
+                iconButton(isDarkened ? "sun.max" : "moon", isDarkened ? "Show Original Colors" : "Show in Dark") { darkened = !isDarkened }
+            }
+            Menu {
+                MessageMenu(message: message, detail: detail, model: model)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More")
+        }
+        .padding(.horizontal, 4)
+        .background(.regularMaterial, in: Capsule())
+        .transition(.opacity)
+    }
+
+    private func iconButton(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 24, height: 20)
+        }
+        .buttonStyle(.borderless)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
     @ViewBuilder
     private var recipients: some View {
-        let to = message.to.map(\.displayName).joined(separator: ", ")
-        let cc = message.cc.map(\.displayName).joined(separator: ", ")
+        let me = Set(store.mailboxes.map { $0.email.lowercased() })
+        let name: (Address) -> String = { me.contains($0.email.lowercased()) ? String(localized: "me") : $0.displayName }
+        let to = message.to.map(name).joined(separator: ", ")
+        let cc = message.cc.map(name).joined(separator: ", ")
         VStack(alignment: .leading, spacing: 1) {
             if !to.isEmpty {
-                (Text("To: ").foregroundStyle(.tertiary) + Text(to))
+                (Text("to ").foregroundStyle(.tertiary) + Text(to))
                     .lineLimit(2)
             }
             if !cc.isEmpty {
-                (Text("Cc: ").foregroundStyle(.tertiary) + Text(cc))
+                (Text("cc ").foregroundStyle(.tertiary) + Text(cc))
                     .lineLimit(2)
             }
         }
@@ -197,14 +408,19 @@ struct MessageView: View {
         .textSelection(.enabled)
     }
 
+    private var isDesigned: Bool {
+        if case .loaded(let b) = detail.bodies[message.id], let html = b.html { return EmailDocument.appearance(of: html) == .sheet }
+        return false
+    }
+
+    private var isDarkened: Bool { darkened ?? darkenByDefault }
+
     @ViewBuilder
     private var bodyView: some View {
         switch detail.bodies[message.id] {
         case .loaded(let b):
             if b.remoteContent == .blocked {
-                Banner(symbol: "photo.badge.exclamationmark", tint: .secondary,
-                       text: String(localized: "Remote images are hidden to protect your privacy."),
-                       action: (String(localized: "Load Images"), { detail.loadRemoteImages(message.id) }))
+                RemoteImagesBanner(message: message, model: model, detail: detail)
             }
             if let html = b.html {
                 webBody(html)
@@ -214,42 +430,114 @@ struct MessageView: View {
                 Text("This message has no text.")
                     .foregroundStyle(.secondary)
             }
+            if b.trackersBlocked > 0 {
+                Label("\(b.trackersBlocked) trackers blocked", systemImage: "shield.lefthalf.filled")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         case .failed(let error):
             Banner(symbol: "exclamationmark.triangle.fill", tint: .orange, text: error,
                    action: (String(localized: "Try Again"), { Task { await detail.loadBody(message.id) } }))
         case .loading, nil:
-            ProgressView()
-                .controlSize(.small)
-                .frame(maxWidth: .infinity, minHeight: 60)
+            if message.bodyState == .unavailable {
+                Text("This message's text isn't available on this device.").foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(0..<4, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.12))
+                            .frame(maxWidth: i == 3 ? 220 : .infinity).frame(height: 10)
+                    }
+                }
+                .padding(.vertical, 6)
+                .accessibilityLabel("Loading message")
+            }
         }
     }
 
     private func webBody(_ html: String, appearance: EmailDocument.Appearance? = nil) -> some View {
-        let look = appearance ?? EmailDocument.appearance(of: html)
-        return MailWebView(html: html, appearance: look, engineOrigin: engineOrigin, height: $bodyHeight)
+        var look = appearance ?? EmailDocument.appearance(of: html)
+        if look == .sheet, scheme == .dark, isDarkened { look = .sheetDarkened }
+        return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight)
             .frame(height: max(bodyHeight, 20))
             .overlay {
-                if look == .sheet {
-                    RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08))
+                if look != .themed {
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))
                 }
             }
+            .shadow(color: look != .themed && scheme == .light ? .black.opacity(0.05) : .clear, radius: 4, y: 1)
     }
 }
 
-struct AvatarView: View {
-    let address: Address
-    let size: CGFloat
+/// Pictures from the sender are blocked: load once, or always for this sender or domain.
+private struct RemoteImagesBanner: View {
+    let message: Message
+    let model: WindowModel
+    let detail: ThreadDetailStore
 
     var body: some View {
-        Circle()
-            .fill(Avatar.color(address.email).gradient)
-            .overlay {
-                Text(Avatar.initials(address))
-                    .font(.system(size: size * 0.4, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white)
+        HStack(spacing: 8) {
+            Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
+            Text("Pictures from the sender are hidden to protect your privacy.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Menu {
+                Button("Always Load from \(message.from.email)") { model.allowImages(message.from.email, message: message) }
+                if let domain = siteDomain {
+                    Button("Always Load from \(domain)") { model.allowImages("@\(domain)", message: message) }
+                }
+            } label: {
+                Text("Load Pictures")
+            } primaryAction: {
+                detail.loadRemoteImages(message.id)
             }
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+            .menuStyle(.borderedButton)
+            .controlSize(.small)
+            .fixedSize()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// A company's domain (not a free mail provider's, where "everyone" would be allowed).
+    private var siteDomain: String? {
+        guard let d = message.from.email.split(separator: "@").last.map({ String($0).lowercased() }) else { return nil }
+        let free: Set<String> = ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com", "mac.com",
+                                 "gmx.de", "gmx.net", "web.de", "aol.com", "proton.me", "protonmail.com", "t-online.de", "mail.com", "yandex.ru", "fastmail.com"]
+        return free.contains(d) ? nil : d
+    }
+}
+
+/// The per-message menu (hover ••• and right-click).
+struct MessageMenu: View {
+    let message: Message
+    let detail: ThreadDetailStore
+    let model: WindowModel
+
+    var body: some View {
+        let sender = message.from.email
+        Button("Reply", systemImage: "arrowshape.turn.up.left") { model.reply(.reply, to: message) }
+        Button("Reply All", systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
+        Button("Forward", systemImage: "arrowshape.turn.up.right") { model.reply(.forward, to: message) }
+        Divider()
+        Button("Mark as Unread from Here", systemImage: "envelope.badge") { model.markUnreadFromHere(message) }
+        Button("Copy Sender Address", systemImage: "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(sender, forType: .string)
+        }
+        if detail.thread?.isVip == true {
+            Button("Remove \(sender) from VIPs", systemImage: "crown") { model.setVIP(sender, false) }
+        } else {
+            Button("Mark \(sender) as VIP", systemImage: "crown") { model.setVIP(sender, true) }
+        }
+        Divider()
+        Button("View Source", systemImage: "chevron.left.forwardslash.chevron.right") { model.sourceMessage = message }
+        Button("Print Conversation…", systemImage: "printer") { Printing.printConversation(detail, model: model) }
+        Divider()
+        Button("Move This Message to Trash", systemImage: "trash") { model.trashMessage(message) }
+        Button("Block \(sender)…", systemImage: "hand.raised") { model.confirmation = .block(sender) }
     }
 }
 
@@ -264,7 +552,7 @@ struct Banner: View {
             Image(systemName: symbol).foregroundStyle(tint)
             Text(text)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(tint == .red ? .primary : .secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let action {
@@ -274,37 +562,104 @@ struct Banner: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
+        .background((tint == .red ? Color.red.opacity(0.08) : Color.primary.opacity(0.04)), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
-/// The message's files (name, kind and size). Opening them comes with Quick Look in step 4.
-struct AttachmentStrip: View {
-    let attachments: [Attachment]
+/// A calendar invitation in the message: when, where, who, and Going / Maybe / Can't Go.
+private struct InviteCard: View {
+    let invite: CalendarInvite
+    let respond: (String) -> Void
 
     var body: some View {
-        FlowLayout(spacing: 6) {
-            ForEach(attachments) { a in
-                HStack(spacing: 6) {
-                    Image(nsImage: NSWorkspace.shared.icon(for: .init(mimeType: a.contentType) ?? .data))
-                        .resizable()
-                        .frame(width: 20, height: 20)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(a.filename.isEmpty ? String(localized: "Attachment") : a.filename)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(a.size.formatted(.byteCount(style: .file)))
-                            .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 0) {
+                Text(invite.start.formatted(.dateTime.month(.abbreviated)).uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 2)
+                    .background(Color.red)
+                Text(invite.start.formatted(.dateTime.day()))
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 2)
+            }
+            .frame(width: 48)
+            .background(Color(nsColor: .controlBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(invite.summary.isEmpty ? String(localized: "Invitation") : invite.summary).font(.headline)
+                    if invite.isCanceled {
+                        Text("Canceled").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                            .padding(.horizontal, 6).background(Capsule().fill(Color.red.opacity(0.12)))
                     }
-                    .font(.caption)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .frame(maxWidth: 240, alignment: .leading)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
-                .help(a.filename)
+                Text(timeText).font(.callout).foregroundStyle(.secondary)
+                if let loc = invite.location { Label(loc, systemImage: "mappin.and.ellipse").font(.callout).foregroundStyle(.secondary) }
+                if let org = invite.organizer { Text("Organizer: \(org.displayName)").font(.caption).foregroundStyle(.secondary) }
+                if !invite.attendees.isEmpty {
+                    let going = invite.attendees.filter { $0.status == "accepted" }.count
+                    Text("\(invite.attendees.count) invited · \(going) going").font(.caption).foregroundStyle(.secondary)
+                }
+                if invite.canRespond && !invite.isCanceled {
+                    HStack(spacing: 6) {
+                        rsvp("Going", "accepted")
+                        rsvp("Maybe", "tentative")
+                        rsvp("Can't Go", "declined")
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func rsvp(_ label: LocalizedStringKey, _ value: String) -> some View {
+        Button { respond(value) } label: {
+            HStack(spacing: 4) {
+                if invite.myStatus == value { Image(systemName: "checkmark") }
+                Text(label)
             }
         }
+        .buttonStyle(.bordered)
+        .tint(invite.myStatus == value ? .accentColor : nil)
+        .controlSize(.small)
+    }
+
+    private var timeText: String {
+        if invite.allDay { return invite.start.formatted(date: .complete, time: .omitted) }
+        let start = invite.start.formatted(date: .abbreviated, time: .shortened)
+        guard let end = invite.end else { return start }
+        let sameDay = Calendar.current.isDate(invite.start, inSameDayAs: end)
+        return "\(start) – \(sameDay ? end.formatted(date: .omitted, time: .shortened) : end.formatted(date: .abbreviated, time: .shortened))"
+    }
+}
+
+/// Placeholder while a conversation opens.
+private struct ConversationSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15)).frame(width: 320, height: 18)
+            HStack(spacing: 12) {
+                Circle().fill(Color.secondary.opacity(0.15)).frame(width: 36, height: 36)
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15)).frame(width: 160, height: 11)
+                    RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.1)).frame(width: 220, height: 9)
+                }
+            }
+            ForEach(0..<5, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.1)).frame(maxWidth: i == 4 ? 240 : .infinity).frame(height: 10)
+            }
+            Spacer()
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityLabel("Loading conversation")
     }
 }
 

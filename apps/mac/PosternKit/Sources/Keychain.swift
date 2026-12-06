@@ -37,7 +37,13 @@ public struct SessionKeychain: Sendable {
     public let service: String
     public let account: String
 
+    #if DEBUG
+    /// Debug builds may use their own item (POSTERN_DEV_KEYCHAIN_SERVICE) so parallel dev copies don't collide.
+    public static let standard = SessionKeychain(
+        service: ProcessInfo.processInfo.environment["POSTERN_DEV_KEYCHAIN_SERVICE"] ?? "app.postern.hub-session", account: "default")
+    #else
     public static let standard = SessionKeychain(service: "app.postern.hub-session", account: "default")
+    #endif
 
     public init(service: String, account: String) {
         self.service = service
@@ -51,6 +57,15 @@ public struct SessionKeychain: Sendable {
     }
 
     public func load() -> StoredSession? {
+        #if DEBUG
+        // POSTERN_DEV_KEYCHAIN_SERVICE=env: the dev sign-in comes from the environment only
+        // (works while the login keychain is locked; nothing is stored).
+        if service == "env" {
+            let env = ProcessInfo.processInfo.environment
+            guard let hub = env["POSTERN_DEV_HUB_URL"], let token = env["POSTERN_DEV_HUB_TOKEN"] else { return nil }
+            return StoredSession(hubURL: hub, token: token, hubName: "Development Hub")
+        }
+        #endif
         var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -60,6 +75,9 @@ public struct SessionKeychain: Sendable {
     }
 
     public func save(_ session: StoredSession) throws {
+        #if DEBUG
+        if service == "env" { return }
+        #endif
         let data = try JSONEncoder().encode(session)
         let update: [String: Any] = [kSecValueData as String: data]
         var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
@@ -74,6 +92,9 @@ public struct SessionKeychain: Sendable {
     }
 
     public func delete() {
+        #if DEBUG
+        if service == "env" { return }
+        #endif
         SecItemDelete(query as CFDictionary)
     }
 }

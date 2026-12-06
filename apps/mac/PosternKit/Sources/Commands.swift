@@ -1,0 +1,277 @@
+import Foundation
+
+/// POST /api/v1/commands: every command type the engine accepts
+/// (hub/internal/mail/commands.go `applyCommand`, protocol Command union).
+public enum MailCommand: Sendable, Hashable {
+    case markRead(threadIds: [ID], read: Bool)
+    case flag(threadIds: [ID], flagged: Bool)
+    case archive(threadIds: [ID])
+    case moveToInbox(threadIds: [ID])
+    case trash(threadIds: [ID])
+    case spam(threadIds: [ID], spam: Bool)
+    /// Permanent; every message must already be in Trash or Spam.
+    case delete(threadIds: [ID])
+    case move(threadIds: [ID], folderId: ID)
+    case tag(threadIds: [ID], tagId: ID, add: Bool)
+    /// nil clears the snooze.
+    case snooze(threadIds: [ID], until: Date?)
+    case pin(threadIds: [ID], pinned: Bool)
+    case mute(threadIds: [ID], muted: Bool)
+    /// nil clears the reminder.
+    case followUp(threadIds: [ID], at: Date?)
+    case messageMarkRead(messageIds: [ID], read: Bool)
+    case messageFlag(messageIds: [ID], flagged: Bool)
+    case messageTrash(messageIds: [ID])
+    case folderMarkAllRead(folderId: ID)
+    case senderVIP(email: String, vip: Bool)
+    case senderBlock(email: String, blocked: Bool)
+    /// `email` may be a domain key ("@example.com").
+    case senderAllowImages(email: String, allow: Bool)
+    /// decision: "allow" or "block".
+    case senderScreen(email: String, decision: String)
+    case unsubscribe(threadId: ID)
+    /// response: accepted, tentative or declined.
+    case inviteRespond(messageId: ID, response: String)
+
+    public var threadIds: [ID] {
+        switch self {
+        case .markRead(let t, _), .flag(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t), .spam(let t, _), .delete(let t),
+             .move(let t, _), .tag(let t, _, _), .snooze(let t, _), .pin(let t, _), .mute(let t, _), .followUp(let t, _):
+            return t
+        case .unsubscribe(let t): return [t]
+        default: return []
+        }
+    }
+
+    public var type: String {
+        switch self {
+        case .markRead: "thread.markRead"
+        case .flag: "thread.flag"
+        case .archive: "thread.archive"
+        case .moveToInbox: "thread.moveToInbox"
+        case .trash: "thread.trash"
+        case .spam: "thread.spam"
+        case .delete: "thread.delete"
+        case .move: "thread.move"
+        case .tag: "thread.tag"
+        case .snooze: "thread.snooze"
+        case .pin: "thread.pin"
+        case .mute: "thread.mute"
+        case .followUp: "thread.followUp"
+        case .messageMarkRead: "message.markRead"
+        case .messageFlag: "message.flag"
+        case .messageTrash: "message.trash"
+        case .folderMarkAllRead: "folder.markAllRead"
+        case .senderVIP: "sender.vip"
+        case .senderBlock: "sender.block"
+        case .senderAllowImages: "sender.allowImages"
+        case .senderScreen: "sender.screen"
+        case .unsubscribe: "thread.unsubscribe"
+        case .inviteRespond: "invite.respond"
+        }
+    }
+
+    /// The JSON object for the batch, with a client-generated id (retries are idempotent).
+    public func json(id: String) -> [String: JSONValue] {
+        var o: [String: JSONValue] = ["id": .string(id), "type": .string(type)]
+        func ids(_ key: String, _ v: [ID]) { o[key] = .array(v.map(JSONValue.string)) }
+        func date(_ key: String, _ d: Date?) { o[key] = d.map { .string(APIJSON.formatDate($0)) } ?? .null }
+        switch self {
+        case .markRead(let t, let read): ids("threadIds", t); o["read"] = .bool(read)
+        case .flag(let t, let flagged): ids("threadIds", t); o["flagged"] = .bool(flagged)
+        case .archive(let t), .moveToInbox(let t), .trash(let t), .delete(let t): ids("threadIds", t)
+        case .spam(let t, let spam): ids("threadIds", t); o["spam"] = .bool(spam)
+        case .move(let t, let f): ids("threadIds", t); o["folderId"] = .string(f)
+        case .tag(let t, let tag, let add): ids("threadIds", t); o["tagId"] = .string(tag); o["add"] = .bool(add)
+        case .snooze(let t, let until): ids("threadIds", t); date("until", until)
+        case .pin(let t, let pinned): ids("threadIds", t); o["pinned"] = .bool(pinned)
+        case .mute(let t, let muted): ids("threadIds", t); o["muted"] = .bool(muted)
+        case .followUp(let t, let at): ids("threadIds", t); date("at", at)
+        case .messageMarkRead(let m, let read): ids("messageIds", m); o["read"] = .bool(read)
+        case .messageFlag(let m, let flagged): ids("messageIds", m); o["flagged"] = .bool(flagged)
+        case .messageTrash(let m): ids("messageIds", m)
+        case .folderMarkAllRead(let f): o["folderId"] = .string(f)
+        case .senderVIP(let e, let vip): o["email"] = .string(e); o["vip"] = .bool(vip)
+        case .senderBlock(let e, let blocked): o["email"] = .string(e); o["blocked"] = .bool(blocked)
+        case .senderAllowImages(let e, let allow): o["email"] = .string(e); o["allow"] = .bool(allow)
+        case .senderScreen(let e, let d): o["email"] = .string(e); o["decision"] = .string(d)
+        case .unsubscribe(let t): o["threadId"] = .string(t)
+        case .inviteRespond(let m, let r): o["messageId"] = .string(m); o["response"] = .string(r)
+        }
+        return o
+    }
+
+    /// Commands whose effect on the list is shown before the engine answers.
+    public var removesFromInbox: Bool {
+        switch self {
+        case .archive, .trash, .spam(_, true), .delete, .move, .snooze(_, .some), .mute(_, true): true
+        default: false
+        }
+    }
+}
+
+/// Folder roles by id and by mailbox, for working out where a thread goes.
+public struct FolderIndex: Sendable {
+    let byId: [ID: Folder]
+
+    public init(_ folders: [Folder]) {
+        byId = Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    public func role(_ id: ID) -> FolderRole? { byId[id]?.role }
+
+    func folders(_ mailboxIds: [ID], role: FolderRole) -> [ID] {
+        byId.values.filter { mailboxIds.contains($0.mailboxId) && $0.role == role }.map(\.id).sorted()
+    }
+
+    func without(_ ids: [ID], roles: Set<FolderRole>) -> [ID] {
+        ids.filter { id in role(id).map { !roles.contains($0) } ?? true }
+    }
+
+    func isIn(_ t: ThreadSummary, _ role: FolderRole) -> Bool {
+        t.folderIds.contains { self.role($0) == role }
+    }
+}
+
+/// What a command does to a thread summary right away (packages/core outbox.ts
+/// `applyOptimistic`). The change feed brings the server's version shortly after.
+public enum Optimistic {
+    /// nil when the thread is gone for good (delete).
+    public static func apply(_ cmd: MailCommand, to t: ThreadSummary, folders: FolderIndex) -> ThreadSummary? {
+        guard cmd.threadIds.contains(t.id) else { return t }
+        var t = t
+        func uniq(_ a: [ID]) -> [ID] { var seen = Set<ID>(); return a.filter { seen.insert($0).inserted } }
+        switch cmd {
+        case .markRead(_, let read): t.unreadCount = read ? 0 : max(1, t.unreadCount)
+        case .flag(_, let f): t.flagged = f
+        case .archive:
+            t.inInbox = false
+            t.folderIds = uniq(folders.without(t.folderIds, roles: [.inbox]) + folders.folders(t.mailboxIds, role: .archive))
+        case .moveToInbox:
+            t.inInbox = true
+            t.folderIds = uniq(folders.without(t.folderIds, roles: [.trash, .spam, .archive]) + folders.folders(t.mailboxIds, role: .inbox))
+        case .trash:
+            t.inInbox = false
+            t.pinned = false
+            t.folderIds = folders.folders(t.mailboxIds, role: .trash)
+        case .spam(_, let spam):
+            if spam {
+                t.inInbox = false
+                t.pinned = false
+                t.folderIds = folders.folders(t.mailboxIds, role: .spam)
+            } else {
+                t.inInbox = true
+                t.folderIds = uniq(folders.without(t.folderIds, roles: [.spam]) + folders.folders(t.mailboxIds, role: .inbox))
+            }
+        case .delete: return nil
+        case .move(_, let folderId):
+            guard let target = folders.byId[folderId] else { return t }
+            let kept = t.folderIds.filter { folders.byId[$0].map { $0.mailboxId != target.mailboxId } ?? false }
+            t.folderIds = uniq(kept + [folderId])
+            t.inInbox = target.role == .inbox
+        case .tag(_, let tag, let add):
+            if add { if !t.tagIds.contains(tag) { t.tagIds.append(tag) } } else { t.tagIds.removeAll { $0 == tag } }
+        case .snooze(_, let until):
+            t.snoozedUntil = until
+            if until == nil { t.inInbox = true }
+        case .pin(_, let p): t.pinned = p
+        case .mute(_, let m):
+            t.muted = m
+            if m { t.inInbox = false }
+        case .followUp(_, let at): t.followUpAt = at
+        case .unsubscribe: break
+        default: break
+        }
+        return t
+    }
+}
+
+/// The commands that undo a command, worked out from the threads as they were before it
+/// (packages/core outbox.ts `inverseOf`). nil: cannot be undone.
+public enum Inverse {
+    public static func of(_ cmd: MailCommand, before: [ThreadSummary], folders: FolderIndex) -> [MailCommand]? {
+        let threads = before.filter { cmd.threadIds.contains($0.id) }
+        func ids(_ ts: [ThreadSummary]) -> [ID] { ts.map(\.id) }
+        func nonEmpty(_ cs: [MailCommand]) -> [MailCommand] { cs.filter { $0.threadIds.isEmpty == false || !$0.isThreadCommand } }
+        func restoreLocation(_ ts: [ThreadSummary], ignore: Set<FolderRole>) -> [MailCommand] {
+            var out: [MailCommand] = []
+            let inbox = ts.filter(\.inInbox)
+            if !inbox.isEmpty { out.append(.moveToInbox(threadIds: ids(inbox))) }
+            let skip = ignore.union([.inbox, .all, .starred, .important, .drafts, .sent])
+            var groups: [(ID, [ThreadSummary])] = []
+            for t in ts where !t.inInbox {
+                let key: ID
+                if folders.isIn(t, .trash), !ignore.contains(.trash) { key = "#trash" }
+                else if folders.isIn(t, .spam), !ignore.contains(.spam) { key = "#spam" }
+                else { key = folders.without(t.folderIds, roles: skip.union([.trash, .spam])).first ?? "" }
+                if let i = groups.firstIndex(where: { $0.0 == key }) { groups[i].1.append(t) } else { groups.append((key, [t])) }
+            }
+            for (key, group) in groups {
+                switch key {
+                case "#trash": out.append(.trash(threadIds: ids(group)))
+                case "#spam": out.append(.spam(threadIds: ids(group), spam: true))
+                case "": out.append(.archive(threadIds: ids(group)))
+                default:
+                    if folders.role(key) == .archive { out.append(.archive(threadIds: ids(group))) }
+                    else { out.append(.move(threadIds: ids(group), folderId: key)) }
+                }
+            }
+            return out
+        }
+        func grouped<K: Hashable>(_ key: (ThreadSummary) -> K) -> [(K, [ThreadSummary])] {
+            var out: [(K, [ThreadSummary])] = []
+            for t in threads {
+                let k = key(t)
+                if let i = out.firstIndex(where: { $0.0 == k }) { out[i].1.append(t) } else { out.append((k, [t])) }
+            }
+            return out
+        }
+
+        switch cmd {
+        case .markRead(_, let read):
+            return nonEmpty([.markRead(threadIds: ids(threads.filter { ($0.unreadCount == 0) != read }), read: !read)])
+        case .flag(_, let f):
+            return nonEmpty([.flag(threadIds: ids(threads.filter { $0.flagged != f }), flagged: !f)])
+        case .archive:
+            return nonEmpty([.moveToInbox(threadIds: ids(threads.filter(\.inInbox)))])
+        case .moveToInbox:
+            return restoreLocation(threads.filter { !$0.inInbox }, ignore: [.inbox])
+        case .trash:
+            return restoreLocation(threads, ignore: [.trash])
+        case .spam(let t, let spam):
+            return spam ? restoreLocation(threads, ignore: [.spam]) : [.spam(threadIds: t, spam: true)]
+        case .move:
+            return restoreLocation(threads, ignore: [])
+        case .tag(_, let tag, let add):
+            return nonEmpty([.tag(threadIds: ids(threads.filter { $0.tagIds.contains(tag) != add }), tagId: tag, add: !add)])
+        case .snooze(_, let until):
+            return grouped(\.snoozedUntil).filter { $0.0 != until }.map { .snooze(threadIds: ids($0.1), until: $0.0) }
+        case .pin(_, let p):
+            return nonEmpty([.pin(threadIds: ids(threads.filter { $0.pinned != p }), pinned: !p)])
+        case .mute(_, let m):
+            var out = nonEmpty([.mute(threadIds: ids(threads.filter { $0.muted != m }), muted: !m)])
+            // Mute also archives: bring back what was in the Inbox.
+            if m { out += nonEmpty([.moveToInbox(threadIds: ids(threads.filter(\.inInbox)))]) }
+            return out
+        case .followUp(_, let at):
+            return grouped(\.followUpAt).filter { $0.0 != at }.map { .followUp(threadIds: ids($0.1), at: $0.0) }
+        case .senderVIP(let e, let v): return [.senderVIP(email: e, vip: !v)]
+        case .senderBlock(let e, let b): return [.senderBlock(email: e, blocked: !b)]
+        case .senderAllowImages(let e, let a): return [.senderAllowImages(email: e, allow: !a)]
+        case .senderScreen(let e, let d): return d == "block" ? [.senderScreen(email: e, decision: "allow")] : nil
+        case .messageMarkRead(let m, let read): return [.messageMarkRead(messageIds: m, read: !read)]
+        case .messageFlag(let m, let f): return [.messageFlag(messageIds: m, flagged: !f)]
+        case .delete, .messageTrash, .folderMarkAllRead, .unsubscribe, .inviteRespond:
+            return nil
+        }
+    }
+}
+
+extension MailCommand {
+    var isThreadCommand: Bool {
+        switch self {
+        case .markRead, .flag, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp: true
+        default: false
+        }
+    }
+}

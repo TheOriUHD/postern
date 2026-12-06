@@ -1,8 +1,12 @@
+import AppKit
 import PosternKit
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// The main window's content for each sign-in phase.
+/// The main window's content for each sign-in phase. Each mail window (or tab) opens at
+/// `initial`, or where the window was when the app last quit.
 struct MailWindowRoot: View {
+    var initial: SidebarItem?
     @Environment(AppSession.self) private var session
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
@@ -12,12 +16,15 @@ struct MailWindowRoot: View {
             switch session.phase {
             case .ready:
                 if let store = session.store {
-                    MailWindow(store: store, engineOrigin: session.engineEndpoint?.url.absoluteString)
+                    MailWindow(store: store, engineOrigin: session.engineEndpoint?.url.absoluteString, initial: initial)
                         .id(ObjectIdentifier(store))
                 }
             case .starting(let hub):
-                VStack(spacing: 12) {
-                    ProgressView()
+                VStack(spacing: 14) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                    ProgressView().controlSize(.small)
                     Text("Opening your mail…")
                         .font(.headline)
                     Text(URL(string: hub)?.host() ?? hub)
@@ -41,6 +48,7 @@ struct MailWindowRoot: View {
             }
         }
         .frame(minWidth: 900, minHeight: 520)
+        .onAppear { ComposeRouter.shared.openWindow = openWindow }
         .onChange(of: session.phase, initial: true) { _, phase in
             if case .signedOut = phase {
                 openWindow(id: WindowID.welcome)
@@ -50,18 +58,23 @@ struct MailWindowRoot: View {
     }
 }
 
-/// Sidebar, conversation list and reading pane.
+/// Sidebar, conversation list and reading pane, with the toolbar, sheets and notices.
 struct MailWindow: View {
     let store: MailStore
     let engineOrigin: String?
     @State private var model: WindowModel
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var keys = KeyShortcutMonitor()
     @FocusState private var searchFocused: Bool
+    @SceneStorage("sidebarItem") private var savedPlace: String?
+    @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.controlActiveState) private var activeState
 
-    init(store: MailStore, engineOrigin: String?) {
+    init(store: MailStore, engineOrigin: String?, initial: SidebarItem? = nil) {
         self.store = store
         self.engineOrigin = engineOrigin
-        _model = State(initialValue: WindowModel(store: store))
+        _model = State(initialValue: WindowModel(store: store, engineOrigin: engineOrigin, restore: initial))
     }
 
     var body: some View {
@@ -70,11 +83,20 @@ struct MailWindow: View {
             SidebarView(model: model)
         } content: {
             ThreadListView(model: model)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
         } detail: {
             detail
         }
         .navigationSplitViewStyle(.balanced)
+        .navigationTitle(model.title)
+        .navigationSubtitle(model.subtitle)
         .searchable(text: $model.searchText, placement: .toolbar, prompt: Text("Search"))
+        .searchSuggestions {
+            ForEach(model.suggestions, id: \.self) { s in
+                Label(s.label, systemImage: s.kind == "contact" || s.kind == "from" ? "person.crop.circle" : s.kind == "operator" ? "command" : "magnifyingglass")
+                    .searchCompletion(Self.replacingLastToken(model.searchText, with: s.insert))
+            }
+        }
         .searchFocused($searchFocused)
         .onSubmit(of: .search) { model.submitSearch() }
         .onChange(of: model.searchFocused) { _, want in
@@ -83,72 +105,368 @@ struct MailWindow: View {
                 model.searchFocused = false
             }
         }
-        .toolbar { MailToolbar(model: model) }
-        .focusedSceneValue(\.windowModel, model)
-        .alert("Couldn't Change This Conversation", isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.actionError ?? "")
+        .toolbar(id: "mail") { MailToolbar(model: model) }
+        .toolbarRole(.editor)
+        .overlay { ToastOverlay() }
+        .sheet(item: $model.picker) { kind in PickerSheet(model: model, kind: kind) }
+        .sheet(isPresented: $model.paletteShown) { CommandPalette(model: model) }
+        .sheet(isPresented: $model.helpShown) { ShortcutsHelp(model: model) }
+        .sheet(item: $model.sourceMessage) { m in SourceView(message: m, api: store.api) }
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } }),
+                            presenting: model.confirmation) { c in
+            confirmActions(c)
+        } message: { c in
+            Text(confirmMessage(c))
         }
-        .onDisappear { model.close() }
+        .focusedSceneValue(\.windowModel, model)
+        .background(WindowAccessor { window in
+            keys.attach(window: window, model: model)
+            if model.undoManager == nil { model.undoManager = window.undoManager }
+            window.tabbingIdentifier = "postern.mail"
+            if let parent = TabRequest.parent, parent !== window {
+                TabRequest.parent = nil
+                parent.addTabbedWindow(window, ordered: .above)
+                window.makeKeyAndOrderFront(nil)
+            }
+        })
+        .onAppear {
+            if let undoManager { model.undoManager = undoManager }
+            model.start()
+            WindowModel.active = model
+            ComposeRouter.shared.openWindow = openWindow
+            if model.sidebar == .inbox, let raw = savedPlace, let data = raw.data(using: .utf8),
+               let item = try? JSONDecoder().decode(SidebarItem.self, from: data), item != .inbox {
+                model.go(to: item)
+            }
+        }
+        .onChange(of: undoManager) { _, u in if let u { model.undoManager = u } }
+        .onChange(of: activeState) { _, s in
+            if s == .key { WindowModel.active = model }
+        }
+        .onChange(of: model.sidebar) { _, item in
+            if let item, let data = try? JSONEncoder().encode(item) { savedPlace = String(data: data, encoding: .utf8) }
+        }
+        .onDisappear {
+            keys.detach()
+            model.close()
+        }
+    }
+
+    /// "invoice fr" + "from:fred@x.test " → "invoice from:fred@x.test ".
+    static func replacingLastToken(_ text: String, with insert: String) -> String {
+        guard let r = text.range(of: #"\S*$"#, options: .regularExpression) else { return insert }
+        return text.replacingCharacters(in: r, with: insert)
     }
 
     @ViewBuilder
     private var detail: some View {
         if let d = model.detail {
-            ConversationView(detail: d, store: store, engineOrigin: engineOrigin)
+            ConversationView(detail: d, model: model)
                 .id(d.threadId)
         } else if model.selection.count > 1 {
-            ContentUnavailableView("\(model.selection.count) Conversations Selected", systemImage: "square.stack")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .textBackgroundColor))
+            MultiSelectionView(model: model)
         } else {
-            ContentUnavailableView("No Conversation Selected", systemImage: "envelope")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .textBackgroundColor))
+            VStack(spacing: 10) {
+                Image(systemName: "envelope.open")
+                    .font(.system(size: 44, weight: .thin))
+                    .foregroundStyle(.tertiary)
+                Text("No Conversation Selected")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.secondary)
+                if !model.list.threads.isEmpty {
+                    Text("Press J or K to move through the list, or ⌘K for every command.")
+                        .font(.callout)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .textBackgroundColor))
+        }
+    }
+
+    private var confirmTitle: String {
+        switch model.confirmation {
+        case .deleteForever(let ids): ids.count == 1 ? String(localized: "Delete this conversation forever?") : String(localized: "Delete \(ids.count) conversations forever?")
+        case .unsubscribe: String(localized: "Unsubscribe from this mailing list?")
+        case .block(let email): String(localized: "Block \(email)?")
+        case nil: ""
+        }
+    }
+
+    private func confirmMessage(_ c: PendingConfirmation) -> String {
+        switch c {
+        case .deleteForever: String(localized: "This can't be undone.")
+        case .unsubscribe(_, let m): String(localized: "Postern asks \(m.from.email) to stop sending to you, and archives this conversation.")
+        case .block: String(localized: "Their mail goes straight to Junk from now on. You can unblock them in Settings.")
+        }
+    }
+
+    @ViewBuilder
+    private func confirmActions(_ c: PendingConfirmation) -> some View {
+        switch c {
+        case .deleteForever(let ids):
+            Button("Delete Forever", role: .destructive) { model.deleteForever(ids) }
+        case .unsubscribe(let t, _):
+            Button("Unsubscribe and Archive") { model.unsubscribe(t) }
+        case .block(let email):
+            Button("Block", role: .destructive) { model.block(email) }
+        }
+        Button("Cancel", role: .cancel) {}
+    }
+}
+
+/// Several conversations selected: what they are and what can be done to all of them.
+private struct MultiSelectionView: View {
+    let model: WindowModel
+
+    var body: some View {
+        let n = model.selection.count
+        VStack(spacing: 16) {
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
+                        .frame(width: 120, height: 84)
+                        .rotationEffect(.degrees(Double(i - 1) * 6))
+                        .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+                }
+                Image(systemName: "envelope.fill").font(.largeTitle).foregroundStyle(Color.accentColor)
+            }
+            .padding(.bottom, 6)
+            Text("\(n) Conversations Selected").font(.title2.weight(.semibold))
+            HStack(spacing: 8) {
+                if model.canArchive { Button { model.archive() } label: { Label("Archive", systemImage: "archivebox") } }
+                Button { model.trash() } label: { Label("Trash", systemImage: "trash") }
+                Button { model.toggleRead() } label: {
+                    Label(model.selectionHasUnread ? "Mark as Read" : "Mark as Unread", systemImage: model.selectionHasUnread ? "envelope.open" : "envelope.badge")
+                }
+                Button { model.picker = .move(model.selection) } label: { Label("Move…", systemImage: "folder") }
+                Menu {
+                    ThreadActionsMenu(model: model, ids: model.selection)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .fixedSize()
+            }
+            .controlSize(.large)
+            Button("Deselect All") { model.selection = [] }
+                .buttonStyle(.link)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .textBackgroundColor))
+    }
+}
+
+/// The message's original text (headers and MIME), with Copy and Save as .eml.
+private struct SourceView: View {
+    let message: Message
+    let api: APIClient
+    @Environment(\.dismiss) private var dismiss
+    @State private var data: Data?
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Message Source").font(.headline)
+                    Text(message.subject).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                }
+                .disabled(data == nil)
+                Button("Save as .eml…") { save() }.disabled(data == nil)
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+            .padding(14)
+            Divider()
+            if let error {
+                ContentUnavailableView("Couldn't Load the Source", systemImage: "exclamationmark.triangle", description: Text(error))
+            } else if data == nil {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView([.vertical, .horizontal]) {
+                    Text(text)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                }
+            }
+        }
+        .frame(width: 820, height: 600)
+        .task {
+            do { data = try await api.rawMessage(message.id) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private var text: String {
+        guard let data else { return "" }
+        let limited = data.prefix(2_000_000)
+        return String(data: limited, encoding: .utf8) ?? String(decoding: limited, as: UTF8.self)
+    }
+
+    private func save() {
+        guard let data else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "eml") ?? .data]
+        let base = AttachmentFiles.safeName(message.subject.isEmpty ? "message" : String(message.subject.prefix(60)))
+        panel.nameFieldStringValue = base + ".eml"
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try data.write(to: url) } catch { ToastCenter.shared.show(String(localized: "Couldn't save: \(error.localizedDescription)")) }
         }
     }
 }
 
-/// Actions that work today; Reply and the rest arrive with compose (plan step 4).
-struct MailToolbar: ToolbarContent {
+/// The window's toolbar; every item can be moved or removed (View ▸ Customize Toolbar…).
+struct MailToolbar: CustomizableToolbarContent {
     let model: WindowModel
 
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                model.archive()
+    var body: some CustomizableToolbarContent {
+        ToolbarItem(id: "compose", placement: .navigation) {
+            Button { model.compose(.new()) } label: { Label("New Message", systemImage: "square.and.pencil") }
+                .help("New Message (⌘N)")
+        }
+        ToolbarItem(id: "checkMail", placement: .navigation) {
+            Button { Task { await model.refresh() } } label: { Label("Get Mail", systemImage: "arrow.clockwise") }
+                .help("Check for New Mail (⇧⌘N)")
+        }
+        .defaultCustomization(.hidden)
+
+        ToolbarItem(id: "reply", placement: .primaryAction) {
+            ControlGroup {
+                Button { model.reply(.reply) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+                    .help("Reply (⌘R)")
+                Button { model.reply(.replyAll) } label: { Label("Reply All", systemImage: "arrowshape.turn.up.left.2") }
+                    .help("Reply All (⇧⌘R)")
+                Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+                    .help("Forward (⇧⌘F)")
+            } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left")
+            }
+            .disabled(model.detail == nil)
+        }
+
+        ToolbarItem(id: "file", placement: .primaryAction) {
+            ControlGroup {
+                Button { model.archive() } label: { Label("Archive", systemImage: "archivebox") }
+                    .help("Archive (E)")
+                    .disabled(!model.canArchive)
+                Button { model.trash() } label: { Label("Trash", systemImage: "trash") }
+                    .help("Move to Trash (⌘⌫)")
+                    .disabled(!model.canTrash)
+                Button { model.spam() } label: { Label("Junk", systemImage: "xmark.bin") }
+                    .help("Move to Junk (⇧⌘J)")
+                    .disabled(!model.hasSelection)
             } label: {
                 Label("Archive", systemImage: "archivebox")
             }
-            .help("Archive (⌃⌘A)")
-            .disabled(!model.canArchive)
+        }
 
-            Button {
-                model.trash()
+        ToolbarItem(id: "move", placement: .primaryAction) {
+            Menu {
+                ForEach(model.store.mailboxes) { mb in
+                    Section(model.store.mailboxes.count > 1 ? mb.title : "") {
+                        ForEach(model.store.folderTree(mailbox: mb.id).map(\.folder).filter { $0.selectable && ![.drafts, .sent, .all, .starred, .important].contains($0.role) }) { f in
+                            Button(f.path) { model.move(model.selection, to: f) }
+                        }
+                    }
+                }
+                Divider()
+                Button("Other Folder…") { model.picker = .move(model.selection) }
             } label: {
-                Label("Move to Trash", systemImage: "trash")
+                Label("Move", systemImage: "folder")
+            } primaryAction: {
+                model.picker = .move(model.selection)
             }
-            .help("Move to Trash (⌫)")
-            .disabled(!model.canTrash)
+            .help("Move to a Folder (V)")
+            .disabled(!model.hasSelection)
+        }
 
-            Button {
-                model.toggleRead()
+        ToolbarItem(id: "tag", placement: .primaryAction) {
+            Menu {
+                ForEach(model.store.tags) { tag in
+                    let has = model.selectedThreads.allSatisfy { $0.tagIds.contains(tag.id) } && !model.selectedThreads.isEmpty
+                    Button { model.setTag(model.selection, tag: tag, add: !has) } label: {
+                        if has { Label(tag.name, systemImage: "checkmark") } else { Text(tag.name) }
+                    }
+                }
+                Divider()
+                Button("New Tag…") { model.picker = .tag(model.selection) }
             } label: {
+                Label("Tag", systemImage: "tag")
+            }
+            .help("Tag (L)")
+            .disabled(!model.hasSelection)
+        }
+
+        ToolbarItem(id: "snooze", placement: .primaryAction) {
+            Menu {
+                ForEach(TimePresets.snooze(), id: \.label) { p in
+                    Button { model.snooze(model.selection, until: p.date) } label: {
+                        Text("\(p.label) – \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
+                    }
+                }
+                Divider()
+                Button("Pick Date & Time…") { model.picker = .snooze(model.selection) }
+            } label: {
+                Label("Snooze", systemImage: "clock")
+            } primaryAction: {
+                model.picker = .snooze(model.selection)
+            }
+            .help("Snooze (H)")
+            .disabled(!model.hasSelection)
+        }
+
+        ToolbarItem(id: "read", placement: .primaryAction) {
+            Button { model.toggleRead() } label: {
                 Label(model.selectionHasUnread ? "Mark as Read" : "Mark as Unread",
                       systemImage: model.selectionHasUnread ? "envelope.open" : "envelope.badge")
             }
             .help(model.selectionHasUnread ? "Mark as Read (⇧⌘U)" : "Mark as Unread (⇧⌘U)")
             .disabled(!model.hasSelection)
+        }
 
-            Button {
-                model.toggleFlag()
-            } label: {
-                Label(model.selectionAllFlagged ? "Unflag" : "Flag", systemImage: model.selectionAllFlagged ? "flag.slash" : "flag")
+        ToolbarItem(id: "star", placement: .primaryAction) {
+            Button { model.toggleFlag() } label: {
+                Label(model.selectionAllFlagged ? "Unstar" : "Star", systemImage: model.selectionAllFlagged ? "star.fill" : "star")
             }
-            .help("Flag (⇧⌘L)")
+            .help("Star (S)")
             .disabled(!model.hasSelection)
         }
+
+        ToolbarItem(id: "more", placement: .primaryAction) {
+            Menu {
+                ThreadActionsMenu(model: model, ids: model.selection)
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .menuIndicator(.hidden)
+            .help("More Actions")
+            .disabled(!model.hasSelection)
+        }
+
+        ToolbarItem(id: "pin", placement: .primaryAction) {
+            Button { model.togglePin() } label: { Label("Pin", systemImage: "pin") }
+                .disabled(!model.hasSelection)
+        }
+        .defaultCustomization(.hidden)
+
+        ToolbarItem(id: "mute", placement: .primaryAction) {
+            Button { model.toggleMute() } label: { Label("Mute", systemImage: "bell.slash") }
+                .disabled(!model.hasSelection)
+        }
+        .defaultCustomization(.hidden)
+
+        ToolbarItem(id: "palette", placement: .primaryAction) {
+            Button { model.paletteShown = true } label: { Label("Commands", systemImage: "command") }
+                .help("Command Palette (⌘K)")
+        }
+        .defaultCustomization(.hidden)
     }
 }
 
@@ -156,7 +474,37 @@ extension FocusedValues {
     @Entry var windowModel: WindowModel?
 }
 
-enum WindowID {
-    static let main = "main"
-    static let welcome = "welcome"
+/// Hands the hosting NSWindow to SwiftUI code once it is in a window.
+struct WindowAccessor: NSViewRepresentable {
+    let onWindow: @MainActor (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let v = AccessorView()
+        v.onWindow = onWindow
+        return v
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class AccessorView: NSView {
+        var onWindow: (@MainActor (NSWindow) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { onWindow?(window) }
+        }
+    }
+}
+
+extension WindowModel {
+    /// Opens a place in a new tab of this window.
+    func openInNewTab(_ item: SidebarItem) {
+        NSApp.keyWindow.map { TabRequest.parent = $0 }
+        ComposeRouter.shared.openWindow?(id: WindowID.main, value: item)
+    }
+}
+
+/// The window a new tab joins (set just before opening it).
+@MainActor
+enum TabRequest {
+    static weak var parent: NSWindow?
 }

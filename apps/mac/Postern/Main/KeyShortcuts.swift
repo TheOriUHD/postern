@@ -1,0 +1,362 @@
+import AppKit
+import PosternKit
+import SwiftUI
+
+/// The web app's shortcut actions ("thread.archive", "go.inbox", …), run against a window.
+/// Single keys, the command palette and the menus all go through here.
+@MainActor
+enum ShortcutAction {
+    static func perform(_ id: String, model: WindowModel) {
+        let sel = model.selection
+        switch id {
+        case "nav.next": model.selectNext(1)
+        case "nav.prev": model.selectNext(-1)
+        case "nav.open": if sel.isEmpty { model.selectNext(1) }
+        case "nav.back": model.selection = []
+        case "nav.search": model.searchFocused = true
+        case "select.all": model.selectAll()
+        // "x" marks rows for bulk actions on the web; here ⌘-click and ⇧-click do that.
+        case "select.toggle": break
+        case "thread.archive": if model.canArchive { model.archive() }
+        case "thread.trash": if model.hasSelection { model.trash() }
+        case "thread.spam": if model.hasSelection { model.spam() }
+        case "thread.star": if model.hasSelection { model.toggleFlag() }
+        case "thread.snooze": if model.hasSelection { model.picker = .snooze(sel) }
+        case "thread.followUp": if model.hasSelection { model.picker = .followUp(sel) }
+        case "thread.pin": if model.hasSelection { model.togglePin() }
+        case "thread.mute": if model.hasSelection { model.toggleMute() }
+        case "thread.move": if model.hasSelection { model.picker = .move(sel) }
+        case "thread.tag": if model.hasSelection { model.picker = .tag(sel) }
+        case "thread.read": if model.hasSelection { model.setRead(sel, read: true) }
+        case "thread.unread": if model.hasSelection { model.setRead(sel, read: false) }
+        case "app.undo": model.undo()
+        case "thread.reply": model.reply(.reply)
+        case "thread.replyAll": model.reply(.replyAll)
+        case "thread.forward": model.reply(.forward)
+        case "compose.new": model.compose(.new())
+        case "go.inbox": model.go(to: .inbox)
+        case "go.starred": model.go(to: .view("starred"))
+        case "go.snoozed": model.go(to: .view("snoozed"))
+        case "go.sent": model.go(to: .view("sent"))
+        case "go.drafts": model.go(to: .drafts)
+        case "go.archive": model.go(to: .view("archive"))
+        case "go.all": model.go(to: .view("all"))
+        case "go.settings": NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        case "app.palette": model.paletteShown = true
+        case "app.help": model.helpShown = true
+        case "app.sidebar": NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
+        default: break
+        }
+    }
+}
+
+/// Single-key shortcuts (j, k, e, #, g i …) for one mail window, as the web app has them,
+/// honouring the account's custom keys and "single-key shortcuts off". Keys go to text fields
+/// as usual: nothing fires while you type.
+@MainActor
+final class KeyShortcutMonitor {
+    private var monitor: Any?
+    private weak var window: NSWindow?
+    private weak var model: WindowModel?
+    private var pending: String?
+    private var pendingAt = Date.distantPast
+
+    func attach(window: NSWindow, model: WindowModel) {
+        self.window = window
+        self.model = model
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(event) ?? false } ? nil : event
+        }
+    }
+
+    func detach() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handle(_ event: NSEvent) -> Bool {
+        guard let window, let model, event.window === window, window.attachedSheet == nil else { return false }
+        if let fr = window.firstResponder, fr is NSText || fr is NSTextView || fr is NSTextField { return false }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.control) { return false }
+        let named: String? = switch event.keyCode {
+        case 36, 76: "enter"
+        case 53: "esc"
+        case 51: "backspace"
+        case 117: "delete"
+        case 123: "arrowleft"
+        case 124: "arrowright"
+        case 125: "arrowdown"
+        case 126: "arrowup"
+        default: nil
+        }
+        let chars = event.charactersIgnoringModifiers ?? ""
+        guard named != nil || !chars.isEmpty else { return false }
+        let combo = SettingsShortcuts.combo(characters: chars, command: flags.contains(.command), option: flags.contains(.option),
+                                            shift: flags.contains(.shift), named: named)
+
+        // Esc: close the reply, then clear the selection.
+        if combo == "esc" {
+            if model.inlineReply != nil { return false }
+            if !model.selection.isEmpty { model.selection = []; return true }
+            return false
+        }
+        // Arrows, Return and the rest of ⌘ keys belong to the list and the menus.
+        if named != nil && combo != "enter" { return false }
+        if combo == "enter" { return false }
+
+        let singleKeysOn = model.store.settings.shortcuts != "off"
+        let bindings = SettingsShortcuts.allBindings(model.store.settings.customShortcuts)
+            .filter { singleKeysOn || $0.keys.hasPrefix("mod+") }
+        // ⌘ combos other than the palette stay with the menu bar (⌘Z, ⌘A, ⌘. …).
+        if combo.hasPrefix("mod+") {
+            guard let b = bindings.first(where: { $0.keys == combo && $0.id == "app.palette" }) else { return false }
+            ShortcutAction.perform(b.id, model: model)
+            return true
+        }
+
+        if let first = pending, Date().timeIntervalSince(pendingAt) < 1.2 {
+            pending = nil
+            if let b = bindings.first(where: { $0.keys == "\(first) \(combo)" }) {
+                ShortcutAction.perform(b.id, model: model)
+                return true
+            }
+        }
+        pending = nil
+        if bindings.contains(where: { SettingsShortcuts.steps($0.keys).count == 2 && SettingsShortcuts.steps($0.keys).first == combo }) {
+            pending = combo
+            pendingAt = Date()
+            return true
+        }
+        if let b = bindings.first(where: { $0.keys == combo }) {
+            ShortcutAction.perform(b.id, model: model)
+            return true
+        }
+        return false
+    }
+}
+
+/// ⌘K: every action, place and setting by name.
+struct CommandPalette: View {
+    let model: WindowModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var highlighted = 0
+    @FocusState private var focused: Bool
+
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        let group: String
+        let symbol: String
+        var keys: String = ""
+        let run: @MainActor () -> Void
+    }
+
+    private var items: [Item] {
+        var out: [Item] = []
+        let store = model.store
+        let custom = store.settings.customShortcuts
+        let keys = SettingsShortcuts.bindings(custom)
+        let skip: Set<String> = ["app.palette", "nav.open", "select.toggle", "compose.send"]
+        let hasThread = model.hasSelection
+        for d in SettingsShortcuts.all where !skip.contains(d.id) {
+            if d.id.hasPrefix("thread."), !hasThread, !["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id) { continue }
+            if ["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id), model.detail == nil { continue }
+            out.append(Item(id: d.id, title: d.label, group: d.group, symbol: symbol(d.id), keys: keys[d.id] ?? "") {
+                ShortcutAction.perform(d.id, model: model)
+            })
+        }
+        for mb in store.mailboxes {
+            out.append(Item(id: "mb:\(mb.id)", title: String(localized: "Go to \(mb.title)"), group: String(localized: "Mailboxes"), symbol: "tray") {
+                model.go(to: .mailbox(mb.id))
+            })
+            for f in store.folderTree(mailbox: mb.id).map(\.folder) where f.selectable && f.role != .inbox {
+                out.append(Item(id: "f:\(f.id)", title: String(localized: "Go to \(f.path)"), group: mb.title, symbol: FolderLabel.symbol(f.role)) {
+                    model.go(to: .folder(f.id))
+                })
+            }
+        }
+        for t in store.tags {
+            out.append(Item(id: "t:\(t.id)", title: String(localized: "Go to tag \(t.name)"), group: String(localized: "Tags"), symbol: "tag") { model.go(to: .tag(t.id)) })
+            if hasThread {
+                let ids = model.selection
+                out.append(Item(id: "tt:\(t.id)", title: String(localized: "Tag with \(t.name)"), group: String(localized: "Tags"), symbol: "tag.fill") {
+                    model.setTag(ids, tag: t, add: true)
+                })
+            }
+        }
+        for s in store.spaces {
+            out.append(Item(id: "s:\(s.id)", title: String(localized: "Go to Space \(s.name)"), group: String(localized: "Spaces"), symbol: "circle.grid.2x2") { model.go(to: .space(s.id)) })
+        }
+        out.append(Item(id: "check", title: String(localized: "Check for New Mail"), group: "App", symbol: "arrow.clockwise") { Task { await model.refresh() } })
+        return out
+    }
+
+    private var filtered: [Item] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        var list = q.isEmpty ? items : items.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.group.localizedCaseInsensitiveContains(q) }
+        if !q.isEmpty {
+            list.append(Item(id: "search", title: String(localized: "Search mail for “\(q)”"), group: String(localized: "Search"), symbol: "magnifyingglass") {
+                model.searchText = q
+                model.submitSearch()
+            })
+        }
+        return list
+    }
+
+    var body: some View {
+        let list = filtered
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Type a command or place", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 16))
+                    .focused($focused)
+                    .onSubmit { run(list) }
+                    .onKeyPress(.downArrow) { highlighted = min(highlighted + 1, max(list.count - 1, 0)); return .handled }
+                    .onKeyPress(.upArrow) { highlighted = max(highlighted - 1, 0); return .handled }
+            }
+            .padding(14)
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(list.enumerated()), id: \.element.id) { i, item in
+                            HStack(spacing: 10) {
+                                Image(systemName: item.symbol).frame(width: 18).foregroundStyle(i == highlighted ? .white : .secondary)
+                                Text(item.title)
+                                Spacer()
+                                Text(item.group).font(.caption).foregroundStyle(i == highlighted ? .white.opacity(0.8) : .secondary)
+                                if !item.keys.isEmpty {
+                                    KeyCaps(keys: item.keys, inverted: i == highlighted)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(i == highlighted ? .white : .primary)
+                            .background(i == highlighted ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                highlighted = i
+                                run(list)
+                            }
+                            .id(i)
+                        }
+                    }
+                    .padding(6)
+                }
+                .onChange(of: highlighted) { _, i in proxy.scrollTo(i) }
+            }
+            .frame(height: 340)
+        }
+        .frame(width: 560)
+        .onAppear { focused = true }
+        .onChange(of: query) { highlighted = 0 }
+        .onExitCommand { dismiss() }
+    }
+
+    private func run(_ list: [Item]) {
+        guard list.indices.contains(highlighted) else { return }
+        let item = list[highlighted]
+        dismiss()
+        DispatchQueue.main.async { item.run() }
+    }
+
+    private func symbol(_ id: String) -> String {
+        switch id {
+        case "nav.next": "chevron.down"
+        case "nav.prev": "chevron.up"
+        case "nav.back": "list.bullet"
+        case "nav.search": "magnifyingglass"
+        case "select.all": "checkmark.circle"
+        case "thread.archive": "archivebox"
+        case "thread.trash": "trash"
+        case "thread.spam": "xmark.bin"
+        case "thread.star": "star"
+        case "thread.snooze": "clock"
+        case "thread.followUp": "arrowshape.turn.up.backward.badge.clock"
+        case "thread.pin": "pin"
+        case "thread.mute": "bell.slash"
+        case "thread.move": "folder"
+        case "thread.tag": "tag"
+        case "thread.read": "envelope.open"
+        case "thread.unread": "envelope.badge"
+        case "app.undo": "arrow.uturn.backward"
+        case "thread.reply": "arrowshape.turn.up.left"
+        case "thread.replyAll": "arrowshape.turn.up.left.2"
+        case "thread.forward": "arrowshape.turn.up.right"
+        case "compose.new": "square.and.pencil"
+        case "go.settings": "gearshape"
+        case "app.help": "keyboard"
+        case "app.sidebar": "sidebar.left"
+        default: "arrow.right.circle"
+        }
+    }
+}
+
+/// "⌘ K", "G then I" as small key caps.
+struct KeyCaps: View {
+    let keys: String
+    var inverted = false
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(SettingsShortcuts.display(keys).enumerated()), id: \.offset) { _, k in
+                if k == "then" {
+                    Text("then").font(.caption2).foregroundStyle(inverted ? .white.opacity(0.8) : .secondary)
+                } else {
+                    Text(k)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(inverted ? Color.white.opacity(0.2) : Color.primary.opacity(0.07)))
+                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(inverted ? Color.white.opacity(0.3) : Color.primary.opacity(0.12)))
+                }
+            }
+        }
+    }
+}
+
+/// "?": the keyboard shortcuts in effect.
+struct ShortcutsHelp: View {
+    let model: WindowModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let keys = SettingsShortcuts.bindings(model.store.settings.customShortcuts)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Keyboard Shortcuts").font(.title2.weight(.semibold))
+                Spacer()
+                if model.store.settings.shortcuts == "off" {
+                    Text("Single-key shortcuts are off").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], spacing: 18) {
+                    ForEach(SettingsShortcuts.groups, id: \.self) { g in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(g).font(.headline)
+                            ForEach(SettingsShortcuts.all.filter { $0.group == g }) { d in
+                                HStack {
+                                    Text(d.label).font(.callout)
+                                    Spacer()
+                                    if let k = keys[d.id], !k.isEmpty { KeyCaps(keys: k) } else { Text("—").foregroundStyle(.tertiary) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 640, height: 520)
+    }
+}

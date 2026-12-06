@@ -213,15 +213,25 @@ public struct ThreadQuery: Hashable, Sendable {
     }
 
     /// Would a thread with this summary appear in this list? Used to drop a thread from the
-    /// list at once after Archive or Trash; the server's answer remains the authority.
-    public func mayContain(_ t: ThreadSummary) -> Bool {
+    /// list at once after an action; the server's answer remains the authority. Views that
+    /// depend on folder roles are only judged when `folders` is given.
+    public func mayContain(_ t: ThreadSummary, folders: FolderIndex? = nil) -> Bool {
         if let mailbox, !t.mailboxIds.contains(mailbox) { return false }
+        let snoozed = t.snoozedUntil.map { $0 > Date() } == true
+        func inRole(_ r: FolderRole) -> Bool? { folders.map { $0.isIn(t, r) } }
         switch view {
         case "inbox":
-            if !t.inInbox || t.snoozedUntil.map({ $0 > Date() }) == true { return false }
+            if !t.inInbox || snoozed || t.screened { return false }
             if let split, let c = InboxCategory(rawValue: split), t.category != c { return false }
             return true
         case "starred": return t.flagged
+        case "snoozed": return snoozed
+        case "followups": return t.followUpAt != nil
+        case "screener": return t.screened && t.inInbox
+        case "trash": return inRole(.trash) ?? true
+        case "spam": return inRole(.spam) ?? true
+        case "archive": return !t.inInbox && !(inRole(.trash) ?? false) && !(inRole(.spam) ?? false)
+        case "all": return !(inRole(.trash) ?? false) && !(inRole(.spam) ?? false)
         case let v where v.hasPrefix("folder:"): return t.folderIds.contains(String(v.dropFirst(7)))
         case let v where v.hasPrefix("tag:"): return t.tagIds.contains(String(v.dropFirst(4)))
         default: return true

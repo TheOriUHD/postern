@@ -55,6 +55,7 @@ Debug builds also read these environment variables (not compiled into Release):
 | `POSTERN_DEV_HUB_URL`, `POSTERN_DEV_HUB_TOKEN` | Use this Hub and desktop device token instead of the browser sign-in (stored in the keychain like a normal sign-in). |
 | `POSTERN_DEV_SIDEBAR=<view>` | Start in another list, for example `starred`. |
 | `POSTERN_DEV_OPEN=<n>` | Open the n-th conversation of the list after loading. |
+| `POSTERN_DEV_SCRIPT="step;step…"` | Run actions after loading (see `Postern/Support/DevScript.swift`: `open 0;do thread.archive;undo;compose a@x.test|Hi|Text;send;shot name` …). Each step is logged to `tmp/devscript.log` in the app's container. |
 
 ## Structure
 
@@ -83,38 +84,27 @@ Postern/Resources/           assets, generated Info.plist and entitlements
 
 ## What works
 
-- The engine starts inside the App Sandbox (network client and server entitlements only),
-  listens on `127.0.0.1`, syncs with the Hub and the mail servers, and keeps its database in
-  the app's container. If the Hub revokes the device, the app signs out.
-- Sign-in: Hub address, then the Hub's own sign-in page in an ephemeral
-  `ASWebAuthenticationSession` (`postern://auth`, PKCE, Cloudflare Access headers if the Hub
-  hands them over). The device token is kept in the keychain.
-- Main window: `NavigationSplitView` with a source-list sidebar (Inbox, Starred, Snoozed,
-  Follow-Ups, Screener when on, Sent, Archive, All Mail, Junk, Trash; Spaces; mailboxes in
-  their colours with their folders; tags), unread badges, and a sync status line.
-- Conversation list: sender, subject, two-line snippet, date, unread dot, mailbox colour bar,
-  flag, attachment and draft markers, Split Inbox sections when the account uses them,
-  paging, live updates.
-- Reading pane: the conversation with collapsed and expanded messages, recipients, security
-  warnings, remote images blocked until "Load Images", attachments listed. Bodies render in a
-  `WKWebView` with JavaScript off, a CSP of `default-src 'none'` (images only from the engine
-  and `data:`), no persistent website data, and links opened in the default browser (http,
-  https, mailto only). Plain and simple mail follows light and dark mode; designed mail sits
-  on a white sheet.
-- Opening a conversation marks it read, as the account setting says.
-- Toolbar and Message menu: Archive (⌃⌘A), Move to Trash (⌘⌫), Mark as Read/Unread (⇧⌘U),
-  Flag (⇧⌘L), each disabled when it cannot apply. Mailbox menu: Go to Inbox … All Mail
-  (⌘1–⌘6). Search Mail (⌥⌘F) searches through the engine.
-- Settings: the Hub, the engine's state, Sign Out.
+The mail side matches the web app. [PARITY.md](PARITY.md) lists every feature, marks what was
+checked against a development Hub, and notes what the engine API cannot do.
+
+- The engine runs inside the App Sandbox, syncs with the Hub and mail servers, and keeps its
+  database in the app's container. Sign-in uses the Hub's page in `ASWebAuthenticationSession`.
+- Mail windows (`WindowGroup`, tabs, the place restored per window): sidebar with counts and
+  drop targets, Drafts and Scheduled, Spaces, mailboxes, folders, tags; the conversation list
+  with density and avatar options, swipe actions, context menus, multi-selection and drag; the
+  reading pane with a hover action bar, attachment thumbnails, Quick Look, drag-out, invites,
+  the Screener, remote-picture choices and the designed-mail card.
+- Every conversation action is optimistic, undoable from the toast, Edit ▸ Undo or `z`, and
+  reverted when the Hub refuses it (`Commands.swift` ports `inverseOf` from packages/core).
+- Compose in its own window or inline: an `NSTextView` rich editor producing the web's draft
+  HTML (`DraftHTML.swift`, `RichTextHTML.swift`), token recipients with autocomplete,
+  identities and signatures, attachments and inline images, autosave with conflict handling,
+  send later, reminders, and undo send.
+- Single-key shortcuts and g-sequences (honouring custom keys), the ⌘K palette, a full menu bar,
+  a customisable toolbar.
 
 ## What is next
 
-- Step 4: reply, compose and send; snooze, move to folder, tags; open and Quick Look
-  attachments (they are listed but cannot be opened yet).
-- Step 1 leftovers outside this folder: a CI job that builds the macOS engine and a smoke test
-  in a sandboxed test host.
-- Pairing with a code from another device: the Hub gives a desktop client a cookie, not a
-  token, when pairing, so this needs a Hub change first. Browser sign-in works.
-- Unread counts per Space (the Hub's counts have none).
-- Steps 5 to 7 as in the plan: notifications, Spotlight, Handoff, accessibility audit,
-  localisation, App Store.
+- A CI job that builds the macOS engine, and a smoke test in a sandboxed test host.
+- Pairing with a code from another device. The Hub gives desktop clients a cookie when pairing, not a token, so this needs a Hub change first.
+- Steps 5 to 7 of the plan: notifications, Spotlight, Handoff, an accessibility audit, localisation, the App Store.

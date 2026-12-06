@@ -27,6 +27,14 @@ public final class MailStore {
     public private(set) var spaces: [Space] = []
     public private(set) var tags: [Tag] = []
     public private(set) var counts: Counts = .empty
+    /// Inbox unread per Space (GET /counts?space=).
+    public private(set) var spaceUnread: [ID: Int] = [:]
+    public private(set) var identities: [Identity] = []
+    public private(set) var drafts: [Draft] = []
+    public private(set) var outbox: [OutboxItem] = []
+    public private(set) var splits: [Split] = []
+    public private(set) var templates: [MailTemplate] = []
+    public private(set) var folderIndex = FolderIndex([])
     public private(set) var connection: Connection = .connecting
     /// Engine mode: whether the engine reaches its Hub right now.
     public private(set) var hubOnline = true
@@ -35,6 +43,8 @@ public final class MailStore {
 
     /// Called when the engine reports that this device's session was revoked.
     public var onSessionRevoked: (@MainActor () -> Void)?
+    /// Called for notifications the engine relays (new mail, follow-ups, failed sends).
+    public var onNotification: (@MainActor (MailNotification) -> Void)?
 
     @ObservationIgnored private var cursor: Int64 = 0
     @ObservationIgnored private var live: LiveUpdates?
@@ -43,6 +53,9 @@ public final class MailStore {
     @ObservationIgnored private var countsTask: Task<Void, Never>?
     @ObservationIgnored private var observers: [UUID: @MainActor (ThreadEvent) -> Void] = [:]
     @ObservationIgnored private var wasOnline = false
+    /// The last known summary of every thread a list or conversation has shown: the "before"
+    /// state for optimistic updates and undo.
+    @ObservationIgnored private var threadCache: [ID: ThreadSummary] = [:]
     private static let log = Logger(subsystem: "app.postern", category: "store")
 
     public init(api: APIClient) {
@@ -74,6 +87,12 @@ public final class MailStore {
         settings = b.settings.account
         mailboxes = b.mailboxes.sorted(by: Self.mailboxOrder)
         folders = b.folders
+        folderIndex = FolderIndex(b.folders)
+        identities = b.identities.sorted { $0.sortOrder < $1.sortOrder }
+        drafts = b.drafts
+        outbox = b.outbox
+        splits = b.splits.sorted { $0.sortOrder < $1.sortOrder }
+        templates = b.templates.sorted { $0.sortOrder < $1.sortOrder }
         spaces = b.spaces.sorted { $0.sortOrder < $1.sortOrder }
         tags = b.tags.sorted { $0.sortOrder < $1.sortOrder }
         if let online = b.hub.hubOnline { hubOnline = online }
@@ -105,6 +124,8 @@ public final class MailStore {
                 pendingChanges = pending
             case .sessionRevoked:
                 onSessionRevoked?()
+            case .notification(let n):
+                onNotification?(n)
             case .error(let code, _) where code == "unauthorized":
                 onSessionRevoked?()
             default:
@@ -157,9 +178,34 @@ public final class MailStore {
                 touchedMail = true
             case ("folder", .folder(let f)):
                 upsert(&folders, f)
+                folderIndex = FolderIndex(folders)
                 touchedMail = true
             case ("folder", _) where ch.isDelete:
                 folders.removeAll { $0.id == ch.id }
+                folderIndex = FolderIndex(folders)
+            case ("identity", .identity(let i)):
+                upsert(&identities, i)
+                identities.sort { $0.sortOrder < $1.sortOrder }
+            case ("identity", _) where ch.isDelete:
+                identities.removeAll { $0.id == ch.id }
+            case ("draft", .draft(let d)):
+                upsert(&drafts, d)
+            case ("draft", _) where ch.isDelete:
+                drafts.removeAll { $0.id == ch.id }
+            case ("outbox", .outbox(let o)):
+                upsert(&outbox, o)
+            case ("outbox", _) where ch.isDelete:
+                outbox.removeAll { $0.id == ch.id }
+            case ("split", .split(let sp)):
+                upsert(&splits, sp)
+                splits.sort { $0.sortOrder < $1.sortOrder }
+            case ("split", _) where ch.isDelete:
+                splits.removeAll { $0.id == ch.id }
+            case ("template", .template(let t)):
+                upsert(&templates, t)
+                templates.sort { $0.sortOrder < $1.sortOrder }
+            case ("template", _) where ch.isDelete:
+                templates.removeAll { $0.id == ch.id }
             case ("space", .space(let s)):
                 upsert(&spaces, s)
                 spaces.sort { $0.sortOrder < $1.sortOrder }
@@ -171,6 +217,7 @@ public final class MailStore {
             case ("tag", _) where ch.isDelete:
                 tags.removeAll { $0.id == ch.id }
             case ("thread", .thread(let t)):
+                threadCache[t.id] = t
                 emit(.upsert(t))
                 touchedMail = true
             case ("thread", _) where ch.isDelete:
@@ -200,6 +247,11 @@ public final class MailStore {
 
     public func refreshCounts() async {
         if let c = try? await api.counts() { counts = c }
+        var per: [ID: Int] = [:]
+        for sp in spaces {
+            if let c = try? await api.counts(space: sp.id) { per[sp.id] = c.unread(view: "inbox") }
+        }
+        spaceUnread = per
     }
 
     private func scheduleCounts() {
@@ -231,10 +283,99 @@ public final class MailStore {
     // MARK: Commands
 
     /// Sends commands; the engine applies them at once and the feed brings the new state.
-    public func run(_ commands: [MailCommand]) async throws {
+    @discardableResult
+    public func run(_ commands: [MailCommand]) async throws -> CommandBatchResult {
         let result = try await api.run(commands)
         if let c = result.cursor, c > cursor { await pull() }
         scheduleCounts()
+        return result
+    }
+
+    /// Keeps the latest summaries a list or conversation has seen (the "before" for undo).
+    public func remember(_ threads: [ThreadSummary]) {
+        for t in threads { threadCache[t.id] = t }
+    }
+
+    public func cachedThread(_ id: ID) -> ThreadSummary? { threadCache[id] }
+
+    /// Shows the commands' effect in every list and conversation at once, sends them, and
+    /// returns the commands that undo them (nil when they cannot be undone). On failure the
+    /// lists reload and the error is thrown.
+    @discardableResult
+    public func perform(_ commands: [MailCommand]) async throws -> [MailCommand]? {
+        let inverse = inverse(for: commands)
+        applyOptimistic(commands)
+        do {
+            try await run(commands)
+        } catch {
+            emit(.invalidate)
+            throw error
+        }
+        return inverse
+    }
+
+    /// The commands that undo `commands`, from the current known state (nil: not undoable).
+    /// Later commands are undone first.
+    public func inverse(for commands: [MailCommand]) -> [MailCommand]? {
+        let before = Array(threadCache.values)
+        var out: [[MailCommand]] = []
+        for c in commands {
+            guard let inv = Inverse.of(c, before: before, folders: folderIndex) else { return nil }
+            out.append(inv)
+        }
+        return out.reversed().flatMap { $0 }
+    }
+
+    /// Shows what the commands will do in every list and conversation, before sending them.
+    public func applyOptimistic(_ commands: [MailCommand]) {
+        for c in commands {
+            for id in c.threadIds {
+                guard let t = threadCache[id] else { continue }
+                if let next = Optimistic.apply(c, to: t, folders: folderIndex) {
+                    threadCache[id] = next
+                    emit(.upsert(next))
+                } else {
+                    threadCache[id] = nil
+                    emit(.delete(id))
+                }
+            }
+        }
+        scheduleCounts()
+    }
+
+    // MARK: Drafts and outbox
+
+    public func noteDraft(_ d: Draft) { upsert(&drafts, d) }
+    public func forgetDraft(_ id: ID) { drafts.removeAll { $0.id == id } }
+    public func noteOutbox(_ o: OutboxItem) { upsert(&outbox, o) }
+
+    public func refreshDrafts() async {
+        if let d = try? await api.drafts() { drafts = d }
+    }
+
+    public func refreshOutbox() async {
+        if let o = try? await api.outbox() { outbox = o }
+    }
+
+    /// Scheduled and failed sends the user should see (not the ones inside the undo window).
+    public var pendingOutbox: [OutboxItem] {
+        outbox.filter { ($0.status == .scheduled && !$0.isUndoWindow) || $0.status == .failed }
+            .sorted { ($0.status == .failed ? 0 : 1, $0.sendAt) < ($1.status == .failed ? 0 : 1, $1.sendAt) }
+    }
+
+    public func identity(_ id: ID?) -> Identity? { id.flatMap { i in identities.first { $0.id == i } } }
+
+    /// The identity new mail starts from: the default of the first mailbox, else the first one.
+    public var defaultIdentity: Identity? {
+        for mb in mailboxes {
+            if let i = identities.first(where: { $0.mailboxId == mb.id && $0.isDefault }) { return i }
+        }
+        return identities.first
+    }
+
+    public func addTag(_ tag: Tag) {
+        upsert(&tags, tag)
+        tags.sort { $0.sortOrder < $1.sortOrder }
     }
 
     // MARK: Lookups

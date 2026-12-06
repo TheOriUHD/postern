@@ -16,6 +16,18 @@ struct SidebarView: View {
                     Label(v.title, systemImage: v.symbol)
                         .badge(v.counts ? store.counts.unread(view: v.id) : 0)
                         .tag(SidebarItem.view(v.id))
+                        .modifier(ThreadDropTarget(model: model, action: dropAction(view: v.id)))
+                        .contextMenu { viewMenu(v.id) }
+                    if v.id == "followups" {
+                        Label("Drafts", systemImage: "doc")
+                            .badge(store.drafts.count)
+                            .tag(SidebarItem.drafts)
+                        if !store.pendingOutbox.isEmpty || model.sidebar == .outbox {
+                            Label("Scheduled", systemImage: "paperplane.circle")
+                                .badge(store.pendingOutbox.count)
+                                .tag(SidebarItem.outbox)
+                        }
+                    }
                 }
             }
 
@@ -27,6 +39,7 @@ struct SidebarView: View {
                         } icon: {
                             SpaceIcon(space: space)
                         }
+                        .badge(store.spaceUnread[space.id] ?? 0)
                         .tag(SidebarItem.space(space.id))
                     }
                 }
@@ -40,18 +53,25 @@ struct SidebarView: View {
                 }
             }
 
-            if !store.tags.isEmpty {
-                Section("Tags") {
-                    ForEach(store.tags) { tag in
-                        Label {
-                            Text(tag.name)
-                        } icon: {
-                            Image(systemName: "tag.fill").foregroundStyle(tag.swiftColor)
-                        }
-                        .badge(store.counts.tags[tag.id]?.unread ?? 0)
-                        .tag(SidebarItem.tag(tag.id))
+            Section("Tags") {
+                ForEach(store.tags) { tag in
+                    Label {
+                        Text(tag.name)
+                    } icon: {
+                        Image(systemName: "tag.fill").foregroundStyle(tag.swiftColor)
                     }
+                    .badge(store.counts.tags[tag.id]?.unread ?? 0)
+                    .tag(SidebarItem.tag(tag.id))
+                    .modifier(ThreadDropTarget(model: model) { ids in model.setTag(ids, tag: tag, add: true) })
                 }
+                Button {
+                    newTag = ""
+                    creatingTag = true
+                } label: {
+                    Label("New Tag…", systemImage: "plus")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
             }
         }
         .listStyle(.sidebar)
@@ -59,6 +79,35 @@ struct SidebarView: View {
             SyncStatusFooter(store: store)
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 340)
+        .alert("New Tag", isPresented: $creatingTag) {
+            TextField("Name", text: $newTag)
+            Button("Create") {
+                let n = newTag.trimmingCharacters(in: .whitespaces)
+                if !n.isEmpty { Task { await model.createTag(named: n, for: []) } }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    @State private var creatingTag = false
+    @State private var newTag = ""
+
+    /// What dropping conversations on a built-in list does (nil: not a drop target).
+    private func dropAction(view: String) -> ((Set<ID>) -> Void)? {
+        switch view {
+        case "inbox": { model.moveToInbox($0) }
+        case "archive": { model.archive($0) }
+        case "trash": { model.trash($0) }
+        case "spam": { model.spam($0) }
+        case "starred": { ids in model.act([.flag(threadIds: Array(ids), flagged: true)], label: String(localized: "Star")) }
+        case "snoozed": { model.picker = .snooze($0) }
+        default: nil
+        }
+    }
+
+    @ViewBuilder
+    private func viewMenu(_ id: String) -> some View {
+        Button("Open in New Tab") { model.openInNewTab(.view(id)) }
     }
 
     private var visibleViews: [SmartView] {
@@ -78,6 +127,7 @@ struct SidebarView: View {
         let label = MailboxLabel(mailbox: mb)
             .badge(store.counts.mailboxes[mb.id] ?? 0)
             .tag(SidebarItem.mailbox(mb.id))
+            .modifier(ThreadDropTarget(model: model) { ids in model.moveToInbox(ids) })
             .help(mb.status == .authError ? (mb.statusMessage ?? String(localized: "This mailbox needs you to sign in again on your Hub.")) : mb.email)
         if tree.isEmpty {
             label
@@ -86,6 +136,7 @@ struct SidebarView: View {
                 OutlineGroup(tree, children: \.children) { node in
                     FolderLabel(folder: node.folder)
                         .tag(SidebarItem.folder(node.folder.id))
+                        .modifier(ThreadDropTarget(model: model) { ids in model.move(ids, to: node.folder) })
                 }
             } label: {
                 label
@@ -102,6 +153,32 @@ struct SidebarView: View {
     /// The mailbox's folders except its inbox (the mailbox row itself is the inbox).
     private func folderNodes(_ mailbox: ID) -> [FolderNode] {
         FolderNode.build(store.folderTree(mailbox: mailbox).map(\.folder).filter { $0.role != .inbox && $0.selectable })
+    }
+}
+
+/// Accepts conversations dragged from the list, highlighting while they hover.
+struct ThreadDropTarget: ViewModifier {
+    let model: WindowModel
+    let action: ((Set<ID>) -> Void)?
+    @State private var targeted = false
+
+    init(model: WindowModel, action: ((Set<ID>) -> Void)?) {
+        self.model = model
+        self.action = action
+    }
+
+    func body(content: Content) -> some View {
+        if let action {
+            content
+                .dropDestination(for: String.self) { items, _ in
+                    guard let ids = items.lazy.compactMap(ThreadDrag.decode).first else { return false }
+                    action(ids)
+                    return true
+                } isTargeted: { targeted = $0 }
+                .listRowBackground(targeted ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25)).padding(.horizontal, 10) : nil)
+        } else {
+            content
+        }
     }
 }
 

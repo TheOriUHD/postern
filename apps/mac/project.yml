@@ -40,6 +40,11 @@ targets:
         com.apple.security.network.client: true
         # …and listens on 127.0.0.1 for the app's own API calls.
         com.apple.security.network.server: true
+        # Attachments: open and save panels, Save to Downloads.
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.downloads.read-write: true
+        # Printing a conversation.
+        com.apple.security.print: true
     info:
       path: Postern/Resources/Info.plist
       properties:

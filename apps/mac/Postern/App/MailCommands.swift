@@ -1,45 +1,237 @@
+import AppKit
 import PosternKit
 import SwiftUI
 
-/// Menu bar commands for the focused mail window. Only actions that work are listed.
+/// The menu bar for the focused mail window: File, Edit (undo), View, Mailbox and Message,
+/// with Apple Mail's key equivalents.
 struct MailCommands: Commands {
     @FocusedValue(\.windowModel) private var model
+    @FocusedValue(\.composeModel) private var compose
+    @AppStorage("listDensity") private var density: ListDensity = .standard
+    @AppStorage("listAvatars") private var avatars = false
+    @AppStorage("darkenDesignedMail") private var darkenDesigned = false
+
+    private var has: Bool { model?.hasSelection ?? false }
+    private var open: Bool { model?.detail != nil }
 
     var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Message") { newMessage() }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("New Viewer Window") { ComposeRouter.shared.openWindow?(id: WindowID.main) }
+                .keyboardShortcut("n", modifiers: [.option, .command])
+            Button("Open in New Tab") { model?.openInNewTab(model?.sidebar ?? .inbox) }
+                .keyboardShortcut("t", modifiers: .command)
+                .disabled(model == nil)
+        }
+        CommandGroup(after: .saveItem) {
+            Divider()
+            Button("Print…") { if let m = model, let d = m.detail { Printing.printConversation(d, model: m) } }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(!open || compose != nil)
+        }
+
+        CommandGroup(replacing: .undoRedo) {
+            Button(undoTitle) { undo() }
+                .keyboardShortcut("z", modifiers: .command)
+            Button(redoTitle) { redo() }
+                .keyboardShortcut("z", modifiers: [.shift, .command])
+        }
+
         CommandGroup(after: .textEditing) {
             Divider()
-            Button("Search Mail") { model?.searchFocused = true }
+            Button("Find in Mail…") { model?.searchFocused = true }
                 .keyboardShortcut("f", modifiers: [.option, .command])
+                .disabled(model == nil)
+            Button("Command Palette…") { model?.paletteShown = true }
+                .keyboardShortcut(compose == nil ? KeyboardShortcut("k", modifiers: .command) : nil)
                 .disabled(model == nil)
         }
 
-        CommandMenu("Mailbox") {
-            ForEach(Array(Self.shortcuts.enumerated()), id: \.offset) { i, id in
-                if let v = SmartView.named(id) {
-                    Button("Go to \(v.title)") { model?.go(to: .view(id)) }
-                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
-                        .disabled(model == nil)
-                }
+        CommandGroup(after: .sidebar) {
+            Picker("List Density", selection: $density) {
+                ForEach(ListDensity.allCases, id: \.self) { d in Text(d.title).tag(d) }
             }
+            Toggle("Show Sender Pictures", isOn: $avatars)
+            Toggle("Show Designed Mail in Dark", isOn: $darkenDesigned)
+            Divider()
+            Button("Show All Messages") { model?.detail?.expandAll() }
+                .keyboardShortcut("e", modifiers: [.option, .command])
+                .disabled(!open)
+            Button("Message Source") {
+                if let m = model?.detail?.messages.last(where: { !$0.isDraft }) { model?.sourceMessage = m }
+            }
+            .keyboardShortcut("u", modifiers: [.option, .command])
+            .disabled(!open)
+            Button("Keyboard Shortcuts") { model?.helpShown = true }
+                .keyboardShortcut("/", modifiers: .command)
+                .disabled(model == nil)
+            Divider()
+        }
+
+        CommandMenu("Mailbox") {
+            Button("Get New Mail") { Task { await model?.refresh() } }
+                .keyboardShortcut("n", modifiers: [.shift, .command])
+                .disabled(model == nil)
+            Divider()
+            ForEach(Array(Self.places.enumerated()), id: \.offset) { i, place in
+                Button(place.title) { model?.go(to: place.item) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+                    .disabled(model == nil)
+            }
+            Button("Junk") { model?.go(to: .view("spam")) }.disabled(model == nil)
+            Button("Trash") { model?.go(to: .view("trash")) }.disabled(model == nil)
+            Button("Scheduled") { model?.go(to: .outbox) }.disabled(model == nil)
+            Divider()
+            Button("New Tag…") { if let m = model { m.picker = .tag(m.selection) } }
+                .disabled(!has)
         }
 
         CommandMenu("Message") {
+            Button("Reply") { model?.reply(.reply) }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(!open)
+            Button("Reply All") { model?.reply(.replyAll) }
+                .keyboardShortcut("r", modifiers: [.shift, .command])
+                .disabled(!open)
+            Button("Forward") { model?.reply(.forward) }
+                .keyboardShortcut("f", modifiers: [.shift, .command])
+                .disabled(!open)
+            Button("Reply in New Window") { model?.reply(.reply, inWindow: true) }
+                .keyboardShortcut("r", modifiers: [.option, .command])
+                .disabled(!open)
+            Divider()
             Button("Archive") { model?.archive() }
                 .keyboardShortcut("a", modifiers: [.control, .command])
                 .disabled(!(model?.canArchive ?? false))
-            Button("Move to Trash") { model?.trash() }
-                .keyboardShortcut(.delete, modifiers: .command)
-                .disabled(!(model?.canTrash ?? false))
+            Button(model?.inTrashOrSpam == true ? "Delete Forever…" : "Move to Trash") {
+                guard let m = model else { return }
+                if m.inTrashOrSpam { m.confirmation = .deleteForever(m.selection) } else { m.trash() }
+            }
+            .keyboardShortcut(.delete, modifiers: .command)
+            .disabled(!has)
+            Button("Move to Junk") { model?.spam() }
+                .keyboardShortcut("j", modifiers: [.shift, .command])
+                .disabled(!has)
+            Button("Move to Inbox") { model?.moveToInbox() }
+                .keyboardShortcut("i", modifiers: [.control, .command])
+                .disabled(!(model?.canMoveToInbox ?? false))
+            Button("Move To…") { if let m = model { m.picker = .move(m.selection) } }
+                .keyboardShortcut("m", modifiers: [.control, .command])
+                .disabled(!has)
             Divider()
             Button(model?.selectionHasUnread ?? true ? "Mark as Read" : "Mark as Unread") { model?.toggleRead() }
                 .keyboardShortcut("u", modifiers: [.shift, .command])
-                .disabled(!(model?.hasSelection ?? false))
-            Button(model?.selectionAllFlagged ?? false ? "Unflag" : "Flag") { model?.toggleFlag() }
+                .disabled(!has)
+            Button(model?.selectionAllFlagged ?? false ? "Unstar" : "Star") { model?.toggleFlag() }
                 .keyboardShortcut("l", modifiers: [.shift, .command])
-                .disabled(!(model?.hasSelection ?? false))
+                .disabled(!has)
+            Button(model?.selectionAllPinned ?? false ? "Unpin" : "Pin to Top") { model?.togglePin() }
+                .disabled(!has)
+            Button(model?.selectionAllMuted ?? false ? "Unmute" : "Mute Conversation") { model?.toggleMute() }
+                .keyboardShortcut("m", modifiers: [.shift, .command])
+                .disabled(!has)
+            Divider()
+            Button("Snooze…") { if let m = model { m.picker = .snooze(m.selection) } }
+                .keyboardShortcut("h", modifiers: [.control, .command])
+                .disabled(!has)
+            Button("Set a Follow-Up…") { if let m = model { m.picker = .followUp(m.selection) } }
+                .disabled(!has)
+            Button("Tag…") { if let m = model { m.picker = .tag(m.selection) } }
+                .keyboardShortcut("l", modifiers: [.control, .command])
+                .disabled(!has)
+            Divider()
+            Button("Select All Conversations") { model?.selectAll() }
+                .disabled(model == nil || compose != nil)
+            Button("Next Conversation") { model?.selectNext(1) }
+                .keyboardShortcut(.downArrow, modifiers: [.option, .command])
+                .disabled(model == nil)
+            Button("Previous Conversation") { model?.selectNext(-1) }
+                .keyboardShortcut(.upArrow, modifiers: [.option, .command])
+                .disabled(model == nil)
         }
     }
 
-    /// ⌘1 … ⌘6.
-    static let shortcuts = ["inbox", "starred", "snoozed", "sent", "archive", "all"]
+    private func newMessage() {
+        if let m = model { m.compose(.new()) } else { ComposeRouter.shared.open(.new()) }
+    }
+
+    /// Edit ▸ Undo: the text being edited first, then the last mail action.
+    private var undoManager: UndoManager? { NSApp.keyWindow?.firstResponder?.undoManager ?? model?.undoManager }
+    private var undoTitle: String { undoManager?.undoMenuItemTitle ?? String(localized: "Undo") }
+    private var redoTitle: String { undoManager?.redoMenuItemTitle ?? String(localized: "Redo") }
+
+    private func undo() {
+        if let u = undoManager, u.canUndo { u.undo() } else { model?.undo() }
+    }
+
+    private func redo() {
+        if let u = undoManager, u.canRedo { u.redo() }
+    }
+
+    struct Place {
+        let title: String
+        let item: SidebarItem
+    }
+
+    /// ⌘1 … ⌘8.
+    static let places: [Place] = [
+        Place(title: String(localized: "Inbox"), item: .inbox),
+        Place(title: String(localized: "Starred"), item: .view("starred")),
+        Place(title: String(localized: "Snoozed"), item: .view("snoozed")),
+        Place(title: String(localized: "Follow-Ups"), item: .view("followups")),
+        Place(title: String(localized: "Drafts"), item: .drafts),
+        Place(title: String(localized: "Sent"), item: .view("sent")),
+        Place(title: String(localized: "Archive"), item: .view("archive")),
+        Place(title: String(localized: "All Mail"), item: .view("all")),
+    ]
+}
+
+/// Compose window menus: Send, Attach, and the Format menu's lists, quotes and links.
+struct ComposeCommands: Commands {
+    @FocusedValue(\.composeModel) private var compose
+
+    var body: some Commands {
+        CommandGroup(after: .saveItem) {
+            Button("Save Draft") { if let c = compose { Task { _ = await c.save(force: true) } } }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(compose == nil)
+        }
+        CommandGroup(before: .textEditing) {
+            Button("Send") { compose?.menuAction = .send }
+                .keyboardShortcut("d", modifiers: [.shift, .command])
+                .disabled(compose == nil)
+            Button("Attach Files…") { compose?.menuAction = .attach }
+                .keyboardShortcut("a", modifiers: [.shift, .command])
+                .disabled(compose == nil)
+            Divider()
+        }
+        CommandMenu("Format") {
+            Group {
+            Button("Bold") { compose?.editor.toggleBold() }
+                .keyboardShortcut("b", modifiers: .command)
+            Button("Italic") { compose?.editor.toggleItalic() }
+                .keyboardShortcut("i", modifiers: .command)
+            Button("Underline") { compose?.editor.toggleUnderline() }
+                .keyboardShortcut("u", modifiers: .command)
+            Button("Strikethrough") { compose?.editor.toggleStrike() }
+                .keyboardShortcut("x", modifiers: [.shift, .command])
+            Divider()
+            Button("Bulleted List") { compose?.editor.toggleList(.bullet) }
+                .keyboardShortcut("7", modifiers: [.shift, .command])
+            Button("Numbered List") { compose?.editor.toggleList(.numbered) }
+                .keyboardShortcut("8", modifiers: [.shift, .command])
+            Divider()
+            Button("Increase Quote Level") { compose?.editor.changeQuoteLevel(1) }
+                .keyboardShortcut("'", modifiers: .command)
+            Button("Decrease Quote Level") { compose?.editor.changeQuoteLevel(-1) }
+                .keyboardShortcut("'", modifiers: [.option, .command])
+            Divider()
+            Button("Add Link…") { compose?.menuAction = .link }
+                .keyboardShortcut("k", modifiers: .command)
+            Button("Remove Formatting") { compose?.editor.clearFormatting() }
+            }
+            .disabled(compose == nil)
+        }
+    }
 }

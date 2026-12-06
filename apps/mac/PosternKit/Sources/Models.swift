@@ -110,6 +110,8 @@ public struct AuthResult: Decodable, Sendable {
 /// protocol's DEFAULT_ACCOUNT_SETTINGS values.
 public struct AccountSettings: Decodable, Sendable, Hashable {
     public enum MarkReadOnOpen: String, Sendable { case immediately, delay, never }
+    public enum DefaultReply: String, Sendable { case reply, replyAll }
+    public enum AfterArchive: String, Sendable { case next, previous, list }
 
     public var markReadOnOpen: MarkReadOnOpen
     public var conversationView: Bool
@@ -117,6 +119,19 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var screener: Bool
     public var remoteImages: String
     public var accent: String
+    /// Seconds a sent message waits in the outbox so it can be called back (0, 5, 10, 20, 30).
+    public var undoSendSeconds: Int = 10
+    public var defaultReply: DefaultReply = .reply
+    public var afterArchive: AfterArchive = .next
+    /// "comfortable" or "compact".
+    public var density: String = "comfortable"
+    /// "default" or "off": the single-key shortcuts.
+    public var shortcuts: String = "default"
+    /// Swipe actions on list rows: archive, trash, read, flag, snooze, none.
+    public var swipeLeft: String = "archive"
+    public var swipeRight: String = "read"
+    /// The user's own keys for shortcut actions ("thread.archive" → "y"; "" = removed).
+    public var customShortcuts: [String: String] = [:]
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -129,7 +144,10 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         self.accent = accent
     }
 
-    enum CodingKeys: String, CodingKey { case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent }
+    enum CodingKeys: String, CodingKey {
+        case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
+        case undoSendSeconds, defaultReply, afterArchive, density, shortcuts, swipeLeft, swipeRight, customShortcuts
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -140,6 +158,14 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         screener = try c.decodeIfPresent(Bool.self, forKey: .screener) ?? d.screener
         remoteImages = try c.decodeIfPresent(String.self, forKey: .remoteImages) ?? d.remoteImages
         accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? d.accent
+        undoSendSeconds = (try? c.decodeIfPresent(Int.self, forKey: .undoSendSeconds)) ?? nil ?? d.undoSendSeconds
+        defaultReply = try c.lenient(.defaultReply, fallback: d.defaultReply)
+        afterArchive = try c.lenient(.afterArchive, fallback: d.afterArchive)
+        density = (try? c.decodeIfPresent(String.self, forKey: .density)) ?? nil ?? d.density
+        shortcuts = (try? c.decodeIfPresent(String.self, forKey: .shortcuts)) ?? nil ?? d.shortcuts
+        swipeLeft = (try? c.decodeIfPresent(String.self, forKey: .swipeLeft)) ?? nil ?? d.swipeLeft
+        swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight
+        customShortcuts = (try? c.decodeIfPresent([String: String].self, forKey: .customShortcuts)) ?? nil ?? [:]
     }
 }
 
@@ -391,10 +417,16 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
     public var messageIdHeader: String
     public var warnings: [SecurityWarning]
     public var bodyState: BodyState
+    public var inReplyTo: String?
+    public var references: [String]
+    public var size: Int64
+    public var listUnsubscribe: ListUnsubscribe?
+    public var invite: CalendarInvite?
 
     enum CodingKeys: String, CodingKey {
         case id, threadId, mailboxId, folderIds, from, to, cc, bcc, replyTo, subject, date, snippet, seen, flagged, answered
         case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState
+        case inReplyTo, references, size, listUnsubscribe, invite
     }
 
     public init(from decoder: Decoder) throws {
@@ -420,6 +452,11 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
         messageIdHeader = try c.string(.messageIdHeader)
         warnings = try c.list(.warnings)
         bodyState = try c.lenient(.bodyState, fallback: BodyState.available)
+        inReplyTo = try c.decodeIfPresent(String.self, forKey: .inReplyTo)
+        references = try c.list(.references)
+        size = Int64(try c.int(.size))
+        listUnsubscribe = try? c.decodeIfPresent(ListUnsubscribe.self, forKey: .listUnsubscribe)
+        invite = try? c.decodeIfPresent(CalendarInvite.self, forKey: .invite)
     }
 
     /// Attachments a reader sees as files (inline images are part of the body).
@@ -530,8 +567,13 @@ public struct Bootstrap: Decodable, Sendable {
     public var folders: [Folder]
     public var spaces: [Space]
     public var tags: [Tag]
+    public var identities: [Identity]
+    public var drafts: [Draft]
+    public var outbox: [OutboxItem]
+    public var splits: [Split]
+    public var templates: [MailTemplate]
 
-    enum CodingKeys: String, CodingKey { case cursor, hub, user, device, settings, mailboxes, folders, spaces, tags }
+    enum CodingKeys: String, CodingKey { case cursor, hub, user, device, settings, mailboxes, folders, spaces, tags, identities, drafts, outbox, splits, templates }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -544,6 +586,11 @@ public struct Bootstrap: Decodable, Sendable {
         folders = try c.list(.folders)
         spaces = try c.list(.spaces)
         tags = try c.list(.tags)
+        identities = (try? c.list(.identities)) ?? []
+        drafts = (try? c.list(.drafts)) ?? []
+        outbox = (try? c.list(.outbox)) ?? []
+        splits = (try? c.list(.splits)) ?? []
+        templates = (try? c.list(.templates)) ?? []
     }
 }
 
@@ -556,6 +603,12 @@ public struct Change: Decodable, Sendable {
         case tag(Tag)
         case thread(ThreadSummary)
         case settings(AccountSettings)
+        case identity(Identity)
+        case draft(Draft)
+        case outbox(OutboxItem)
+        case split(Split)
+        case template(MailTemplate)
+        case message(Message)
         case invalidate(what: String, mailboxId: ID?)
         case none
     }
@@ -590,6 +643,12 @@ public struct Change: Decodable, Sendable {
         case "tag": payload = (try? c.decode(Tag.self, forKey: .data)).map(Payload.tag) ?? .none
         case "thread": payload = (try? c.decode(ThreadSummary.self, forKey: .data)).map(Payload.thread) ?? .none
         case "settings": payload = (try? c.decode(AccountSettings.self, forKey: .data)).map(Payload.settings) ?? .none
+        case "identity": payload = (try? c.decode(Identity.self, forKey: .data)).map(Payload.identity) ?? .none
+        case "draft": payload = (try? c.decode(Draft.self, forKey: .data)).map(Payload.draft) ?? .none
+        case "outbox": payload = (try? c.decode(OutboxItem.self, forKey: .data)).map(Payload.outbox) ?? .none
+        case "split": payload = (try? c.decode(Split.self, forKey: .data)).map(Payload.split) ?? .none
+        case "template": payload = (try? c.decode(MailTemplate.self, forKey: .data)).map(Payload.template) ?? .none
+        case "message": payload = (try? c.decode(Message.self, forKey: .data)).map(Payload.message) ?? .none
         case "invalidate":
             let d = try? c.decode(InvalidateData.self, forKey: .data)
             payload = .invalidate(what: id, mailboxId: d?.mailboxId)
@@ -619,6 +678,7 @@ public enum ServerMessage: Sendable, Equatable {
     case changes(cursor: Int64)
     case engineStatus(hubOnline: Bool, pendingChanges: Int)
     case sessionRevoked
+    case notification(MailNotification)
     case pong
     case error(code: String, message: String)
     case other(type: String)
@@ -631,6 +691,21 @@ public enum ServerMessage: Sendable, Equatable {
         var pendingChanges: Int?
         var code: String?
         var message: String?
+        var notification: MailNotification?
+
+        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            type = try c.decode(String.self, forKey: .type)
+            cursor = try? c.decodeIfPresent(Int64.self, forKey: .cursor)
+            deviceId = try? c.decodeIfPresent(String.self, forKey: .deviceId)
+            hubOnline = try? c.decodeIfPresent(Bool.self, forKey: .hubOnline)
+            pendingChanges = try? c.decodeIfPresent(Int.self, forKey: .pendingChanges)
+            code = try? c.decodeIfPresent(String.self, forKey: .code)
+            message = try? c.decodeIfPresent(String.self, forKey: .message)
+            notification = try? c.decodeIfPresent(MailNotification.self, forKey: .notification)
+        }
     }
 
     public static func parse(_ data: Data) -> ServerMessage? {
@@ -640,6 +715,7 @@ public enum ServerMessage: Sendable, Equatable {
         case "changes": return .changes(cursor: r.cursor ?? 0)
         case "engine.status": return .engineStatus(hubOnline: r.hubOnline ?? false, pendingChanges: r.pendingChanges ?? 0)
         case "session.revoked": return .sessionRevoked
+        case "notification": return r.notification.map(ServerMessage.notification) ?? .other(type: r.type)
         case "pong": return .pong
         case "error": return .error(code: r.code ?? "", message: r.message ?? "")
         default: return .other(type: r.type)
@@ -647,47 +723,14 @@ public enum ServerMessage: Sendable, Equatable {
     }
 }
 
-// MARK: - Commands
-
-/// POST /api/v1/commands. Only the thread commands this app sends today.
-public enum MailCommand: Sendable, Hashable {
-    case markRead(threadIds: [ID], read: Bool)
-    case flag(threadIds: [ID], flagged: Bool)
-    case archive(threadIds: [ID])
-    case moveToInbox(threadIds: [ID])
-    case trash(threadIds: [ID])
-
-    public var threadIds: [ID] {
-        switch self {
-        case .markRead(let t, _), .flag(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t): t
-        }
-    }
-
-    /// The JSON object for the batch, with a client-generated id (retries are idempotent).
-    func json(id: String) -> [String: JSONValue] {
-        var o: [String: JSONValue] = ["id": .string(id), "threadIds": .array(threadIds.map(JSONValue.string))]
-        switch self {
-        case .markRead(_, let read):
-            o["type"] = .string("thread.markRead")
-            o["read"] = .bool(read)
-        case .flag(_, let flagged):
-            o["type"] = .string("thread.flag")
-            o["flagged"] = .bool(flagged)
-        case .archive:
-            o["type"] = .string("thread.archive")
-        case .moveToInbox:
-            o["type"] = .string("thread.moveToInbox")
-        case .trash:
-            o["type"] = .string("thread.trash")
-        }
-        return o
-    }
-}
+// MARK: - Commands (MailCommand lives in Commands.swift)
 
 public struct CommandResult: Decodable, Sendable {
     public var id: String
     public var ok: Bool
     public var error: APIErrorBody.Inner?
+    /// thread.unsubscribe: {method, url?}; sender.*: the Contact.
+    public var data: JSONValue?
 }
 
 public struct CommandBatchResult: Decodable, Sendable {

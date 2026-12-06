@@ -1,11 +1,14 @@
 import PosternKit
+import ServiceManagement
 import SwiftUI
 
-/// Postern ▸ Settings…: this Mac's connection to its Hub.
-struct SettingsView: View {
+/// This Mac's connection to its Hub: address, engine, sign out (the original Settings view).
+struct ThisMacPane: View {
     @Environment(AppSession.self) private var session
     @State private var confirmSignOut = false
     @State private var engine = EngineHost.status()
+    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginNote: String?
 
     var body: some View {
         Form {
@@ -20,6 +23,16 @@ struct SettingsView: View {
                 if let device = session.store?.device?.name {
                     LabeledContent("This Mac", value: device)
                 }
+            }
+            Section {
+                Toggle(isOn: Binding(get: { openAtLogin }, set: setOpenAtLogin)) {
+                    Text("Open at login")
+                    Text(loginNote ?? "Postern starts when you log in, so mail and notifications arrive right away.")
+                }
+            } header: {
+                Text("Startup")
+            } footer: {
+                Text("Spelling and grammar checking follow Edit ▸ Spelling and Grammar, like in every Mac app.").foregroundStyle(.secondary)
             }
             Section("Mail engine") {
                 LabeledContent("Status", value: engineText)
@@ -42,8 +55,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
         .task {
             while !Task.isCancelled {
                 engine = EngineHost.status()
@@ -55,6 +66,18 @@ struct SettingsView: View {
         } message: {
             Text("Mail stored on this Mac is deleted. Your mail stays on your mail servers and your settings stay on your Hub.")
         }
+    }
+
+    /// Login items through SMAppService (works in the sandbox; macOS may ask in System Settings).
+    private func setOpenAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginNote = SMAppService.mainApp.status == .requiresApproval
+                ? "Allow Postern in System Settings ▸ General ▸ Login Items to finish." : nil
+        } catch {
+            loginNote = "macOS didn't allow this: \(error.localizedDescription)"
+        }
+        openAtLogin = SMAppService.mainApp.status == .enabled || SMAppService.mainApp.status == .requiresApproval
     }
 
     private var engineText: String {

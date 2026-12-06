@@ -1,0 +1,530 @@
+import AppKit
+import PosternKit
+import SwiftUI
+
+/// Adding a mailbox (web AddMailboxDialog): pick where the mail lives, type the address, the
+/// Hub looks up the servers, then sign in: Google and Microsoft in the browser (the Hub keeps
+/// the sign-in and the mailbox arrives through sync), Microsoft with a code, or a password /
+/// API token with the server settings.
+struct AddMailboxSheet: View {
+    var startEmail: String?
+    var startProvider: AccountsProviderPick?
+    /// Reconnecting an existing Microsoft mailbox with a code.
+    var reconnectId: ID?
+
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    enum Step {
+        case email
+        case method(AccountsDiscoverResult)
+        case password(AccountsDiscoverResult)
+        case token(AccountsDiscoverResult)
+        case browser(AccountsDiscoverResult, known: Set<ID>)
+        case device(AccountsDiscoverResult, AccountsDeviceFlowStart)
+        case done(ID)
+    }
+
+    @State private var step: Step = .email
+    @State private var provider: AccountsProviderPick?
+    @State private var email = ""
+    @State private var busy = false
+    @State private var problem: (title: String, body: String)?
+    @State private var password = ""
+    @State private var token = ""
+    @State private var displayName = ""
+    @State private var username = ""
+    @State private var advanced = false
+    @State private var imap = AccountsServerConfig(host: "", port: 993, security: .tls)
+    @State private var smtp = AccountsServerConfig(host: "", port: 587, security: .starttls)
+    @State private var sessionUrl = ""
+    @State private var deviceStatus: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                if canGoBack {
+                    Button { back() } label: { Label("Back", systemImage: "chevron.left") }.buttonStyle(.borderless)
+                }
+                Text(title).font(.title3.weight(.semibold))
+            }
+            if let p = problem {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.title).font(.headline)
+                    Text(p.body).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.callout)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+            content
+        }
+        .padding(22)
+        .frame(width: 520)
+        .onAppear {
+            if let startProvider { provider = startProvider }
+            if let startEmail {
+                email = startEmail
+                Task { await discover(prefer: [.oauthDevice]) }
+            }
+        }
+        .task(id: stepKey) { await watch() }
+    }
+
+    private var stepKey: String {
+        switch step {
+        case .email: "email"
+        case .method: "method"
+        case .password: "password"
+        case .token: "token"
+        case .browser: "browser"
+        case .device(_, let f): "device-\(f.flowId)"
+        case .done(let id): "done-\(id)"
+        }
+    }
+
+    private var title: String {
+        switch step {
+        case .email: provider.map { "Connect \($0.name)" } ?? "Add a mailbox"
+        case .done: "Mailbox added"
+        case .method(let d), .password(let d), .token(let d), .browser(let d, _), .device(let d, _): "Connect \(d.providerLabel)"
+        }
+    }
+
+    private var canGoBack: Bool {
+        switch step {
+        case .email: provider != nil && startProvider == nil
+        case .done: false
+        default: true
+        }
+    }
+
+    private func back() {
+        problem = nil
+        switch step {
+        case .email: provider = nil
+        case .method: step = .email
+        case .password(let d), .token(let d), .browser(let d, _), .device(let d, _):
+            step = d.authMethods.count > 1 ? .method(d) : .email
+        case .done: break
+        }
+        password = ""; token = ""; deviceStatus = nil
+    }
+
+    // MARK: Steps
+
+    @ViewBuilder private var content: some View {
+        switch step {
+        case .email:
+            if let provider { emailStep(provider) } else { providerTiles }
+        case .method(let d): methodStep(d)
+        case .password(let d): passwordStep(d)
+        case .token(let d): tokenStep(d)
+        case .browser(let d, _): browserStep(d)
+        case .device(_, let f): deviceStep(f)
+        case .done(let id): doneStep(id)
+        }
+    }
+
+    private var providerTiles: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Where does your mail live? You can add more mailboxes later.").foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(AccountsProviderPick.allCases) { p in
+                    Button { provider = p } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: symbol(p)).font(.title2).frame(width: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.name).font(.headline)
+                                Text(p.examples).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(RoundedRectangle(cornerRadius: 10))
+                        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack { Spacer(); Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
+        }
+    }
+
+    private func emailStep(_ p: AccountsProviderPick) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField(p.field, text: $email, prompt: Text(p.placeholder))
+                .textContentType(.emailAddress)
+                .onSubmit { Task { await discover(prefer: p.prefer) } }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button {
+                    Task { await discover(prefer: p.prefer) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text(p == .google ? "Sign in with Google" : p == .microsoft ? "Sign in with Microsoft" : "Continue")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    private func methodStep(_ d: AccountsDiscoverResult) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let h = d.help { Text(h).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            ForEach(Array(d.authMethods.enumerated()), id: \.offset) { i, m in
+                Button { Task { await choose(d, m) } } label: {
+                    HStack {
+                        Image(systemName: m == .password || m == .token ? "key.fill" : "person.badge.shield.checkmark.fill").frame(width: 24)
+                        Text(d.label(for: m))
+                        Spacer()
+                        if i == 0 { SettingsChip(text: "Recommended", tint: .brand) }
+                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    }
+                    .padding(12)
+                    .contentShape(Rectangle())
+                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                .disabled(busy)
+            }
+            HStack { Spacer(); Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
+        }
+    }
+
+    private func passwordStep(_ d: AccountsDiscoverResult) -> some View {
+        Form {
+            if let h = d.help {
+                Section {
+                    Text(h).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let s = d.appPasswordUrl, let url = URL(string: s) {
+                        Button { NSWorkspace.shared.open(url) } label: { Label("Create an App Password", systemImage: "arrow.up.forward.app") }
+                    }
+                }
+            }
+            Section {
+                SecureField(d.appPasswordUrl != nil ? "App password" : "Password", text: $password)
+                TextField("Your name on outgoing mail", text: $displayName, prompt: Text("Optional"))
+            }
+            Section(isExpanded: $advanced) {
+                TextField("Username", text: $username)
+                serverFields("Incoming (IMAP)", $imap)
+                serverFields("Outgoing (SMTP)", $smtp)
+            } header: {
+                Text("Server settings")
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .frame(height: advanced ? 400 : 220)
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button {
+                    Task { await submitPassword(d) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text(busy ? "Checking the connection…" : "Connect")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || password.isEmpty || !imap.isComplete || !smtp.isComplete)
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    private func serverFields(_ label: String, _ v: Binding<AccountsServerConfig>) -> some View {
+        LabeledContent(label) {
+            HStack(spacing: 6) {
+                TextField("Host", text: v.host, prompt: Text("imap.example.com")).labelsHidden()
+                TextField("Port", value: v.port, format: .number.grouping(.never)).labelsHidden().frame(width: 60)
+                Picker("Security", selection: v.security) {
+                    Text("SSL/TLS").tag(AccountsServerConfig.Security.tls)
+                    Text("STARTTLS").tag(AccountsServerConfig.Security.starttls)
+                    Text("None").tag(AccountsServerConfig.Security.none)
+                }
+                .labelsHidden()
+                .frame(width: 100)
+            }
+        }
+    }
+
+    private func tokenStep(_ d: AccountsDiscoverResult) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let h = d.help { Text(h).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let s = d.appPasswordUrl, let url = URL(string: s) {
+                Button { NSWorkspace.shared.open(url) } label: { Label("Create a Token", systemImage: "arrow.up.forward.app") }
+            }
+            SecureField("API token", text: $token)
+            TextField("Your name on outgoing mail", text: $displayName, prompt: Text("Optional"))
+            DisclosureGroup("Server address", isExpanded: $advanced) {
+                TextField("Server address (JMAP session URL)", text: $sessionUrl, prompt: Text("https://api.fastmail.com/jmap/session"))
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button {
+                    Task { await submitToken(d) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text("Connect")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || token.isEmpty || sessionUrl.isEmpty)
+            }
+        }
+    }
+
+    private func browserStep(_ d: AccountsDiscoverResult) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Finish signing in to \(d.providerLabel) in your browser.")
+            Text("Your Hub keeps the sign-in, and \(d.email) appears here as soon as it's connected.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Waiting for your browser…").foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Open the Sign-in Page Again") { Task { await choose(d, .oauth) } }.disabled(busy)
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }
+    }
+
+    private func deviceStep(_ f: AccountsDeviceFlowStart) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Open Microsoft's sign-in page and enter this code:")
+            Text(f.userCode)
+                .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+            HStack {
+                SettingsCopyButton(text: f.userCode, label: "Copy Code")
+                Button {
+                    if let url = URL(string: f.verificationUri) { NSWorkspace.shared.open(url) }
+                } label: { Label("Open \(URL(string: f.verificationUri).map { ($0.host ?? "") + $0.path } ?? f.verificationUri)", systemImage: "arrow.up.forward.app") }
+                    .buttonStyle(.borderedProminent)
+            }
+            HStack(spacing: 8) {
+                if let s = deviceStatus {
+                    Text(s).foregroundStyle(.red)
+                } else {
+                    ProgressView().controlSize(.small)
+                    Text("Waiting for you to finish on Microsoft's site…").foregroundStyle(.secondary)
+                }
+            }
+            HStack { Spacer(); Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
+        }
+    }
+
+    private func doneStep(_ id: ID) -> some View {
+        let mb = store.mailboxes.first { $0.id == id }
+        let done = mb?.backfillDone == true || mb?.status == .live && mb?.backfillProgress ?? 0 >= 1
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("\(mb?.email ?? "Your mailbox") is connected", systemImage: "checkmark.circle.fill")
+                .font(.headline).foregroundStyle(.green)
+            Text(done ? "All caught up. New mail arrives here and on your other devices." : "Your mail is downloading. You can start now; older messages keep arriving.")
+                .foregroundStyle(.secondary)
+            ProgressView(value: done ? 1 : min(max(mb?.backfillProgress ?? 0, 0), 1))
+            Text(done ? "Up to date" : "\(Int(((mb?.backfillProgress ?? 0) * 100).rounded()))% downloaded")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            HStack {
+                if reconnectId == nil {
+                    Button("Add Another") { startOver() }
+                }
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private func symbol(_ p: AccountsProviderPick) -> String {
+        switch p {
+        case .google: "g.circle.fill"
+        case .microsoft: "m.circle.fill"
+        case .icloud: "icloud.fill"
+        case .other: "envelope.fill"
+        }
+    }
+
+    private func startOver() {
+        step = .email
+        provider = nil
+        email = ""; displayName = ""; username = ""; password = ""; token = ""
+        advanced = false; problem = nil; deviceStatus = nil
+    }
+
+    private func explain(_ e: Error) -> (String, String) {
+        if SettingsErrorText.isHubUnreachable(e) {
+            return ("Your Hub can't be reached", "This step needs your Hub. Mail keeps working on this Mac. Try again once it's back.")
+        }
+        switch SettingsErrorText.code(e) {
+        case "auth_failed":
+            return ("The sign-in was rejected", readableMessage(e) ?? "Check the password. Many providers need an app password when two-step verification is on.")
+        case "provider_error":
+            return ("The mail server didn't answer", readableMessage(e) ?? "Check the server settings below and try again.")
+        case "not_configured":
+            return ("This way of signing in isn't set up on your Hub",
+                    store.isAdmin ? "Add the Google or Microsoft app details in Hub Administration, then try again." : "Ask the admin of your Hub to set it up, or use an app password instead.")
+        default:
+            return ("That didn't work", SettingsErrorText.describe(e))
+        }
+    }
+
+    private func readableMessage(_ e: Error) -> String? {
+        if case .server(_, _, let m)? = e as? APIError { return SettingsErrorText.readable(m) }
+        return nil
+    }
+
+    private func discover(prefer: [AccountsAuthMethod]) async {
+        let addr = email.trimmingCharacters(in: .whitespaces)
+        guard SettingsEmail.isValid(addr) else {
+            problem = ("Enter a full email address", "For example name@example.com.")
+            return
+        }
+        busy = true
+        problem = nil
+        defer { busy = false }
+        do {
+            let d = try await store.api.discoverMailbox(email: addr)
+            if let i = d.imap { imap = i }
+            if let s = d.smtp { smtp = s }
+            username = d.usernameHint ?? d.email
+            sessionUrl = d.jmapSessionUrl ?? ""
+            if let m = prefer.first(where: { d.authMethods.contains($0) }) { await choose(d, m) }
+            else if d.authMethods.count == 1 { await choose(d, d.authMethods[0]) }
+            else { step = .method(d) }
+        } catch {
+            if SettingsErrorText.isHubUnreachable(error) { offlineManual(addr) } else { problem = explain(error) }
+        }
+    }
+
+    /// The Hub is away: a password mailbox can still be added here (the engine checks it and
+    /// passes the sign-in on to the Hub later).
+    private func offlineManual(_ address: String) {
+        let domain = String(address.split(separator: "@").last ?? "").lowercased()
+        if domain == "gmail.com" || domain == "googlemail.com" {
+            problem = ("Your Hub can't be reached", "Google sign-in needs your Hub to be reachable.")
+            return
+        }
+        imap = AccountsServerConfig(host: "imap.\(domain)", port: 993, security: .tls)
+        smtp = AccountsServerConfig(host: "smtp.\(domain)", port: 587, security: .starttls)
+        username = address
+        advanced = true
+        step = .password(AccountsDiscoverResult(email: address, provider: "imap", providerLabel: domain, authMethods: [.password],
+                                                help: "Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This Mac connects to the mail server itself and passes the sign-in on to your Hub later."))
+    }
+
+    private func choose(_ d: AccountsDiscoverResult, _ m: AccountsAuthMethod) async {
+        problem = nil
+        switch m {
+        case .password: step = .password(d); return
+        case .token: step = .token(d); return
+        default: break
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            if m == .oauth {
+                // Like the desktop app: the sign-in runs in the browser and returns to the Hub,
+                // which adds the mailbox; it shows up here through sync.
+                let known = Set(store.mailboxes.map(\.id))
+                let r = try await store.api.mailboxOAuthStart(provider: d.provider == "microsoft" ? "microsoft" : "gmail", loginHint: d.email, mailboxId: reconnectId)
+                guard let url = URL(string: r.authUrl) else { throw APIError.decoding("authUrl") }
+                step = .browser(d, known: known)
+                NSWorkspace.shared.open(url)
+            } else if m == .oauthDevice {
+                let flow = try await store.api.mailboxDeviceStart(loginHint: d.email, mailboxId: reconnectId)
+                deviceStatus = nil
+                step = .device(d, flow)
+            }
+        } catch {
+            problem = explain(error)
+        }
+    }
+
+    private func submitPassword(_ d: AccountsDiscoverResult) async {
+        busy = true
+        problem = nil
+        defer { busy = false }
+        do {
+            let mb = try await store.api.addMailbox(.password(email: d.email, displayName: displayName, username: username, password: password, imap: imap, smtp: smtp))
+            store.noteMailbox(mb)
+            step = .done(mb.id)
+        } catch {
+            problem = explain(error)
+            if SettingsErrorText.code(error) == "provider_error" { advanced = true }
+        }
+    }
+
+    private func submitToken(_ d: AccountsDiscoverResult) async {
+        busy = true
+        problem = nil
+        defer { busy = false }
+        do {
+            let mb = try await store.api.addMailbox(.jmap(email: d.email, displayName: displayName, sessionUrl: sessionUrl, token: token))
+            store.noteMailbox(mb)
+            step = .done(mb.id)
+        } catch {
+            problem = explain(error)
+        }
+    }
+
+    /// Background work for the current step: wait for the browser sign-in, poll the
+    /// Microsoft code, follow the download progress.
+    private func watch() async {
+        switch step {
+        case .browser(let d, let known):
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                await store.reloadMailboxes()
+                if let added = store.mailboxes.first(where: { ($0.email.lowercased() == d.email.lowercased()) && (!known.contains($0.id) || $0.id == reconnectId) && $0.status != .authError }) {
+                    if reconnectId == nil || added.id == reconnectId {
+                        step = .done(added.id)
+                        NSApp.activate()
+                        return
+                    }
+                }
+            }
+        case .device(_, let f):
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(max(2, f.interval)))
+                guard let s = try? await store.api.mailboxDeviceStatus(f.flowId) else { continue }
+                switch s.status {
+                case "complete":
+                    if let mb = s.mailbox { store.noteMailbox(mb); step = .done(mb.id) }
+                    return
+                case "expired":
+                    deviceStatus = "The code expired. Start again to get a new one."
+                    return
+                case "error":
+                    deviceStatus = SettingsErrorText.readable(s.message) ?? "Microsoft didn't allow access. Start again to get a new code."
+                    return
+                default: continue
+                }
+            }
+        case .done:
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                await store.reloadMailboxes()
+            }
+        default: return
+        }
+    }
+}

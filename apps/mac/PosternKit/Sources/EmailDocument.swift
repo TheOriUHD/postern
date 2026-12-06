@@ -7,7 +7,9 @@ import Foundation
 /// - base styles that follow the system font and shrink wide tables and images to fit.
 /// Page JavaScript is also switched off in the web view (see docs/dev/mail-rendering-security.md).
 public enum EmailDocument {
-    public enum Appearance: Sendable { case themed, sheet }
+    /// themed: simple mail in the window's colours. sheet: designed mail on its own light page.
+    /// sheetDarkened: designed mail turned dark (colours inverted, pictures kept as they are).
+    public enum Appearance: Sendable, Hashable { case themed, sheet, sheetDarkened }
 
     public struct Options: Sendable {
         public var html: String
@@ -49,9 +51,17 @@ public enum EmailDocument {
     public static func build(_ o: Options) -> String {
         let themed = o.appearance == .themed
         let darkThemed = themed && o.dark
-        let page = themed
-            ? "html,body{margin:0;padding:0;background:\(o.backgroundColor);color:\(o.textColor);}"
-            : "html,body{margin:0;padding:0;background:#FFFFFF;color:#111111;}"
+        let page: String
+        switch o.appearance {
+        case .themed:
+            page = "html,body{margin:0;padding:0;background:\(o.backgroundColor);color:\(o.textColor);}"
+        case .sheet:
+            // In dark mode the light page is dimmed a little so it doesn't glare.
+            page = "html,body{margin:0;padding:0;background:#FFFFFF;color:#111111;}" + (o.dark ? "html{filter:brightness(0.92);}" : "")
+        case .sheetDarkened:
+            page = "html,body{margin:0;padding:0;background:#EAEAEA;color:#111111;}html{filter:invert(1) hue-rotate(180deg);}"
+                + "img,picture,video,svg,[background],[style*='background-image']{filter:invert(1) hue-rotate(180deg);}"
+        }
         let darkFix = darkThemed ? "html,body{color:\(o.textColor)!important;}body *{background-color:transparent!important;}" : ""
         let link = themed ? o.linkColor : "#1a5fd6"
         let padding = themed ? "0" : "16px"
@@ -65,6 +75,7 @@ public enum EmailDocument {
         body{font-family:-apple-system,system-ui,"Helvetica Neue",sans-serif;font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:anywhere;padding:\(padding);}
         #mc-root{overflow:hidden;}
         img{max-width:100%!important;height:auto!important;box-sizing:border-box;}
+        img:not([src]),img[src=""]{height:2.6em!important;max-height:2.6em;min-width:2.6em;border-radius:6px;background:rgba(128,128,128,.12);font-size:12px;color:rgba(128,128,128,.9);overflow:hidden;vertical-align:middle;}
         table{max-width:100%!important;}
         td,th{word-break:normal;}
         pre,code{white-space:pre-wrap;}
