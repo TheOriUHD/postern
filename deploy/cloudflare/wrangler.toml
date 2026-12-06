@@ -1,0 +1,25 @@
+# Postern's update feed and download page: a Worker in front of the R2 bucket `postern-releases`
+# (docs/dev/UPDATES.md, docs/dev/RELEASING.md). One-time setup, from this folder:
+#
+#   npx wrangler@4 login
+#   npx wrangler@4 r2 bucket create postern-releases
+#   npx wrangler@4 deploy
+#
+# Local test with a local bucket (nothing leaves this computer):
+#   npx wrangler@4 dev --local --persist-to <dir>     (fill <dir> with scripts/release/publish-feed.mjs --local)
+name = "postern-updates"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# The feed lives on its own first-level subdomain, so the zone's Universal SSL certificate covers it. Deploying creates
+# the DNS record and the certificate (the zone theoriginuhd.de must be in the same Cloudflare account).
+routes = [{ pattern = "postern-updates.theoriginuhd.de", custom_domain = true }]
+
+# Fallback without the custom domain: set workers_dev = true (and remove `routes`); the Worker is then served at
+# https://postern-updates.<account-subdomain>.workers.dev. Clients take that address through POSTERN_UPDATE_FEED.
+workers_dev = false
+preview_urls = false
+
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "postern-releases"

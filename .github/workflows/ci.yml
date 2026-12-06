@@ -89,6 +89,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Release tooling and update-feed Worker
+        run: pnpm test:release
       - name: Build web app
         run: |
           if [ -f apps/web/package.json ]; then
@@ -97,13 +99,10 @@ jobs:
             echo "apps/web not present; skipping"
           fi
 
+  # The Electron app is the Linux app only (apps/mac and apps/windows are native).
   desktop:
-    name: Desktop (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+    name: Desktop (Linux)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -122,11 +121,6 @@ jobs:
           else
             echo "apps/desktop not present; skipping"
           fi
-      # Launches Electron with a throwaway profile: connect screen, a fake Hub,
-      # the desktop bridge and the navigation policy. macOS runners have a display.
-      - name: Smoke test (Electron)
-        if: runner.os == 'macOS'
-        run: pnpm --filter @postern/desktop smoke
 
   shell:
     name: Shell scripts

@@ -22,6 +22,8 @@ const loginHint = $("login-hint");
 const loginHiddenRow = $("login-hidden-row");
 const loginHidden = check("login-hidden");
 const spellEnabled = check("spell-enabled");
+const updatesAuto = check("updates-auto");
+const updatesBeta = check("updates-beta");
 const spellHint = $("spell-hint");
 const spellLangs = $("spell-langs");
 const defaultMake = $("default-make") as HTMLButtonElement;
@@ -146,7 +148,11 @@ function render(o: DesktopOptions): void {
 
   // About
   $("version").textContent = `Postern ${o.version}`;
-  $("updates-hint").textContent = o.updates.enabled ? "Updates install by themselves." : o.updates.reason;
+  $("updates-hint").textContent = o.updates.enabled ? (o.updates.auto ? "Updates install by themselves." : "Automatic checks are off.") : o.updates.reason;
+  $("updates-auto-row").hidden = !o.updates.enabled;
+  $("updates-channel-row").hidden = !o.updates.enabled;
+  updatesAuto.checked = o.updates.auto;
+  updatesBeta.checked = o.updates.channel === "beta";
 }
 
 async function save(patch: DesktopOptionsPatch): Promise<void> {
@@ -193,6 +199,8 @@ loginEnabled.addEventListener("change", () => void save({ openAtLogin: { enabled
 loginHidden.addEventListener("change", () => void save({ openAtLogin: { hidden: loginHidden.checked } }));
 spellEnabled.addEventListener("change", () => void save({ spellcheck: { enabled: spellEnabled.checked } }));
 defaultMake.addEventListener("click", () => void api.optionsAction("make-default-mail-app").then(render));
+updatesAuto.addEventListener("change", () => void save({ updates: { auto: updatesAuto.checked } }));
+updatesBeta.addEventListener("change", () => void save({ updates: { channel: updatesBeta.checked ? "beta" : "stable" } }));
 updatesCheck.addEventListener("click", () => void api.optionsAction("check-for-updates").then(render));
 $("logs-open").addEventListener("click", () => void api.optionsAction("open-logs"));
 

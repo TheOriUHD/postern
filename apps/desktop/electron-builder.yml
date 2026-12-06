@@ -1,11 +1,11 @@
-# electron-builder configuration for Postern desktop.
-# Build: pnpm --filter @postern/desktop dist   (scripts/dist.mjs wraps electron-builder)
+# electron-builder configuration for Postern on Linux. The Electron app is the Linux app only: the native apps in
+# apps/mac and apps/windows replace it on macOS and Windows.
 #
-# Signing and notarization are picked up from environment variables when set:
-#   macOS:   CSC_LINK, CSC_KEY_PASSWORD; notarization with APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID
-#            (or APPLE_API_KEY + APPLE_API_KEY_ID + APPLE_API_ISSUER)
-#   Windows: WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD
-# Without them, builds are unsigned and auto-update stays off.
+# Build: pnpm --filter @postern/desktop dist --linux   (scripts/dist.mjs wraps electron-builder)
+# Release builds come from `pnpm release` (scripts/release/release.mjs), which signs the packages for the update feed.
+#
+# Updates don't come from electron-builder's publish/auto-update files: the app reads Postern's own manifest
+# (docs/dev/UPDATES.md) and checks the Ed25519 signature itself (src/main/updater.ts), so nothing is published here.
 appId: app.postern.desktop
 productName: Postern
 copyright: Copyright © 2026 The Postern authors
@@ -22,8 +22,8 @@ files:
 asar: true
 npmRebuild: false
 
-# Optional embedded Hub: scripts/bundle-hub.mjs puts a per-platform binary in
-# resources/hub/<os>-<arch>/ ; missing directories are simply skipped.
+# Optional embedded Hub: scripts/bundle-hub.mjs (or the release script) puts a per-arch binary in
+# resources/hub/linux-<arch>/ ; missing directories are simply skipped.
 extraResources:
   - from: resources/hub/${os}-${arch}
     to: hub
@@ -43,48 +43,15 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
-  # Unsigned Apple Silicon builds: re-apply the ad-hoc signature after flipping fuses
-  # (otherwise the kernel kills the modified binary). Real signing happens afterwards.
-  resetAdHocDarwinSignature: true
 
-publish:
-  - provider: github
-    owner: TheOriUHD
-    repo: postern
-    releaseType: release
-
-mac:
-  category: public.app-category.productivity
-  icon: packaging/icon.icns
-  hardenedRuntime: true
-  gatekeeperAssess: false
-  entitlements: packaging/entitlements.mac.plist
-  entitlementsInherit: packaging/entitlements.mac.plist
-  darkModeSupport: true
-  target:
-    - target: dmg
-      arch: [arm64, x64]
-    - target: zip # required by the macOS auto-updater
-      arch: [arm64, x64]
-  extendInfo:
-    NSHumanReadableCopyright: Copyright © 2026 The Postern authors
-dmg:
-  artifactName: Postern-${version}-${arch}.dmg
-  title: Postern ${version}
-
-win:
-  icon: packaging/icon.ico
-  target:
-    - target: nsis
-      arch: [x64]
-  artifactName: Postern-Setup-${version}.${ext}
-nsis:
-  oneClick: true
-  perMachine: false
-  deleteAppDataOnUninstall: false
-  shortcutName: Postern
+# No publish provider: no app-update.yml, no latest-linux.yml.
+publish: null
 
 linux:
+  # The npm name (@postern/desktop) isn't a file name: the binary is /opt/Postern/postern.
+  executableName: postern
+  # WM_CLASS / app_id match the .desktop entry (package.json "desktopName").
+  syncDesktopName: true
   icon: packaging/icons
   category: Network;Email;Office
   synopsis: Fast mail client for your self-hosted Postern Hub
@@ -93,11 +60,35 @@ linux:
   vendor: Postern
   mimeTypes:
     - x-scheme-handler/mailto
+  # AppImage and .deb, both architectures: the update feed's linux-<arch>-appimage and linux-<arch>-deb.
   target:
     - target: AppImage
       arch: [x64, arm64]
     - target: deb
       arch: [x64, arm64]
-    - target: rpm
-      arch: [x64]
+
+# Postern-0.9.0-x86_64.AppImage, Postern-0.9.0-arm64.AppImage (electron-builder's AppImage arch names)
+appImage:
   artifactName: Postern-${version}-${arch}.${ext}
+
+# Postern-0.9.0-amd64.deb, Postern-0.9.0-arm64.deb (Debian's arch names)
+deb:
+  artifactName: Postern-${version}-${arch}.${ext}
+  # The installed package's name: an update installs the next .deb over it.
+  packageName: postern
+  # pkexec installs the update (src/main/updater.ts); policykit is on every desktop that has a graphical session.
+  depends:
+    - libgtk-3-0 | libgtk-3-0t64
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0 | libatspi2.0-0t64
+    - libuuid1
+    - libsecret-1-0
+    # Electron links these too; electron-builder's default list leaves them out (the update e2e test found it).
+    - libasound2 | libasound2t64
+    - libgbm1
+  recommends:
+    - pkexec | policykit-1

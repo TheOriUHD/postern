@@ -448,8 +448,8 @@ export async function runSmokeTest(screenshot: string | undefined): Promise<void
     }
 
     // 7. Bundled auto-updater loads (not started in development).
-    report.updaterLoads = await updaterLoads();
-    assert(report.updaterLoads, "electron-updater failed to load");
+    report.updaterLoads = updaterLoads();
+    assert(report.updaterLoads, "the updater failed to load");
 
     clearTimeout(timer);
     console.log("SMOKE OK " + JSON.stringify(report));

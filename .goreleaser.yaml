@@ -1,7 +1,11 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
 #
-# Postern release pipeline (GoReleaser v2). Run by .github/workflows/release.yml on
-# tags "v*". Produces:
+# Postern's Hub and relay builds (GoReleaser v2). Two users:
+#   - `pnpm release <version>` (scripts/release/release.mjs) runs it for the archives and .deb/.rpm only
+#     (--skip=sign,sbom,docker,publish,announce; snapshot mode with POSTERN_VERSION in dry runs), then builds and
+#     pushes the images itself, signs everything for the update feed and publishes in order (docs/dev/RELEASING.md).
+#   - .github/workflows/release.yml, started by hand, as the fallback when the release machine isn't available.
+# Produces:
 #   - postern-hub archives (linux/darwin amd64+arm64, windows amd64) + .deb/.rpm
 #   - postern-relay archives (linux amd64+arm64)
 #   - multi-arch images ghcr.io/theoriuhd/postern-hub and ghcr.io/theoriuhd/postern-relay
@@ -67,8 +71,10 @@ archives:
     files:
       - LICENSE.md
       - README.md
-      - deploy/systemd/postern-hub.service
-      - deploy/systemd/hub.env
+      # The installer (deploy/install.sh) takes these from the archive: every unit (and drop-in) for the native
+      # install, compose.yaml for the Docker one.
+      - deploy/systemd/*
+      - deploy/docker/compose.yaml
 
   - id: relay
     ids: [relay]
@@ -249,7 +255,8 @@ docker_signs:
       - "--yes"
 
 snapshot:
-  version_template: "{{ incpatch .Version }}-next"
+  # The release script's dry runs build as the version they rehearse (POSTERN_VERSION); otherwise x.y.(z+1)-next.
+  version_template: '{{ if index .Env "POSTERN_VERSION" }}{{ .Env.POSTERN_VERSION }}{{ else }}{{ incpatch .Version }}-next{{ end }}'
 
 changelog:
   use: github
@@ -266,4 +273,5 @@ release:
     **Verify downloads:** `sha256sum -c checksums.txt --ignore-missing`, and check the
     cosign signature of `checksums.txt` as described in docs/security.md.
     **Images:** `ghcr.io/theoriuhd/postern-hub:{{ .Version }}`, `ghcr.io/theoriuhd/postern-relay:{{ .Version }}`
-    (signed with cosign). Desktop apps are attached by a separate job.
+    (signed with cosign). Every package is also on the update feed, https://postern-updates.theoriginuhd.de,
+    with an Ed25519 signature (`.sig`) that the apps and the Hub check before installing.

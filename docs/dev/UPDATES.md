@@ -52,12 +52,13 @@ private. Only packages signed with our key are ever installed.
     "hub-linux-arm64":      { "file": "…" },
     "hub-darwin-arm64":     { "file": "…" },
     "hub-darwin-amd64":     { "file": "…" },
-    "hub-image":            { "image": "ghcr.io/theoriuhd/postern-hub", "tag": "0.9.0" }
+    "hub-image":            { "image": "ghcr.io/theoriuhd/postern-hub", "tag": "0.9.0", "digest": "sha256:<64 hex>" }
   }
 }
 ```
 
-`file` is relative to the channel folder. A target that is missing simply has no update this
+`file` is relative to the channel folder. `hub-image.digest` is the multi-arch image's digest, added after the
+image is pushed (not in a dry run's manifest); a Hub may pull `image@digest` to get exactly that image. A target that is missing simply has no update this
 release. Clients ignore unknown targets and fields; `schema` changes only on a breaking change.
 
 ## Signing

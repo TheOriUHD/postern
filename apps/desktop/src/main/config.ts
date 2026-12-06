@@ -49,6 +49,8 @@ export interface DesktopPrefs {
   theme: "system" | "light" | "dark";
   /** The background the web app last painted, per appearance: new windows open in it. */
   canvas: { light?: string; dark?: string };
+  /** Updates (Linux): check at start and every 30 minutes, and from which channel. null channel = by this copy's version. */
+  updates: { auto: boolean; channel: "stable" | "beta" | null };
 }
 
 /** Everything the desktop app remembers, in <userData>/desktop.json. Hub tokens live in hub-tokens.json. */
@@ -90,6 +92,7 @@ const DEFAULTS: DesktopConfig = {
     zoomLevel: 0,
     theme: "system",
     canvas: {},
+    updates: { auto: true, channel: null },
   },
 };
 
@@ -107,6 +110,10 @@ function mergePrefs(p: Partial<DesktopPrefs> | undefined): DesktopPrefs {
     zoomLevel: typeof p?.zoomLevel === "number" && Number.isFinite(p.zoomLevel) ? p.zoomLevel : d.zoomLevel,
     theme: p?.theme === "light" || p?.theme === "dark" ? p.theme : "system",
     canvas: { ...(typeof p?.canvas?.light === "string" ? { light: p.canvas.light } : {}), ...(typeof p?.canvas?.dark === "string" ? { dark: p.canvas.dark } : {}) },
+    updates: {
+      auto: p?.updates?.auto !== false,
+      channel: p?.updates?.channel === "stable" || p?.updates?.channel === "beta" ? p.updates.channel : null,
+    },
   };
 }
 

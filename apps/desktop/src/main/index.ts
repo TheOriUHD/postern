@@ -164,7 +164,7 @@ function rebuildMenu(): void {
         });
       },
       checkForUpdates: () => void checkForUpdatesInteractive(),
-      restartToUpdate,
+      restartToUpdate: () => void restartToUpdate(),
       openLogs: openLogsFolder,
       openLink: openExternal,
     },

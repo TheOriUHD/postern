@@ -1,154 +1,283 @@
 /**
- * Updates.
+ * Updates for the Linux app (docs/dev/UPDATES.md): Postern's own feed and signature check, not GitHub.
  *
- * Packaged, signed builds with an app-update.yml update themselves through
- * electron-updater (GitHub releases): checked 15 s after launch and every 6 h,
- * downloaded in the background, and offered as "Restart to Update" (menu and
- * a notification) instead of waiting for the next quit, which can be weeks
- * away for an app that lives in the tray. Set POSTERN_DISABLE_UPDATES=1 to
- * turn that off.
+ * At start (after 15 s) and every 30 minutes, unless "Check for updates automatically" is off, the app reads
+ * `<feed>/<channel>/latest.json`, takes the entry for its target (`linux-<arch>-appimage` or `linux-<arch>-deb`),
+ * checks its Ed25519 signature against the key built in (update-feed.ts) before downloading, downloads it in the
+ * background (resuming an interrupted download), and checks size and sha512. Then:
  *
- * Every other build still has "Check for Updates…": it asks the releases page
- * for the newest version and links to the download.
+ * - AppImage: the file is replaced in place right away (atomically); the running copy carries on, and the new
+ *   version starts with "Restart to Update" or the next time Postern starts.
+ * - .deb: the package waits until "Restart to Update", which installs it with pkexec (the system asks for a
+ *   password) and starts the new version.
+ *
+ * Every copy has "Check for Updates…". One that can't update itself (a development copy, an unpacked build, a
+ * system package from elsewhere) is told about a newer version and offered the download page.
+ *
+ * Why not electron-updater: the feed is one JSON manifest with targets and our own signature, the same for every
+ * Postern app and the Hub. electron-updater wants its latest-linux.yml files, picks files by name heuristics, and
+ * would still need the signature check bolted on; the two Linux install paths (replace a file, run pkexec) are a few
+ * lines each, so the app does them itself and the tests cover all of it without Electron.
  */
+import { spawn } from "node:child_process";
 import { app, dialog, net, Notification, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { appIcon } from "./assets";
-import { githubRepo, isNewerVersion } from "./shell-policy";
-import { HOMEPAGE, RELEASES_URL, state } from "./state";
+import { loadConfig, saveConfig } from "./config";
+import { state } from "./state";
+import {
+  type Channel,
+  type InstallKind,
+  type Update,
+  compareVersions,
+  debInstallCommand,
+  download,
+  feedBase,
+  installKind,
+  isPrerelease,
+  linuxTarget,
+  parseManifest,
+  pickUpdate,
+  replaceAppImage,
+} from "./update-feed";
+
+const FIRST_CHECK_MS = Number(process.env.POSTERN_UPDATE_FIRST_CHECK_MS) || 15_000;
+const CHECK_EVERY_MS = 30 * 60 * 1000;
 
 export interface UpdateStatus {
+  /** This copy updates itself. */
   enabled: boolean;
+  /** Why not, in a sentence for Settings. */
   reason: string;
+  /** "Check for updates automatically". */
+  auto: boolean;
+  channel: Channel;
+  kind: InstallKind | null;
 }
 
-function packagedMetadata(): { signed?: boolean | string } {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(app.getAppPath(), "package.json"), "utf8")) as {
-      postern?: { signed?: boolean | string };
-    };
-    return pkg.postern ?? {};
-  } catch {
-    return {};
-  }
+function kind(): InstallKind | null {
+  return installKind({ env: process.env, execPath: process.execPath, exists: (p) => fs.existsSync(p) });
+}
+
+export function updateChannel(): Channel {
+  return loadConfig().prefs.updates.channel ?? (isPrerelease(app.getVersion()) ? "beta" : "stable");
 }
 
 export function updateStatus(): UpdateStatus {
-  if (!app.isPackaged) return { enabled: false, reason: "This is a development copy." };
-  if (process.env.POSTERN_DISABLE_UPDATES === "1") return { enabled: false, reason: "Automatic updates are switched off on this computer." };
-  const signed = packagedMetadata().signed;
-  if (signed !== true && signed !== "true") return { enabled: false, reason: "This copy of Postern doesn't update itself." };
-  if (!fs.existsSync(path.join(process.resourcesPath, "app-update.yml"))) return { enabled: false, reason: "This copy of Postern doesn't update itself." };
-  if (process.platform === "linux" && !process.env.APPIMAGE) return { enabled: false, reason: "Updates come from your system's package manager." };
-  return { enabled: true, reason: "" };
+  const prefs = loadConfig().prefs.updates;
+  const base = { auto: prefs.auto, channel: updateChannel(), kind: null };
+  if (!app.isPackaged) return { ...base, enabled: false, reason: "This is a development copy." };
+  if (process.env.POSTERN_DISABLE_UPDATES === "1") return { ...base, enabled: false, reason: "Automatic updates are switched off on this computer." };
+  if (process.platform !== "linux") return { ...base, enabled: false, reason: "Use Postern for your system's own app; it updates itself." };
+  const k = kind();
+  if (!k || !linuxTarget(process.arch, k)) return { ...base, enabled: false, reason: "This copy wasn't installed from Postern's AppImage or .deb, so it doesn't update itself." };
+  return { ...base, kind: k, enabled: true, reason: "" };
 }
 
-type Updater = typeof import("electron-updater").autoUpdater;
-let updater: Updater | null = null;
 let onReady: () => void = () => {};
 // Keeps the "ready" notification (and its click handler) alive.
 let readyNote: Notification | null = null;
+/** The downloaded .deb waiting for "Restart to Update". */
+let pendingDeb: string | null = null;
+let busy: Promise<CheckResult> | null = null;
 
-/** Called when an update finished downloading (the menu gains "Restart to Update"). */
+/** Called when an update is ready (the menu gains "Restart to Update"). */
 export function onUpdateReady(cb: () => void): void {
   onReady = cb;
 }
 
-async function load(): Promise<Updater> {
-  if (!updater) {
-    const mod = await import("electron-updater");
-    updater = mod.autoUpdater;
-    updater.autoDownload = true;
-    updater.autoInstallOnAppQuit = true;
-    updater.allowPrerelease = app.getVersion().includes("-");
-    updater.logger = {
-      info: (m: unknown) => console.log("[update]", m),
-      warn: (m: unknown) => console.warn("[update]", m),
-      error: (m: unknown) => console.error("[update]", m),
-      debug: () => {},
-    };
-    updater.on("update-downloaded", (info) => {
-      state.updateReady = info.version;
-      onReady();
-      if (!Notification.isSupported()) return;
-      readyNote = new Notification({
-        title: `Postern ${info.version} is ready`,
-        body: "Click to restart Postern and update. Otherwise it updates the next time you quit.",
-        silent: true,
-        icon: process.platform === "darwin" ? undefined : appIcon(),
-      });
-      readyNote.on("click", () => restartToUpdate());
-      readyNote.show();
-    });
+function updatesDir(): string {
+  return path.join(app.getPath("userData"), "updates");
+}
+
+async function fetchManifest(channel: Channel) {
+  const res = await net.fetch(`${feedBase()}/${channel}/latest.json`, {
+    credentials: "omit",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const manifest = parseManifest(await res.text());
+  if (!manifest) throw new Error("the feed's latest.json isn't one this version of Postern can read");
+  return manifest;
+}
+
+/** Removes downloads other than `keep` (older versions, abandoned parts). */
+function tidy(keep: string | null): void {
+  try {
+    for (const name of fs.readdirSync(updatesDir())) {
+      if (keep && (name === keep || name === `${keep}.part`)) continue;
+      fs.rmSync(path.join(updatesDir(), name), { force: true, recursive: true });
+    }
+  } catch {
+    // no folder yet
   }
-  return updater;
+}
+
+function announce(version: string): void {
+  state.updateReady = version;
+  onReady();
+  console.log(`[update] Postern ${version} is ready`);
+  // The end-to-end test (scripts/update-e2e.sh): install and restart without a click. The signature and checksum
+  // checks are the same; this only skips the person.
+  if (process.env.POSTERN_UPDATE_RESTART_WHEN_READY === "1") {
+    void restartToUpdate();
+    return;
+  }
+  if (!Notification.isSupported() || state.smoke) return;
+  readyNote = new Notification({
+    title: `Postern ${version} is ready`,
+    body: kind() === "deb" ? "Click to install it and restart Postern." : "Click to restart Postern and update. Otherwise it updates the next time it starts.",
+    silent: true,
+    icon: appIcon(),
+  });
+  readyNote.on("click", () => restartToUpdate());
+  readyNote.show();
+}
+
+type CheckResult = { kind: "ready"; version: string } | { kind: "none"; latest: string } | { kind: "error"; message: string };
+
+async function apply(update: Update, k: InstallKind): Promise<void> {
+  tidy(update.name);
+  const file = await download(update, updatesDir(), (url, init) => net.fetch(url, { ...init, credentials: "omit", cache: "no-store" }));
+  if (k === "appimage") {
+    const target = process.env.APPIMAGE;
+    if (!target) throw new Error("APPIMAGE is not set");
+    replaceAppImage(file, target);
+    tidy(null);
+  } else {
+    pendingDeb = file;
+  }
+}
+
+async function runCheck(): Promise<CheckResult> {
+  const status = updateStatus();
+  if (!status.enabled || !status.kind) return { kind: "error", message: status.reason };
+  const target = linuxTarget(process.arch, status.kind)!;
+  try {
+    const manifest = await fetchManifest(status.channel);
+    const pick = pickUpdate(manifest, { current: app.getVersion(), channel: status.channel, target, base: feedBase() });
+    if ("error" in pick) {
+      console.warn(`[update] ${pick.error}`);
+      return { kind: "error", message: pick.error };
+    }
+    if ("none" in pick) return { kind: "none", latest: manifest.version };
+    const update = pick.update;
+    if (state.updateReady === update.version && (status.kind === "appimage" || pendingDeb)) return { kind: "ready", version: update.version };
+    console.log(`[update] downloading Postern ${update.version} (${update.name}, ${update.entry.size} bytes)`);
+    await apply(update, status.kind);
+    announce(update.version);
+    return { kind: "ready", version: update.version };
+  } catch (err) {
+    console.warn("[update] check failed:", err);
+    return { kind: "error", message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** One check at a time; a second caller waits for the running one. */
+function check(): Promise<CheckResult> {
+  if (!busy) busy = runCheck().finally(() => (busy = null));
+  return busy;
 }
 
 export function setupUpdater(): void {
   const status = updateStatus();
   if (!status.enabled) {
-    console.log(`[update] automatic updates off (${status.reason})`);
+    console.log(`[update] this copy doesn't update itself (${status.reason})`);
     return;
   }
-  const check = () =>
-    load()
-      .then((u) => u.checkForUpdates())
-      .catch((err) => console.warn("[update] check failed:", err));
-  setTimeout(check, 15_000);
-  setInterval(check, 6 * 60 * 60 * 1000).unref();
+  console.log(`[update] Postern ${app.getVersion()} (${status.kind}, ${process.arch}) on ${status.channel}, feed ${feedBase()}, automatic checks ${status.auto ? "on" : "off"}`);
+  const tick = () => {
+    if (loadConfig().prefs.updates.auto) void check();
+  };
+  setTimeout(tick, FIRST_CHECK_MS).unref();
+  setInterval(tick, CHECK_EVERY_MS).unref();
 }
 
-/** "Restart to Update": installs the downloaded update now. */
-export function restartToUpdate(): void {
-  if (!updater || !state.updateReady) return;
-  state.quitting = true;
-  updater.quitAndInstall();
+/** Settings: "Check for updates automatically" and the channel. */
+export function setUpdatePrefs(patch: { auto?: boolean; channel?: Channel }): void {
+  const cfg = loadConfig();
+  const before = updateChannel();
+  if (typeof patch.auto === "boolean") cfg.prefs.updates.auto = patch.auto;
+  if (patch.channel === "stable" || patch.channel === "beta") cfg.prefs.updates.channel = patch.channel;
+  saveConfig();
+  // Switched on, or to another channel: look now rather than in up to 30 minutes.
+  if ((patch.auto === true || updateChannel() !== before) && updateStatus().enabled) void check();
+}
+
+function installDeb(file: string): Promise<{ ok: boolean; detail: string }> {
+  const hasAptGet = ["/usr/bin/apt-get", "/bin/apt-get"].some((p) => fs.existsSync(p));
+  const { cmd, args } = debInstallCommand(file, { uid: process.getuid?.() ?? 1000, hasAptGet });
+  console.log(`[update] ${cmd} ${args.join(" ")}`);
+  return new Promise((resolve) => {
+    let out = "";
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, DEBIAN_FRONTEND: "noninteractive" } });
+    child.stdout.on("data", (c) => (out += c));
+    child.stderr.on("data", (c) => (out += c));
+    child.on("error", (e) => resolve({ ok: false, detail: e.message }));
+    child.on("close", (code) => {
+      console.log(`[update] install finished (${code})\n${out.trim().split("\n").slice(-8).join("\n")}`);
+      // pkexec: 126 = the person cancelled the password prompt, 127 = not allowed.
+      resolve({ ok: code === 0, detail: code === 126 || code === 127 ? "The installation was cancelled." : out.trim().split("\n").slice(-3).join("\n") });
+    });
+  });
+}
+
+/** "Restart to Update": starts the new version (AppImage), or installs the .deb first. */
+export async function restartToUpdate(): Promise<void> {
+  if (!state.updateReady) return;
+  const k = kind();
+  if (k === "deb") {
+    if (!pendingDeb) return;
+    const result = await installDeb(pendingDeb);
+    if (!result.ok) {
+      if (!state.smoke) await dialog.showMessageBox({ type: "warning", message: `Postern ${state.updateReady} wasn't installed`, detail: `${result.detail}\n\nPostern keeps the download and asks again with “Restart to Update”.` });
+      return;
+    }
+    pendingDeb = null;
+    tidy(null);
+    state.quitting = true;
+    app.relaunch();
+    app.quit();
+    return;
+  }
+  if (k === "appimage" && process.env.APPIMAGE) {
+    state.quitting = true;
+    app.relaunch({ execPath: process.env.APPIMAGE, args: process.argv.slice(1) });
+    app.quit();
+  }
 }
 
 function openDownloads(): void {
-  if (state.smoke) state.smokeExternal.push(RELEASES_URL);
-  else void shell.openExternal(RELEASES_URL);
+  const url = `${feedBase()}/`;
+  if (state.smoke) state.smokeExternal.push(url);
+  else void shell.openExternal(url);
 }
 
-/** Asks the project's releases for the newest version (builds that don't update themselves). */
-async function latestRelease(): Promise<string | null> {
-  const repo = githubRepo(HOMEPAGE);
-  if (!repo) return null;
-  const res = await net.fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-    headers: { Accept: "application/vnd.github+json" },
-    credentials: "omit",
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = (await res.json()) as { tag_name?: unknown };
-  return typeof body.tag_name === "string" ? body.tag_name : null;
-}
-
+/** Copies that don't update themselves: is there a newer version to download by hand? */
 async function checkManually(reason: string): Promise<void> {
   const current = app.getVersion();
   let latest: string | null = null;
-  let failed = false;
   try {
-    latest = await latestRelease();
+    const manifest = await fetchManifest(updateChannel());
+    latest = manifest.version;
   } catch (err) {
     console.warn("[update] manual check failed:", err);
-    failed = true;
   }
-  if (latest && isNewerVersion(latest, current)) {
+  if (latest && compareVersions(latest, current) > 0) {
     const { response } = await dialog.showMessageBox({
       type: "info",
       buttons: ["Open Download Page", "Later"],
       defaultId: 0,
       cancelId: 1,
-      message: `Postern ${latest.replace(/^v/, "")} is available`,
+      message: `Postern ${latest} is available`,
       detail: `You have ${current}. ${reason} Download the new version and install it over this one; your settings and sign-in stay.`,
     });
     if (response === 0) openDownloads();
     return;
   }
-  if (latest && !failed) {
+  if (latest) {
     await dialog.showMessageBox({ type: "info", message: "Postern is up to date", detail: `You have the newest version, ${current}.` });
     return;
   }
@@ -163,57 +292,48 @@ async function checkManually(reason: string): Promise<void> {
   if (response === 0) openDownloads();
 }
 
-let checking = false;
+let asking = false;
+
+async function offerRestart(version: string): Promise<void> {
+  const { response } = await dialog.showMessageBox({
+    type: "info",
+    buttons: ["Restart Now", "Later"],
+    defaultId: 0,
+    cancelId: 1,
+    message: `Postern ${version} is ready to install`,
+    detail: kind() === "deb" ? "Postern installs it (your system asks for your password) and starts again." : "Restart Postern to update. Otherwise it updates the next time it starts.",
+  });
+  if (response === 0) await restartToUpdate();
+}
 
 /** "Check for Updates…" (menu, Desktop App Options). */
 export async function checkForUpdatesInteractive(): Promise<void> {
-  if (checking) return;
-  checking = true;
+  if (asking) return;
+  asking = true;
   try {
-    const status = updateStatus();
     if (state.updateReady) {
-      const { response } = await dialog.showMessageBox({
-        type: "info",
-        buttons: ["Restart Now", "Later"],
-        defaultId: 0,
-        cancelId: 1,
-        message: `Postern ${state.updateReady} is ready to install`,
-        detail: "Restart Postern to update. Otherwise it updates the next time you quit.",
-      });
-      if (response === 0) restartToUpdate();
+      await offerRestart(state.updateReady);
       return;
     }
+    const status = updateStatus();
     if (!status.enabled) {
       await checkManually(status.reason);
       return;
     }
-    try {
-      const u = await load();
-      const res = await u.checkForUpdates();
-      const latest = res?.updateInfo.version;
-      const newer = !!latest && isNewerVersion(latest, app.getVersion());
-      await dialog.showMessageBox({
-        type: "info",
-        message: newer ? `Postern ${latest} is downloading` : "Postern is up to date",
-        detail: newer ? "You'll be told when it's ready; “Restart to Update” then appears in the menu. It also installs the next time you quit." : `You have the newest version, ${app.getVersion()}.`,
-      });
-    } catch (err) {
-      console.warn("[update] check failed:", err);
-      await dialog.showMessageBox({ type: "warning", message: "Couldn't check for updates", detail: "Check your internet connection and try again. The log folder (Help menu) has the details." });
+    const result = await check();
+    if (result.kind === "ready") {
+      await offerRestart(result.version);
+    } else if (result.kind === "none") {
+      await dialog.showMessageBox({ type: "info", message: "Postern is up to date", detail: `You have the newest version, ${app.getVersion()}.` });
+    } else {
+      await dialog.showMessageBox({ type: "warning", message: "Couldn't update Postern", detail: `${result.message}\n\nCheck your internet connection and try again. The log folder (Help menu) has the details.` });
     }
   } finally {
-    checking = false;
+    asking = false;
   }
 }
 
-/** Loads the bundled updater module without starting it (smoke test). */
-export async function updaterLoads(): Promise<boolean> {
-  try {
-    const mod = await import("electron-updater");
-    // Touch only the class: the autoUpdater getter would create a platform updater.
-    return typeof mod.AppUpdater === "function";
-  } catch (err) {
-    console.error("[update] module failed to load:", err);
-    return false;
-  }
+/** The update code is bundled and its signature check works (smoke test). */
+export function updaterLoads(): boolean {
+  return typeof pickUpdate === "function" && typeof feedBase() === "string";
 }

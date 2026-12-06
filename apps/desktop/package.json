@@ -1,9 +1,10 @@
 {
   "name": "@postern/desktop",
   "productName": "Postern",
+  "desktopName": "postern.desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Postern for macOS, Windows and Linux: connects to your own Hub.",
+  "description": "Postern for Linux: connects to your own Hub.",
   "author": "The Postern authors",
   "license": "SEE LICENSE IN ../../LICENSE.md",
   "homepage": "https://github.com/TheOriUHD/postern",
@@ -29,7 +30,6 @@
     "@types/node": "^24.19.2",
     "electron": "45.2.3",
     "electron-builder": "26.18.0",
-    "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
     "typescript": "^5.9.3"
   }

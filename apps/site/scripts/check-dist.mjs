@@ -9,7 +9,7 @@ const problems = [];
 const warnings = [];
 // Docs pages another change is adding (linked from the download page). A missing one is a
 // warning, not a failure, until it lands; then delete it from this list.
-const PENDING = new Set(["/docs/updates/"]);
+const PENDING = new Set();
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

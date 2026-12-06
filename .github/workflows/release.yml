@@ -1,14 +1,25 @@
-name: Release
+# Manual fallback for the Hub and the Linux app, for when the release Mac isn't available. Releases are normally made
+# with `pnpm release <version>` on the Mac (docs/dev/RELEASING.md), which also builds the Mac and Windows apps, signs
+# everything for the update feed and publishes the feed. This workflow does not touch the feed: it attaches the files
+# (with their .sig when the UPDATE_SIGNING_KEY secret is set) to the GitHub release of an existing tag, and pushes the
+# Hub and relay images. Put them on the feed afterwards from a Mac (RELEASING.md › Fallback).
+#
+# Actions › Release (fallback) › Run workflow, with the tag (it must exist: git tag v0.9.0 && git push origin v0.9.0).
+name: Release (fallback)
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v0.9.0"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -24,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
@@ -58,30 +70,27 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Update signatures for the Hub packages
+        env:
+          POSTERN_UPDATE_KEY_PEM: ${{ secrets.UPDATE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$POSTERN_UPDATE_KEY_PEM" ]; then
+            echo "UPDATE_SIGNING_KEY is not set: no .sig files (the feed can't take these packages)"; exit 0
+          fi
+          node scripts/release/sign-files.mjs dist
+          gh release upload "${{ inputs.tag }}" dist/*.sig --clobber
 
-  desktop:
-    name: Desktop (${{ matrix.os }})
+  linux:
+    name: Linux app (AppImage and .deb, x64 and arm64)
     needs: goreleaser
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write # upload to the release created above
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-    env:
-      # Signing / notarization: used only when the secrets are set (unsigned otherwise).
-      CSC_LINK: ${{ secrets.CSC_LINK }}
-      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
@@ -92,37 +101,22 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - name: Linux packaging tools
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y rpm
-      - name: Disable code-signing auto-discovery when no certificate is configured
-        shell: bash
-        run: |
-          if [ -z "${CSC_LINK}" ] && [ -z "${WIN_CSC_LINK}" ]; then
-            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
-          fi
       - run: pnpm install --frozen-lockfile
       - name: Embed the web app into the Hub
-        shell: bash
         run: scripts/build-hub.sh --web-only
-      - name: Bundle a Hub binary into the desktop app ("Run a Hub on this computer")
-        shell: bash
-        run: pnpm --filter @postern/desktop bundle-hub
-      - name: Build installers
-        shell: bash
-        run: pnpm --filter @postern/desktop run dist --publish never
-      - name: Upload to the GitHub release
-        shell: bash
+      - name: Bundle a Hub binary into the app ("Run a Hub on this computer")
+        run: pnpm --filter @postern/desktop bundle-hub --target linux/amd64,linux/arm64
+      - name: Build the packages
+        run: pnpm --filter @postern/desktop dist --linux --x64 --arm64 --publish never --version "${TAG#v}"
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Sign and upload to the GitHub release
+        env:
+          POSTERN_UPDATE_KEY_PEM: ${{ secrets.UPDATE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          files=()
-          for f in apps/desktop/release/*.{dmg,zip,exe,AppImage,deb,rpm,blockmap,yml}; do
-            # Skip electron-builder's debug output; keep latest*.yml for auto-update.
-            case "$(basename "$f")" in builder-*) continue ;; esac
-            files+=("$f")
-          done
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "no installers found in apps/desktop/release" >&2
-            exit 1
-          fi
-          gh release upload "${GITHUB_REF_NAME}" "${files[@]}" --clobber
+          mkdir -p out
+          cp apps/desktop/release/*.AppImage apps/desktop/release/*.deb out/
+          if [ -n "$POSTERN_UPDATE_KEY_PEM" ]; then node scripts/release/sign-files.mjs out; fi
+          gh release upload "${{ inputs.tag }}" out/* --clobber

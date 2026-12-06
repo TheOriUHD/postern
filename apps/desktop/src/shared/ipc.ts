@@ -267,7 +267,8 @@ export interface DesktopOptions {
   defaultMailApp: boolean;
   /** Mail kept on this computer, per Hub. */
   localMail: { hubUrl: string; name: string; bytes: number; current: boolean }[];
-  updates: { enabled: boolean; reason: string };
+  /** `auto`: "Check for updates automatically"; `channel`: stable or beta. */
+  updates: { enabled: boolean; reason: string; auto: boolean; channel: "stable" | "beta" };
 }
 
 export type DesktopOptionsPatch = {
@@ -276,6 +277,7 @@ export type DesktopOptionsPatch = {
   keepRunning?: boolean;
   openAtLogin?: { enabled?: boolean; hidden?: boolean };
   spellcheck?: { enabled?: boolean; languages?: string[] };
+  updates?: { auto?: boolean; channel?: "stable" | "beta" };
 };
 
 export type OptionsAction = "make-default-mail-app" | "open-logs" | "check-for-updates" | { removeLocalMail: string };

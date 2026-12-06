@@ -23,7 +23,7 @@
   },
   {
     "label": "Apps",
-    "pages": ["apps.md", "apps/web.md", "apps/desktop.md", "apps/ios.md", "apps/android.md", "apps/pairing.md", "apps/offline.md"]
+    "pages": ["apps.md", "apps/web.md", "apps/desktop.md", "apps/ios.md", "apps/android.md", "apps/pairing.md", "apps/offline.md", "updates.md"]
   },
   {
     "label": "Using Postern",

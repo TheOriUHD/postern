@@ -104,6 +104,20 @@
           </div>
           <button type="button" class="secondary" id="updates-check">Check for Updates…</button>
         </div>
+        <div class="row" id="updates-auto-row" hidden>
+          <div class="row-text">
+            <label for="updates-auto">Check for updates automatically</label>
+            <p class="row-hint" id="updates-auto-hint">When Postern starts and every 30 minutes. A new version downloads in the background and installs when Postern restarts.</p>
+          </div>
+          <input type="checkbox" class="switch" id="updates-auto" aria-describedby="updates-auto-hint" />
+        </div>
+        <div class="row" id="updates-channel-row" hidden>
+          <div class="row-text">
+            <label for="updates-beta">Get beta versions</label>
+            <p class="row-hint" id="updates-channel-hint">New versions before everyone else, with the bugs that come with that.</p>
+          </div>
+          <input type="checkbox" class="switch" id="updates-beta" aria-describedby="updates-channel-hint" />
+        </div>
         <div class="row">
           <div class="row-text">
             <span class="row-label">Logs</span>

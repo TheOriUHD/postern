@@ -18,7 +18,7 @@ import { reveal, sendCommand } from "./routing";
 import { setSpellcheck, spellcheckState, SPELLING_SYSTEM_MANAGED } from "./spellcheck";
 import { appOpen, state } from "./state";
 import { syncTray, trayAvailable } from "./tray";
-import { checkForUpdatesInteractive, updateStatus } from "./updater";
+import { checkForUpdatesInteractive, setUpdatePrefs, updateStatus } from "./updater";
 import { openConnectWindow } from "./windows";
 
 const platform = process.platform as ShortcutPlatform;
@@ -172,7 +172,7 @@ export function desktopOptions(): DesktopOptions {
     spellcheck: { enabled: spell.enabled, languages: spell.languages, available: spell.available, systemManaged: SPELLING_SYSTEM_MANAGED },
     defaultMailApp: isDefaultMailApp(),
     localMail: localMail(),
-    updates: { enabled: updates.enabled, reason: updates.reason },
+    updates: { enabled: updates.enabled, reason: updates.reason, auto: updates.auto, channel: updates.channel },
   };
 }
 
@@ -222,6 +222,12 @@ export function applyOptions(patch: unknown): DesktopOptions {
     setSpellcheck({
       ...(typeof p.spellcheck.enabled === "boolean" ? { enabled: p.spellcheck.enabled } : {}),
       ...(Array.isArray(p.spellcheck.languages) ? { languages: p.spellcheck.languages.filter((l): l is string => typeof l === "string") } : {}),
+    });
+  }
+  if (p.updates && typeof p.updates === "object") {
+    setUpdatePrefs({
+      ...(typeof p.updates.auto === "boolean" ? { auto: p.updates.auto } : {}),
+      ...(p.updates.channel === "stable" || p.updates.channel === "beta" ? { channel: p.updates.channel } : {}),
     });
   }
   return broadcast();
