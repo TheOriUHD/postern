@@ -341,6 +341,20 @@ final class AppModel {
         publishSnapshot()
     }
 
+    /// A tapped notification asks for its conversation (RootView shows it once the app is ready).
+    struct OpenRequest: Equatable {
+        let id = UUID()
+        /// nil: the notification named no conversation, so the Inbox is shown.
+        let threadId: ID?
+    }
+
+    var openRequest: OpenRequest?
+
+    func openFromNotification(threadId: ID?) {
+        openRequest = OpenRequest(threadId: threadId.flatMap { $0.isEmpty ? nil : $0 })
+        if phase == .ready { Task { await refresh() } }
+    }
+
     // MARK: Errors
 
     private func show(_ error: Error) {

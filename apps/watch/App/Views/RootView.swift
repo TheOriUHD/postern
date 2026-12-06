@@ -3,6 +3,8 @@ import SwiftUI
 /// Places the app can navigate to besides a conversation.
 enum AppPlace: Hashable {
     case search
+    /// A conversation known only by its id (from a notification): it loads its own summary.
+    case thread(ID)
 }
 
 struct RootView: View {
@@ -25,11 +27,13 @@ struct RootView: View {
                         .navigationDestination(for: AppPlace.self) { place in
                             switch place {
                             case .search: SearchView()
+                            case .thread(let id): ConversationView(threadId: id, summary: model.inbox.thread(id))
                             }
                         }
                 }
                 .onOpenURL { url in open(url) }
                 .task(id: model.inbox.threads.count) { openDevScreen() }
+                .task(id: model.openRequest) { openRequested() }
             }
         }
         .overlay(alignment: .bottom) { ToastView() }
@@ -51,6 +55,15 @@ struct RootView: View {
         guard let row = screen.row, model.inbox.threads.indices.contains(row) else { return }
         devScreenOpened = true
         path.append(model.inbox.threads[row])
+    }
+
+    /// The conversation a tapped notification asked for replaces whatever was open.
+    private func openRequested() {
+        guard let request = model.openRequest else { return }
+        model.openRequest = nil
+        var next = NavigationPath()
+        if let id = request.threadId { next.append(AppPlace.thread(id)) }
+        path = next
     }
 
     /// posternwatch://thread/<id> from the complication: open that conversation.

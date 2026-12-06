@@ -71,8 +71,12 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let threadId = Self.field("threadId", in: response.notification.request.content.userInfo)
-        guard action == Self.archiveAction || action == Self.markReadAction else { return }
-        await AppModel.shared.notificationAction(action, threadId: threadId)
+        if action == Self.archiveAction || action == Self.markReadAction {
+            await AppModel.shared.notificationAction(action, threadId: threadId)
+        } else if action == UNNotificationDefaultActionIdentifier {
+            // A tap on the notification itself: open its conversation, whatever was open before.
+            await AppModel.shared.openFromNotification(threadId: threadId)
+        }
     }
 
     /// The relay puts mail keys at the top level or under "body" (see notificationField in push.ts).
