@@ -62,13 +62,13 @@ Details per provider: [Connect mailboxes](providers.md).
 | iPhone, iPad, Apple Watch | Coming to the App Store. |
 | Android | Built from source for now. |
 
-Downloads are on [the download page](https://postern.theoriginuhd.de/download/). See
+Downloads are on [the download page](https://posternmail.app/download/). See
 [Apps](apps.md).
 
 ## Push notifications on phones
 
 Optional. Phones get notifications through a push relay that holds the Apple and Google push
-credentials for the app build. The official relay (`https://postern-relay.theoriginuhd.de`)
+credentials for the app build. The official relay (`https://relay.posternmail.app`)
 serves the App Store and TestFlight app on Apple devices; for a self-built app or Android you
 run your own, which needs an Apple Developer account (iOS) or a Firebase project (Android).
 See [How push works](relay.md).

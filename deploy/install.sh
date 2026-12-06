@@ -3,17 +3,17 @@
 #
 # Postern Hub installer: a short wizard that installs a Hub on a Linux machine.
 #
-#   curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh
+#   curl -fsSL https://updates.posternmail.app/install | sudo sh
 #
 # To read it before you run it:
 #
-#   curl -fsSLo install.sh https://postern-updates.theoriginuhd.de/install
+#   curl -fsSLo install.sh https://updates.posternmail.app/install
 #   less install.sh
 #   sudo sh install.sh
 #
 # Without questions (every answer has a flag, see --help):
 #
-#   curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh -s -- \
+#   curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- \
 #     --docker --access domain --domain mail.example.com --yes
 #
 # Later:  ... | sudo sh -s -- --update      ... | sudo sh -s -- --uninstall
@@ -29,10 +29,10 @@
 
 set -eu
 
-FEED="${POSTERN_UPDATE_FEED:-https://postern-updates.theoriginuhd.de}"
-DOCS="https://postern.theoriginuhd.de/docs"
-DOWNLOADS="https://postern.theoriginuhd.de/download/"
-INSTALL_CMD="curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh"
+FEED="${POSTERN_UPDATE_FEED:-https://updates.posternmail.app}"
+DOCS="https://docs.posternmail.app"
+DOWNLOADS="https://posternmail.app/download/"
+INSTALL_CMD="curl -fsSL https://updates.posternmail.app/install | sudo sh"
 
 # The update signing key (docs/dev/UPDATES.md, deploy/updates/update-signing.pub), as the
 # SubjectPublicKeyInfo openssl reads: the raw key B1UalMWy...NVpM= behind the Ed25519 prefix.

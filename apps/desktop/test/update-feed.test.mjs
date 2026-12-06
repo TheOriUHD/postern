@@ -37,7 +37,7 @@ function manifest(overrides = {}) {
   return {
     schema: 1,
     version: "0.9.1",
-    notes: "https://postern.theoriginuhd.de/changelog/#0.9.1",
+    notes: "https://posternmail.app/changelog/#0.9.1",
     files: {
       "linux-x64-appimage": { file: `0.9.1/${NAME}`, size: payload.length, sha512: sha512(payload), sig: sigOf(NAME, sha512(payload)) },
       "hub-image": { image: "ghcr.io/theoriuhd/postern-hub", tag: "0.9.1" },
@@ -53,9 +53,9 @@ test("the built-in public key is the repository's", () => {
 });
 
 test("the feed address defaults to the Worker and POSTERN_UPDATE_FEED overrides it", () => {
-  assert.equal(feedBase({}), "https://postern-updates.theoriginuhd.de");
+  assert.equal(feedBase({}), "https://updates.posternmail.app");
   assert.equal(feedBase({ POSTERN_UPDATE_FEED: "http://127.0.0.1:8787/" }), "http://127.0.0.1:8787");
-  assert.equal(feedBase({ POSTERN_UPDATE_FEED: "file:///etc" }), "https://postern-updates.theoriginuhd.de");
+  assert.equal(feedBase({ POSTERN_UPDATE_FEED: "file:///etc" }), "https://updates.posternmail.app");
 });
 
 test("signature check: right key, file name and hash only", () => {
@@ -92,7 +92,7 @@ test("pickUpdate offers a newer, signed file for this target only", () => {
   assert.ok("update" in pick);
   assert.equal(pick.update.version, "0.9.1");
   assert.equal(pick.update.url, `https://feed.example/stable/0.9.1/${NAME}`);
-  assert.equal(pick.update.notes, "https://postern.theoriginuhd.de/changelog/#0.9.1");
+  assert.equal(pick.update.notes, "https://posternmail.app/changelog/#0.9.1");
   assert.deepEqual(pickUpdate(manifest(), { ...opts, current: "0.9.1" }), { none: "up-to-date" });
   assert.deepEqual(pickUpdate(manifest(), { ...opts, current: "1.0.0" }), { none: "up-to-date" });
   assert.deepEqual(pickUpdate(manifest(), { ...opts, target: "linux-arm64-deb" }), { none: "no-file" });

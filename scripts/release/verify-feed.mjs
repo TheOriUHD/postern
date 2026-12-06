@@ -5,7 +5,7 @@
  * in deploy/updates/update-signing.pub.
  *
  *   node scripts/release/verify-feed.mjs <feed folder> [--channel stable|beta] [--require-all]
- *   node scripts/release/verify-feed.mjs https://postern-updates.theoriginuhd.de [--channel stable]
+ *   node scripts/release/verify-feed.mjs https://updates.posternmail.app [--channel stable]
  *
  * Exit code 0 when everything checks out, 1 otherwise.
  */

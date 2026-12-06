@@ -1,9 +1,9 @@
 # The official push relay (Cloudflare Worker)
 
 Postern's own relay for the apps the project signs (TestFlight and the App Store), at
-`https://postern-relay.theoriginuhd.de`. It speaks the same API as the Go relay in `relay/`
+`https://relay.posternmail.app`. It speaks the same API as the Go relay in `relay/`
 (`docs/dev/CONTRACT.md`, "Push relay API"), so a Hub only needs
-`POSTERN_RELAY_URL=https://postern-relay.theoriginuhd.de`. Why it exists and what is left:
+`POSTERN_RELAY_URL=https://relay.posternmail.app`. Why it exists and what is left:
 `docs/dev/APP-STORE.md`. For your own builds, run your own relay instead
 (`docs/relay/run-your-own.md`).
 
@@ -23,14 +23,14 @@ never a token, a payload or an address. Android (FCM) is not part of it yet and 
 ## Set up (once)
 
 From this folder, signed in with `npx wrangler@4 login` to the account that has the zone
-`theoriginuhd.de`:
+`posternmail.app`:
 
 ```sh
 npx wrangler@4 d1 create postern-relay          # put the database_id into wrangler.toml
 npx wrangler@4 d1 migrations apply postern-relay --remote
 npx wrangler@4 secret put APNS_KEY < AuthKey_2F2T52FY74.p8
 npx wrangler@4 deploy
-curl -fsS https://postern-relay.theoriginuhd.de/healthz    # {"ok":true,"apns":true,...}
+curl -fsS https://relay.posternmail.app/healthz    # {"ok":true,"apns":true,...}
 ```
 
 `APNS_SANDBOX` is `false`: TestFlight and App Store builds. A developer build (Xcode, signed

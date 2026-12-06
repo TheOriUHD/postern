@@ -15,7 +15,7 @@ import (
 
 // DefaultFeed is where Hubs look for updates (docs/dev/UPDATES.md). The
 // environment variable POSTERN_UPDATE_FEED overrides it (tests, a mirror).
-const DefaultFeed = "https://postern-updates.theoriginuhd.de"
+const DefaultFeed = "https://updates.posternmail.app"
 
 // PublicKeyBase64 is the release signing key (raw Ed25519, base64). The same
 // key is in deploy/updates/update-signing.pub and every app.

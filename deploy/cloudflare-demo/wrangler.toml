@@ -5,11 +5,14 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = false
 preview_urls = false
-routes = [{ pattern = "postern-demo.theoriginuhd.de", custom_domain = true }]
+routes = [
+  { pattern = "demo.posternmail.app", custom_domain = true },
+  { pattern = "postern-demo.theoriginuhd.de", custom_domain = true }, # the first address, kept
+]
 
 [vars]
 DEMO_EMAIL = "appreview@example.com"
-PUBLIC_URL = "https://postern-demo.theoriginuhd.de"
+PUBLIC_URL = "https://demo.posternmail.app"
 
 [[containers]]
 class_name = "DemoHub"

@@ -28,9 +28,9 @@ browser, storing the master key backup, and connecting your mailboxes.
 You are setting up a Postern Hub on this Linux machine with Docker Compose. Postern is a self-hosted mail client; the Hub is its server. No releases or container images are published yet, so you build the image from source.
 
 Documentation (plain Markdown, read these before you start and follow them over your own assumptions):
-- https://postern.theoriginuhd.de/docs/agents.md (rules and facts for agents)
-- https://postern.theoriginuhd.de/docs/setup.md (the setup guide; follow the "Docker Compose" variant)
-- https://postern.theoriginuhd.de/llms.txt (index of every page)
+- https://docs.posternmail.app/agents.md (rules and facts for agents)
+- https://docs.posternmail.app/setup.md (the setup guide; follow the "Docker Compose" variant)
+- https://docs.posternmail.app/llms.txt (index of every page)
 
 Before you change anything, ask me in one message:
 1. Is this the machine that should run the Hub, and does it stay on?
@@ -43,7 +43,7 @@ Do the work in this order, and after every step run its "Check" from the guide a
 2. git clone https://github.com/TheOriUHD/postern.git ~/postern-src
 3. In ~/postern-src: docker build -f deploy/docker/Dockerfile -t ghcr.io/theoriuhd/postern-hub:local --build-arg VERSION="$(git describe --tags --always)" --build-arg COMMIT="$(git rev-parse HEAD)" .
 4. mkdir -p ~/postern, copy deploy/docker/compose.yaml there, write .env with POSTERN_VERSION=local, run docker compose up -d. Check: docker compose ps shows (healthy) and curl -fsS http://127.0.0.1:8080/api/v1/info answers.
-5. Set up the access method I chose, following https://postern.theoriginuhd.de/docs/reach.md and its sub-page. Set POSTERN_PUBLIC_URL to the exact address I will use, and POSTERN_TRUST_PROXY=true only if a proxy or tailscale serve sits in front. Variables that compose.yaml does not pass through go in ~/postern/compose.override.yaml. Apply with docker compose up -d.
+5. Set up the access method I chose, following https://docs.posternmail.app/reach.md and its sub-page. Set POSTERN_PUBLIC_URL to the exact address I will use, and POSTERN_TRUST_PROXY=true only if a proxy or tailscale serve sits in front. Variables that compose.yaml does not pass through go in ~/postern/compose.override.yaml. Apply with docker compose up -d.
 6. Run: docker compose exec hub postern-hub doctor and fix every problem it reports that is within this setup.
 7. Tell me how to open the setup page (the public address, or ssh -L 8080:127.0.0.1:8080 to this machine) and the command that shows the setup code (docker compose exec hub postern-hub setup-code), so I can create my admin account myself.
 8. Tell me to back up the master key, with the command (docker compose cp hub:/key/hub.key ./hub.key.backup) and the reminder to move it off this machine and delete the local copy.
@@ -55,7 +55,7 @@ Never:
 - set POSTERN_DEV, run postern-hub keygen --force, or delete Docker volumes (postern_postern-data, postern_postern-key);
 - create the admin account, choose passwords for me, or enter mailbox credentials.
 
-When something fails, read the logs (docker compose logs hub), look it up in https://postern.theoriginuhd.de/docs/troubleshooting.md, and explain the cause before you try a fix. Finish with a short report: what you installed and where, the Hub's address, the output of doctor, and what I still have to do.
+When something fails, read the logs (docker compose logs hub), look it up in https://docs.posternmail.app/troubleshooting.md, and explain the cause before you try a fix. Finish with a short report: what you installed and where, the Hub's address, the output of doctor, and what I still have to do.
 ```
 :::
 ::: os debian fedora raspi
@@ -63,9 +63,9 @@ When something fails, read the logs (docker compose logs hub), look it up in htt
 You are setting up a Postern Hub on this Linux machine as a systemd service. Postern is a self-hosted mail client; the Hub is its server. No releases or packages are published yet, so you build the Hub from source.
 
 Documentation (plain Markdown, read these before you start and follow them over your own assumptions):
-- https://postern.theoriginuhd.de/docs/agents.md (rules and facts for agents)
-- https://postern.theoriginuhd.de/docs/setup.md (the setup guide; follow the variant for this distribution: "Debian and Ubuntu", "Fedora and RHEL" or "Raspberry Pi OS")
-- https://postern.theoriginuhd.de/llms.txt (index of every page)
+- https://docs.posternmail.app/agents.md (rules and facts for agents)
+- https://docs.posternmail.app/setup.md (the setup guide; follow the variant for this distribution: "Debian and Ubuntu", "Fedora and RHEL" or "Raspberry Pi OS")
+- https://docs.posternmail.app/llms.txt (index of every page)
 
 Before you change anything, ask me in one message:
 1. Is this the machine that should run the Hub, and does it stay on?
@@ -78,7 +78,7 @@ Do the work in this order, and after every step run its "Check" from the guide a
 2. Install git, curl, jq, xz and tar with the system package manager (apt or dnf). Install Go (1.27 or newer) from https://go.dev/dl/ and Node.js 24 from https://nodejs.org/dist/latest-v24.x/ exactly as the guide shows, verifying each download's SHA-256 against the published checksum before unpacking, then enable pnpm with corepack.
 3. git clone https://github.com/TheOriUHD/postern.git ~/postern, then in ~/postern: pnpm install --frozen-lockfile --filter "@postern/web..." and scripts/build-hub.sh. Check: hub/bin/postern-hub version.
 4. Install it as the guide's step 4 shows: binary to /usr/local/bin/postern-hub, system user and group postern, /etc/postern (root:postern 0750) with hub.env from deploy/systemd/hub.env (0640, only if it does not exist yet), /var/lib/postern and /var/lib/postern-key (postern, 0700), the unit from deploy/systemd/postern-hub.service with ExecStart changed to /usr/local/bin/postern-hub, then systemctl daemon-reload and enable --now. Check: systemctl status and curl -fsS http://127.0.0.1:8080/api/v1/info.
-5. Set up the access method I chose, following https://postern.theoriginuhd.de/docs/reach.md and its sub-page. Keep POSTERN_LISTEN=127.0.0.1:8080 unless I chose home network only. Set POSTERN_PUBLIC_URL in /etc/postern/hub.env to the exact address I will use, and POSTERN_TRUST_PROXY=true only if a proxy or tailscale serve sits in front. Restart with systemctl restart postern-hub.
+5. Set up the access method I chose, following https://docs.posternmail.app/reach.md and its sub-page. Keep POSTERN_LISTEN=127.0.0.1:8080 unless I chose home network only. Set POSTERN_PUBLIC_URL in /etc/postern/hub.env to the exact address I will use, and POSTERN_TRUST_PROXY=true only if a proxy or tailscale serve sits in front. Restart with systemctl restart postern-hub.
 6. Run doctor as the service user: sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec /usr/local/bin/postern-hub doctor' and fix every problem it reports that is within this setup.
 7. Tell me how to open the setup page (the public address, or ssh -L 8080:127.0.0.1:8080 to this machine) and the command that shows the setup code (the same sudo form with setup-code), so I can create my admin account myself.
 8. Tell me to back up the master key /var/lib/postern-key/hub.key: give me the command to copy it to my home folder with mode 0600, and remind me to move it off this machine and delete the local copy.
@@ -91,7 +91,7 @@ Never:
 - use sudo where it is not needed (building runs as my user), or disable SELinux or the firewall;
 - create the admin account, choose passwords for me, or enter mailbox credentials.
 
-When something fails, read the logs (sudo journalctl -u postern-hub -n 100 --no-pager), look it up in https://postern.theoriginuhd.de/docs/troubleshooting.md, and explain the cause before you try a fix. Finish with a short report: what you installed and where, the Hub's address, the output of doctor, and what I still have to do.
+When something fails, read the logs (sudo journalctl -u postern-hub -n 100 --no-pager), look it up in https://docs.posternmail.app/troubleshooting.md, and explain the cause before you try a fix. Finish with a short report: what you installed and where, the Hub's address, the output of doctor, and what I still have to do.
 ```
 :::
 ::: os desktop
@@ -99,9 +99,9 @@ When something fails, read the logs (sudo journalctl -u postern-hub -n 100 --no-
 You are building the Postern desktop app from source on this computer, so that I can use its built-in Hub ("No server? Run a Hub on this computer"). Postern is a self-hosted mail client. No signed installers are published yet.
 
 Documentation (plain Markdown, read these before you start and follow them over your own assumptions):
-- https://postern.theoriginuhd.de/docs/agents.md (rules and facts for agents)
-- https://postern.theoriginuhd.de/docs/setup.md (the setup guide; follow the "Desktop app (built-in Hub)" variant)
-- https://postern.theoriginuhd.de/docs/apps/desktop.md (building and installing the desktop app)
+- https://docs.posternmail.app/agents.md (rules and facts for agents)
+- https://docs.posternmail.app/setup.md (the setup guide; follow the "Desktop app (built-in Hub)" variant)
+- https://docs.posternmail.app/apps/desktop.md (building and installing the desktop app)
 
 Before you change anything, tell me in one message what the built-in Hub can and cannot do (it runs only while the app is open, only this computer can reach it, phones cannot connect to it) and ask whether that is what I want, or whether I would rather run the Hub on a server. Then wait for my answer.
 

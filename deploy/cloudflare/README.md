@@ -1,6 +1,6 @@
 # Update feed Worker
 
-The Worker at `https://postern-updates.theoriginuhd.de` in front of the R2 bucket `postern-releases`: the update
+The Worker at `https://updates.posternmail.app` in front of the R2 bucket `postern-releases`: the update
 feed every Postern app and Hub reads, the download links of the website, the Hub install script and a plain download
 page. The contract is [docs/dev/UPDATES.md](../../docs/dev/UPDATES.md); releasing and the one-time setup are in
 [docs/dev/RELEASING.md](../../docs/dev/RELEASING.md).

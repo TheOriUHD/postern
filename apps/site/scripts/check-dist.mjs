@@ -19,15 +19,21 @@ function walk(dir) {
 }
 
 const files = walk(dist);
-for (const required of ["index.html", "download/index.html", "privacy/index.html", "404.html", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "llms.txt", "llms-full.txt"]) {
+for (const required of ["index.html", "download/index.html", "privacy/index.html", "404.html", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "docs/sitemap.xml", "docs/robots.txt", "llms.txt", "llms-full.txt"]) {
   if (!existsSync(join(dist, required))) problems.push(`missing ${required}`);
 }
 
-function exists(url) {
-  const path = decodeURIComponent(url.split(/[?#]/)[0]);
-  const target = join(dist, path);
+function existsAt(root, path) {
+  const target = join(root, path);
   if (path.endsWith("/")) return existsSync(join(target, "index.html"));
   return existsSync(target);
+}
+// Pages under docs/ are served at the root of the docs host (deploy/cloudflare-docs): there
+// /x/ is docs/x/ of the build, and anything else falls back to the build's root (/assets/...).
+function exists(url, name) {
+  const path = decodeURIComponent(url.split(/[?#]/)[0]);
+  if (name.startsWith("docs/") && existsAt(join(dist, "docs"), path)) return true;
+  return existsAt(dist, path);
 }
 
 for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
@@ -43,15 +49,15 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
   for (const url of loads) {
     if (url.startsWith("data:") || url.startsWith("#")) continue;
     if (/^https?:\/\//.test(url) || url.startsWith("//")) {
-      if (/rel="canonical"/.test(text) && url.startsWith("https://postern.theoriginuhd.de/")) continue;
+      if (/rel="canonical"/.test(text) && /^https:\/\/(docs\.)?posternmail\.app\//.test(url)) continue;
       problems.push(`${name}: loads from another origin: ${url}`);
-    } else if (url.startsWith("/") && !exists(url)) {
+    } else if (url.startsWith("/") && !exists(url, name)) {
       problems.push(`${name}: missing file ${url}`);
     }
   }
   // Links between pages.
   for (const m of text.matchAll(/<a[^>]*?\shref="(\/[^"]*)"/g)) {
-    if (exists(m[1])) continue;
+    if (exists(m[1], name)) continue;
     if (PENDING.has(m[1])) warnings.push(`${name}: links to ${m[1]}, which is not there yet`);
     else problems.push(`${name}: broken link ${m[1]}`);
   }

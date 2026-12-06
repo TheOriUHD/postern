@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "0.9.1",
   "date": "2026-12-08T10:00:00Z",
-  "notes": "https://postern.theoriginuhd.de/changelog/#0.9.1",
+  "notes": "https://posternmail.app/changelog/#0.9.1",
   "somethingNew": { "clients": "ignore me" },
   "files": {
     "macos-universal-zip": { "file": "0.9.1/Postern-0.9.1-mac.zip", "size": 12, "sha512": "zDwT4kA9SbUwF83Xhup08RT2YDDINTjBgNqYtcnMlPQJaLTXMF0HFZUs07hpsVr015ZyPbSQp/cLpI5Nn8XIVQ==", "sig": "zF4mCJO+xjG0MYOWBbTKAaFZcOR80D/s01ffX6QB1tnacOQuXhzHTew33YC9z+Qt5EFZ3iNPe0HZLou9s6/MBA==" },

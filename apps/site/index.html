@@ -7,20 +7,20 @@
 <meta name="description" content="Postern is a mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web. Its small server, the Hub, runs on your own machine. Unified inbox, rules that run while your devices are off, and no telemetry.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
-<link rel="canonical" href="https://postern.theoriginuhd.de/">
+<link rel="canonical" href="https://posternmail.app/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Postern">
 <meta property="og:title" content="Postern: one inbox for all your mailboxes, hosted by you">
 <meta property="og:description" content="A mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web, with a small server you run yourself. Your mail and passwords stay with you.">
-<meta property="og:url" content="https://postern.theoriginuhd.de/">
-<meta property="og:image" content="https://postern.theoriginuhd.de/og.png">
+<meta property="og:url" content="https://posternmail.app/">
+<meta property="og:image" content="https://posternmail.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Postern logo next to the unified inbox of the web app.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Postern","url":"https://postern.theoriginuhd.de/","description":"A self-hosted mail client: a small server (the Hub) you run yourself, and web, macOS, Windows, Linux, iOS and Android apps that sign in to it.","applicationCategory":"CommunicationApplication","operatingSystem":"Linux (server); web, macOS, Windows, Linux, iOS, Android (apps)","license":"https://polyformproject.org/licenses/noncommercial/1.0.0","isAccessibleForFree":true,"codeRepository":"https://github.com/TheOriUHD/postern","image":"https://postern.theoriginuhd.de/og.png","screenshot":["https://postern.theoriginuhd.de/img/inbox-light.webp","https://postern.theoriginuhd.de/img/rules.webp"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Postern","url":"https://posternmail.app/","description":"A self-hosted mail client: a small server (the Hub) you run yourself, and web, macOS, Windows, Linux, iOS and Android apps that sign in to it.","applicationCategory":"CommunicationApplication","operatingSystem":"Linux (server); web, macOS, Windows, Linux, iOS, Android (apps)","license":"https://polyformproject.org/licenses/noncommercial/1.0.0","isAccessibleForFree":true,"codeRepository":"https://github.com/TheOriUHD/postern","image":"https://posternmail.app/og.png","screenshot":["https://posternmail.app/img/inbox-light.webp","https://posternmail.app/img/rules.webp"]}</script>
 <link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/src/styles.css">
@@ -46,7 +46,7 @@
       <a href="/#apps">Apps</a>
       <a href="/#rules">Rules</a>
       <a href="/#privacy">Privacy</a>
-      <a href="/docs/">Docs</a>
+      <a href="https://docs.posternmail.app/">Docs</a>
     </nav>
     <div class="bar-end">
       <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Use dark theme" hidden>
@@ -146,7 +146,7 @@
         <li><div class="platform-head"><h3>Android</h3><span class="status">Beta</span></div><p>The same app as on iPhone, built for Android. Build it from source for now.</p></li>
         <li><div class="platform-head"><h3>Web</h3><span class="status status-ready">Included</span></div><p>Built into your Hub. Open its address in any browser and sign in. Installs as a web app too.</p></li>
       </ul>
-      <p class="more more-row"><a href="/download/">Download the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a> <a href="/docs/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+      <p class="more more-row"><a href="/download/">Download the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a> <a href="https://docs.posternmail.app/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -171,7 +171,7 @@
           <p>Daily limits and loop guards stop one mistake from flooding anyone. Most actions can be undone.</p>
         </div>
       </div>
-      <p class="more"><a href="/docs/rules/">Read about rules<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+      <p class="more"><a href="https://docs.posternmail.app/rules/">Read about rules<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -249,7 +249,7 @@
         <div><dt>Devices you can revoke</dt><dd>Every signed-in app is listed. Revoke one and it wipes its copy of your mail.</dd></div>
         <div><dt>Source you can read</dt><dd>The code is public, and releases come with checksums and signatures.</dd></div>
       </dl>
-      <p class="more"><a href="/docs/security/">Threat model and encryption details<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+      <p class="more"><a href="https://docs.posternmail.app/security/">Threat model and encryption details<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -259,12 +259,12 @@
         <h2 id="install-title">Set it up on a machine you own</h2>
         <p>You need a Linux machine that stays on. One command installs the Hub, and the setup guide walks you through every step, from the first command to your first mailbox.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="/docs/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          <a class="btn btn-quiet" href="/docs/setup-with-ai/">Let an AI agent set it up</a>
+          <a class="btn btn-primary" href="https://docs.posternmail.app/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-quiet" href="https://docs.posternmail.app/setup-with-ai/">Let an AI agent set it up</a>
         </div>
       </div>
       <div class="install-code">
-        <div class="code"><pre><code>curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
+        <div class="code"><pre><code>curl -fsSL https://updates.posternmail.app/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
         <p class="fine">A short wizard sets the Hub up in Docker or as a system service. Then open its address, create your account and <a href="/download/">download the apps</a>.</p>
       </div>
     </div>
@@ -299,7 +299,7 @@
           <p>Postern is in beta. It works day to day, but expect rough edges and breaking changes until 1.0. Keep backups of your Hub.</p>
         </details>
       </div>
-      <p class="more"><a href="/docs/faq/">More questions<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+      <p class="more"><a href="https://docs.posternmail.app/faq/">More questions<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -309,7 +309,7 @@
       <h2 id="closing-title">Try Postern with your own mail.</h2>
       <div class="cta-row">
         <a class="btn btn-primary" href="/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <a class="btn btn-quiet" href="/docs/setup/">Open the setup guide</a>
+        <a class="btn btn-quiet" href="https://docs.posternmail.app/setup/">Open the setup guide</a>
       </div>
     </div>
   </section>
@@ -336,17 +336,17 @@
     <nav class="footer-col" aria-label="Documentation">
       <h2>Docs</h2>
       <ul>
-        <li><a href="/docs/setup/">Setup guide</a></li>
-        <li><a href="/docs/providers/">Connect mailboxes</a></li>
-        <li><a href="/docs/rules/">Rules</a></li>
-        <li><a href="/docs/security/">Security</a></li>
+        <li><a href="https://docs.posternmail.app/setup/">Setup guide</a></li>
+        <li><a href="https://docs.posternmail.app/providers/">Connect mailboxes</a></li>
+        <li><a href="https://docs.posternmail.app/rules/">Rules</a></li>
+        <li><a href="https://docs.posternmail.app/security/">Security</a></li>
       </ul>
     </nav>
     <nav class="footer-col" aria-label="Project">
       <h2>Project</h2>
       <ul>
         <li><a href="https://github.com/TheOriUHD/postern">GitHub</a></li>
-        <li><a href="/docs/license/">License</a></li>
+        <li><a href="https://docs.posternmail.app/license/">License</a></li>
         <li><a href="https://github.com/TheOriUHD/postern/security/advisories/new">Report a security issue</a></li>
         <li><a href="/privacy/">Privacy</a></li>
       </ul>

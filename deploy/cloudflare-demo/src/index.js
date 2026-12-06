@@ -1,4 +1,4 @@
-// The App Review demo Hub at https://postern-demo.theoriginuhd.de: one Cloudflare container
+// The App Review demo Hub at https://demo.posternmail.app: one Cloudflare container
 // (Dockerfile: the released Hub, devmail with made-up mail, demo-start.sh) behind this Worker.
 // The container has no internet access: the demo mailboxes live inside it, and nobody who
 // signs in can use the Hub to reach other servers. A cron request every 5 minutes keeps it
@@ -28,6 +28,13 @@ const demo = (env) => getContainer(env.DEMO_HUB, 'review');
 export default {
   async fetch(request, env) {
     const hub = demo(env);
+    // POST /__demo/reset with the reviewer password as the bearer token: stops the container, so
+    // the next request starts a fresh demo (also how a changed PUBLIC_URL or Hub version applies).
+    if (request.method === 'POST' && new URL(request.url).pathname === '/__demo/reset') {
+      if (request.headers.get('authorization') !== `Bearer ${env.DEMO_PASSWORD}`) return new Response('Forbidden', { status: 403 });
+      await hub.destroy();
+      return new Response('reset', { status: 200 });
+    }
     // The first request after a (re)start waits while demo-start.sh fills the demo.
     await hub.startAndWaitForPorts({ ports: 8080, cancellationOptions: { portReadyTimeoutMS: 180_000 } });
     return hub.fetch(request);

@@ -98,7 +98,7 @@ func TestOfferedChannelRules(t *testing.T) {
 func TestParseManifest(t *testing.T) {
 	m, err := ParseManifest([]byte(`{
 		"schema": 1, "version": "0.9.0", "date": "2026-12-08T10:00:00Z",
-		"notes": "https://postern.theoriginuhd.de/changelog/#0.9.0",
+		"notes": "https://posternmail.app/changelog/#0.9.0",
 		"unknownField": true,
 		"files": {
 			"hub-linux-amd64": {"file": "0.9.0/postern-hub_0.9.0_linux_amd64.tar.gz", "size": 12, "sha512": "x", "sig": "y", "extra": 1},

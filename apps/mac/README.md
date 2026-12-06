@@ -187,7 +187,7 @@ if that fails), removes the quarantine flag and, on Restart, opens it. A copy th
 itself (run from the disk image, translocated, in a folder it can't write, or sandboxed) offers the
 disk image instead, checked the same way and saved to Downloads.
 
-The feed is `https://postern-updates.theoriginuhd.de`; `POSTERN_UPDATE_FEED` overrides it in every
+The feed is `https://updates.posternmail.app`; `POSTERN_UPDATE_FEED` overrides it in every
 build that has the updater (packages must be signed with the release key whatever the feed).
 `POSTERN_UPDATE_LOG=<file>` writes each step to a file (Debug and test builds).
 

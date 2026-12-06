@@ -14,7 +14,7 @@ private. Only packages signed with our key are ever installed.
 ## The feed
 
 - A Cloudflare **R2 bucket** `postern-releases` behind a **Worker** (`deploy/cloudflare/`),
-  served at **`https://postern-updates.theoriginuhd.de`** (a first-level subdomain, so the
+  served at **`https://updates.posternmail.app`** (a first-level subdomain, so the
   zone's Universal SSL covers it). Everything reads that base URL from one constant per code
   base, overridable with the environment variable `POSTERN_UPDATE_FEED` (Debug builds and tests
   point it at a local folder served over HTTP).
@@ -38,7 +38,7 @@ private. Only packages signed with our key are ever installed.
   "schema": 1,
   "version": "0.9.0",
   "date": "2026-12-08T10:00:00Z",
-  "notes": "https://postern.theoriginuhd.de/changelog/#0.9.0",
+  "notes": "https://posternmail.app/changelog/#0.9.0",
   "files": {
     "macos-universal-zip":  { "file": "0.9.0/Postern-0.9.0-mac.zip", "size": 0, "sha512": "<base64>", "sig": "<base64>" },
     "macos-universal-dmg":  { "file": "0.9.0/Postern-0.9.0.dmg", "size": 0, "sha512": "…", "sig": "…" },

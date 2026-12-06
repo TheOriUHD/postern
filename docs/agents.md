@@ -14,10 +14,10 @@ agent](setup-with-ai.md).
 ## Reading these docs
 
 - Every page is plain Markdown at its address with `.md` instead of the trailing slash:
-  `https://postern.theoriginuhd.de/docs/setup.md`. Section pages are also at
+  `https://docs.posternmail.app/setup.md`. Section pages are also at
   `.../index.md` (for example `/docs/reach/index.md`).
-- `https://postern.theoriginuhd.de/llms.txt` lists every page with a one-line description, in
-  reading order. `https://postern.theoriginuhd.de/llms-full.txt` is all pages in one file.
+- `https://docs.posternmail.app/llms.txt` lists every page with a one-line description, in
+  reading order. `https://docs.posternmail.app/llms-full.txt` is all pages in one file.
 - In the Markdown, a line such as `**Debian and Ubuntu, Fedora and RHEL and Raspberry Pi OS:**`
   starts the instructions for those install methods. Follow only the ones for the method in
   use.

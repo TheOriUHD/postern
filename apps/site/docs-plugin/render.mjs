@@ -34,7 +34,9 @@ hljs.registerAliases(["html"], { languageName: "xml" });
 const LABELS = { sh: "Terminal", bash: "Terminal", shell: "Terminal", text: "Text", prompt: "Prompt", yaml: "YAML", ini: "Config", json: "JSON", nginx: "nginx", caddyfile: "Caddyfile", go: "Go", ts: "TypeScript", typescript: "TypeScript", python: "Python", http: "HTTP", powershell: "PowerShell", dockerfile: "Dockerfile" };
 const PLAIN = new Set(["", "text", "prompt", "txt", "plain", "plaintext", "caddyfile", "console"]);
 
-export const SITE = "https://postern.theoriginuhd.de";
+export const SITE = "https://posternmail.app";
+/** The docs have their own host: page /docs/x/ of the build is https://docs.posternmail.app/x/. */
+export const DOCS_SITE = "https://docs.posternmail.app";
 export const REPO = "https://github.com/TheOriUHD/postern";
 const SITE_ROOT = join(import.meta.dirname, "..");
 export const REPO_ROOT = join(SITE_ROOT, "..", "..");
@@ -78,6 +80,33 @@ function inlineText(token) {
     .filter((t) => t.type === "text" || t.type === "code_inline" || t.type === "html_inline")
     .map((t) => t.content)
     .join("");
+}
+
+/** A path of the build (/docs/x/, /download/) → its public address. */
+export function publicUrl(path) {
+  if (path === "/docs" || path.startsWith("/docs/")) return DOCS_SITE + (path.slice(5) || "/");
+  return SITE + path;
+}
+
+/** A path of the build → the link to it from a page on the docs host. */
+function docsHostPath(path) {
+  if (path === "/docs" || path.startsWith("/docs/")) return path.slice(5) || "/";
+  return path;
+}
+
+/**
+ * Rewrites the root-relative links of a docs page for the docs host: /docs/x/ becomes /x/,
+ * the site's own pages (/, /#features, /download/, /privacy/) become absolute links to the
+ * site, and shared files (/assets/, /fonts/, /theme.js) stay as they are (the docs Worker
+ * serves them from the same build).
+ */
+function forDocsHost(html) {
+  return html
+    .replace(/(href|src|data-search-index)="(\/[^"]*)"/g, (whole, attr, path) => {
+      if (path === "/docs" || path.startsWith("/docs/")) return `${attr}="${docsHostPath(path)}"`;
+      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
+      return whole;
+    });
 }
 
 /** File path in docs/ → page URL. */
@@ -181,7 +210,7 @@ function makeResolver(pagesByFile) {
     const [pathPart, anchor] = href.split("#");
     if (href.startsWith("/")) {
       // Site-absolute links (e.g. /privacy/): kept, checked by check-dist.
-      return { href: absolute ? SITE + href : href, kind: "site" };
+      return { href: absolute ? publicUrl(href) : href, kind: "site" };
     }
     const fromDir = posix.dirname(`docs/${file}`);
     const target = posix.normalize(posix.join(fromDir, decodeURIComponent(pathPart)));
@@ -189,7 +218,7 @@ function makeResolver(pagesByFile) {
       const rel = target.slice(5);
       const page = pagesByFile.get(rel);
       if (page) {
-        const url = (absolute ? SITE : "") + page.url + (anchor ? `#${anchor}` : "");
+        const url = (absolute ? publicUrl(page.url) : page.url) + (anchor ? `#${anchor}` : "");
         return { href: url, kind: "page", page, anchor };
       }
     }
@@ -376,13 +405,13 @@ function markdownCopy(page, resolve) {
         line.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, bang, text, href) => {
           const r = resolve(page.file, href, { absolute: true });
           if (r.error) return whole;
-          return `${bang}[${text}](${r.kind === "self" ? SITE + page.url + href : r.href})`;
+          return `${bang}[${text}](${r.kind === "self" ? publicUrl(page.url) + href : r.href})`;
         }),
       );
     } else lines.push(line);
   }
   const body = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return `# ${page.title}\n\n> ${page.description}\n\nSource: ${SITE}${page.url}\n\n${body}\n`;
+  return `# ${page.title}\n\n> ${page.description}\n\nSource: ${publicUrl(page.url)}\n\n${body}\n`;
 }
 
 function plainText(html) {
@@ -401,14 +430,14 @@ function plainText(html) {
 }
 
 /** Search entries: one per section (the text between two h2/h3 headings). */
-function searchEntries(page, html) {
+function searchEntries(page, html, docsHost) {
   const out = [];
   const re = /<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g;
   let last = { id: "", heading: "", start: 0 };
   let m;
   const push = (end) => {
     const text = plainText(html.slice(last.start, end));
-    if (text || !last.id) out.push({ u: page.url + (last.id ? `#${last.id}` : ""), t: page.title, s: page.section, h: last.heading, x: text });
+    if (text || !last.id) out.push({ u: (docsHost ? docsHostPath(page.url) : page.url) + (last.id ? `#${last.id}` : ""), t: page.title, s: page.section, h: last.heading, x: text });
   };
   while ((m = re.exec(html))) {
     push(m.index);
@@ -438,8 +467,10 @@ function siteChrome() {
   let header = pick(/<header class="site-header">[\s\S]*?<\/header>/, "site header");
   const footer = pick(/<footer class="site-footer">[\s\S]*?<\/footer>/, "site footer");
   // In-page links of the home page (#features) must point at the home page from here.
-  header = header.replace(/href="#/g, 'href="/#').replace(/<a href="\/docs\/">/, '<a href="/docs/" aria-current="page">');
-  return { sprite, header, footer: footer.replace(/href="#/g, 'href="/#') };
+  // Links to the docs host become build paths again (forDocsHost makes them relative).
+  const local = (html) => html.replaceAll(`href="${DOCS_SITE}/`, 'href="/docs/');
+  header = local(header).replace(/href="#/g, 'href="/#').replace(/<a href="\/docs\/">/, '<a href="/docs/" aria-current="page">');
+  return { sprite, header, footer: local(footer).replace(/href="#/g, 'href="/#') };
 }
 
 const ICONS = `
@@ -448,7 +479,7 @@ const ICONS = `
   <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m5-5-5 5 5 5"/></symbol>`;
 
 function layout({ page, prev, next, body, toc, sections, pages, chrome, assets }) {
-  const canonical = SITE + page.url;
+  const canonical = publicUrl(page.url);
   const title = page.file === "index.md" ? "Postern documentation" : `${page.title}: Postern docs`;
   const nav = sections
     .map((s) => {
@@ -506,7 +537,7 @@ function layout({ page, prev, next, body, toc, sections, pages, chrome, assets }
 ${css}
 ${js}
 </head>
-<body class="docs-body">
+<body class="docs-body" data-search-index="/docs/search-index.json">
 <a class="skip" href="#main">Skip to content</a>
 ${chrome.sprite.replace("</svg>", `${ICONS}\n</svg>`)}
 ${chrome.header}
@@ -553,7 +584,9 @@ ${chrome.footer}
  * Builds every output file. Returns { files: Map<path, string>, errors }.
  * `assets` names the stylesheet(s) and script(s) the pages load.
  */
-export function buildDocs(assets) {
+export function buildDocs(assets, { docsHost = true } = {}) {
+  // docsHost: links for the docs host (the build); off for `vite dev`, which serves /docs/.
+  const forHost = docsHost ? forDocsHost : (html) => html;
   const { sections, pages } = loadNav();
   const byFile = new Map(pages.map((p) => [p.file, p]));
   const resolve = makeResolver(byFile);
@@ -578,11 +611,11 @@ export function buildDocs(assets) {
   const search = [];
   rendered.forEach((r, i) => {
     const html = layout({ page: r.page, prev: pages[i - 1], next: pages[i + 1], body: r.html, toc: r.toc, sections, pages, chrome, assets });
-    files.set(r.page.url === "/docs/" ? "docs/index.html" : `${r.page.url.slice(1)}index.html`, html);
+    files.set(r.page.url === "/docs/" ? "docs/index.html" : `${r.page.url.slice(1)}index.html`, forHost(html));
     const copy = markdownCopy(r.page, resolve);
     for (const u of mdUrls(r.page.file)) files.set(u.slice(1), copy);
     r.page.markdown = copy;
-    search.push(...searchEntries(r.page, r.html));
+    search.push(...searchEntries(r.page, r.html, docsHost));
   });
   files.set("docs/search-index.json", JSON.stringify(search));
 
@@ -593,12 +626,12 @@ export function buildDocs(assets) {
     "",
     `> ${summary}`,
     "",
-    `Every page below is plain Markdown. The HTML pages live at the same address without \`.md\` and with a trailing slash. All pages in one file: ${SITE}/llms-full.txt. Agents setting up a Hub start with ${SITE}/docs/agents.md.`,
+    `Every page below is plain Markdown. The HTML pages live at the same address without \`.md\` and with a trailing slash. All pages in one file: ${DOCS_SITE}/llms-full.txt. Agents setting up a Hub start with ${publicUrl("/docs/agents.md")}.`,
     "",
     ...sections.flatMap((s) => [
       `## ${s.label}`,
       "",
-      ...s.pages.map((f) => byFile.get(f)).map((p) => `- [${p.title}](${SITE}${mdUrls(p.file)[0]}): ${p.description}`),
+      ...s.pages.map((f) => byFile.get(f)).map((p) => `- [${p.title}](${publicUrl(mdUrls(p.file)[0])}): ${p.description}`),
       "",
     ]),
     "## Optional",
@@ -610,23 +643,27 @@ export function buildDocs(assets) {
   files.set("llms.txt", llms);
   files.set(
     "llms-full.txt",
-    [`# Postern documentation`, "", `> ${summary}`, "", `All ${pages.length} pages, in the order of the sidebar. Index: ${SITE}/llms.txt`, "", ...pages.flatMap((p) => ["---", "", p.markdown])].join("\n"),
+    [`# Postern documentation`, "", `> ${summary}`, "", `All ${pages.length} pages, in the order of the sidebar. Index: ${DOCS_SITE}/llms.txt`, "", ...pages.flatMap((p) => ["---", "", p.markdown])].join("\n"),
   );
 
-  // sitemap.xml: the site's pages and every docs page, with the date of the last commit.
+  // Sitemaps, one per host (a sitemap lists only its own host's pages), with the date of
+  // the last commit: sitemap.xml for the site, docs/sitemap.xml (served as /sitemap.xml on the
+  // docs host) for the docs, and docs/robots.txt pointing at it.
   const today = new Date().toISOString().slice(0, 10);
-  const entries = [
-    { loc: `${SITE}/`, date: gitDate("apps/site/index.html") },
-    { loc: `${SITE}/download/`, date: gitDate("apps/site/download/index.html") },
-    { loc: `${SITE}/privacy/`, date: gitDate("apps/site/privacy/index.html") },
-    ...pages.map((p) => ({ loc: SITE + p.url, date: gitDate(`docs/${p.file}`) })),
-  ];
-  files.set(
-    "sitemap.xml",
+  const sitemap = (entries) =>
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries
       .map((e) => `  <url><loc>${e.loc}</loc><lastmod>${e.date || today}</lastmod></url>`)
-      .join("\n")}\n</urlset>\n`,
+      .join("\n")}\n</urlset>\n`;
+  files.set(
+    "sitemap.xml",
+    sitemap([
+      { loc: `${SITE}/`, date: gitDate("apps/site/index.html") },
+      { loc: `${SITE}/download/`, date: gitDate("apps/site/download/index.html") },
+      { loc: `${SITE}/privacy/`, date: gitDate("apps/site/privacy/index.html") },
+    ]),
   );
+  files.set("docs/sitemap.xml", sitemap(pages.map((p) => ({ loc: publicUrl(p.url), date: gitDate(`docs/${p.file}`) }))));
+  files.set("docs/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${DOCS_SITE}/sitemap.xml\n`);
   return { files, errors, pages };
 }
 

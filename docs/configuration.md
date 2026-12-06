@@ -228,7 +228,7 @@ Access turns it away. Setup: [Cloudflare](reach/cloudflare.md).
 
 | Variable | Default | Docker | What it does |
 |---|---|---|---|
-| `POSTERN_RELAY_URL` | empty (off) | `.env` | The push relay that wakes the iOS and Android apps through Apple and Google, like `https://relay.example.org`; for the App Store and TestFlight app, the official `https://postern-relay.theoriginuhd.de`. Empty: no relay push; Web Push and UnifiedPush still work. See [Push relay](relay.md) and [Run your own relay](relay/run-your-own.md). |
+| `POSTERN_RELAY_URL` | empty (off) | `.env` | The push relay that wakes the iOS and Android apps through Apple and Google, like `https://relay.example.org`; for the App Store and TestFlight app, the official `https://relay.posternmail.app`. Empty: no relay push; Web Push and UnifiedPush still work. See [Push relay](relay.md) and [Run your own relay](relay/run-your-own.md). |
 
 `doctor` checks that the relay answers. The relay has its own settings (`RELAY_*`, `APNS_*`,
 `FCM_*`), described in [Run your own relay](relay/run-your-own.md).
@@ -237,7 +237,7 @@ Access turns it away. Setup: [Cloudflare](reach/cloudflare.md).
 
 | Variable | Default | Docker | What it does |
 |---|---|---|---|
-| `POSTERN_UPDATE_FEED` | `https://postern-updates.theoriginuhd.de` | `compose.override.yaml` | Where the Hub looks for new versions. `off` stops the checks (Settings › Admin › Updates then says so). |
+| `POSTERN_UPDATE_FEED` | `https://updates.posternmail.app` | `compose.override.yaml` | Where the Hub looks for new versions. `off` stops the checks (Settings › Admin › Updates then says so). |
 | `POSTERN_SELF_UPDATE` | empty | – | `systemd` lets a Hub installed with the self-update units hand updates to the root helper. Set by `postern-hub.service.d/self-update.conf`, not by hand ([deploy/systemd/README.md](https://github.com/TheOriUHD/postern/blob/main/deploy/systemd/README.md)). |
 | `POSTERN_UPDATER_URL` | empty | set by `compose.yaml` | The compose `updater` service (`http://updater:7342`). Empty: the Hub doesn't update itself and shows the manual commands. |
 | `POSTERN_UPDATER_TOKEN_FILE` | `/updater/token` | – | The token the updater writes and the Hub reads. |

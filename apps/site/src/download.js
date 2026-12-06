@@ -4,7 +4,7 @@
 // processor first, and the version and file sizes from the update feed's manifest
 // (docs/dev/UPDATES.md). When the manifest can't be read, the page stays as it is.
 
-const FEED = "https://postern-updates.theoriginuhd.de";
+const FEED = "https://updates.posternmail.app";
 
 // Development only (removed from the build): ?feed=http://localhost:8787 reads the manifest
 // from a local folder instead, to try the page with a sample latest.json.

@@ -130,7 +130,7 @@ test('writeFeed lays out the feed and the manifest the way the contract says', a
   assert.equal(manifest.schema, 1);
   assert.equal(manifest.version, '0.9.0');
   assert.equal(manifest.date, '2026-12-08T10:00:00Z');
-  assert.equal(manifest.notes, 'https://postern.theoriginuhd.de/changelog/#0.9.0');
+  assert.equal(manifest.notes, 'https://posternmail.app/changelog/#0.9.0');
   assert.deepEqual(Object.keys(manifest.files).sort(), ['hub-image', 'hub-linux-amd64', 'linux-x64-appimage', 'linux-x64-deb']);
   assert.deepEqual(manifest.files['hub-image'], { image: 'ghcr.io/theoriuhd/postern-hub', tag: '0.9.0' });
   const e = manifest.files['linux-x64-appimage'];

@@ -141,7 +141,7 @@ the Hub first and the apps after it. The Hub also receives the security fixes, s
 
 ## Knowing when there is a new version
 
-The Hub asks Postern's download server (`https://postern-updates.theoriginuhd.de`) for the newest
+The Hub asks Postern's download server (`https://updates.posternmail.app`) for the newest
 version 20 seconds after it starts and then every 10 minutes. **Settings → Admin → Updates** shows
 the running version, the newest one with a **What's new** link, and **Check now**. The request
 carries nothing about your mail or accounts (see [Updates](../updates.md#what-a-check-sends)).

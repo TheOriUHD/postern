@@ -2,6 +2,6 @@ User-agent: *
 Allow: /
 
 # The documentation is also available as plain Markdown for language models and agents:
-# https://postern.theoriginuhd.de/llms.txt (index) and /llms-full.txt (all pages).
+# https://docs.posternmail.app/llms.txt (index) and /llms-full.txt (all pages).
 
-Sitemap: https://postern.theoriginuhd.de/sitemap.xml
+Sitemap: https://posternmail.app/sitemap.xml

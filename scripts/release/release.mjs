@@ -11,7 +11,7 @@
  *   --skip          comma-separated: tests, hub, images, linux, mac, windows. A real release with a part skipped
  *                   publishes a manifest without that part's targets (those clients simply get no update).
  *   --yes           publish without asking (otherwise it asks once, after everything is built and verified).
- *   --notes <url>   the manifest's "notes" (default https://postern.theoriginuhd.de/changelog/#<version>).
+ *   --notes <url>   the manifest's "notes" (default https://posternmail.app/changelog/#<version>).
  *   --notarize      dry runs too: have Apple notarize the Mac app (a dry run signs it only, by default).
  *
  * A release that stopped (a failed build, Apple still busy) continues when run again: the commit and tag it made
@@ -39,7 +39,7 @@ import { PACKAGE_FILES, setVersions } from './versions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HOME = process.env.POSTERN_RELEASE_HOME ?? join(homedir(), '.postern-release');
-const FEED = (process.env.POSTERN_UPDATE_FEED ?? 'https://postern-updates.theoriginuhd.de').replace(/\/$/, '');
+const FEED = (process.env.POSTERN_UPDATE_FEED ?? 'https://updates.posternmail.app').replace(/\/$/, '');
 const REPO = 'TheOriUHD/postern';
 const WIN_HOST = process.env.POSTERN_RELEASE_WINDOWS ?? 'atelier-win';
 // Its own folder, apart from C:/build/postern where the Windows app is developed, so a release never builds into a

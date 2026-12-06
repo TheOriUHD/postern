@@ -1,0 +1,3 @@
+# The docs live on their own host (deploy/cloudflare-docs). Old links keep working.
+/docs https://docs.posternmail.app/ 301
+/docs/* https://docs.posternmail.app/:splat 301

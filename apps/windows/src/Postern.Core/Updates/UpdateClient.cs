@@ -8,7 +8,7 @@ namespace Postern.Core.Updates;
 /// <summary>Where updates come from (docs/dev/UPDATES.md › The feed).</summary>
 public static class UpdateFeed
 {
-    public const string DefaultBase = "https://postern-updates.theoriginuhd.de";
+    public const string DefaultBase = "https://updates.posternmail.app";
     public const string EnvironmentVariable = "POSTERN_UPDATE_FEED";
     public const string Stable = "stable";
     public const string Beta = "beta";

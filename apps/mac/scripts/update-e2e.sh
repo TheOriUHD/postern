@@ -87,7 +87,7 @@ make_feed() {
   "schema": 1,
   "version": "$V2",
   "date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-  "notes": "https://postern.theoriginuhd.de/changelog/",
+  "notes": "https://posternmail.app/changelog/",
   "files": {
     "macos-universal-zip": { "file": "$V2/$name", "size": $size, "sha512": "$manifest_sha", "sig": "$sig" },
     "macos-universal-dmg": { "file": "$V2/$dmg", "size": $dsize, "sha512": "$dsha", "sig": "$dsig" },

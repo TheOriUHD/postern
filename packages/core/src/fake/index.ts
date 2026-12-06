@@ -176,7 +176,7 @@ export class FakeHub {
     auto: true,
     method: "systemd",
     canInstall: true,
-    latest: { version: "0.9.1", notes: "https://postern.theoriginuhd.de/changelog/#0.9.1" },
+    latest: { version: "0.9.1", notes: "https://posternmail.app/changelog/#0.9.1" },
     available: true,
     state: "idle",
   };

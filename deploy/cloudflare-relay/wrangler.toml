@@ -5,7 +5,10 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 # Its own first-level subdomain, so the zone's Universal SSL certificate covers it (like postern-updates).
-routes = [{ pattern = "postern-relay.theoriginuhd.de", custom_domain = true }]
+routes = [
+  { pattern = "relay.posternmail.app", custom_domain = true },
+  { pattern = "postern-relay.theoriginuhd.de", custom_domain = true }, # the first address: Hubs set up before the move use it
+]
 workers_dev = false
 preview_urls = false
 

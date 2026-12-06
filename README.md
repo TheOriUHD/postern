@@ -20,7 +20,7 @@ Your mail and your mailbox passwords never touch project infrastructure.
 
 <br>
 
-**[Website](https://postern.theoriginuhd.de)** &nbsp;·&nbsp; **[Features](#features)** &nbsp;·&nbsp; **[How it works](#how-it-works)** &nbsp;·&nbsp; **[Install](#install)** &nbsp;·&nbsp; **[Apps](#connect-your-apps)** &nbsp;·&nbsp; **[Mailboxes](#connect-your-mailboxes)** &nbsp;·&nbsp; **[Rules](#rules)** &nbsp;·&nbsp; **[Docs](#documentation)** &nbsp;·&nbsp; **[Development](#development)** &nbsp;·&nbsp; **[FAQ](#faq)**
+**[Website](https://posternmail.app)** &nbsp;·&nbsp; **[Features](#features)** &nbsp;·&nbsp; **[How it works](#how-it-works)** &nbsp;·&nbsp; **[Install](#install)** &nbsp;·&nbsp; **[Apps](#connect-your-apps)** &nbsp;·&nbsp; **[Mailboxes](#connect-your-mailboxes)** &nbsp;·&nbsp; **[Rules](#rules)** &nbsp;·&nbsp; **[Docs](#documentation)** &nbsp;·&nbsp; **[Development](#development)** &nbsp;·&nbsp; **[FAQ](#faq)**
 
 <br>
 
@@ -292,7 +292,7 @@ Details: [docs/apps.md](docs/apps.md).
 
 ## Documentation
 
-The full documentation, with search, is at <https://postern.theoriginuhd.de/docs/>. Its source is the [docs/](docs/) folder:
+The full documentation, with search, is at <https://docs.posternmail.app/>. Its source is the [docs/](docs/) folder:
 
 | Doc | What is in it |
 |---|---|

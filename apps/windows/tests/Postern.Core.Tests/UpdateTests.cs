@@ -43,7 +43,7 @@ public class UpdateTests
         var m = Signed();
         Assert.Equal("0.9.1", m.Version.ToString());
         Assert.Equal(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero), m.Date);
-        Assert.Equal("https://postern.theoriginuhd.de/changelog/#0.9.1", m.Notes);
+        Assert.Equal("https://posternmail.app/changelog/#0.9.1", m.Notes);
         var x64 = m.Files["windows-x64-setup"];
         Assert.Equal("0.9.1/Postern-0.9.1-Setup-x64.exe", x64.File);
         Assert.Equal(Name, x64.Name);
@@ -168,8 +168,8 @@ public class UpdateTests
     [Fact]
     public void Feed_DefaultOrEnvironment()
     {
-        Assert.Equal("https://postern-updates.theoriginuhd.de/", UpdateFeed.Base(null)!.ToString());
-        Assert.Equal("https://postern-updates.theoriginuhd.de/", UpdateFeed.Base("  ")!.ToString());
+        Assert.Equal("https://updates.posternmail.app/", UpdateFeed.Base(null)!.ToString());
+        Assert.Equal("https://updates.posternmail.app/", UpdateFeed.Base("  ")!.ToString());
         Assert.Equal("http://127.0.0.1:8765/feed/", UpdateFeed.Base("http://127.0.0.1:8765/feed")!.ToString());
         Assert.Null(UpdateFeed.Base("C:\\feed"));
         Assert.Null(UpdateFeed.Base("ftp://example.test/"));

@@ -8,7 +8,7 @@ sidebar: Run your own relay
 This page sets up `postern-relay`, the program that forwards your Hub's notifications to
 Apple and Google. Read [How push works](../relay.md) first if you have not. With the Postern
 app from the App Store or TestFlight you don't need one: use the official relay,
-`https://postern-relay.theoriginuhd.de`. Run your own for an app you build yourself, or for
+`https://relay.posternmail.app`. Run your own for an app you build yourself, or for
 Android.
 
 What you need:

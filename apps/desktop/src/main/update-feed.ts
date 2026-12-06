@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** Where the feed is: one constant, overridable with POSTERN_UPDATE_FEED (tests, a mirror, the workers.dev address). */
-export const DEFAULT_FEED = "https://postern-updates.theoriginuhd.de";
+export const DEFAULT_FEED = "https://updates.posternmail.app";
 
 /** Postern's update-signing public key (raw Ed25519, base64); also deploy/updates/update-signing.pub. */
 export const UPDATE_PUBLIC_KEY = "B1UalMWyB2gDdPELJLKxRioCWRKE8eopiGxyT+VNVpM=";

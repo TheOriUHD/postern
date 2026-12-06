@@ -231,7 +231,7 @@ on any OS; `Postern.App/Services/Updates` runs them:
 - It checks `<feed>/<channel>/latest.json` 8 seconds after the start and every 30 minutes while
   Settings › Updates › "Check for updates automatically" is on (default), and when "Check for
   updates" is pressed. The channel is Stable (default) or Beta; a prerelease is only offered on Beta.
-  Feed: `https://postern-updates.theoriginuhd.de`, or `POSTERN_UPDATE_FEED` (an http(s) address).
+  Feed: `https://updates.posternmail.app`, or `POSTERN_UPDATE_FEED` (an http(s) address).
 - It verifies the entry's signature with the built-in public key **before** downloading
   `windows-<arch>-setup` into `%LOCALAPPDATA%\Postern\updates\<version>\`, then size and sha512.
   Anything else is refused and deleted. A newer release found while one waits replaces it.

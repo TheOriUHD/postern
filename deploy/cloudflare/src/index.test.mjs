@@ -40,7 +40,7 @@ const manifest = {
   schema: 1,
   version: '0.9.0',
   date: '2026-12-08T10:00:00Z',
-  notes: 'https://postern.theoriginuhd.de/changelog/#0.9.0',
+  notes: 'https://posternmail.app/changelog/#0.9.0',
   files: {
     'macos-universal-dmg': { file: '0.9.0/Postern-0.9.0.dmg', size: 2_500_000, sha512: 'x', sig: 'y' },
     'linux-x64-appimage': { file: '0.9.0/Postern-0.9.0-x86_64.AppImage', size: 10, sha512: 'x', sig: 'y' },
@@ -69,7 +69,7 @@ test('serves the manifest with CORS open and a short cache', async () => {
   assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
   assert.match(res.headers.get('content-type'), /^application\/json/);
   assert.equal((await res.json()).version, '0.9.0');
-  const pre = await get('/stable/latest.json', { method: 'OPTIONS', headers: { origin: 'https://postern.theoriginuhd.de', 'access-control-request-method': 'GET' } });
+  const pre = await get('/stable/latest.json', { method: 'OPTIONS', headers: { origin: 'https://posternmail.app', 'access-control-request-method': 'GET' } });
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('access-control-allow-origin'), '*');
 });

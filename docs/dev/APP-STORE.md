@@ -14,7 +14,7 @@ a separate step (`docs/dev/MAC-APP-PLAN.md`, step 7) and not covered here.
 | Usage texts: camera (pairing QR), photos (attachments), contacts (photos, stay on the device), Face ID (App Lock), local network (the Hub) | `apps/mobile/app.json` |
 | Export compliance: `ITSAppUsesNonExemptEncryption` = false (HTTPS and the system's crypto only) | `apps/mobile/app.json` → `ios.config.usesNonExemptEncryption` |
 | A way for App Review to use the app without a Hub: **Try the demo** on the welcome screen | mention it in the review notes |
-| Privacy policy | https://postern.theoriginuhd.de/privacy/ (`apps/site/privacy/index.html`) |
+| Privacy policy | https://posternmail.app/privacy/ (`apps/site/privacy/index.html`) |
 | Push entitlement: `aps-environment` is `development` in the project; Xcode writes `production` when it exports for the App Store | nothing to do |
 
 The watch's screenshots show the real time of day: watchOS simulators ignore
@@ -27,7 +27,7 @@ The watch's screenshots show the real time of day: watchOS simulators ignore
 App Store and TestFlight builds get their device tokens from Apple's **production** push
 service; only a relay with the project's APNs key (Key ID `2F2T52FY74`, team `WG7XM5NA8P`)
 reaches them. That relay is the Cloudflare Worker `postern-relay` at
-**https://postern-relay.theoriginuhd.de** (`deploy/cloudflare-relay/`, same API as `relay/`,
+**https://relay.posternmail.app** (`deploy/cloudflare-relay/`, same API as `relay/`,
 production APNs), live since 2026-12-06. The owner's Hub uses it; the old sandbox relay on the
 Hub's container is stopped and disabled, so the developer build on the owner's iPhone gets no
 pushes until TestFlight replaces it. Hubs use it only when their owner sets
@@ -36,7 +36,7 @@ keeps nothing beyond delivering a push.
 
 ## App Review access: the demo Hub
 
-App Review signs in to a real Hub with made-up mail: **https://postern-demo.theoriginuhd.de**
+App Review signs in to a real Hub with made-up mail: **https://demo.posternmail.app**
 (`deploy/cloudflare-demo/`), a Cloudflare container with the released Hub and devmail. Every
 start is a fresh demo (two mailboxes, `you@work.test` and `you@personal.test`, about 120
 messages each, a new one every 20 minutes); the container has no internet access. The
@@ -49,7 +49,7 @@ Review notes for App Store Connect (App Review Information → Notes):
 > connects to their mailboxes. We set up a demo Hub with made-up mail for the review.
 >
 > To sign in: on the welcome screen tap "Enter Hub address", enter
-> postern-demo.theoriginuhd.de and tap Continue, then "Sign in with browser". Sign in on the
+> demo.posternmail.app and tap Continue, then "Sign in with browser". Sign in on the
 > Hub's page with the user name and password above. The demo has two mailboxes with sample
 > mail; a new message arrives every 20 minutes. Sending works inside the demo only: mail to
 > any address stays in the demo server.

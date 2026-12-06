@@ -104,7 +104,7 @@ async function route(request, env) {
     });
   }
 
-  // `curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh`
+  // `curl -fsSL https://updates.posternmail.app/install | sudo sh`
   if ((first === 'install' || first === 'install.sh') && rest.length === 0) {
     return (await serve(request, env, 'install.sh', { cache: SCRIPT_CACHE, type: 'text/x-shellscript; charset=utf-8' })) ?? text('Not found', 404);
   }

@@ -1,0 +1,9 @@
+{
+  "name": "postern-docs-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -C ../.. --filter @postern/site build && rm -rf dist && cp -R ../../apps/site/dist dist && rm -f dist/_redirects",
+    "deploy": "npm run build && npx wrangler@4 deploy"
+  }
+}

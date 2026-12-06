@@ -134,7 +134,7 @@ if (search) {
   let active = -1;
 
   const load = () => {
-    loading ??= fetch("/docs/search-index.json")
+    loading ??= fetch(document.body.dataset.searchIndex || "/docs/search-index.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data) => {
         index = data.map((e) => ({ ...e, lt: e.t.toLowerCase(), lh: e.h.toLowerCase(), lx: e.x.toLowerCase() }));

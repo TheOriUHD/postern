@@ -9,7 +9,7 @@ The Hub's part of [UPDATES.md](UPDATES.md) (the contract: feed, manifest, signin
 ## The loop
 
 1. 20 seconds after start, then every 10 minutes, the Hub reads
-   `<feed>/<channel>/latest.json` (`https://postern-updates.theoriginuhd.de`, or
+   `<feed>/<channel>/latest.json` (`https://updates.posternmail.app`, or
    `POSTERN_UPDATE_FEED`; `POSTERN_UPDATE_FEED=off` turns checks off). The channel is the admin
    setting (`stable` by default, or `beta`); the newest version is always shown in Settings ›
    Admin › Updates, whatever else is set.

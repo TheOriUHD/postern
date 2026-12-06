@@ -11,7 +11,7 @@ for releases.
 
 ## Where updates come from
 
-Every update comes from Postern's download server, `https://postern-updates.theoriginuhd.de`.
+Every update comes from Postern's download server, `https://updates.posternmail.app`.
 Every package there is **signed** with Postern's key, and each app and the Hub has the matching
 public key built in. Before an app or a Hub downloads anything, it checks the signature. After the
 download, it checks the file's size and checksum. A package that isn't signed with Postern's key
@@ -50,7 +50,7 @@ A Linux copy installed some other way, or built from source, doesn't update itse
 
 | How you installed it | How it updates |
 |---|---|
-| **With the installer** (`curl -fsSL https://postern-updates.theoriginuhd.de/install \| sudo sh`) | With **Update automatically** on (the default; **Settings › Admin**), the Hub looks for a new version every 10 minutes. When it finds one, it downloads and checks it, then waits until it is quiet: no mail is being sent, no change is being written to your mail provider and no backup is running. Then it installs the update and restarts. If the new version doesn't start properly, it goes back to the old one. |
+| **With the installer** (`curl -fsSL https://updates.posternmail.app/install \| sudo sh`) | With **Update automatically** on (the default; **Settings › Admin**), the Hub looks for a new version every 10 minutes. When it finds one, it downloads and checks it, then waits until it is quiet: no mail is being sent, no change is being written to your mail provider and no backup is running. Then it installs the update and restarts. If the new version doesn't start properly, it goes back to the old one. |
 | **Docker**, with the `updater` service from Postern's compose file | The same, with the new image: the updater pulls it and recreates the Hub. |
 | **Docker**, without the updater | Run `docker compose pull && docker compose up -d` yourself. |
 

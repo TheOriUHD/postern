@@ -1,7 +1,7 @@
 # Self-hosting the Hub
 
 This guide has moved. The documentation is now split into shorter pages, published at
-<https://postern.theoriginuhd.de/docs/> and kept in this folder. Start with the
+<https://docs.posternmail.app/> and kept in this folder. Start with the
 [setup guide](setup.md).
 
 The sections below point to where each part of the old guide lives now, so older links keep
@@ -17,7 +17,7 @@ working.
 Fedora or RHEL, in Docker or as a systemd service:
 
 ```sh
-curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh
 ```
 
 The installer is [deploy/install.sh](../deploy/install.sh). Building from source is in

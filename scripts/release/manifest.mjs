@@ -155,7 +155,7 @@ export async function writeFeed({ feedDir, channel, version, date = new Date(), 
     schema: SCHEMA,
     version,
     date: (date instanceof Date ? date : new Date(date)).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    notes: notes ?? `https://postern.theoriginuhd.de/changelog/#${version}`,
+    notes: notes ?? `https://posternmail.app/changelog/#${version}`,
     files,
   };
   writeFileSync(join(feedDir, channel, 'latest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

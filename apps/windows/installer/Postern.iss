@@ -34,7 +34,7 @@
 #define AppName "Postern"
 #define AppExe "Postern.exe"
 #define AppPublisher "Postern"
-#define AppURL "https://postern.theoriginuhd.de"
+#define AppURL "https://posternmail.app"
 ; The same AppId as Services/Updates/Installation.cs (its uninstall key is {AppId}_is1). Never change it.
 #define AppId "{C05536D6-CE25-4AFB-B64A-CD0B8292D342}"
 

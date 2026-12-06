@@ -36,7 +36,7 @@ images are removed from it at the end (also after a dry run).
 
 Flags: `--dry-run`, `--channel stable|beta` (a prerelease version only goes to beta), `--skip
 tests,hub,images,linux,mac,windows`, `--yes`, `--notes <url>` (default
-`https://postern.theoriginuhd.de/changelog/#<v>`), `--notarize` (dry runs sign the Mac app without notarizing it,
+`https://posternmail.app/changelog/#<v>`), `--notarize` (dry runs sign the Mac app without notarizing it,
 unless this is given). `pnpm release --help` prints them.
 
 **Logs:** `~/.postern-release/logs/<version>-<time>/`, one file per step (`release.log` is the summary). The signing
@@ -69,7 +69,7 @@ An app or Hub pointed at it with `POSTERN_UPDATE_FEED=http://localhost:8787` upd
 ### Check the live feed
 
 ```bash
-node scripts/release/verify-feed.mjs https://postern-updates.theoriginuhd.de --channel stable   # downloads every file once
+node scripts/release/verify-feed.mjs https://updates.posternmail.app --channel stable   # downloads every file once
 ```
 
 ### Take a release back
@@ -101,15 +101,15 @@ leaks, anyone who also controls the feed can ship updates.
 
 ### 2. Cloudflare: the bucket and the Worker
 
-You need the Cloudflare account that has the zone `theoriginuhd.de`. Wrangler runs through `npx`; nothing is
+You need the Cloudflare account that has the zone `posternmail.app`. Wrangler runs through `npx`; nothing is
 installed globally.
 
 ```bash
 cd deploy/cloudflare
 npx wrangler@4 login                                   # opens the browser once
 npx wrangler@4 r2 bucket create postern-releases
-npx wrangler@4 deploy                                  # creates postern-updates.theoriginuhd.de (DNS record + certificate)
-curl -sI https://postern-updates.theoriginuhd.de/      # 200, the download page ("Nothing published yet")
+npx wrangler@4 deploy                                  # creates updates.posternmail.app (DNS record + certificate)
+curl -sI https://updates.posternmail.app/      # 200, the download page ("Nothing published yet")
 ```
 
 The Worker's route is a **custom domain** in `wrangler.toml`, so `wrangler deploy` makes the DNS record and the

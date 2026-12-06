@@ -12,9 +12,9 @@ the push relay is for, and what you set on the Hub to use one. To run a relay yo
 [What the relay sees](relay/what-it-sees.md).
 
 > [!IMPORTANT]
-> The official relay is **`https://postern-relay.theoriginuhd.de`**. It reaches the Postern
+> The official relay is **`https://relay.posternmail.app`**. It reaches the Postern
 > app from the App Store and TestFlight on iPhone, iPad and Apple Watch: set
-> `POSTERN_RELAY_URL=https://postern-relay.theoriginuhd.de` on your Hub
+> `POSTERN_RELAY_URL=https://relay.posternmail.app` on your Hub
 > ([how](#set-the-relay-url-on-your-hub)). It does not reach an app you built yourself, and
 > it does not reach Android yet (no Firebase project exists for it). For those, you run
 > [your own relay](relay/run-your-own.md) with credentials that match your build.

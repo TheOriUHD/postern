@@ -1,0 +1,18 @@
+# The documentation at https://docs.posternmail.app (README.md).
+# Deploy: npm run build (builds apps/site and copies its dist here), then npx wrangler@4 deploy
+name = "postern-docs"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "docs.posternmail.app", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
+[observability]
+enabled = true

@@ -1,6 +1,6 @@
 # Postern documentation
 
-The documentation is published at <https://postern.theoriginuhd.de/docs/>, with search and a
+The documentation is published at <https://docs.posternmail.app/>, with search and a
 selector for how you run the Hub. These Markdown files are its source: every page listed in
 [nav.json](nav.json) becomes a page on the website, and the links between them work here on
 GitHub too. Start with the [overview](index.md) or the [setup guide](setup.md).

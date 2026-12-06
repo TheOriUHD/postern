@@ -1,7 +1,7 @@
 # The App Review demo Hub (Cloudflare container)
 
 A real Postern Hub with made-up mail for Apple's App Review (and anyone the owner gives the
-sign-in), at `https://postern-demo.theoriginuhd.de`. Why and what goes into App Store Connect:
+sign-in), at `https://demo.posternmail.app`. Why and what goes into App Store Connect:
 `docs/dev/APP-STORE.md`, "App Review access".
 
 | File | |
@@ -22,10 +22,12 @@ Needs Docker (the image is built locally and pushed to Cloudflare's registry):
 npm ci
 npx wrangler@4 deploy                     # first time: --secrets-file <file with DEMO_PASSWORD=…>
 npx wrangler@4 secret put DEMO_PASSWORD   # change the password later (restarts the demo)
-curl -fsS https://postern-demo.theoriginuhd.de/api/v1/info
+curl -fsS https://demo.posternmail.app/api/v1/info
 ```
 
-For a new Hub release, raise `HUB_VERSION` in the `Dockerfile` and deploy.
+For a new Hub release, raise `HUB_VERSION` in the `Dockerfile` and deploy. A running container keeps
+its settings until it stops: `curl -X POST -H "Authorization: Bearer $DEMO_PASSWORD"
+https://demo.posternmail.app/__demo/reset` stops it, and the next request starts a fresh demo.
 
 ## Try it locally
 

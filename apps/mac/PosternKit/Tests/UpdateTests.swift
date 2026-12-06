@@ -13,7 +13,7 @@ struct UpdateTests {
     static let packageBytes = Data("postern test package".utf8)
     static let sha = "zRCdiQy0hJZDXVcCYXCjUrsdBhaSpm2ZKAlkYbv0LsdQ2lAz6rFrDvtuVJa8UQH1aKG88ALrBnVYiZ7GMS3dew=="
     static let sig = "BdyOQ2ivzGQ1v0KrUJe5AVX74lNOgsKQEs1pklzcvz/or5cW7BdkkebRjTWp8I9eovFGN9t2736Am4ekR6H4Dw=="
-    static let base = URL(string: "https://postern-updates.theoriginuhd.de")!
+    static let base = URL(string: "https://updates.posternmail.app")!
 
     static func manifest(version: String = "0.9.0", sha: String = sha, sig: String? = sig,
                          file: String = "0.9.0/Postern-0.9.0-mac.zip") -> UpdateManifest {
@@ -26,7 +26,7 @@ struct UpdateTests {
         let json = """
         {
           "schema": 1, "version": "0.9.0", "date": "2026-12-08T10:00:00Z",
-          "notes": "https://postern.theoriginuhd.de/changelog/#0.9.0",
+          "notes": "https://posternmail.app/changelog/#0.9.0",
           "files": {
             "macos-universal-zip": { "file": "0.9.0/Postern-0.9.0-mac.zip", "size": 1234, "sha512": "abc", "sig": "def" },
             "macos-universal-dmg": { "file": "0.9.0/Postern-0.9.0.dmg", "size": 99.0, "sha512": "x", "sig": "y" },
@@ -40,7 +40,7 @@ struct UpdateTests {
         let m = try UpdateManifest.parse(Data(json.utf8))
         #expect(m.schema == 1)
         #expect(m.version == "0.9.0")
-        #expect(m.notes == "https://postern.theoriginuhd.de/changelog/#0.9.0")
+        #expect(m.notes == "https://posternmail.app/changelog/#0.9.0")
         let zip = try #require(m.files[UpdateFeed.zipTarget])
         #expect(zip == .init(file: "0.9.0/Postern-0.9.0-mac.zip", size: 1234, sha512: "abc", sig: "def"))
         #expect(zip.name == "Postern-0.9.0-mac.zip")
@@ -114,7 +114,7 @@ struct UpdateTests {
         let m = Self.manifest()
         let offer = UpdatePolicy.offer(m, current: "0.8.0", channel: .stable, target: UpdateFeed.zipTarget, base: Self.base)
         #expect(offer == .available(version: "0.9.0", file: m.files[UpdateFeed.zipTarget]!,
-                                    url: URL(string: "https://postern-updates.theoriginuhd.de/stable/0.9.0/Postern-0.9.0-mac.zip")!))
+                                    url: URL(string: "https://updates.posternmail.app/stable/0.9.0/Postern-0.9.0-mac.zip")!))
         // The sha in the vector is the real hash of the package bytes.
         #expect(Data(SHA512.hash(data: Self.packageBytes)).base64EncodedString() == Self.sha)
     }
@@ -192,7 +192,7 @@ struct UpdateTests {
         #expect(UpdateFeed.base(environment: ["POSTERN_UPDATE_FEED": "http://127.0.0.1:8765/"]).absoluteString == "http://127.0.0.1:8765")
         #expect(UpdateFeed.base(environment: ["POSTERN_UPDATE_FEED": "file:///tmp"]) == UpdateFeed.defaultBase)
         #expect(UpdateFeed.manifestURL(base: UpdateFeed.defaultBase, channel: .beta).absoluteString
-                == "https://postern-updates.theoriginuhd.de/beta/latest.json")
+                == "https://updates.posternmail.app/beta/latest.json")
     }
 
     // MARK: Package and bundle checks

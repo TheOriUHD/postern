@@ -273,5 +273,5 @@ release:
     **Verify downloads:** `sha256sum -c checksums.txt --ignore-missing`, and check the
     cosign signature of `checksums.txt` as described in docs/security.md.
     **Images:** `ghcr.io/theoriuhd/postern-hub:{{ .Version }}`, `ghcr.io/theoriuhd/postern-relay:{{ .Version }}`
-    (signed with cosign). Every package is also on the update feed, https://postern-updates.theoriginuhd.de,
+    (signed with cosign). Every package is also on the update feed, https://updates.posternmail.app,
     with an Ed25519 signature (`.sig`) that the apps and the Hub check before installing.

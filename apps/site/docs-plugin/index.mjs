@@ -51,7 +51,7 @@ export default function docs() {
           return;
         }
         try {
-          const { files, errors } = buildDocs({ css: [], js: [`/${ENTRY}`] });
+          const { files, errors } = buildDocs({ css: [], js: [`/${ENTRY}`] }, { docsHost: false });
           for (const e of errors) server.config.logger.warn(e);
           let key = path.slice(1);
           if (key.endsWith("/")) key += "index.html";

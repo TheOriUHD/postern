@@ -51,9 +51,9 @@ servers.
 ## For AI agents and scripts
 
 Every page is also available as plain Markdown at its address with `.md` instead of the
-trailing slash, for example [`/docs/setup.md`](https://postern.theoriginuhd.de/docs/setup.md).
-[`/llms.txt`](https://postern.theoriginuhd.de/llms.txt) lists all pages and
-[`/llms-full.txt`](https://postern.theoriginuhd.de/llms-full.txt) holds all of them in one file.
+trailing slash, for example [`/docs/setup.md`](https://docs.posternmail.app/setup.md).
+[`/llms.txt`](https://docs.posternmail.app/llms.txt) lists all pages and
+[`/llms-full.txt`](https://docs.posternmail.app/llms-full.txt) holds all of them in one file.
 Agents that set up a Hub should start with [For AI agents](agents.md).
 
 ## Words used in these docs

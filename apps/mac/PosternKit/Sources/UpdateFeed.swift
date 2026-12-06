@@ -10,7 +10,7 @@ import Foundation
 public enum UpdateFeed {
     /// The feed's base URL. `POSTERN_UPDATE_FEED` overrides it (a local folder served over HTTP
     /// in tests); whatever the feed, only packages signed with `publicKey` are installed.
-    public static let defaultBase = URL(string: "https://postern-updates.theoriginuhd.de")!
+    public static let defaultBase = URL(string: "https://updates.posternmail.app")!
 
     /// The raw 32-byte Ed25519 public key, base64 (also `deploy/updates/update-signing.pub`).
     public static let publicKey = "B1UalMWyB2gDdPELJLKxRioCWRKE8eopiGxyT+VNVpM="

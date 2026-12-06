@@ -12,8 +12,11 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 # The feed lives on its own first-level subdomain, so the zone's Universal SSL certificate covers it. Deploying creates
-# the DNS record and the certificate (the zone theoriginuhd.de must be in the same Cloudflare account).
-routes = [{ pattern = "postern-updates.theoriginuhd.de", custom_domain = true }]
+# the DNS record and the certificate (the zones posternmail.app and theoriginuhd.de must be in the same Cloudflare account).
+routes = [
+  { pattern = "updates.posternmail.app", custom_domain = true },
+  { pattern = "postern-updates.theoriginuhd.de", custom_domain = true }, # the first address: every app and Hub up to 0.9.3 asks it
+]
 
 # Fallback without the custom domain: set workers_dev = true (and remove `routes`); the Worker is then served at
 # https://postern-updates.<account-subdomain>.workers.dev. Clients take that address through POSTERN_UPDATE_FEED.

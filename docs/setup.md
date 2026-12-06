@@ -60,7 +60,7 @@ ssh pi@raspberrypi.local
 ## 2. Run the installer
 
 ```sh
-curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh
 ```
 
 `sudo` asks for your password. The installer then looks at the machine and asks a few
@@ -82,7 +82,7 @@ Every command it runs is written to `/var/log/postern-install.log`.
 > To read the installer before you run it, download it first:
 >
 > ```sh
-> curl -fsSLo install.sh https://postern-updates.theoriginuhd.de/install
+> curl -fsSLo install.sh https://updates.posternmail.app/install
 > less install.sh
 > sudo sh install.sh
 > ```
@@ -257,7 +257,7 @@ What each provider needs:
 ## 8. Install the apps
 
 The web app is already there: it is the address you just opened. For your computer and phone,
-get the apps from [the download page](https://postern.theoriginuhd.de/download/).
+get the apps from [the download page](https://posternmail.app/download/).
 
 - **Desktop app:** enter the Hub's address when it asks, then sign in.
 - **Phone:** in the web app, open **Settings → Devices → Connect a device** and scan the QR code
@@ -277,7 +277,7 @@ to turn it off.
 To update right now, run the installer with `--update`:
 
 ```sh
-curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh -s -- --update
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
 ```
 
 To change how the Hub is reached, its port or the update channel, run the installer again
@@ -334,7 +334,7 @@ mean.
 ### Start over or remove the Hub
 
 ```sh
-curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh -s -- --uninstall
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --uninstall
 ```
 
 This stops and removes the Hub but keeps your data, the master key and the settings, so
@@ -347,7 +347,7 @@ Every answer has an option, and `--yes` runs the installer without asking anythi
 scripts or a second machine. Options go after `sh -s --`:
 
 ```sh
-curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh -s -- \
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- \
   --docker --access domain --domain mail.example.com --email you@example.com --yes
 ```
 
