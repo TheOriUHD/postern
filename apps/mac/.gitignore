@@ -1,0 +1,5 @@
+Engine.xcframework/
+build/
+DerivedData/
+*.xcodeproj/
+.swiftpm/

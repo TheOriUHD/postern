@@ -1,0 +1,230 @@
+import Foundation
+
+public enum APIError: Error, LocalizedError, Sendable, Equatable {
+    /// The server answered with an error body (protocol ApiErrorBody).
+    case server(status: Int, code: String, message: String)
+    /// Not an HTTP answer at all (offline, refused, timed out).
+    case transport(String)
+    /// An answer this build could not read.
+    case decoding(String)
+    /// An access gateway (Cloudflare Access) sent its sign-in page instead of the Hub's answer.
+    case gateway
+
+    public var errorDescription: String? {
+        switch self {
+        case .server(_, _, let message): message
+        case .transport(let m): m
+        case .decoding(let m): "Unexpected answer: \(m)"
+        case .gateway: "An access gateway in front of the Hub turned this request away."
+        }
+    }
+
+    public var status: Int? {
+        if case .server(let s, _, _) = self { return s }
+        return nil
+    }
+
+    public var isUnauthorized: Bool { status == 401 }
+}
+
+/// Typed client for the Hub API as served by the in-app engine (or a Hub).
+///
+/// Every request carries `X-MC-Client` (the CSRF header the protocol requires on every
+/// non-GET) and, when known, `Authorization: Bearer`.
+public final class APIClient: Sendable {
+    public static let clientKind = "desktop"
+
+    public let baseURL: URL
+    public let token: String?
+    let edgeHeaders: [String: String]
+    let session: URLSession
+
+    public init(baseURL: URL, token: String?, edgeHeaders: [String: String] = [:], session: URLSession? = nil) {
+        self.baseURL = baseURL
+        self.token = token
+        self.edgeHeaders = edgeHeaders
+        if let session {
+            self.session = session
+        } else {
+            let config = URLSessionConfiguration.ephemeral
+            config.timeoutIntervalForRequest = 30
+            config.httpCookieStorage = nil
+            config.httpShouldSetCookies = false
+            config.urlCache = nil
+            config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            self.session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+        }
+    }
+
+    // MARK: Requests
+
+    public func url(_ path: String, query: [URLQueryItem] = []) -> URL {
+        var c = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+        let base = c.path.hasSuffix("/") ? String(c.path.dropLast()) : c.path
+        c.path = base + path
+        let q = query.filter { $0.value != nil }
+        c.queryItems = q.isEmpty ? nil : q
+        return c.url!
+    }
+
+    func request(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) -> URLRequest {
+        var r = URLRequest(url: url(path, query: query))
+        r.httpMethod = method
+        r.setValue(APIClient.clientKind, forHTTPHeaderField: "X-MC-Client")
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        for (k, v) in edgeHeaders { r.setValue(v, forHTTPHeaderField: k) }
+        if let body {
+            r.httpBody = body
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return r
+    }
+
+    public func send<T: Decodable>(_ method: String, _ path: String, query: [URLQueryItem] = [], json: (any Encodable)? = nil, as: T.Type = T.self) async throws -> T {
+        let body = try json.map { try APIJSON.encoder().encode($0) }
+        let data = try await perform(request(method, path, query: query, body: body))
+        do {
+            return try APIJSON.decoder().decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding("\(path): \(error)")
+        }
+    }
+
+    /// For calls without a body in the answer (204).
+    public func sendNoContent(_ method: String, _ path: String, json: (any Encodable)? = nil) async throws {
+        let body = try json.map { try APIJSON.encoder().encode($0) }
+        _ = try await perform(request(method, path, body: body))
+    }
+
+    func perform(_ req: URLRequest) async throws -> Data {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch let e as URLError where e.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw APIError.transport(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else { throw APIError.transport("No HTTP answer") }
+        if (300...399).contains(http.statusCode) {
+            // The API never redirects; a redirect is a gateway's sign-in page.
+            throw APIError.gateway
+        }
+        guard (200...299).contains(http.statusCode) else {
+            if let e = try? JSONDecoder().decode(APIErrorBody.self, from: data) {
+                throw APIError.server(status: http.statusCode, code: e.error.code, message: e.error.message)
+            }
+            throw APIError.server(status: http.statusCode, code: "http_\(http.statusCode)", message: HTTPURLResponse.localizedString(forStatusCode: http.statusCode).capitalized)
+        }
+        return data
+    }
+
+    // MARK: Endpoints
+
+    public func info() async throws -> HubInfo {
+        try await send("GET", "/api/v1/info")
+    }
+
+    public func bootstrap() async throws -> Bootstrap {
+        try await send("GET", "/api/v1/sync/bootstrap")
+    }
+
+    public func changes(after cursor: Int64, limit: Int = 1000) async throws -> ChangesPage {
+        try await send("GET", "/api/v1/sync/changes", query: [.init(name: "cursor", value: String(cursor)), .init(name: "limit", value: String(limit))])
+    }
+
+    public func counts() async throws -> Counts {
+        try await send("GET", "/api/v1/counts")
+    }
+
+    public func threads(_ q: ThreadQuery, cursor: String? = nil, limit: Int = 50) async throws -> ThreadPage {
+        var items = q.queryItems
+        items.append(.init(name: "limit", value: String(limit)))
+        if let cursor { items.append(.init(name: "cursor", value: cursor)) }
+        return try await send("GET", "/api/v1/threads", query: items)
+    }
+
+    public func thread(_ id: ID) async throws -> ThreadDetail {
+        try await send("GET", "/api/v1/threads/\(Self.escape(id))")
+    }
+
+    /// `remote`: nil = the user's setting and the sender's allow list; true = load remote images now.
+    public func body(messageId: ID, loadRemote: Bool? = nil) async throws -> MessageBody {
+        var q: [URLQueryItem] = []
+        if let loadRemote { q.append(.init(name: "remote", value: loadRemote ? "load" : "block")) }
+        return try await send("GET", "/api/v1/messages/\(Self.escape(messageId))/body", query: q)
+    }
+
+    @discardableResult
+    public func run(_ commands: [MailCommand]) async throws -> CommandBatchResult {
+        struct Batch: Encodable { var commands: [[String: JSONValue]] }
+        let batch = Batch(commands: commands.map { $0.json(id: UUID().uuidString.lowercased()) })
+        let result: CommandBatchResult = try await send("POST", "/api/v1/commands", json: batch)
+        if let failed = result.results.first(where: { !$0.ok }) {
+            throw APIError.server(status: 200, code: failed.error?.code ?? "internal", message: failed.error?.message ?? "The change couldn't be made.")
+        }
+        return result
+    }
+
+    /// Revokes this device's session (POST /api/v1/auth/logout → 204).
+    public func logout() async throws {
+        try await sendNoContent("POST", "/api/v1/auth/logout")
+    }
+
+    static func escape(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? s
+    }
+}
+
+/// The API never redirects; following one could send the bearer token to another host.
+final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
+        nil
+    }
+}
+
+/// What a thread list shows (GET /api/v1/threads parameters).
+public struct ThreadQuery: Hashable, Sendable {
+    /// ViewId: inbox, starred, snoozed, sent, archive, all, spam, trash, followups, screener,
+    /// search, folder:<id>, tag:<id>.
+    public var view: String
+    public var space: ID?
+    public var mailbox: ID?
+    public var split: String?
+    public var search: String?
+
+    public init(view: String, space: ID? = nil, mailbox: ID? = nil, split: String? = nil, search: String? = nil) {
+        self.view = view
+        self.space = space
+        self.mailbox = mailbox
+        self.split = split
+        self.search = search
+    }
+
+    var queryItems: [URLQueryItem] {
+        var q = [URLQueryItem(name: "view", value: view)]
+        if let space { q.append(.init(name: "space", value: space)) }
+        if let mailbox { q.append(.init(name: "mailbox", value: mailbox)) }
+        if let split, view == "inbox" { q.append(.init(name: "split", value: split)) }
+        if let search, view == "search" { q.append(.init(name: "q", value: search)) }
+        return q
+    }
+
+    /// Would a thread with this summary appear in this list? Used to drop a thread from the
+    /// list at once after Archive or Trash; the server's answer remains the authority.
+    public func mayContain(_ t: ThreadSummary) -> Bool {
+        if let mailbox, !t.mailboxIds.contains(mailbox) { return false }
+        switch view {
+        case "inbox":
+            if !t.inInbox || t.snoozedUntil.map({ $0 > Date() }) == true { return false }
+            if let split, let c = InboxCategory(rawValue: split), t.category != c { return false }
+            return true
+        case "starred": return t.flagged
+        case let v where v.hasPrefix("folder:"): return t.folderIds.contains(String(v.dropFirst(7)))
+        case let v where v.hasPrefix("tag:"): return t.tagIds.contains(String(v.dropFirst(4)))
+        default: return true
+        }
+    }
+}

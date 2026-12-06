@@ -1,0 +1,122 @@
+# XcodeGen spec for the native Mac app (docs/dev/MAC-APP-PLAN.md).
+#   cd apps/mac && xcodegen && open Postern.xcodeproj
+# The generated Postern.xcodeproj is not checked in.
+name: Postern
+options:
+  bundleIdPrefix: app.postern
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    DEVELOPMENT_TEAM: WG7XM5NA8P
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    ENABLE_MODULE_VERIFIER: NO
+
+targets:
+  Postern:
+    type: application
+    platform: macOS
+    sources:
+      - path: Postern
+    dependencies:
+      - target: PosternKit
+    entitlements:
+      path: Postern/Resources/Postern.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # The engine dials the Hub and the mail servers…
+        com.apple.security.network.client: true
+        # …and listens on 127.0.0.1 for the app's own API calls.
+        com.apple.security.network.server: true
+    info:
+      path: Postern/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Postern
+        CFBundleName: Postern
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "Postern"
+        NSSupportsAutomaticTermination: false
+        NSSupportsSuddenTermination: false
+        # The in-app engine serves its API on http://127.0.0.1; a development Hub may be
+        # plain http on localhost. Everything else still needs HTTPS.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern
+        PRODUCT_NAME: Postern
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_INCOMING_NETWORK_CONNECTIONS: YES
+        GENERATE_INFOPLIST_FILE: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+
+  PosternKit:
+    type: framework
+    platform: macOS
+    sources:
+      - path: PosternKit/Sources
+    dependencies:
+      # Static Go library (gomobile bind -target macos): linked into PosternKit, not embedded.
+      - framework: Engine.xcframework
+        embed: false
+      - sdk: Security.framework
+      - sdk: libresolv.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.kit
+        PRODUCT_NAME: PosternKit
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        INSTALL_PATH: "@rpath"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @loader_path/Frameworks"
+        # The Go archive has no bitcode/module verifier needs; keep warnings about its
+        # objects (built with the Go toolchain's own minimum version) out of the log.
+        OTHER_LDFLAGS: "$(inherited) -Wl,-no_warn_duplicate_libraries"
+
+  PosternKitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: PosternKit/Tests
+    dependencies:
+      - target: PosternKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.kit.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Postern:
+    build:
+      targets:
+        Postern: all
+        PosternKit: [running, testing, archiving]
+        PosternKitTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PosternKitTests
+    archive:
+      config: Release

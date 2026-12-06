@@ -1,0 +1,696 @@
+import Foundation
+
+// Swift mirrors of packages/protocol/src/index.ts (the single source of truth) as the Go
+// handlers encode them (hub/internal/mail/types.go, hub/internal/mail/mailapi/types.go).
+// Only the fields this app reads are decoded; unknown fields are ignored, as the protocol
+// asks. Arrays the Go side may send as null decode as empty arrays.
+
+public typealias ID = String
+
+// MARK: - Common
+
+public struct Address: Codable, Sendable, Hashable {
+    public var name: String?
+    public var email: String
+
+    public init(name: String? = nil, email: String) {
+        self.name = name
+        self.email = email
+    }
+
+    enum CodingKeys: String, CodingKey { case name, email }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let n = try c.decodeIfPresent(String.self, forKey: .name)
+        name = (n?.isEmpty ?? true) ? nil : n
+        email = try c.string(.email)
+    }
+
+    /// The name when there is one, else the address.
+    public var displayName: String {
+        if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { return name }
+        return email
+    }
+}
+
+/// Error body of every non-2xx answer: {"error": {code, message, details?}}.
+public struct APIErrorBody: Decodable, Sendable {
+    public struct Inner: Decodable, Sendable {
+        public var code: String
+        public var message: String
+    }
+    public var error: Inner
+}
+
+// MARK: - Hub, user, device
+
+public struct HubInfo: Decodable, Sendable, Hashable {
+    public var name: String
+    public var version: String
+    public var apiVersion: Int
+    public var capabilities: [String]
+    public var setupRequired: Bool
+    public var publicUrl: String?
+    /// "hub" from a Hub, "engine" from a device engine.
+    public var mode: String?
+    public var hubUrl: String?
+    public var engineVersion: String?
+    public var hubOnline: Bool?
+    public var pendingChanges: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case name, version, apiVersion, capabilities, setupRequired, publicUrl, mode, hubUrl, engineVersion, hubOnline, pendingChanges
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.string(.name)
+        version = try c.string(.version)
+        apiVersion = try c.int(.apiVersion)
+        capabilities = try c.list(.capabilities)
+        setupRequired = try c.bool(.setupRequired)
+        publicUrl = try c.decodeIfPresent(String.self, forKey: .publicUrl)
+        mode = try c.decodeIfPresent(String.self, forKey: .mode)
+        hubUrl = try c.decodeIfPresent(String.self, forKey: .hubUrl)
+        engineVersion = try c.decodeIfPresent(String.self, forKey: .engineVersion)
+        hubOnline = try c.decodeIfPresent(Bool.self, forKey: .hubOnline)
+        pendingChanges = try c.decodeIfPresent(Int.self, forKey: .pendingChanges)
+    }
+
+    public func has(_ capability: String) -> Bool { capabilities.contains(capability) }
+}
+
+public struct User: Decodable, Sendable, Hashable {
+    public var id: ID
+    public var email: String
+    public var name: String
+    public var role: String
+}
+
+public struct Device: Decodable, Sendable, Hashable {
+    public var id: ID
+    public var name: String
+    public var client: String
+    public var platform: String?
+    public var current: Bool?
+}
+
+/// Result of every successful sign-in; native apps get `token` (and `edgeHeaders` behind a gateway).
+public struct AuthResult: Decodable, Sendable {
+    public var user: User
+    public var device: Device
+    public var token: String?
+    public var edgeHeaders: [String: String]?
+}
+
+// MARK: - Settings
+
+/// The subset of protocol AccountSettings this app follows. Missing keys take the
+/// protocol's DEFAULT_ACCOUNT_SETTINGS values.
+public struct AccountSettings: Decodable, Sendable, Hashable {
+    public enum MarkReadOnOpen: String, Sendable { case immediately, delay, never }
+
+    public var markReadOnOpen: MarkReadOnOpen
+    public var conversationView: Bool
+    public var splitInbox: Bool
+    public var screener: Bool
+    public var remoteImages: String
+    public var accent: String
+
+    public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
+
+    public init(markReadOnOpen: MarkReadOnOpen, conversationView: Bool, splitInbox: Bool, screener: Bool, remoteImages: String, accent: String) {
+        self.markReadOnOpen = markReadOnOpen
+        self.conversationView = conversationView
+        self.splitInbox = splitInbox
+        self.screener = screener
+        self.remoteImages = remoteImages
+        self.accent = accent
+    }
+
+    enum CodingKeys: String, CodingKey { case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AccountSettings.defaults
+        markReadOnOpen = try c.lenient(.markReadOnOpen, fallback: d.markReadOnOpen)
+        conversationView = try c.decodeIfPresent(Bool.self, forKey: .conversationView) ?? d.conversationView
+        splitInbox = try c.decodeIfPresent(Bool.self, forKey: .splitInbox) ?? d.splitInbox
+        screener = try c.decodeIfPresent(Bool.self, forKey: .screener) ?? d.screener
+        remoteImages = try c.decodeIfPresent(String.self, forKey: .remoteImages) ?? d.remoteImages
+        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? d.accent
+    }
+}
+
+public struct Settings: Decodable, Sendable, Hashable {
+    public var account: AccountSettings
+}
+
+// MARK: - Mailboxes, folders, spaces, tags
+
+public enum MailboxStatus: String, Sendable, Hashable {
+    case connecting, backfilling, live, degraded, authError = "auth_error", paused, unknown
+}
+
+public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var email: String
+    public var displayName: String
+    public var provider: String
+    public var providerLabel: String
+    /// Hex colour ("#2f5fe8"): the marker on every row of this mailbox.
+    public var color: String
+    public var status: MailboxStatus
+    public var statusMessage: String?
+    public var lastSyncAt: Date?
+    public var backfillDone: Bool
+    public var backfillProgress: Double
+    public var sortOrder: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder
+    }
+    enum BackfillKeys: String, CodingKey { case done, progress }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(ID.self, forKey: .id)
+        email = try c.string(.email)
+        displayName = try c.string(.displayName)
+        provider = try c.string(.provider)
+        providerLabel = try c.string(.providerLabel)
+        color = try c.string(.color)
+        status = try c.lenient(.status, fallback: MailboxStatus.unknown)
+        statusMessage = try c.decodeIfPresent(String.self, forKey: .statusMessage)
+        lastSyncAt = try c.date(.lastSyncAt)
+        if c.contains(.backfill), try !c.decodeNil(forKey: .backfill) {
+            let b = try c.nestedContainer(keyedBy: BackfillKeys.self, forKey: .backfill)
+            backfillDone = try b.bool(.done)
+            backfillProgress = try b.decodeIfPresent(Double.self, forKey: .progress) ?? 0
+        } else {
+            backfillDone = true
+            backfillProgress = 1
+        }
+        sortOrder = try c.int(.sortOrder)
+    }
+
+    /// The name shown in the sidebar: the account's address (display names repeat across accounts).
+    public var title: String { email.isEmpty ? displayName : email }
+}
+
+public enum FolderRole: String, Sendable, Hashable, CaseIterable {
+    case inbox, sent, drafts, archive, trash, spam, all, important, starred, custom
+}
+
+public struct Folder: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var mailboxId: ID
+    public var name: String
+    public var path: String
+    public var parentId: ID?
+    public var role: FolderRole
+    public var selectable: Bool
+    public var unreadCount: Int
+    public var totalCount: Int
+    public var favorite: Bool
+    public var hidden: Bool
+    public var sortOrder: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, mailboxId, name, path, parentId, role, selectable, unreadCount, totalCount, favorite, hidden, sortOrder
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(ID.self, forKey: .id)
+        mailboxId = try c.string(.mailboxId)
+        name = try c.string(.name)
+        path = try c.string(.path)
+        let p = try c.decodeIfPresent(String.self, forKey: .parentId)
+        parentId = (p?.isEmpty ?? true) ? nil : p
+        role = try c.lenient(.role, fallback: FolderRole.custom)
+        selectable = try c.decodeIfPresent(Bool.self, forKey: .selectable) ?? true
+        unreadCount = try c.int(.unreadCount)
+        totalCount = try c.int(.totalCount)
+        favorite = try c.bool(.favorite)
+        hidden = try c.bool(.hidden)
+        sortOrder = try c.int(.sortOrder)
+    }
+}
+
+public struct Space: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var name: String
+    public var color: String
+    public var icon: String?
+    public var mailboxIds: [ID]
+    public var sortOrder: Int
+
+    enum CodingKeys: String, CodingKey { case id, name, color, icon, mailboxIds, sortOrder }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(ID.self, forKey: .id)
+        name = try c.string(.name)
+        color = try c.string(.color)
+        let i = try c.decodeIfPresent(String.self, forKey: .icon)
+        icon = (i?.isEmpty ?? true) ? nil : i
+        mailboxIds = try c.list(.mailboxIds)
+        sortOrder = try c.int(.sortOrder)
+    }
+}
+
+public struct Tag: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var name: String
+    public var color: String
+    public var sortOrder: Int
+}
+
+// MARK: - Threads and messages
+
+public enum InboxCategory: String, Sendable, Hashable, CaseIterable {
+    case people, notifications, newsletters
+}
+
+public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var subject: String
+    public var snippet: String
+    public var participants: [Address]
+    public var lastFrom: Address
+    public var messageCount: Int
+    public var unreadCount: Int
+    public var lastMessageAt: Date
+    public var mailboxIds: [ID]
+    public var folderIds: [ID]
+    public var tagIds: [ID]
+    public var flagged: Bool
+    public var hasAttachments: Bool
+    public var draftCount: Int
+    public var inInbox: Bool
+    public var pinned: Bool
+    public var muted: Bool
+    public var snoozedUntil: Date?
+    public var followUpAt: Date?
+    public var category: InboxCategory
+    public var isVip: Bool
+    public var screened: Bool
+    /// The server's ordering key (absent on older engines: lastMessageAt).
+    public var sortKey: Date
+
+    public var isUnread: Bool { unreadCount > 0 }
+
+    enum CodingKeys: String, CodingKey {
+        case id, subject, snippet, participants, lastFrom, messageCount, unreadCount, lastMessageAt, mailboxIds, folderIds, tagIds
+        case flagged, hasAttachments, draftCount, inInbox, pinned, muted, snoozedUntil, followUpAt, category, isVip, screened, sortKey
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(ID.self, forKey: .id)
+        subject = try c.string(.subject)
+        snippet = try c.string(.snippet)
+        participants = try c.list(.participants)
+        lastFrom = try c.decodeIfPresent(Address.self, forKey: .lastFrom) ?? participants.last ?? Address(email: "")
+        messageCount = try c.int(.messageCount)
+        unreadCount = try c.int(.unreadCount)
+        lastMessageAt = try c.date(.lastMessageAt) ?? Date(timeIntervalSince1970: 0)
+        mailboxIds = try c.list(.mailboxIds)
+        folderIds = try c.list(.folderIds)
+        tagIds = try c.list(.tagIds)
+        flagged = try c.bool(.flagged)
+        hasAttachments = try c.bool(.hasAttachments)
+        draftCount = try c.int(.draftCount)
+        inInbox = try c.bool(.inInbox)
+        pinned = try c.bool(.pinned)
+        muted = try c.bool(.muted)
+        snoozedUntil = try c.date(.snoozedUntil)
+        followUpAt = try c.date(.followUpAt)
+        category = try c.lenient(.category, fallback: InboxCategory.people)
+        isVip = try c.bool(.isVip)
+        screened = try c.bool(.screened)
+        sortKey = try c.date(.sortKey) ?? lastMessageAt
+    }
+
+    /// Newest first, then id: the order the server lists threads in.
+    public static func listOrder(_ a: ThreadSummary, _ b: ThreadSummary) -> Bool {
+        if a.sortKey != b.sortKey { return a.sortKey > b.sortKey }
+        return a.id > b.id
+    }
+}
+
+public struct Attachment: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var filename: String
+    public var contentType: String
+    public var size: Int64
+    public var inline: Bool
+    public var contentId: String?
+
+    enum CodingKeys: String, CodingKey { case id, filename, contentType, size, inline, contentId }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(ID.self, forKey: .id)
+        filename = try c.string(.filename)
+        contentType = try c.string(.contentType)
+        size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0
+        inline = try c.bool(.inline)
+        contentId = try c.decodeIfPresent(String.self, forKey: .contentId)
+    }
+}
+
+public struct SecurityWarning: Decodable, Sendable, Hashable {
+    public var kind: String
+    public var message: String
+}
+
+public enum BodyState: String, Sendable, Hashable { case available, fetchable, unavailable }
+
+public struct Message: Decodable, Sendable, Hashable, Identifiable {
+    public var id: ID
+    public var threadId: ID
+    public var mailboxId: ID
+    public var folderIds: [ID]
+    public var from: Address
+    public var to: [Address]
+    public var cc: [Address]
+    public var bcc: [Address]
+    public var replyTo: [Address]
+    public var subject: String
+    public var date: Date
+    public var snippet: String
+    public var seen: Bool
+    public var flagged: Bool
+    public var answered: Bool
+    public var isDraft: Bool
+    public var tagIds: [ID]
+    public var attachments: [Attachment]
+    public var messageIdHeader: String
+    public var warnings: [SecurityWarning]
+    public var bodyState: BodyState
+
+    enum CodingKeys: String, CodingKey {
+        case id, threadId, mailboxId, folderIds, from, to, cc, bcc, replyTo, subject, date, snippet, seen, flagged, answered
+        case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(ID.self, forKey: .id)
+        threadId = try c.string(.threadId)
+        mailboxId = try c.string(.mailboxId)
+        folderIds = try c.list(.folderIds)
+        from = try c.decodeIfPresent(Address.self, forKey: .from) ?? Address(email: "")
+        to = try c.list(.to)
+        cc = try c.list(.cc)
+        bcc = try c.list(.bcc)
+        replyTo = try c.list(.replyTo)
+        subject = try c.string(.subject)
+        date = try c.date(.date) ?? Date(timeIntervalSince1970: 0)
+        snippet = try c.string(.snippet)
+        seen = try c.bool(.seen)
+        flagged = try c.bool(.flagged)
+        answered = try c.bool(.answered)
+        isDraft = try c.bool(.isDraft)
+        tagIds = try c.list(.tagIds)
+        attachments = try c.list(.attachments)
+        messageIdHeader = try c.string(.messageIdHeader)
+        warnings = try c.list(.warnings)
+        bodyState = try c.lenient(.bodyState, fallback: BodyState.available)
+    }
+
+    /// Attachments a reader sees as files (inline images are part of the body).
+    public var fileAttachments: [Attachment] { attachments.filter { !$0.inline } }
+}
+
+public struct MessageBody: Decodable, Sendable, Hashable {
+    public enum RemoteContent: String, Sendable, Hashable { case none, blocked, loaded }
+
+    public var messageId: ID
+    /// Sanitised HTML from the engine (no scripts, forms or handlers; remote images rewritten
+    /// to the signed proxy or removed). Still rendered with scripts off and a strict CSP.
+    public var html: String?
+    public var text: String?
+    public var remoteContent: RemoteContent
+    public var trackersBlocked: Int
+
+    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        messageId = try c.string(.messageId)
+        let h = try c.decodeIfPresent(String.self, forKey: .html)
+        html = (h?.isEmpty ?? true) ? nil : h
+        let t = try c.decodeIfPresent(String.self, forKey: .text)
+        text = (t?.isEmpty ?? true) ? nil : t
+        remoteContent = try c.lenient(.remoteContent, fallback: RemoteContent.none)
+        trackersBlocked = try c.int(.trackersBlocked)
+    }
+}
+
+public struct ThreadDetail: Decodable, Sendable {
+    public var thread: ThreadSummary
+    /// Oldest first.
+    public var messages: [Message]
+    /// The newest message's body when the engine already has it (saves a round trip).
+    public var newestBody: MessageBody?
+
+    enum CodingKeys: String, CodingKey { case thread, messages, newestBody }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        thread = try c.decode(ThreadSummary.self, forKey: .thread)
+        messages = try c.list(.messages)
+        newestBody = try c.decodeIfPresent(MessageBody.self, forKey: .newestBody)
+    }
+}
+
+public struct ThreadPage: Decodable, Sendable {
+    public var threads: [ThreadSummary]
+    public var nextCursor: String?
+
+    enum CodingKeys: String, CodingKey { case threads, nextCursor }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        threads = try c.list(.threads)
+        let n = try c.decodeIfPresent(String.self, forKey: .nextCursor)
+        nextCursor = (n?.isEmpty ?? true) ? nil : n
+    }
+}
+
+public struct CountPair: Decodable, Sendable, Hashable {
+    public var total: Int
+    public var unread: Int
+}
+
+public struct Counts: Decodable, Sendable, Hashable {
+    public var views: [String: CountPair]
+    public var splits: [String: CountPair]
+    public var mailboxes: [ID: Int]
+    public var tags: [ID: CountPair]
+
+    public static let empty = Counts(views: [:], splits: [:], mailboxes: [:], tags: [:])
+
+    public init(views: [String: CountPair], splits: [String: CountPair], mailboxes: [ID: Int], tags: [ID: CountPair]) {
+        self.views = views
+        self.splits = splits
+        self.mailboxes = mailboxes
+        self.tags = tags
+    }
+
+    enum CodingKeys: String, CodingKey { case views, splits, mailboxes, tags }
+    struct MailboxCount: Decodable { var inboxUnread: Int }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        views = try c.decodeIfPresent([String: CountPair].self, forKey: .views) ?? [:]
+        splits = try c.decodeIfPresent([String: CountPair].self, forKey: .splits) ?? [:]
+        let mb = try c.decodeIfPresent([String: MailboxCount].self, forKey: .mailboxes) ?? [:]
+        mailboxes = mb.mapValues(\.inboxUnread)
+        tags = try c.decodeIfPresent([String: CountPair].self, forKey: .tags) ?? [:]
+    }
+
+    public func unread(view: String) -> Int { views[view]?.unread ?? 0 }
+}
+
+// MARK: - Sync
+
+/// GET /api/v1/sync/bootstrap, the parts this app keeps.
+public struct Bootstrap: Decodable, Sendable {
+    public var cursor: Int64
+    public var hub: HubInfo
+    public var user: User
+    public var device: Device
+    public var settings: Settings
+    public var mailboxes: [Mailbox]
+    public var folders: [Folder]
+    public var spaces: [Space]
+    public var tags: [Tag]
+
+    enum CodingKeys: String, CodingKey { case cursor, hub, user, device, settings, mailboxes, folders, spaces, tags }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cursor = try c.decode(Int64.self, forKey: .cursor)
+        hub = try c.decode(HubInfo.self, forKey: .hub)
+        user = try c.decode(User.self, forKey: .user)
+        device = try c.decode(Device.self, forKey: .device)
+        settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings(account: .defaults)
+        mailboxes = try c.list(.mailboxes)
+        folders = try c.list(.folders)
+        spaces = try c.list(.spaces)
+        tags = try c.list(.tags)
+    }
+}
+
+/// One entry of the change feed, with the payloads this app applies decoded.
+public struct Change: Decodable, Sendable {
+    public enum Payload: Sendable {
+        case mailbox(Mailbox)
+        case folder(Folder)
+        case space(Space)
+        case tag(Tag)
+        case thread(ThreadSummary)
+        case settings(AccountSettings)
+        case invalidate(what: String, mailboxId: ID?)
+        case none
+    }
+
+    public var seq: Int64
+    public var entity: String
+    public var op: String
+    public var id: ID
+    public var payload: Payload
+
+    public var isDelete: Bool { op == "delete" }
+
+    enum CodingKeys: String, CodingKey { case seq, entity, op, id, data }
+    struct InvalidateData: Decodable { var mailboxId: String? }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        seq = try c.decode(Int64.self, forKey: .seq)
+        entity = try c.string(.entity)
+        op = try c.string(.op, default: "upsert")
+        id = try c.string(.id)
+        // A payload this build cannot read must not stop the feed: it becomes .none.
+        let hasData = c.contains(.data) && (try? c.decodeNil(forKey: .data)) == false
+        guard hasData, op != "delete" else {
+            payload = entity == "invalidate" ? .invalidate(what: id, mailboxId: nil) : .none
+            return
+        }
+        switch entity {
+        case "mailbox": payload = (try? c.decode(Mailbox.self, forKey: .data)).map(Payload.mailbox) ?? .none
+        case "folder": payload = (try? c.decode(Folder.self, forKey: .data)).map(Payload.folder) ?? .none
+        case "space": payload = (try? c.decode(Space.self, forKey: .data)).map(Payload.space) ?? .none
+        case "tag": payload = (try? c.decode(Tag.self, forKey: .data)).map(Payload.tag) ?? .none
+        case "thread": payload = (try? c.decode(ThreadSummary.self, forKey: .data)).map(Payload.thread) ?? .none
+        case "settings": payload = (try? c.decode(AccountSettings.self, forKey: .data)).map(Payload.settings) ?? .none
+        case "invalidate":
+            let d = try? c.decode(InvalidateData.self, forKey: .data)
+            payload = .invalidate(what: id, mailboxId: d?.mailboxId)
+        default: payload = .none
+        }
+    }
+}
+
+public struct ChangesPage: Decodable, Sendable {
+    public var cursor: Int64
+    public var changes: [Change]
+    public var hasMore: Bool
+
+    enum CodingKeys: String, CodingKey { case cursor, changes, hasMore }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cursor = try c.decode(Int64.self, forKey: .cursor)
+        changes = try c.list(.changes)
+        hasMore = try c.bool(.hasMore)
+    }
+}
+
+/// Messages the engine sends on /api/v1/ws (protocol ServerWsMessage).
+public enum ServerMessage: Sendable, Equatable {
+    case hello(cursor: Int64, deviceId: ID)
+    case changes(cursor: Int64)
+    case engineStatus(hubOnline: Bool, pendingChanges: Int)
+    case sessionRevoked
+    case pong
+    case error(code: String, message: String)
+    case other(type: String)
+
+    struct Raw: Decodable {
+        var type: String
+        var cursor: Int64?
+        var deviceId: String?
+        var hubOnline: Bool?
+        var pendingChanges: Int?
+        var code: String?
+        var message: String?
+    }
+
+    public static func parse(_ data: Data) -> ServerMessage? {
+        guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
+        switch r.type {
+        case "hello": return .hello(cursor: r.cursor ?? 0, deviceId: r.deviceId ?? "")
+        case "changes": return .changes(cursor: r.cursor ?? 0)
+        case "engine.status": return .engineStatus(hubOnline: r.hubOnline ?? false, pendingChanges: r.pendingChanges ?? 0)
+        case "session.revoked": return .sessionRevoked
+        case "pong": return .pong
+        case "error": return .error(code: r.code ?? "", message: r.message ?? "")
+        default: return .other(type: r.type)
+        }
+    }
+}
+
+// MARK: - Commands
+
+/// POST /api/v1/commands. Only the thread commands this app sends today.
+public enum MailCommand: Sendable, Hashable {
+    case markRead(threadIds: [ID], read: Bool)
+    case flag(threadIds: [ID], flagged: Bool)
+    case archive(threadIds: [ID])
+    case moveToInbox(threadIds: [ID])
+    case trash(threadIds: [ID])
+
+    public var threadIds: [ID] {
+        switch self {
+        case .markRead(let t, _), .flag(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t): t
+        }
+    }
+
+    /// The JSON object for the batch, with a client-generated id (retries are idempotent).
+    func json(id: String) -> [String: JSONValue] {
+        var o: [String: JSONValue] = ["id": .string(id), "threadIds": .array(threadIds.map(JSONValue.string))]
+        switch self {
+        case .markRead(_, let read):
+            o["type"] = .string("thread.markRead")
+            o["read"] = .bool(read)
+        case .flag(_, let flagged):
+            o["type"] = .string("thread.flag")
+            o["flagged"] = .bool(flagged)
+        case .archive:
+            o["type"] = .string("thread.archive")
+        case .moveToInbox:
+            o["type"] = .string("thread.moveToInbox")
+        case .trash:
+            o["type"] = .string("thread.trash")
+        }
+        return o
+    }
+}
+
+public struct CommandResult: Decodable, Sendable {
+    public var id: String
+    public var ok: Bool
+    public var error: APIErrorBody.Inner?
+}
+
+public struct CommandBatchResult: Decodable, Sendable {
+    public var results: [CommandResult]
+    public var cursor: Int64?
+}

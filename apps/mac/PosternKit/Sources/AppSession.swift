@@ -1,0 +1,160 @@
+import Foundation
+import Observation
+import os
+
+/// The app's sign-in state: no Hub yet, starting the engine for a saved sign-in, or running.
+@MainActor
+@Observable
+public final class AppSession {
+    public enum Phase: Equatable {
+        case signedOut(notice: String?)
+        case starting(hub: String)
+        case ready
+        case failed(hub: String, message: String)
+    }
+
+    public private(set) var phase: Phase
+    public private(set) var store: MailStore?
+    public private(set) var saved: StoredSession?
+    public private(set) var engineEndpoint: EngineEndpoint?
+
+    @ObservationIgnored private let keychain: SessionKeychain
+    @ObservationIgnored private let deviceName: String
+    private static let log = Logger(subsystem: "app.postern", category: "session")
+
+    /// The first start fetches the mail sign-ins and the bootstrap from the Hub; later starts
+    /// work from the engine's own copy (the engine waits at most a few seconds for the Hub).
+    public static let firstStartTimeout: Duration = .seconds(45)
+    public static let startTimeout: Duration = .seconds(30)
+
+    public init(keychain: SessionKeychain = .standard, deviceName: String) {
+        self.keychain = keychain
+        self.deviceName = deviceName
+        let s = keychain.load()
+        saved = s
+        phase = s.map { .starting(hub: $0.hubURL) } ?? .signedOut(notice: nil)
+    }
+
+    /// True when a sign-in is saved (the app then opens the mail window, not the welcome window).
+    public var hasSavedSession: Bool { saved != nil }
+
+    /// Starts the engine for the saved sign-in.
+    public func resume() async {
+        guard let s = saved else {
+            phase = .signedOut(notice: nil)
+            return
+        }
+        await connect(s, firstStart: !FileManager.default.fileExists(atPath: EngineHost.dataDir(for: s.hubURL).path))
+    }
+
+    /// Saves a fresh sign-in from the Hub and starts the engine with it.
+    public func signedIn(hub: URL, auth: AuthResult, edgeHeaders: [String: String]?, hubName: String?) async throws {
+        guard let token = auth.token else { throw APIError.decoding("no token") }
+        let s = StoredSession(hubURL: hub.absoluteString, token: token, edgeHeaders: edgeHeaders, hubName: hubName, userEmail: auth.user.email)
+        // A new sign-in starts with a new engine database.
+        await EngineHost.wipe()
+        try keychain.save(s)
+        saved = s
+        await connect(s, firstStart: true)
+    }
+
+    public func retry() async {
+        await resume()
+    }
+
+    private func connect(_ s: StoredSession, firstStart: Bool) async {
+        phase = .starting(hub: s.hubURL)
+        store?.stop()
+        store = nil
+        let config = EngineConfig(hubUrl: s.hubURL, hubToken: s.token, dataDir: EngineHost.dataDir(for: s.hubURL).path,
+                                  deviceName: deviceName, logLevel: nil, edgeHeaders: s.edgeHeaders)
+        do {
+            let endpoint = try await Self.withTimeout(firstStart ? Self.firstStartTimeout : Self.startTimeout) {
+                try await EngineHost.start(config)
+            }
+            Self.log.info("engine running at \(endpoint.url.absoluteString, privacy: .public)")
+            engineEndpoint = endpoint
+            let api = APIClient(baseURL: endpoint.url, token: endpoint.token)
+            let store = MailStore(api: api)
+            store.onSessionRevoked = { [weak self] in
+                Task { await self?.handleRevoked() }
+            }
+            try await store.load()
+            self.store = store
+            phase = .ready
+        } catch EngineError.signedOut {
+            await forget(notice: "Your Hub signed this Mac out. Sign in again to continue.")
+        } catch let e as APIError where e.isUnauthorized {
+            await handleRevoked()
+        } catch {
+            Self.log.error("engine start failed: \(error.localizedDescription, privacy: .public)")
+            phase = .failed(hub: s.hubURL, message: error.localizedDescription)
+        }
+    }
+
+    /// The engine or the Hub says this device is no longer signed in.
+    private func handleRevoked() async {
+        let status = EngineHost.status()
+        if status.signedOut || !status.running {
+            await forget(notice: "Your Hub signed this Mac out. Sign in again to continue.")
+        } else if let s = saved {
+            // A 401 can also mean the engine restarted with a new local token: start again.
+            await connect(s, firstStart: false)
+        }
+    }
+
+    /// Signs this Mac out: revokes the device at the Hub (best effort), stops the engine and
+    /// deletes its data and the saved sign-in.
+    public func signOut() async {
+        if let s = saved, let hub = URL(string: s.hubURL) {
+            let api = APIClient(baseURL: hub, token: s.token, edgeHeaders: s.edgeHeaders ?? [:])
+            _ = try? await Self.withTimeout(.seconds(5)) { try await api.logout() }
+        }
+        await forget(notice: nil)
+    }
+
+    private func forget(notice: String?) async {
+        store?.stop()
+        store = nil
+        engineEndpoint = nil
+        await EngineHost.wipe()
+        keychain.delete()
+        saved = nil
+        phase = .signedOut(notice: notice)
+    }
+
+    /// Stops the engine when the app quits.
+    public func shutdown() {
+        store?.stop()
+        EngineHost.stopNow()
+    }
+
+    struct Timeout: Error, LocalizedError {
+        var errorDescription: String? { "The mail engine took too long to start." }
+    }
+
+    /// Waits for `work` at most `limit`. Unlike a task group this does not wait for work that
+    /// cannot be cancelled (a blocking engine start): it is left to finish on its own. A later
+    /// start with the same configuration then returns the running engine (Start is idempotent).
+    static func withTimeout<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
+            let done = OSAllocatedUnfairLock(initialState: false)
+            let claim: @Sendable () -> Bool = { done.withLock { d in defer { d = true }; return !d } }
+            let job = Task {
+                do {
+                    let v = try await work()
+                    if claim() { cont.resume(returning: v) }
+                } catch {
+                    if claim() { cont.resume(throwing: error) }
+                }
+            }
+            Task {
+                try? await Task.sleep(for: limit)
+                if claim() {
+                    job.cancel()
+                    cont.resume(throwing: Timeout())
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,135 @@
+import Foundation
+import Observation
+
+/// One open conversation: its messages (GET /threads/{id}) and their bodies
+/// (GET /messages/{id}/body), loaded as messages are expanded.
+@MainActor
+@Observable
+public final class ThreadDetailStore {
+    public enum BodyLoad: Sendable, Equatable {
+        case loading
+        case loaded(MessageBody)
+        case failed(String)
+    }
+
+    public let threadId: ID
+    public private(set) var thread: ThreadSummary?
+    public private(set) var messages: [Message] = []
+    public private(set) var bodies: [ID: BodyLoad] = [:]
+    public private(set) var expanded: Set<ID> = []
+    public private(set) var error: String?
+    public private(set) var isLoading = false
+
+    @ObservationIgnored private let store: MailStore
+    @ObservationIgnored private var observer: UUID?
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+
+    public init(store: MailStore, threadId: ID, summary: ThreadSummary?) {
+        self.store = store
+        self.threadId = threadId
+        self.thread = summary
+        observer = store.observeThreads { [weak self] e in self?.handle(e) }
+    }
+
+    public func close() {
+        if let observer { store.unobserve(observer) }
+        observer = nil
+        reloadTask?.cancel()
+    }
+
+    public func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let d = try await store.api.thread(threadId)
+            let firstLoad = messages.isEmpty
+            thread = d.thread
+            messages = d.messages
+            error = nil
+            if let b = d.newestBody { bodies[b.messageId] = .loaded(b) }
+            if firstLoad {
+                // Unread messages and the newest one start open; read history stays folded.
+                var open = Set(d.messages.filter { !$0.seen }.map(\.id))
+                if let last = d.messages.last(where: { !$0.isDraft }) ?? d.messages.last { open.insert(last.id) }
+                expanded = open
+            } else {
+                for m in d.messages where !m.seen { expanded.insert(m.id) }
+                if let last = d.messages.last { expanded.insert(last.id) }
+            }
+            for id in expanded { await loadBody(id) }
+        } catch is CancellationError {
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    public func isExpanded(_ id: ID) -> Bool { expanded.contains(id) }
+
+    public func toggle(_ id: ID) {
+        if expanded.contains(id) {
+            expanded.remove(id)
+        } else {
+            expanded.insert(id)
+            Task { await loadBody(id) }
+        }
+    }
+
+    public func expandAll() {
+        for m in messages where !expanded.contains(m.id) {
+            expanded.insert(m.id)
+            Task { await loadBody(m.id) }
+        }
+    }
+
+    public func loadBody(_ id: ID, loadRemote: Bool? = nil) async {
+        if loadRemote == nil, let b = bodies[id] {
+            if case .loaded = b { return }
+            if case .loading = b { return }
+        }
+        if loadRemote == nil || bodies[id] == nil { bodies[id] = .loading }
+        do {
+            let b = try await store.api.body(messageId: id, loadRemote: loadRemote)
+            bodies[id] = .loaded(b)
+        } catch is CancellationError {
+            bodies[id] = nil
+        } catch {
+            bodies[id] = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Shows remote images of one message this time (the engine fetches them through its proxy).
+    public func loadRemoteImages(_ id: ID) {
+        Task { await loadBody(id, loadRemote: true) }
+    }
+
+    /// Applies a local change (read, flag) before the feed confirms it.
+    public func update(_ change: (inout ThreadSummary) -> Void) {
+        if var t = thread {
+            change(&t)
+            thread = t
+        }
+    }
+
+    private func handle(_ e: MailStore.ThreadEvent) {
+        switch e {
+        case .upsert(let t) where t.id == threadId:
+            let grew = t.messageCount != (thread?.messageCount ?? t.messageCount)
+            let readChanged = t.unreadCount != thread?.unreadCount || t.flagged != thread?.flagged
+            thread = t
+            if grew || readChanged { scheduleReload() }
+        case .invalidate:
+            scheduleReload()
+        default:
+            break
+        }
+    }
+
+    private func scheduleReload() {
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self?.load()
+        }
+    }
+}
