@@ -68,8 +68,11 @@ public sealed partial class MailPage : UserControl
         _search.TextChanged += OnSearchTextChanged;
         _search.GettingFocus += OnSearchGettingFocus;
         ComposeWindow.Notice += OnComposeNotice;
+        Services.Updates.Updater.Current.Changed += UpdateUpdateLink;
+        UpdateUpdateLink();
         Unloaded += (_, _) =>
         {
+            Services.Updates.Updater.Current.Changed -= UpdateUpdateLink;
             ComposeWindow.Notice -= OnComposeNotice;
             _s.NavigationChanged -= BuildNav;
             _s.MailChanged -= OnMailChanged;
@@ -820,6 +823,17 @@ public sealed partial class MailPage : UserControl
     private void OnOpenHub(object sender, RoutedEventArgs e) => OpenHub();
 
     private void OnOpenSettings(object sender, RoutedEventArgs e) => Settings.SettingsWindow.Open(_s);
+
+    /// <summary>"Restart to update" in the sidebar while a downloaded update waits.</summary>
+    private void UpdateUpdateLink()
+    {
+        var u = Services.Updates.Updater.Current;
+        var ready = u.State == Services.Updates.UpdateState.Ready;
+        UpdateLink.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        if (ready) ToolTipService.SetToolTip(UpdateLink, $"Postern {u.NewVersion} is ready. Restart Postern to install it.");
+    }
+
+    private void OnRestartToUpdate(object sender, RoutedEventArgs e) => Services.Updates.Updater.Current.RestartToUpdate();
 
     private void OnOpenLogs(object sender, RoutedEventArgs e)
     {

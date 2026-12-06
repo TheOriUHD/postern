@@ -27,7 +27,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Log.Info($"--- Postern {typeof(App).Assembly.GetName().Version} starting ({Environment.OSVersion}, {(Environment.Is64BitProcess ? "64" : "32")}-bit, key {DesktopRules.InstanceKey(AppPaths.DevDataFolder)})");
+        Log.Info($"--- Postern {Services.Updates.Installation.VersionText} starting ({Environment.OSVersion}, {(Environment.Is64BitProcess ? "64" : "32")}-bit, key {DesktopRules.InstanceKey(AppPaths.DevDataFolder)})");
         _ui = DispatcherQueue.GetForCurrentThread();
         var cmd = Environment.GetCommandLineArgs();
         if (cmd.Contains("--register-test")) Registration.TestScope = AppPaths.IsDevData;

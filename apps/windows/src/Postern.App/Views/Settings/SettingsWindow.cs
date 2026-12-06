@@ -381,6 +381,7 @@ public sealed class SettingsWindow : Window
         "reading" => new ReadingPage(ctx),
         "shortcuts" => new ShortcutsPage(ctx),
         "ai" => new AiPage(ctx),
+        "updates" => new UpdatesPage(ctx),
         "admin" => new AdminPage(ctx),
         _ => new AccountPage(ctx),
     };

@@ -5,7 +5,7 @@ public sealed record SettingsSection(string Id, string Label, string Group, stri
 
 /// <summary>
 /// The settings sections, in the order of the web app (apps/web/src/features/settings/sections.ts),
-/// with the same ids, so a link or the command palette can name a section the same way everywhere.
+/// with the same ids (plus "updates", which only the Windows app has), so a link or the command palette can name a section the same way everywhere.
 /// </summary>
 public static class SettingsSections
 {
@@ -31,6 +31,8 @@ public static class SettingsSections
         new("reading", "Reading & sending", "App", "\uE8C3", Keywords: "images pictures undo send swipe mark as read reply screener"),
         new("shortcuts", "Keyboard shortcuts", "App", "\uE765", Keywords: "keys hotkeys"),
         new("ai", "AI assist", "App", "\uE945", Keywords: "summarize draft anthropic openai model key"),
+        // Windows only (the web app has none; its Hub updates itself): Views/Settings/UpdatesPage.cs.
+        new("updates", "Updates", "App", "\uE777", Keywords: "version check download install restart beta channel new"),
         new("admin", "Admin", "Hub", "\uE7EF", AdminOnly: true, Keywords: "users people invites hub providers google microsoft status"),
     ];
 

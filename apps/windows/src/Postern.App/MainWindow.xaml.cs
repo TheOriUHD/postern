@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Postern.App.Services;
 using Postern.App.Services.Desktop;
+using Postern.App.Services.Updates;
 using Postern.App.Views;
 using Postern.Core.Compose;
 using Postern.Core.Desktop;
@@ -65,6 +66,7 @@ public sealed partial class MainWindow : Window
             _tray.OpenRequested += () => DispatcherQueue.TryEnqueue(BringToFront);
             _tray.ComposeRequested += () => DispatcherQueue.TryEnqueue(() => WhenReady(() => { _mail?.NewMessage(); return Task.CompletedTask; }));
             _tray.QuitRequested += () => DispatcherQueue.TryEnqueue(Quit);
+            _tray.UpdateRequested += () => DispatcherQueue.TryEnqueue(Updater.Current.RestartToUpdate);
         }
         catch (Exception e)
         {
@@ -81,9 +83,18 @@ public sealed partial class MainWindow : Window
             AppWindow.Hide();
             Log.Info("window: hidden to the notification area");
         };
+        // Updates: checked in the background; a ready one installs as the main window closes (Updater.OnExit; Program.Main calls it again at the very end, a no-op then).
+        Updater.Current.Changed += OnUpdateChanged;
+        Updater.Current.RestartRequested += Quit;
+        Updater.Current.Start(DispatcherQueue);
+        OnUpdateChanged();
         Closed += async (_, _) =>
         {
             _quitting = true;
+            Updater.Current.Changed -= OnUpdateChanged;
+            Updater.Current.RestartRequested -= Quit;
+            // A waiting update installs now: the installer waits until this process and its engine are gone.
+            Updater.Current.OnExit();
             DesktopSettings.Changed -= OnDesktopSettingsChanged;
             _tray?.Dispose();
             Toasts.Unregister();
@@ -235,13 +246,19 @@ public sealed partial class MainWindow : Window
 
     private bool WindowVisible => AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
-    /// <summary>Quit from the notification area: really closes, whatever "Keep running" says.</summary>
+    /// <summary>Quit from the notification area or "Restart to update": really closes, whatever "Keep running" says.</summary>
     private void Quit()
     {
-        Log.Info("quit from the notification area");
+        if (_quitting) return;
+        Log.Info("quit");
         _quitting = true;
         Close();
         Application.Current.Exit();
+    }
+
+    private void OnUpdateChanged()
+    {
+        if (_tray is not null) _tray.UpdateReady = Updater.Current.State == UpdateState.Ready;
     }
 
     private void OnDesktopSettingsChanged() => DispatcherQueue.TryEnqueue(UpdateTray);

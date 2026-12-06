@@ -34,7 +34,8 @@ public sealed class App : IDisposable
     /// <param name="open">--open target (settings[:section], compose, palette) or null</param>
     /// <param name="keepLocalDrafts">Keep the copies of unsaved compose text an earlier run left behind
     /// (they would open again at start); by default every test starts without them.</param>
-    public App(string theme = "light", string? open = null, bool signedIn = true, IEnumerable<string>? extra = null, bool keepLocalDrafts = false)
+    /// <param name="env">Extra environment variables for the app (POSTERN_UPDATE_FEED for the updater tests).</param>
+    public App(string theme = "light", string? open = null, bool signedIn = true, IEnumerable<string>? extra = null, bool keepLocalDrafts = false, IDictionary<string, string>? env = null)
     {
         Theme = theme;
         if (!keepLocalDrafts && Directory.Exists(LocalDraftsFolder)) Directory.Delete(LocalDraftsFolder, true);
@@ -50,6 +51,7 @@ public sealed class App : IDisposable
         if (extra is not null) args.AddRange(extra);
         var psi = new ProcessStartInfo(Exe!) { UseShellExecute = false };
         foreach (var a in args) psi.ArgumentList.Add(a);
+        if (env is not null) foreach (var (k, v) in env) psi.Environment[k] = v;
         _app = Application.Launch(psi);
         Window = Retry.WhileNull(() => _app.GetMainWindow(Automation, TimeSpan.FromSeconds(2)), TimeSpan.FromSeconds(40), TimeSpan.FromMilliseconds(250)).Result
             ?? throw new InvalidOperationException("the app's window did not appear");

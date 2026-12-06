@@ -1,6 +1,6 @@
 # Plan: a native Windows app
 
-Status: phase 2 built (`apps/windows`). The app reads, acts on, searches and writes mail, and has settings, the palette, shortcuts and Windows integration. Packaging and signing are not done yet. Per-feature state is in `apps/windows/PARITY.md`. Written 2026-12-05, updated the same day.
+Status: 0.9.0 for the launch (`apps/windows`). The app reads, acts on, searches and writes mail, and has settings, the palette, shortcuts and Windows integration. It ships as a per-user installer (x64 and ARM64, not code-signed yet) and updates itself as `docs/dev/UPDATES.md` describes. MSIX for the Store and code signing are open. Per-feature state is in `apps/windows/PARITY.md`. Written 2026-12-05, updated 2026-12-06.
 
 ## Goal
 
@@ -112,6 +112,25 @@ Not in 1.0: offline compose queue beyond what the engine does, calendar.
 
 ## Distribution
 
+**For the launch (0.9.0): a per-user Inno Setup installer and the app's own updater.** MSIX
+stays the goal for the Store; the direct download doesn't wait for a certificate.
+
+- `apps/windows/installer/Postern.iss`, built by `scripts/package.ps1 -Version <v> -OutDir <dir>`
+  (the interface `scripts/release` calls): `Postern-<version>-Setup-x64.exe` and `-arm64.exe`.
+  Installs to `%LOCALAPPDATA%\Programs\Postern` without admin rights; Start menu and optional
+  desktop shortcut; uninstall entry; uninstall removes the HKCU registrations and asks about the
+  data. Why Inno Setup and not MSIX, WiX or Velopack: per-user installs without elevation, one
+  small script, silent mode for updates, and no certificate needed (a self-signed MSIX doesn't
+  install for normal users; WiX's per-user MSI is awkward; Velopack brings its own update feed and
+  signing format, while Postern's feed and signature are shared by every platform).
+- The updater (`Services/Updates`) reads the shared feed, checks the Ed25519 signature before the
+  download and sha512 after, and runs the installer silently on quit or "Restart to update".
+- Not code-signed: SmartScreen warns on first download until a certificate exists (Azure Trusted
+  Signing is the cheapest trusted option). Updates don't depend on it: the update signature is
+  what the app trusts.
+
+The longer-term options:
+
 - **Microsoft Store**: MSIX, signed by the Store. Publisher name and app name reserved in
   Partner Center (one-time individual developer fee). Store review is light for a mail app.
   Updates through the Store.
@@ -147,7 +166,7 @@ Not in 1.0: offline compose queue beyond what the engine does, calendar.
 | 4 | Actions and compose | Done (phase 2). UI tests in MailActionTests and ComposeTests |
 | 5 | MSIX packaging, notifications, `mailto:`, tray, jump list | Notifications, `mailto:`, tray, jump list, single instance and open at sign-in are done, unpackaged. MSIX is open |
 | 6 | Settings, polish, accessibility, ARM64 | Settings done (most flows built, some not run yet; see PARITY.md). Polish ongoing. Accessibility and ARM64 are open |
-| 7 | Store listing, signing, direct download, winget | Release |
+| 7 | Store listing, signing, direct download, winget | Direct download done for 0.9.0: per-user installer (x64, ARM64) and self-updater, tested end to end on Windows. Code signing, Store and winget are open |
 
 ## Phase 2 notes
 
@@ -216,3 +235,6 @@ Not in 1.0: offline compose queue beyond what the engine does, calendar.
 - **Minimum Windows version.** Proposal: Windows 10 1809 as Windows App SDK allows, with
   Mica only on Windows 11.
 - **Store account**: who owns the Partner Center account and the publisher name.
+- **Publisher name**: the installer and the binaries say "Postern" (company, publisher). A code
+  signing certificate will carry the owner's legal name; the metadata can follow it then.
+- **ARM64**: the installer builds; it has not run on ARM64 hardware yet.

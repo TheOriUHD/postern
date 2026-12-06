@@ -9,7 +9,7 @@ public class SettingsTests
     private static readonly string[] Sections =
     [
         "account", "security", "devices", "mailboxes", "identities", "spaces", "tags", "senders", "splits", "templates",
-        "rules", "rule-activity", "captured", "rule-queue", "notifications", "appearance", "reading", "shortcuts", "ai", "admin",
+        "rules", "rule-activity", "captured", "rule-queue", "notifications", "appearance", "reading", "shortcuts", "ai", "updates", "admin",
     ];
 
     private static Window Settings(App app)

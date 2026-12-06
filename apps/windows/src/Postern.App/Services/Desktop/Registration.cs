@@ -75,6 +75,36 @@ public static class Registration
         return 1;
     }
 
+    /// <summary>
+    /// Removes everything Postern registered for this user: the mailto handler, its Default apps entry,
+    /// the sign-in start and the notification activator (AppUserModelId and CLSID keys the Windows App
+    /// SDK wrote). The uninstaller runs it ("Postern.exe --unregister"); it removes the same keys itself
+    /// as well, in case this can't run. Never throws.
+    /// </summary>
+    public static void UnregisterAll()
+    {
+        // No logging here: the log would create %LOCALAPPDATA%\Postern again while it is being uninstalled.
+        try
+        {
+            Microsoft.Windows.AppNotifications.AppNotificationManager.Default.UnregisterAll();
+        }
+        catch (Exception)
+        {
+            // the uninstaller removes the keys itself as well
+        }
+        try
+        {
+            var cu = Registry.CurrentUser;
+            cu.DeleteSubKeyTree($@"Software\Classes\{ProgId}", throwOnMissingSubKey: false);
+            cu.DeleteSubKeyTree($@"Software\{AppName}", throwOnMissingSubKey: false);
+            using (var k = cu.OpenSubKey(@"Software\RegisteredApplications", writable: true)) k?.DeleteValue(AppName, throwOnMissingValue: false);
+            using (var k = cu.OpenSubKey(RunKey, writable: true)) k?.DeleteValue(AppName, throwOnMissingValue: false);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+        }
+    }
+
     // ───────────────────────────────────────── open at sign-in ──
 
     /// <summary>Whether Windows starts Postern at sign-in (the Run entry exists and points here).</summary>

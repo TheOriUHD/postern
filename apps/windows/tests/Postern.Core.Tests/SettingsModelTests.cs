@@ -18,7 +18,8 @@ public class SettingsModelTests
         Assert.Null(SettingsSections.Find("nope"));
         Assert.DoesNotContain(SettingsSections.Visible(isAdmin: false), s => s.Id == "admin");
         Assert.Contains(SettingsSections.Visible(isAdmin: true), s => s.Id == "admin");
-        Assert.Equal(20, SettingsSections.All.Count);
+        Assert.Equal(21, SettingsSections.All.Count);
+        Assert.Equal("updates", SettingsSections.Search("beta channel", false)[0].Id);
         Assert.Equal(SettingsSections.All.Count, SettingsSections.All.Select(s => s.Id).Distinct().Count());
     }
 

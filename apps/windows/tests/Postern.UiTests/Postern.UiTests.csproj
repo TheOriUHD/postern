@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <!-- The installed-app end-to-end test writes the app's account.json, which is DPAPI-protected. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
@@ -15,5 +17,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Signed with the real update key on the release Mac (scripts/sign-test-feed.mjs); see UpdateTests in Postern.Core.Tests. -->
+    <None Include="..\Postern.Core.Tests\Fixtures\updates\latest-signed.json" Link="Fixtures\latest-signed.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

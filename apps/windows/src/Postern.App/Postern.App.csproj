@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The Windows app: WinUI 3 (Windows App SDK), unpackaged for now, Windows App SDK
-    self-contained so it runs without the runtime installer. MSIX packaging for the
+    The Windows app: WinUI 3 (Windows App SDK), unpackaged, Windows App SDK self-contained so it
+    runs without the runtime installer. Releases are published self-contained (.NET included) and
+    wrapped in a per-user installer by scripts/package.ps1 (installer/Postern.iss). MSIX for the
     Microsoft Store is a later step (docs/dev/WINDOWS-APP-PLAN.md).
   -->
   <PropertyGroup>
@@ -11,6 +12,8 @@
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <RootNamespace>Postern.App</RootNamespace>
     <AssemblyName>Postern</AssemblyName>
+    <AssemblyTitle>Postern</AssemblyTitle>
+    <Description>Postern mail for Windows</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Postern.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
@@ -36,13 +39,18 @@
     <ProjectReference Include="..\Postern.Core\Postern.Core.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <!-- The mail engine (the Hub binary in client mode), built by scripts/build-engine.sh / .ps1;
+         scripts/package.ps1 points this at the engine it built for each architecture. -->
+    <EnginePath Condition="'$(EnginePath)' == ''">..\..\engine\postern-hub.exe</EnginePath>
+  </PropertyGroup>
+
   <ItemGroup>
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The mail engine (the Hub binary in client mode), built by scripts/build-engine.sh / .ps1. -->
-    <None Include="..\..\engine\postern-hub.exe" Link="engine\postern-hub.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\engine\postern-hub.exe')" />
+    <None Include="$(EnginePath)" Link="engine\postern-hub.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EnginePath)')" />
   </ItemGroup>
 
-  <Target Name="WarnWithoutEngine" BeforeTargets="Build" Condition="!Exists('..\..\engine\postern-hub.exe')">
+  <Target Name="WarnWithoutEngine" BeforeTargets="Build" Condition="!Exists('$(EnginePath)')">
     <Warning Text="apps/windows/engine/postern-hub.exe is missing: the app builds, but cannot start its mail engine. Run scripts/build-engine.sh or scripts/build-engine.ps1." />
   </Target>
 </Project>

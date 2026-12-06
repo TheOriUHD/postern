@@ -5,12 +5,14 @@ the Hub binary in client mode (`postern-hub.exe engine`), run as a child process
 talks to it over its local HTTP and WebSocket API. Plan and reasoning:
 [docs/dev/WINDOWS-APP-PLAN.md](../../docs/dev/WINDOWS-APP-PLAN.md).
 
-Status: phase 2. The app reads, acts on, searches and writes mail, and has the web app's
-settings, command palette and keyboard shortcuts. Each item and its verification state is in
-[PARITY.md](PARITY.md) (counts at the top). It is tested on Windows against a local dev Hub
-with fake mail: Core unit tests and FlaUI UI Automation tests that drive the real app, in
-light and dark. Not done yet: signing (MSIX or a signed installer), ARM64 runs, and the
-remaining `[ ]` items in PARITY.md.
+Status: 0.9.0, ready for the launch. The app reads, acts on, searches and writes mail, and has
+the web app's settings, command palette and keyboard shortcuts. It ships as a per-user installer
+for x64 and ARM64 and updates itself ([Packaging and updates](#packaging-and-updates)). Each item
+and its verification state is in [PARITY.md](PARITY.md) (counts at the top). It is tested on
+Windows against a local dev Hub with fake mail: Core unit tests and FlaUI UI Automation tests that
+drive the real app, in light and dark, and an end-to-end test of the installed app updating
+itself. Not done yet: code signing (no certificate), ARM64 runs (it builds), MSIX for the Store,
+and the remaining `[ ]` items in PARITY.md.
 
 ## Build
 
@@ -130,6 +132,9 @@ with its own data folder, and drive it the way a user would. The suites:
 - SettingsTests
 - IntegrationTests: attachment thumbnails and preview, reading pane, swipe, search,
   notification, mailto
+- UpdateTests: Settings › Updates and the sidebar's "Restart to update" against a local feed
+- InstalledUpdateTests: the installed release updating itself (only with `POSTERN_E2E_DIR`, see
+  [The updater](#the-updater))
 
 Most tests run in light and dark. Run them from a Mac like this:
 
@@ -175,6 +180,10 @@ Everything Postern writes to the registry is under HKCU:
   under Settings → Default apps. The user picks the default there.
 - `Software\Microsoft\Windows\CurrentVersion\Run\Postern`: written only while "Open
   Postern when you sign in" is on.
+- The installer adds its uninstall entry,
+  `Software\Microsoft\Windows\CurrentVersion\Uninstall\{C05536D6-CE25-4AFB-B64A-CD0B8292D342}_is1`.
+
+`Postern.exe --unregister` removes the app's own entries (the uninstaller runs it).
 
 Debug runs with `POSTERN_APP_DATA`, which includes every test run, write none of these. The
 mailto test uses `--register-test` and test names, and removes them again.
@@ -185,11 +194,78 @@ Compose, signatures and templates use a `contenteditable` in WebView2, not a Ric
 RichEditBox round-trips only RTF. Mail, the Hub and the web app all need the same HTML that
 the web composer produces (`Compose/DraftHtml.cs` is a port of `draftHtml.ts`).
 
+## Packaging and updates
+
+### The installer
+
+`installer/Postern.iss` (Inno Setup 6.3+) makes a per-user installer: no admin rights, installed in
+`%LOCALAPPDATA%\Programs\Postern`, a Start menu shortcut, an optional desktop shortcut, an entry in
+Settings › Apps (with the icon, version and publisher "Postern") and an uninstaller. Uninstalling
+runs `Postern.exe --unregister` and removes the HKCU keys listed above, the notification activator
+(`Software\Classes\AppUserModelId\<path>` and its `CLSID`), the downloaded updates, and asks
+whether to delete the data in `%LOCALAPPDATA%\Postern` too (silent: kept, unless `/REMOVEDATA=1`).
+Neither the installer nor the app is code-signed (there is no certificate yet), so Windows
+SmartScreen warns on the first download; both carry the publisher and product in their version
+resources. The installer's `AppId` (`{C05536D6-CE25-4AFB-B64A-CD0B8292D342}`) must never change:
+updates and uninstall find the installation by it.
+
+```powershell
+.\apps\windows\scripts\package.ps1 -Version 0.9.0 -OutDir C:\out    # both architectures
+```
+
+It builds, per architecture, the engine from `hub/` (Go, version, commit and date stamped), the app
+in Release, self-contained (.NET and the Windows App SDK included; version in every assembly and in
+`Postern.exe`'s version resource), and the installer, and writes `Postern-<version>-Setup-x64.exe`
+and `Postern-<version>-Setup-arm64.exe` to `OutDir`. It prints `package: <target> <file> <size>
+<sha512>` per installer (`-Summary file.json` also writes them as JSON). `-Arch x64` builds one.
+The release tooling (`scripts/release`) calls exactly `-Version` and `-OutDir` over ssh; keep them.
+The Windows machine needs the .NET 10 SDK, Go and Inno Setup (`winget install JRSoftware.InnoSetup`);
+`scripts/sync-to-windows.sh --with-hub` copies `hub/` beside `apps/windows` for the engine build.
+
+### The updater
+
+Follows [docs/dev/UPDATES.md](../../docs/dev/UPDATES.md). `Postern.Core/Updates` has the rules
+(manifest, semver, Ed25519 signature, download with size and sha512, byte-range resume), unit-tested
+on any OS; `Postern.App/Services/Updates` runs them:
+
+- It checks `<feed>/<channel>/latest.json` 8 seconds after the start and every 30 minutes while
+  Settings › Updates › "Check for updates automatically" is on (default), and when "Check for
+  updates" is pressed. The channel is Stable (default) or Beta; a prerelease is only offered on Beta.
+  Feed: `https://postern-updates.theoriginuhd.de`, or `POSTERN_UPDATE_FEED` (an http(s) address).
+- It verifies the entry's signature with the built-in public key **before** downloading
+  `windows-<arch>-setup` into `%LOCALAPPDATA%\Postern\updates\<version>\`, then size and sha512.
+  Anything else is refused and deleted. A newer release found while one waits replaces it.
+- A ready update shows "Restart to update" in the sidebar, in Settings › Updates and in the
+  notification area menu. It installs when Postern quits (the last window closes or Quit) or right
+  away with "Restart to update": Postern starts the installer silently
+  (`/VERYSILENT … /RELAUNCH=1`) as the process ends; the installer waits for Postern (named mutex
+  `PosternAppRunning`) and its engine to exit, replaces the files and, after Restart, starts the new
+  version. Its log is `logs\update-install.log`.
+- Ed25519 comes from BouncyCastle (`BouncyCastle.Cryptography`): .NET 10 has no Ed25519 API; NSec
+  would add libsodium as a native library per architecture. BouncyCastle is managed code, so the
+  same check runs on x64, ARM64 and in the macOS test runs.
+- Debug builds don't check unless `POSTERN_UPDATE_FEED` is set, and never run the installer.
+- A copy that wasn't installed by the installer (no matching uninstall entry) says that a version
+  is available and offers the download link instead.
+
+Tests: `UpdateTests` in Postern.Core.Tests (vectors signed with the real key by
+`scripts/sign-test-feed.mjs`), `UpdateTests` in Postern.UiTests (Settings › Updates against a local
+feed, light and dark), and `InstalledUpdateTests`, which installs real test builds, updates through
+Restart and through quitting, refuses a tampered package and a wrong signature, and uninstalls.
+Run it from the Mac, where the signing key is (it never goes to Windows; only sizes and hashes come
+back to be signed):
+
+```sh
+apps/windows/scripts/update-e2e.sh atelier-win C:/build/postern
+```
+
 ## Structure
 
 ```
 engine/                       postern-hub.exe, devmail.exe (built, gitignored)
-scripts/                      build-engine.sh/.ps1, build.ps1, dev-hub.ps1, desktop-run.ps1, screenshot.ps1, sync-to-windows.sh
+installer/Postern.iss          the per-user installer (Inno Setup)
+scripts/                      build-engine.sh/.ps1, build.ps1, package.ps1, dev-hub.ps1, desktop-run.ps1, screenshot.ps1,
+                              sync-to-windows.sh, sign-test-feed.mjs, update-e2e.sh/.ps1
 src/Postern.Core/             no UI; unit-tested
   Models/                     records matching packages/protocol (System.Text.Json, source-generated)
   Api/                        engine API client (PosternApiClient), Hub client (info, app-token)
@@ -204,9 +280,11 @@ src/Postern.Core/             no UI; unit-tested
   Display/                    avatars (initials, colour from the address)
   Settings/                   settings sections, rule model, shortcut model, QR codes, texts
   Desktop/                    rules for the Windows integration (testable without Windows)
+  Updates/                    update feed, manifest, semver, signature check, download
 src/Postern.App/              WinUI 3 app (unpackaged, self-contained)
   Services/                   paths and logs, account store (DPAPI), session (engine + API + live)
   Services/Desktop/           tray, toasts, taskbar overlay and jump list, registry, desktop.json
+  Services/Updates/           the updater and the installation (version, installer start)
   Views/                      onboarding, mail window (MailPage.*), compose, conversation window, Settings/
 tests/Postern.Core.Tests/     xunit v3
 tests/Postern.UiTests/        FlaUI UI tests (run through dev-hub.ps1 -UiTest)
@@ -225,8 +303,8 @@ with the reason given. `[ ]` is missing.
    - the protocol commands the web UI doesn't use either (message.flag, folder.markAllRead)
    - settings without a web control (language, cache days, app lock)
 2. UI tests for the `[~]` settings flows.
-3. Signing and packaging (MSIX or a signed installer). Packaging would also bring a taskbar
-   badge and the WinRT jump list.
+3. Code signing (a certificate, e.g. Azure Trusted Signing) for the installer and the app, and
+   MSIX for the Store, which would also bring a taskbar badge and the WinRT jump list.
 4. ARM64 test, accessibility pass, high-contrast themes.
 
 ## Updating the test fixtures

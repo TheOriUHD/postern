@@ -7,6 +7,10 @@
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Ed25519 for update signatures (Updates/UpdateSignature.cs): .NET 10 has no Ed25519 API. Managed, MIT. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Postern.Core.Tests" />
   </ItemGroup>
 </Project>

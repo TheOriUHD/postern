@@ -12,7 +12,7 @@ namespace Postern.App.Services.Desktop;
 public sealed class TrayIcon : IDisposable
 {
     private const int CallbackMessage = WM_APP + 1;
-    private const uint IdOpen = 1, IdCompose = 2, IdQuit = 3;
+    private const uint IdOpen = 1, IdCompose = 2, IdQuit = 3, IdUpdate = 4;
     private static int _classCount;
 
     private readonly WndProc _proc; // kept alive: Windows calls it
@@ -25,6 +25,10 @@ public sealed class TrayIcon : IDisposable
     public event Action? OpenRequested;
     public event Action? ComposeRequested;
     public event Action? QuitRequested;
+    public event Action? UpdateRequested;
+
+    /// <summary>A downloaded update waits: the menu offers "Restart to update".</summary>
+    public bool UpdateReady { get; set; }
 
     public TrayIcon()
     {
@@ -122,6 +126,7 @@ public sealed class TrayIcon : IDisposable
         AppendMenu(menu, MF_STRING, IdOpen, "Open Postern");
         AppendMenu(menu, MF_STRING, IdCompose, "New message");
         AppendMenu(menu, MF_SEPARATOR, 0, null);
+        if (UpdateReady) AppendMenu(menu, MF_STRING, IdUpdate, "Restart to update");
         AppendMenu(menu, MF_STRING, IdQuit, "Quit Postern");
         SetMenuDefaultItem(menu, IdOpen, 0);
         GetCursorPos(out var p);
@@ -135,6 +140,7 @@ public sealed class TrayIcon : IDisposable
             case IdOpen: OpenRequested?.Invoke(); break;
             case IdCompose: ComposeRequested?.Invoke(); break;
             case IdQuit: QuitRequested?.Invoke(); break;
+            case IdUpdate: UpdateRequested?.Invoke(); break;
         }
     }
 

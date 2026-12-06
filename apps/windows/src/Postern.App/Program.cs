@@ -16,17 +16,32 @@ public static class Program
     /// <summary>The activation this process was started with (read once, before XAML starts).</summary>
     public static AppActivationArguments? FirstActivation { get; private set; }
 
+    /// <summary>Held while this Postern runs, so the installer can wait for it to quit (Services/Updates/Installation.cs).</summary>
+    private static Mutex? _running;
+
     [STAThread]
     private static int Main(string[] args)
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        // The uninstaller runs "Postern.exe --unregister": remove what Postern registered for this
+        // user (mailto handler, Default apps entry, sign-in start, notification activator), then exit.
+        if (args.Contains("--unregister"))
+        {
+            Services.Desktop.Registration.UnregisterAll();
+            return 0;
+        }
         if (RedirectToRunningInstance()) return 0;
+        if (!AppPaths.IsDevData) _running = new Mutex(false, Services.Updates.Installation.RunningMutex);
         Microsoft.UI.Xaml.Application.Start(p =>
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+            var context = new ShutdownSafeContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
             _ = new App();
         });
+        // The app has ended. A downloaded update normally started installing when the main window
+        // closed (MainWindow); this catches any other way out. The installer waits for this process.
+        Services.Updates.Updater.Current.OnExit();
+        GC.KeepAlive(_running);
         return 0;
     }
 
@@ -103,4 +118,26 @@ public static class Program
             return false; // not there (or ended)
         }
     }
+}
+
+/// <summary>
+/// The UI thread's synchronization context. Like DispatcherQueueSynchronizationContext, except that a
+/// continuation arriving after the dispatcher shut down (an await that finishes while Postern quits)
+/// runs on the thread pool instead of throwing, which would end the process with a crash before it
+/// could finish quitting (and start a waiting update).
+/// </summary>
+internal sealed class ShutdownSafeContext(DispatcherQueue queue) : SynchronizationContext
+{
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        if (!queue.TryEnqueue(() => d(state))) ThreadPool.QueueUserWorkItem(_ => d(state));
+    }
+
+    public override void Send(SendOrPostCallback d, object? state)
+    {
+        if (queue.HasThreadAccess) d(state);
+        else throw new NotSupportedException("Send to the UI thread");
+    }
+
+    public override SynchronizationContext CreateCopy() => new ShutdownSafeContext(queue);
 }

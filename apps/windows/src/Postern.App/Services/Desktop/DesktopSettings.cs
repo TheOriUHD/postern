@@ -6,7 +6,7 @@ namespace Postern.App.Services.Desktop;
 /// <summary>
 /// Windows-only choices for this computer that the web app has no equivalent for, kept in the
 /// app's own file (desktop.json next to account.json): keep running in the notification area
-/// when the window is closed, open at sign-in, and the recent searches.
+/// when the window is closed, open at sign-in, updates, and the recent searches.
 /// </summary>
 public static class DesktopSettings
 {
@@ -92,6 +92,37 @@ public static class DesktopSettings
     {
         get => Bool("openAtLogin", false);
         set => SetBool("openAtLogin", value);
+    }
+
+    /// <summary>Settings › Updates › Check for updates automatically (on by default).</summary>
+    public static bool AutoUpdate
+    {
+        get => Bool("autoUpdate", true);
+        set => SetBool("autoUpdate", value);
+    }
+
+    /// <summary>Settings › Updates › channel: "stable" (default) or "beta".</summary>
+    public static string UpdateChannel
+    {
+        get => Postern.Core.Updates.UpdateFeed.Channel(Str("updateChannel"));
+        set => SetStr("updateChannel", Postern.Core.Updates.UpdateFeed.Channel(value));
+    }
+
+    /// <summary>The version whose installer was last started, so the next start can tell when it didn't install.</summary>
+    public static string? UpdateInstallAttempt
+    {
+        get => Str("updateInstallAttempt");
+        set => SetStr("updateInstallAttempt", value);
+    }
+
+    private static string? Str(string key) => Data[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static void SetStr(string key, string? value)
+    {
+        if (Str(key) == value) return;
+        if (value is null) Data.Remove(key);
+        else Data[key] = value;
+        Save();
     }
 
     public static IReadOnlyList<string> RecentSearches

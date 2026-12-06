@@ -4,8 +4,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Publisher and product metadata of every binary (and of the installer, installer/Postern.iss). -->
     <Company>Postern</Company>
     <Product>Postern</Product>
-    <Version>0.1.0</Version>
+    <Authors>Postern</Authors>
+    <Copyright>© 2026 Postern</Copyright>
+    <!-- The version of a local build. Releases stamp theirs with scripts/package.ps1 -Version (semver,
+         a prerelease such as 0.9.1-beta.1 included): InformationalVersion is what the app shows and the
+         updater compares; file and assembly versions carry only MAJOR.MINOR.PATCH. -->
+    <Version>0.9.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

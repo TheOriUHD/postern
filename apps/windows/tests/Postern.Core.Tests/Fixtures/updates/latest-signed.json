@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "version": "0.9.1",
+  "date": "2026-12-08T10:00:00Z",
+  "notes": "https://postern.theoriginuhd.de/changelog/#0.9.1",
+  "somethingNew": { "clients": "ignore me" },
+  "files": {
+    "macos-universal-zip": { "file": "0.9.1/Postern-0.9.1-mac.zip", "size": 12, "sha512": "zDwT4kA9SbUwF83Xhup08RT2YDDINTjBgNqYtcnMlPQJaLTXMF0HFZUs07hpsVr015ZyPbSQp/cLpI5Nn8XIVQ==", "sig": "zF4mCJO+xjG0MYOWBbTKAaFZcOR80D/s01ffX6QB1tnacOQuXhzHTew33YC9z+Qt5EFZ3iNPe0HZLou9s6/MBA==" },
+    "windows-x64-setup": {
+      "file": "0.9.1/Postern-0.9.1-Setup-x64.exe",
+      "size": 200000,
+      "sha512": "zDwT4kA9SbUwF83Xhup08RT2YDDINTjBgNqYtcnMlPQJaLTXMF0HFZUs07hpsVr015ZyPbSQp/cLpI5Nn8XIVQ==",
+      "sig": "zF4mCJO+xjG0MYOWBbTKAaFZcOR80D/s01ffX6QB1tnacOQuXhzHTew33YC9z+Qt5EFZ3iNPe0HZLou9s6/MBA==",
+      "extra": 1
+    },
+    "windows-arm64-setup": {
+      "file": "0.9.1/Postern-0.9.1-Setup-arm64.exe",
+      "size": 200000,
+      "sha512": "zDwT4kA9SbUwF83Xhup08RT2YDDINTjBgNqYtcnMlPQJaLTXMF0HFZUs07hpsVr015ZyPbSQp/cLpI5Nn8XIVQ==",
+      "sig": "GYulVXbIsy7JXpWvnR+JD4OsVlJvPSReJRRmCSVsrFsDkB4ylEOv63DeRxgRsxd3Op5targoSbGDM7+4cnISDA=="
+    },
+    "linux-x64-deb": { "file": "…" },
+    "hub-image": { "image": "ghcr.io/theoriuhd/postern-hub", "tag": "0.9.1" }
+  }
+}

@@ -330,6 +330,7 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Button x:Name="NewMessageButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="4,0,4,8" Padding="12,7"
                     Click="OnNewMessage" AutomationProperties.AutomationId="NewMessageButton" AutomationProperties.Name="New message"
@@ -365,7 +366,20 @@
                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                 </Grid>
             </Button>
-            <Button x:Name="AccountButton" Grid.Row="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+            <!-- A downloaded update waits (Services/Updates/Updater.cs): install it now. -->
+            <Button x:Name="UpdateLink" Grid.Row="3" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Background="Transparent" BorderThickness="0" Padding="12,7,10,7" Margin="0,4,0,0" Click="OnRestartToUpdate"
+                    AutomationProperties.AutomationId="UpdateLink" AutomationProperties.Name="Restart to update">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE777;" FontSize="15" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="Restart to update" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+            <Button x:Name="AccountButton" Grid.Row="4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Background="Transparent" BorderThickness="0" Padding="10,8" Margin="0,4,0,0"
                     AutomationProperties.Name="Account">
                 <StackPanel Orientation="Horizontal" Spacing="10">
