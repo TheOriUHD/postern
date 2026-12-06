@@ -17,15 +17,16 @@
  * A release that stopped (a failed build, Apple still busy) continues when run again: the commit and tag it made
  * are found at HEAD and kept, and the Mac script picks its notarization up where it was.
  *
- * Order: checks → tests → version (real: commit + tag, local) → builds (Hub first; then Linux app, Mac, Windows and
- * images side by side) → sign + latest.json → verify against deploy/updates/update-signing.pub → the question →
- * Hub image → packages → install script → latest.json (last) → git push → GitHub release.
+ * Order: checks → tests → version (real: commit + tag, local) → builds, side by side on three machines: the Linux
+ * build machine (atelier-linux: Hub, relay, images, Linux app; scripts/release/linux-build.sh), this Mac (Mac app) and
+ * the Windows machine (atelier-win: installers) → sign + latest.json → verify against deploy/updates/update-signing.pub → the question →
+ * Hub image (pushed from the Linux build machine) → packages → install script → latest.json (last) → git push → GitHub release.
  *
  * Everything a step prints goes to ~/.postern-release/logs/<version>-<time>/ (one file per step); the signing key is
  * never printed or logged. Built files: ~/.postern-release/builds/<version>[-dry-run]/ (feed/ is the bucket's layout).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -44,6 +45,10 @@ const WIN_HOST = process.env.POSTERN_RELEASE_WINDOWS ?? 'atelier-win';
 // Its own folder, apart from C:/build/postern where the Windows app is developed, so a release never builds into a
 // folder someone is working in.
 const WIN_ROOT = process.env.POSTERN_RELEASE_WINDOWS_ROOT ?? 'C:/build/postern-release';
+// Everything Linux (the Hub and relay, their images, the Linux app) is built on the Linux build machine, in a copy of
+// the repo synced there; the images are pushed from there too. scripts/release/linux-build.sh does the building.
+const LINUX_HOST = process.env.POSTERN_RELEASE_LINUX ?? 'atelier-linux';
+const LINUX_ROOT = process.env.POSTERN_RELEASE_LINUX_ROOT ?? 'postern-release'; // relative to the builder's home
 const IMAGES = { hub: { repo: 'ghcr.io/theoriuhd/postern-hub', dockerfile: 'deploy/docker/Dockerfile.goreleaser', binary: 'postern-hub', title: 'Postern Hub' }, relay: { repo: 'ghcr.io/theoriuhd/postern-relay', dockerfile: 'relay/Dockerfile.goreleaser', binary: 'postern-relay', title: 'Postern Push Relay' } };
 const ARCHES = ['amd64', 'arm64'];
 const PARTS = ['tests', 'hub', 'images', 'linux', 'mac', 'windows'];
@@ -188,14 +193,16 @@ async function preflight() {
   note(`signing key ${keySource()} matches deploy/updates/update-signing.pub`);
 
   for (const tool of ['go', 'node', 'pnpm']) if (!has(tool)) fail(`${tool} is missing`);
-  if (!skip.has('hub') && !has('goreleaser')) cannot('hub', 'goreleaser is not installed (brew install goreleaser)');
   if (skip.has('hub')) {
     // The Linux app bundles the Hub and the images are the Hub: both need it.
     for (const p of ['images', 'linux']) if (!skip.has(p)) cannot(p, 'needs the Hub build (--skip hub)');
   }
-  if (!skip.has('images') && !skipped.has('images')) {
-    if (quiet('docker', ['info']).status !== 0) cannot('images', 'Docker is not running (colima start)');
-    else if (quiet('docker', ['buildx', 'version']).status !== 0) cannot('images', 'docker buildx is missing');
+  if (!skip.has('hub')) {
+    const tools = quiet('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', LINUX_HOST,
+      'export PATH=/usr/local/go/bin:$HOME/.local/bin:$PATH; for t in go goreleaser node pnpm rsync; do command -v $t >/dev/null || echo "$t is missing"; done; docker buildx version >/dev/null 2>&1 || echo "docker buildx is missing"']);
+    if (tools.status !== 0) cannot('hub', `ssh ${LINUX_HOST} doesn't answer (the Linux build machine builds the Hub, the images and the Linux app)`);
+    else if (tools.stdout.trim()) cannot('hub', `${LINUX_HOST}: ${tools.stdout.trim().split('\n').join(', ')}`);
+    if (skipped.has('hub')) for (const p of ['images', 'linux']) if (!skip.has(p)) skipped.set(p, 'needs the Hub build');
   }
   if (!skip.has('mac')) {
     if (!existsSync(join(ROOT, 'apps/mac/scripts/package.sh'))) cannot('mac', 'apps/mac/scripts/package.sh does not exist yet');
@@ -209,11 +216,9 @@ async function preflight() {
     if (quiet('gh', ['auth', 'status']).status !== 0) fail('gh is not signed in (gh auth login)');
     const who = await run('npx', ['--yes', 'wrangler@4', 'r2', 'bucket', 'info', 'postern-releases'], { cwd: join(ROOT, 'deploy/cloudflare'), log: 'wrangler' }).catch((e) => e);
     if (who instanceof Error) fail(`wrangler can't reach the bucket postern-releases (npx wrangler@4 login):\n${who.message}`);
-    if (!skip.has('images')) {
-      const cfg = join(homedir(), '.docker', 'config.json');
-      const auths = existsSync(cfg) ? Object.keys(JSON.parse(readFileSync(cfg, 'utf8')).auths ?? {}) : [];
-      if (!auths.some((a) => a.includes('ghcr.io'))) fail('not logged in to ghcr.io (gh auth token | docker login ghcr.io -u TheOriUHD --password-stdin)');
-    }
+    // The images are pushed from the Linux build machine with this token (docker login there, logout afterwards).
+    const auth = quiet('gh', ['auth', 'status']);
+    if (!skip.has('images') && !/write:packages/.test(auth.stdout + auth.stderr)) fail('gh has no write:packages scope for pushing the images (gh auth refresh -s write:packages)');
   }
   return key;
 }
@@ -250,100 +255,39 @@ async function setVersion() {
 }
 
 // ── 4. builds ───────────────────────────────────────────────────────────────
-/** The Hub, the relay, their archives and .deb/.rpm: GoReleaser. Returns the Linux binaries by name and arch. */
-async function buildHub() {
-  if (skip.has('hub') || skipped.has('hub')) return null;
-  step('Hub (GoReleaser)');
-  const t = Date.now();
-  const out = join(PARTS_DIR, 'hub');
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
-  const args = dryRun
-    ? ['release', '--snapshot', '--clean', '--skip=sign,sbom,docker,publish,announce,validate']
-    : ['release', '--clean', '--skip=sign,sbom,docker,publish,announce'];
-  const env = { POSTERN_VERSION: version };
-  if (!dryRun) env.GITHUB_TOKEN = quiet('gh', ['auth', 'token']).stdout.trim();
-  await run('goreleaser', args, { env, log: 'hub-goreleaser' });
-  const artifacts = JSON.parse(readFileSync(join(ROOT, 'dist', 'artifacts.json'), 'utf8'));
-  const binaries = {};
-  for (const a of artifacts) {
-    if (a.type === 'Binary' && a.goos === 'linux' && ARCHES.includes(a.goarch)) {
-      const id = a.extra?.ID ?? a.extra?.Binary;
-      const dest = join(out, 'bin', `${id}-${a.goarch}`);
-      mkdirSync(dirname(dest), { recursive: true });
-      copyFileSync(join(ROOT, a.path), dest);
-      chmodSync(dest, 0o755);
-      binaries[`${id}-${a.goarch}`] = dest;
-    }
-    if (['Archive', 'Linux Package', 'Checksum'].includes(a.type)) copyFileSync(join(ROOT, a.path), join(out, a.name));
-  }
-  rmSync(join(ROOT, 'dist'), { recursive: true, force: true });
-  const files = readdirSync(out).filter((n) => statSync(join(out, n)).isFile());
-  note(`${files.length} files (${files.filter((n) => targetOf('hub', n)).length} for the feed), ${elapsed(t)}`);
-  if (!binaries['hub-amd64'] || !binaries['hub-arm64']) fail(`GoReleaser made no Linux Hub binaries (${Object.keys(binaries).join(', ')})`);
-  return binaries;
-}
+const onLinux = (command, opts = {}) => run('ssh', ['-o', 'BatchMode=yes', LINUX_HOST, command], { log: 'linux', ...opts });
+const LINUX_OUT = `${LINUX_ROOT}-out/${version}`;
 
-/** The Hub and relay images, per architecture, loaded into Docker (pushed after the question). */
-async function buildImages(binaries) {
-  if (skip.has('images') || skipped.has('images') || !binaries) return [];
+/**
+ * Everything Linux, on the Linux build machine (scripts/release/linux-build.sh): the Hub and relay with GoReleaser
+ * (archives, .deb/.rpm), their images (loaded into Docker there, pushed after the question) and the Linux app.
+ * Returns the image tags.
+ */
+async function buildOnLinux() {
+  if (skip.has('hub') || skipped.has('hub')) return [];
   const t = Date.now();
-  const built = [];
-  const commit = quiet('git', ['rev-parse', 'HEAD']).stdout.trim();
-  for (const [name, img] of Object.entries(IMAGES)) {
-    for (const arch of ARCHES) {
-      const bin = binaries[`${name}-${arch}`];
-      if (!bin) fail(`no ${name} binary for linux/${arch}`);
-      const ctx = join(WORK, 'image-context', `${name}-${arch}`);
-      rmSync(ctx, { recursive: true, force: true });
-      mkdirSync(ctx, { recursive: true });
-      copyFileSync(bin, join(ctx, img.binary));
-      chmodSync(join(ctx, img.binary), 0o755);
-      const tag = `${img.repo}:${version}-${arch}`;
-      await run('docker', [
-        'buildx', 'build', '--pull', '--load', '--platform', `linux/${arch}`, '-f', join(ROOT, img.dockerfile), '-t', tag,
-        '--label', `org.opencontainers.image.title=${img.title}`,
-        '--label', `org.opencontainers.image.version=${version}`,
-        '--label', `org.opencontainers.image.revision=${commit}`,
-        '--label', `org.opencontainers.image.source=https://github.com/${REPO}`,
-        ctx,
-      ], { log: 'images' });
-      built.push({ name, arch, tag, repo: img.repo });
-      note(`built ${tag}`);
-    }
+  // A copy of the repo, history included (GoReleaser reads the tag); node_modules there is kept between releases.
+  await onLinux(`mkdir -p ${LINUX_ROOT}`);
+  await run('rsync', ['-a', '--delete', '--filter=:- .gitignore', '--exclude=node_modules', '-e', 'ssh -o BatchMode=yes', `${ROOT}/`, `${LINUX_HOST}:${LINUX_ROOT}/`], { log: 'linux' });
+  const token = dryRun ? undefined : `${quiet('gh', ['auth', 'token']).stdout.trim()}\n`;
+  await onLinux(`bash ${LINUX_ROOT}/scripts/release/linux-build.sh ${version} ${dryRun ? 'dry' : 'release'} ~/${LINUX_OUT}`, { input: token });
+  for (const part of ['hub', 'linux']) {
+    const out = join(PARTS_DIR, part);
+    rmSync(out, { recursive: true, force: true });
+    mkdirSync(out, { recursive: true });
+    await run('rsync', ['-a', '-e', 'ssh -o BatchMode=yes', `${LINUX_HOST}:${LINUX_OUT}/${part}/`, `${out}/`], { log: 'linux' });
   }
-  rmSync(join(WORK, 'image-context'), { recursive: true, force: true });
-  note(`images built (${elapsed(t)})`);
-  return built;
-}
-
-/** The Linux app: AppImage and .deb for x64 and arm64, with the Hub binary bundled ("Run a Hub on this computer"). */
-async function buildLinux(binaries) {
-  if (skip.has('linux') || skipped.has('linux') || !binaries) return;
-  const t = Date.now();
-  const desktop = join(ROOT, 'apps/desktop');
-  const out = join(PARTS_DIR, 'linux');
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
-  const bundled = [];
-  for (const [arch, eb] of [['amd64', 'x64'], ['arm64', 'arm64']]) {
-    const dir = join(desktop, 'resources', 'hub', `linux-${eb}`);
-    mkdirSync(dir, { recursive: true });
-    copyFileSync(binaries[`hub-${arch}`], join(dir, 'hub'));
-    chmodSync(join(dir, 'hub'), 0o755);
-    bundled.push(dir);
-  }
-  rmSync(join(desktop, 'release'), { recursive: true, force: true });
-  try {
-    await run('node', ['scripts/dist.mjs', '--linux', '--x64', '--arm64', '--publish', 'never', '--version', version], { cwd: desktop, log: 'linux-app' });
-  } finally {
-    for (const dir of bundled) rmSync(dir, { recursive: true, force: true });
-  }
-  for (const n of readdirSync(join(desktop, 'release'))) {
-    if (targetOf('linux', n)) copyFileSync(join(desktop, 'release', n), join(out, n));
-  }
-  rmSync(join(desktop, 'release'), { recursive: true, force: true });
-  note(`Linux app: ${readdirSync(out).join(', ')} (${elapsed(t)})`);
+  const hubFiles = readdirSync(join(PARTS_DIR, 'hub'));
+  note(`Hub: ${hubFiles.length} files (${hubFiles.filter((n) => targetOf('hub', n)).length} for the feed)`);
+  note(`Linux app: ${readdirSync(join(PARTS_DIR, 'linux')).join(', ')}`);
+  const tags = (await onLinux(`cat ${LINUX_OUT}/images.txt`)).split('\n').filter(Boolean);
+  for (const tag of tags) note(`built ${tag} (on ${LINUX_HOST})`);
+  note(`${LINUX_HOST} done (${elapsed(t)})`);
+  if (skip.has('images')) return [];
+  return tags.map((tag) => {
+    const [name, img] = Object.entries(IMAGES).find(([, i]) => tag.startsWith(`${i.repo}:`));
+    return { name, arch: tag.split('-').pop(), tag, repo: img.repo };
+  });
 }
 
 /** The Mac app: apps/mac/scripts/package.sh <version> <outdir> (signed, notarized DMG and update zip). */
@@ -437,31 +381,37 @@ async function ask() {
 
 async function pushImages(images) {
   if (!images.length) return;
-  step('Hub image (before the feed, so a Hub never sees a version whose image is missing)');
-  for (const i of images) {
-    await run('docker', ['push', i.tag], { log: 'images-push' });
-    note(`pushed ${i.tag}`);
-  }
-  const stable = channel === 'stable';
-  const { major, minor } = parseVersion(version);
-  for (const repo of new Set(images.map((i) => i.repo))) {
-    const sources = images.filter((i) => i.repo === repo).map((i) => i.tag);
-    const tags = [version, ...(stable ? [`${major}.${minor}`, `${major}`, 'latest'] : [])];
-    await run('docker', ['buildx', 'imagetools', 'create', ...tags.flatMap((t) => ['-t', `${repo}:${t}`]), ...sources], { log: 'images-push' });
-    note(`${repo}: ${tags.join(', ')}`);
-  }
-  // The Hub image's digest goes into latest.json (hub-image.digest), so a Hub can pull exactly that image. It exists
-  // only now; latest.json is uploaded after this, so it is never published without it.
-  const hub = images.find((i) => i.repo === IMAGES.hub.repo);
-  if (hub) {
-    const out = await run('docker', ['buildx', 'imagetools', 'inspect', `${IMAGES.hub.repo}:${version}`, '--format', '{{json .Manifest}}'], { log: 'images-push' });
-    const digest = JSON.parse(out).digest;
-    if (!/^sha256:[0-9a-f]{64}$/.test(digest ?? '')) fail(`no digest for ${IMAGES.hub.repo}:${version} (${out.slice(0, 200)})`);
-    const path = join(FEED_DIR, channel, 'latest.json');
-    const manifest = JSON.parse(readFileSync(path, 'utf8'));
-    manifest.files['hub-image'] = { ...manifest.files['hub-image'], digest };
-    writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
-    note(`${IMAGES.hub.repo}:${version} is ${digest} (added to latest.json)`);
+  step(`Hub image, from ${LINUX_HOST} (before the feed, so a Hub never sees a version whose image is missing)`);
+  // Signed in to ghcr.io on the build machine only for these pushes; the token comes on stdin and is removed again.
+  await onLinux('docker login ghcr.io -u TheOriUHD --password-stdin', { input: `${quiet('gh', ['auth', 'token']).stdout.trim()}\n`, log: 'images-push' });
+  try {
+    for (const i of images) {
+      await onLinux(`docker push ${i.tag}`, { log: 'images-push' });
+      note(`pushed ${i.tag}`);
+    }
+    const stable = channel === 'stable';
+    const { major, minor } = parseVersion(version);
+    for (const repo of new Set(images.map((i) => i.repo))) {
+      const sources = images.filter((i) => i.repo === repo).map((i) => i.tag);
+      const tags = [version, ...(stable ? [`${major}.${minor}`, `${major}`, 'latest'] : [])];
+      await onLinux(`docker buildx imagetools create ${tags.map((t) => `-t ${repo}:${t}`).join(' ')} ${sources.join(' ')}`, { log: 'images-push' });
+      note(`${repo}: ${tags.join(', ')}`);
+    }
+    // The Hub image's digest goes into latest.json (hub-image.digest), so a Hub can pull exactly that image. It exists
+    // only now; latest.json is uploaded after this, so it is never published without it.
+    const hub = images.find((i) => i.repo === IMAGES.hub.repo);
+    if (hub) {
+      const out = await onLinux(`docker buildx imagetools inspect ${IMAGES.hub.repo}:${version} --format '{{json .Manifest}}'`, { log: 'images-push' });
+      const digest = JSON.parse(out).digest;
+      if (!/^sha256:[0-9a-f]{64}$/.test(digest ?? '')) fail(`no digest for ${IMAGES.hub.repo}:${version} (${out.slice(0, 200)})`);
+      const path = join(FEED_DIR, channel, 'latest.json');
+      const manifest = JSON.parse(readFileSync(path, 'utf8'));
+      manifest.files['hub-image'] = { ...manifest.files['hub-image'], digest };
+      writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
+      note(`${IMAGES.hub.repo}:${version} is ${digest} (added to latest.json)`);
+    }
+  } finally {
+    await onLinux('docker logout ghcr.io', { log: 'images-push' }).catch(() => {});
   }
 }
 
@@ -503,9 +453,8 @@ try {
   await tests();
   await setVersion();
   mkdirSync(PARTS_DIR, { recursive: true });
-  const binaries = await buildHub();
-  step('Linux app, Mac app, Windows installers and images, side by side');
-  await Promise.all([buildLinux(binaries), buildMac(), buildWindows(), buildImages(binaries).then((b) => (images = b))]);
+  step(`Builds, side by side: Hub, images and Linux app on ${LINUX_HOST}, the Mac app here, Windows on ${WIN_HOST}`);
+  await Promise.all([buildOnLinux().then((b) => (images = b)), buildMac(), buildWindows()]);
   const manifest = await feed(key);
   summary(manifest, images);
 
@@ -540,10 +489,7 @@ try {
   mainLog?.write(`✗ ${e.message}\n`);
   process.exitCode = 1;
 } finally {
-  // Dry runs leave no images behind (the Mac's disk is small); a release keeps them until they are pushed.
-  if (dryRun && images.length) {
-    quiet('docker', ['image', 'rm', ...images.map((i) => i.tag)]);
-    note(`removed the local images ${images.map((i) => i.tag).join(', ')}`);
-  }
+  // The build machine keeps nothing: the images are pushed (or not wanted) by now, a rerun builds them again.
+  if (images.length) quiet('ssh', ['-o', 'BatchMode=yes', LINUX_HOST, `docker image rm ${images.map((i) => i.tag).join(' ')} >/dev/null 2>&1; rm -rf ${LINUX_OUT}`]);
   mainLog.end();
 }

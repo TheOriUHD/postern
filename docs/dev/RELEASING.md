@@ -15,12 +15,12 @@ pnpm release 0.9.1-beta.1 --channel beta
 
 | Step | What | Where |
 |---|---|---|
-| Checks | clean tree, on `main`, version is semver and newer than the feed's, tag not taken, signing key present **and** equal to `deploy/updates/update-signing.pub`, tools there; for a real release also `gh`, the wrangler login (it reads the bucket) and the ghcr.io login | this Mac |
+| Checks | clean tree, on `main`, version is semver and newer than the feed's, tag not taken, signing key present **and** equal to `deploy/updates/update-signing.pub`, tools there (also on `atelier-linux` and `atelier-win`); for a real release also `gh` (with `write:packages`) and the wrangler login (it reads the bucket) | this Mac |
 | Tests | `go test ./...` (hub), vitest (`@postern/core`, `@postern/web`), the desktop tests, the release tooling and Worker tests | this Mac |
 | Version | `apps/web` and `apps/desktop` `package.json`; commit `release: <v>` and tag `v<v>` (local). The Hub gets it through `-ldflags` from the tag, the Mac app from `package.sh <v>` (MARKETING_VERSION), Windows from `package.ps1 -Version`. `apps/mobile` is not part of it (App Store). | this Mac |
-| Hub | GoReleaser: archives (linux and darwin, amd64 and arm64), `.deb` and `.rpm`, the relay | this Mac |
-| Images | `postern-hub` and `postern-relay`, amd64 and arm64, built with `docker buildx` from the binaries above (`deploy/docker/Dockerfile.goreleaser`), loaded locally | this Mac (Docker; amd64 runs emulated) |
-| Linux app | `apps/desktop`: AppImage and `.deb`, x64 and arm64, with the Hub binary bundled; electron-builder builds all four on macOS | this Mac |
+| Hub | the repo synced with rsync to `~/postern-release` on `atelier-linux`, then `scripts/release/linux-build.sh`: GoReleaser builds the archives (linux and darwin, amd64 and arm64), `.deb` and `.rpm`, the relay; copied back with rsync | `atelier-linux` |
+| Images | `postern-hub` and `postern-relay`, amd64 and arm64, built with `docker buildx` from the binaries above (`deploy/docker/Dockerfile.goreleaser`), loaded into Docker there | `atelier-linux` (arm64 runs emulated) |
+| Linux app | `apps/desktop`: AppImage and `.deb`, x64 and arm64, with the Hub binary bundled; copied back with rsync | `atelier-linux` |
 | Mac app | `apps/mac/scripts/package.sh <v> <outdir>`: universal, Developer ID, notarized (profile `atelier-notary`), stapled DMG and update zip | this Mac |
 | Windows | `apps/windows/scripts/sync-to-windows.sh --with-hub` to `C:/build/postern-release` on `atelier-win`, then `package.ps1 -Version <v> -OutDir …` over ssh, the installers copied back with scp | `atelier-win` |
 | Feed | every package copied to `feed/<channel>/<v>/`, signed (`<file>.sig`), `feed/<channel>/latest.json` written, `deploy/install.sh` copied to `feed/install.sh` | this Mac |
@@ -28,9 +28,11 @@ pnpm release 0.9.1-beta.1 --channel beta
 | **The question** | what will be pushed and published; type `publish` (`--yes` skips it) | |
 | Publish | 1. images pushed (`:<v>`, and for stable `:<major>.<minor>`, `:<major>`, `:latest`), the Hub image's digest added to `latest.json` as `hub-image.digest` 2. packages and their `.sig` to the bucket 3. `install.sh` 4. `<channel>/latest.json` **last** (and `beta/latest.json` too when beta's is older) 5. `git push` of `main` and the tag 6. the GitHub release on `TheOriUHD/postern` with the same files (plus `checksums.txt` and the relay archives) 7. a check of the live feed | |
 
-The Hub builds first (the Linux app bundles it and the images are made from it); then the Linux app, the Mac app,
-the Windows installers and the images build side by side. Nothing leaves the Mac before the question, apart from
-the Windows sources going to `atelier-win`.
+The three machines build side by side: `atelier-linux` the Hub first, then the images and the Linux app (the Linux app
+bundles the Hub and the images are made from it); this Mac the Mac app; `atelier-win` the Windows installers. Nothing
+is published before the question; only the sources go to the two build machines. The images are pushed from
+`atelier-linux`: the release signs Docker in there with `gh auth token` on stdin, pushes, and signs out again, and the
+images are removed from it at the end (also after a dry run).
 
 Flags: `--dry-run`, `--channel stable|beta` (a prerelease version only goes to beta), `--skip
 tests,hub,images,linux,mac,windows`, `--yes`, `--notes <url>` (default
@@ -128,8 +130,9 @@ doesn't deploy it.
 
 ```bash
 gh auth refresh -s write:packages
-gh auth token | docker login ghcr.io -u TheOriUHD --password-stdin
 ```
+
+That is all: the release signs Docker on `atelier-linux` in with this token for the pushes and out again.
 
 After the **first** push, make both packages public, or Hubs can't pull them (packages of a private repository start
 private): GitHub › your profile › Packages › `postern-hub` › Package settings › Change visibility › Public; the same
@@ -138,15 +141,22 @@ for `postern-relay`.
 ### 4. This Mac
 
 - **Go** (`hub/go.mod`'s version), **Node 24** and **pnpm** (`package.json`'s `packageManager`), `pnpm install` done.
-- **GoReleaser**: `brew install goreleaser`.
-- **Docker** with buildx: `colima start` (the images' amd64 half runs emulated; `docker run --rm --platform
-  linux/amd64 alpine uname -m` must print `x86_64`).
+- No Docker or GoReleaser needed here any more: both run on `atelier-linux`.
 - **gh** signed in with access to `TheOriUHD/postern` (`gh auth status`).
 - **Mac signing**: the Developer ID Application certificate in the login keychain and the notarization login saved
   as the keychain profile **`atelier-notary`** (both are there). Another profile: `APPLE_KEYCHAIN_PROFILE`. Keep the
   screen unlocked while notarizing (a locked keychain can't be read).
 
-### 5. The Windows build machine
+### 5. The Linux build machine
+
+`atelier-linux` (Ubuntu 24.04, x86_64, user `builder`), reached by `ssh atelier-linux` with a key, with Go in
+`/usr/local/go`, GoReleaser in `~/.local/bin` (the same version as on the Mac before: `goreleaser --version`), Node 24,
+pnpm, rsync and Docker with buildx and arm64 emulation (`docker run --rm --platform linux/arm64 alpine uname -m` prints
+`aarch64`). Releases build in `~/postern-release` (`POSTERN_RELEASE_LINUX_ROOT`; its `node_modules` is kept between
+releases) into `~/postern-release-out/<v>`. The machine is shared with other projects: nothing outside those two
+folders is touched. Another machine: `POSTERN_RELEASE_LINUX=<ssh host>`.
+
+### 6. The Windows build machine
 
 `atelier-win`, reached by `ssh atelier-win` with a key (PowerShell as the default shell), with the .NET 10 SDK, Go
 and Inno Setup 6 (`apps/windows/scripts/package.ps1` lists them). Releases build in `C:/build/postern-release`
