@@ -108,15 +108,16 @@ func (p *Platform) resolveToken(ctx context.Context, token string, viaCookie boo
 		pr       core.Principal
 		expires  string
 		authAt   sql.NullString
+		created  string
 		disabled int
 		delReq   int
 		parent   sql.NullString // companion devices: the parent device
 		parentTo sql.NullString // ... and when its newest session expires
 	)
-	err := p.d.Store.R.QueryRowContext(ctx, `SELECT s.id, s.user_id, s.device_id, s.expires_at, s.auth_at, s.trusted, u.role, u.disabled, u.delete_requested, d.client,
+	err := p.d.Store.R.QueryRowContext(ctx, `SELECT s.id, s.user_id, s.device_id, s.expires_at, s.auth_at, s.created_at, s.trusted, u.role, u.disabled, u.delete_requested, d.client,
 			d.parent_device_id, (SELECT MAX(ps.expires_at) FROM sessions ps WHERE ps.device_id = d.parent_device_id)
 		FROM sessions s JOIN users u ON u.id = s.user_id JOIN devices d ON d.id = s.device_id
-		WHERE s.token_hash = ?`, ids.Hash(token)).Scan(&pr.SessionID, &pr.UserID, &pr.DeviceID, &expires, &authAt, &pr.Trusted, &pr.Role, &disabled, &delReq, &pr.Client,
+		WHERE s.token_hash = ?`, ids.Hash(token)).Scan(&pr.SessionID, &pr.UserID, &pr.DeviceID, &expires, &authAt, &created, &pr.Trusted, &pr.Role, &disabled, &delReq, &pr.Client,
 		&parent, &parentTo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errSessionExpired
@@ -141,6 +142,7 @@ func (p *Platform) resolveToken(ctx context.Context, token string, viaCookie boo
 		return nil, httpx.Unauthorized("This account has been disabled.")
 	}
 	pr.ViaCookie = viaCookie
+	pr.CreatedAt, _ = store.ParseTime(created)
 	if authAt.Valid {
 		pr.AuthAt, _ = store.ParseTime(authAt.String)
 	}

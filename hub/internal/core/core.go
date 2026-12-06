@@ -55,6 +55,8 @@ type Principal struct {
 	// Trusted: the session may read the mailbox credentials vault (signed in
 	// with a credential, or approved by a recently authenticated session).
 	Trusted bool
+	// CreatedAt: when this session was created (the sign-in that started it).
+	CreatedAt time.Time
 }
 
 // IsAdmin reports whether the principal is a Hub administrator.

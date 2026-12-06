@@ -129,9 +129,15 @@ func (p *Platform) handleAppCode(w http.ResponseWriter, r *http.Request) error {
 		return internal(err)
 	}
 	// The app gets a session that may read the credentials vault: a stolen
-	// or long-lived browser session alone must not be enough.
-	if err := p.confirmIdentity(ctx, w, pr, u, req.Password, req.Code); err != nil {
-		return err
+	// or long-lived browser session alone must not be enough. One exception:
+	// this browser was signed in moments ago with a code that a trusted app
+	// approved (pairing). That approval is the proof; the same app could have
+	// paired the native app directly, so asking for the password again here
+	// would only be a second, pointless step.
+	if !justPairedByTrustedApp(pr) {
+		if err := p.confirmIdentity(ctx, w, pr, u, req.Password, req.Code); err != nil {
+			return err
+		}
 	}
 	ticket := ids.Token(32)
 	ap := appApproval{
@@ -231,4 +237,11 @@ func (p *Platform) handleAppToken(w http.ResponseWriter, r *http.Request) error 
 	res := is.Result
 	res.Token, res.EdgeHeaders = is.Token, p.cfg.EdgeHeaders
 	return httpx.OK(w, res)
+}
+
+// justPairedByTrustedApp: a session created within reauthWindow by a pairing a
+// trusted app approved. Such sessions are trusted but carry no credential proof
+// (AuthAt is zero), which every other trusted session has.
+func justPairedByTrustedApp(pr *core.Principal) bool {
+	return pr != nil && pr.Trusted && pr.AuthAt.IsZero() && !pr.CreatedAt.IsZero() && time.Since(pr.CreatedAt) < reauthWindow
 }

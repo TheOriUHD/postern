@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"postern/hub/internal/store"
 )
@@ -276,5 +278,45 @@ func TestHS05SetupCodeCLIAndLocalCheck(t *testing.T) {
 	req.Header.Set("CF-Connecting-IP", "198.51.100.1")
 	if p.setupFromThisMachine(req) {
 		t.Fatal("loopback proxy with forwarding headers")
+	}
+}
+
+// A browser signed in with a code that a trusted app approved (the app's sign-in
+// window: "Sign in with a code from another device") may confirm the app's sign-in
+// right away, without the password: the approving app is the proof. A browser
+// that an untrusted approval signed in, or one paired a while ago, still needs it.
+func TestAppCodeAfterPairingByTrustedApp(t *testing.T) {
+	h := newTestHub(t, nil)
+	h.setupAdmin()
+	pairBrowser := func(approver *client) *client {
+		t.Helper()
+		var pc PairingCode
+		approver.call(200, "POST", "/api/v1/pairing", nil, &pc)
+		browser := h.client("web")
+		var claim PairingClaim
+		browser.call(200, "POST", "/api/v1/pairing/claim", map[string]any{"code": pc.Code, "client": "web", "deviceName": "Sign-in window"}, &claim)
+		approver.call(204, "POST", "/api/v1/pairing/claims/"+claim.ClaimID+"/approve", nil, nil)
+		var st PairingClaimStatus
+		browser.call(200, "GET", "/api/v1/pairing/claims/"+claim.ClaimID+"?pollToken="+url.QueryEscape(claim.PollToken), nil, &st)
+		if st.Status != "approved" {
+			t.Fatalf("pairing: %+v", st)
+		}
+		return browser
+	}
+	phone, _ := h.login("ada@example.com", "ios")
+	h.ageSessions() // the phone signed in long ago; its approval still counts
+	browser := pairBrowser(phone)
+	browser.appLoginRedirect(appCodeBody(t, strings.Repeat("v3rifier-", 6)))
+
+	// Paired a while ago: the password again.
+	later := pairBrowser(phone)
+	if err := h.st.Tx(context.Background(), func(tx *store.Tx) error {
+		_, err := tx.Exec(`UPDATE sessions SET created_at = ?`, store.FormatTime(time.Now().Add(-2*reauthWindow)))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if r := later.raw("POST", "/api/v1/auth/app-code", appCodeBody(t, strings.Repeat("v3rifier-", 6)), nil); r.StatusCode != http.StatusForbidden || r.errCode(t) != "reauth_required" {
+		t.Fatalf("old pairing: %d %s", r.StatusCode, r.body)
 	}
 }
