@@ -27,13 +27,53 @@ export function displayName(a: Address | undefined, opts: { me?: string[]; meLab
   return local;
 }
 
-/** First name for compact participant lists ("Ada, Grace, me"). */
+const ARTICLES = new Set(["the", "a", "an", "die", "der", "das", "den", "le", "la", "les", "l", "el", "los", "las", "il", "lo", "gli", "de", "het", "een", "o", "os", "as", "your", "my", "our", "team", "dein", "ihr", "mein", "unser"]);
+const ORGANISATION = new Set([
+  "inc", "inc.", "ltd", "ltd.", "llc", "gmbh", "ag", "co", "co.", "corp", "corp.", "plc", "sa", "bv", "ab", "oy",
+  "team", "support", "help", "helpdesk", "service", "services", "customer", "customers", "news", "newsletter", "newsletters",
+  "digest", "daily", "weekly", "monthly", "notifications", "notification", "alerts", "alert", "updates", "update",
+  "info", "information", "mail", "mailer", "noreply", "no-reply", "bot", "app", "store", "shop", "bank", "group",
+  "club", "magazine", "insights", "billing", "accounts", "account", "security", "sales", "marketing", "office",
+  "admin", "administrator", "community", "foundation", "university", "school", "hotel", "airlines", "via", "and", "&",
+  "online", "official", "hq", "labs", "studio", "media", "press", "times", "post", "journal", "report", "review",
+]);
+const PARTICLES = new Set(["van", "von", "der", "den", "de", "da", "di", "du", "del", "della", "la", "le", "ter", "ten", "bin", "al", "zu", "y", "e"]);
+
+/**
+ * Whether a sender name reads as a person's ("Ada Lovelace", "Jean-Luc Picard"). "The Daily
+ * Byte", "GitHub Notifications" or "ACME Support" do not: cut to their first word they would
+ * say nothing ("The"). The Mac app has the same rule (PersonName in PosternKit).
+ */
+export function looksPersonal(name: string): boolean {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 4) return false;
+  const norm = (w: string) => w.toLowerCase().replace(/^[,:;]+|[,:;]+$/g, "");
+  if (ARTICLES.has(norm(words[0]!))) return false;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
+    const lower = norm(w);
+    if (ORGANISATION.has(lower)) return false;
+    if (!/^[\p{L}'’.-]+$/u.test(w)) return false;
+    if (i > 0 && PARTICLES.has(lower)) continue;
+    if (!/^\p{Lu}/u.test(w)) return false;
+    const letters = w.replace(/[^\p{L}]/gu, "");
+    // An acronym ("IBM", "AWS") is a company, not a first name.
+    if (letters.length >= 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()) return false;
+  }
+  return true;
+}
+
+/** First name for compact participant lists ("Ada, Grace, me"); a name that is not a person's stays whole. */
 export function firstName(a: Address | undefined, opts: { me?: string[]; meLabel?: string } = {}): string {
   const full = displayName(a, opts);
   if (!a?.name) return full;
   if (full === (opts.meLabel ?? "me")) return full;
-  const first = full.split(/\s+/)[0] ?? full;
-  return first.replace(/[,]$/, "");
+  const clean = full.replace(/^["']+|["']+$/g, "").trim();
+  const parts = clean.split(",").map((x) => x.trim()).filter(Boolean);
+  // "Lovelace, Ada"
+  if (parts.length === 2 && looksPersonal(`${parts[1]} ${parts[0]}`)) return parts[1]!.split(/\s+/)[0]!;
+  if (!looksPersonal(clean)) return clean;
+  return clean.split(/\s+/)[0] ?? clean;
 }
 
 /** Two-letter initials for avatars. */

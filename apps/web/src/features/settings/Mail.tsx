@@ -387,7 +387,7 @@ export function IdentitySettings() {
                       value={i.replyTo ?? ""}
                       onSave={(v) => {
                         if (v && !isValidEmail(v)) return Promise.reject(new Error(t("Enter a full email address, or leave it empty.")));
-                        return patch(i, { replyTo: v || undefined });
+                        return patch(i, { replyTo: v }); // the Hub clears it on "", and ignores a missing value
                       }}
                     />
                   </Row>
