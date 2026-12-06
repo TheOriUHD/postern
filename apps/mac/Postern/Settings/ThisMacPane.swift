@@ -76,6 +76,9 @@ struct ThisMacPane: View {
                 QuickComposeHotKey.shared.apply()
                 hotKeyNote = QuickComposeHotKey.shared.failure
             }
+            #if POSTERN_UPDATER
+            UpdateSettingsSection(updater: AppUpdates.shared)
+            #endif
             Section("Mail engine") {
                 LabeledContent("Status", value: engineText)
                 if let v = session.store?.hub?.engineVersion {

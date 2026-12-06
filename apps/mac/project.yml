@@ -10,14 +10,34 @@ options:
   developmentLanguage: en
   groupSortPosition: top
 
+# Debug: development (sandboxed, with the updater for its tests). Release: the App Store build
+# (sandboxed, no updater). Direct: the Developer ID download (not sandboxed, with the updater),
+# built by scripts/package.sh. See README.md "Direct download and updates".
+configs:
+  Debug: debug
+  Release: release
+  Direct: release
+
 settings:
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG POSTERN_UPDATER"
+    Direct:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) POSTERN_UPDATER"
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: "Developer ID Application"
+      OTHER_CODE_SIGN_FLAGS: "--timestamp"
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "15.0"
     DEVELOPMENT_TEAM: WG7XM5NA8P
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
-    MARKETING_VERSION: "0.1.0"
+    # The release script passes both: MARKETING_VERSION is the numeric x.y.z, POSTERN_VERSION the
+    # full semver (0.9.1-beta.1) the updater compares (Info.plist PosternVersion).
+    MARKETING_VERSION: "0.9.0"
+    POSTERN_VERSION: "$(MARKETING_VERSION)"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_STRICT_CONCURRENCY: complete
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -32,19 +52,11 @@ targets:
       - path: Postern
     dependencies:
       - target: PosternKit
-    entitlements:
-      path: Postern/Resources/Postern.entitlements
-      properties:
-        com.apple.security.app-sandbox: true
-        # The engine dials the Hub and the mail servers…
-        com.apple.security.network.client: true
-        # …and listens on 127.0.0.1 for the app's own API calls.
-        com.apple.security.network.server: true
-        # Attachments: open and save panels, Save to Downloads.
-        com.apple.security.files.user-selected.read-write: true
-        com.apple.security.files.downloads.read-write: true
-        # Printing a conversation.
-        com.apple.security.print: true
+    # Entitlements (checked in, not generated, so the Direct configuration can use its own file):
+    #   Postern.entitlements (Debug, Release/App Store): App Sandbox; network.client (the engine
+    #   dials the Hub and the mail servers) and network.server (it listens on 127.0.0.1 for the
+    #   app's own API calls); user-selected and Downloads read-write (attachments); print.
+    #   Postern-Direct.entitlements (Direct, Developer ID): none, no App Sandbox.
     info:
       path: Postern/Resources/Info.plist
       properties:
@@ -52,6 +64,7 @@ targets:
         CFBundleName: Postern
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        PosternVersion: $(POSTERN_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "Postern"
@@ -70,7 +83,10 @@ targets:
         NSUserActivityTypes: [app.postern.conversation]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.postern
+        # scripts/package.sh --test builds a copy with its own id (app.postern.updatetest), so a
+        # test copy never shares preferences or the sign-in with the real app.
+        POSTERN_APP_ID: app.postern
+        PRODUCT_BUNDLE_IDENTIFIER: $(POSTERN_APP_ID)
         PRODUCT_NAME: Postern
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -79,7 +95,16 @@ targets:
         ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
         ENABLE_INCOMING_NETWORK_CONNECTIONS: YES
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Postern/Resources/Postern.entitlements
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+      configs:
+        # Developer ID: no App Sandbox (an app in the sandbox can't replace its own bundle), so
+        # none of the sandbox's entitlements either. Hardened runtime stays on.
+        Direct:
+          CODE_SIGN_ENTITLEMENTS: Postern/Resources/Postern-Direct.entitlements
+          ENABLE_APP_SANDBOX: NO
+          ENABLE_OUTGOING_NETWORK_CONNECTIONS: NO
+          ENABLE_INCOMING_NETWORK_CONNECTIONS: NO
 
   PosternKit:
     type: framework

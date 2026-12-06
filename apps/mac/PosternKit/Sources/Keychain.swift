@@ -40,10 +40,17 @@ public struct SessionKeychain: Sendable {
     #if DEBUG
     /// Debug builds may use their own item (POSTERN_DEV_KEYCHAIN_SERVICE) so parallel dev copies don't collide.
     public static let standard = SessionKeychain(
-        service: ProcessInfo.processInfo.environment["POSTERN_DEV_KEYCHAIN_SERVICE"] ?? "app.postern.hub-session", account: "default")
+        service: ProcessInfo.processInfo.environment["POSTERN_DEV_KEYCHAIN_SERVICE"] ?? defaultService, account: "default")
     #else
-    public static let standard = SessionKeychain(service: "app.postern.hub-session", account: "default")
+    public static let standard = SessionKeychain(service: defaultService, account: "default")
     #endif
+
+    /// `app.postern.hub-session`; a copy with another bundle id (the update test builds of
+    /// scripts/package.sh --test) keeps its own item and never reads the real app's sign-in.
+    static var defaultService: String {
+        let id = Bundle.main.bundleIdentifier ?? "app.postern"
+        return id.hasPrefix("app.postern.") ? "\(id).hub-session" : "app.postern.hub-session"
+    }
 
     public init(service: String, account: String) {
         self.service = service

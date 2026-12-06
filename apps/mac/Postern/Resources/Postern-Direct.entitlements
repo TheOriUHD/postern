@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Developer ID build (configuration Direct, scripts/package.sh): no App Sandbox, so it can
+     replace its own bundle when it updates. Hardened runtime with no exceptions. -->
+<plist version="1.0">
+<dict/>
+</plist>

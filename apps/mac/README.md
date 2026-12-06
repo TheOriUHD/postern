@@ -3,7 +3,8 @@
 The native macOS app: SwiftUI and AppKit on the same Go mail engine the phone uses
 (`hub/engine`). The engine runs inside the app's sandbox, talks to the Hub and the mail
 servers, and serves the Hub API on a loopback port. The app is a front end on that API.
-See `docs/dev/MAC-APP-PLAN.md` for the plan. This folder covers steps 1 to 3: the engine in
+The App Store build is sandboxed; the download from the website is a Developer ID build without
+the sandbox that updates itself ([Direct download and updates](#direct-download-and-updates)). See `docs/dev/MAC-APP-PLAN.md` for the plan. This folder covers steps 1 to 3: the engine in
 a sandboxed app, the data layer, and a read-only three-column window.
 
 ## Build and run
@@ -76,15 +77,20 @@ PosternKit/Sources/
   HubSignIn.swift            app-login with PKCE, redirect parsing, code exchange
   Keychain.swift             the stored sign-in
   EmailDocument.swift        the HTML document a message body is shown in (CSP, dark mode, sizing)
-PosternKit/Tests/            decoding tests on JSON shaped like the real API; sign-in, query, document tests
+  UpdateFeed.swift           the update manifest, semver, the Ed25519 signature check (direct build only)
+  Updater.swift              the self-updater: check, download, verify, stage, swap on quit or Restart (direct build only)
+PosternKit/Tests/            decoding tests on JSON shaped like the real API; sign-in, query, document, update tests
 PosternUITests/              XCUITests that drive the app against a dev Hub (scripts/ui-test.sh)
-Postern/App/                 the App, menu commands, Settings
+Postern/App/                 the App, menu commands, Settings; Updates.swift (Check for Updates…, direct build only)
 Postern/Onboarding/          the welcome window (Hub address, sign-in)
 Postern/Main/                window model, sidebar, conversation list, conversation, mail web view
 Postern/Support/             colours, dates, avatars, device name; SystemIntegration (notifications,
                              mailto:, Dock badge, menu bar extra, quick-compose hot key, Handoff,
                              sign-in approval)
-Postern/Resources/           assets, generated Info.plist and entitlements
+Postern/Resources/           assets, generated Info.plist; Postern.entitlements (sandbox: Debug, App Store),
+                             Postern-Direct.entitlements (Developer ID: none)
+scripts/package.sh           the signed, notarized download: Postern-<version>.dmg and Postern-<version>-mac.zip
+scripts/update-e2e.sh        the self-updater end to end against a local feed
 ```
 
 ## What works
@@ -125,6 +131,83 @@ scripts/ui-test.sh ScreenshotTour     # one class, or Class/testMethod
 with two devmail mailboxes, signs in two test devices (one for the app, one for "another
 device" changes), runs the `PosternUITests` scheme and stops everything. The first run asks to
 let Xcode's test runner control the computer.
+
+## Direct download and updates
+
+The app is built in three configurations (`project.yml`):
+
+| Configuration | For | App Sandbox | Updater | Signing |
+|---|---|---|---|---|
+| Debug | development | yes | compiled in, checks by itself only when `POSTERN_UPDATE_FEED` is set | Apple Development (automatic) |
+| Release | the App Store | yes | **not compiled in** (`POSTERN_UPDATER` is off) | App Store (automatic) |
+| Direct | the download from the website | **no** | yes | Developer ID Application, hardened runtime, notarized |
+
+**Why the direct build has no App Sandbox.** An app in the sandbox can't replace its own bundle:
+Sparkle does it with XPC services and an installer launched outside the sandbox, which is a lot
+of machinery to carry for one feature. Like Atelier, the Developer ID build is not sandboxed
+and replaces itself with a small helper script, and the App Store build stays sandboxed and is
+updated by Apple. What the direct build gives up: the engine's data is in
+`~/Library/Application Support/Postern/engine` (not in a container) and the preferences in
+`~/Library/Preferences/app.postern.plist`; the sign-in stays in the login keychain. Hardened
+runtime stays on, with no exceptions. The first start of a Developer ID copy on a Mac where a
+development copy saved a sign-in asks once for keychain access (the item belongs to the other
+signature); "Always Allow" or signing in again settles it.
+
+### Building the download
+
+```sh
+apps/mac/scripts/package.sh 0.9.0 dist/                # engine, build, sign, notarize, wait, staple
+apps/mac/scripts/package.sh 0.9.0 dist/ --finish       # Apple was slow: collect it later (exit code 2 meant "still waiting")
+apps/mac/scripts/package.sh 0.9.0 dist/ --status       # just ask Apple
+```
+
+It writes `Postern-<version>.dmg` (the app and an Applications link; signed, notarized, stapled)
+and `Postern-<version>-mac.zip` (the update package, `ditto -c -k --keepParent` of the stapled
+app) and checks both with `codesign`, `spctl` and `stapler`. The version is semver: `MARKETING_VERSION`
+gets its x.y.z, Info.plist's `PosternVersion` the whole version (`0.9.1-beta.1`), which is what
+the updater compares. It needs the "Developer ID Application" certificate of team WG7XM5NA8P in
+the login keychain and the notarization login `atelier-notary` (`APPLE_KEYCHAIN_PROFILE` for
+another); a locked screen locks the keychain too. The app is sent to Apple first, then the disk
+image made from the stapled app; each waits up to 45 minutes (`POSTERN_NOTARY_WAIT`), and the
+state is kept in `build/package/<version>/`, so `--finish` resumes after a restart. Other flags:
+`--skip-engine`, `--no-notarize`, `--test` (below), `--force`.
+
+### How the updater works
+
+It follows `docs/dev/UPDATES.md`: at start and every 30 minutes (Settings ▸ This Mac ▸ Updates:
+"Check for updates automatically", channel Stable or Beta; a beta build starts on Beta) and from
+Postern ▸ Check for Updates…, it reads `<feed>/<channel>/latest.json`. The `macos-universal-zip`
+entry's Ed25519 signature is checked with the built-in public key before anything is downloaded,
+the size and sha512 after. The zip is unpacked into `~/Library/Caches/app.postern/Updates`; the new
+bundle must have the same bundle id, the version the manifest names, and a valid code signature
+(nested code included) from the same Team ID as the running app. Then it waits: the sidebar and
+the app menu offer **Restart to Update**, and quitting installs it too. A detached `/bin/sh`
+helper waits for the app to end, moves the old bundle aside, the new one in (and the old one back
+if that fails), removes the quarantine flag and, on Restart, opens it. A copy that can't replace
+itself (run from the disk image, translocated, in a folder it can't write, or sandboxed) offers the
+disk image instead, checked the same way and saved to Downloads.
+
+The feed is `https://postern-updates.theoriginuhd.de`; `POSTERN_UPDATE_FEED` overrides it in every
+build that has the updater (packages must be signed with the release key whatever the feed).
+`POSTERN_UPDATE_LOG=<file>` writes each step to a file (Debug and test builds).
+
+### Testing it
+
+```sh
+xcodebuild -scheme Postern -destination 'platform=macOS' -derivedDataPath build/DerivedData-launch \
+  CODE_SIGNING_ALLOWED=NO test -only-testing:PosternKitTests/UpdateTests
+apps/mac/scripts/update-e2e.sh                # builds 0.9.0-test.1 and -test.2 with --test if needed
+```
+
+`package.sh --test` builds a signed, unnotarized copy with its own bundle id
+(`app.postern.updatetest`: its own preferences, caches and keychain item, so it never reads the
+real app's sign-in) and a test hook (`POSTERN_UPDATE_TEST_RESTART=1` presses Restart to Update
+as soon as an update is ready). `update-e2e.sh` installs test.1 into a temporary folder (never
+`/Applications`), serves feeds signed with `~/.postern-release/update-signing.key` from
+`python3 -m http.server`, and checks that a manifest whose sha512 doesn't match its signature is
+refused before the package is requested, that a package changed after signing is refused by its
+sha512, that a good update is installed by Restart (test.2 then runs from the same place), and
+that a copy run from the disk image offers the disk image.
 
 ## What is next
 

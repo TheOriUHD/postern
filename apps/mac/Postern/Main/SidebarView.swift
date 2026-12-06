@@ -80,7 +80,12 @@ struct SidebarView: View {
         .listStyle(.sidebar)
         .accessibilityIdentifier("sidebar")
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SyncStatusFooter(store: store)
+            VStack(spacing: 0) {
+                #if POSTERN_UPDATER
+                UpdateSidebarNotice(updater: AppUpdates.shared)
+                #endif
+                SyncStatusFooter(store: store)
+            }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 340)
         .alert("New Tag", isPresented: $creatingTag) {

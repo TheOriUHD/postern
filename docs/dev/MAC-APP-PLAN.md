@@ -82,8 +82,25 @@ Not in 1.0: the rule editor as native UI, iCloud sync of anything (the Hub does 
   Keychain access group shared with nothing else, user-selected file access for
   attachments. No private API. The Go engine is a static framework inside the bundle,
   which the sandbox allows.
-- Also shipped as a notarized DMG from GitHub Releases with Sparkle updates, for people
-  who avoid the store. Same code, different signing and updater.
+- Also shipped as a notarized DMG for people who avoid the store: same code, different
+  signing and updater. Decided 2026-12-06 (see below).
+
+## Direct download (decided 2026-12-06)
+
+- A third build configuration, **Direct**: Developer ID Application (team WG7XM5NA8P),
+  hardened runtime, notarized and stapled, universal (arm64 + x86_64). Built by
+  `apps/mac/scripts/package.sh <version> <outdir>`, which writes `Postern-<version>.dmg` (the
+  download) and `Postern-<version>-mac.zip` (the update package) for the release tooling.
+- **Not sandboxed.** A sandboxed app can't replace its own bundle; Sparkle gets around that
+  with XPC services and an installer outside the sandbox. We follow Atelier instead: the
+  Developer ID build has no App Sandbox and swaps its bundle with a small detached helper
+  script; the App Store build (Release) stays sandboxed and Apple updates it. The cost: the
+  direct build's engine data and preferences live in `~/Library` rather than a container.
+- **Own updater, not Sparkle**, on the shared feed and signing scheme of `docs/dev/UPDATES.md`
+  (Ed25519 via CryptoKit, `macos-universal-zip`, signature checked before downloading, code
+  signature and Team ID of the new bundle checked before the swap). The updater is compiled
+  only with `POSTERN_UPDATER` (Debug and Direct), never into the App Store build.
+- Details and tests: `apps/mac/README.md`, "Direct download and updates".
 
 ## Order of work
 

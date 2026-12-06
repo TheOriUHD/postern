@@ -49,7 +49,7 @@ final class ComposeModel: Identifiable {
     private(set) var phase: Phase = .loading
     private(set) var saveState: SaveState = .clean
 
-    private(set) var draftId: ID
+    private(set) var draftId: PosternKit.ID
     private var created = false
     private var baseUpdatedAt: String?
 

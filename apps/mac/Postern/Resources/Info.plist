@@ -52,5 +52,7 @@
 	<array>
 		<string>app.postern.conversation</string>
 	</array>
+	<key>PosternVersion</key>
+	<string>$(POSTERN_VERSION)</string>
 </dict>
 </plist>

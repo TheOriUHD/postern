@@ -29,6 +29,9 @@ struct PosternApp: App {
             ToolbarCommands()
             TextEditingCommands()
             MailCommands()
+            #if POSTERN_UPDATER
+            UpdateCommands(updater: AppUpdates.shared)
+            #endif
         }
 
         WindowGroup("New Message", id: WindowID.compose, for: ComposeRequest.self) { $request in
@@ -80,6 +83,17 @@ struct PosternApp: App {
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
 
+        #if POSTERN_UPDATER
+        // Postern ▸ Check for Updates… (Developer ID build only).
+        Window("Software Update", id: AppUpdates.windowID) {
+            UpdateWindow(updater: AppUpdates.shared)
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .defaultPosition(.center)
+        #endif
+
         // Optional (Settings ▸ This Mac): unread count, newest mail, New Message.
         MenuBarExtra(isInserted: $menuBarShown) {
             MenuBarMenu()
@@ -103,10 +117,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         SettingsDevLaunch.openIfAsked()
         #endif
+        #if POSTERN_UPDATER
+        AppUpdates.shared.start()
+        #endif
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         Self.session?.shutdown()
+        #if POSTERN_UPDATER
+        // An update that waits is swapped in once this process has ended.
+        AppUpdates.shared.installOnQuit()
+        #endif
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
