@@ -1,0 +1,33 @@
+# The App Review demo Hub (README.md). Deploy: npm ci && npx wrangler@4 deploy
+# The reviewer's password: npx wrangler@4 secret put DEMO_PASSWORD
+name = "postern-demo"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "postern-demo.theoriginuhd.de", custom_domain = true }]
+
+[vars]
+DEMO_EMAIL = "appreview@example.com"
+PUBLIC_URL = "https://postern-demo.theoriginuhd.de"
+
+[[containers]]
+class_name = "DemoHub"
+image = "./Dockerfile"
+image_build_context = "../.."
+max_instances = 1
+instance_type = "basic"
+
+[[durable_objects.bindings]]
+name = "DEMO_HUB"
+class_name = "DemoHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DemoHub"]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true

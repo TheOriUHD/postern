@@ -228,7 +228,7 @@ Access turns it away. Setup: [Cloudflare](reach/cloudflare.md).
 
 | Variable | Default | Docker | What it does |
 |---|---|---|---|
-| `POSTERN_RELAY_URL` | empty (off) | `.env` | The push relay that wakes the iOS and Android apps through Apple and Google, like `https://relay.example.org`. Empty: no relay push; Web Push and UnifiedPush still work. See [Push relay](relay.md) and [Run your own relay](relay/run-your-own.md). |
+| `POSTERN_RELAY_URL` | empty (off) | `.env` | The push relay that wakes the iOS and Android apps through Apple and Google, like `https://relay.example.org`; for the App Store and TestFlight app, the official `https://postern-relay.theoriginuhd.de`. Empty: no relay push; Web Push and UnifiedPush still work. See [Push relay](relay.md) and [Run your own relay](relay/run-your-own.md). |
 
 `doctor` checks that the relay answers. The relay has its own settings (`RELAY_*`, `APNS_*`,
 `FCM_*`), described in [Run your own relay](relay/run-your-own.md).

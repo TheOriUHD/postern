@@ -6,8 +6,10 @@ sidebar: Run your own relay
 # Run your own relay
 
 This page sets up `postern-relay`, the program that forwards your Hub's notifications to
-Apple and Google. Read [How push works](../relay.md) first if you have not. Since there is no
-official relay yet, running your own is the only way to get phone notifications today.
+Apple and Google. Read [How push works](../relay.md) first if you have not. With the Postern
+app from the App Store or TestFlight you don't need one: use the official relay,
+`https://postern-relay.theoriginuhd.de`. Run your own for an app you build yourself, or for
+Android.
 
 What you need:
 
@@ -32,8 +34,8 @@ is signed with credentials of that app's owner:
 
 So your relay can only reach apps that you build yourself, with a bundle ID in your own Apple
 developer team and a Firebase project of your own. It cannot reach an app built and signed by
-someone else, and a future App Store build of Postern will only be reachable through a relay
-that holds the project's own APNs key.
+someone else: the App Store and TestFlight builds of Postern are reachable only through the
+official relay, which holds the project's own APNs key.
 
 The Postern app's identifiers are in `apps/mobile/app.json`: `ios.bundleIdentifier` and
 `android.package` are both `app.postern`. That bundle ID belongs to the project's Apple team,

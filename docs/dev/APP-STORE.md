@@ -22,54 +22,50 @@ The watch's screenshots show the real time of day: watchOS simulators ignore
 (`apps/watch/scripts/dev-hub.sh start && apps/watch/scripts/screenshots.sh`, then copy
 `1-inbox, 2-conversation, 4-actions, 6-reply, 7-search` of each size).
 
-## Not ready: push for App Store users
+## Push for App Store users: the official relay
 
 App Store and TestFlight builds get their device tokens from Apple's **production** push
-service, and only a relay that holds the project's APNs key (Key ID `2F2T52FY74`, team
-`WG7XM5NA8P`) can reach them. Today one relay holds it: the one on the live Hub's container,
-in **sandbox** mode for the developer build, reachable only from that Hub
-(`127.0.0.1:8090`). Without a public production relay, people who install Postern from the
-App Store get no notifications, whatever Hub they run. Review would most likely pass anyway
-(the app works without push), but it is the first thing users would miss.
+service; only a relay with the project's APNs key (Key ID `2F2T52FY74`, team `WG7XM5NA8P`)
+reaches them. That relay is the Cloudflare Worker `postern-relay` at
+**https://postern-relay.theoriginuhd.de** (`deploy/cloudflare-relay/`, same API as `relay/`,
+production APNs), live since 2026-12-06. The owner's Hub uses it; the old sandbox relay on the
+Hub's container is stopped and disabled, so the developer build on the owner's iPhone gets no
+pushes until TestFlight replaces it. Hubs use it only when their owner sets
+`POSTERN_RELAY_URL` (`docs/relay.md`). App Privacy stays "Data Not Collected" while the relay
+keeps nothing beyond delivering a push.
 
-### Plan: the official relay as a Cloudflare Worker
+## App Review access: the demo Hub
 
-The public relay runs on Cloudflare, like the update feed (`deploy/cloudflare`), not at
-home: `deploy/cloudflare-relay`, Worker `postern-relay`, at
-`https://postern-relay.theoriginuhd.de`.
+App Review signs in to a real Hub with made-up mail: **https://postern-demo.theoriginuhd.de**
+(`deploy/cloudflare-demo/`), a Cloudflare container with the released Hub and devmail. Every
+start is a fresh demo (two mailboxes, `you@work.test` and `you@personal.test`, about 120
+messages each, a new one every 20 minutes); the container has no internet access. The
+sign-in is `appreview@example.com` with the password in the Worker secret `DEMO_PASSWORD`
+(the owner's copy: `~/.private_keys/postern-app-review.txt`, never in the repository).
 
-- **Same API as `relay/`** (`docs/dev/CONTRACT.md`, "Push relay API"): `POST /v1/register`,
-  `POST /v1/push`, `GET /healthz`, same limits, error codes and results, so a Hub needs no
-  change beyond `POSTERN_RELAY_URL`.
-- **State in D1** (`postern-relay`): the registered Hubs (id, SHA-256 of the secret, name,
-  version, counters, disabled), the registration log for the limit per caller (hashed
-  address, one hour), and the APNs provider token, shared by every Worker instance so Apple's
-  20-minute refresh limit holds. No device tokens, no payloads, nothing logged about them.
-- **APNs** through `fetch` (Cloudflare reaches Apple over HTTP/2), an ES256 provider token
-  signed with WebCrypto, the same payload, headers, retry and error mapping as
-  `relay/internal/apns`. Production (`APNS_SANDBOX=false`): TestFlight and App Store builds.
-- **Limits**: registrations per caller per hour counted in D1 by `CF-Connecting-IP`; pushes
-  per Hub per minute with Workers Rate Limiting.
-- **Secrets**: the APNs key as a Worker secret (`APNS_KEY`); key id, team and topic as
-  plain variables. FCM (Android) is not part of the first version: Android has no Firebase
-  project yet, and the relay answers `platform_not_configured` like `relay/` does.
-- **Tests**: `node --test`, D1 faked with `node:sqlite`, APNs faked; part of the release
-  checks next to the feed Worker's.
+Review notes for App Store Connect (App Review Information → Notes):
 
-Then: deploy (the owner's go; the APNs key goes up as a secret), point the live Hub at it,
-install the TestFlight build on the owner's iPhone (the developer build only gets sandbox
-pushes), and give the address in `docs/relay.md`. Whether a Hub uses the official relay by
-default (empty `POSTERN_RELAY_URL` = the official one) or only when its owner sets it is a
-separate decision: default-on is what App Store users expect, opt-in is what self-hosters
-expect. App Privacy stays "Data Not Collected" only while the relay keeps nothing beyond
-delivering a push.
+> Postern is a mail client for people who run their own Postern Hub, a small server that
+> connects to their mailboxes. We set up a demo Hub with made-up mail for the review.
+>
+> To sign in: on the welcome screen tap "Enter Hub address", enter
+> postern-demo.theoriginuhd.de and tap Continue, then "Sign in with browser". Sign in on the
+> Hub's page with the user name and password above. The demo has two mailboxes with sample
+> mail; a new message arrives every 20 minutes. Sending works inside the demo only: mail to
+> any address stays in the demo server.
+>
+> Without signing in, "Try the demo" on the welcome screen opens a built-in demo with sample
+> mail on the device.
+>
+> Push notifications need the Hub's owner to turn on notifications in Settings →
+> Notifications; the demo Hub cannot send pushes.
 
 ## Not checked from here: App Store Connect
 
 The listing ("Postern: Self-Hosted Mail") can only be checked in App Store Connect:
 description, keywords, category (Productivity), age rating, support URL, privacy policy URL,
-the App Privacy questionnaire ("Data Not Collected"), the review notes (point to **Try the
-demo**), and the watch screenshots under the Apple Watch tab.
+the App Privacy questionnaire ("Data Not Collected"), the review information (sign-in and
+notes above), and the watch screenshots under the Apple Watch tab.
 
 ## Submitting
 

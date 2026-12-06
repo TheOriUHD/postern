@@ -1,0 +1,9 @@
+*
+!hub/go.mod
+!hub/go.sum
+!hub/cmd/devmail
+!hub/internal
+!hub/pkg
+!deploy/cloudflare-demo/demo-start.sh
+**/*_test.go
+**/testdata

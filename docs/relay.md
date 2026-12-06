@@ -12,10 +12,12 @@ the push relay is for, and what you set on the Hub to use one. To run a relay yo
 [What the relay sees](relay/what-it-sees.md).
 
 > [!IMPORTANT]
-> There is no official push relay to use today. The plan is to publish the address of an
-> official relay together with the releases, but no release of Postern exists yet. If you
-> want phone notifications now, you run your own relay, and you build the mobile app
-> yourself so that it matches your relay's Apple and Google credentials.
+> The official relay is **`https://postern-relay.theoriginuhd.de`**. It reaches the Postern
+> app from the App Store and TestFlight on iPhone, iPad and Apple Watch: set
+> `POSTERN_RELAY_URL=https://postern-relay.theoriginuhd.de` on your Hub
+> ([how](#set-the-relay-url-on-your-hub)). It does not reach an app you built yourself, and
+> it does not reach Android yet (no Firebase project exists for it). For those, you run
+> [your own relay](relay/run-your-own.md) with credentials that match your build.
 
 ## Why a relay exists
 
@@ -32,7 +34,8 @@ it a short message ("this device has new mail"), and the relay signs it and pass
 Apple or Google.
 
 The relay is a separate small program (`postern-relay`, in the repository's `relay/`
-folder). It has no access to your mailboxes, keeps no list of devices and stores no messages.
+folder; the official one runs the same API as a Cloudflare Worker, `deploy/cloudflare-relay/`).
+It has no access to your mailboxes, keeps no list of devices and stores no messages.
 
 Browsers and the desktop app do not need the relay (see
 [Other ways notifications arrive](#other-ways-notifications-arrive)).

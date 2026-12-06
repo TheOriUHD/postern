@@ -68,8 +68,10 @@ Downloads are on [the download page](https://postern.theoriginuhd.de/download/).
 ## Push notifications on phones
 
 Optional. Phones get notifications through a push relay that holds the Apple and Google push
-credentials for the app build. No official relay runs yet; running your own needs an Apple
-Developer account (iOS) or a Firebase project (Android). See [How push works](relay.md).
+credentials for the app build. The official relay (`https://postern-relay.theoriginuhd.de`)
+serves the App Store and TestFlight app on Apple devices; for a self-built app or Android you
+run your own, which needs an Apple Developer account (iOS) or a Firebase project (Android).
+See [How push works](relay.md).
 
 ## Building from source
 
