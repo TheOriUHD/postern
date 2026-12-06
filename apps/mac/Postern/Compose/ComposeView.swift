@@ -29,12 +29,24 @@ private struct ComposeWindowContent: View {
         _model = State(initialValue: ComposeModel(store: store, request: request))
     }
 
+    /// Under the title, as in Mail and Notes: when it goes out (Send Later), else the draft's save state.
+    private var windowSubtitle: String {
+        if let at = model.sendAt { return String(localized: "Sends \(at.formatted(date: .abbreviated, time: .shortened))") }
+        switch model.saveState {
+        case .saving: return String(localized: "Saving…")
+        case .saved: return String(localized: "Saved")
+        case .error(let m): return m
+        case .dirty, .clean: return ""
+        }
+    }
+
     var body: some View {
         ComposeView(model: model, style: .window) {
             dismiss()
         }
         .frame(minWidth: 560, idealWidth: 720, minHeight: 420, idealHeight: 640)
         .navigationTitle(model.windowTitle)
+        .navigationSubtitle(windowSubtitle)
         .task { await model.load() }
         .onDisappear {
             // Closing the window keeps the draft.
@@ -286,10 +298,9 @@ struct ComposeView: View {
     @ToolbarContentBuilder
     private var windowToolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            SendButton(model: model, send: { startSend() })
+            SendSplitButton(model: model, send: { startSend() })
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            SaveStatus(state: model.saveState)
             formatBarToggle
             RemindMenu(model: model)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
@@ -312,15 +323,19 @@ struct ComposeView: View {
     }
 
     private var inlineBar: some View {
-        HStack(spacing: 10) {
-            SendButton(model: model, send: { startSend() })
+        HStack(spacing: 14) {
+            SendSplitButton(model: model, send: { startSend() })
+            if let at = model.sendAt {
+                Text(at.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            // The rest are plain icons, one style, as in Mail's reply bar.
             RemindMenu(model: model)
-            Button { importing = true } label: { Image(systemName: "paperclip") }
-                .buttonStyle(.borderless)
-                .help("Attach Files")
-                .accessibilityLabel("Attach Files")
+                .menuStyle(.borderlessButton)
+            Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
+                .help("Attach Files (⇧⌘A)")
             formatBarToggle
-                .buttonStyle(.borderless)
             Spacer()
             SaveStatus(state: model.saveState)
             if let popOut {
@@ -329,16 +344,18 @@ struct ComposeView: View {
                         await model.save(force: true)
                         popOut()
                     }
-                } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    .buttonStyle(.borderless)
+                } label: { Label("Open in a Window", systemImage: "arrow.up.left.and.arrow.down.right") }
                     .help("Open in a Window")
             }
             Button(role: .destructive) {
                 Task { await model.discard(); close() }
-            } label: { Image(systemName: "trash") }
-                .buttonStyle(.borderless)
+            } label: { Label("Delete Draft", systemImage: "trash") }
                 .help("Delete Draft")
         }
+        .buttonStyle(.borderless)
+        .labelStyle(.iconOnly)
+        .imageScale(.large)
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
     }
@@ -480,53 +497,43 @@ private struct FieldRow<Content: View>: View {
     }
 }
 
-/// Send, with Send Later presets in its menu.
-struct SendButton: View {
+/// Send: one native split button (Send, with Send Later in its menu),
+/// so the toolbar draws it as one control instead of squeezing two into one glass pill.
+struct SendSplitButton: View {
     @Bindable var model: ComposeModel
     let send: () -> Void
     @State private var custom = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: send) {
-                Label(model.sendAt == nil ? "Send" : "Send Later", systemImage: model.sendAt == nil ? "paperplane.fill" : "clock.fill")
-                    .labelStyle(.titleAndIcon)
-            }
-            .buttonStyle(.borderedProminent)
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityIdentifier("compose.send")
-            .help(model.sendAt.map { String(localized: "Send at \($0.formatted(date: .abbreviated, time: .shortened)) (⌘↩)") } ?? String(localized: "Send (⌘↩)"))
-            .disabled(model.phase == .sending || model.phase == .loading)
-            Menu {
-                Section("Send Later") {
-                    ForEach(TimePresets.sendLater()) { p in
-                        Button("\(p.label) — \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") { model.sendAt = p.date }
-                    }
-                    Button("Pick a Date and Time…") { custom = true }
+        Menu {
+            Section("Send Later") {
+                ForEach(TimePresets.sendLater()) { p in
+                    Button("\(p.label) — \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") { model.sendAt = p.date }
                 }
-                if model.sendAt != nil {
-                    Divider()
-                    Button("Send Now Instead") { model.sendAt = nil }
-                }
-            } label: {
-                Image(systemName: "clock")
+                Button("Pick a Date and Time…") { custom = true }
             }
-            .menuIndicator(.hidden)
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Send Later")
-            .accessibilityLabel("Send Later")
-            .accessibilityIdentifier("compose.sendLater")
-            .popover(isPresented: $custom) {
-                WhenPicker(title: "Send Later", presets: TimePresets.sendLater(), current: model.sendAt) { d in
-                    model.sendAt = d
-                    custom = false
-                }
+            if model.sendAt != nil {
+                Divider()
+                Button("Send Now Instead") { model.sendAt = nil }
             }
-            if let at = model.sendAt {
-                Text(at.formatted(date: .abbreviated, time: .shortened))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        } label: {
+            Label(model.sendAt == nil ? "Send" : "Send Later", systemImage: model.sendAt == nil ? "paperplane.fill" : "clock.fill")
+                .labelStyle(.titleAndIcon)
+        } primaryAction: {
+            send()
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderedProminent)
+        .fixedSize()
+        .keyboardShortcut(.return, modifiers: .command)
+        .accessibilityIdentifier("compose.send")
+        .help(model.sendAt.map { String(localized: "Send at \($0.formatted(date: .abbreviated, time: .shortened)) (⌘↩). Click and hold for Send Later.") }
+              ?? String(localized: "Send (⌘↩). Click and hold, or use the arrow, for Send Later."))
+        .disabled(model.phase == .sending || model.phase == .loading)
+        .popover(isPresented: $custom) {
+            WhenPicker(title: "Send Later", presets: TimePresets.sendLater(), current: model.sendAt) { d in
+                model.sendAt = d
+                custom = false
             }
         }
     }
@@ -550,8 +557,13 @@ struct RemindMenu: View {
                 Button("Don't Remind Me") { model.followUpAt = nil }
             }
         } label: {
-            Label(model.followUpAt.map { String(localized: "Remind \($0.formatted(.dateTime.month().day()))") } ?? String(localized: "Remind Me"),
-                  systemImage: model.followUpAt == nil ? "bell" : "bell.fill")
+            if let at = model.followUpAt {
+                // Set: say when, so it's visible at a glance.
+                Label(String(localized: "Remind \(at.formatted(.dateTime.month().day()))"), systemImage: "bell.fill")
+                    .labelStyle(.titleAndIcon)
+            } else {
+                Label("Remind Me", systemImage: "bell")
+            }
         }
         .menuIndicator(.hidden)
         .fixedSize()

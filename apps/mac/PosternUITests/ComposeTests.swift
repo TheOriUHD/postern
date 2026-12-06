@@ -63,7 +63,8 @@ final class ComposeTests: PosternUITestCase {
     func testSendLaterAndRemindMenus() {
         launchToInbox()
         _ = newMessage()
-        element("compose.sendLater").click()
+        // Send is a split button: its arrow, on the right, opens Send Later.
+        element("compose.send").coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).click()
         XCTAssertTrue(app.menuItems["Pick a Date and Time…"].waitForExistence(timeout: 5))
         app.menuItems.element(boundBy: 0).click()
         element("compose.remind").click()
