@@ -1,8 +1,8 @@
 name: CI
 
+# Pull requests only (contributors, Dependabot), or started by hand. The maintainer's own pushes to main
+# are tested on the release machine: `pnpm release` runs every test before it builds (docs/dev/RELEASING.md).
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 

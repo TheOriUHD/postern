@@ -3,16 +3,16 @@ updates:
   - package-ecosystem: gomod
     directories: ["/hub", "/relay"]
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      go-minor:
-        update-types: [minor, patch]
+      go:
+        patterns: ["*"]
 
   - package-ecosystem: npm
     directory: "/"
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
+      interval: monthly
+    open-pull-requests-limit: 3
     groups:
       npm-minor:
         update-types: [minor, patch]
@@ -21,8 +21,14 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: docker
     directories: ["/deploy/docker", "/relay"]
     schedule:
       interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
