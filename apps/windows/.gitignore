@@ -6,3 +6,4 @@ TestResults/
 # The engine (hub binary in client mode) is built, never committed: scripts/build-engine.sh
 engine/*.exe
 devdata/
+build/

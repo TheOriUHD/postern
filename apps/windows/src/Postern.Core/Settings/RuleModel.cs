@@ -1,0 +1,636 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Postern.Core.Settings;
+
+/// <summary>One condition row of the rule editor: a local key (so its error stays with it) and the protocol JSON.</summary>
+public sealed class ConditionItem(string key, JsonObject c)
+{
+    public string Key { get; } = key;
+    public JsonObject C { get; set; } = c;
+}
+
+/// <summary>One "Then" row: an older action ({type:"archive"}, {type:"addTag",tagId}) or a newer step (RuleStep JSON).</summary>
+public sealed class ThenItem(string key, JsonObject a)
+{
+    public string Key { get; } = key;
+    public JsonObject A { get; set; } = a;
+    public string Type => RuleModel.Str(A, "type");
+}
+
+/// <summary>The rule editor's state (web: features/settings/ruleModel.ts RuleDraft).</summary>
+public sealed class RuleDraft
+{
+    public string Name { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public string Query { get; set; } = "";
+    public List<string> MailboxIds { get; set; } = [];
+    public List<ConditionItem> Conditions { get; set; } = [];
+    public List<ConditionItem> Exceptions { get; set; } = [];
+    /// <summary>"all" | "any"</summary>
+    public string Match { get; set; } = "all";
+    /// <summary>"live" | "test"</summary>
+    public string Mode { get; set; } = "live";
+    /// <summary>Live or Test was picked by hand: adding a sending step no longer changes it.</summary>
+    public bool ModeTouched { get; set; }
+    public List<ThenItem> Then { get; set; } = [];
+    public bool StopProcessing { get; set; }
+}
+
+/// <summary>
+/// The rule builder's model, a port of apps/web/src/features/settings/ruleModel.ts. Conditions and
+/// steps stay protocol JSON (packages/protocol RuleCondition / RuleStep), so nothing the editor does
+/// not know is dropped. The older actions (archive, tag, move…) and the newer steps are shown in one
+/// list; on the wire older actions go into `actions`, steps into `steps` in the order shown.
+/// </summary>
+public static class RuleModel
+{
+    public const string DefaultRedirectPrefix = "[REDIR]";
+    public static readonly string[] SendingSteps = ["redirect", "forward", "reply"];
+    public static readonly string[] TerminalSteps = ["redirect", "capture", "delete"];
+    private static readonly string[] LegacyTypes = ["archive", "markRead", "flag", "trash", "spam", "addTag", "move", "category", "notify"];
+    private static readonly string[] LegacyLocation = ["archive", "trash", "spam", "move"];
+    /// <summary>Kinds that may appear more than once (one row per tag).</summary>
+    private static readonly string[] Repeatable = ["addTag", "copy", "forward", "webhook"];
+
+    public static readonly string[] ConditionKinds = ["address", "text", "header", "has_attachments", "size", "received_time", "is_reply", "is_automated"];
+
+    /// <summary>The "Add a step" menu, grouped as in the web app.</summary>
+    public static readonly (string Label, string[] Types)[] AddGroups =
+    [
+        ("Move or remove", ["archive", "move", "copy", "spam", "delete", "capture"]),
+        ("Mark", ["markRead", "markUnread", "flag", "unflag", "addTag", "category"]),
+        ("Tell me or another service", ["notify", "notifyMessage", "webhook"]),
+        ("Send mail", ["redirect", "forward", "reply"]),
+    ];
+
+    /// <summary>Hub-only steps: devices never run them while the Hub is away.</summary>
+    public static readonly string[] HubOnly = ["redirect", "forward", "reply", "capture", "webhook", "notifyMessage"];
+
+    public static readonly string[] HeaderSuggestions = ["List-Id", "List-Unsubscribe", "Auto-Submitted", "Precedence", "X-Spam-Flag", "X-Mailer", "Authentication-Results"];
+
+    private static int _keySeq;
+    public static string NewKey() => "k" + Interlocked.Increment(ref _keySeq);
+
+    public static bool IsLegacy(JsonObject a) => LegacyTypes.Contains(Str(a, "type"));
+    public static bool IsStep(JsonObject a) => !IsLegacy(a);
+    public static bool IsTerminal(JsonObject a) => IsLegacy(a) ? LegacyLocation.Contains(Str(a, "type")) : TerminalSteps.Contains(Str(a, "type"));
+    public static bool IsSending(JsonObject a) => IsStep(a) && SendingSteps.Contains(Str(a, "type"));
+
+    // ───────────────────────────── from and to the wire ──
+
+    /// <summary>The editor state for a rule (GET /rules item), or a new rule with one empty "From contains" row.</summary>
+    public static RuleDraft FromRule(JsonObject? rule)
+    {
+        if (rule is null)
+        {
+            return new RuleDraft { Conditions = [new(NewKey(), DefaultCondition("address"))] };
+        }
+        var d = new RuleDraft
+        {
+            Name = Str(rule, "name"),
+            Enabled = Bool(rule, "enabled", true),
+            Query = Str(rule, "query"),
+            MailboxIds = StrList(rule["mailboxIds"]),
+            Conditions = ObjList(rule["conditions"]).Select(c => new ConditionItem(NewKey(), c)).ToList(),
+            Exceptions = ObjList(rule["exceptions"]).Select(c => new ConditionItem(NewKey(), c)).ToList(),
+            Match = Str(rule, "match") is "any" ? "any" : "all",
+            Mode = Str(rule, "mode") is "test" ? "test" : "live",
+            ModeTouched = true,
+            StopProcessing = Bool(rule, "stopProcessing", false),
+        };
+        d.Then.AddRange(LegacyItems(rule["actions"] as JsonObject));
+        d.Then.AddRange(ObjList(rule["steps"]).Select(s => new ThenItem(NewKey(), s)));
+        return d;
+    }
+
+    private static IEnumerable<ThenItem> LegacyItems(JsonObject? a)
+    {
+        if (a is null) yield break;
+        if (Bool(a, "archive", false)) yield return Item(new() { ["type"] = "archive" });
+        if (Str(a, "moveToFolderId") is { Length: > 0 } f) yield return Item(new() { ["type"] = "move", ["folderId"] = f });
+        if (Bool(a, "trash", false)) yield return Item(new() { ["type"] = "trash" });
+        if (Bool(a, "spam", false)) yield return Item(new() { ["type"] = "spam" });
+        if (Bool(a, "markRead", false)) yield return Item(new() { ["type"] = "markRead" });
+        if (Bool(a, "flag", false)) yield return Item(new() { ["type"] = "flag" });
+        foreach (var t in StrList(a["addTagIds"])) yield return Item(new() { ["type"] = "addTag", ["tagId"] = t });
+        if (Str(a, "category") is { Length: > 0 } c) yield return Item(new() { ["type"] = "category", ["category"] = c });
+        if (Str(a, "notify") is { Length: > 0 } n) yield return Item(new() { ["type"] = "notify", ["notify"] = n });
+    }
+
+    private static ThenItem Item(JsonObject a) => new(NewKey(), a);
+
+    /// <summary>RuleActions from the older rows.</summary>
+    public static JsonObject ActionsFromDraft(RuleDraft d)
+    {
+        var a = new JsonObject();
+        var tags = new List<string>();
+        foreach (var i in d.Then)
+        {
+            if (!IsLegacy(i.A)) continue;
+            switch (i.Type)
+            {
+                case "addTag":
+                    var t = Str(i.A, "tagId");
+                    if (t.Length > 0 && !tags.Contains(t)) tags.Add(t);
+                    break;
+                case "move":
+                    if (Str(i.A, "folderId") is { Length: > 0 } f) a["moveToFolderId"] = f;
+                    break;
+                case "category":
+                    a["category"] = Str(i.A, "category");
+                    break;
+                case "notify":
+                    a["notify"] = Str(i.A, "notify");
+                    break;
+                default:
+                    a[i.Type] = true;
+                    break;
+            }
+        }
+        if (tags.Count > 0) a["addTagIds"] = new JsonArray([.. tags.Select(x => (JsonNode)x)]);
+        return a;
+    }
+
+    public static JsonArray StepsFromDraft(RuleDraft d) =>
+        new([.. d.Then.Where(i => IsStep(i.A)).Select(i => (JsonNode)CleanStep(i.A))]);
+
+    /// <summary>Trims what was typed; leaves out optional fields that are empty.</summary>
+    public static JsonObject CleanStep(JsonObject s)
+    {
+        var type = Str(s, "type");
+        switch (type)
+        {
+            case "redirect":
+            {
+                var o = new JsonObject { ["type"] = "redirect", ["to"] = CleanList(s["to"]) };
+                if (s["subjectPrefix"] is not null) o["subjectPrefix"] = Str(s, "subjectPrefix");
+                return o;
+            }
+            case "forward":
+            {
+                var o = new JsonObject { ["type"] = "forward", ["to"] = CleanList(s["to"]) };
+                var comment = Str(s, "comment").Trim();
+                if (comment.Length > 0) o["comment"] = comment;
+                if (Bool(s, "asAttachment", false)) o["asAttachment"] = true;
+                if (!Bool(s, "keepSentCopy", true)) o["keepSentCopy"] = false;
+                return o;
+            }
+            case "reply":
+            {
+                var o = new JsonObject { ["type"] = "reply", ["text"] = Str(s, "text").Trim() };
+                if (!Bool(s, "keepSentCopy", true)) o["keepSentCopy"] = false;
+                return o;
+            }
+            case "webhook":
+                return new JsonObject { ["type"] = "webhook", ["url"] = Str(s, "url").Trim() };
+            case "notifyMessage":
+            {
+                var o = new JsonObject { ["type"] = "notifyMessage" };
+                var m = Str(s, "message").Trim();
+                if (m.Length > 0) o["message"] = m;
+                if (Bool(s, "alertChannels", false)) o["alertChannels"] = true;
+                return o;
+            }
+            case "delete":
+                return Bool(s, "permanent", false) ? new JsonObject { ["type"] = "delete", ["permanent"] = true } : new JsonObject { ["type"] = "delete" };
+            default:
+                return (JsonObject)s.DeepClone();
+        }
+    }
+
+    private static JsonArray CleanList(JsonNode? to) => new([.. StrList(to).Select(x => x.Trim()).Where(x => x.Length > 0).Select(x => (JsonNode)x)]);
+
+    public static JsonObject CleanCondition(JsonObject c)
+    {
+        var o = (JsonObject)c.DeepClone();
+        switch (Str(c, "kind"))
+        {
+            case "address":
+            case "text":
+                o["value"] = Str(c, "value").Trim();
+                break;
+            case "header":
+                var op = Str(c, "op");
+                o = new JsonObject { ["kind"] = "header", ["name"] = Str(c, "name").Trim(), ["op"] = op };
+                if (op is not ("exists" or "not_exists")) o["value"] = Str(c, "value").Trim();
+                break;
+            case "received_time":
+                o["days"] = new JsonArray([.. IntList(c["days"]).Order().Select(x => (JsonNode)x)]);
+                break;
+        }
+        return o;
+    }
+
+    /// <summary>What is sent to the Hub when the rule is saved (RuleInput).</summary>
+    public static JsonObject InputFromDraft(RuleDraft d) => new()
+    {
+        ["name"] = d.Name.Trim(),
+        ["enabled"] = d.Enabled,
+        ["query"] = d.Query.Trim(),
+        ["mailboxIds"] = new JsonArray([.. d.MailboxIds.Select(x => (JsonNode)x)]),
+        ["conditions"] = new JsonArray([.. d.Conditions.Select(x => (JsonNode)CleanCondition(x.C))]),
+        ["exceptions"] = new JsonArray([.. d.Exceptions.Select(x => (JsonNode)CleanCondition(x.C))]),
+        ["match"] = d.Match,
+        ["mode"] = d.Mode,
+        ["actions"] = ActionsFromDraft(d),
+        ["steps"] = StepsFromDraft(d),
+        ["stopProcessing"] = d.StopProcessing,
+    };
+
+    /// <summary>What "Test against recent mail" sends: rows that aren't filled in yet are left out, so the test still runs.</summary>
+    public static JsonObject TestRequestFromDraft(RuleDraft d)
+    {
+        var problems = Problems(d).Keys.ToList();
+        var copy = Clone(d);
+        copy.Then = [.. d.Then.Where(i => !problems.Any(k => k == "then." + i.Key || k.StartsWith("then." + i.Key + ".", StringComparison.Ordinal)))];
+        var input = InputFromDraft(copy);
+        input.Remove("name");
+        input.Remove("enabled");
+        return input;
+    }
+
+    private static RuleDraft Clone(RuleDraft d) => new()
+    {
+        Name = d.Name, Enabled = d.Enabled, Query = d.Query, MailboxIds = [.. d.MailboxIds], Conditions = [.. d.Conditions], Exceptions = [.. d.Exceptions],
+        Match = d.Match, Mode = d.Mode, ModeTouched = d.ModeTouched, Then = [.. d.Then], StopProcessing = d.StopProcessing,
+    };
+
+    // ───────────────────────────── defaults ──
+
+    public static JsonObject DefaultCondition(string kind) => kind switch
+    {
+        "address" => new() { ["kind"] = kind, ["part"] = "from", ["op"] = "contains", ["value"] = "" },
+        "text" => new() { ["kind"] = kind, ["part"] = "subject", ["op"] = "contains", ["value"] = "" },
+        "header" => new() { ["kind"] = kind, ["name"] = "", ["op"] = "contains", ["value"] = "" },
+        "size" => new() { ["kind"] = kind, ["op"] = "gt", ["kb"] = 1024 },
+        "received_time" => new() { ["kind"] = kind, ["days"] = new JsonArray(1, 2, 3, 4, 5), ["from"] = "18:00", ["to"] = "08:00" },
+        _ => new() { ["kind"] = kind, ["value"] = true },
+    };
+
+    public static JsonObject DefaultAction(string type, string? tagId = null, string? folderId = null) => type switch
+    {
+        "addTag" => new() { ["type"] = type, ["tagId"] = tagId ?? "" },
+        "move" or "copy" => new() { ["type"] = type, ["folderId"] = folderId ?? "" },
+        "category" => new() { ["type"] = type, ["category"] = "notifications" },
+        "notify" => new() { ["type"] = type, ["notify"] = "always" },
+        "redirect" => new() { ["type"] = type, ["to"] = new JsonArray(""), ["subjectPrefix"] = DefaultRedirectPrefix },
+        "forward" => new() { ["type"] = type, ["to"] = new JsonArray("") },
+        "reply" => new() { ["type"] = type, ["text"] = "" },
+        "webhook" => new() { ["type"] = type, ["url"] = "" },
+        _ => new() { ["type"] = type },
+    };
+
+    /// <summary>Why a step can't be added now: null (it can), "already" (left out of the menu), "terminal" or "conflict".</summary>
+    public static string? CannotAdd(RuleDraft d, string type)
+    {
+        var types = d.Then.Select(i => i.Type).ToList();
+        if (!Repeatable.Contains(type) && types.Contains(type)) return "already";
+        if (IsTerminal(DefaultAction(type)) && d.Then.Any(i => IsTerminal(i.A))) return "terminal";
+        if ((type == "markRead" && types.Contains("markUnread")) || (type == "markUnread" && types.Contains("markRead"))) return "conflict";
+        if ((type == "flag" && types.Contains("unflag")) || (type == "unflag" && types.Contains("flag"))) return "conflict";
+        return null;
+    }
+
+    public static ThenItem? TerminalItem(RuleDraft d) => d.Then.FirstOrDefault(i => IsTerminal(i.A));
+
+    public static bool HasSendingStep(RuleDraft d) => d.Then.Any(i => IsSending(i.A));
+
+    /// <summary>Adds a step. The first step that sends mail switches the rule to Test, unless the mode was picked by hand.</summary>
+    public static void AddAction(RuleDraft d, JsonObject a)
+    {
+        var firstSend = IsSending(a) && !d.Then.Any(i => IsSending(i.A));
+        d.Then.Add(new ThenItem(NewKey(), a));
+        if (firstSend && !d.ModeTouched) d.Mode = "test";
+    }
+
+    // ───────────────────────────── problems, by field ──
+
+    /// <summary>
+    /// Everything that keeps the rule from being saved, keyed by field: "name", "conditions", "then",
+    /// "conditions.&lt;key&gt;.value", "then.&lt;key&gt;.to", … (&lt;key&gt; is the row's local key).
+    /// </summary>
+    public static Dictionary<string, string> Problems(RuleDraft d)
+    {
+        var o = new Dictionary<string, string>();
+        if (d.Name.Trim().Length == 0) o["name"] = "Give the rule a name.";
+        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0) o["conditions"] = "Add a condition, or a search under Advanced.";
+        if (d.Conditions.Count > 20) o["conditions"] = "Use at most 20 conditions.";
+        if (d.Exceptions.Count > 20) o["exceptions"] = "Use at most 20 exceptions.";
+        foreach (var c in d.Conditions) ConditionProblems("conditions", c, o);
+        foreach (var c in d.Exceptions) ConditionProblems("exceptions", c, o);
+        if (d.Then.Count == 0) o["then"] = "Add at least one step.";
+        else if (StepsFromDraft(d).Count > 10) o["then"] = "Use at most 10 of the newer steps.";
+        foreach (var i in d.Then) ActionProblems(i, o);
+        var terminals = d.Then.Where(i => IsTerminal(i.A)).ToList();
+        var counted = terminals.Count(i => IsStep(i.A)) + (terminals.Any(i => IsLegacy(i.A)) ? 1 : 0);
+        if (counted > 1) o["then"] = $"Only one step can take the message out of its folder. Keep one of: {string.Join(", ", terminals.Select(i => ThenLabel(i.Type)))}.";
+        var types = d.Then.Select(i => i.Type).ToList();
+        if (types.Contains("markRead") && types.Contains("markUnread")) o["then"] = "“Mark as read” and “Mark as unread” can't be used together.";
+        if (types.Contains("flag") && types.Contains("unflag")) o["then"] = "“Star” and “Remove star” can't be used together.";
+        return o;
+    }
+
+    private static readonly Regex TimeRe = new(@"^\d\d:\d\d$");
+    private static readonly Regex UrlRe = new(@"^https?://\S+$", RegexOptions.IgnoreCase);
+
+    private static bool RegexOk(string v)
+    {
+        try
+        {
+            _ = new Regex(v, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static void ConditionProblems(string list, ConditionItem item, Dictionary<string, string> o)
+    {
+        var p = $"{list}.{item.Key}";
+        var c = item.C;
+        switch (Str(c, "kind"))
+        {
+            case "address":
+            case "text":
+            {
+                var v = Str(c, "value");
+                if (v.Trim().Length == 0) o[p + ".value"] = "Enter something to look for.";
+                else if (v.Length > 500) o[p + ".value"] = "Use at most 500 characters.";
+                else if (Str(c, "op") == "regex" && !RegexOk(v)) o[p + ".value"] = "This pattern isn't valid.";
+                break;
+            }
+            case "header":
+            {
+                if (Str(c, "name").Trim().Length == 0) o[p + ".name"] = "Enter a header name.";
+                var op = Str(c, "op");
+                if (op is not ("exists" or "not_exists"))
+                {
+                    var v = Str(c, "value");
+                    if (v.Trim().Length == 0) o[p + ".value"] = "Enter something to look for.";
+                    else if (op == "regex" && !RegexOk(v)) o[p + ".value"] = "This pattern isn't valid.";
+                }
+                break;
+            }
+            case "size":
+            {
+                var kb = Num(c["kb"]) ?? double.NaN;
+                if (!(kb >= 1 && kb <= 1_000_000)) o[p + ".kb"] = "Enter a size between 1 and 1,000,000 KB.";
+                break;
+            }
+            case "received_time":
+                if (IntList(c["days"]).Count == 0) o[p + ".days"] = "Pick at least one day.";
+                if (!TimeRe.IsMatch(Str(c, "from"))) o[p + ".from"] = "Enter a time.";
+                if (!TimeRe.IsMatch(Str(c, "to"))) o[p + ".to"] = "Enter a time.";
+                break;
+        }
+    }
+
+    private static void ActionProblems(ThenItem item, Dictionary<string, string> o)
+    {
+        var p = "then." + item.Key;
+        var a = item.A;
+        switch (item.Type)
+        {
+            case "redirect":
+            case "forward":
+            {
+                var to = StrList(a["to"]).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+                if (to.Count == 0) o[p + ".to"] = "Add at least one address.";
+                else if (to.Count > 5) o[p + ".to"] = "Use at most 5 addresses.";
+                else if (to.FirstOrDefault(x => !SettingsValidation.IsValidEmail(x)) is { } bad) o[p + ".to"] = $"“{bad}” isn't an email address.";
+                break;
+            }
+            case "reply":
+            {
+                var t = Str(a, "text");
+                if (t.Trim().Length == 0) o[p + ".text"] = "Write the reply.";
+                else if (t.Length > 10_000) o[p + ".text"] = "Use at most 10,000 characters.";
+                break;
+            }
+            case "webhook":
+                if (!UrlRe.IsMatch(Str(a, "url").Trim())) o[p + ".url"] = "Enter a web address that starts with https://";
+                break;
+            case "copy":
+            case "move":
+                if (Str(a, "folderId").Length == 0) o[p + ".folderId"] = "Pick a folder.";
+                break;
+            case "addTag":
+                if (Str(a, "tagId").Length == 0) o[p + ".tagId"] = "Pick a tag.";
+                break;
+        }
+    }
+
+    /// <summary>The condition rows are complete enough to try the rule on recent mail.</summary>
+    public static bool Testable(RuleDraft d)
+    {
+        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0) return false;
+        return !Problems(d).Keys.Any(k => k.StartsWith("conditions.", StringComparison.Ordinal) || k.StartsWith("exceptions.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The on-screen field for a Hub error path. Steps are numbered among steps only; unknown or
+    /// out-of-range paths fall back to the section ("conditions", "then", …) or "form".
+    /// </summary>
+    public static string FieldKeyForPath(RuleDraft d, string path)
+    {
+        var parts = path.Split('.');
+        var head = parts[0];
+        var idx = parts.Length > 1 ? parts[1] : null;
+        var tail = parts.Length > 2 ? "." + string.Join('.', parts[2..]) : "";
+        if (head is "conditions" or "exceptions")
+        {
+            var list = head == "conditions" ? d.Conditions : d.Exceptions;
+            return int.TryParse(idx, out var n) && n >= 0 && n < list.Count ? $"{head}.{list[n].Key}{tail}" : head;
+        }
+        if (head == "steps")
+        {
+            var steps = d.Then.Where(i => IsStep(i.A)).ToList();
+            return int.TryParse(idx, out var n) && n >= 0 && n < steps.Count ? $"then.{steps[n].Key}{tail}" : "then";
+        }
+        if (head == "actions") return "then";
+        if (head is "name" or "query" or "mailboxIds" or "match" or "mode") return head;
+        return "form";
+    }
+
+    /// <summary>First error for a row or field: the exact key, then anything under it.</summary>
+    public static string? ErrorAt(IReadOnlyDictionary<string, string> errors, string key)
+    {
+        if (errors.TryGetValue(key, out var e)) return e;
+        var k = errors.Keys.FirstOrDefault(x => x.StartsWith(key + ".", StringComparison.Ordinal));
+        return k is null ? null : errors[k];
+    }
+
+    // ───────────────────────────── words ──
+
+    public static readonly (string Value, string Label)[] AddressParts = [("from", "From"), ("to", "To"), ("cc", "Cc"), ("reply_to", "Reply-To"), ("any_recipient", "To or Cc")];
+    public static readonly (string Value, string Label)[] AddressOps = [("contains", "contains"), ("not_contains", "doesn't contain"), ("equals", "is"), ("domain", "is at domain"), ("regex", "matches pattern")];
+    public static readonly (string Value, string Label)[] TextParts = [("subject", "Subject"), ("body", "Message text"), ("attachment_name", "Attachment name")];
+    public static readonly (string Value, string Label)[] TextOps = [("contains", "contains"), ("not_contains", "doesn't contain"), ("equals", "is"), ("starts_with", "starts with"), ("ends_with", "ends with"), ("regex", "matches pattern")];
+    public static readonly (string Value, string Label)[] HeaderOps = [("exists", "is present"), ("not_exists", "is missing"), ("contains", "contains"), ("equals", "is"), ("regex", "matches pattern")];
+    public static readonly string[] Weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    public static string ConditionLabel(string kind) => kind switch
+    {
+        "address" => "Address",
+        "text" => "Text",
+        "header" => "Header",
+        "has_attachments" => "Attachments",
+        "size" => "Size",
+        "received_time" => "Time received",
+        "is_reply" => "Is a reply",
+        "is_automated" => "Sent automatically",
+        _ => kind,
+    };
+
+    /// <summary>The yes/no wording of a boolean condition.</summary>
+    public static (string Yes, string No) YesNoWords(string kind) => kind switch
+    {
+        "has_attachments" => ("Has attachments", "Has no attachments"),
+        "is_reply" => ("Is a reply", "Is not a reply"),
+        _ => ("Sent automatically (newsletters, notifications)", "Sent by a person"),
+    };
+
+    public static string ThenLabel(string type) => type switch
+    {
+        "archive" => "Archive",
+        "move" => "Move to folder",
+        "copy" => "Copy to folder",
+        "trash" => "Move to Trash",
+        "spam" => "Move to Spam",
+        "delete" => "Delete",
+        "capture" => "Capture",
+        "markRead" => "Mark as read",
+        "markUnread" => "Mark as unread",
+        "flag" => "Star",
+        "unflag" => "Remove star",
+        "addTag" => "Tag",
+        "category" => "Inbox tab",
+        "notify" => "Notify me",
+        "notifyMessage" => "Send a notification",
+        "redirect" => "Redirect",
+        "forward" => "Forward",
+        "reply" => "Reply automatically",
+        "webhook" => "Call a web address",
+        _ => type,
+    };
+
+    public static string? ThenHint(string type) => type switch
+    {
+        "archive" => "Skip the Inbox.",
+        "capture" => "Keep a copy on your Hub and take it out of the mailbox.",
+        "delete" => "Move to Trash, or delete for good.",
+        "redirect" => "Send it on unchanged, then take it out of the mailbox.",
+        "forward" => "Send a copy to someone else.",
+        "reply" => "Answer the sender with a fixed text.",
+        "webhook" => "Tell another service that mail arrived.",
+        "notifyMessage" => "A notification with your own text.",
+        "notify" => "Always or never notify for this mail.",
+        "category" => "Put it in an Inbox tab.",
+        _ => null,
+    };
+
+    private static string Label((string Value, string Label)[] list, string v) => list.FirstOrDefault(x => x.Value == v).Label ?? v;
+
+    /// <summary>One condition as a short phrase: "From is at domain “acme.com”".</summary>
+    public static string ConditionText(JsonObject c)
+    {
+        static string Q(string v) => $"“{v}”";
+        switch (Str(c, "kind"))
+        {
+            case "address": return $"{Label(AddressParts, Str(c, "part"))} {Label(AddressOps, Str(c, "op"))} {Q(Str(c, "value"))}";
+            case "text": return $"{Label(TextParts, Str(c, "part"))} {Label(TextOps, Str(c, "op"))} {Q(Str(c, "value"))}";
+            case "header":
+            {
+                var op = Str(c, "op");
+                return op is "exists" or "not_exists" ? $"{Str(c, "name")} {Label(HeaderOps, op)}" : $"{Str(c, "name")} {Label(HeaderOps, op)} {Q(Str(c, "value"))}";
+            }
+            case "has_attachments": return Bool(c, "value", true) ? "Has attachments" : "Has no attachments";
+            case "size":
+            {
+                var kb = c["kb"]?.ToString() ?? "";
+                return Str(c, "op") == "gt" ? $"Larger than {kb} KB" : $"Smaller than {kb} KB";
+            }
+            case "received_time":
+            {
+                var days = IntList(c["days"]);
+                var dayText = days.Count == 7 ? "any day" : string.Join(", ", days.Where(x => x is >= 0 and <= 6).Select(x => Weekdays[x]));
+                return $"Received {dayText}, {Str(c, "from")} to {Str(c, "to")}";
+            }
+            case "is_reply": return Bool(c, "value", true) ? "Is a reply" : "Is not a reply";
+            case "is_automated": return Bool(c, "value", true) ? "Sent automatically" : "Not sent automatically";
+            default: return Str(c, "kind");
+        }
+    }
+
+    private static string InPhrase(JsonObject c)
+    {
+        var s = ConditionText(c);
+        return Str(c, "kind") == "header" || s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+    }
+
+    /// <summary>The line under a rule in the list: what it matches.</summary>
+    public static string MatchText(JsonObject rule)
+    {
+        var conds = ObjList(rule["conditions"]);
+        var query = Str(rule, "query").Trim();
+        var parts = new List<string>();
+        if (conds.Count > 0) parts.Add(string.Join(Str(rule, "match") == "any" ? " or " : " and ", conds.Select((c, i) => i == 0 ? ConditionText(c) : InPhrase(c))));
+        if (query.Length > 0) parts.Add(conds.Count > 0 ? $"search {query}" : query);
+        var s = string.Join(" and ", parts);
+        var ex = ObjList(rule["exceptions"]);
+        if (ex.Count > 0) s += ", except " + string.Join(" or ", ex.Select(InPhrase));
+        return s;
+    }
+
+    public static string OutcomeLabel(string outcome) => outcome switch
+    {
+        "done" => "Done",
+        "simulated" => "Simulated",
+        "skipped" => "Skipped",
+        "failed" => "Failed",
+        _ => outcome,
+    };
+
+    /// <summary>The condition needs the message body, so the rule may run a little later.</summary>
+    public static bool NeedsBody(JsonObject c)
+    {
+        var kind = Str(c, "kind");
+        if (kind == "text") return Str(c, "part") != "subject";
+        if (kind != "header") return false;
+        var name = Str(c, "name").Trim();
+        if (name.Length == 0) name = "list-";
+        return !Regex.IsMatch(name, "^(list-|auto-submitted|precedence|x-auto-response-suppress|authentication-results|from|to|cc|reply-to|subject|message-id)", RegexOptions.IgnoreCase);
+    }
+
+    // ───────────────────────────── JSON helpers ──
+
+    public static string Str(JsonNode? o, string key) =>
+        o is JsonObject obj && obj[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+
+    public static bool Bool(JsonNode? o, string key, bool fallback) =>
+        o is JsonObject obj && obj[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : fallback;
+
+    public static List<string> StrList(JsonNode? n) =>
+        n is JsonArray a ? [.. a.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).Where(s => s is not null).Cast<string>()] : [];
+
+    public static List<int> IntList(JsonNode? n) =>
+        n is JsonArray a ? [.. a.Select(x => Num(x)).Where(x => x.HasValue).Select(x => (int)x!.Value)] : [];
+
+    /// <summary>A number, whether parsed from JSON or set from code (int, long, double).</summary>
+    public static double? Num(JsonNode? n)
+    {
+        if (n is not JsonValue v) return null;
+        if (v.TryGetValue<double>(out var d)) return d;
+        if (v.TryGetValue<int>(out var i)) return i;
+        if (v.TryGetValue<long>(out var l)) return l;
+        if (v.TryGetValue<float>(out var f)) return f;
+        if (v.TryGetValue<decimal>(out var m)) return (double)m;
+        return double.TryParse(v.ToJsonString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) ? d : null;
+    }
+
+    public static List<JsonObject> ObjList(JsonNode? n) =>
+        n is JsonArray a ? [.. a.OfType<JsonObject>().Select(x => (JsonObject)x.DeepClone())] : [];
+}

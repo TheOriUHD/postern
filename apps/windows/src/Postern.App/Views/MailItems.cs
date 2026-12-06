@@ -32,6 +32,9 @@ internal static class Ui
         return b;
     }
 
+    /// <summary>The colour with an opacity (tag chip backgrounds).</summary>
+    public static SolidColorBrush Brush(string? hex, double opacity) => new(Brush(hex).Color) { Opacity = opacity };
+
     public static readonly SolidColorBrush Transparent = new(Colors.Transparent);
 
     /// <summary>"14:05" today, "Tue" this week, "5 Dec" this year, else the short date.</summary>
@@ -58,7 +61,7 @@ internal static class Ui
     public static string People(IEnumerable<Address> list) => string.Join(", ", list.Select(a => a.Display));
 }
 
-public enum NavKind { Section, View, Space, Mailbox, Folder }
+public enum NavKind { Section, View, Space, Mailbox, Folder, Tag }
 
 /// <summary>One row of the navigation pane.</summary>
 public sealed class NavItem
@@ -74,16 +77,28 @@ public sealed class NavItem
     public bool Expandable { get; init; }
     public bool Expanded { get; set; }
     public string? MailboxId { get; init; }
+    public string? TagId { get; init; }
     /// <summary>Thread list for this row; null for section headers.</summary>
     public ThreadListQuery? Query { get; init; }
     public string Title { get; init; } = "";
 
     public Visibility GlyphVisibility => Kind is NavKind.View or NavKind.Folder ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MarkerVisibility => Kind is NavKind.Mailbox or NavKind.Space ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MarkerVisibility => Kind is NavKind.Mailbox or NavKind.Space or NavKind.Tag ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ChevronVisibility => Expandable ? Visibility.Visible : Visibility.Collapsed;
     public string Chevron => Expanded ? "" : "";
     public FontWeight Weight => Kind == NavKind.Mailbox ? FontWeights.SemiBold : FontWeights.Normal;
-    public string AutomationName => string.IsNullOrEmpty(Unread) ? Label : $"{Label}, {Unread} unread";
+    /// <summary>What the number means (web sidebarModel NavCount): unread (accent), items (quiet: Drafts, Scheduled), failed (red).</summary>
+    public string CountKind { get; init; } = "unread";
+    public string UnreadText => CountKind == "unread" ? Unread : "";
+    public string ItemsText => CountKind == "items" ? Unread : "";
+    public string FailedText => CountKind == "failed" ? Unread : "";
+    public override string ToString() => AutomationName;
+    public string AutomationName => string.IsNullOrEmpty(Unread) ? Label : CountKind switch
+    {
+        "items" => $"{Label}, {Unread}",
+        "failed" => $"{Label}, {Unread} not sent",
+        _ => $"{Label}, {Unread} unread",
+    };
 }
 
 public sealed class NavTemplateSelector : DataTemplateSelector
@@ -112,7 +127,8 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
         : Summary.LastFrom.Display;
     public string Subject => string.IsNullOrWhiteSpace(Summary.Subject) ? "(no subject)" : Summary.Subject;
     public string Snippet => Summary.Snippet;
-    public string Date => Ui.ShortDate(Summary.SortKey ?? Summary.LastMessageAt);
+    public string? DateOverride { get; set; }
+    public string Date => DateOverride ?? Ui.ShortDate(Summary.SortKey ?? Summary.LastMessageAt);
     public string Count => Summary.MessageCount > 1 ? Summary.MessageCount.ToString(CultureInfo.CurrentCulture) : "";
     public FontWeight SenderWeight => IsUnread ? FontWeights.Bold : FontWeights.Normal;
     public FontWeight SubjectWeight => IsUnread ? FontWeights.SemiBold : FontWeights.Normal;
@@ -120,8 +136,17 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public Visibility AttachmentIcon => Summary.HasAttachments ? Visibility.Visible : Visibility.Collapsed;
     public Visibility FlagIcon => Summary.Flagged ? Visibility.Visible : Visibility.Collapsed;
     public Visibility PinIcon => Summary.Pinned ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MuteIcon => Summary.Muted ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility FollowUpIcon => Summary.FollowUpAt is not null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DraftChip => Summary.DraftCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility VipChip => Summary.IsVip ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Up to two tag chips (comfortable density).</summary>
+    public List<TagChip> TagChips { get; init; } = [];
+    public Visibility TagVisibility => TagChips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     public string AutomationName =>
-        $"{(IsUnread ? "Unread, " : "")}{Summary.LastFrom.Display}, {Subject}, {Date}{(Summary.HasAttachments ? ", has attachments" : "")}";
+        $"{(IsUnread ? "Unread, " : "")}{Summary.LastFrom.Display}{(Summary.IsVip ? ", VIP" : "")}, {Subject}, {Date}{(Summary.HasAttachments ? ", has attachments" : "")}";
+
+    public override string ToString() => AutomationName;
 
     private static string FirstName(Address a)
     {
@@ -132,6 +157,8 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
 }
 
 /// <summary>One message in the reading pane's message list.</summary>
+public sealed record TagChip(string Name, Brush Background, Brush Foreground);
+
 public sealed class MessageItem(Message m, Brush marker)
 {
     public Message Message { get; } = m;
@@ -144,6 +171,7 @@ public sealed class MessageItem(Message m, Brush marker)
     public string Snippet => Message.Snippet;
     public FontWeight Weight => Message.Seen ? FontWeights.Normal : FontWeights.SemiBold;
     public Visibility AttachmentIcon => Message.Attachments.Any(a => !a.Inline) ? Visibility.Visible : Visibility.Collapsed;
+    public override string ToString() => $"{(Message.Seen ? "" : "Unread, ")}{From}, {Date}, {Snippet}";
 }
 
 /// <summary>Conversations, loaded page by page as the list scrolls (ISupportIncrementalLoading).</summary>

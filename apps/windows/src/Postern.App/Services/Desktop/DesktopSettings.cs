@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Postern.App.Services.Desktop;
+
+/// <summary>
+/// Windows-only choices for this computer that the web app has no equivalent for, kept in the
+/// app's own file (desktop.json next to account.json): keep running in the notification area
+/// when the window is closed, open at sign-in, and the recent searches.
+/// </summary>
+public static class DesktopSettings
+{
+    private static readonly object Gate = new();
+    private static JsonObject? _data;
+
+    private static string FilePath => Path.Combine(AppPaths.Root, "desktop.json");
+
+    public static event Action? Changed;
+
+    private static JsonObject Data
+    {
+        get
+        {
+            lock (Gate)
+            {
+                if (_data is not null) return _data;
+                try
+                {
+                    _data = File.Exists(FilePath) ? JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject : null;
+                }
+                catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+                {
+                    Log.Info("desktop settings: " + e.Message);
+                }
+                return _data ??= new JsonObject();
+            }
+        }
+    }
+
+    private static void Save()
+    {
+        lock (Gate)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppPaths.Root);
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, Data.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(tmp, FilePath, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Info("desktop settings: not saved: " + e.Message);
+            }
+        }
+        Changed?.Invoke();
+    }
+
+    private static bool Bool(string key, bool fallback) =>
+        Data[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : fallback;
+
+    private static void SetBool(string key, bool value)
+    {
+        Data[key] = value;
+        Save();
+    }
+
+    /// <summary>Closing the window keeps Postern in the notification area, where new mail still notifies.</summary>
+    public static bool KeepRunning
+    {
+        get => Bool("keepRunning", false);
+        set => SetBool("keepRunning", value);
+    }
+
+    /// <summary>
+    /// The last light/dark choice ("system" | "light" | "dark"), so the next start can give the whole
+    /// app that theme before the first window (code-built and collapsed parts resolve against it).
+    /// </summary>
+    public static string Theme
+    {
+        get => Data["theme"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "system";
+        set
+        {
+            if (Theme == value) return;
+            Data["theme"] = value;
+            Save();
+        }
+    }
+
+    /// <summary>Mirrors the Run entry (the registry is the truth; this remembers the choice).</summary>
+    public static bool OpenAtLogin
+    {
+        get => Bool("openAtLogin", false);
+        set => SetBool("openAtLogin", value);
+    }
+
+    public static IReadOnlyList<string> RecentSearches
+    {
+        get => Data["recentSearches"] is JsonArray a ? a.Select(n => n?.GetValueKind() == JsonValueKind.String ? n.GetValue<string>() : null).OfType<string>().ToList() : [];
+        set
+        {
+            Data["recentSearches"] = new JsonArray(value.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray());
+            Save();
+        }
+    }
+}

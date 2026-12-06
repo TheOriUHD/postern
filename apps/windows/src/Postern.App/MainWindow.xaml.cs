@@ -4,7 +4,11 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Postern.App.Services;
+using Postern.App.Services.Desktop;
 using Postern.App.Views;
+using Postern.Core.Compose;
+using Postern.Core.Desktop;
+using Postern.Core.Models;
 using Windows.Graphics;
 
 namespace Postern.App;
@@ -12,17 +16,30 @@ namespace Postern.App;
 /// <summary>
 /// The one main window: onboarding until a Hub is connected, then the mail window. Owns
 /// the session (engine, API, live updates) and switches screens when its status changes.
+/// Also the app's desktop side: notifications, the notification-area icon (keep running in the
+/// background), the taskbar badge and title, pairing approvals and what a second start asks for.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
     private readonly DevOptions _dev;
     private AppSession? _session;
     private MailPage? _mail;
+    private readonly TrayIcon? _tray;
+    private bool _focused;
+    private bool _quitting;
+    private string _place = "";
+    private readonly List<Func<Task>> _whenReady = [];
 
-    public MainWindow(DevOptions dev)
+    public MainWindow(DevOptions dev, bool startHidden = false)
     {
         _dev = dev;
         InitializeComponent();
+        AppTheme.Register(this);
+        if (_dev.Theme is { } theme)
+        {
+            AppTheme.Set(AppTheme.Parse(theme), remember: false);
+            AppSession.ThemeForced = true;
+        }
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -35,9 +52,41 @@ public sealed partial class MainWindow : Window
         }
         AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarRegions();
         SearchBox.SizeChanged += (_, _) => UpdateTitleBarRegions();
-        Activated += (_, e) => TitleText.Opacity = e.WindowActivationState == WindowActivationState.Deactivated ? 0.55 : 1;
+        Activated += (_, e) =>
+        {
+            _focused = e.WindowActivationState != WindowActivationState.Deactivated;
+            TitleText.Opacity = _focused ? 1 : 0.55;
+            if (_focused) UpdateBadge(force: true);
+        };
+
+        try
+        {
+            _tray = new TrayIcon();
+            _tray.OpenRequested += () => DispatcherQueue.TryEnqueue(BringToFront);
+            _tray.ComposeRequested += () => DispatcherQueue.TryEnqueue(() => WhenReady(() => { _mail?.NewMessage(); return Task.CompletedTask; }));
+            _tray.QuitRequested += () => DispatcherQueue.TryEnqueue(Quit);
+        }
+        catch (Exception e)
+        {
+            Log.Info("tray: " + e.Message);
+        }
+        UpdateTray();
+        DesktopSettings.Changed += OnDesktopSettingsChanged;
+
+        // Closing the window keeps Postern in the notification area when "Keep running" is on.
+        AppWindow.Closing += (_, e) =>
+        {
+            if (_quitting || !DesktopSettings.KeepRunning || _tray is null) return;
+            e.Cancel = true;
+            AppWindow.Hide();
+            Log.Info("window: hidden to the notification area");
+        };
         Closed += async (_, _) =>
         {
+            _quitting = true;
+            DesktopSettings.Changed -= OnDesktopSettingsChanged;
+            _tray?.Dispose();
+            Toasts.Unregister();
             if (_session is not null) await _session.DisposeAsync();
         };
 
@@ -46,9 +95,12 @@ public sealed partial class MainWindow : Window
         else StartSession(account);
 
         if (_dev.IsSmoke) _ = SmokeAsync();
+        if (startHidden) Log.Info("window: started in the background (notification area)");
     }
 
     public AutoSuggestBox Search => SearchBox;
+
+    private nint Hwnd => WinRT.Interop.WindowNative.GetWindowHandle(this);
 
     /// <summary>The search box is the only interactive element in the title bar: let clicks through to it.</summary>
     private void UpdateTitleBarRegions()
@@ -98,10 +150,19 @@ public sealed partial class MainWindow : Window
 
     private void StartSession(Account account)
     {
-        _session = new AppSession(account, DispatcherQueue);
-        _session.StatusChanged += OnStatusChanged;
+        var s = _session = new AppSession(account, DispatcherQueue);
+        s.StatusChanged += OnStatusChanged;
+        s.Notified += n => { if (_session == s) OnNotified(s, n); };
+        s.PairingRequested += p => { if (_session == s) OnPairingRequested(s, p); };
+        s.InboxUnreadChanged += _ => { if (_session == s) UpdateBadge(); };
+        s.SettingsChanged += () =>
+        {
+            if (_session != s) return;
+            AppAccent.Apply(s.Setting("accent", AppAccent.Default));
+            UpdateBadge(force: true);
+        };
         Host.Content = new StatusPage(StatusPage.Mode.Starting, account.HubName);
-        _ = _session.StartAsync();
+        _ = s.StartAsync();
     }
 
     private void OnStatusChanged()
@@ -112,15 +173,22 @@ public sealed partial class MainWindow : Window
             case SessionStatus.Ready:
                 if (_mail is null)
                 {
-                    _mail = new MailPage(s, SearchBox, () => WinRT.Interop.WindowNative.GetWindowHandle(this));
+                    _mail = new MailPage(s, SearchBox, () => Hwnd);
                     _mail.SignOutRequested += async () =>
                     {
                         Host.Content = new StatusPage(StatusPage.Mode.SigningOut, s.Account.HubName);
                         await s.SignOutAsync();
                     };
+                    _mail.PlaceChanged += place =>
+                    {
+                        _place = place;
+                        UpdateBadge();
+                    };
                     Host.Content = _mail;
                     SearchBox.Visibility = Visibility.Visible;
                     UpdateTitleBarRegions();
+                    if (_dev.Open is { } open) DispatcherQueue.TryEnqueue(() => OpenDevTarget(open));
+                    RunWhenReady();
                 }
                 _mail.SetRestarting(false);
                 break;
@@ -143,7 +211,199 @@ public sealed partial class MainWindow : Window
             case SessionStatus.SignedOut:
                 var problem = s.Problem;
                 _session = null;
+                _place = "";
+                Taskbar.SetUnread(Hwnd, 0, AppAccent.Current);
                 ShowOnboarding(problem);
+                break;
+        }
+    }
+
+    // ───────────────────────────────────────── desktop: window ──
+
+    /// <summary>Shows the window (from the notification area, minimized or behind others) and brings it to the front.</summary>
+    public void BringToFront()
+    {
+        AppWindow.Show();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
+        Activate();
+        Native.SetForegroundWindow(Hwnd);
+        Taskbar.Invalidate();
+        UpdateBadge();
+    }
+
+    private bool WindowVisible => AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+
+    /// <summary>Quit from the notification area: really closes, whatever "Keep running" says.</summary>
+    private void Quit()
+    {
+        Log.Info("quit from the notification area");
+        _quitting = true;
+        Close();
+        Application.Current.Exit();
+    }
+
+    private void OnDesktopSettingsChanged() => DispatcherQueue.TryEnqueue(UpdateTray);
+
+    private void UpdateTray()
+    {
+        if (_tray is null) return;
+        if (DesktopSettings.KeepRunning) _tray.Show();
+        else
+        {
+            _tray.Hide();
+            // Nothing to come back to: a hidden window without the icon would be unreachable.
+            if (!AppWindow.IsVisible && !_quitting) BringToFront();
+        }
+    }
+
+    /// <summary>Taskbar overlay with the Inbox unread count, the tray tooltip and the window title.</summary>
+    private void UpdateBadge(bool force = false)
+    {
+        var unread = _session?.InboxUnread ?? 0;
+        Title = DesktopRules.WindowTitle(unread, _place);
+        _tray?.SetTooltip(DesktopRules.TrayTooltip(unread));
+        if (force) Taskbar.Invalidate();
+        Taskbar.SetUnread(Hwnd, unread, AppAccent.Current);
+    }
+
+    // ───────────────────────────────────────── desktop: activation ──
+
+    private void WhenReady(Func<Task> a)
+    {
+        if (_mail is not null && _session?.Api is not null)
+        {
+            _ = Run(a);
+            return;
+        }
+        _whenReady.Add(a);
+    }
+
+    private void RunWhenReady()
+    {
+        var list = _whenReady.ToList();
+        _whenReady.Clear();
+        foreach (var a in list) _ = Run(a);
+    }
+
+    private static async Task Run(Func<Task> a)
+    {
+        try
+        {
+            await a();
+        }
+        catch (Exception e)
+        {
+            Log.Info("desktop action: " + e.Message);
+        }
+    }
+
+    /// <summary>A start of Postern asked for something: write to a mailto: link, a new message, the Inbox.</summary>
+    public void HandleLaunch(DesktopRules.LaunchRequest req, bool redirected)
+    {
+        if (req.Mailto is { } url)
+        {
+            var parts = Addresses.ParseMailto(url);
+            Log.Info("launch: mailto " + (parts is null ? "(unreadable)" : $"to={parts.To.Count}"));
+            if (parts is not null)
+                WhenReady(() =>
+                {
+                    ComposeWindow.Open(_session!, new ComposeRequest("mailto", Mailto: parts));
+                    return Task.CompletedTask;
+                });
+            else if (redirected) BringToFront();
+            return;
+        }
+        if (req.Compose)
+        {
+            WhenReady(() =>
+            {
+                _mail!.NewMessage();
+                return Task.CompletedTask;
+            });
+            return;
+        }
+        if (req.Inbox)
+        {
+            BringToFront();
+            WhenReady(() =>
+            {
+                _mail!.GoInbox();
+                return Task.CompletedTask;
+            });
+            return;
+        }
+        if (redirected) BringToFront();
+    }
+
+    /// <summary>A notification (or one of its buttons) was pressed.</summary>
+    public void HandleToast(ToastAction a)
+    {
+        if (a.Action is "open" or "reply") BringToFront();
+        WhenReady(async () =>
+        {
+            var s = _session!;
+            var id = await s.Api!.ResolveNotificationThreadAsync(a.ThreadId, a.MessageIdHeader, TimeSpan.FromSeconds(4));
+            Log.Info($"notification: {a.Action} -> thread {(id is null ? "(none)" : "found")}");
+            if (id is null)
+            {
+                if (a.Action is "open" or "reply") _mail?.ShowNotice("That message isn't on this device yet. Try again in a moment.");
+                return;
+            }
+            switch (a.Action)
+            {
+                case "archive":
+                    await _mail!.Archive([id]);
+                    Toasts.Remove(a.MessageIdHeader);
+                    break;
+                case "read":
+                    await _mail!.MarkRead([id], true);
+                    Toasts.Remove(a.MessageIdHeader);
+                    break;
+                case "reply":
+                    await _mail!.ReplyToThreadAsync(id);
+                    break;
+                default:
+                    await _mail!.ShowThreadAsync(id);
+                    break;
+            }
+        });
+    }
+
+    // ───────────────────────────────────────── desktop: notifications ──
+
+    private void OnNotified(AppSession s, MailNotification n)
+    {
+        var visible = WindowVisible;
+        var channel = DesktopRules.Channel(focused: _focused && visible, visible, enabled: s.DeviceBool("notifications", true));
+        Log.Info($"notify: {n.Kind} {n.Id} -> {channel} (focused={_focused}, visible={visible})");
+        var mailbox = n.MailboxId is { } mb ? s.State.Mailbox(mb)?.Email : null;
+        if (channel == NotifyChannel.System && Toasts.Show(n, mailbox, s.DeviceBool("sound", true))) return;
+        if (channel == NotifyChannel.None || !visible) return;
+        var canOpen = n.ThreadId is not null || n.MessageIdHeader is not null;
+        _mail?.ShowNotification(n, canOpen ? () => { HandleToast(new ToastAction("open", n.ThreadId, n.MessageIdHeader)); return Task.CompletedTask; } : null);
+    }
+
+    private void OnPairingRequested(AppSession s, WsPairingRequest p)
+    {
+        if (!WindowVisible) BringToFront();
+        var ctx = new Views.Settings.SettingsContext(s, this, (message, label, action, error, ms) =>
+        {
+            if (_mail is not null) _mail.ShowNotice(message, error, ms, label, action);
+        });
+        _ = Views.Settings.PairingApprovalDialog.ShowAsync(ctx, p.ClaimId, p.DeviceName, p.Client, p.ExpiresAt, p.Code ?? "");
+    }
+
+    /// <summary>--open TARGET (Debug): settings[:section], compose, palette.</summary>
+    private void OpenDevTarget(string target)
+    {
+        var (what, arg) = target.Split(':', 2) is [var a, var b] ? (a, b) : (target, null);
+        switch (what)
+        {
+            case "settings":
+                Views.Settings.SettingsWindow.Open(_session!, arg);
+                break;
+            default:
+                _mail?.OpenDevTarget(what, arg);
                 break;
         }
     }

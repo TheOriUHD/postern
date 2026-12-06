@@ -406,3 +406,19 @@ public sealed record CheckMailRequest
 {
     public string? MailboxId { get; init; }
 }
+
+/// <summary>One answer of POST /api/v1/commands.</summary>
+public sealed record CommandResult
+{
+    public string Id { get; init; } = "";
+    public bool Ok { get; init; }
+    public ApiError? Error { get; init; }
+    public JsonElement? Data { get; init; }
+}
+
+/// <summary>POST /api/v1/commands → results in command order, and the change-feed position after the batch.</summary>
+public sealed record CommandBatchResult
+{
+    public List<CommandResult> Results { get; init; } = [];
+    public long? Cursor { get; init; }
+}

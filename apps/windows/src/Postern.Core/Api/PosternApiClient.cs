@@ -25,6 +25,9 @@ public sealed class PosternApiException : Exception
     public string Code { get; }
 
     public bool IsUnauthorized => Code == "unauthorized" || Status == HttpStatusCode.Unauthorized;
+
+    /// <summary>The error's details as the server sent them (a 409 conflict on a draft carries {draft}).</summary>
+    public System.Text.Json.JsonElement? Details { get; init; }
 }
 
 /// <summary>Arguments of GET /api/v1/threads (protocol ThreadListQuery).</summary>
@@ -60,7 +63,7 @@ public sealed record ThreadListQuery
 /// Typed client for the API the local engine serves on 127.0.0.1 (the same API as the
 /// Hub, docs/dev/DIRECT-MODE.md). Authenticates with the engine's local token.
 /// </summary>
-public sealed class PosternApiClient
+public sealed partial class PosternApiClient
 {
     /// <summary>Value of the X-MC-Client header (protocol CLIENT_HEADER); the Windows app is a "desktop" client.</summary>
     public const string ClientKind = "desktop";
@@ -218,7 +221,7 @@ public sealed class PosternApiClient
         {
             var parsed = JsonSerializer.Deserialize(body, PosternJsonContext.Default.ApiErrorBody);
             if (parsed?.Error is { } e && !string.IsNullOrEmpty(e.Code))
-                return new PosternApiException(status, e.Code, string.IsNullOrEmpty(e.Message) ? e.Code : e.Message);
+                return new PosternApiException(status, e.Code, string.IsNullOrEmpty(e.Message) ? e.Code : e.Message) { Details = e.Details };
         }
         catch (JsonException)
         {

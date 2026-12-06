@@ -1,0 +1,1568 @@
+using System.Globalization;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Postern.App.Services;
+using Postern.Core.Api;
+using Postern.Core.Commands;
+using Postern.Core.Models;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
+using Windows.UI.Core;
+
+namespace Postern.App.Views;
+
+/// <summary>
+/// Conversation actions, as in the web app (features/mail/actions.ts): applied on screen at once,
+/// sent to the engine as one command batch, said in the undo bar with Undo (Z / Ctrl+Z too),
+/// moving on to the next conversation when the open one leaves the list. Menus: the reading pane's
+/// command bar, the row context menu, the bulk bar for a selection, drag and drop onto folders.
+/// </summary>
+public sealed partial class MailPage : ICommandContext
+{
+    private const int UndoMs = 6000;
+    private CommandRunner _runner = null!;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _undoTimer;
+    private UndoEntry? _undoShown;
+    private Func<Task>? _noteAction;
+    private readonly Dictionary<string, ThreadSummary> _removed = [];
+    private readonly ShortcutMatcher _keys = new();
+    private DateTimeOffset _openedAt;
+
+    // ───────────────────────────────────────── command context ──
+
+    ThreadSummary? ICommandContext.Thread(string id) =>
+        _threads?.FirstOrDefault(t => t.Id == id)?.Summary ?? (_detail?.Thread.Id == id ? _detail.Thread : _removed.GetValueOrDefault(id));
+
+    Message? ICommandContext.Message(string id) => _detail?.Messages.FirstOrDefault(m => m.Id == id);
+    Folder? ICommandContext.Folder(string id) => _s.State.Folder(id);
+    IEnumerable<Folder> ICommandContext.Folders => _s.State.AllFolders;
+    private ICommandContext Ctx => this;
+
+    /// <summary>Reader bar buttons shown as an icon only while they sit in the bar.</summary>
+    private readonly HashSet<AppBarButton> _iconOnly = [];
+
+    private static void IconOnly(AppBarButton c, bool iconOnly)
+    {
+        if (iconOnly)
+        {
+            // As narrow as the icon (the default keeps the room of the hidden label).
+            c.LabelPosition = CommandBarLabelPosition.Collapsed;
+            c.Width = 44;
+            c.MinWidth = 0;
+        }
+        else
+        {
+            // In "See more" a command needs its name.
+            c.LabelPosition = CommandBarLabelPosition.Default;
+            c.ClearValue(WidthProperty);
+            c.ClearValue(MinWidthProperty);
+        }
+    }
+
+    private void InitActions()
+    {
+        // The event names no items: once the bar has moved them, each button says where it is.
+        ReaderBar.DynamicOverflowItemsChanging += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            foreach (var c in _iconOnly) IconOnly(c, !c.IsInOverflow);
+        });
+        _runner = new CommandRunner(new ApiCommandSender(() => _s.Api), () => this);
+        _runner.Applied += cmds => OnUi(() => ApplyLocally(cmds));
+        _runner.Failed += (cmds, message) => OnUi(() =>
+        {
+            ShowNote($"Couldn't {Verb(cmds[0].Type)}, so it was put back. {message}", error: true);
+            _ = ReloadListAsync(keepSelection: true);
+            if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: true);
+        });
+        _s.SettingsChanged += ApplySettings;
+        ApplySettings();
+
+        PreviewKeyDown += OnShortcutKeyDown;
+        CharacterReceived += OnShortcutCharacter;
+        BuildBulkBar();
+    }
+
+    private void OnUi(Action a)
+    {
+        if (DispatcherQueue.HasThreadAccess) a();
+        else DispatcherQueue.TryEnqueue(() => a());
+    }
+
+    private void ApplySettings()
+    {
+        _keys.SingleKeysOff = _s.Setting("shortcuts", "default") == "off";
+        var custom = new Dictionary<string, string>();
+        if (_s.AccountSettings["customShortcuts"] is System.Text.Json.Nodes.JsonObject o)
+            foreach (var (k, v) in o) if (v?.GetValueKind() == System.Text.Json.JsonValueKind.String) custom[k] = v.GetValue<string>();
+        _keys.SetBindings(custom);
+        ApplyDensity();
+        ApplyReading();
+        // The Screener entry follows its setting.
+        if (_nav.Count > 0) BuildNav();
+    }
+
+    private static string Verb(string type) => type switch
+    {
+        "thread.archive" => "archive",
+        "thread.moveToInbox" => "move it to the Inbox",
+        "thread.trash" => "move it to Trash",
+        "thread.markRead" => "change the read state",
+        "thread.flag" => "change the star",
+        "thread.move" => "move it",
+        "thread.snooze" => "snooze it",
+        "thread.followUp" => "set the follow-up",
+        "thread.spam" => "change spam",
+        "thread.tag" => "change the tag",
+        "thread.pin" => "pin it",
+        "thread.mute" => "mute it",
+        "thread.delete" => "delete it",
+        _ => "do that",
+    };
+
+    // ───────────────────────────────────────────── targets ──
+
+    private List<ThreadItem> SelectedThreads => ThreadList.SelectedItems.OfType<ThreadItem>().ToList();
+
+    /// <summary>The selection first, then the open conversation.</summary>
+    private List<string> Targets()
+    {
+        var sel = SelectedThreads;
+        if (sel.Count > 0) return sel.Select(t => t.Id).ToList();
+        return _shownThreadId is { } id ? [id] : [];
+    }
+
+    private ThreadSummary? Summary(string id) => Ctx.Thread(id);
+
+    private bool InTrashOrSpam => _query.View is "trash" or "spam"
+        || (_query.View.StartsWith("folder:", StringComparison.Ordinal) && _s.State.Folder(_query.View[7..])?.Role is FolderRoles.Trash or FolderRoles.Spam);
+
+    private static string Count(int n, string one, string many) => n == 1 ? one : many.Replace("{n}", n.ToString(CultureInfo.CurrentCulture), StringComparison.Ordinal);
+
+    // ───────────────────────────────────────────── actions ──
+
+    private async Task RunAsync(string label, IReadOnlyList<MailCommand> commands, bool undoable = true)
+    {
+        var (undo, _) = await _runner.RunAsync(label, commands, undoable);
+        if (undo is not null) ShowUndo(undo);
+        else if (label.Length > 0) ShowNote(label);
+    }
+
+    public Task Archive(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask : InTrashOrSpam
+        ? RunAsync(Count(ids.Count, "Moved to Inbox", "Moved {n} conversations to Inbox"), [MailCommand.MoveToInbox(ids)])
+        : RunAsync(Count(ids.Count, "Archived", "Archived {n} conversations"), [MailCommand.Archive(ids)]);
+
+    public Task MoveToInbox(IReadOnlyList<string> ids) =>
+        RunAsync(Count(ids.Count, "Moved to Inbox", "Moved {n} conversations to Inbox"), [MailCommand.MoveToInbox(ids)]);
+
+    public Task Trash(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask
+        : RunAsync(Count(ids.Count, "Moved to Trash", "Moved {n} conversations to Trash"), [MailCommand.Trash(ids)]);
+
+    public async Task DeleteForever(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0) return;
+        var ok = await ConfirmAsync(Count(ids.Count, "Delete this conversation forever?", "Delete {n} conversations forever?"),
+            "It can't be brought back.", "Delete forever");
+        if (!ok) return;
+        await RunAsync("", [MailCommand.DeleteForever(ids)], undoable: false);
+        ShowNote(Count(ids.Count, "Deleted forever", "Deleted {n} conversations forever"));
+    }
+
+    public Task Spam(IReadOnlyList<string> ids, bool spam) => ids.Count == 0 ? Task.CompletedTask : RunAsync(spam
+        ? Count(ids.Count, "Reported as spam", "Reported {n} conversations as spam")
+        : Count(ids.Count, "Moved to Inbox", "Moved {n} conversations to Inbox"), [MailCommand.Spam(ids, spam)]);
+
+    public async Task MarkRead(IReadOnlyList<string> ids, bool read)
+    {
+        if (ids.Count == 0) return;
+        var label = read ? Count(ids.Count, "Marked as read", "Marked {n} as read") : Count(ids.Count, "Marked as unread", "Marked {n} as unread");
+        if (!read && _shownThreadId is { } open && ids.Contains(open))
+        {
+            // Marked unread while reading it: back to the list, where the change can be seen.
+            LeaveReader(open);
+        }
+        var (undo, _) = await _runner.RunAsync(label, [MailCommand.MarkRead(ids, read)]);
+        if (undo is not null && (ids.Count > 1 || !read)) ShowUndo(undo);
+    }
+
+    public Task Star(IReadOnlyList<string> ids, bool? flagged = null)
+    {
+        if (ids.Count == 0) return Task.CompletedTask;
+        var next = flagged ?? !ids.All(id => Summary(id)?.Flagged == true);
+        return _runner.RunAsync("", [MailCommand.Flag(ids, next)], undoable: false);
+    }
+
+    public Task Pin(IReadOnlyList<string> ids, bool? pinned = null)
+    {
+        if (ids.Count == 0) return Task.CompletedTask;
+        var next = pinned ?? !ids.All(id => Summary(id)?.Pinned == true);
+        return RunAsync(next ? "Pinned to the top of your Inbox" : "Unpinned", [MailCommand.Pin(ids, next)]);
+    }
+
+    public Task Mute(IReadOnlyList<string> ids, bool? muted = null)
+    {
+        if (ids.Count == 0) return Task.CompletedTask;
+        var next = muted ?? !ids.All(id => Summary(id)?.Muted == true);
+        // Muting also takes the conversation out of the Inbox; Undo puts it back there too.
+        return next
+            ? RunAsync("Muted. New replies skip your Inbox.", [MailCommand.Mute(ids, true), MailCommand.Archive(ids)])
+            : RunAsync("Unmuted", [MailCommand.Mute(ids, false)]);
+    }
+
+    public Task Snooze(IReadOnlyList<string> ids, DateTime local)
+    {
+        var until = new DateTimeOffset(local);
+        return RunAsync("Snoozed until " + Presets.Describe(local, DateTime.Now), [MailCommand.Snooze(ids, until)]);
+    }
+
+    public Task Unsnooze(IReadOnlyList<string> ids) => RunAsync("Back in your Inbox", [MailCommand.Snooze(ids, null)]);
+
+    public Task FollowUp(IReadOnlyList<string> ids, DateTime? local) => local is { } at
+        ? RunAsync($"Follow-up set for {Presets.Describe(at, DateTime.Now)}. You'll be reminded if nobody replies.", [MailCommand.FollowUp(ids, new DateTimeOffset(at))])
+        : RunAsync("Follow-up removed", [MailCommand.FollowUp(ids, null)]);
+
+    public Task Move(IReadOnlyList<string> ids, Folder folder) =>
+        RunAsync($"Moved to {folder.Name}", [MailCommand.Move(ids, folder.Id)]);
+
+    public Task TagThreads(IReadOnlyList<string> ids, Tag tag, bool? add = null)
+    {
+        var next = add ?? !ids.All(id => Summary(id)?.TagIds.Contains(tag.Id) == true);
+        return RunAsync(next ? $"Tagged {tag.Name}" : $"Removed the tag {tag.Name}", [MailCommand.Tag(ids, tag.Id, next)]);
+    }
+
+    public Task Vip(string email, bool vip) => RunAsync(vip ? $"{email} is now a VIP" : $"{email} is no longer a VIP", [MailCommand.Vip(email, vip)]);
+
+    public Task Block(string email) => RunAsync($"Blocked {email}. Their mail goes to Spam from now on.", [MailCommand.Block(email, true)]);
+
+    public async Task AllowImages(string emailOrDomain)
+    {
+        var domain = emailOrDomain.StartsWith('@');
+        await RunAsync(domain ? $"Images from {emailOrDomain[1..]} will always load" : $"Images from {emailOrDomain} will always load",
+            [MailCommand.AllowImages(emailOrDomain, true)]);
+        if (_shownMessage is { } m) await ShowMessageAsync(m, "load");
+    }
+
+    public async Task Screen(string email, string decision, IReadOnlyList<string> ids)
+    {
+        await _runner.RunAsync("", [MailCommand.Screen(email, decision)], undoable: false);
+        var left = ids.Contains(_shownThreadId ?? "") ? _shownThreadId : null;
+        RemoveFromList(ids);
+        if (decision == "allow")
+        {
+            ShowNote($"{email} can reach your Inbox");
+            return;
+        }
+        // Screening out has no inverse command. It blocks the sender and moves their Inbox mail to
+        // Spam, so undo lets them in, unblocks them and brings these conversations back from Spam
+        // (letting them in alone would leave the mail in Spam).
+        var undo = _runner.PushCustom($"{email} is screened out", async () =>
+        {
+            await _runner.RunAsync("", [MailCommand.Screen(email, "allow"), MailCommand.Block(email, false), MailCommand.Spam(ids, false)], undoable: false);
+            OnUi(() =>
+            {
+                _ = ReloadListAsync(keepSelection: true);
+                if (left is not null) _ = OpenThreadAsync(left);
+            });
+        });
+        ShowUndo(undo);
+    }
+
+    public async Task Unsubscribe(string threadId)
+    {
+        var archive = await ConfirmAsync("Unsubscribe from this mailing list?", "Postern asks the sender to stop and archives this conversation.", "Unsubscribe and archive");
+        if (!archive) return;
+        var (_, result) = await _runner.RunAsync("", [MailCommand.Unsubscribe(threadId)], undoable: false);
+        var r = result?.Results.FirstOrDefault();
+        if (r is null || !r.Ok)
+        {
+            ShowNote("Couldn't unsubscribe. " + (r?.Error?.Message ?? "The mail service did not answer."), error: true);
+            return;
+        }
+        string? method = null, url = null;
+        if (r.Data is { ValueKind: System.Text.Json.JsonValueKind.Object } d)
+        {
+            if (d.TryGetProperty("method", out var mp)) method = mp.GetString();
+            if (d.TryGetProperty("url", out var up)) url = up.GetString();
+        }
+        await Archive([threadId]);
+        if (method == "url" && url is not null && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
+        {
+            await Launcher.LaunchUriAsync(u);
+            ShowNote("The sender's unsubscribe page is open in your browser. Finish there.");
+        }
+        else ShowNote("Unsubscribed. You shouldn't get more mail from this list.");
+    }
+
+    public async Task TrashMessage(Message m)
+    {
+        var only = (_detail?.Messages.Count ?? 2) <= 1;
+        if (only)
+        {
+            await Trash([m.ThreadId]);
+            return;
+        }
+        await RunAsync("Message moved to Trash", [MailCommand.TrashMessages([m.Id])], undoable: false);
+        if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: false);
+    }
+
+    /// <summary>This message and every later one become unread; the conversation closes like "Mark as unread".</summary>
+    public async Task MarkUnreadFrom(Message m)
+    {
+        if (_detail is null) return;
+        var ids = _detail.Messages.SkipWhile(x => x.Id != m.Id).Select(x => x.Id).ToList();
+        LeaveReader(m.ThreadId);
+        var (undo, _) = await _runner.RunAsync("Marked as unread", [MailCommand.MarkMessagesRead(ids, false)]);
+        if (undo is not null) ShowUndo(undo);
+    }
+
+    public async Task RespondToInvite(Message m, string response)
+    {
+        var (_, result) = await _runner.RunAsync("", [MailCommand.RespondToInvite(m.Id, response)], undoable: false);
+        if (result is not null)
+        {
+            ShowNote(response switch { "accepted" => "You're going", "tentative" => "You answered maybe", _ => "You declined" });
+            if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: true);
+        }
+    }
+
+    public async Task UndoLastAsync()
+    {
+        var entry = _runner.Peek();
+        if (entry is null)
+        {
+            ShowNote("Nothing to undo", ms: 2000);
+            return;
+        }
+        HideUndo();
+        await _runner.UndoAsync(entry);
+        if (entry.Inverse.Count > 0) ShowNote("Undone: " + entry.Label, ms: 2000);
+        if (_leftThreadId is { } left)
+        {
+            _leftThreadId = null;
+            await OpenThreadAsync(left);
+        }
+    }
+
+    // ─────────────────────────────────────── optimistic update ──
+
+    private string? _leftThreadId;
+
+    private void ApplyLocally(IReadOnlyList<MailCommand> cmds)
+    {
+        if (_threads is null) return;
+        var now = DateTimeOffset.UtcNow;
+        var space = _query.Space is { } sp ? _s.State.Space(sp)?.MailboxIds : null;
+        var touched = cmds.SelectMany(c => c.ThreadIds).ToHashSet();
+        if (touched.Count == 0)
+        {
+            // Message commands: the thread's read state / list is refreshed from the change feed.
+            return;
+        }
+        var selected = ThreadList.SelectedItems.OfType<ThreadItem>().Select(t => t.Id).ToHashSet();
+        var removed = new List<string>();
+        _suppressThread = true;
+        try
+        {
+            for (var i = _threads.Count - 1; i >= 0; i--)
+            {
+                var item = _threads[i];
+                if (!touched.Contains(item.Id)) continue;
+                ThreadSummary? t = item.Summary;
+                foreach (var c in cmds) if (t is not null) t = CommandLogic.Apply(c, t, Ctx);
+                if (t is null || ViewMembership.Matches(t, _query, Ctx, space, now) == false)
+                {
+                    _removed[item.Id] = t ?? item.Summary;
+                    _threads.RemoveAt(i);
+                    removed.Add(item.Id);
+                }
+                else if (!ReferenceEquals(t, item.Summary))
+                {
+                    _threads[i] = Wrap(t);
+                    if (selected.Contains(item.Id)) ThreadList.SelectedItems.Add(_threads[i]);
+                }
+            }
+            // Back into this list (an undo): from what was removed before.
+            foreach (var id in touched.Where(id => _removed.ContainsKey(id) && _threads.All(x => x.Id != id)))
+            {
+                ThreadSummary? t = _removed[id];
+                foreach (var c in cmds) if (t is not null) t = CommandLogic.Apply(c, t, Ctx);
+                if (t is null || ViewMembership.Matches(t, _query, Ctx, space, now) != true) continue;
+                _removed.Remove(id);
+                InsertSorted(Wrap(t));
+            }
+        }
+        finally
+        {
+            _suppressThread = false;
+        }
+        if (_detail is { } d && touched.Contains(d.Thread.Id))
+        {
+            ThreadSummary? t = d.Thread;
+            foreach (var c in cmds) if (t is not null) t = CommandLogic.Apply(c, t, Ctx);
+            if (t is not null)
+            {
+                _detail = d with { Thread = t };
+                UpdateReaderChrome();
+            }
+        }
+        if (_shownThreadId is { } open && removed.Contains(open)) MoveOnFrom(open, removed);
+        ListEmpty.Visibility = _threads.Count == 0 && _threads.Loaded ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSelectionUi();
+    }
+
+    private void InsertSorted(ThreadItem item)
+    {
+        if (_threads is null) return;
+        static string Key(ThreadSummary t) => (t.SortKey ?? t.LastMessageAt).ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+        var pinFirst = _query.View == "inbox";
+        var i = 0;
+        for (; i < _threads.Count; i++)
+        {
+            var o = _threads[i].Summary;
+            if (pinFirst && o.Pinned != item.Summary.Pinned) { if (item.Summary.Pinned) break; continue; }
+            if (string.CompareOrdinal(Key(item.Summary), Key(o)) > 0) break;
+        }
+        _threads.Insert(i, item);
+    }
+
+    private void RemoveFromList(IReadOnlyList<string> ids)
+    {
+        if (_threads is null) return;
+        var open = _shownThreadId;
+        foreach (var item in _threads.Where(t => ids.Contains(t.Id)).ToList())
+        {
+            _removed[item.Id] = item.Summary;
+            _threads.Remove(item);
+        }
+        if (open is not null && ids.Contains(open)) MoveOnFrom(open, ids);
+    }
+
+    /// <summary>The open conversation left the list: next, previous or back to the list (setting "After archiving or deleting").</summary>
+    private void MoveOnFrom(string open, IReadOnlyCollection<string> gone)
+    {
+        _leftThreadId = open;
+        var mode = _s.Setting("afterArchive", "next");
+        var ids = _lastListIds;
+        var at = ids.IndexOf(open);
+        string? target = null;
+        if (at >= 0 && mode != "list")
+        {
+            IEnumerable<string> order = mode == "previous" ? ids.Take(at).Reverse().Concat(ids.Skip(at + 1)) : ids.Skip(at + 1).Concat(ids.Take(at).Reverse());
+            target = order.FirstOrDefault(id => !gone.Contains(id) && _threads!.Any(t => t.Id == id));
+        }
+        if (target is not null && _threads!.FirstOrDefault(t => t.Id == target) is { } next)
+        {
+            ThreadList.SelectedItems.Clear();
+            ThreadList.SelectedItem = next;
+            ThreadList.ScrollIntoView(next);
+        }
+        else
+        {
+            ThreadList.SelectedItems.Clear();
+            ShowReaderEmpty();
+        }
+    }
+
+    private List<string> _lastListIds = [];
+
+    private void LeaveReader(string threadId)
+    {
+        _leftThreadId = threadId;
+        _suppressThread = true;
+        ThreadList.SelectedItems.Clear();
+        _suppressThread = false;
+        ShowReaderEmpty();
+    }
+
+    private async Task OpenThreadAsync(string id)
+    {
+        if (_threads?.FirstOrDefault(t => t.Id == id) is { } item)
+        {
+            ThreadList.SelectedItems.Clear();
+            ThreadList.SelectedItem = item;
+            ThreadList.ScrollIntoView(item);
+        }
+        else await LoadThreadAsync(id, keepMessage: false);
+    }
+
+    // ──────────────────────────────────────────── undo bar ──
+
+    private void ShowUndo(UndoEntry entry)
+    {
+        _undoShown = entry;
+        _noteAction = null;
+        UndoBar.Severity = InfoBarSeverity.Informational;
+        UndoBar.Title = entry.Label;
+        UndoBar.Message = "";
+        UndoButton.Content = "Undo";
+        UndoButton.Visibility = Visibility.Visible;
+        UndoBar.IsOpen = true;
+        StartUndoTimer(UndoMs);
+    }
+
+    /// <summary>A plain note in the undo bar (no Undo): 3 s, errors 7 s.</summary>
+    private void ShowNote(string text, bool error = false, int? ms = null, string? actionLabel = null, Func<Task>? action = null)
+    {
+        _undoShown = null;
+        _noteAction = action;
+        UndoBar.Severity = error ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
+        UndoBar.Title = text;
+        UndoBar.Message = "";
+        UndoButton.Content = actionLabel ?? "Undo";
+        UndoButton.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+        UndoBar.IsOpen = true;
+        StartUndoTimer(ms ?? (error ? 7000 : action is null ? 3000 : 6000));
+    }
+
+    private void StartUndoTimer(int ms)
+    {
+        _undoTimer ??= DispatcherQueue.CreateTimer();
+        _undoTimer.Stop();
+        _undoTimer.Interval = TimeSpan.FromMilliseconds(ms);
+        _undoTimer.IsRepeating = false;
+        _undoTimer.Tick -= OnUndoTimer;
+        _undoTimer.Tick += OnUndoTimer;
+        _undoTimer.Start();
+    }
+
+    private void OnUndoTimer(Microsoft.UI.Dispatching.DispatcherQueueTimer t, object o) => HideUndo();
+
+    /// <summary>Keeps keyboard focus in the list when the focused control is about to go away.</summary>
+    private void RescueFocusFrom(DependencyObject container)
+    {
+        if (XamlRoot is null) return;
+        for (var el = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject; el is not null; el = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(el))
+        {
+            if (el != container) continue;
+            if (ThreadList.Visibility == Visibility.Visible) ThreadList.Focus(FocusState.Programmatic);
+            else Focus(FocusState.Programmatic);
+            return;
+        }
+    }
+
+    private void HideUndo()
+    {
+        RescueFocusFrom(UndoBar);
+        _undoTimer?.Stop();
+        UndoBar.IsOpen = false;
+        _undoShown = null;
+    }
+
+    private async void OnUndoClick(object sender, RoutedEventArgs e)
+    {
+        if (_noteAction is { } a)
+        {
+            HideUndo();
+            await a();
+            return;
+        }
+        var entry = _undoShown;
+        HideUndo();
+        if (entry is null) return;
+        await _runner.UndoAsync(entry);
+        if (_leftThreadId is { } left)
+        {
+            _leftThreadId = null;
+            await OpenThreadAsync(left);
+        }
+    }
+
+    // ─────────────────────────────────────────── dialogs ──
+
+    private async Task<bool> ConfirmAsync(string title, string text, string primary)
+    {
+        var d = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = text,
+            PrimaryButtonText = primary,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        return await d.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    /// <summary>Pick a date and time (the web's free-text "when" field; here the Windows date and time pickers).</summary>
+    private async Task<DateTime?> PickWhenAsync(string title, string primary, DateTime initial)
+    {
+        var date = new CalendarDatePicker { Header = "Day", Date = initial.Date, MinDate = DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var time = new TimePicker { Header = "Time", SelectedTime = initial.TimeOfDay, MinuteIncrement = 5, HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(date, "WhenDate");
+        AutomationProperties.SetAutomationId(time, "WhenTime");
+        var error = new TextBlock { Foreground = Settings.SettingsUi.Res("SystemFillColorCriticalBrush"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var d = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = new StackPanel { Spacing = 12, Width = 300, Children = { date, time, error } },
+            PrimaryButtonText = primary,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
+        };
+        DateTime? result = null;
+        d.PrimaryButtonClick += (_, e) =>
+        {
+            if (date.Date is not { } day || time.SelectedTime is not { } t)
+            {
+                error.Text = "Pick a day and a time.";
+                error.Visibility = Visibility.Visible;
+                e.Cancel = true;
+                return;
+            }
+            var when = day.Date + t;
+            if (when <= DateTime.Now)
+            {
+                error.Text = "That time has passed. Pick a later one.";
+                error.Visibility = Visibility.Visible;
+                e.Cancel = true;
+                return;
+            }
+            result = when;
+        };
+        await d.ShowAsync();
+        return result;
+    }
+
+    // ───────────────────────────────────────────── menus ──
+
+    private static FontIcon Icon(string glyph) => new() { Glyph = glyph };
+
+    private string KeyHint(string id) => _keys.KeysFor(id) is { Length: > 0 } k ? Postern.Core.Settings.ShortcutModel.Display(k) : "";
+
+    private MenuFlyoutItem Item(string text, string glyph, Func<Task> act, string? shortcut = null, string? auto = null)
+    {
+        var i = new MenuFlyoutItem { Text = text, Icon = Icon(glyph) };
+        if (shortcut is not null && KeyHint(shortcut) is { Length: > 0 } hint) i.KeyboardAcceleratorTextOverride = hint;
+        if (auto is not null) AutomationProperties.SetAutomationId(i, auto);
+        i.Tag = act; // for ToCommand (the reading pane's "See more")
+        i.Click += async (_, _) => await act();
+        return i;
+    }
+
+    private MenuFlyoutSubItem SnoozeMenu(IReadOnlyList<string> ids)
+    {
+        var sub = new MenuFlyoutSubItem { Text = "Snooze", Icon = Icon(Glyph.Snooze) };
+        AutomationProperties.SetAutomationId(sub, "MenuSnooze");
+        foreach (var p in Presets.Snooze(DateTime.Now))
+        {
+            var p1 = p;
+            var i = Item(p.Label, Glyph.Clock, () => Snooze(ids, p1.Local), auto: "Snooze-" + p.Id);
+            i.KeyboardAcceleratorTextOverride = Presets.Hint(p, DateTime.Now);
+            sub.Items.Add(i);
+        }
+        sub.Items.Add(new MenuFlyoutSeparator());
+        sub.Items.Add(Item("Pick a date and time…", Glyph.Calendar, async () =>
+        {
+            if (await PickWhenAsync("Snooze until", "Snooze", DateTime.Today.AddDays(1).AddHours(Presets.DefaultHour)) is { } when) await Snooze(ids, when);
+        }, auto: "Snooze-custom"));
+        if (ids.Any(id => Summary(id)?.SnoozedUntil is not null))
+            sub.Items.Add(Item("Unsnooze", Glyph.Inbox, () => Unsnooze(ids), auto: "Snooze-remove"));
+        return sub;
+    }
+
+    private MenuFlyoutSubItem FollowUpMenu(IReadOnlyList<string> ids)
+    {
+        var sub = new MenuFlyoutSubItem { Text = "Follow up", Icon = Icon(Glyph.Bell) };
+        AutomationProperties.SetAutomationId(sub, "MenuFollowUp");
+        sub.Items.Add(new MenuFlyoutItem { Text = "Remind me if nobody has replied by…", IsEnabled = false });
+        foreach (var p in Presets.FollowUp(DateTime.Now))
+        {
+            var p1 = p;
+            var i = Item(p.Label, Glyph.Clock, () => FollowUp(ids, p1.Local), auto: "FollowUp-" + p.Id);
+            i.KeyboardAcceleratorTextOverride = Presets.Hint(p, DateTime.Now);
+            sub.Items.Add(i);
+        }
+        sub.Items.Add(new MenuFlyoutSeparator());
+        sub.Items.Add(Item("Pick a date and time…", Glyph.Calendar, async () =>
+        {
+            if (await PickWhenAsync("Remind me if nobody has replied by", "Set follow-up", DateTime.Today.AddDays(3).AddHours(Presets.DefaultHour)) is { } when) await FollowUp(ids, when);
+        }, auto: "FollowUp-custom"));
+        if (ids.Any(id => Summary(id)?.FollowUpAt is not null))
+            sub.Items.Add(Item("Remove follow-up", Glyph.Cancel, () => FollowUp(ids, null), auto: "FollowUp-remove"));
+        return sub;
+    }
+
+    /// <summary>Folders grouped by mailbox (not drafts, sent, all, starred; only ones that hold mail).</summary>
+    private MenuFlyoutSubItem MoveMenu(IReadOnlyList<string> ids)
+    {
+        var sub = new MenuFlyoutSubItem { Text = "Move to", Icon = Icon(Glyph.Move) };
+        AutomationProperties.SetAutomationId(sub, "MenuMove");
+        var mailboxes = ids.Select(Summary).Where(t => t is not null).SelectMany(t => t!.MailboxIds).ToHashSet();
+        foreach (var mb in _s.State.Mailboxes.Where(m => mailboxes.Count == 0 || mailboxes.Contains(m.Id)))
+        {
+            var group = new MenuFlyoutSubItem { Text = mb.Email, Icon = new FontIcon { Glyph = Glyph.Dot, Foreground = Ui.Brush(mb.Color) } };
+            foreach (var f in _s.State.FoldersOf(mb.Id).Where(f => f.Selectable && f.Role is not (FolderRoles.Drafts or FolderRoles.Sent or FolderRoles.All or FolderRoles.Starred)))
+            {
+                var f1 = f;
+                var item = Item(f.Path.Replace("/", " › ", StringComparison.Ordinal), FolderGlyph(f.Role), () => Move(ids, f1), auto: "Move-" + f.Id);
+                group.Items.Add(item);
+            }
+            if (mailboxes.Count == 1) foreach (var i in group.Items.ToList()) { group.Items.Remove(i); sub.Items.Add(i); }
+            else sub.Items.Add(group);
+        }
+        if (sub.Items.Count == 0) sub.Items.Add(new MenuFlyoutItem { Text = "No folder to move to", IsEnabled = false });
+        return sub;
+    }
+
+    private MenuFlyoutSubItem TagMenu(IReadOnlyList<string> ids)
+    {
+        var sub = new MenuFlyoutSubItem { Text = "Tags", Icon = Icon(Glyph.Tag) };
+        AutomationProperties.SetAutomationId(sub, "MenuTags");
+        foreach (var tag in _s.State.Tags)
+        {
+            var t1 = tag;
+            var all = ids.Count > 0 && ids.All(id => Summary(id)?.TagIds.Contains(tag.Id) == true);
+            var item = new ToggleMenuFlyoutItem { Text = tag.Name, IsChecked = all };
+            AutomationProperties.SetAutomationId(item, "Tag-" + tag.Id);
+            item.Click += async (_, _) => await TagThreads(ids, t1, !all);
+            sub.Items.Add(item);
+        }
+        if (_s.State.Tags.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        sub.Items.Add(Item("New tag…", Glyph.Add, () => NewTagAsync(ids), auto: "Tag-new"));
+        return sub;
+    }
+
+    private static readonly string[] TagSwatches = ["#e0623f", "#d9467a", "#8b5cf6", "#4b63e6", "#0ea5e9", "#169873", "#65a30d", "#c98a06", "#64748b"];
+
+    private async Task NewTagAsync(IReadOnlyList<string> ids)
+    {
+        var name = new TextBox { Header = "Name", PlaceholderText = "Tag name" };
+        AutomationProperties.SetAutomationId(name, "NewTagName");
+        var colors = new GridView { SelectionMode = ListViewSelectionMode.Single, Header = "Colour" };
+        foreach (var c in TagSwatches)
+            colors.Items.Add(new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Ui.Brush(c), Tag = c });
+        colors.SelectedIndex = 3;
+        var d = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "New tag",
+            Content = new StackPanel { Spacing = 12, Width = 320, Children = { name, colors } },
+            PrimaryButtonText = ids.Count > 0 ? "Create and tag" : "Create",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
+        };
+        if (await d.ShowAsync() != ContentDialogResult.Primary || name.Text.Trim().Length == 0) return;
+        var color = (colors.SelectedItem as Border)?.Tag as string ?? TagSwatches[3];
+        try
+        {
+            var created = await _s.Api!.SendJsonAsync(HttpMethod.Post, "/api/v1/tags", new System.Text.Json.Nodes.JsonObject { ["name"] = name.Text.Trim(), ["color"] = color });
+            var tag = created is null ? null : System.Text.Json.JsonSerializer.Deserialize(created.ToJsonString(), Postern.Core.Json.PosternJsonContext.Default.Tag);
+            // The tag is made on the Hub; this computer's engine knows it once it has synced it
+            // (it then shows in the navigation). Tagging before that would be refused.
+            for (var i = 0; tag is not null && i < 100 && _s.State.Tag(tag.Id) is null; i++) await Task.Delay(100);
+            if (tag is not null && ids.Count > 0) await TagThreads(ids, tag, true);
+            else ShowNote($"Created the tag {name.Text.Trim()}");
+        }
+        catch (PosternApiException e)
+        {
+            ShowNote("Couldn't create the tag. " + e.Message, error: true);
+        }
+    }
+
+    /// <summary>The menu for conversations: the row context menu, the reading pane's More, the bulk bar's More.</summary>
+    private MenuFlyout ThreadMenu(IReadOnlyList<string> ids, bool includeQuick)
+    {
+        var f = new MenuFlyout();
+        var single = ids.Count == 1 ? Summary(ids[0]) : null;
+        var all = ids.Select(Summary).Where(t => t is not null).Select(t => t!).ToList();
+        if (includeQuick)
+        {
+            if (single is not null)
+            {
+                f.Items.Add(Item("Reply", Glyph.Reply, () => ComposeFromThreadAsync(ids[0], "reply"), "thread.reply", "MenuReply"));
+                f.Items.Add(Item("Reply all", Glyph.ReplyAll, () => ComposeFromThreadAsync(ids[0], "replyAll"), "thread.replyAll", "MenuReplyAll"));
+                f.Items.Add(Item("Forward", Glyph.Forward, () => ComposeFromThreadAsync(ids[0], "forward"), "thread.forward", "MenuForward"));
+                f.Items.Add(new MenuFlyoutSeparator());
+            }
+            f.Items.Add(InTrashOrSpam
+                ? Item("Move to Inbox", Glyph.Inbox, () => MoveToInbox(ids), "thread.archive", "MenuArchive")
+                : Item("Archive", Glyph.Archive, () => Archive(ids), "thread.archive", "MenuArchive"));
+            f.Items.Add(InTrashOrSpam
+                ? Item("Delete forever…", Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever")
+                : Item("Move to Trash", Glyph.Delete, () => Trash(ids), "thread.trash", "MenuTrash"));
+            var anyUnread = all.Any(t => t.UnreadCount > 0);
+            f.Items.Add(anyUnread
+                ? Item("Mark as read", Glyph.Read, () => MarkRead(ids, true), "thread.read", "MenuRead")
+                : Item("Mark as unread", Glyph.Unread, () => MarkRead(ids, false), "thread.unread", "MenuUnread"));
+            var starred = all.Count > 0 && all.All(t => t.Flagged);
+            f.Items.Add(Item(starred ? "Remove star" : "Star", starred ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !starred), "thread.star", "MenuStar"));
+            f.Items.Add(SnoozeMenu(ids));
+            f.Items.Add(MoveMenu(ids));
+            f.Items.Add(TagMenu(ids));
+            f.Items.Add(new MenuFlyoutSeparator());
+        }
+        var pinned = all.Count > 0 && all.All(t => t.Pinned);
+        f.Items.Add(Item(pinned ? "Unpin" : "Pin to the top", Glyph.Pin, () => Pin(ids, !pinned), "thread.pin", "MenuPin"));
+        var muted = all.Count > 0 && all.All(t => t.Muted);
+        f.Items.Add(Item(muted ? "Unmute" : "Mute", Glyph.Mute, () => Mute(ids, !muted), "thread.mute", "MenuMute"));
+        f.Items.Add(FollowUpMenu(ids));
+        if (!includeQuick) f.Items.Add(TagMenu(ids));
+        var inSpam = _query.View == "spam";
+        f.Items.Add(inSpam
+            ? Item("Not spam", Glyph.Inbox, () => Spam(ids, false), auto: "MenuNotSpam")
+            : Item("Report spam", Glyph.Spam, () => Spam(ids, true), "thread.spam", "MenuSpam"));
+        if (InTrashOrSpam && !includeQuick) f.Items.Add(Item("Delete forever…", Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever"));
+        if (single is not null)
+        {
+            f.Items.Add(new MenuFlyoutSeparator());
+            f.Items.Add(Item("Open in a new window", Glyph.NewWindow, () => OpenConversationWindowAsync(ids[0], print: false), auto: "MenuNewWindow"));
+            f.Items.Add(Item("Print…", Glyph.Print, () => OpenConversationWindowAsync(ids[0], print: true), auto: "MenuPrint"));
+        }
+        return f;
+    }
+
+    // ──────────────────────────────────────────── list UI ──
+
+    private void OnThreadContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        var item = (e.OriginalSource as FrameworkElement)?.DataContext as ThreadItem;
+        if (item is null) return;
+        e.Handled = true;
+        var sel = SelectedThreads;
+        IReadOnlyList<string> ids = sel.Any(t => t.Id == item.Id) ? sel.Select(t => t.Id).ToList() : [item.Id];
+        var menu = ThreadMenu(ids, includeQuick: true);
+        if (e.TryGetPosition(ThreadList, out var p)) menu.ShowAt(ThreadList, new FlyoutShowOptions { Position = p });
+        else menu.ShowAt(e.OriginalSource as FrameworkElement ?? ThreadList);
+    }
+
+    private void OnThreadDragStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        var ids = e.Items.OfType<ThreadItem>().Select(t => t.Id).ToList();
+        if (ids.Count == 0)
+        {
+            e.Cancel = true;
+            return;
+        }
+        e.Data.Properties["postern/threads"] = string.Join(",", ids);
+        e.Data.SetText(string.Join("\n", e.Items.OfType<ThreadItem>().Select(t => t.Subject)));
+        e.Data.RequestedOperation = DataPackageOperation.Move;
+    }
+
+    private static NavItem? NavTarget(object source)
+    {
+        for (var el = source as DependencyObject; el is not null; el = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(el))
+            if (el is FrameworkElement { DataContext: NavItem n }) return n;
+        return null;
+    }
+
+    /// <summary>Where a dragged conversation can go: a folder, Inbox, Archive, Trash, Spam, Starred, a tag.</summary>
+    private static bool CanDropOn(NavItem? n) => n is not null && (n.Kind == NavKind.Folder && n.Query is not null
+        || n.Key is "view:inbox" or "view:archive" or "view:trash" or "view:spam" or "view:starred" || n.Kind == NavKind.Tag);
+
+    private void OnNavDragOver(object sender, DragEventArgs e)
+    {
+        var target = NavTarget(e.OriginalSource);
+        if (!e.DataView.Properties.ContainsKey("postern/threads") || !CanDropOn(target))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+        e.AcceptedOperation = DataPackageOperation.Move;
+        e.DragUIOverride.Caption = target!.Kind == NavKind.Tag ? "Tag " + target.Label : target.Key == "view:starred" ? "Star" : "Move to " + target.Label;
+        e.DragUIOverride.IsCaptionVisible = true;
+    }
+
+    private async void OnNavDrop(object sender, DragEventArgs e)
+    {
+        var target = NavTarget(e.OriginalSource);
+        if (!CanDropOn(target) || !e.DataView.Properties.TryGetValue("postern/threads", out var raw) || raw is not string list) return;
+        await DropOnAsync(target!, list.Split(',', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>What dropping conversations on a sidebar entry does (also the UI tests' drop hook).</summary>
+    private async Task DropOnAsync(NavItem target, string[] ids)
+    {
+        switch (target.Key)
+        {
+            case "view:inbox": await MoveToInbox(ids); break;
+            case "view:archive": await RunAsync(Count(ids.Length, "Archived", "Archived {n} conversations"), [MailCommand.Archive(ids)]); break;
+            case "view:trash": await Trash(ids); break;
+            case "view:spam": await Spam(ids, true); break;
+            case "view:starred": await Star(ids, true); break;
+            default:
+                if (target.Kind == NavKind.Tag && target.TagId is { } tagId && _s.State.Tag(tagId) is { } tag) await TagThreads(ids, tag, true);
+                else if (target.Kind == NavKind.Folder && target.Key.StartsWith("folder:", StringComparison.Ordinal) && _s.State.Folder(target.Key[7..]) is { } folder) await Move(ids, folder);
+                break;
+        }
+    }
+
+#if DEBUG
+    /// <summary>
+    /// UI tests only (Debug, --dev-engine-file): WinUI drag and drop does not start while the app runs
+    /// elevated, so injected mouse drags never become a drop. A test writes a sidebar label to
+    /// dev-drop.txt beside the engine file; the app drops the selected conversations there through
+    /// the same routing as a real drop, then deletes the file.
+    /// </summary>
+    private void AddDropHook()
+    {
+        if (DevOptions.EngineFile is null) return;
+        var file = Path.Combine(Path.GetDirectoryName(DevOptions.EngineFile) ?? ".", "dev-drop.txt");
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        timer.Tick += async (_, _) =>
+        {
+            if (!File.Exists(file)) return;
+            string label;
+            try { label = File.ReadAllText(file).Trim(); File.Delete(file); }
+            catch (IOException) { return; }
+            var target = _nav.FirstOrDefault(n => n.Label == label && CanDropOn(n));
+            var ids = SelectedThreads.Select(t => t.Id).ToArray();
+            if (target is not null && ids.Length > 0) await DropOnAsync(target, ids);
+        };
+        timer.Start();
+        Unloaded += (_, _) => timer.Stop();
+    }
+#endif
+
+    private void OnSelectMode(object sender, RoutedEventArgs e)
+    {
+        // Multi-select with checkboxes on every row (touch and mouse), like the web's gutter checkboxes.
+        ThreadList.SelectionMode = ThreadList.SelectionMode == ListViewSelectionMode.Multiple ? ListViewSelectionMode.Extended : ListViewSelectionMode.Multiple;
+        UpdateSelectionUi();
+    }
+
+    private void OnClearSelection(object sender, RoutedEventArgs e) => ClearSelection();
+
+    private void ClearSelection()
+    {
+        var keep = _shownThreadId;
+        ThreadList.SelectedItems.Clear();
+        ThreadList.SelectionMode = ListViewSelectionMode.Extended;
+        if (keep is not null && _threads?.FirstOrDefault(t => t.Id == keep) is { } item && SelectedThreads.Count == 0)
+        {
+            _suppressThread = true;
+            ThreadList.SelectedItem = item;
+            _suppressThread = false;
+        }
+        UpdateSelectionUi();
+    }
+
+    private void UpdateSelectionUi()
+    {
+        var n = ThreadList.SelectedItems.Count;
+        var bulk = n > 1 || ThreadList.SelectionMode == ListViewSelectionMode.Multiple;
+        BulkHeader.Visibility = bulk ? Visibility.Visible : Visibility.Collapsed;
+        ListHeader.Visibility = bulk ? Visibility.Collapsed : Visibility.Visible;
+        BulkCount.Text = n == 0 ? "Select conversations" : $"{n} selected";
+        foreach (var c in BulkBar.PrimaryCommands.OfType<AppBarButton>()) c.IsEnabled = n > 0;
+        if (n > 1) ShowReaderSelection(n);
+    }
+
+    private void ShowReaderSelection(int n)
+    {
+        _readerCts?.Cancel();
+        _shownThreadId = null;
+        _detail = null;
+        _shownMessage = null;
+        Reader.Visibility = Visibility.Collapsed;
+        ReaderEmpty.Visibility = Visibility.Visible;
+        ReaderEmptyText.Text = $"{n} conversations selected";
+    }
+
+    private AppBarButton Bar(string label, string glyph, Func<Task>? act, string auto, string? shortcut = null, FlyoutBase? flyout = null)
+    {
+        var b = new AppBarButton { Label = label, Icon = Icon(glyph) };
+        AutomationProperties.SetAutomationId(b, auto);
+        var hint = shortcut is null ? "" : KeyHint(shortcut);
+        ToolTipService.SetToolTip(b, hint.Length > 0 ? $"{label} ({hint})" : label);
+        if (flyout is not null) b.Flyout = flyout;
+        else if (act is not null) b.Click += async (_, _) => await act();
+        return b;
+    }
+
+    /// <summary>A button whose menu is built when it opens, for the targets at that moment.</summary>
+    private AppBarButton LazyMenu(string label, string glyph, string auto, Func<IReadOnlyList<string>, MenuFlyoutSubItem> sub, Func<List<string>>? targets = null)
+    {
+        var flyout = new MenuFlyout();
+        flyout.Opening += (_, _) =>
+        {
+            flyout.Items.Clear();
+            var s = sub((targets ?? Targets)());
+            foreach (var i in s.Items.ToList())
+            {
+                s.Items.Remove(i);
+                flyout.Items.Add(i);
+            }
+        };
+        return Bar(label, glyph, null, auto, flyout: flyout);
+    }
+
+    private void BuildBulkBar()
+    {
+        List<string> Sel() => SelectedThreads.Select(t => t.Id).ToList();
+        BulkBar.PrimaryCommands.Add(Bar("Archive", Glyph.Archive, () => Archive(Sel()), "BulkArchive", "thread.archive"));
+        BulkBar.PrimaryCommands.Add(Bar("Delete", Glyph.Delete, () => InTrashOrSpam ? DeleteForever(Sel()) : Trash(Sel()), "BulkTrash", "thread.trash"));
+        BulkBar.PrimaryCommands.Add(Bar("Mark as read", Glyph.Read, () => MarkRead(Sel(), true), "BulkRead", "thread.read"));
+        BulkBar.PrimaryCommands.Add(Bar("Mark as unread", Glyph.Unread, () => MarkRead(Sel(), false), "BulkUnread", "thread.unread"));
+        BulkBar.PrimaryCommands.Add(LazyMenu("Snooze", Glyph.Snooze, "BulkSnooze", SnoozeMenu, Sel));
+        var more = new MenuFlyout();
+        more.Opening += (_, _) =>
+        {
+            more.Items.Clear();
+            var ids = Sel();
+            var starred = ids.Count > 0 && ids.All(id => Summary(id)?.Flagged == true);
+            more.Items.Add(Item(starred ? "Remove star" : "Star", Glyph.Star, () => Star(ids, !starred), "thread.star", "BulkStar"));
+            more.Items.Add(MoveMenu(ids));
+            more.Items.Add(TagMenu(ids));
+            more.Items.Add(_query.View == "spam" ? Item("Not spam", Glyph.Inbox, () => Spam(ids, false)) : Item("Report spam", Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
+            more.Items.Add(new MenuFlyoutSeparator());
+            more.Items.Add(Item($"Select all {_threads?.Count ?? 0} loaded", Glyph.SelectAll, () => { ThreadList.SelectAll(); return Task.CompletedTask; }, "select.all", "BulkSelectAll"));
+        };
+        BulkBar.PrimaryCommands.Add(Bar("More", Glyph.More, null, "BulkMore", flyout: more));
+    }
+
+    // ──────────────────────────────────────── reading pane ──
+
+    private string? _readerBarKey;
+
+    /// <summary>
+    /// The reading pane's command bar: Reply, Reply all, Forward | Archive, Delete, Snooze, Move,
+    /// Star, Mark as unread, and the rest of the conversation menu as the bar's own "See more"
+    /// (secondary commands), which also takes what doesn't fit when the pane is narrow. Rebuilt
+    /// only when what it shows changes, so a change-feed refresh never swaps a button mid-click.
+    /// </summary>
+    private void BuildReaderBar()
+    {
+        if (_detail is null)
+        {
+            ReaderBar.PrimaryCommands.Clear();
+            ReaderBar.SecondaryCommands.Clear();
+            _readerBarKey = null;
+            return;
+        }
+        var id = _detail.Thread.Id;
+        IReadOnlyList<string> ids = [id];
+        var t = _detail.Thread;
+        var reply = _s.Setting("defaultReply", "reply");
+        var blockable = _detail.Messages.LastOrDefault(m => !m.IsDraft && m.From.Email.Length > 0 && !IsOwnAddress(m.From.Email))?.From.Email;
+        var key = string.Join("|", id, t.Flagged, t.Pinned, t.Muted, t.FollowUpAt, t.SnoozedUntil, string.Join(",", t.TagIds), string.Join(",", _s.State.Tags.Select(x => x.Id + x.Name)),
+            InTrashOrSpam, _query.View, reply, blockable, _keys.SingleKeysOff);
+        if (key == _readerBarKey) return;
+        _readerBarKey = key;
+        RescueFocusFrom(ReaderBar);
+        ReaderBar.PrimaryCommands.Clear();
+        ReaderBar.SecondaryCommands.Clear();
+        ReaderBar.PrimaryCommands.Add(reply == "replyAll"
+            ? Bar("Reply all", Glyph.ReplyAll, () => ComposeFromThreadAsync(id, "replyAll"), "ReaderReplyAll", "thread.replyAll")
+            : Bar("Reply", Glyph.Reply, () => ComposeFromThreadAsync(id, "reply"), "ReaderReply", "thread.reply"));
+        ReaderBar.PrimaryCommands.Add(reply == "replyAll"
+            ? Bar("Reply", Glyph.Reply, () => ComposeFromThreadAsync(id, "reply"), "ReaderReply", "thread.reply")
+            : Bar("Reply all", Glyph.ReplyAll, () => ComposeFromThreadAsync(id, "replyAll"), "ReaderReplyAll", "thread.replyAll"));
+        ReaderBar.PrimaryCommands.Add(Bar("Forward", Glyph.Forward, () => ComposeFromThreadAsync(id, "forward"), "ReaderForward", "thread.forward"));
+        ReaderBar.PrimaryCommands.Add(new AppBarSeparator());
+        ReaderBar.PrimaryCommands.Add(InTrashOrSpam
+            ? Bar("Move to Inbox", Glyph.Inbox, () => MoveToInbox(ids), "ReaderArchive", "thread.archive")
+            : Bar("Archive", Glyph.Archive, () => Archive(ids), "ReaderArchive", "thread.archive"));
+        ReaderBar.PrimaryCommands.Add(InTrashOrSpam
+            ? Bar("Delete forever", Glyph.Delete, () => DeleteForever(ids), "ReaderDelete")
+            : Bar("Delete", Glyph.Delete, () => Trash(ids), "ReaderDelete", "thread.trash"));
+        ReaderBar.PrimaryCommands.Add(LazyMenu("Snooze", Glyph.Snooze, "ReaderSnooze", SnoozeMenu, () => [id]));
+        ReaderBar.PrimaryCommands.Add(LazyMenu("Move", Glyph.Move, "ReaderMove", MoveMenu, () => [id]));
+        ReaderBar.PrimaryCommands.Add(Bar(t.Flagged ? "Unstar" : "Star", t.Flagged ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !t.Flagged), "ReaderStar", "thread.star"));
+        ReaderBar.PrimaryCommands.Add(Bar("Mark as unread", Glyph.Unread, () => MarkRead(ids, false), "ReaderUnread", "thread.unread"));
+
+        // The rest of the conversation menu: pin, mute, follow-up, tags, spam, new window, print, block.
+        var menu = ThreadMenu(ids, includeQuick: false);
+        if (blockable is not null)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(Item($"Block {blockable}", Glyph.Block, () => Block(blockable), auto: "MenuBlock"));
+        }
+        foreach (var item in menu.Items.ToList())
+        {
+            menu.Items.Remove(item);
+            ReaderBar.SecondaryCommands.Add(ToCommand(item));
+        }
+
+        // When the pane is narrow, the CommandBar moves commands into "See more": the least used
+        // first, Reply, Archive and Delete last (lower order overflows first).
+        foreach (var c in ReaderBar.PrimaryCommands.OfType<ICommandBarElement>())
+        {
+            var auto = c is DependencyObject d ? AutomationProperties.GetAutomationId(d) : "";
+            c.DynamicOverflowOrder = auto switch
+            {
+                "ReaderStar" => 1,
+                "ReaderUnread" => 2,
+                "ReaderForward" => 3,
+                "ReaderMove" => 4,
+                "ReaderSnooze" => 5,
+                "ReaderReplyAll" when reply != "replyAll" => 6,
+                "ReaderReply" when reply == "replyAll" => 6,
+                "" => 7, // the separator
+                "ReaderDelete" => 8,
+                "ReaderArchive" => 9,
+                _ => 11, // the default reply
+            };
+        }
+        _iconOnly.Clear();
+        foreach (var c in ReaderBar.PrimaryCommands.OfType<AppBarButton>())
+            if (c.Label is not ("Reply all" or "Reply" or "Forward" or "Delete" or "Archive" or "Move to Inbox" or "Delete forever"))
+            {
+                _iconOnly.Add(c);
+                IconOnly(c, true);
+            }
+    }
+
+    /// <summary>A conversation-menu entry as a command bar entry ("See more"); submenus become a button with that menu.</summary>
+    private static ICommandBarElement ToCommand(MenuFlyoutItemBase item)
+    {
+        static IconElement? CopyIcon(IconElement? i) => i is FontIcon f ? new FontIcon { Glyph = f.Glyph } : null;
+        AppBarButton b;
+        switch (item)
+        {
+            case MenuFlyoutSeparator:
+                return new AppBarSeparator();
+            case MenuFlyoutSubItem sub:
+                var flyout = new MenuFlyout();
+                foreach (var i in sub.Items.ToList())
+                {
+                    sub.Items.Remove(i);
+                    flyout.Items.Add(i);
+                }
+                b = new AppBarButton { Label = sub.Text, Icon = CopyIcon(sub.Icon), Flyout = flyout };
+                break;
+            case MenuFlyoutItem mi:
+                b = new AppBarButton { Label = mi.Text, Icon = CopyIcon(mi.Icon), IsEnabled = mi.IsEnabled };
+                if (!string.IsNullOrEmpty(mi.KeyboardAcceleratorTextOverride)) b.KeyboardAcceleratorTextOverride = mi.KeyboardAcceleratorTextOverride;
+                if (mi.Tag is Func<Task> act) b.Click += async (_, _) => await act();
+                break;
+            default:
+                return new AppBarSeparator();
+        }
+        AutomationProperties.SetAutomationId(b, AutomationProperties.GetAutomationId(item));
+        return b;
+    }
+
+    private bool IsOwnAddress(string email) =>
+        _s.State.Mailboxes.Any(m => string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase))
+        || string.Equals(_s.State.User?.Email, email, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Chips under the subject: snoozed, follow-up, muted, tags (with remove), unsubscribe.</summary>
+    private void UpdateReaderChrome()
+    {
+        if (_detail is null) return;
+        var t = _detail.Thread;
+        IReadOnlyList<string> ids = [t.Id];
+        ReaderChips.Items.Clear();
+        Button Chip(string text, string glyph, string auto, string tip, Func<Task>? act, Microsoft.UI.Xaml.Media.Brush? dot = null)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+            if (dot is not null) content.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = dot, VerticalAlignment = VerticalAlignment.Center });
+            else content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 11 });
+            content.Children.Add(new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] });
+            if (act is not null) content.Children.Add(new FontIcon { Glyph = Glyph.Cancel, FontSize = 9, Opacity = 0.7 });
+            var b = new Button { Content = content, Padding = new Thickness(8, 2, 8, 3), CornerRadius = new CornerRadius(10), MinHeight = 0 };
+            AutomationProperties.SetAutomationId(b, auto);
+            AutomationProperties.SetName(b, tip);
+            ToolTipService.SetToolTip(b, tip);
+            if (act is not null) b.Click += async (_, _) => await act();
+            else b.IsHitTestVisible = false;
+            return b;
+        }
+        var now = DateTime.Now;
+        if (t.SnoozedUntil is { } su && su > DateTimeOffset.UtcNow)
+            ReaderChips.Items.Add(Chip("Snoozed until " + Presets.Describe(su.LocalDateTime, now), Glyph.Snooze, "ChipSnoozed", "Unsnooze", () => Unsnooze(ids)));
+        if (t.FollowUpAt is { } fu)
+            ReaderChips.Items.Add(Chip("Follow-up " + Presets.Describe(fu.LocalDateTime, now), Glyph.Bell, "ChipFollowUp", "Remove the follow-up", () => FollowUp(ids, null)));
+        if (t.Muted) ReaderChips.Items.Add(Chip("Muted", Glyph.Mute, "ChipMuted", "Unmute", () => Mute(ids, false)));
+        foreach (var tagId in t.TagIds)
+        {
+            if (_s.State.Tag(tagId) is not { } tag) continue;
+            ReaderChips.Items.Add(Chip(tag.Name, "", "ChipTag-" + tag.Id, $"Remove the tag {tag.Name}", () => TagThreads(ids, tag, false), Ui.Brush(tag.Color)));
+        }
+        if (_detail.Messages.Any(m => m.ListUnsubscribe is not null))
+            ReaderChips.Items.Add(Chip("Unsubscribe", Glyph.Unsubscribe, "ChipUnsubscribe", "Unsubscribe from this mailing list", () => Unsubscribe(t.Id)));
+        ReaderChips.Visibility = ReaderChips.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BuildReaderBar();
+        UpdateScreener();
+    }
+
+    /// <summary>
+    /// InfoBars inside the reading pane (collapsed until a conversation opens) can resolve their
+    /// severity brushes against the app's theme instead of the window's: pin them to what is shown.
+    /// </summary>
+    private void PinTheme(FrameworkElement e) => e.RequestedTheme = ActualTheme == ElementTheme.Dark ? ElementTheme.Dark : ElementTheme.Light;
+
+    private void UpdateScreener()
+    {
+        var t = _detail?.Thread;
+        if (t is null || !t.Screened || _detail!.Messages.Count == 0)
+        {
+            ScreenerBar.IsOpen = false;
+            return;
+        }
+        var from = _detail.Messages[0].From;
+        ScreenerBar.Title = $"{(string.IsNullOrEmpty(from.Name) ? from.Email : from.Name)} is writing to you for the first time.";
+        ScreenerBar.Message = "Let them into your Inbox, or screen them out: their mail then skips the Inbox.";
+        var allow = new Button { Content = "Allow", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        AutomationProperties.SetAutomationId(allow, "ScreenerAllow");
+        allow.Click += async (_, _) => await Screen(from.Email, "allow", [t.Id]);
+        var block = new Button { Content = "Screen out" };
+        AutomationProperties.SetAutomationId(block, "ScreenerBlock");
+        block.Click += async (_, _) => await Screen(from.Email, "block", [t.Id]);
+        ScreenerBar.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12), Children = { allow, block } };
+        PinTheme(ScreenerBar);
+        ScreenerBar.IsOpen = true;
+    }
+
+    /// <summary>Mark read on open, per the setting "markReadOnOpen" (immediately, after 2 s, never).</summary>
+    private async Task MarkReadOnOpenAsync(ThreadDetail d)
+    {
+        if (d.Thread.UnreadCount == 0) return;
+        var mode = _s.Setting("markReadOnOpen", "immediately");
+        if (mode == "never") return;
+        var opened = _openedAt = DateTimeOffset.UtcNow;
+        if (mode == "delay")
+        {
+            await Task.Delay(2000);
+            if (_openedAt != opened || _shownThreadId != d.Thread.Id) return;
+        }
+        await _runner.RunAsync("", [MailCommand.MarkRead([d.Thread.Id], true)], undoable: false);
+    }
+
+    private void OnMessageMore(object sender, RoutedEventArgs e)
+    {
+        if (_shownMessage is not { } m) return;
+        MessageMenu(m).ShowAt(MsgMore);
+    }
+
+    private void OnMessageContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is not MessageItem mi) return;
+        e.Handled = true;
+        var menu = MessageMenu(mi.Message);
+        if (e.TryGetPosition(MessageList, out var p)) menu.ShowAt(MessageList, new FlyoutShowOptions { Position = p });
+        else menu.ShowAt(MessageList);
+    }
+
+    private async void OnReplyMessage(object sender, RoutedEventArgs e)
+    {
+        if (_shownMessage is { } m) await ComposeFromMessageAsync(m.Id, _s.Setting("defaultReply", "reply"));
+    }
+
+    /// <summary>The per-message menu (web MessageMenu).</summary>
+    private MenuFlyout MessageMenu(Message m)
+    {
+        var f = new MenuFlyout();
+        f.Items.Add(Item("Reply", Glyph.Reply, () => ComposeFromMessageAsync(m.Id, "reply"), auto: "MsgMenuReply"));
+        f.Items.Add(Item("Reply all", Glyph.ReplyAll, () => ComposeFromMessageAsync(m.Id, "replyAll"), auto: "MsgMenuReplyAll"));
+        f.Items.Add(Item("Forward", Glyph.Forward, () => ComposeFromMessageAsync(m.Id, "forward"), auto: "MsgMenuForward"));
+        f.Items.Add(new MenuFlyoutSeparator());
+        f.Items.Add(Item("Mark as unread from here", Glyph.Unread, () => MarkUnreadFrom(m), auto: "MsgMenuUnread"));
+        f.Items.Add(Item("Copy sender address", Glyph.Copy, () =>
+        {
+            var p = new DataPackage();
+            p.SetText(m.From.Email);
+            Clipboard.SetContent(p);
+            ShowNote("Address copied");
+            return Task.CompletedTask;
+        }, auto: "MsgMenuCopy"));
+        var own = IsOwnAddress(m.From.Email);
+        if (!own)
+        {
+            var vip = _detail?.Thread.IsVip == true;
+            f.Items.Add(Item(vip ? "Remove VIP" : $"Mark {m.From.Email} as VIP", Glyph.Vip, () => Vip(m.From.Email, !vip), auto: "MsgMenuVip"));
+        }
+        f.Items.Add(Item("View source", Glyph.Code, () => ViewSourceAsync(m), auto: "MsgMenuSource"));
+        f.Items.Add(Item("Print conversation…", Glyph.Print, () => OpenConversationWindowAsync(m.ThreadId, print: true), auto: "MsgMenuPrint"));
+        f.Items.Add(new MenuFlyoutSeparator());
+        f.Items.Add(Item("Move this message to Trash", Glyph.Delete, () => TrashMessage(m), auto: "MsgMenuTrash"));
+        if (!own) f.Items.Add(Item($"Block {m.From.Email}", Glyph.Block, () => Block(m.From.Email), auto: "MsgMenuBlock"));
+        return f;
+    }
+
+    private async Task ViewSourceAsync(Message m)
+    {
+        var box = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.NoWrap,
+            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 12,
+            Height = 460,
+            Width = 720,
+        };
+        ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        AutomationProperties.SetAutomationId(box, "SourceText");
+        byte[] raw = [];
+        try
+        {
+            using var ms = new MemoryStream();
+            await _s.Api!.DownloadAsync($"/api/v1/messages/{Uri.EscapeDataString(m.Id)}/raw", ms);
+            raw = ms.ToArray();
+            box.Text = System.Text.Encoding.UTF8.GetString(raw);
+        }
+        catch (PosternApiException e)
+        {
+            box.Text = "Couldn't load the source. " + e.Message;
+        }
+        var d = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Message source",
+            Content = box,
+            PrimaryButtonText = raw.Length > 0 ? "Save as .eml…" : "",
+            CloseButtonText = "Close",
+            RequestedTheme = ActualTheme,
+        };
+        d.Resources["ContentDialogMaxWidth"] = 800.0;
+        if (await d.ShowAsync() == ContentDialogResult.Primary)
+        {
+            try
+            {
+                if (await Postern.App.Services.Desktop.Pickers.SaveAsync(_windowHandle(), SafeName(m.Subject), "Email message", ".eml") is { } path)
+                    await File.WriteAllBytesAsync(path, raw);
+            }
+            catch (Exception e)
+            {
+                Log.Info("original: save: " + e.Message);
+                ShowNotice("The message wasn't saved. " + e.Message, error: true);
+            }
+        }
+    }
+
+    private static string SafeName(string s)
+    {
+        var name = string.Concat((string.IsNullOrWhiteSpace(s) ? "message" : s).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        return name.Length > 80 ? name[..80] : name;
+    }
+
+    private Task OpenConversationWindowAsync(string threadId, bool print)
+    {
+        if (_s.Api is null) return Task.CompletedTask;
+        ConversationWindow.Open(_s, threadId, print);
+        return Task.CompletedTask;
+    }
+
+    // ───────────────────────────────────────────── compose ──
+
+    private Task ComposeFromThreadAsync(string threadId, string mode)
+    {
+        // The reply goes to the newest message that isn't a draft (web: reply bar / toolbar).
+        var target = _detail?.Thread.Id == threadId ? _detail.Messages.LastOrDefault(m => !m.IsDraft) : null;
+        if (target is not null) return ComposeFromMessageAsync(target.Id, mode);
+        return ComposeForThreadAsync(threadId, mode);
+    }
+
+    private async Task ComposeForThreadAsync(string threadId, string mode)
+    {
+        try
+        {
+            var d = await _s.Api!.GetThreadAsync(threadId);
+            if (d.Messages.LastOrDefault(m => !m.IsDraft) is { } m) await ComposeFromMessageAsync(m.Id, mode);
+        }
+        catch (PosternApiException e)
+        {
+            ShowNote("Couldn't open the conversation. " + e.Message, error: true);
+        }
+    }
+
+    private Task ComposeFromMessageAsync(string messageId, string mode)
+    {
+        ComposeWindow.Open(_s, new ComposeRequest(mode, MessageId: messageId));
+        return Task.CompletedTask;
+    }
+
+    public void NewMessage() => ComposeWindow.Open(_s, new ComposeRequest("new"));
+
+    // ──────────────────────────────────────────── shortcuts ──
+
+    private static bool Typing(object? focused) => focused is TextBox or AutoSuggestBox or PasswordBox or RichEditBox or WebView2 or ComboBox;
+
+    /// <summary>A menu, flyout or dialog is open: it owns the keyboard (Esc closes it, not the conversation).</summary>
+    private bool PopupOpen() => XamlRoot is not null
+        && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Any(p => p.IsOpen && p.Child is not ToolTip);
+
+    private void OnShortcutKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (PopupOpen()) return;
+        var vk = e.Key;
+        if (Settings.ShortcutRecorderDialog.Modifiers.Contains(vk)) return;
+        var ctrl = Settings.ShortcutRecorderDialog.Down(VirtualKey.Control);
+        var alt = Settings.ShortcutRecorderDialog.Down(VirtualKey.Menu);
+        var shift = Settings.ShortcutRecorderDialog.Down(VirtualKey.Shift);
+        if (ctrl && alt) return; // AltGr: a typed character, read in CharacterReceived
+        var named = Settings.ShortcutRecorderDialog.Named.ContainsKey(vk) || vk is >= VirtualKey.F1 and <= VirtualKey.F24;
+        if (!named && !ctrl && !alt) return;
+        var name = Settings.ShortcutRecorderDialog.KeyName(vk);
+        if (name is null) return;
+        var focused = FocusManager.GetFocusedElement(XamlRoot);
+        var typing = Typing(focused);
+        if (vk == VirtualKey.Escape && !typing)
+        {
+            if (ThreadList.SelectedItems.Count > 1 || ThreadList.SelectionMode == ListViewSelectionMode.Multiple)
+            {
+                ClearSelection();
+                e.Handled = true;
+            }
+            else if (_shownThreadId is { } open)
+            {
+                LeaveReader(open);
+                _leftThreadId = null;
+                ThreadList.Focus(FocusState.Keyboard);
+                e.Handled = true;
+            }
+            return;
+        }
+        // Enter on a row of the list opens it (web: o or Enter); arrows are the ListView's own.
+        if (vk == VirtualKey.Enter && !ctrl && !alt && !shift && FocusedThread(focused) is not null)
+        {
+            _ = RunShortcutAsync("nav.open");
+            e.Handled = true;
+            return;
+        }
+        if (vk is VirtualKey.Enter or VirtualKey.Up or VirtualKey.Down && !ctrl) return;
+        if (Dispatch(Postern.Core.Settings.ShortcutModel.Combo(name, ctrl, alt, shift), typing)) e.Handled = true;
+    }
+
+    private void OnShortcutCharacter(UIElement sender, CharacterReceivedRoutedEventArgs e)
+    {
+        var c = e.Character;
+        if (char.IsControl(c) || char.IsWhiteSpace(c) || char.IsSurrogate(c)) return;
+        if (PopupOpen()) return;
+        var ctrl = Settings.ShortcutRecorderDialog.Down(VirtualKey.Control);
+        var alt = Settings.ShortcutRecorderDialog.Down(VirtualKey.Menu);
+        if ((ctrl || alt) && !(ctrl && alt)) return;
+        var focused = FocusManager.GetFocusedElement(XamlRoot);
+        if (Typing(focused)) return;
+        var combo = Postern.Core.Settings.ShortcutModel.Combo(c.ToString(), ctrl, alt, Settings.ShortcutRecorderDialog.Down(VirtualKey.Shift), altGr: ctrl && alt);
+        if (Dispatch(combo, false)) e.Handled = true;
+    }
+
+    private bool Dispatch(string combo, bool typing)
+    {
+        var id = _keys.Feed(combo, DateTimeOffset.UtcNow, typing);
+        if (id is null) return false;
+        if (id.Length == 0) return true; // first key of a sequence
+        _ = RunShortcutAsync(id);
+        return true;
+    }
+
+    /// <summary>Runs a shortcut or palette command by id (lib/shortcuts.ts ids).</summary>
+    public async Task RunShortcutAsync(string id)
+    {
+        var ids = Targets();
+        switch (id)
+        {
+            case "nav.next": MoveFocus(+1); break;
+            case "nav.prev": MoveFocus(-1); break;
+            case "nav.open": OpenFocused(); break;
+            case "nav.back": if (_shownThreadId is { } s) { LeaveReader(s); _leftThreadId = null; ThreadList.Focus(FocusState.Keyboard); } break;
+            case "nav.search": FocusSearch(); break;
+            case "select.toggle":
+            {
+                // x checks the focused (or open) row; again unchecks it (web: the row's checkbox).
+                var row = FocusedThread(FocusManager.GetFocusedElement(XamlRoot)) ?? ThreadList.SelectedItem as ThreadItem;
+                var entering = ThreadList.SelectionMode != ListViewSelectionMode.Multiple;
+                _suppressThread = true;
+                if (entering) ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
+                if (row is not null)
+                {
+                    if (!ThreadList.SelectedItems.Contains(row)) ThreadList.SelectedItems.Add(row);
+                    else if (!entering) ThreadList.SelectedItems.Remove(row);
+                }
+                _suppressThread = false;
+                UpdateSelectionUi();
+                break;
+            }
+            case "select.all": ThreadList.SelectionMode = ListViewSelectionMode.Multiple; ThreadList.SelectAll(); UpdateSelectionUi(); break;
+            case "thread.archive": await Archive(ids); break;
+            case "thread.trash": if (InTrashOrSpam) await DeleteForever(ids); else await Trash(ids); break;
+            case "thread.spam": await Spam(ids, _query.View != "spam"); break;
+            case "thread.star": await Star(ids); break;
+            case "thread.snooze": ShowMenuFor("ReaderSnooze", () => SnoozeMenu(ids)); break;
+            case "thread.followUp": ShowMenuFor("ReaderBar", () => FollowUpMenu(ids)); break;
+            case "thread.pin": await Pin(ids); break;
+            case "thread.mute": await Mute(ids); break;
+            case "thread.move": ShowMenuFor("ReaderMove", () => MoveMenu(ids)); break;
+            case "thread.tag": ShowMenuFor("ReaderBar", () => TagMenu(ids)); break;
+            case "thread.read": await MarkRead(ids, true); break;
+            case "thread.unread": await MarkRead(ids, false); break;
+            case "app.undo": await UndoLastAsync(); break;
+            case "thread.reply": if (ids.Count == 1) await ComposeFromThreadAsync(ids[0], "reply"); break;
+            case "thread.replyAll": if (ids.Count == 1) await ComposeFromThreadAsync(ids[0], "replyAll"); break;
+            case "thread.forward": if (ids.Count == 1) await ComposeFromThreadAsync(ids[0], "forward"); break;
+            case "compose.new": NewMessage(); break;
+            case "go.inbox": SelectNav("view:inbox"); break;
+            case "go.starred": SelectNav("view:starred"); break;
+            case "go.snoozed": SelectNav("view:snoozed"); break;
+            case "go.sent": SelectNav("view:sent"); break;
+            case "go.drafts": SelectNav("view:drafts"); break;
+            case "go.archive": SelectNav("view:archive"); break;
+            case "go.all": SelectNav("view:all"); break;
+            case "go.settings": Settings.SettingsWindow.Open(_s); break;
+            case "app.palette": await ShowPaletteAsync(); break;
+            case "app.help": await ShowShortcutHelpAsync(); break;
+            case "app.sidebar": ToggleSidebar(); break;
+        }
+    }
+
+    /// <summary>The conversation whose row has the keyboard focus, if any.</summary>
+    private ThreadItem? FocusedThread(object? focused) =>
+        focused is ListViewItem lvi && ThreadList.ItemFromContainer(lvi) is ThreadItem t ? t : null;
+
+    /// <summary>o / Enter: the row with the keyboard focus, else the selected one.</summary>
+    private void OpenFocused()
+    {
+        var target = FocusedThread(FocusManager.GetFocusedElement(XamlRoot)) ?? ThreadList.SelectedItem as ThreadItem;
+        if (target is null) return;
+        if (ThreadList.SelectionMode == ListViewSelectionMode.Multiple) ThreadList.SelectionMode = ListViewSelectionMode.Extended;
+        if (_shownThreadId == target.Id) return;
+        ThreadList.SelectedItems.Clear();
+        ThreadList.SelectedItem = target;
+        if (_shownThreadId != target.Id) _ = LoadThreadAsync(target.Id, keepMessage: false);
+    }
+
+    private void MoveFocus(int delta)
+    {
+        if (_threads is null || _threads.Count == 0) return;
+        var at = ThreadList.SelectedItem is ThreadItem cur ? _threads.IndexOf(cur) : -1;
+        var next = Math.Clamp(at + delta, 0, _threads.Count - 1);
+        ThreadList.SelectedItems.Clear();
+        ThreadList.SelectedIndex = next;
+        ThreadList.ScrollIntoView(_threads[next]);
+    }
+
+    /// <summary>Opens a picker from the keyboard, under the reading pane's button when it is there.</summary>
+    private void ShowMenuFor(string anchorId, Func<MenuFlyoutSubItem> build)
+    {
+        if (Targets().Count == 0) return;
+        var f = new MenuFlyout();
+        var s = build();
+        foreach (var i in s.Items.ToList()) { s.Items.Remove(i); f.Items.Add(i); }
+        var anchor = Reader.Visibility != Visibility.Visible ? null
+            : anchorId == "ReaderBar" ? ReaderBar
+            : ReaderBar.PrimaryCommands.OfType<AppBarButton>().FirstOrDefault(b => AutomationProperties.GetAutomationId(b) == anchorId && b.IsInOverflow == false) as FrameworkElement;
+        f.ShowAt(anchor ?? (FrameworkElement)ThreadList);
+    }
+
+    private void ToggleSidebar()
+    {
+        var col = RootGrid.ColumnDefinitions[0];
+        col.Width = col.Width.Value > 0 ? new GridLength(0) : new GridLength(264);
+    }
+
+    private void ApplyDensity()
+    {
+        var compact = _s.Setting("density", "comfortable") == "compact";
+        ThreadList.ItemTemplate = (DataTemplate)Resources[compact ? "ThreadTemplateCompact" : "ThreadTemplate"];
+    }
+}
+
+/// <summary>Segoe Fluent Icons code points used by the mail window.</summary>
+internal static class Glyph
+{
+    public const string Reply = "", ReplyAll = "", Forward = "", Archive = "", Delete = "", Inbox = "",
+        Read = "", Unread = "", Star = "", StarFilled = "", Snooze = "", Clock = "", Calendar = "",
+        Bell = "", Move = "", Tag = "", Add = "", Pin = "", Mute = "", Spam = "", Cancel = "",
+        Print = "", NewWindow = "", More = "", Block = "", Copy = "", Vip = "", Code = "",
+        Dot = "", SelectAll = "", Unsubscribe = "", Compose = "", Save = "";
+}

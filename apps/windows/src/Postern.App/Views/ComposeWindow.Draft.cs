@@ -1,0 +1,873 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Postern.App.Services;
+using Postern.App.Views.Settings;
+using Postern.Core.Api;
+using Postern.Core.Compose;
+using Postern.Core.Models;
+
+namespace Postern.App.Views;
+
+/// <summary>Loading, sender and signature, quoted text, autosave and conflicts (web: compose/session.ts).</summary>
+public sealed partial class ComposeWindow
+{
+    private const int AutosaveMs = 1500;
+
+    private sealed record Identity(string Id, string MailboxId, string Email, string Name, string SignatureHtml, bool IsDefault, int SortOrder)
+    {
+        public string Label => string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>";
+    }
+
+    private sealed record Upload(string Id, string Filename, string ContentType, long Size, string? ContentId);
+
+    private List<Identity> _identities = [];
+    private string? _identityId;
+    private bool _userPickedFrom;
+    private string? _smartFrom, _smartFor;
+    private string? _signature;
+    private bool _signatureRemoved;
+    private string _quote = "";
+    private bool _showQuote;
+    private string _quoteState = "none"; // none, loading, ready, failed
+    private string? _replyMode, _inReplyToMessageId, _forwardOfMessageId, _inReplyToHeader;
+    private List<string>? _references;
+    private bool _includeOriginalAttachments;
+    private readonly List<Upload> _attachments = [];
+    private readonly HashSet<string> _touched = [];
+    private string? _draftId, _base, _lastPayload;
+    private bool _createdHere, _wrote, _loaded, _applying;
+    private int _rev, _savedRev;
+    private Task<string?>? _inflight;
+    private DispatcherQueueTimer? _saveTimer, _retryTimer;
+    private string _save = "idle"; // idle, dirty, saving, saved, error
+    private string? _saveError;
+    private JsonObject? _conflict;
+    private bool _conflictShown;
+
+    private PosternApiClient Api => _session.Api ?? throw new PosternApiException(null, "network", "Postern's mail service isn't running.");
+    private bool IsReply => _replyMode is not null;
+    private Identity? CurrentIdentity => _identities.FirstOrDefault(i => i.Id == _identityId);
+
+    // ───────────────────────────────────────────── loading ──
+
+    private async Task LoadAsync()
+    {
+        _loading.Visibility = Visibility.Visible;
+        HideInfo();
+        try
+        {
+            var dark = _root.ActualTheme == ElementTheme.Dark;
+            var sendOnEnter = _session.Setting("sendShortcut", "mod+enter") == "enter";
+            var editorInit = _editor.InitAsync(DraftHtml.EmptyBody, dark, sendOnEnter);
+            await LoadIdentitiesAsync();
+            switch (_req.Mode)
+            {
+                case "reply" or "replyAll" or "forward" when _req.MessageId is { } mid:
+                    _replyMode = _req.Mode;
+                    _quoteState = "loading";
+                    UpdateTitle();
+                    var answer = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/compose/prefill", new JsonObject { ["mode"] = _req.Mode, ["messageId"] = mid });
+                    await editorInit;
+                    await ApplyPrefillAsync(answer as JsonObject ?? []);
+                    break;
+                case "draft" when _req.DraftId is { } id:
+                    var list = await Api.GetJsonAsync("/api/v1/drafts");
+                    var draft = (list?["drafts"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(d => (string?)d["id"] == id);
+                    await editorInit;
+                    if (draft is null)
+                    {
+                        ShowLoadFailed("This draft is gone. It may have been sent or deleted on another device.");
+                        return;
+                    }
+                    ApplyDraft(draft);
+                    break;
+                case "mailto" when _req.Mailto is { } m:
+                    await editorInit;
+                    ApplyNew(m.To, m.Cc, m.Bcc, m.Subject, m.Body.Length > 0 ? DraftHtml.FromText(m.Body) : DraftHtml.EmptyBody);
+                    if (m.InReplyTo is { Length: > 0 } irt) _inReplyToHeader = irt.Trim().Trim('<', '>');
+                    break;
+                default:
+                    await editorInit;
+                    ApplyNew([], [], [], "", DraftHtml.EmptyBody);
+                    break;
+            }
+            _loaded = true;
+            _loading.Visibility = Visibility.Collapsed;
+            FocusFirst();
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("compose: load failed: " + e.Message);
+            ShowLoadFailed(_req.Mode == "draft" ? "Couldn't open the draft. " + e.Message : _req.MessageId is not null ? "Couldn't load the message you are answering. " + e.Message : e.Message);
+        }
+        catch (Exception e)
+        {
+            Log.Info("compose: load failed: " + e);
+            ShowLoadFailed("Couldn't open the message. " + e.Message);
+        }
+    }
+
+    private void ShowLoadFailed(string text)
+    {
+        _loading.Visibility = Visibility.Visible;
+        ShowInfo(text, InfoBarSeverity.Error, "Couldn't open this message", "Try again", () => _ = LoadAsync());
+    }
+
+    private void FocusFirst()
+    {
+        // New message or forward without anyone to send to: start in To. Otherwise in the text.
+        var toFirst = _to.Value.Count == 0 && _cc.Value.Count == 0 && (!IsReply || _replyMode == "forward");
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (toFirst) _to.FocusInput();
+            else _editor.FocusText(end: false);
+        });
+    }
+
+    private async Task LoadIdentitiesAsync()
+    {
+        var r = await Api.GetJsonAsync("/api/v1/identities");
+        _identities = (r?["identities"] as JsonArray ?? []).OfType<JsonObject>().Select(i => new Identity(
+            (string?)i["id"] ?? "", (string?)i["mailboxId"] ?? "", (string?)i["email"] ?? "", (string?)i["name"] ?? "",
+            (string?)i["signatureHtml"] ?? "", (bool?)i["isDefault"] == true, (int?)i["sortOrder"] ?? 0))
+            .Where(i => i.Id.Length > 0)
+            .OrderBy(i => MailboxOrder(i.MailboxId))
+            .ThenBy(i => i.SortOrder)
+            .ToList();
+        BuildFromList();
+    }
+
+    private int MailboxOrder(string mailboxId)
+    {
+        var list = _session.State.Mailboxes;
+        for (var i = 0; i < list.Count; i++)
+            if (list[i].Id == mailboxId) return i;
+        return int.MaxValue;
+    }
+
+    private void BuildFromList()
+    {
+        _applying = true;
+        _from.Items.Clear();
+        foreach (var i in _identities)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.Brush(_session.State.Mailbox(i.MailboxId)?.Color), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = i.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (i.Id == _smartFrom && i.Id != _identityId)
+            {
+                var hint = new TextBlock { Text = "suggested", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+                _brushes.Set(hint, TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
+                row.Children.Add(hint);
+            }
+            var item = new ComboBoxItem { Content = row, Tag = i.Id };
+            AutomationProperties.SetName(item, i.Label);
+            _from.Items.Add(item);
+        }
+        _from.SelectedItem = _from.Items.OfType<ComboBoxItem>().FirstOrDefault(c => (string)c.Tag == _identityId);
+        _from.IsEnabled = _identities.Count > 0;
+        _applying = false;
+    }
+
+    private Identity? DefaultIdentity()
+    {
+        if (_req.IdentityId is { } want && _identities.FirstOrDefault(i => i.Id == want) is { } chosen) return chosen;
+        // The default sender of the first mailbox (web adoptDefaultIdentity).
+        return _identities.FirstOrDefault(i => i.IsDefault) ?? _identities.FirstOrDefault();
+    }
+
+    private void ApplyNew(List<Address> to, List<Address> cc, List<Address> bcc, string subject, string body)
+    {
+        _applying = true;
+        var id = DefaultIdentity();
+        _identityId = id?.Id;
+        // A sender picked in the palette stays: Smart From does not switch away from it.
+        if (_req.IdentityId is not null && id?.Id == _req.IdentityId) _userPickedFrom = true;
+        _signature = string.IsNullOrWhiteSpace(id?.SignatureHtml) ? null : id!.SignatureHtml;
+        _to.SetValue(to);
+        _cc.SetValue(cc);
+        _bcc.SetValue(bcc);
+        ShowCc(cc.Count > 0);
+        ShowBcc(bcc.Count > 0);
+        _subject.Text = subject;
+        _editor.SetBody(body);
+        _applying = false;
+        BuildFromList();
+        PushSignature();
+        PushQuote();
+        UpdateTitle();
+        SetSave("idle");
+        if (to.Count > 0 || subject.Length > 0 || ComposeRules.BodyHasContent(body))
+        {
+            // mailto: a message with content is worth keeping as soon as it opens.
+            _touched.Add("to");
+            Bump();
+        }
+        _ = SmartFromAsync();
+    }
+
+    private async Task ApplyPrefillAsync(JsonObject a)
+    {
+        var parts = DraftHtml.Split((string?)a["html"] ?? "", reply: true);
+        _applying = true;
+        _identityId = (string?)a["identityId"] ?? DefaultIdentity()?.Id;
+        _to.SetValue(AddressesOf(a["to"]));
+        _cc.SetValue(AddressesOf(a["cc"]));
+        _bcc.SetValue(AddressesOf(a["bcc"]));
+        ShowCc(_cc.Value.Count > 0);
+        ShowBcc(_bcc.Value.Count > 0);
+        _subject.Text = (string?)a["subject"] ?? "";
+        _replyMode = (string?)a["replyMode"] ?? _replyMode;
+        _inReplyToMessageId = (string?)a["inReplyToMessageId"];
+        _forwardOfMessageId = (string?)a["forwardOfMessageId"];
+        _inReplyToHeader = (string?)a["inReplyToHeader"];
+        _references = (a["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
+        _includeOriginalAttachments = (bool?)a["includeOriginalAttachments"] == true;
+        _editor.SetBody(parts.Body);
+        _signature = parts.Signature;
+        _signatureRemoved = parts.SignatureRemoved;
+        _quote = parts.Quote;
+        _quoteState = parts.Quote.Length > 0 ? "ready" : "none";
+        _showQuote = _replyMode == "forward";
+        _applying = false;
+        if ((a["attachmentIds"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList() is { Count: > 0 } ids)
+        {
+            // Forward from this computer: the engine copied the original's files for sending. Their names come from the original.
+            var names = await OriginalAttachmentsAsync(_forwardOfMessageId);
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var n = i < names.Count ? names[i] : null;
+                _attachments.Add(new Upload(ids[i], n?.Filename ?? $"Attachment {i + 1}", n?.ContentType ?? "application/octet-stream", n?.Size ?? 0, null));
+            }
+            _includeOriginalAttachments = false;
+        }
+        BuildFromList();
+        PushSignature();
+        PushQuote();
+        RebuildAttachments();
+        UpdateTitle();
+        SetSave("idle");
+    }
+
+    private async Task<List<Attachment>> OriginalAttachmentsAsync(string? messageId)
+    {
+        if (messageId is null) return [];
+        try
+        {
+            var m = await Api.GetJsonAsync("/api/v1/messages/" + Uri.EscapeDataString(messageId));
+            var msg = (m?["message"] ?? m) as JsonObject;
+            return (msg?["attachments"] as JsonArray ?? []).OfType<JsonObject>()
+                .Where(x => (bool?)x["inline"] != true)
+                .Select(x => new Attachment { Id = (string?)x["id"] ?? "", Filename = (string?)x["filename"] ?? "", ContentType = (string?)x["contentType"] ?? "", Size = (long?)x["size"] ?? 0 })
+                .ToList();
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("compose: original attachments: " + e.Message);
+            return [];
+        }
+    }
+
+    private void ApplyDraft(JsonObject d)
+    {
+        _replyMode = (string?)d["replyMode"];
+        var parts = DraftHtml.Split((string?)d["html"] ?? "", reply: _replyMode is not null);
+        _applying = true;
+        _draftId = (string?)d["id"];
+        _base = (string?)d["updatedAt"];
+        _identityId = (string?)d["identityId"] ?? DefaultIdentity()?.Id;
+        _userPickedFrom = true;
+        _to.SetValue(AddressesOf(d["to"]));
+        _cc.SetValue(AddressesOf(d["cc"]));
+        _bcc.SetValue(AddressesOf(d["bcc"]));
+        ShowCc(_cc.Value.Count > 0);
+        ShowBcc(_bcc.Value.Count > 0);
+        _subject.Text = (string?)d["subject"] ?? "";
+        _inReplyToMessageId = (string?)d["inReplyToMessageId"];
+        _forwardOfMessageId = (string?)d["forwardOfMessageId"];
+        _inReplyToHeader = (string?)d["inReplyToHeader"];
+        _references = (d["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
+        _includeOriginalAttachments = (bool?)d["includeOriginalAttachments"] == true;
+        _attachments.Clear();
+        foreach (var u in (d["attachments"] as JsonArray ?? []).OfType<JsonObject>())
+            _attachments.Add(new Upload((string?)u["id"] ?? "", (string?)u["filename"] ?? "", (string?)u["contentType"] ?? "", (long?)u["size"] ?? 0, (string?)u["contentId"]));
+        // Inline pictures: cid: references are shown from the uploads.
+        _editor.SetBody(DraftHtml.MapImageSources(parts.Body, CidToDisplay()));
+        _signature = parts.Signature;
+        _signatureRemoved = parts.SignatureRemoved;
+        _quote = parts.Quote;
+        _quoteState = parts.Quote.Length > 0 ? "ready" : "none";
+        _showQuote = _replyMode == "forward";
+        _conflict = null;
+        _applying = false;
+        _touched.UnionWith(["to", "cc", "bcc", "subject", "identity", "attachments", "body"]);
+        BuildFromList();
+        PushSignature();
+        PushQuote();
+        RebuildAttachments();
+        UpdateTitle();
+        SetSave("saved");
+        _ = RememberSavedAsync();
+    }
+
+    /// <summary>What was just loaded is what the server has: closing without a change saves nothing.</summary>
+    private async Task RememberSavedAsync() => _lastPayload = (await BuildInputAsync()).ToJsonString();
+
+    private static List<Address> AddressesOf(JsonNode? n) =>
+        (n as JsonArray ?? []).OfType<JsonObject>()
+            .Select(a => new Address { Name = (string?)a["name"] is { Length: > 0 } nm ? nm : null, Email = (string?)a["email"] ?? "" })
+            .Where(a => a.Email.Length > 0)
+            .ToList();
+
+    private static JsonArray AddressesJson(IEnumerable<Address> list) =>
+        new(list.Select(a => (JsonNode)(string.IsNullOrEmpty(a.Name) ? new JsonObject { ["email"] = a.Email } : new JsonObject { ["name"] = a.Name, ["email"] = a.Email })).ToArray());
+
+    private Dictionary<string, string> CidToDisplay() =>
+        _attachments.Where(a => a.ContentId is { Length: > 0 }).ToDictionary(a => "cid:" + a.ContentId, a => Compose.ComposeEditor.ImageHost + a.Id);
+
+    private Dictionary<string, string> DisplayToCid() =>
+        _attachments.Where(a => a.ContentId is { Length: > 0 }).ToDictionary(a => Compose.ComposeEditor.ImageHost + a.Id, a => "cid:" + a.ContentId);
+
+    private async Task<(byte[] Data, string Type)?> LoadUploadAsync(string uploadId)
+    {
+        if (_session.Api is not { } api) return null;
+        var type = _attachments.FirstOrDefault(a => a.Id == uploadId)?.ContentType is { Length: > 0 } t ? t : "image/png";
+        using var ms = new MemoryStream();
+        await api.DownloadAsync("/api/v1/uploads/" + Uri.EscapeDataString(uploadId), ms);
+        return (ms.ToArray(), type);
+    }
+
+    // ───────────────────────────────────────── sender, smart from ──
+
+    private void SwitchIdentity(string id, bool byUser)
+    {
+        var next = _identities.FirstOrDefault(i => i.Id == id);
+        if (next is null) return;
+        var prev = CurrentIdentity;
+        _signature = ComposeRules.SignatureAfterSwitch(_signature, _signatureRemoved, prev?.SignatureHtml, next.SignatureHtml);
+        _identityId = id;
+        if (byUser)
+        {
+            _userPickedFrom = true;
+            _touched.Add("identity");
+            // The "suggested" hint is only shown on rows that are not selected; rebuild after the pick settles.
+            if (_smartFrom is not null) DispatcherQueue.TryEnqueue(BuildFromList);
+        }
+        else BuildFromList();
+        PushSignature();
+        if (byUser || _rev > 0) Bump();
+    }
+
+    /// <summary>Smart From for new messages: the Hub suggests the sender you usually write to these people from.</summary>
+    private async Task SmartFromAsync()
+    {
+        var first = _to.Value.FirstOrDefault(a => Addresses.IsValidEmail(a.Email))?.Email;
+        if (first is null || IsReply || first == _smartFor || _session.Api is not { } api) return;
+        _smartFor = first;
+        try
+        {
+            var r = await api.SendJsonAsync(HttpMethod.Post, "/api/v1/compose/identity", new JsonObject { ["to"] = AddressesJson(_to.Value.Where(a => Addresses.IsValidEmail(a.Email))) });
+            if ((string?)r?["identityId"] is not { Length: > 0 } id) return;
+            _smartFrom = id;
+            if (!_userPickedFrom && id != _identityId) SwitchIdentity(id, byUser: false);
+            else BuildFromList();
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("compose: smart from: " + e.Message);
+        }
+    }
+
+    // ─────────────────────────────────────── signature, quote ──
+
+    private void PushSignature() => _editor.SetSignature(!_signatureRemoved && _signature is { Length: > 0 } s ? PasteSanitizer.Sanitize(s) : null);
+
+    private void PushQuote()
+    {
+        var forward = _replyMode == "forward";
+        string? status = _quoteState switch
+        {
+            "loading" => forward ? "Loading the message you are forwarding…" : "Loading the message you are answering…",
+            "failed" => (forward ? "The message you are forwarding could not be loaded, so it can't be sent yet. " : "The message you are answering could not be loaded. Your reply can still go out, without the quoted text. "),
+            _ => null,
+        };
+        var text = _quoteState == "ready" && _quote.Length > 0 ? DraftHtml.ToText(QuoteInner(_quote)) : null;
+        _editor.SetQuote(text, _showQuote, canRemove: !forward, status);
+        if (_includeOriginalAttachments)
+        {
+            var link = new HyperlinkButton { Content = "Leave them out", Padding = new Thickness(4, 0, 4, 0), FontSize = 12 };
+            AutomationProperties.SetAutomationId(link, "ComposeLeaveOriginals");
+            link.Click += (_, _) =>
+            {
+                _includeOriginalAttachments = false;
+                _originalHint.Visibility = Visibility.Collapsed;
+                Bump();
+            };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            var t = new TextBlock { Text = "The original attachments will be included.", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            _brushes.Set(t, TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            sp.Children.Add(t);
+            sp.Children.Add(link);
+            _originalHint.Child = sp;
+            _originalHint.Visibility = Visibility.Visible;
+        }
+        else _originalHint.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>The quote without its data-quote wrapper (web quoteInner).</summary>
+    private static string QuoteInner(string quote)
+    {
+        var q = quote.Trim();
+        if (q.StartsWith(DraftHtml.QuoteOpen, StringComparison.Ordinal) && q.EndsWith("</div>", StringComparison.Ordinal))
+            return q[DraftHtml.QuoteOpen.Length..^6];
+        return q;
+    }
+
+    private void RemoveSignature()
+    {
+        if (_signatureRemoved) return;
+        _signatureRemoved = true;
+        PushSignature();
+        Bump();
+        ShowInfo("Signature left off this message", InfoBarSeverity.Informational, null, "Undo", RestoreSignature);
+    }
+
+    private void RestoreSignature()
+    {
+        _signatureRemoved = false;
+        _signature ??= CurrentIdentity?.SignatureHtml is { Length: > 0 } s ? s : null;
+        PushSignature();
+        Bump();
+    }
+
+    private void EditSignature()
+    {
+        var html = _signatureRemoved ? "" : _signature ?? "";
+        _signatureRemoved = true;
+        PushSignature();
+        if (html.Length > 0) _editor.AppendHtml(PasteSanitizer.Sanitize(html));
+        Bump();
+    }
+
+    private void RemoveQuote()
+    {
+        var previous = _quote;
+        _quote = "";
+        _quoteState = "none";
+        PushQuote();
+        Bump();
+        ShowInfo("Quoted text removed", InfoBarSeverity.Informational, null, "Undo", () =>
+        {
+            _quote = previous;
+            _quoteState = "ready";
+            PushQuote();
+            Bump();
+        });
+    }
+
+    private void EditQuote()
+    {
+        if (_quote.Length == 0) return;
+        var html = _quote;
+        _quote = "";
+        _quoteState = "none";
+        PushQuote();
+        _editor.AppendHtml(PasteSanitizer.Sanitize(QuoteInner(html)) is { Length: > 0 } clean ? "<blockquote>" + clean + "</blockquote>" : "");
+        Bump();
+        ShowInfo("The quoted text is now part of your message.", InfoBarSeverity.Informational);
+    }
+
+    // ───────────────────────────────────────────── saving ──
+
+    /// <summary>The person changed something: save in a moment.</summary>
+    private void Touch(string what)
+    {
+        if (_applying || !_loaded) return;
+        _touched.Add(what);
+        if (what is "to" or "cc" or "bcc") HideInfo();
+        Bump();
+    }
+
+    private void Bump()
+    {
+        if (_sending || _closing) return;
+        _rev++;
+        if (_save is not ("saving" or "error")) SetSave("dirty");
+        ScheduleSave(AutosaveMs);
+    }
+
+    private void ScheduleSave(int ms)
+    {
+        _saveTimer ??= DispatcherQueue.CreateTimer();
+        _saveTimer.Stop();
+        _saveTimer.Interval = TimeSpan.FromMilliseconds(ms);
+        _saveTimer.IsRepeating = false;
+        _saveTimer.Tick -= OnSaveTimer;
+        _saveTimer.Tick += OnSaveTimer;
+        _saveTimer.Start();
+    }
+
+    private void OnSaveTimer(DispatcherQueueTimer t, object o) => _ = TrySaveAsync();
+
+    private void StopTimers()
+    {
+        _saveTimer?.Stop();
+        _retryTimer?.Stop();
+    }
+
+    private void SetSave(string state, string? error = null)
+    {
+        _save = state;
+        _saveError = error;
+        _status.Text = state switch
+        {
+            "saving" => "Saving…",
+            "saved" => "Saved",
+            "error" => "Not saved",
+            _ => "",
+        };
+        AutomationProperties.SetName(_status, _status.Text.Length > 0 ? _status.Text : "Not saved yet");
+    }
+
+    private async Task SaveNowAsync()
+    {
+        CommitRecipients();
+        _rev++;
+        await TrySaveAsync();
+    }
+
+    private async Task<bool> TrySaveAsync()
+    {
+        try
+        {
+            await SaveAsync();
+            return true;
+        }
+        catch (Exception e) when (e is PosternApiException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private void CommitRecipients()
+    {
+        _to.Commit();
+        _cc.Commit();
+        _bcc.Commit();
+    }
+
+    private async Task<JsonObject> BuildInputAsync()
+    {
+        var body = await _editor.GetBodyAsync();
+        var mapped = DraftHtml.MapImageSources(body, DisplayToCid());
+        var html = DraftHtml.Join(new DraftParts(mapped, _signature, _quote, _signatureRemoved));
+        // Inline pictures the person deleted from the text are not sent along.
+        var ids = _attachments.Where(a => a.ContentId is not { Length: > 0 } cid || mapped.Contains("cid:" + cid, StringComparison.Ordinal)).Select(a => (JsonNode)a.Id).ToArray();
+        var o = new JsonObject
+        {
+            ["identityId"] = _identityId,
+            ["to"] = AddressesJson(_to.Value),
+            ["cc"] = AddressesJson(_cc.Value),
+            ["bcc"] = AddressesJson(_bcc.Value),
+            ["subject"] = _subject.Text,
+            ["html"] = html,
+            ["attachmentIds"] = new JsonArray(ids),
+        };
+        if (_replyMode is not null) o["replyMode"] = _replyMode;
+        if (_inReplyToMessageId is not null) o["inReplyToMessageId"] = _inReplyToMessageId;
+        if (_forwardOfMessageId is not null) o["forwardOfMessageId"] = _forwardOfMessageId;
+        if (_includeOriginalAttachments) o["includeOriginalAttachments"] = true;
+        if (_inReplyToHeader is not null) o["inReplyToHeader"] = _inReplyToHeader;
+        if (_references is { Count: > 0 }) o["referencesHeader"] = new JsonArray(_references.Select(r => (JsonNode)r).ToArray());
+        return o;
+    }
+
+    /// <summary>Anything of the person's in it (prefilled recipients and subject of a reply are not).</summary>
+    private async Task<bool> HasUserContentAsync()
+    {
+        if (_req.Mode == "draft") return true;
+        if (ComposeRules.BodyHasContent(await _editor.GetBodyAsync())) return true;
+        if (_attachments.Any(a => a.ContentId is null) && _touched.Contains("attachments")) return true;
+        if (_touched.Contains("subject") && _subject.Text.Trim().Length > 0) return true;
+        if (_touched.Overlaps(["to", "cc", "bcc"]) && (_to.Value.Count + _cc.Value.Count + _bcc.Value.Count) > 0) return true;
+        return _pendingUploads > 0;
+    }
+
+    /// <summary>
+    /// Saves now (one request at a time): POST /drafts the first time, then PUT /drafts/{id} with
+    /// the version this window last saved. Returns the draft id (null: nothing worth saving yet).
+    /// </summary>
+    private async Task<string?> SaveAsync(bool force = false, bool must = false)
+    {
+        if (!_loaded) throw new InvalidOperationException("This message is still loading.");
+        _saveTimer?.Stop();
+        while (_inflight is { } running)
+        {
+            try
+            {
+                await running;
+            }
+            catch
+            {
+                // the next try decides
+            }
+        }
+        var rev = _rev;
+        var input = await BuildInputAsync();
+        var payload = input.ToJsonString();
+        if (_draftId is null && !must && !await HasUserContentAsync())
+        {
+            _savedRev = rev;
+            SetSave("idle");
+            return null;
+        }
+        if (_draftId is not null && !force && _conflict is null && payload == _lastPayload)
+        {
+            ConfirmSaved(rev);
+            return _draftId;
+        }
+        var run = RequestAsync(input, payload, rev, force);
+        _inflight = run;
+        try
+        {
+            return await run;
+        }
+        finally
+        {
+            if (_inflight == run) _inflight = null;
+        }
+    }
+
+    private async Task<string?> RequestAsync(JsonObject input, string payload, int rev, bool force)
+    {
+        SetSave("saving");
+        try
+        {
+            JsonObject d;
+            if (_draftId is { } id)
+            {
+                var put = (JsonObject)input.DeepClone();
+                if (!force && _base is not null) put["baseUpdatedAt"] = _base;
+                try
+                {
+                    d = await Api.SendJsonAsync(HttpMethod.Put, "/api/v1/drafts/" + Uri.EscapeDataString(id), put) as JsonObject ?? throw Unexpected();
+                }
+                catch (PosternApiException e) when (e.Code == "conflict" && ConflictDraft(e) is { } theirs)
+                {
+                    if (!SameContent(theirs, input))
+                    {
+                        _conflict = theirs;
+                        throw;
+                    }
+                    d = theirs; // our own earlier save got through unheard
+                }
+                catch (PosternApiException e) when (e.Code == "not_found")
+                {
+                    // Sent or deleted elsewhere while this was open: what is here is kept as a new draft.
+                    _draftId = null;
+                    _base = null;
+                    d = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts", input) as JsonObject ?? throw Unexpected();
+                    _createdHere = true;
+                }
+            }
+            else
+            {
+                d = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts", input) as JsonObject ?? throw Unexpected();
+                _createdHere = true;
+            }
+            _draftId = (string?)d["id"] ?? _draftId;
+            _base = (string?)d["updatedAt"] ?? _base;
+            _lastPayload = payload;
+            _wrote = true;
+            _conflict = null;
+            _retryTimer?.Stop();
+            ConfirmSaved(rev);
+            return _draftId;
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("compose: save failed: " + e.Code + " " + e.Message);
+            SetSave("error", e.Message);
+            if (_conflict is not null) _ = ResolveConflictAsync();
+            else if (e.Code is "network" or "timeout" || e.Status is null or >= System.Net.HttpStatusCode.InternalServerError)
+            {
+                // Tried again by itself; the text stays here meanwhile.
+                _retryTimer ??= DispatcherQueue.CreateTimer();
+                _retryTimer.Interval = TimeSpan.FromSeconds(5);
+                _retryTimer.IsRepeating = false;
+                _retryTimer.Tick -= OnSaveTimer;
+                _retryTimer.Tick += OnSaveTimer;
+                _retryTimer.Start();
+            }
+            throw;
+        }
+    }
+
+    private static PosternApiException Unexpected() => new(null, "invalid_response", "Unexpected answer from the mail service.");
+
+    private static JsonObject? ConflictDraft(PosternApiException e)
+    {
+        if (e.Details is not { } d || d.ValueKind != JsonValueKind.Object || !d.TryGetProperty("draft", out var draft)) return null;
+        return JsonNode.Parse(draft.GetRawText()) as JsonObject;
+    }
+
+    private static bool SameContent(JsonObject theirs, JsonObject input) =>
+        (string?)theirs["html"] == (string?)input["html"] && (string?)theirs["subject"] == (string?)input["subject"]
+        && string.Join(",", AddressesOf(theirs["to"]).Select(a => a.Email)) == string.Join(",", AddressesOf(input["to"]).Select(a => a.Email));
+
+    private void ConfirmSaved(int rev)
+    {
+        if (rev > _savedRev) _savedRev = rev;
+        if (_savedRev >= _rev) SetSave(_draftId is null ? "idle" : "saved");
+        else
+        {
+            SetSave("dirty");
+            ScheduleSave(AutosaveMs);
+        }
+    }
+
+    /// <summary>Changed on another device meanwhile: which version stays (web: "Keep mine" / "Use the other version").</summary>
+    private async Task ResolveConflictAsync()
+    {
+        if (_conflictShown || _conflict is not { } theirs) return;
+        _conflictShown = true;
+        try
+        {
+            var d = new ContentDialog
+            {
+                Title = "This draft was changed on another device",
+                Content = new TextBlock { Text = "Which version do you want to keep?", TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = "Keep mine",
+                SecondaryButtonText = "Use the other version",
+                CloseButtonText = "Decide later",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            var r = await DialogAsync(d);
+            if (r == ContentDialogResult.Primary)
+            {
+                _conflict = null;
+                await TrySaveForcedAsync();
+            }
+            else if (r == ContentDialogResult.Secondary)
+            {
+                ApplyDraft(theirs);
+            }
+            else ShowInfo("This draft was changed on another device. Saving waits until you choose which version to keep.", InfoBarSeverity.Warning, null, "Choose", () => _ = ResolveConflictAsync());
+        }
+        finally
+        {
+            _conflictShown = false;
+        }
+    }
+
+    private async Task TrySaveForcedAsync()
+    {
+        try
+        {
+            await SaveAsync(force: true);
+        }
+        catch (Exception e) when (e is PosternApiException or InvalidOperationException)
+        {
+            ShowInfo(e.Message, InfoBarSeverity.Error, "Not saved yet.");
+        }
+    }
+
+    // ─────────────────────────────────────── close, discard ──
+
+    private bool _closing;
+
+    /// <summary>Close and keep the message as a draft; an untouched one is dropped. Stays open (saying why) when saving fails.</summary>
+    private async Task CloseAndKeepAsync()
+    {
+        if (_closing || _sending) return;
+        _closing = true;
+        try
+        {
+            CommitRecipients();
+            if (!_loaded)
+            {
+                ForceClose();
+                return;
+            }
+            if (!await HasUserContentAsync())
+            {
+                var id = _draftId;
+                var created = _createdHere;
+                ForceClose();
+                if (id is not null && created)
+                {
+                    try
+                    {
+                        await Api.SendJsonAsync(HttpMethod.Delete, "/api/v1/drafts/" + Uri.EscapeDataString(id));
+                    }
+                    catch (PosternApiException e)
+                    {
+                        Notify(_session, new ComposeNotice("Couldn't delete the empty draft. It is still in Drafts. " + e.Message, Error: true));
+                    }
+                }
+                return;
+            }
+            var unsaved = _savedRev < _rev || _save is "error" or "saving" or "dirty";
+            if (unsaved)
+            {
+                try
+                {
+                    await SaveAsync(must: false);
+                }
+                catch (Exception e) when (e is PosternApiException or InvalidOperationException)
+                {
+                    _closing = false;
+                    ShowInfo((_conflict is not null ? "Choose which version to keep first. " : e.Message + " ") + "Keep this window open: your text is only here until it can be saved.", InfoBarSeverity.Error, "Not saved yet.", "Try again", () => _ = CloseAndKeepAsync());
+                    return;
+                }
+            }
+            var say = (unsaved || _wrote) && _draftId is not null;
+            ForceClose();
+            if (say) Notify(_session, new ComposeNotice("Saved to Drafts"));
+        }
+        finally
+        {
+            if (!_forceClose) _closing = false;
+        }
+    }
+
+    private async Task DiscardAsync()
+    {
+        if (_sending) return;
+        var untouched = _draftId is null && !await HasUserContentAsync();
+        if (!untouched && !await ConfirmAsync("Discard this draft?", "The message is deleted and can't be brought back.", "Discard", "Cancel", danger: true)) return;
+        _closing = true;
+        StopTimers();
+        while (_inflight is { } running)
+        {
+            try
+            {
+                await running;
+            }
+            catch
+            {
+                // gone anyway
+            }
+        }
+        var id = _draftId;
+        ForceClose();
+        if (id is null) return;
+        try
+        {
+            await Api.SendJsonAsync(HttpMethod.Delete, "/api/v1/drafts/" + Uri.EscapeDataString(id));
+            Notify(_session, new ComposeNotice("Draft discarded"));
+        }
+        catch (PosternApiException e) when (e.Code == "not_found")
+        {
+            Notify(_session, new ComposeNotice("Draft discarded"));
+        }
+        catch (PosternApiException e)
+        {
+            Notify(_session, new ComposeNotice("Couldn't delete the draft. It is still in Drafts. " + e.Message, Error: true));
+        }
+    }
+}

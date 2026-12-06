@@ -16,6 +16,8 @@ public sealed record ChangeSummary
     public IReadOnlySet<string> ThreadIds { get; init; } = new HashSet<string>();
     /// <summary>The device's session or user went away (a "device" delete for this device).</summary>
     public bool SignedOut { get; init; }
+    /// <summary>Split inbox tabs were added, changed or removed: load them again.</summary>
+    public bool Splits { get; init; }
 }
 
 /// <summary>
@@ -41,6 +43,13 @@ public sealed class MailState
 
     public Mailbox? Mailbox(string id) => _mailboxes.GetValueOrDefault(id);
     public Folder? Folder(string id) => _folders.GetValueOrDefault(id);
+    public IEnumerable<Folder> AllFolders => _folders.Values;
+    public Tag? Tag(string id) => _tags.GetValueOrDefault(id);
+    public Space? Space(string id) => _spaces.GetValueOrDefault(id);
+
+    /// <summary>After the settings window changed the profile or the Hub's name.</summary>
+    public void SetUser(User user) => User = user;
+    public void SetHub(HubInfo hub) => Hub = hub;
 
     /// <summary>The visible folders of one mailbox: inbox first, then the other system folders, then the rest by path.</summary>
     public IReadOnlyList<Folder> FoldersOf(string mailboxId) =>
@@ -80,7 +89,7 @@ public sealed class MailState
     /// <summary>Applies one page from /sync/changes (in seq order) and advances the cursor.</summary>
     public ChangeSummary Apply(ChangesPage page)
     {
-        bool nav = false, threads = false, counts = false, signedOut = false;
+        bool nav = false, threads = false, counts = false, signedOut = false, splits = false;
         var threadIds = new HashSet<string>();
         var ctx = PosternJsonContext.Default;
         foreach (var c in page.Changes)
@@ -117,6 +126,9 @@ public sealed class MailState
                 case "folderPref":
                     nav = true;
                     break;
+                case "split":
+                    splits = counts = true;
+                    break;
                 case "invalidate":
                     if (c.Id == "threads") threads = true;
                     counts = true;
@@ -127,7 +139,7 @@ public sealed class MailState
             }
         }
         Cursor = Math.Max(Cursor, page.Cursor);
-        return new ChangeSummary { Navigation = nav, Threads = threads, Counts = counts, ThreadIds = threadIds, SignedOut = signedOut };
+        return new ChangeSummary { Navigation = nav, Threads = threads, Counts = counts, ThreadIds = threadIds, SignedOut = signedOut, Splits = splits };
     }
 
     private static T? Decode<T>(Change c, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : class

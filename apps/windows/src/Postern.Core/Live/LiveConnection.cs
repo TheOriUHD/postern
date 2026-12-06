@@ -96,6 +96,8 @@ public sealed class LiveConnection : IAsyncDisposable
     /// <summary>The change log advanced: fetch /sync/changes from your cursor.</summary>
     public event Action<long>? ChangesAvailable;
     public event Action<MailNotification>? Notification;
+    /// <summary>Someone used a code from "Connect a device": approve or deny on this device.</summary>
+    public event Action<WsPairingRequest>? PairingRequest;
     public event Action<WsEngineStatus>? EngineStatus;
     /// <summary>Signed out (revoked or unauthorized): no more reconnects.</summary>
     public event Action<bool>? Unauthorized;
@@ -192,6 +194,9 @@ public sealed class LiveConnection : IAsyncDisposable
                         break;
                     case WsNotification n:
                         Notification?.Invoke(n.Notification);
+                        break;
+                    case WsPairingRequest p:
+                        PairingRequest?.Invoke(p);
                         break;
                     case WsEngineStatus s:
                         EngineStatus?.Invoke(s);

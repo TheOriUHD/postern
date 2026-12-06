@@ -1,0 +1,82 @@
+using System.Text.RegularExpressions;
+using Postern.Core.Models;
+
+namespace Postern.Core.Compose;
+
+/// <summary>What stops a message from being sent: which field, and the sentence shown under it.</summary>
+public sealed record SendProblem(string Field, string Message);
+
+/// <summary>
+/// The composer's small rules, ported from the web app so both behave alike:
+/// links (apps/web/src/features/compose/links.ts), the checks before sending (actions.ts
+/// sendProblem) and the "forgot an attachment?" hint (packages/core mailto.ts mentionsAttachment).
+/// </summary>
+public static partial class ComposeRules
+{
+    [GeneratedRegex(@"^(https?://|mailto:|tel:)\S+", RegexOptions.IgnoreCase)] private static partial Regex KnownScheme();
+    [GeneratedRegex(@"^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$")] private static partial Regex BareEmail();
+    [GeneratedRegex(@"^[a-z][a-z0-9+.-]*:", RegexOptions.IgnoreCase)] private static partial Regex AnyScheme();
+    [GeneratedRegex(@"^[^/:]+\.[^/:]+:\d+")] private static partial Regex HostWithPort();
+    [GeneratedRegex(@"^[^\s/]+\.[^\s/.]{2,}")] private static partial Regex LooksLikeHost();
+    [GeneratedRegex(@"^localhost\b", RegexOptions.IgnoreCase)] private static partial Regex Localhost();
+    [GeneratedRegex(@"\s")] private static partial Regex Space();
+
+    /// <summary>
+    /// What someone typed into the link field, as an address a mail can carry:
+    /// "example.com" → "https://example.com", "ada@example.com" → "mailto:ada@example.com".
+    /// Null for nothing, and for links that have no place in a message (javascript:, data:, file: …).
+    /// </summary>
+    public static string? NormalizeLink(string? input)
+    {
+        var v = (input ?? "").Trim();
+        if (v.Length == 0 || Space().IsMatch(v)) return null;
+        if (KnownScheme().IsMatch(v)) return v;
+        if (BareEmail().IsMatch(v)) return "mailto:" + v;
+        if (AnyScheme().IsMatch(v) && !HostWithPort().IsMatch(v)) return null;
+        if (!LooksLikeHost().IsMatch(v) && !Localhost().IsMatch(v)) return null;
+        return "https://" + v;
+    }
+
+    [GeneratedRegex(@"<blockquote[\s\S]*?</blockquote>", RegexOptions.IgnoreCase)] private static partial Regex Blockquote();
+    [GeneratedRegex(@"\b(attach(ed|ment|ments|ing)?|enclosed|see the file|i've included the file|anbei|im anhang|ci-joint|pièce jointe|adjunto)\b")] private static partial Regex AttachmentWords();
+
+    /// <summary>True when the text mentions an attachment ("attached", "see attachment", …) outside quoted text.</summary>
+    public static bool MentionsAttachment(string html)
+    {
+        var text = DraftHtml.ToText(Blockquote().Replace(html, "")).ToLowerInvariant();
+        return AttachmentWords().IsMatch(text);
+    }
+
+    /// <summary>The first thing that stops this message from being sent, or null (web sendProblem).</summary>
+    public static SendProblem? Check(IReadOnlyList<Address> to, IReadOnlyList<Address> cc, IReadOnlyList<Address> bcc, string? replyMode = null, bool quoteFailed = false)
+    {
+        if (to.Count == 0 && cc.Count == 0 && bcc.Count == 0) return new SendProblem("to", "Add at least one recipient.");
+        foreach (var (field, list) in new[] { ("to", to), ("cc", cc), ("bcc", bcc) })
+        {
+            var bad = list.FirstOrDefault(a => !Addresses.IsValidEmail(a.Email));
+            if (bad is not null) return new SendProblem(field, $"“{bad.Email}” is not an email address. Fix or remove it.");
+        }
+        if (replyMode == "forward" && quoteFailed) return new SendProblem("quote", "The message you are forwarding has not loaded. Load it first.");
+        return null;
+    }
+
+    [GeneratedRegex(@"<img\b", RegexOptions.IgnoreCase)] private static partial Regex Img();
+
+    /// <summary>Whether the editor holds anything (text or a picture): web bodyHasContent.</summary>
+    public static bool BodyHasContent(string html) => DraftHtml.ToText(html).Trim().Length > 0 || Img().IsMatch(html);
+
+    /// <summary>
+    /// The signature after switching sender: the new sender's, unless the person removed it or it
+    /// is no longer the previous sender's (web session.switchIdentity).
+    /// </summary>
+    public static string? SignatureAfterSwitch(string? current, bool removed, string? previousSignature, string? nextSignature)
+    {
+        if (removed) return current;
+        if (string.IsNullOrEmpty(current) || current == previousSignature) return string.IsNullOrEmpty(nextSignature) ? null : nextSignature;
+        return current;
+    }
+
+    /// <summary>The window title: the subject, else what kind of message it is (web titleOf).</summary>
+    public static string Title(string subject, string? replyMode, bool isReply) =>
+        subject.Trim().Length > 0 ? subject.Trim() : replyMode == "forward" ? "Forward" : isReply ? "Reply" : "New message";
+}

@@ -63,7 +63,85 @@ public sealed class AppSession : IAsyncDisposable
     public event Action? NavigationChanged;
     public event Action<ChangeSummary>? MailChanged;
     public event Action? ConnectionChanged;
+    /// <summary>A notification from the Hub (new mail, reminders, failed sends), relayed by the engine. The Hub already applied notify mode, quiet hours and VIPs.</summary>
     public event Action<MailNotification>? Notified;
+    /// <summary>Someone used a code from "Connect a device" and waits for this device to approve.</summary>
+    public event Action<Postern.Core.Models.WsPairingRequest>? PairingRequested;
+    /// <summary>The Inbox unread count changed (taskbar badge, tray, window title).</summary>
+    public event Action<int>? InboxUnreadChanged;
+    public int InboxUnread { get; private set; }
+
+    /// <summary>The profile was saved in Settings: the mail window shows the new name.</summary>
+    public void UpdateUser(Func<User, User> change)
+    {
+        if (State.User is not { } u) return;
+        State.SetUser(change(u));
+        NavigationChanged?.Invoke();
+    }
+
+    /// <summary>The Hub was renamed in Settings → Admin.</summary>
+    public void UpdateHubName(string name)
+    {
+        if (State.Hub is not { } h || name.Length == 0) return;
+        State.SetHub(h with { Name = name });
+        if (_account.HubName != name)
+        {
+            _account = _account with { HubName = name };
+            try { AccountStore.Save(_account); } catch (IOException) { }
+        }
+        NavigationChanged?.Invoke();
+    }
+
+    /// <summary>Set by the mail window whenever it loaded the counts.</summary>
+    public void SetInboxUnread(int n)
+    {
+        if (n == InboxUnread) return;
+        InboxUnread = n;
+        InboxUnreadChanged?.Invoke(n);
+    }
+
+    /// <summary>AccountSettings and DeviceSettings as the Hub sent them (GET /api/v1/settings); empty until loaded.</summary>
+    public System.Text.Json.Nodes.JsonObject AccountSettings { get; private set; } = new();
+    public System.Text.Json.Nodes.JsonObject DeviceSettings { get; private set; } = new();
+
+    /// <summary>Raised on the UI thread when the settings were loaded or changed (also from the settings window).</summary>
+    public event Action? SettingsChanged;
+
+    public string Setting(string key, string fallback) =>
+        AccountSettings[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : fallback;
+
+    public bool SettingBool(string key, bool fallback) =>
+        AccountSettings[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : fallback;
+
+    public bool DeviceBool(string key, bool fallback) =>
+        DeviceSettings[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : fallback;
+
+    public void SetSettings(System.Text.Json.Nodes.JsonObject account, System.Text.Json.Nodes.JsonObject device)
+    {
+        AccountSettings = account.DeepClone().AsObject();
+        DeviceSettings = device.DeepClone().AsObject();
+        SettingsChanged?.Invoke();
+    }
+
+    private async Task LoadSettingsAsync()
+    {
+        try
+        {
+            var s = await Api!.GetJsonAsync("/api/v1/settings");
+            if (s?["account"] is System.Text.Json.Nodes.JsonObject a) AccountSettings = a.DeepClone().AsObject();
+            if (s?["device"] is System.Text.Json.Nodes.JsonObject d) DeviceSettings = d.DeepClone().AsObject();
+            // Appearance: the theme follows the account setting unless a Debug --theme forced one.
+            if (!ThemeForced) AppTheme.Set(AppTheme.Parse(Setting("theme", "system")));
+            SettingsChanged?.Invoke();
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("settings: " + e.Message);
+        }
+    }
+
+    /// <summary>Set by --theme (Debug) so the account's theme does not override it.</summary>
+    public static bool ThemeForced { get; set; }
 
     public async Task StartAsync()
     {
@@ -119,10 +197,20 @@ public sealed class AppSession : IAsyncDisposable
     {
         if (_disposed) return;
         Log.Info($"engine ready on {ep.Url}");
+#if DEBUG
+        if (DevOptions.EngineFile is { } engineFile)
+        {
+            // UI tests only (Debug, test data folder): they check what the app's engine holds.
+            var o = new System.Text.Json.Nodes.JsonObject { ["url"] = ep.Url.ToString(), ["token"] = ep.Token };
+            File.WriteAllText(engineFile, o.ToJsonString());
+        }
+#endif
         Api = new PosternApiClient(EngineHttp, ep.Url, ep.Token);
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             State.ApplyBootstrap(await Api.GetBootstrapAsync());
+            Log.Info($"bootstrap in {sw.ElapsedMilliseconds} ms");
         }
         catch (PosternApiException e) when (e.IsUnauthorized)
         {
@@ -135,6 +223,7 @@ public sealed class AppSession : IAsyncDisposable
             return;
         }
         HubOnline = State.Hub?.HubOnline ?? true;
+        _ = LoadSettingsAsync();
         if (!string.IsNullOrEmpty(State.Hub?.Name) && State.Hub!.Name != _account.HubName)
         {
             _account = _account with { HubName = State.Hub.Name };
@@ -155,7 +244,16 @@ public sealed class AppSession : IAsyncDisposable
             HubOnline = s.HubOnline;
             ConnectionChanged?.Invoke();
         });
-        _live.Notification += n => OnUi(() => Notified?.Invoke(n));
+        _live.Notification += n => OnUi(() =>
+        {
+            Log.Info($"notification: {n.Kind} {n.Id}");
+            Notified?.Invoke(n);
+        });
+        _live.PairingRequest += p => OnUi(() =>
+        {
+            Log.Info($"pairing request: {p.ClaimId} ({p.Client})");
+            PairingRequested?.Invoke(p);
+        });
         _live.Unauthorized += _ => OnUi(SignedOutByHub);
         _live.Start();
 
@@ -186,6 +284,7 @@ public sealed class AppSession : IAsyncDisposable
                     Threads = total.Threads || s.Threads,
                     Counts = total.Counts || s.Counts,
                     SignedOut = total.SignedOut || s.SignedOut,
+                    Splits = total.Splits || s.Splits,
                 };
                 if (!page.HasMore) break;
             }

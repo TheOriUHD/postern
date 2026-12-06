@@ -1,0 +1,454 @@
+using System.Text.Json.Nodes;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Postern.Core.Settings;
+using static Postern.App.Views.Settings.SettingsUi;
+
+namespace Postern.App.Views.Settings;
+
+/// <summary>
+/// The rule editor (web: RuleEditor.tsx), opened from Settings → Rules as a sub-page: name, Live or
+/// Test, mailboxes, "When" conditions (all/any), "Except when", an advanced search, the "Then" steps,
+/// "Skip the rules below this one", and the live test against recent mail beside it. Problems show
+/// at their row after the first Save; the Hub's field errors land on the row they are about. Leaving
+/// with unsaved changes asks first.
+/// </summary>
+public sealed partial class RuleEditorPage : SettingsPage
+{
+    private readonly int _retentionDays;
+    private readonly Action<JsonObject> _onSaved;
+    private readonly RuleDraft _d;
+    private JsonObject? _rule;
+    private string _initial;
+    private bool _tried;
+    private bool _saving;
+    private Dictionary<string, string> _server = [];
+    private Dictionary<string, string> _test = [];
+    private Dictionary<string, string> _errors = [];
+    private bool _refreshing;
+
+    /// <summary>Updates of the fixed parts (texts, notes, errors) after every change.</summary>
+    private readonly List<Action> _refreshers = [];
+    /// <summary>The same for the rows of each list ("conditions", "exceptions", "then"), rebuilt with the list.</summary>
+    private readonly Dictionary<string, List<Action>> _rowRefreshers = new() { ["conditions"] = [], ["exceptions"] = [], ["then"] = [] };
+    private readonly List<Button> _busyButtons = [];
+
+    private readonly StackPanel _form = new() { Spacing = 24 };
+    private readonly Grid _layout = new() { ColumnSpacing = 24, RowSpacing = 24 };
+
+    /// <param name="rule">The rule as GET /rules has it; null for a new rule.</param>
+    /// <param name="retentionDays">How long the Hub keeps mail deleted for good (rule settings).</param>
+    /// <param name="onSaved">Gets the rule the Hub answered after a save.</param>
+    public RuleEditorPage(SettingsContext ctx, JsonObject? rule, int retentionDays, Action<JsonObject> onSaved) : base(ctx)
+    {
+        _rule = rule;
+        _retentionDays = retentionDays;
+        _onSaved = onSaved;
+        _d = RuleModel.FromRule(rule);
+        _initial = Snapshot();
+
+        var p = NewPage(rule is null ? "New rule" : "Edit rule", "Rules run on your Hub for every new message, even when all your devices are off.");
+        foreach (var b in SaveButtons("top")) p.Actions.Children.Add(b);
+
+        BuildForm(rule);
+        BuildTestPanel();
+
+        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _layout.Children.Add(_form);
+        _layout.Children.Add(_testPanel);
+        _layout.SizeChanged += (s, e) => Arrange(e.NewSize.Width);
+        Arrange(0);
+        p.Add(_layout);
+
+        var bottom = HStack(8, SaveButtons("bottom"));
+        bottom.HorizontalAlignment = HorizontalAlignment.Right;
+        p.Add(bottom);
+
+        Ctx.CanLeave = CanLeaveAsync;
+        Unloaded += (s, e) => StopTest();
+        RefreshView();
+        ScheduleTest();
+    }
+
+    /// <summary>The test panel sits beside the form when there is room, under it otherwise.</summary>
+    private void Arrange(double width)
+    {
+        var side = width >= 860;
+        Grid.SetColumn(_testPanel, side ? 1 : 0);
+        Grid.SetRow(_testPanel, side ? 0 : 1);
+        _testPanel.Width = side ? 320 : double.NaN;
+        _layout.ColumnSpacing = side ? 24 : 0;
+        _testPanel.VerticalAlignment = VerticalAlignment.Top;
+    }
+
+    private UIElement[] SaveButtons(string where)
+    {
+        var cancel = Button("Cancel", () => Ctx.Pop(), id: $"rule-cancel-{where}");
+        var apply = AsyncButton("Save and apply to mail I already have", () => SaveAsync(true), id: $"rule-save-apply-{where}");
+        var save = AsyncButton("Save", () => SaveAsync(false), ButtonKind.Accent, id: $"rule-save-{where}");
+        _busyButtons.AddRange([cancel, apply, save]);
+        return [cancel, apply, save];
+    }
+
+    // ───────────────────────────── state ──
+
+    private string Snapshot() => RuleModel.InputFromDraft(_d).ToJsonString();
+
+    private bool Dirty => Snapshot() != _initial;
+
+    private async Task<bool> CanLeaveAsync()
+    {
+        if (_saving) return false;
+        if (!Dirty) return true;
+        return await Ctx.ConfirmAsync("Discard your changes?", "The changes to this rule aren't saved yet.", "Discard", danger: true, cancel: "Keep editing");
+    }
+
+    /// <summary>After every change by the person: the Hub's old field errors go, the view and the test follow.</summary>
+    private void Changed()
+    {
+        if (_refreshing) return;
+        _server = [];
+        RefreshView();
+        ScheduleTest();
+    }
+
+    private void RefreshView()
+    {
+        _refreshing = true;
+        try
+        {
+            var e = _tried ? RuleModel.Problems(_d) : [];
+            foreach (var (k, v) in _test) e[k] = v;
+            foreach (var (k, v) in _server) e[k] = v;
+            _errors = e;
+            foreach (var r in _refreshers) r();
+            foreach (var list in _rowRefreshers.Values)
+                foreach (var r in list) r();
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
+    private string? Err(string key) => _errors.GetValueOrDefault(key);
+
+    // ───────────────────────────── saving ──
+
+    private void SetBusy(bool busy)
+    {
+        foreach (var b in _busyButtons) b.IsEnabled = !busy;
+    }
+
+    private async Task SaveAsync(bool apply)
+    {
+        if (_saving) return;
+        _tried = true;
+        if (RuleModel.Problems(_d).Count > 0)
+        {
+            RefreshView();
+            FocusFirstError();
+            return;
+        }
+        _saving = true;
+        SetBusy(true);
+        try
+        {
+            var input = RuleModel.InputFromDraft(_d);
+            JsonObject saved;
+            if (_rule is not null)
+            {
+                var id = RuleModel.Str(_rule, "id");
+                saved = await Ctx.Api.SendJsonAsync(HttpMethod.Patch, $"/api/v1/rules/{Uri.EscapeDataString(id)}", input) as JsonObject ?? With(input, "id", id);
+            }
+            else
+            {
+                input["id"] = ClientIds.New("rule");
+                saved = await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/rules", input) as JsonObject ?? input;
+            }
+            // Saved: a retry after a failed apply updates this rule instead of making another.
+            _rule = saved;
+            _initial = Snapshot();
+            _onSaved(saved);
+            if (apply)
+            {
+                var res = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/{Uri.EscapeDataString(RuleModel.Str(saved, "id"))}/apply");
+                var matched = (long)(RuleModel.Num(res?["matched"]) ?? 0);
+                if (RuleModel.Bool(res, "simulated", false))
+                    Ctx.Toast(SettingsText.Plural(matched, "Rule saved. It's in Test, so nothing was changed: {n} conversation you already have matches.", "Rule saved. It's in Test, so nothing was changed: {n} conversations you already have match."));
+                else
+                    Ctx.Toast(SettingsText.Plural(matched, "Rule saved and applied to {n} conversation you already have.", "Rule saved and applied to {n} conversations you already have."));
+            }
+            else
+            {
+                Ctx.Saved("Rule saved");
+            }
+            _saving = false;
+            StopTest();
+            Ctx.CanLeave = null;
+            Ctx.Pop();
+        }
+        catch (Exception e)
+        {
+            if (SettingsText.ParseFieldError(e) is { } fe)
+            {
+                _server = new Dictionary<string, string> { [RuleModel.FieldKeyForPath(_d, fe.Path)] = fe.Message };
+                RefreshView();
+                Ctx.Toast("The rule wasn't saved. Check the marked field.", error: true);
+                FocusFirstError();
+            }
+            else
+            {
+                Ctx.Toast($"The rule wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            }
+        }
+        finally
+        {
+            _saving = false;
+            SetBusy(false);
+        }
+    }
+
+    private static JsonObject With(JsonObject o, string key, string value)
+    {
+        var c = (JsonObject)o.DeepClone();
+        c[key] = value;
+        return c;
+    }
+
+    /// <summary>Scrolls to the first error shown and puts the cursor in its field.</summary>
+    private void FocusFirstError()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var first = Walk(_form).OfType<TextBlock>().FirstOrDefault(t => t.Tag is ErrorMark && t.Visibility == Visibility.Visible);
+            if (first is null) return;
+            first.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
+            if (((ErrorMark)first.Tag).Focus is Control c && c.IsEnabled) c.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private static IEnumerable<UIElement> Walk(UIElement e)
+    {
+        yield return e;
+        IEnumerable<UIElement> kids = e switch
+        {
+            Panel p => p.Children,
+            Border b when b.Child is not null => [b.Child],
+            Expander x when x.Content is UIElement xc => [xc],
+            ContentControl cc when cc.Content is UIElement ce => [ce],
+            _ => [],
+        };
+        foreach (var k in kids)
+            foreach (var d in Walk(k)) yield return d;
+    }
+
+    /// <summary>Marks an error text and the field to focus for it.</summary>
+    private sealed record ErrorMark(Control? Focus);
+
+    private static TextBlock ErrLabel(Control? focus, string? id = null)
+    {
+        var t = FieldError(null, id);
+        t.Tag = new ErrorMark(focus);
+        return t;
+    }
+
+    // ───────────────────────────── the form ──
+
+    private void BuildForm(JsonObject? rule)
+    {
+        // Name
+        var name = new TextBox { Text = _d.Name, PlaceholderText = "For example: Receipts, tag and archive", HorizontalAlignment = HorizontalAlignment.Stretch };
+        WithId(name, "rule-name", "Name");
+        name.TextChanged += (s, e) =>
+        {
+            _d.Name = name.Text;
+            Changed();
+        };
+        OnEnter(name, () => _ = SaveAsync(false));
+        if (rule is null) name.Loaded += (s, e) => name.Focus(FocusState.Programmatic);
+        var nameErr = ErrLabel(name, "rule-name-error");
+        _refreshers.Add(() => SetError(nameErr, Err("name")));
+        var general = Section(_form, null);
+        general.Children.Add(Card("Name", null, VStack(4, name, nameErr), stack: true, id: "rule-name-card"));
+
+        // Mode
+        var group = "rule-mode-" + Guid.NewGuid().ToString("N");
+        var live = new RadioButton { Content = "Live", GroupName = group, MinWidth = 0 };
+        var test = new RadioButton { Content = "Test", GroupName = group, MinWidth = 0 };
+        WithId(live, "rule-mode-live");
+        WithId(test, "rule-mode-test");
+        void PickMode(string m)
+        {
+            if (_refreshing || _d.Mode == m) return;
+            _d.Mode = m;
+            _d.ModeTouched = true;
+            Changed();
+        }
+        live.Checked += (s, e) => PickMode("live");
+        test.Checked += (s, e) => PickMode("test");
+        var modeHint = Caption("");
+        var sendTest = Info(null, "This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live.", InfoBarSeverity.Informational, id: "rule-mode-callout");
+        var sendLive = Info(null, "This rule sends mail as soon as you save it.", InfoBarSeverity.Warning, id: "rule-mode-warning");
+        _refreshers.Add(() =>
+        {
+            live.IsChecked = _d.Mode == "live";
+            test.IsChecked = _d.Mode == "test";
+            modeHint.Text = _d.Mode == "live" ? "Steps run on new mail." : "Nothing is changed or sent. Each step is written to the activity log as simulated.";
+            var sending = RuleModel.HasSendingStep(_d);
+            sendTest.Visibility = sending && _d.Mode == "test" ? Visibility.Visible : Visibility.Collapsed;
+            sendLive.Visibility = sending && _d.Mode == "live" ? Visibility.Visible : Visibility.Collapsed;
+        });
+        var radios = HStack(16, live, test);
+        AutomationPropertiesName(radios, "Mode");
+        general.Children.Add(Card("Mode", modeHint, VStack(8, radios, sendTest, sendLive), stack: true, id: "rule-mode-card"));
+
+        // In mailboxes
+        general.Children.Add(MailboxesCard());
+
+        // When
+        var match = Choice([("all", "all of these match"), ("any", "any of these matches")], _d.Match, v =>
+        {
+            _d.Match = v;
+            Changed();
+        }, "Which conditions must match", "rule-match", 180);
+        _refreshers.Add(() => match.Visibility = _d.Conditions.Count > 1 ? Visibility.Visible : Visibility.Collapsed);
+        BuildConditionSection("conditions", "When", match, "Condition", "Add a condition");
+
+        var anyHint = Caption("any of these matches");
+        _refreshers.Add(() => anyHint.Visibility = _d.Exceptions.Count > 0 ? Visibility.Visible : Visibility.Collapsed);
+        BuildConditionSection("exceptions", "Except when", anyHint, "Exception", "Add an exception");
+
+        // Advanced
+        var query = new TextBox { Text = _d.Query, PlaceholderText = "from:@acme.com OR subject:invoice", FontFamily = new FontFamily("Cascadia Mono, Consolas"), HorizontalAlignment = HorizontalAlignment.Stretch, IsSpellCheckEnabled = false };
+        WithId(query, "rule-query", "Search");
+        query.TextChanged += (s, e) =>
+        {
+            _d.Query = query.Text;
+            Changed();
+        };
+        OnEnter(query, () => _ = SaveAsync(false));
+        var queryErr = ErrLabel(query, "rule-query-error");
+        _refreshers.Add(() => SetError(queryErr, Err("query")));
+        var adv = new Expander
+        {
+            Header = "Advanced: match with a search",
+            IsExpanded = (rule is not null && RuleModel.Str(rule, "query").Trim().Length > 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = VStack(6, Text("Search", "BodyStrongTextBlockStyle"), query,
+                Caption("Written like a search: from:, to:, subject:, has:attachment, list:, -word, OR. When set, mail must match the search and the conditions above."), queryErr),
+        };
+        WithId(adv, "rule-advanced");
+        // Opens by itself when the Hub's error is about the search.
+        _refreshers.Add(() =>
+        {
+            if (Err("query") is not null) adv.IsExpanded = true;
+        });
+        _form.Children.Add(adv);
+
+        // Then
+        BuildThenSection();
+
+        // Anything the Hub said that isn't about one field.
+        var formErr = Info("The rule wasn't saved.", "", InfoBarSeverity.Error, id: "rule-form-error");
+        _refreshers.Add(() =>
+        {
+            var m = Err("form");
+            formErr.Message = m ?? "";
+            formErr.Visibility = m is null ? Visibility.Collapsed : Visibility.Visible;
+        });
+        _form.Children.Add(formErr);
+    }
+
+    private static void AutomationPropertiesName(UIElement e, string name) => Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(e, name);
+
+    private Border MailboxesCard()
+    {
+        var panel = new StackPanel { Spacing = 2 };
+        var all = new CheckBox { Content = "All" };
+        WithId(all, "rule-mailboxes-all", "All mailboxes");
+        panel.Children.Add(all);
+        var boxes = new List<(string Id, CheckBox Box)>();
+        var known = Ctx.State.Mailboxes;
+        // A mailbox the rule names that this device doesn't know stays in the rule.
+        foreach (var m in known)
+        {
+            var cb = new CheckBox { Content = HStack(8, Dot(m.Color), new TextBlock { Text = m.Email }) };
+            WithId(cb, $"rule-mailbox-{m.Id}", m.Email);
+            var id = m.Id;
+            cb.Click += (s, e) =>
+            {
+                if (cb.IsChecked == true)
+                {
+                    if (!_d.MailboxIds.Contains(id)) _d.MailboxIds.Add(id);
+                }
+                else
+                {
+                    _d.MailboxIds.Remove(id);
+                }
+                Changed();
+            };
+            boxes.Add((id, cb));
+            panel.Children.Add(cb);
+        }
+        all.Click += (s, e) =>
+        {
+            _d.MailboxIds.Clear();
+            Changed();
+        };
+        _refreshers.Add(() =>
+        {
+            all.IsChecked = _d.MailboxIds.Count == 0;
+            foreach (var (id, box) in boxes) box.IsChecked = _d.MailboxIds.Contains(id);
+        });
+        return Card("In mailboxes", null, panel, stack: true, id: "rule-mailboxes-card");
+    }
+
+    /// <summary>A section heading with something on its right (the all/any choice), then the cards panel.</summary>
+    private StackPanel SectionHead(string title, UIElement? right, string id)
+    {
+        var outer = new StackPanel { Spacing = 4 };
+        var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(1, 0, 0, 4), MinHeight = 32 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var h = new TextBlock { Text = title, Style = StyleRes("BodyStrongTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        head.Children.Add(h);
+        if (right is FrameworkElement fe)
+        {
+            fe.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(fe, 1);
+            head.Children.Add(fe);
+        }
+        outer.Children.Add(head);
+        var cards = new StackPanel { Spacing = 4 };
+        WithId(cards, id);
+        outer.Children.Add(cards);
+        _form.Children.Add(outer);
+        return cards;
+    }
+
+    /// <summary>A section-wide problem ("Add at least one step."), in red with an icon.</summary>
+    private TextBlock SectionError(string key, string id)
+    {
+        var t = ErrLabel(null, id);
+        _refreshers.Add(() => SetError(t, Err(key) is { } m ? m : null));
+        return t;
+    }
+
+    /// <summary>A row on a card surface, a little tighter than a settings card.</summary>
+    private static Border RowCard(UIElement child)
+    {
+        var b = CardBorder(child, new Thickness(12, 10, 12, 10));
+        b.MinHeight = 0;
+        return b;
+    }
+
+    private static void MarkInvalid(Border row, bool invalid) =>
+        row.BorderBrush = invalid ? Res("SystemFillColorCriticalBrush") : Res("CardStrokeColorDefaultBrush");
+}

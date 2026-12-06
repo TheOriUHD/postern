@@ -42,6 +42,7 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(WsPing))]
 [JsonSerializable(typeof(EngineReadyLine))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(CommandBatchResult))]
 public sealed partial class PosternJsonContext : JsonSerializerContext;
 
 /// <summary>{"mailboxes":[…]} (GET /api/v1/mailboxes).</summary>

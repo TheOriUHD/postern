@@ -1,6 +1,6 @@
 # Plan: a native Windows app
 
-Status: first slice built (`apps/windows`), read-only. Written 2026-12-05.
+Status: phase 2 built (`apps/windows`). The app reads, acts on, searches and writes mail, and has settings, the palette, shortcuts and Windows integration. Packaging and signing are not done yet. Per-feature state is in `apps/windows/PARITY.md`. Written 2026-12-05, updated the same day.
 
 ## Goal
 
@@ -97,8 +97,7 @@ strong reason to ship MSIX for both channels (see Distribution).
    `Delete`, `Ctrl+Q` mark read, `Ctrl+E` search).
 3. **Writing.** Compose in its own window, reply inline, send later, undo send, signatures,
    attachments by drag and drop and picker, From follows the mailbox. Rich text editing:
-   `RichEditBox` exporting HTML, or the web composer in a WebView2 (decide in step 3, see
-   open questions).
+   decided, a `contenteditable` in WebView2 (see "Composer" below).
 4. **Search.** Title bar search with tokens (`from:`, `has:attachment`), scope to the
    current mailbox or all mail.
 5. **System integration.** Notifications with actions, default mail app and `mailto:`,
@@ -124,8 +123,19 @@ Not in 1.0: offline compose queue beyond what the engine does, calendar.
 - **winget**: a manifest pointing at the direct download.
 - The engine binary is inside the package. Self-contained .NET and Windows App SDK, so
   nothing else has to be installed; WebView2 ships with Windows 11 and current Windows 10.
-- The current slice is built **unpackaged** (plain `Postern.exe`, `WindowsAppSDKSelfContained`)
-  because that is fastest to build and debug over SSH. Adding a packaging project is step 5.
+- The app is still built **unpackaged** (plain `Postern.exe`, `WindowsAppSDKSelfContained`)
+  because that is fastest to build and debug over SSH. Without package identity, it has
+  these limits:
+  - The taskbar shows an overlay icon with the unread count, not a badge.
+  - The jump list is a classic `ICustomDestinationList`, not `Windows.UI.StartScreen.JumpList`.
+  - Registration writes only to HKCU, and only these keys:
+    - `Software\Classes\Postern.mailto`
+    - `Software\Postern\Capabilities`
+    - `Software\RegisteredApplications\Postern`
+    - `...\CurrentVersion\Run\Postern`, only while "Open at sign-in" is on
+  - Debug runs with `POSTERN_APP_DATA`, which includes all tests, write none of these keys.
+
+  Adding a packaging project is still open.
 
 ## Order of work
 
@@ -133,25 +143,55 @@ Not in 1.0: offline compose queue beyond what the engine does, calendar.
 |---|---|---|
 | 1 | Engine sidecar on Windows: build script, supervisor, real-engine test | Done. The engine starts, syncs, serves the API and stops cleanly on Windows |
 | 2 | Postern.Core: models, client, WebSocket, sign-in, tests against captured JSON | Done. 113 tests on Windows |
-| 3 | The window, read-only: navigation, list, reading pane, onboarding | Built; needs a look on a real desktop and a design review |
-| 4 | Actions and compose | Daily use is possible |
-| 5 | MSIX packaging, notifications, `mailto:`, tray, jump list | Can replace Outlook |
-| 6 | Settings, polish, accessibility, ARM64 | Store quality |
+| 3 | The window, read-only: navigation, list, reading pane, onboarding | Done; screenshot-reviewed in light and dark |
+| 4 | Actions and compose | Done (phase 2). UI tests in MailActionTests and ComposeTests |
+| 5 | MSIX packaging, notifications, `mailto:`, tray, jump list | Notifications, `mailto:`, tray, jump list, single instance and open at sign-in are done, unpackaged. MSIX is open |
+| 6 | Settings, polish, accessibility, ARM64 | Settings done (most flows built, some not run yet; see PARITY.md). Polish ongoing. Accessibility and ARM64 are open |
 | 7 | Store listing, signing, direct download, winget | Release |
+
+## Phase 2 notes
+
+- **Theme at startup.** The last theme is kept in `desktop.json` (`"theme"`) and set on
+  `Application.RequestedTheme` in the `App` constructor. If it is set later, brushes built
+  in code and collapsed parts of the window use the system theme, and a dark app shows
+  light pieces. Debug `--theme` forces a theme for one run and does not save it.
+- **Command palette.** It matches the web's command list:
+  - conversation commands only when there is a target
+  - "New message from {address}" per identity
+  - every folder, tag, space and mailbox inbox
+  - every settings section, "Add a mailbox…" and "Connect a device…"
+  - theme, density and reading pane switches, saved to the account
+  - "Check for new mail", "Open the Hub in your browser" and "Sign out"
+  - a "Search mail for …" entry
+
+  Keycaps are shown in the palette and in the shortcut help.
+- **Dev-only hooks** (Debug builds only):
+  - `--dev-engine-file` writes the engine's address and token for the tests.
+  - `dev-drop.txt` is the drag test hook.
+  - `--open` opens a screen at start, such as `settings:tags` or `compose`.
 
 ## Open questions
 
 - **Engine as a process or a DLL.** Today a sidecar process (simple, same as the Electron
   app, crashes cannot take the UI down). A `c-shared` DLL would save a process and the
   local port. Proposal: stay with the process.
-- **GUI testing.** WinUI windows cannot be created in the SSH session on the build machine
-  (no interactive desktop). Visual checks need someone in an RDP session, or a CI runner
-  with an interactive session. The app has a Debug-only smoke mode (`--smoke-seconds`) that
-  drives the window and logs what it shows, for such a runner.
-- **Composer.** Native `RichEditBox` (native spell check, IME, but HTML export has to be
-  written) or the web composer in WebView2 (same behaviour as the web app, less native).
+- **GUI testing.** Solved without RDP. `scripts/desktop-run.ps1` runs a script on the
+  console user's desktop:
+  - It uses a one-off scheduled task with an interactive principal, so it needs no password
+    and changes no settings.
+  - The script runs under `conhost --headless`, so no console window is visible.
+  - FlaUI UI tests (`tests/Postern.UiTests`) start the Debug app against a local dev Hub with
+    fake mail (`dev-hub.ps1 -UiTest`) and save screenshots in light and dark.
+  - WinUI does not start a drag and drop in an elevated process, so Debug builds have a
+    file hook (`dev-drop.txt`) for the drag test.
+- **Composer.** Decided: a `contenteditable` in WebView2, not `RichEditBox`. RichEditBox
+  round-trips only RTF. Mail, the Hub and the web app all need the same HTML that the web
+  composer produces. The Windows editor feeds `Compose/DraftHtml.cs` (a port of
+  `draftHtml.ts`), so drafts look the same everywhere. The same editor is used for
+  signatures and templates.
 - **Notifications when the app is closed.** Background process from the tray, or WNS
-  through the relay (needs a Store identity per install). Proposal: tray first.
+  through the relay (needs a Store identity per install). Done: tray first. "Keep Postern
+  running" hides the window on close, and "Open at sign-in" starts it with `--background`.
 - **Minimum Windows version.** Proposal: Windows 10 1809 as Windows App SDK allows, with
   Mica only on Windows 11.
 - **Store account**: who owns the Partner Center account and the publisher name.

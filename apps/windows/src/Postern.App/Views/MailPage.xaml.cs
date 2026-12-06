@@ -42,8 +42,12 @@ public sealed partial class MailPage : UserControl
     private bool _internalNavigation;
     private string _lastBodyResult = "none";
     private string? _searchText;
+    private int _draftCount, _outboxCount, _outboxFailed;
+    private bool _listFocused;
 
     public event Action? SignOutRequested;
+    /// <summary>Where the user is ("Inbox", a folder, "Search"), for the window title.</summary>
+    public event Action<string>? PlaceChanged;
 
     /// <param name="search">The search box (in the window's title bar).</param>
     /// <param name="windowHandle">The window's HWND, for the save dialog.</param>
@@ -61,19 +65,34 @@ public sealed partial class MailPage : UserControl
         _s.ConnectionChanged += UpdateConnectionBar;
         _search.QuerySubmitted += OnSearchSubmitted;
         _search.TextChanged += OnSearchTextChanged;
+        _search.GettingFocus += OnSearchGettingFocus;
+        ComposeWindow.Notice += OnComposeNotice;
         Unloaded += (_, _) =>
         {
+            ComposeWindow.Notice -= OnComposeNotice;
             _s.NavigationChanged -= BuildNav;
             _s.MailChanged -= OnMailChanged;
             _s.ConnectionChanged -= UpdateConnectionBar;
             _search.QuerySubmitted -= OnSearchSubmitted;
             _search.TextChanged -= OnSearchTextChanged;
+            _search.GettingFocus -= OnSearchGettingFocus;
+            _search.GotFocus -= OnSearchFocus;
         };
         Loaded += async (_, _) => await InitBodyAsync();
+        // Ctrl+, opens Settings (VirtualKey has no name for the comma key, so not in XAML).
+        var settingsKey = new KeyboardAccelerator { Key = (Windows.System.VirtualKey)188, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        settingsKey.Invoked += (_, e) => { e.Handled = true; Settings.SettingsWindow.Open(_s); };
+        KeyboardAccelerators.Add(settingsKey);
 
+        InitActions();
+        InitReading();
+#if DEBUG
+        AddDropHook();
+#endif
         BuildNav();
         SelectNav("view:inbox");
         _ = LoadCountsAsync();
+        _ = LoadDraftCountsAsync();
         UpdateConnectionBar();
     }
 
@@ -144,13 +163,27 @@ public sealed partial class MailPage : UserControl
             Unread = unread ? UnreadText(ViewUnread(id)) : "",
             Query = new ThreadListQuery { View = id },
         });
-        View("inbox", "Inbox", "", true);
-        View("starred", "Starred", "", false);
-        View("snoozed", "Snoozed", "", false);
-        View("sent", "Sent", "", false);
-        View("archive", "Archive", "", false);
-        View("spam", "Spam", "", false);
-        View("trash", "Trash", "", false);
+        // The web's UNIFIED_VIEWS order; Drafts and Scheduled (not conversation lists) before Sent,
+        // with how many they hold; Screener only while it is on; Scheduled only when something is in it.
+        void Special(string id, string label, string glyph, int n, string kind) => items.Add(new NavItem
+        {
+            Kind = NavKind.View, Key = "view:" + id, Label = label, Title = label, Glyph = glyph,
+            Unread = n > 0 ? UnreadText(n) : "", CountKind = kind,
+            Query = new ThreadListQuery { View = id },
+        });
+        View("inbox", "Inbox", "\uE715", true);
+        View("starred", "Starred", "\uE734", true);
+        View("snoozed", "Snoozed", "\uE823", true);
+        View("followups", "Follow-ups", "\uEA8F", true);
+        if (_s.SettingBool("screener", false)) View("screener", "Screener", "\uE8FA", true);
+        Special("drafts", "Drafts", "\uE70F", _draftCount, "items");
+        if (_outboxCount + _outboxFailed > 0 || _query.View == "scheduled")
+            Special("scheduled", "Scheduled", "\uE916", _outboxFailed > 0 ? _outboxFailed : _outboxCount, _outboxFailed > 0 ? "failed" : "items");
+        View("sent", "Sent", "\uE724", false);
+        View("all", "All mail", "\uE8F1", false);
+        View("archive", "Archive", "\uE7B8", false);
+        View("spam", "Spam", "\uE7BA", false);
+        View("trash", "Trash", "\uE74D", false);
 
         if (state.Spaces.Count > 0)
         {
@@ -160,6 +193,18 @@ public sealed partial class MailPage : UserControl
                 {
                     Kind = NavKind.Space, Key = "space:" + sp.Id, Label = sp.Name, Title = sp.Name, Marker = Ui.Brush(sp.Color),
                     Query = new ThreadListQuery { View = "inbox", Space = sp.Id },
+                });
+        }
+
+        if (state.Tags.Count > 0)
+        {
+            items.Add(new NavItem { Kind = NavKind.Section, Key = "section:tags", Label = "Tags" });
+            foreach (var tag in state.Tags)
+                items.Add(new NavItem
+                {
+                    Kind = NavKind.Tag, Key = "tag:" + tag.Id, TagId = tag.Id, Label = tag.Name, Title = tag.Name, Marker = Ui.Brush(tag.Color),
+                    Unread = UnreadText(_counts?.Tags.GetValueOrDefault(tag.Id)?.Unread ?? 0),
+                    Query = new ThreadListQuery { View = "tag:" + tag.Id },
                 });
         }
 
@@ -201,6 +246,15 @@ public sealed partial class MailPage : UserControl
             NavList.SelectedItem = _nav.FirstOrDefault(i => i.Key == _currentNav.Key);
         _suppressNav = false;
         UpdateConnectionBar();
+        AccountName.Text = _s.State.User?.Name is { Length: > 0 } n ? n : _s.State.User?.Email ?? "";
+        AccountHub.Text = string.IsNullOrEmpty(_s.State.Hub?.Name ?? _s.Account.HubName) ? _s.Account.Hub.Host : $"{_s.State.Hub?.Name ?? _s.Account.HubName} · {_s.Account.Hub.Host}";
+        // The space, tag, folder or mailbox on screen was deleted (here or on another device): back to the Inbox.
+        if (_currentNav is { Kind: NavKind.Space or NavKind.Tag or NavKind.Folder or NavKind.Mailbox } gone && _nav.All(i => i.Key != gone.Key))
+        {
+            Log.Info($"nav: {gone.Kind} '{gone.Label}' is gone, showing the Inbox");
+            _currentNav = null;
+            DispatcherQueue.TryEnqueue(() => SelectNav("view:inbox"));
+        }
     }
 
     private void SelectNav(string key)
@@ -241,28 +295,6 @@ public sealed partial class MailPage : UserControl
 
     // ───────────────────────────────────────────── search ──
 
-    private void OnSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
-    {
-        var q = args.QueryText.Trim();
-        if (q.Length == 0)
-        {
-            EndSearch();
-            return;
-        }
-        _searchText = q;
-        _query = new ThreadListQuery { View = "search", Q = q };
-        _listTitle = $"Search: {q}";
-        _suppressNav = true;
-        NavList.SelectedItem = null;
-        _suppressNav = false;
-        _ = ReloadListAsync(keepSelection: false);
-    }
-
-    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
-    {
-        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput && sender.Text.Length == 0 && _searchText is not null) EndSearch();
-    }
-
     private void EndSearch()
     {
         _searchText = null;
@@ -277,7 +309,35 @@ public sealed partial class MailPage : UserControl
     private void OnFindAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        _search.Focus(FocusState.Keyboard);
+        FocusSearch();
+    }
+
+    private bool _searchFocusRequested;
+
+    /// <summary>Ctrl+F and /: into the search box (recent searches open).</summary>
+    private void FocusSearch()
+    {
+        _searchFocusRequested = true;
+        try
+        {
+            _search.Focus(FocusState.Keyboard);
+        }
+        finally
+        {
+            _searchFocusRequested = false;
+        }
+    }
+
+    /// <summary>
+    /// When the focused control goes away (the Undo button as its bar closes, a command bar button
+    /// being replaced), WinUI hands focus to the first control, the search box in the title bar,
+    /// which then opens recent searches. Focus that no device and no shortcut asked for goes to the
+    /// conversation list instead; clicks, Tab, Ctrl+F and / still reach the box.
+    /// </summary>
+    private void OnSearchGettingFocus(UIElement sender, GettingFocusEventArgs e)
+    {
+        if (_searchFocusRequested || e.FocusState == FocusState.Pointer || e.Direction != FocusNavigationDirection.None) return;
+        if (ThreadList.Visibility == Visibility.Visible && e.TrySetNewFocusedElement(ThreadList)) e.Handled = true;
     }
 
     // ────────────────────────────────────── conversation list ──
@@ -285,7 +345,12 @@ public sealed partial class MailPage : UserControl
     private ThreadItem Wrap(ThreadSummary t)
     {
         var mb = t.MailboxIds.Select(_s.State.Mailbox).FirstOrDefault(m => m is not null);
-        return new ThreadItem(t, Ui.Brush(_s.State.ColorFor(t.MailboxIds)), mb?.Email ?? "");
+        var tags = t.TagIds.Select(_s.State.Tag).Where(x => x is not null).Take(2)
+            .Select(x => new TagChip(x!.Name, Ui.Brush(x.Color, 0.18), Ui.Brush(x.Color))).ToList();
+        // In Snoozed, the time column says when it comes back.
+        var item = new ThreadItem(t, Ui.Brush(_s.State.ColorFor(t.MailboxIds)), mb?.Email ?? "") { TagChips = tags };
+        if (_query.View == "snoozed" && t.SnoozedUntil is { } su) item.DateOverride = Postern.Core.Commands.Presets.Describe(su.LocalDateTime, DateTime.Now);
+        return item;
     }
 
     private async Task ReloadListAsync(bool keepSelection)
@@ -297,6 +362,16 @@ public sealed partial class MailPage : UserControl
         var query = _query;
         ListTitle.Text = _listTitle;
         UpdateListSubtitle();
+        PlaceChanged?.Invoke(_searchText is null ? _listTitle : "Search");
+        UpdateSearchPlaceholder();
+        UpdateSplitTabs();
+        if (IsSpecialView)
+        {
+            await LoadSpecialAsync();
+            return;
+        }
+        SpecialList.Visibility = Visibility.Collapsed;
+        ThreadList.Visibility = Visibility.Visible;
         var selectedId = keepSelection ? (ThreadList.SelectedItem as ThreadItem)?.Id : null;
         if (!keepSelection || _threads is null)
         {
@@ -313,7 +388,23 @@ public sealed partial class MailPage : UserControl
         {
             await _threads.RefreshAsync(cts.Token);
             if (cts.IsCancellationRequested) return;
-            ListEmptyText.Text = query.View == "search" ? "Nothing found" : "No conversations here";
+            _lastListIds = _threads.Select(t => t.Id).ToList();
+            if (!_listFocused && _threads.Count > 0 && XamlRoot is not null)
+            {
+                // At start the window hands focus to the first control, the search box in the title
+                // bar: the list should have it, so j/k/e work at once and no suggestions pop up.
+                // But not when the person already clicked or tabbed into the box (a slow first load):
+                // their typing would land in the list as single-key shortcuts.
+                _listFocused = true;
+                var focused = FocusManager.GetFocusedElement(XamlRoot);
+                var userTyping = focused is Control { FocusState: FocusState.Pointer or FocusState.Keyboard } || !string.IsNullOrEmpty(_search.Text);
+                if (focused is null || (focused is TextBox or AutoSuggestBox && !userTyping))
+                {
+                    _search.IsSuggestionListOpen = false;
+                    ThreadList.Focus(FocusState.Programmatic);
+                }
+            }
+            SetEmptyFor(query);
             ListEmpty.Visibility = _threads.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (selectedId is not null)
             {
@@ -330,7 +421,7 @@ public sealed partial class MailPage : UserControl
             Log.Info("threads: " + e.Message);
             if (_threads.Count == 0)
             {
-                ListEmptyText.Text = "Couldn't load this list. " + e.Message;
+                SetEmpty("\uE783", "Couldn't load this list", e.Message);
                 ListEmpty.Visibility = Visibility.Visible;
             }
         }
@@ -347,8 +438,14 @@ public sealed partial class MailPage : UserControl
             ListSubtitle.Text = "All mailboxes";
             return;
         }
-        var unread = _currentNav?.Unread;
-        ListSubtitle.Text = string.IsNullOrEmpty(unread) ? "" : $"{unread} unread";
+        var count = _currentNav?.Unread;
+        ListSubtitle.Text = string.IsNullOrEmpty(count) ? "" : _currentNav!.CountKind switch
+        {
+            "failed" => $"{count} not sent",
+            "items" when _query.View == "drafts" => count == "1" ? "1 draft" : $"{count} drafts",
+            "items" => $"{count} waiting",
+            _ => $"{count} unread",
+        };
     }
 
     private async Task LoadCountsAsync()
@@ -358,7 +455,9 @@ public sealed partial class MailPage : UserControl
         try
         {
             _counts = await api.GetCountsAsync();
+            _s.SetInboxUnread(_counts.Views.GetValueOrDefault("inbox")?.Unread ?? 0);
             BuildNav();
+            UpdateSplitTabs();
             UpdateListSubtitle();
         }
         catch (PosternApiException e)
@@ -370,6 +469,7 @@ public sealed partial class MailPage : UserControl
     private void OnMailChanged(ChangeSummary c)
     {
         if (c.Counts) _ = LoadCountsAsync();
+        if (c.Threads) _ = LoadDraftCountsAsync();
         if (c.Threads)
         {
             // Bursts of changes (a sync, a batch of new mail) refresh once.
@@ -416,6 +516,8 @@ public sealed partial class MailPage : UserControl
     private void OnThreadSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressThread) return;
+        UpdateSelectionUi();
+        if (ThreadList.SelectionMode == ListViewSelectionMode.Multiple || ThreadList.SelectedItems.Count != 1) return;
         if (ThreadList.SelectedItem is ThreadItem t)
         {
             if (t.Id == _shownThreadId) return;
@@ -433,6 +535,8 @@ public sealed partial class MailPage : UserControl
         _shownMessage = null;
         Reader.Visibility = Visibility.Collapsed;
         ReaderEmpty.Visibility = Visibility.Visible;
+        ReaderEmptyText.Text = "Select a conversation to read it";
+        UpdatePaneVisibility();
     }
 
     private async Task LoadThreadAsync(string threadId, bool keepMessage)
@@ -450,6 +554,7 @@ public sealed partial class MailPage : UserControl
             _detail = d;
             ReaderEmpty.Visibility = Visibility.Collapsed;
             Reader.Visibility = Visibility.Visible;
+            UpdatePaneVisibility();
             ReaderSubject.Text = string.IsNullOrWhiteSpace(d.Thread.Subject) ? "(no subject)" : d.Thread.Subject;
             var mb = d.Thread.MailboxIds.Select(_s.State.Mailbox).FirstOrDefault(m => m is not null);
             ReaderMailbox.Text = mb?.Email ?? "";
@@ -457,14 +562,17 @@ public sealed partial class MailPage : UserControl
             ReaderMailboxChip.Visibility = mb is null ? Visibility.Collapsed : Visibility.Visible;
             ReaderCount.Text = d.Messages.Count > 1 ? $"{d.Messages.Count} messages" : "";
 
+            UpdateReaderChrome();
+            if (!keepMessage) _ = MarkReadOnOpenAsync(d);
             var items = d.Messages.Select(m => new MessageItem(m, Ui.Brush(_s.State.Mailbox(m.MailboxId)?.Color))).ToList();
             MessageList.ItemsSource = items;
-            MessageList.Visibility = items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            MessageList.Visibility = items.Count > 1 && !ShowsWholeConversation ? Visibility.Visible : Visibility.Collapsed;
             var pick = items.FirstOrDefault(i => i.Message.Id == keepId)
                 ?? items.LastOrDefault(i => !i.Message.IsDraft)
                 ?? items.LastOrDefault();
             if (pick is null) return;
-            if (items.Count > 1)
+            if (ShowsWholeConversation) pick = items.LastOrDefault(i => !i.Message.IsDraft) ?? items[^1];
+            if (items.Count > 1 && !ShowsWholeConversation)
             {
                 MessageList.SelectedItem = pick; // shows it through OnMessageSelectionChanged
                 MessageList.ScrollIntoView(pick);
@@ -497,36 +605,16 @@ public sealed partial class MailPage : UserControl
         if (m.Cc.Count > 0) to.Add("Cc " + Ui.People(m.Cc));
         MsgTo.Text = string.Join("  ·  ", to);
         MsgDate.Text = Ui.LongDate(m.Date);
+        PinTheme(WarningBar);
         WarningBar.IsOpen = m.Warnings.Count > 0;
         if (m.Warnings.Count > 0)
         {
             WarningBar.Title = "Be careful with this message";
             WarningBar.Message = string.Join(" ", m.Warnings.Select(w => w.Message));
         }
-        Attachments.Items.Clear();
-        foreach (var a in m.Attachments.Where(a => !a.Inline))
-        {
-            var b = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 6,
-                    Children =
-                    {
-                        new FontIcon { Glyph = "", FontSize = 13 },
-                        new TextBlock { Text = a.Filename, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock { Text = Ui.Size(a.Size), Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] },
-                    },
-                },
-            };
-            ToolTipService.SetToolTip(b, "Save " + a.Filename);
-            AutomationProperties.SetName(b, "Save attachment " + a.Filename);
-            b.Click += async (_, _) => await SaveAttachmentAsync(a);
-            Attachments.Items.Add(b);
-        }
-        Attachments.Visibility = Attachments.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ImagesBar.IsOpen = false;
+        ShowAttachments(m);
+        ShowInvite(m);
+        ImagesShown = false;
 
         var cts = _readerCts ?? new CancellationTokenSource();
         BodyBusy.IsActive = true;
@@ -536,8 +624,10 @@ public sealed partial class MailPage : UserControl
                 ? nb
                 : await api.GetMessageBodyAsync(m.Id, remote, cts.Token);
             if (cts.IsCancellationRequested || _shownMessage?.Id != m.Id) return;
-            ImagesBar.IsOpen = body.RemoteContent == "blocked";
-            await RenderAsync(body);
+            ImagesShown = body.RemoteContent == "blocked";
+            if (ImagesShown) BuildImagesBar(m);
+            if (ShowsWholeConversation) await RenderConversationAsync(remote, cts.Token);
+            else await RenderAsync(body);
         }
         catch (OperationCanceledException)
         {
@@ -555,40 +645,6 @@ public sealed partial class MailPage : UserControl
         }
     }
 
-    private async void OnShowImages(object sender, RoutedEventArgs e)
-    {
-        if (_shownMessage is { } m) await ShowMessageAsync(m, "load");
-    }
-
-    private async Task SaveAttachmentAsync(Attachment a)
-    {
-        var api = _s.Api;
-        if (api is null) return;
-        var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = Path.GetFileNameWithoutExtension(a.Filename) };
-        var ext = Path.GetExtension(a.Filename);
-        picker.FileTypeChoices.Add(string.IsNullOrEmpty(ext) ? "File" : ext.TrimStart('.').ToUpperInvariant() + " file", [string.IsNullOrEmpty(ext) ? ".bin" : ext]);
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, _windowHandle());
-        var file = await picker.PickSaveFileAsync();
-        if (file is null) return;
-        try
-        {
-            await using var stream = await file.OpenStreamForWriteAsync();
-            stream.SetLength(0);
-            await api.DownloadAttachmentAsync(a.Id, stream);
-        }
-        catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
-        {
-            Log.Info("attachment: " + e.Message);
-            await new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Title = "Couldn't save the attachment",
-                Content = e.Message,
-                CloseButtonText = "OK",
-            }.ShowAsync();
-        }
-    }
-
     // ───────────────────────────────── message body (WebView2) ──
 
     /// <summary>
@@ -597,9 +653,13 @@ public sealed partial class MailPage : UserControl
     /// request except data: images and the engine's signed image/attachment links is refused
     /// (on top of the document's CSP). See docs/dev/mail-rendering-security.md.
     /// </summary>
-    private async Task InitBodyAsync()
+    private Task? _bodyInit;
+
+    /// <summary>Once per page: Loaded can fire more than once, and a second set of handlers would cancel our own navigations.</summary>
+    private Task InitBodyAsync() => _bodyInit ??= InitBodyCoreAsync();
+
+    private async Task InitBodyCoreAsync()
     {
-        if (_bodyReady) return;
         try
         {
             _bodyEnvironment ??= CreateBodyEnvironmentAsync();
@@ -653,7 +713,6 @@ public sealed partial class MailPage : UserControl
             };
             _bodyReady = true;
             Log.Info("reading pane: WebView2 " + env.BrowserVersionString + " ready");
-            if (_shownMessage is { } m) await ShowMessageAsync(m, null);
         }
         catch (Exception e)
         {
@@ -675,11 +734,8 @@ public sealed partial class MailPage : UserControl
 
     private async Task RenderAsync(MessageBody body)
     {
-        if (!_bodyReady)
-        {
-            await InitBodyAsync();
-            if (!_bodyReady) return;
-        }
+        await InitBodyAsync();
+        if (!_bodyReady) return;
         var dark = ActualTheme == ElementTheme.Dark;
         var doc = MailDocument.Build(body, _s.Api?.BaseUrl, dark);
         if (doc is null)
@@ -713,6 +769,8 @@ public sealed partial class MailPage : UserControl
 
     private void OnOpenHub(object sender, RoutedEventArgs e) => OpenHub();
 
+    private void OnOpenSettings(object sender, RoutedEventArgs e) => Settings.SettingsWindow.Open(_s);
+
     private void OnOpenLogs(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(AppPaths.Logs);
@@ -731,6 +789,59 @@ public sealed partial class MailPage : UserControl
             DefaultButton = ContentDialogButton.Close,
         };
         if (await confirm.ShowAsync() == ContentDialogResult.Primary) SignOutRequested?.Invoke();
+    }
+
+    // ───────────────────────────────────────────── compose ──
+
+    private void OnNewMessage(object sender, RoutedEventArgs e) => NewMessage();
+
+    private void OnNewMessageAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        NewMessage();
+    }
+
+    /// <summary>What a compose window says here: "Sending… Undo", "Saved to Drafts", errors.</summary>
+    private void OnComposeNotice(AppSession s, ComposeNotice n)
+    {
+        if (s != _s) return;
+        ShowNote(n.Text, n.Error, n.Ms > 0 ? n.Ms : null, n.ActionLabel, n.Action);
+        if (IsSpecialView) _ = LoadSpecialAsync();
+        _ = LoadDraftCountsAsync();
+    }
+
+    /// <summary>
+    /// --open (Debug, UI tests): compose[:new|reply|replyAll|forward] (reply and forward answer the
+    /// first conversation in the list), palette, shortcuts, conversation (the first conversation).
+    /// </summary>
+    public async void OpenDevTarget(string what, string? arg)
+    {
+        Log.Info($"dev: open {what} {arg}");
+        switch (what)
+        {
+            case "compose" when arg is null or "" or "new":
+                NewMessage();
+                break;
+            case "compose":
+                if (await FirstThreadIdAsync() is { } t) await ComposeForThreadAsync(t, arg!);
+                break;
+            case "palette":
+                await ShowPaletteAsync();
+                break;
+            case "shortcuts":
+                await ShowShortcutHelpAsync();
+                break;
+            case "conversation":
+            case "print":
+                if (await FirstThreadIdAsync() is { } c) ConversationWindow.Open(_s, c, print: what == "print");
+                break;
+        }
+    }
+
+    private async Task<string?> FirstThreadIdAsync()
+    {
+        for (var i = 0; i < 80 && (_threads is null || _threads.Count == 0); i++) await Task.Delay(250);
+        return _threads?.FirstOrDefault()?.Id;
     }
 
     // ───────────────────────────────────────────────── smoke ──

@@ -1,0 +1,397 @@
+using System.Text.Json.Nodes;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Postern.Core.Settings;
+
+namespace Postern.App.Views.Settings;
+
+/// <summary>
+/// Settings → Security (web: SecuritySettings): two-step verification (QR setup, recovery codes,
+/// turning it off with the password), passkeys (listed and removed here; adding one needs WebAuthn,
+/// so it happens in the browser), and the recent security activity.
+/// </summary>
+public sealed class SecurityPage : SettingsPage
+{
+    private static readonly string Fingerprint = Glyphs.Of(0xE928);
+
+    private readonly StackPanel _online = new() { Spacing = 28 };
+    private readonly StackPanel _offline = new() { Spacing = 28 };
+    private readonly ContentControl _totpCard = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly Loader<JsonArray> _passkeys;
+    private readonly Loader<JsonArray> _events;
+    private bool _totpEnabled;
+    private bool _busyTotp;
+    private bool _wasOffline;
+    private bool _passkeyAddedInBrowser;
+
+    public SecurityPage(SettingsContext ctx) : base(ctx)
+    {
+        var p = NewPage("Security", "Protect your account. It holds the sign-ins for all your mailboxes.");
+        _totpEnabled = Ctx.State.User?.TotpEnabled ?? false;
+
+        // ── Two-step verification
+        SettingsUi.Section(_online, "Two-step verification", id: "security-totp").Children.Add(_totpCard);
+        RenderTotp();
+
+        // ── Passkeys
+        var passkeysUsable = Ctx.IsEngine || (Ctx.State.Hub?.Auth.Passkeys ?? false);
+        var pk = SettingsUi.Section(_online, "Passkeys",
+            passkeysUsable ? "Sign in with Face ID, Touch ID, Windows Hello or a security key." : "Passkeys only work when your Hub is opened over a secure (https) address.",
+            id: "security-passkeys");
+        _passkeys = new Loader<JsonArray>(Ctx, "your passkeys",
+            async () => (await Ctx.Api.GetJsonAsync("/api/v1/account/passkeys"))?["passkeys"] as JsonArray ?? [],
+            RenderPasskeys, hubOfflineWhat: "Two-step verification, passkeys and the security log are kept on your Hub");
+        pk.Children.Add(_passkeys.View);
+        if (passkeysUsable)
+        {
+            // Passkeys are tied to the Hub's web address and need WebAuthn, so they are added in the web app.
+            var add = SettingsUi.Button("Add a passkey", AddPasskey, glyph: Glyphs.OpenInNew, id: "security-passkey-add");
+            add.IsEnabled = Ctx.HubUrl is not null;
+            var hint = SettingsUi.Hint(Ctx.HubHost is { } h
+                ? $"Passkeys are tied to your Hub's web address, so they are added in the web app at {h}. This list updates when you come back."
+                : "Passkeys are tied to your Hub's web address, so they are added in the web app.");
+            hint.HorizontalAlignment = HorizontalAlignment.Right;
+            hint.TextAlignment = TextAlignment.Right;
+            pk.Children.Add(AccountKit.EndRow(add));
+            pk.Children.Add(hint);
+        }
+
+        // ── Recent security activity
+        var log = SettingsUi.Section(_online, "Recent security activity", id: "security-log");
+        _events = new Loader<JsonArray>(Ctx, "the security activity",
+            async () => (await Ctx.Api.GetJsonAsync("/api/v1/account/security-events?limit=50"))?["events"] as JsonArray ?? [],
+            RenderEvents, hubOfflineWhat: "Two-step verification, passkeys and the security log are kept on your Hub");
+        log.Children.Add(_events.View);
+
+        // ── Hub away
+        SettingsUi.Section(_offline, null).Children.Add(
+            SettingsUi.HubOffline(Ctx, "Two-step verification, passkeys and the security log are kept on your Hub", ReloadAll));
+
+        p.Body.Children.Add(_online);
+        p.Body.Children.Add(_offline);
+        ShowOffline();
+        ReloadAll();
+        Hook(() => Ctx.Session.ConnectionChanged += OnConnection, () => Ctx.Session.ConnectionChanged -= OnConnection);
+        Hook(() => Ctx.Window.Activated += OnActivated, () => Ctx.Window.Activated -= OnActivated);
+    }
+
+    private bool HubAway => Ctx.IsEngine && !Ctx.Session.HubOnline;
+
+    private void ReloadAll()
+    {
+        _passkeys.Reload();
+        _events.Reload();
+    }
+
+    private void OnConnection()
+    {
+        var away = HubAway;
+        if (away == _wasOffline) return;
+        ShowOffline();
+        if (!away) ReloadAll();
+    }
+
+    private void ShowOffline()
+    {
+        _wasOffline = HubAway;
+        _online.Visibility = _wasOffline ? Visibility.Collapsed : Visibility.Visible;
+        _offline.Visibility = _wasOffline ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public override void OnShown()
+    {
+        ShowOffline();
+        if (_passkeys.Data is not null) _passkeys.Reload();
+    }
+
+    /// <summary>Back from the browser after adding a passkey: show it.</summary>
+    private void OnActivated(object sender, WindowActivatedEventArgs e)
+    {
+        if (e.WindowActivationState == WindowActivationState.Deactivated || !_passkeyAddedInBrowser) return;
+        _passkeyAddedInBrowser = false;
+        ReloadAll();
+    }
+
+    private void AddPasskey()
+    {
+        if (Ctx.HubUrl is not { } hub) return;
+        _passkeyAddedInBrowser = true;
+        Ctx.OpenUrl($"{hub.TrimEnd('/')}/settings/security");
+    }
+
+    // ───────────────────────────── two-step verification ──
+
+    private void RenderTotp()
+    {
+        Button b;
+        if (_totpEnabled)
+            b = SettingsUi.Button("Turn off…", () => _ = DisableTotpAsync(), id: "security-totp-off");
+        else
+        {
+            b = SettingsUi.Button("Set up", () => _ = StartTotpAsync(), ButtonKind.Accent, Glyphs.Key, "security-totp-setup");
+            b.IsEnabled = !_busyTotp;
+        }
+        _totpCard.Content = SettingsUi.Card(
+            _totpEnabled ? "On, with an authenticator app" : "Off",
+            _totpEnabled ? "You enter a code from your app when you sign in with a password." : "Adds a code from an authenticator app when you sign in with a password.",
+            b, Glyphs.Shield, "security-totp-card");
+    }
+
+    private async Task StartTotpAsync()
+    {
+        if (_busyTotp) return;
+        _busyTotp = true;
+        JsonNode? setup = null;
+        Exception? failed = null;
+        async Task Fetch()
+        {
+            try
+            {
+                setup = await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/account/totp/setup");
+            }
+            catch (Exception e)
+            {
+                failed = e;
+            }
+        }
+        var btn = (_totpCard.Content as Border)?.Child is Grid g ? g.Children.OfType<Button>().FirstOrDefault() : null;
+        if (btn is not null) await AccountKit.Busy(btn, Fetch);
+        else await Fetch();
+        _busyTotp = false;
+        RenderTotp();
+        if (failed is not null)
+        {
+            Ctx.Toast($"Couldn't start the setup. {SettingsText.ErrorText(failed)}", error: true);
+            return;
+        }
+        var secret = AccountKit.Str(setup, "secret") ?? "";
+        var url = AccountKit.Str(setup, "otpauthUrl") ?? "";
+        var recovery = await ShowTotpSetupAsync(secret, url);
+        if (recovery is null) return;
+        _totpEnabled = true;
+        RenderTotp();
+        await ShowRecoveryCodesAsync(recovery);
+    }
+
+    /// <summary>The QR code, the key, and the 6-digit code; returns the recovery codes once it is on.</summary>
+    private async Task<List<string>?> ShowTotpSetupAsync(string secret, string otpauthUrl)
+    {
+        var code = new TextBox { MaxLength = 7, Width = 160, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"), InputScope = AccountKit.Scope(InputScopeNameValue.Number) };
+        SettingsUi.WithId(code, "security-totp-code", "Code from the app");
+        var err = SettingsUi.FieldError(null, "security-totp-error");
+        var keyText = SettingsUi.Mono(SettingsText.GroupSecret(secret), 15);
+        SettingsUi.WithId(keyText, "security-totp-secret", "Key");
+        var side = SettingsUi.VStack(8,
+            SettingsUi.Strong("Or enter this key"),
+            keyText,
+            AccountKit.Field("Code from the app", code),
+            err);
+        side.VerticalAlignment = VerticalAlignment.Center;
+        var row = new Grid { ColumnSpacing = 20 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(SettingsUi.Qr(otpauthUrl, 180, "security-totp-qr"));
+        Grid.SetColumn(side, 1);
+        row.Children.Add(side);
+        var content = SettingsUi.VStack(16,
+            SettingsUi.Text("Scan this with an authenticator app (1Password, Authy, Google Authenticator…), then enter the 6-digit code it shows."),
+            row);
+        var d = SettingsUi.Dialog("Set up two-step verification", content, "Turn on", width: 520);
+        SettingsUi.WithId(d, "security-totp-dialog");
+        string Digits() => new(code.Text.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        d.IsPrimaryButtonEnabled = false;
+        var busy = false;
+        code.TextChanged += (s, e) =>
+        {
+            if (!busy) d.IsPrimaryButtonEnabled = Digits().Length == 6;
+        };
+        List<string>? result = null;
+        SettingsUi.OnPrimary(d, async () =>
+        {
+            if (Digits().Length != 6) return false;
+            busy = true;
+            SettingsUi.SetError(err, null);
+            try
+            {
+                var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/account/totp/enable", new JsonObject { ["code"] = Digits() });
+                result = (r?["recoveryCodes"] as JsonArray)?.Select(n => n?.ToString() ?? "").Where(s => s.Length > 0).ToList() ?? [];
+                return true;
+            }
+            catch (Exception e)
+            {
+                SettingsUi.SetError(err, $"That code didn't work. {SettingsText.ErrorText(e)}");
+                code.Focus(FocusState.Programmatic);
+                code.SelectAll();
+                return false;
+            }
+            finally
+            {
+                busy = false;
+            }
+        });
+        d.Closing += (s, e) =>
+        {
+            if (busy) e.Cancel = true;
+        };
+        d.Opened += (s, e) => code.Focus(FocusState.Programmatic);
+        await Ctx.ShowDialogAsync(d);
+        return result;
+    }
+
+    /// <summary>Shown once: only "I saved them" closes it (not Esc).</summary>
+    private async Task ShowRecoveryCodesAsync(List<string> codes)
+    {
+        var list = new StackPanel { Spacing = 4 };
+        for (var i = 0; i < codes.Count; i++)
+        {
+            var line = SettingsUi.HStack(10, new TextBlock { Text = $"{i + 1}.", Width = 24, Foreground = SettingsUi.Res("TextFillColorSecondaryBrush"), FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas") }, SettingsUi.Mono(codes[i], 15));
+            list.Children.Add(line);
+        }
+        SettingsUi.WithId(list, "security-recovery-codes", "Recovery codes");
+        var content = SettingsUi.VStack(16,
+            SettingsUi.Text("Each code works once if you lose your phone. Keep them somewhere safe: they are not shown again."),
+            SettingsUi.CardBorder(list));
+        var d = SettingsUi.Dialog("Save your recovery codes", content, "I saved them", close: "", secondary: "Copy");
+        SettingsUi.WithId(d, "security-recovery-dialog");
+        d.DefaultButton = ContentDialogButton.Primary;
+        d.SecondaryButtonClick += (s, e) =>
+        {
+            e.Cancel = true;
+            Ctx.Copy(string.Join("\n", codes), "Recovery codes copied");
+        };
+        d.Closing += (s, e) =>
+        {
+            if (e.Result != ContentDialogResult.Primary) e.Cancel = true;
+        };
+        await Ctx.ShowDialogAsync(d);
+    }
+
+    private async Task DisableTotpAsync()
+    {
+        var pw = AccountKit.Password("Password", "security-totp-off-password");
+        pw.Width = double.NaN;
+        var err = SettingsUi.FieldError(null, "security-totp-off-error");
+        var content = SettingsUi.VStack(12,
+            SettingsUi.Text("Your password alone will be enough to sign in. Enter it to confirm."),
+            AccountKit.Field("Password", pw),
+            err);
+        var d = SettingsUi.Dialog("Turn off two-step verification?", content, "Turn off", danger: true);
+        SettingsUi.WithId(d, "security-totp-off-dialog");
+        d.IsPrimaryButtonEnabled = false;
+        var busy = false;
+        pw.PasswordChanged += (s, e) =>
+        {
+            if (!busy) d.IsPrimaryButtonEnabled = pw.Password.Length > 0;
+        };
+        d.Closing += (s, e) =>
+        {
+            if (busy) e.Cancel = true;
+        };
+        d.Opened += (s, e) => pw.Focus(FocusState.Programmatic);
+        SettingsUi.OnPrimary(d, async () =>
+        {
+            if (pw.Password.Length == 0) return false;
+            busy = true;
+            SettingsUi.SetError(err, null);
+            try
+            {
+                await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/account/totp/disable", new JsonObject { ["password"] = pw.Password });
+                return true;
+            }
+            catch (Exception e)
+            {
+                SettingsUi.SetError(err, $"Two-step verification is still on. {SettingsText.ErrorText(e)}");
+                return false;
+            }
+            finally
+            {
+                busy = false;
+            }
+        });
+        if (await Ctx.ShowDialogAsync(d) != ContentDialogResult.Primary) return;
+        _totpEnabled = false;
+        RenderTotp();
+        Ctx.Toast("Two-step verification is off.");
+    }
+
+    // ───────────────────────────── passkeys ──
+
+    private UIElement RenderPasskeys(JsonArray list)
+    {
+        if (list.Count == 0) return SettingsUi.Empty("No passkeys yet.", Fingerprint);
+        var sp = new StackPanel { Spacing = 4 };
+        foreach (var p in list)
+        {
+            var id = AccountKit.Str(p, "id") ?? "";
+            var name = AccountKit.Str(p, "name") ?? "";
+            var desc = "Added " + When(p?["createdAt"]);
+            if (SettingsText.Date(p?["lastUsedAt"]) is not null) desc += " · last used " + When(p?["lastUsedAt"]);
+            var remove = SettingsUi.Button("Remove", () => _ = RemovePasskeyAsync(id, name), ButtonKind.Subtle, Glyphs.Delete, $"security-passkey-remove-{id}");
+            sp.Children.Add(SettingsUi.Card(name, desc, remove, Fingerprint, $"security-passkey-{id}"));
+        }
+        return sp;
+    }
+
+    private static string When(JsonNode? n) => SettingsText.Date(n) is { } d ? SettingsText.InSentence(SettingsText.ListDate(d)) : "";
+
+    private async Task RemovePasskeyAsync(string id, string name)
+    {
+        await AccountKit.ConfirmRunAsync(Ctx,
+            $"Remove the passkey “{name}”?",
+            "You won't be able to sign in with it any more. You can add it again later.",
+            "Remove passkey", "Passkey removed",
+            async () =>
+            {
+                await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/account/passkeys/{Uri.EscapeDataString(id)}");
+                _passkeys.Update(l => [.. l.Where(k => AccountKit.Str(k, "id") != id).Select(k => k?.DeepClone())]);
+            },
+            "security-passkey-remove-dialog");
+    }
+
+    // ───────────────────────────── security log ──
+
+    private UIElement RenderEvents(JsonArray list)
+    {
+        if (list.Count == 0) return SettingsUi.Empty("Nothing has happened yet.", Glyphs.History);
+        var rows = new StackPanel();
+        var first = true;
+        foreach (var ev in list)
+        {
+            var kind = AccountKit.Str(ev, "kind") ?? "";
+            var warn = kind == "login_failed";
+            var meta = string.Join(" · ", new[] { AccountKit.Str(ev, "deviceName"), AccountKit.Str(ev, "ip"), AccountKit.Str(ev, "detail") }.Where(s => !string.IsNullOrEmpty(s)));
+            var at = SettingsText.Date(ev?["at"]);
+
+            var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 9, 0, 9) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var icon = SettingsUi.Icon(warn ? Glyphs.Warning : Glyphs.Shield, 14);
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 3, 0, 0);
+            icon.Foreground = warn ? SettingsUi.Res("SystemFillColorCautionBrush") : SettingsUi.Res("TextFillColorSecondaryBrush");
+            g.Children.Add(icon);
+            var label = SettingsUi.Text(SettingsText.SecurityEventLabel(kind));
+            if (warn) label.FontWeight = FontWeights.SemiBold;
+            var texts = SettingsUi.VStack(1, label, meta.Length > 0 ? SettingsUi.Caption(meta) : null);
+            Grid.SetColumn(texts, 1);
+            g.Children.Add(texts);
+            var time = SettingsUi.Caption(at is { } a ? SettingsText.FullDate(a) : "");
+            time.VerticalAlignment = VerticalAlignment.Top;
+            time.Margin = new Thickness(0, 2, 0, 0);
+            Grid.SetColumn(time, 2);
+            g.Children.Add(time);
+            var row = new Border { Child = g, BorderBrush = SettingsUi.Res("DividerStrokeColorDefaultBrush"), BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0) };
+            AutomationProperties.SetName(row, $"{SettingsText.SecurityEventLabel(kind)}, {meta}, {time.Text}");
+            if (AccountKit.Str(ev, "id") is { } id) AutomationProperties.SetAutomationId(row, $"security-event-{id}");
+            rows.Children.Add(row);
+            first = false;
+        }
+        var card = SettingsUi.CardBorder(rows, new Thickness(16, 4, 16, 4));
+        AutomationProperties.SetAutomationId(card, "security-events");
+        return card;
+    }
+}

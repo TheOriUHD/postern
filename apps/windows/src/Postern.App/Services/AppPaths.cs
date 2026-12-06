@@ -5,13 +5,29 @@ namespace Postern.App.Services;
 /// <summary>Where the app keeps its files: %LOCALAPPDATA%\Postern (never roamed: mail and tokens stay on this computer).</summary>
 public static class AppPaths
 {
-    public static string Root { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Postern");
+    /// <summary>Debug builds honour POSTERN_APP_DATA, so test runs can keep their own account and data.</summary>
+    public static string Root { get; } =
+#if DEBUG
+        Environment.GetEnvironmentVariable("POSTERN_APP_DATA") is { Length: > 0 } dev ? dev :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Postern");
+    /// <summary>A Debug run with its own data folder (POSTERN_APP_DATA, UI tests): it must not change this computer's settings.</summary>
+    public static bool IsDevData { get; } =
+#if DEBUG
+        Environment.GetEnvironmentVariable("POSTERN_APP_DATA") is { Length: > 0 };
+#else
+        false;
+#endif
+    /// <summary>The data folder of a Debug test run, or null.</summary>
+    public static string? DevDataFolder => IsDevData ? Root : null;
     public static string Account => Path.Combine(Root, "account.json");
     public static string Logs => Path.Combine(Root, "logs");
     public static string AppLog => Path.Combine(Logs, "app.log");
     public static string EngineLog => Path.Combine(Logs, "mail.log");
     public static string EngineData(string hubId) => Path.Combine(Root, "engine", hubId);
     public static string WebViewData => Path.Combine(Root, "WebView2");
+    /// <summary>Attachments opened or dragged out (attachments\&lt;id&gt;\&lt;name&gt;); cleared of old files at start.</summary>
+    public static string AttachmentCache => Path.Combine(Root, "attachments");
     public static string SignInWebViewData => Path.Combine(Root, "WebView2-signin");
 
     /// <summary>The engine next to the app: engine\postern-hub.exe.</summary>

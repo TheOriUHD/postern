@@ -35,6 +35,21 @@ public static partial class MailDocument
             "base-uri 'none'");
     }
 
+    /// <summary>
+    /// Quoted history folds behind a "…" toggle, like the web's MailBody: the Gmail and Apple Mail
+    /// markers (and our own data-quote) are hidden until the toggle is pressed. Scripts are off in
+    /// the reader, so this is a checkbox and CSS only. A quote that is the first thing in its parent
+    /// (a forward without a note) stays shown, as on the web.
+    /// </summary>
+    private const string QuoteFold = "#mc-root :is([data-quote],.gmail_quote,blockquote[type=cite]):not(:first-child)";
+    private const string QuoteFoldCss =
+        "#mc-q{position:absolute;opacity:0;pointer-events:none;width:0;height:0;margin:0;}" +
+        "#mc-q:not(:checked)~" + QuoteFold + "{display:none!important;}" +
+        ".mc-qt{display:none;cursor:pointer;user-select:none;margin:4px 0 0;padding:0 8px 2px;border-radius:4px;background:#ececec;color:#444;font-size:13px;line-height:16px;letter-spacing:1px;}" +
+        ".mc-qt:hover{background:#dedede;}" +
+        "body:has(" + QuoteFold + ") .mc-qt{display:inline-block;}" +
+        "#mc-q:checked~.mc-qt{background:#dbe4ff;}";
+
     /// <summary>The full document, or null when it would be too large for the WebView (show the text instead).</summary>
     public static string? Build(MessageBody body, Uri? engineOrigin, bool dark = false)
     {
@@ -59,8 +74,73 @@ public static partial class MailDocument
         sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}");
         sb.Append("pre,code{white-space:pre-wrap;}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}");
         sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}");
-        sb.Append("</style></head><body><div id=\"mc-root\">").Append(inner).Append("</div></body></html>");
+        if (!plain) sb.Append(QuoteFoldCss);
+        sb.Append("</style></head><body>");
+        if (!plain) sb.Append("<input type=\"checkbox\" id=\"mc-q\" aria-hidden=\"true\">");
+        sb.Append("<div id=\"mc-root\">").Append(inner).Append("</div>");
+        if (!plain) sb.Append("<label for=\"mc-q\" class=\"mc-qt\" title=\"Show quoted text\" aria-label=\"Show quoted text\">&#8230;</label>");
+        sb.Append("</body></html>");
         return sb.Length > MaxDocumentChars ? null : sb.ToString();
+    }
+
+    /// <summary>One message of a conversation document: its header lines and its body (null: not loaded).</summary>
+    public sealed record ConversationPart(string From, string? To, string? Cc, string Date, MessageBody? Body, IReadOnlyList<string> Attachments);
+
+    /// <summary>
+    /// The whole conversation in one document, for the conversation window and printing: the
+    /// subject, then per message a clean header (from, to, cc, date, attachments) and its body on
+    /// a white sheet. Same CSP and rules as <see cref="Build"/>. Null when too large; bodies that
+    /// would not fit are shown as their plain text first.
+    /// </summary>
+    public static string? BuildConversation(string subject, IReadOnlyList<ConversationPart> parts, Uri? engineOrigin, bool dark = false)
+    {
+        string Inner(MessageBody? b, bool textOnly)
+        {
+            if (b is null) return "<p class=\"mc-missing\">This message's text isn't available on this computer.</p>";
+            if (!textOnly && !string.IsNullOrEmpty(b.Html)) return engineOrigin is null ? b.Html! : AbsolutizeApiUrls(b.Html!, engineOrigin);
+            return TextAsHtml(b.Text ?? "");
+        }
+        static string E(string s) => WebUtility.HtmlEncode(s);
+        string Doc(bool textOnly)
+        {
+            var sb = new StringBuilder(4096);
+            sb.Append("<!doctype html><html><head><meta charset=\"utf-8\">");
+            sb.Append("<meta http-equiv=\"Content-Security-Policy\" content=\"").Append(ContentSecurityPolicy(engineOrigin)).Append("\">");
+            sb.Append("<meta name=\"referrer\" content=\"no-referrer\">");
+            sb.Append("<meta name=\"color-scheme\" content=\"").Append(dark ? "dark" : "light").Append("\">");
+            sb.Append("<title>").Append(E(subject)).Append("</title><style>");
+            sb.Append(dark
+                ? "html,body{background:#202020;color:#e6e6e6;} .mc-head{color:#c8c8c8;} .mc-head b{color:#ffffff;} .mc-sep{border-color:#3a3a3a;}"
+                : "html,body{background:#f7f7f7;color:#1b1b1b;} .mc-head{color:#5c5c5c;} .mc-head b{color:#1b1b1b;} .mc-sep{border-color:#e3e3e3;}");
+            sb.Append("html,body{margin:0;padding:0;}");
+            sb.Append("body{font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere;padding:20px 24px 32px;}");
+            sb.Append("h1.mc-subject{font-family:'Segoe UI Variable Display','Segoe UI',sans-serif;font-size:22px;font-weight:600;margin:0 0 16px;}");
+            sb.Append(".mc-msg{margin:0 0 18px;}");
+            sb.Append(".mc-head{font-size:13px;line-height:1.45;margin:0 0 8px;} .mc-head b{font-size:14px;font-weight:600;} .mc-date{float:right;margin-left:12px;}");
+            sb.Append(".mc-sheet{background:#ffffff;color:#1b1b1b;border-radius:8px;padding:16px 20px;box-shadow:0 0 0 1px rgba(0,0,0,.08);}");
+            sb.Append(".mc-sheet a{color:#2f5fe8;} .mc-att{margin-top:4px;} .mc-missing{color:#6b6b6b;font-style:italic;}");
+            sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}");
+            sb.Append("pre,code{white-space:pre-wrap;}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}");
+            sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}");
+            sb.Append("@media print{html,body{background:#fff!important;color:#000!important;padding:0;} .mc-head,.mc-head b{color:#000!important;}");
+            sb.Append(" .mc-sheet{box-shadow:none;border-radius:0;padding:8px 0 0;border-top:1px solid #999;} .mc-msg{margin-bottom:24px;}}");
+            sb.Append("</style></head><body><h1 class=\"mc-subject\">").Append(E(string.IsNullOrWhiteSpace(subject) ? "(no subject)" : subject)).Append("</h1>");
+            foreach (var p in parts)
+            {
+                sb.Append("<section class=\"mc-msg\"><div class=\"mc-head\"><span class=\"mc-date\">").Append(E(p.Date)).Append("</span>");
+                sb.Append("<b>").Append(E(p.From)).Append("</b>");
+                if (!string.IsNullOrEmpty(p.To)) sb.Append("<br>To: ").Append(E(p.To));
+                if (!string.IsNullOrEmpty(p.Cc)) sb.Append("<br>Cc: ").Append(E(p.Cc));
+                if (p.Attachments.Count > 0) sb.Append("<div class=\"mc-att\">Attachments: ").Append(E(string.Join(", ", p.Attachments))).Append("</div>");
+                sb.Append("</div><div class=\"mc-sheet\">").Append(Inner(p.Body, textOnly)).Append("</div></section>");
+            }
+            sb.Append("</body></html>");
+            return sb.ToString();
+        }
+        var doc = Doc(false);
+        if (doc.Length <= MaxDocumentChars) return doc;
+        doc = Doc(true);
+        return doc.Length <= MaxDocumentChars ? doc : null;
     }
 
     /// <summary>Plain text as escaped HTML with http(s) links made clickable.</summary>
