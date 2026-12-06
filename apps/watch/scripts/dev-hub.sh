@@ -68,9 +68,9 @@ post /api/v1/templates '{"name":"Got it","html":"<p>Got it, thanks!</p>"}' "$adm
 
 # A conversation that shows what the watch does with replies, quotes and pictures.
 send() { curl -fsS -X POST "$devmail/send" -H "Content-Type: application/json" --data "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["messageId"])'; }
-first="$(send '{"from":"Ada Lovelace <ada@example.test>","to":["you@work.test"],"subject":"Lunch on Friday?","text":"Hi Pat,\n\nShall we try the new place on Friday? I can book a table for 12:30.\n\nAda"}')"
+first="$(send '{"from":"Priya Raman <priya@example.test>","to":["you@work.test"],"subject":"Lunch on Friday?","text":"Hi Pat,\n\nShall we try the new place on Friday? I can book a table for 12:30.\n\nPriya"}')"
 sleep 1
-send "{\"from\":\"Grace Hopper <grace@example.test>\",\"to\":[\"you@work.test\"],\"cc\":[\"ada@example.test\"],\"subject\":\"Re: Lunch on Friday?\",\"inReplyTo\":\"$first\",\"html\":\"<div>Count me in! I&rsquo;ll bring the <b>slides</b> from Tuesday so we can go through them.</div><div><br></div><div>Here is the whiteboard from the meeting:</div><div><img src=\\\"https://example.test/whiteboard.jpg\\\" width=\\\"600\\\"></div><div>See you there,<br>Grace</div><div class=\\\"gmail_quote\\\"><div>On Thu, Ada Lovelace &lt;ada@example.test&gt; wrote:</div><blockquote>Shall we try the new place on Friday?</blockquote></div>\"}" >/dev/null
+send "{\"from\":\"Kwame Mensah <kwame@example.test>\",\"to\":[\"you@work.test\"],\"cc\":[\"priya@example.test\"],\"subject\":\"Re: Lunch on Friday?\",\"inReplyTo\":\"$first\",\"html\":\"<div>Count me in! I&rsquo;ll bring the <b>slides</b> from Tuesday so we can go through them.</div><div><br></div><div>Here is the whiteboard from the meeting:</div><div><img src=\\\"https://example.test/whiteboard.jpg\\\" width=\\\"600\\\"></div><div>See you there,<br>Kwame</div><div class=\\\"gmail_quote\\\"><div>On Thu, Priya Raman &lt;priya@example.test&gt; wrote:</div><blockquote>Shall we try the new place on Friday?</blockquote></div>\"}" >/dev/null
 
 # The phone: an app sign-in like the one on the owner's iPhone.
 phone="$(post /api/v1/auth/login "{\"email\":\"pat@example.test\",\"password\":\"$password\",\"client\":\"ios\",\"deviceName\":\"Dev iPhone\"}" | field token)"

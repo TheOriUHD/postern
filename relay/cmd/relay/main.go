@@ -39,7 +39,8 @@ Usage:
 
 Configuration is read from environment variables (see docs/relay.md):
   RELAY_LISTEN, RELAY_DATA_DIR, RELAY_REGISTRATION, RELAY_MAX_PUSH_PER_MINUTE,
-  RELAY_MAX_REGISTER_PER_HOUR, RELAY_TRUST_PROXY, RELAY_LOG_LEVEL, RELAY_LOG_FORMAT,
+  RELAY_MAX_REGISTER_PER_HOUR, RELAY_TRUST_PROXY, RELAY_CLIENT_IP_HEADER, RELAY_LOG_LEVEL,
+  RELAY_LOG_FORMAT,
   APNS_KEY_FILE, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, APNS_SANDBOX,
   FCM_CREDENTIALS_FILE, FCM_PROJECT_ID
 `
@@ -166,6 +167,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		MaxPushPerMinute:   cfg.MaxPushPerMinute,
 		MaxRegisterPerHour: cfg.MaxRegisterPerHour,
 		TrustProxy:         cfg.TrustProxy,
+		ClientIPHeader:     cfg.ClientIPHeader,
 		Version:            version,
 	})
 	bgCtx, cancelBG := context.WithCancel(context.Background())

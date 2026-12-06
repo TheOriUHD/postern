@@ -185,6 +185,39 @@ func TestRegisterRateLimitedPerIP(t *testing.T) {
 	}
 }
 
+// Behind Cloudflare every request comes from cloudflared on the same host: the limit has to
+// count the caller in CF-Connecting-IP, or all Hubs would share one bucket.
+func TestRegisterRateLimitedPerClientIPHeader(t *testing.T) {
+	e := newEnv(t, func(o *server.Options) {
+		o.MaxRegisterPerHour = 1
+		o.TrustProxy = true
+		o.ClientIPHeader = "CF-Connecting-IP"
+	})
+	reg := func(ip string) int {
+		req, _ := http.NewRequest("POST", e.ts.URL+"/v1/register", strings.NewReader(`{"hubName":"x"}`))
+		req.Header.Set("Content-Type", "application/json")
+		if ip != "" {
+			req.Header.Set("CF-Connecting-IP", ip)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if a, b := reg("203.0.113.1"), reg("203.0.113.2"); a != 200 || b != 200 {
+		t.Errorf("two callers: %d %d, want both 200", a, b)
+	}
+	if got := reg("203.0.113.1"); got != 429 {
+		t.Errorf("same caller again: %d, want 429", got)
+	}
+	// Not an IP (or missing): falls back to the connection's address.
+	if got := reg("not-an-ip"); got != 200 {
+		t.Errorf("bad header, first from the connection's address: %d", got)
+	}
+}
+
 func TestPushAuth(t *testing.T) {
 	e := newEnv(t, nil)
 	id, secret := e.register()

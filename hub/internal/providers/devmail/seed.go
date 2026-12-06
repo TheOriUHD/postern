@@ -549,7 +549,7 @@ type notifier struct {
 }
 
 var notifiers = []notifier{
-	{"you@work.test", "INBOX", mail.Address{Name: "GitHub", Address: "notifications@github.example"}, false, []string{"[postern/hub] Fix flaky sync test (PR #%d)", "[postern/hub] Build failed on main (#%d)", "[postern/web] New issue: dark mode contrast (#%d)", "Re: [postern/hub] Retry-After handling (#%d)"}, "You are receiving this because you were mentioned.\n\nView it on GitHub: https://github.example/postern/hub/pull/%d"},
+	{"you@work.test", "INBOX", mail.Address{Name: "GitForge", Address: "notifications@gitforge.example"}, false, []string{"[postern/hub] Fix flaky sync test (PR #%d)", "[postern/hub] Build failed on main (#%d)", "[postern/web] New issue: dark mode contrast (#%d)", "Re: [postern/hub] Retry-After handling (#%d)"}, "You are receiving this because you were mentioned.\n\nView it on GitForge: https://gitforge.example/postern/hub/pull/%d"},
 	{"you@work.test", "INBOX", mail.Address{Name: "Jira", Address: "jira@tracker.example"}, true, []string{"[ATLAS-%d] Migration dry run assigned to you", "[ATLAS-%d] Status changed to In Review", "[ATLAS-%d] New comment from Jordan Lee"}, "Issue ATLAS-%d was updated.\n\nhttps://tracker.example/browse/ATLAS"},
 	{"you@work.test", "INBOX", mail.Address{Name: "Calendar", Address: "calendar-notification@calendar.example"}, true, []string{"Reminder: Standup @ 09:30 (#%d)", "Reminder: 1:1 with Sam (#%d)"}, "This is a reminder for an upcoming event (%d)."},
 	{"you@personal.test", "Receipts", mail.Address{Name: "Shop", Address: "orders@shop.example"}, true, []string{"Your order #%d has shipped 📦", "Order #%d confirmed", "Your order #%d was delivered"}, "Thanks for shopping with us! Order %d.\n\nTrack your package: https://shop.example/track"},

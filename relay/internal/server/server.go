@@ -48,6 +48,7 @@ type Options struct {
 	MaxPushPerMinute   int
 	MaxRegisterPerHour int
 	TrustProxy         bool
+	ClientIPHeader     string // with TrustProxy: a header that holds the client IP and wins over X-Forwarded-For
 	Version            string
 	Now                func() time.Time
 }
@@ -248,10 +249,17 @@ func setRetryAfter(w http.ResponseWriter, d time.Duration) {
 	w.Header().Set("Retry-After", strconv.Itoa(secs))
 }
 
-// clientIP returns the caller's IP. Behind a trusted proxy it uses the
+// clientIP returns the caller's IP. Behind a trusted proxy it uses the header
+// named in ClientIPHeader (CF-Connecting-IP behind Cloudflare, whose tunnel does
+// not append to X-Forwarded-For the way a reverse proxy does), else the
 // right-most X-Forwarded-For entry (the one the proxy appended).
 func (s *Server) clientIP(r *http.Request) string {
 	if s.opt.TrustProxy {
+		if h := s.opt.ClientIPHeader; h != "" {
+			if ip := strings.TrimSpace(r.Header.Get(h)); net.ParseIP(ip) != nil {
+				return ip
+			}
+		}
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
 			for i := len(parts) - 1; i >= 0; i-- {

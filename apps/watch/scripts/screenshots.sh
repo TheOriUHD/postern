@@ -50,7 +50,7 @@ for udid in "${sims[@]}"; do
   shot "$udid" "$size-4-actions" actions:0
   shot "$udid" "$size-5-snooze" snooze:0
   shot "$udid" "$size-6-reply" reply:0
-  shot "$udid" "$size-7-search" "search:${SEARCH:-GitHub}"
+  shot "$udid" "$size-7-search" "search:${SEARCH:-GitForge}"
   shot "$udid" "$size-8-offline" inbox 1
   shot "$udid" "$size-9-setup" setup
 done

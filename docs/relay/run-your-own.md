@@ -123,6 +123,7 @@ not set. Invalid values stop it at start with an error naming the variable.
 | `RELAY_MAX_PUSH_PER_MINUTE` | `120` | Push messages per Hub per minute. Each message in a batch counts. Must be a positive integer. |
 | `RELAY_MAX_REGISTER_PER_HOUR` | `10` | Registrations per client IP per hour. Must be a positive integer. |
 | `RELAY_TRUST_PROXY` | `false` | `true`: take the client IP for the registration limit from the right-most `X-Forwarded-For` entry. Only behind your own reverse proxy. Accepts `1/true/yes/on` and `0/false/no/off`. |
+| `RELAY_CLIENT_IP_HEADER` | empty | With `RELAY_TRUST_PROXY=true`: a header your proxy sets to the client IP, which then wins over `X-Forwarded-For`. Behind Cloudflare (a proxied DNS record or `cloudflared`): `CF-Connecting-IP`. |
 | `RELAY_LOG_LEVEL` | `info` | `debug`, `info`, `warn` (or `warning`), `error`. |
 | `RELAY_LOG_FORMAT` | `json` | `json` or `text`. Logs go to standard error. |
 | `APNS_KEY_FILE` | | Path to the APNs `.p8` key. Setting it turns on iOS. |
@@ -339,8 +340,10 @@ server {
 
 Behind a proxy, set `RELAY_TRUST_PROXY=true` so the registration limit counts real client
 addresses instead of the proxy's. The relay then uses the right-most `X-Forwarded-For`
-entry, which is the one your proxy adds. Leave it off when nothing sits in front of the
-relay, or anyone could pick their own address.
+entry, which is the one your proxy adds. Behind Cloudflare, also set
+`RELAY_CLIENT_IP_HEADER=CF-Connecting-IP`: a Cloudflare Tunnel does not add the caller to
+`X-Forwarded-For` the way a reverse proxy does. Leave both off when nothing sits in front of
+the relay, or anyone could pick their own address.
 
 If the Hub and the relay run on the same machine or in the same private network, the Hub
 can also use a plain `http://` address such as `http://127.0.0.1:8090`. Use HTTPS for any

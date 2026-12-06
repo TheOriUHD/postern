@@ -18,6 +18,7 @@ type Config struct {
 	MaxPushPerMinute   int    // RELAY_MAX_PUSH_PER_MINUTE: messages per Hub per minute (default 120)
 	MaxRegisterPerHour int    // RELAY_MAX_REGISTER_PER_HOUR: registrations per client IP per hour (default 10)
 	TrustProxy         bool   // RELAY_TRUST_PROXY: take the client IP from X-Forwarded-For
+	ClientIPHeader     string // RELAY_CLIENT_IP_HEADER: a header the proxy sets to the client IP (CF-Connecting-IP behind Cloudflare); needs RELAY_TRUST_PROXY
 	LogLevel           string // RELAY_LOG_LEVEL: debug | info | warn | error (default info)
 	LogFormat          string // RELAY_LOG_FORMAT: json | text (default json)
 
@@ -86,6 +87,7 @@ func Load(lookup func(string) (string, bool)) (*Config, error) {
 	c.APNs.Topic = get("APNS_TOPIC", "")
 	c.FCM.CredentialsFile = get("FCM_CREDENTIALS_FILE", "")
 	c.FCM.ProjectID = get("FCM_PROJECT_ID", "")
+	c.ClientIPHeader = strings.TrimSpace(get("RELAY_CLIENT_IP_HEADER", ""))
 
 	var err error
 	if c.APNs.Sandbox, err = getBool("APNS_SANDBOX"); err != nil {
