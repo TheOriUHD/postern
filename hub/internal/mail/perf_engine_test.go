@@ -103,6 +103,15 @@ func perfCorpus(acct *fakeprovider.Account, n int, now time.Time) (single, conv 
 	return single, conv
 }
 
+// ciSlack loosens the wall-clock budgets on shared CI runners (GitHub's arm64 machines are several
+// times slower than a laptop and noisy). Local runs and the release script keep the real budgets.
+var ciSlack = func() time.Duration {
+	if os.Getenv("CI") != "" {
+		return 4
+	}
+	return 1
+}()
+
 func median(ds []time.Duration) time.Duration {
 	sort.Slice(ds, func(i, j int) bool { return ds[i] < ds[j] })
 	return ds[len(ds)/2]
@@ -179,8 +188,8 @@ func TestEnginePerformance(t *testing.T) {
 		p50, p95 := waits[len(waits)/2], waits[len(waits)*95/100]
 		t.Logf("commands during the backfill: %d, median %v, 95%% under %v, slowest %v", len(waits),
 			p50.Round(100*time.Microsecond), p95.Round(100*time.Microsecond), waits[len(waits)-1].Round(100*time.Microsecond))
-		if p95 > 100*time.Millisecond*raceFactor {
-			t.Errorf("a command waits %v (95th percentile) behind the backfill, budget 100ms", p95)
+		if p95 > 100*time.Millisecond*raceFactor*ciSlack {
+			t.Errorf("a command waits %v (95th percentile) behind the backfill, budget %v", p95, 100*time.Millisecond*raceFactor*ciSlack)
 		}
 	}
 	var stored int
@@ -286,8 +295,8 @@ func TestEnginePerformance(t *testing.T) {
 			}
 			med := median(ds)
 			t.Logf("%-16s %-34s %10v   (budget %v)", label, name, med.Round(10*time.Microsecond), budget)
-			if med > budget*raceFactor {
-				t.Errorf("%s (%s) took %v (budget %v)", name, label, med, budget*raceFactor)
+			if med > budget*raceFactor*ciSlack {
+				t.Errorf("%s (%s) took %v (budget %v)", name, label, med, budget*raceFactor*ciSlack)
 			}
 		}
 		measure("open thread (1 message)", 5*time.Millisecond, 15, func(int) error {

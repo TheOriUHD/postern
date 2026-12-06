@@ -112,6 +112,9 @@ func call(t *testing.T, e *Engine, method, path, token string, body any, hdr map
 
 func waitFor(t *testing.T, what string, timeout time.Duration, fn func() bool) {
 	t.Helper()
+	if os.Getenv("CI") != "" {
+		timeout *= 3 // shared CI runners (GitHub's arm64 machines) are slow: waits only end early on success
+	}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if fn() {

@@ -177,9 +177,18 @@ func (r *rmEnv) arrive(subject string) string {
 // operations (the removals it queued), then once more (cleanup).
 func (r *rmEnv) drain() {
 	r.t.Helper()
-	for i := 0; i < 2; i++ {
+	// At least two passes, then on until the jobs stop changing: a job that waits for another rule's
+	// action on the same message moves only on the pass after that action settled, and how many
+	// passes that takes depends on the order the jobs were picked up in.
+	prev := ""
+	for i := 0; i < 8; i++ {
 		r.s.automation.DrainRuleMail(r.ctx)
 		r.runOps(r.mbxID)
+		now := fmt.Sprintf("%+v", r.jobs())
+		if i >= 1 && now == prev {
+			return
+		}
+		prev = now
 	}
 }
 

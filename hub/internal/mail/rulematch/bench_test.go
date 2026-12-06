@@ -2,6 +2,7 @@ package rulematch
 
 import (
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -54,8 +55,12 @@ func TestEval200RulesIsFast(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
+	budget := 2 * time.Millisecond
+	if os.Getenv("CI") != "" {
+		budget *= 4 // shared CI runners (GitHub's arm64 machines) are slow and noisy
+	}
 	res := testing.Benchmark(BenchmarkEval200Rules)
-	if per := time.Duration(res.NsPerOp()); per > 2*time.Millisecond {
+	if per := time.Duration(res.NsPerOp()); per > budget {
 		t.Errorf("200 rules × 1 message took %v", per)
 	}
 }
