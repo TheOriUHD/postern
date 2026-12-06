@@ -269,6 +269,10 @@ async function buildOnLinux() {
   // A copy of the repo, history included (GoReleaser reads the tag); node_modules there is kept between releases.
   await onLinux(`mkdir -p ${LINUX_ROOT}`);
   await run('rsync', ['-a', '--delete', '--filter=:- .gitignore', '--exclude=node_modules', '-e', 'ssh -o BatchMode=yes', `${ROOT}/`, `${LINUX_HOST}:${LINUX_ROOT}/`], { log: 'linux' });
+  // rsync's .gitignore filter knows no "!" re-includes, so tracked files such as deploy/docker/.env.example stay
+  // behind, and GoReleaser refuses a tree that misses them. The copy's own git puts back every tracked file and
+  // drops files no longer in the repo (ignored ones, node_modules among them, stay).
+  await onLinux(`cd ${LINUX_ROOT} && git checkout -q -- . && git clean -fdq && test -z "$(git status --porcelain)"`);
   const token = dryRun ? undefined : `${quiet('gh', ['auth', 'token']).stdout.trim()}\n`;
   await onLinux(`bash ${LINUX_ROOT}/scripts/release/linux-build.sh ${version} ${dryRun ? 'dry' : 'release'} ~/${LINUX_OUT}`, { input: token });
   for (const part of ['hub', 'linux']) {
