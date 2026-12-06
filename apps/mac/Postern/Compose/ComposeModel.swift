@@ -264,8 +264,11 @@ final class ComposeModel: Identifiable {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: Self.autosaveDelay)
-            guard !Task.isCancelled else { return }
-            await self?.save()
+            guard !Task.isCancelled, let self else { return }
+            // save() cancels a pending autosave: this one is no longer pending (it used to cancel itself, so
+            // autosaves never reached the Hub and the window said "CancellationError").
+            self.saveTask = nil
+            await self.save()
         }
     }
 
@@ -318,6 +321,9 @@ final class ComposeModel: Identifiable {
             store.noteDraft(d)
             saveState = .saved(Date())
             return true
+        } catch is CancellationError {
+            saveState = .dirty // a newer save replaces this one
+            return false
         } catch let e as APIError where e.isConflict {
             conflict = (try? await store.api.drafts())?.first { $0.id == draftId }
             saveState = .error(String(localized: "Changed on another device"))
@@ -555,8 +561,11 @@ final class ComposeModel: Identifiable {
         return out
     }
 
+    /// Compiled once: the token field asks for every token on every redraw.
+    nonisolated(unsafe) private static let emailPattern = /[^@\s<>()",;]+@[^@\s<>()",;]+\.[^@\s<>()",;]+/
+
     nonisolated static func isValidEmail(_ s: String) -> Bool {
-        s.wholeMatch(of: /[^@\s<>()",;]+@[^@\s<>()",;]+\.[^@\s<>()",;]+/) != nil
+        s.wholeMatch(of: emailPattern) != nil
     }
 
     static func mentionsAttachment(_ text: String) -> Bool {

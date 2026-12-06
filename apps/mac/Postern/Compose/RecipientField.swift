@@ -21,6 +21,24 @@ final class RecipientToken: NSObject {
     }
 }
 
+/// An NSTokenField that SwiftUI can measure. Asking a token field for its size or baseline while someone types
+/// makes it turn the typed text into tokens (`_validateEditing`), which marks its size as changed, which makes SwiftUI
+/// measure it again: a layout loop that froze the compose window as soon as the To field had focus.
+final class RecipientTokenField: NSTokenField {
+    private var measuring = false
+
+    override func invalidateIntrinsicContentSize() {
+        if !measuring { super.invalidateIntrinsicContentSize() }
+    }
+
+    /// The height the tokens wrap to at `width`; changes the field makes to itself meanwhile don't ask for a new layout.
+    func height(forWidth width: CGFloat) -> CGFloat {
+        measuring = true
+        defer { measuring = false }
+        return cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height ?? 22
+    }
+}
+
 /// To, Cc and Bcc: an NSTokenField with contact suggestions from the engine (GET /contacts?q=).
 struct RecipientField: NSViewRepresentable {
     @Binding var addresses: [Address]
@@ -31,8 +49,8 @@ struct RecipientField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> NSTokenField {
-        let f = NSTokenField()
+    func makeNSView(context: Context) -> RecipientTokenField {
+        let f = RecipientTokenField()
         f.delegate = context.coordinator
         f.tokenStyle = .rounded
         f.isBordered = false
@@ -51,7 +69,13 @@ struct RecipientField: NSViewRepresentable {
         return f
     }
 
-    func updateNSView(_ f: NSTokenField, context: Context) {
+    /// Takes the offered width and is as tall as its tokens wrap to (RecipientTokenField says why it measures itself).
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView f: RecipientTokenField, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        return CGSize(width: width, height: max(22, ceil(f.height(forWidth: width))))
+    }
+
+    func updateNSView(_ f: RecipientTokenField, context: Context) {
         context.coordinator.parent = self
         let current = (f.objectValue as? [Any])?.compactMap { ($0 as? RecipientToken)?.address } ?? []
         if current != addresses, f.currentEditor() == nil {

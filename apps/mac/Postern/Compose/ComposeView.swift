@@ -168,6 +168,7 @@ struct ComposeView: View {
             FieldRow(label: "To:") {
                 RecipientField(addresses: $model.to, api: model.store.api)
                     .frame(minHeight: 22)
+                    .recipientBaseline()
                 if !model.showCc || !model.showBcc {
                     HStack(spacing: 8) {
                         if !model.showCc { Button("Cc") { model.showCc = true }.buttonStyle(.link) }
@@ -178,11 +179,11 @@ struct ComposeView: View {
             }
             if model.showCc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, api: model.store.api, identifier: "compose.cc").frame(minHeight: 22) }
+                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, api: model.store.api, identifier: "compose.cc").frame(minHeight: 22).recipientBaseline() }
             }
             if model.showBcc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, api: model.store.api, identifier: "compose.bcc").frame(minHeight: 22) }
+                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, api: model.store.api, identifier: "compose.bcc").frame(minHeight: 22).recipientBaseline() }
             }
             Divider().padding(.leading, 16)
             FieldRow(label: "Subject:") {
@@ -481,6 +482,12 @@ struct ComposeView: View {
 }
 
 /// Label and field, aligned like Mail's header rows.
+private extension View {
+    /// The label lines up with the first line of tokens without SwiftUI asking the token field for its baseline
+    /// (that query alone starts RecipientTokenField's layout loop).
+    func recipientBaseline() -> some View { alignmentGuide(.firstTextBaseline) { _ in 16 } }
+}
+
 private struct FieldRow<Content: View>: View {
     let label: LocalizedStringKey
     @ViewBuilder var content: Content
