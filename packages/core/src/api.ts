@@ -203,6 +203,8 @@ export interface ApiClientEvents {
   reachable: undefined;
   /** A request got no answer (network failure or timeout; not a canceled request). */
   unreachable: ApiError;
+  /** PATCH /settings succeeded: what was asked for and what the server saved. */
+  settingsSaved: { request: UpdateSettingsRequest; settings: Settings };
   [k: string]: unknown;
 }
 
@@ -612,7 +614,11 @@ export class ApiClient {
 
   readonly settings = {
     get: () => this.get<Settings>("/settings"),
-    update: (req: UpdateSettingsRequest) => this.patch<Settings>("/settings", req),
+    update: async (req: UpdateSettingsRequest) => {
+      const settings = await this.patch<Settings>("/settings", req);
+      this.events.emit("settingsSaved", { request: req, settings });
+      return settings;
+    },
   };
 
   readonly sync = {

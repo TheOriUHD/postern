@@ -228,6 +228,11 @@ func TestFetchServeAndCache(t *testing.T) {
 	if rec.Header().Get("Set-Cookie") != "" {
 		t.Error("upstream cookie forwarded")
 	}
+	// The apps show mail in documents without an origin of their own (the phone's web view at
+	// about:blank, the web app's sandboxed frame): "same-origin" made WebKit refuse every image.
+	if corp := rec.Header().Get("Cross-Origin-Resource-Policy"); corp != "cross-origin" {
+		t.Errorf("Cross-Origin-Resource-Policy %q, want cross-origin", corp)
+	}
 	if gotCookie != "" || gotReferer != "" {
 		t.Errorf("leaked cookie=%q referer=%q", gotCookie, gotReferer)
 	}

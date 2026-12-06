@@ -576,6 +576,33 @@ func (e *Engine) localSettings(ctx context.Context, deviceID string) map[string]
 	return map[string]json.RawMessage{"account": acct, "device": dev}
 }
 
+// rememberSettings stores the Settings the Hub answered a PATCH /settings
+// with, as the feed would later (emitting the local change once).
+func (e *Engine) rememberSettings(raw []byte) {
+	p := e.principal.Load()
+	var s struct {
+		Account json.RawMessage `json:"account"`
+		Device  json.RawMessage `json:"device"`
+	}
+	if p == nil || json.Unmarshal(raw, &s) != nil {
+		return
+	}
+	err := e.st.Tx(e.ctx, func(tx *store.Tx) error {
+		if len(s.Account) > 0 && s.Account[0] == '{' {
+			if err := e.mirrorUpsert(tx, p.UserID, entSettings, "account", s.Account); err != nil {
+				return err
+			}
+		}
+		if len(s.Device) > 0 && s.Device[0] == '{' {
+			return e.mirrorUpsert(tx, p.UserID, entDeviceSettings, p.DeviceID, s.Device)
+		}
+		return nil
+	})
+	if err != nil {
+		e.log.Warn("store the saved settings", "err", err)
+	}
+}
+
 // Defaults from packages/protocol (DEFAULT_ACCOUNT_SETTINGS / DEFAULT_DEVICE_SETTINGS);
 // used only before the first Hub bootstrap and for keys an older Hub omits.
 const defaultAccountSettings = `{"theme":"system","accent":"#3b6cf6","density":"comfortable","readingPane":"right",` +

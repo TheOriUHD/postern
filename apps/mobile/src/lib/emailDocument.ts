@@ -1,9 +1,12 @@
+import { tidyBlockedImages } from "@postern/core";
+
 /**
  * Wraps sanitized message HTML (already cleaned by the server's allow-list
  * sanitizer) in a document for the WebView:
  * - a CSP that forbids every script, form, frame and network fetch except
  *   images from `data:` and the app's own API (signed image links);
  * - mobile-friendly base styles (wide tables and images shrink to fit);
+ * - pictures without a source (blocked) become a quiet box (`tidyBlockedImages`);
  * - the app injects a small script (not part of the page) that reports the
  *   content height and failed images, see `emailScript`.
  */
@@ -62,7 +65,7 @@ export function emailDocument(opts: EmailDocumentOptions): string {
 ${page}
 body{font:-apple-system-body;font-family:-apple-system,system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;font-size:${basePx}px;line-height:1.45;-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:anywhere;padding:${padding};}
 img{max-width:100%!important;height:auto!important;box-sizing:border-box;}
-img:not([src]),img[src='']{display:inline-block;overflow:hidden;}
+${PLACEHOLDER_CSS}
 table{max-width:100%!important;}
 td,th{word-break:normal;}
 pre,code{white-space:pre-wrap;}
@@ -70,8 +73,20 @@ blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid ${themed ? 
 ${darkFix}
 a{color:${link}${darkThemed ? "!important" : ""};}
 .mc-text{font:inherit;margin:0;white-space:pre-wrap;}
-</style></head><body><div id="mc-root">${opts.html}</div></body></html>`;
+</style></head><body><div id="mc-root">${tidyBlockedImages(opts.html, IMAGE_OFF)}</div></body></html>`;
 }
+
+/** What a picture that is not shown says (its description follows). */
+const IMAGE_OFF = "Image not loaded";
+
+/**
+ * A picture that is not shown (blocked, or it could not be loaded): a quiet box of its size with
+ * its description, as in the web app, instead of WebKit's broken-image frame with a "?".
+ */
+const PLACEHOLDER_CSS =
+  ".mc-img-off{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;min-height:24px;max-width:100%!important;" +
+  "padding:2px 8px;overflow:hidden;vertical-align:middle;border-radius:6px;border:1px dashed rgba(128,128,128,.45);background:rgba(128,128,128,.07);" +
+  "color:#8a8d96;font:500 12px/1.3 -apple-system,system-ui,Roboto,sans-serif;text-align:center;text-decoration:none;}";
 
 /** Plain text as a document (only for texts too long for a native text view). */
 export function textAsHtml(text: string): string {
@@ -168,7 +183,9 @@ const RELIGHT = `(function(){
  *   instead of one per loaded image;
  * - reports images that failed to load, so the app can fetch them itself
  *   (a server behind an access gateway does not let the WebView in), and
- *   offers `__mcImg(index, dataUri)` to put the result in place.
+ *   offers `__mcImg(index, dataUri)` to put the result in place, or
+ *   `__mcImgOff(index)` when the app could not get it either: the picture
+ *   then becomes the same quiet box as a blocked one.
  */
 export function emailScript(mode: "inline" | "full", opts: { relight?: boolean } = {}): string {
   return `(function(){
@@ -203,17 +220,37 @@ export function emailScript(mode: "inline" | "full", opts: { relight?: boolean }
     send({type:'height',height:h,scale:scale});
   }
   function schedule(){if(!timer)timer=setTimeout(measure,60);}
+  function size(v){return /%$/.test(v)?v:parseFloat(v)+'px';}
+  function off(img){
+    var p=img.parentNode;
+    if(!p)return;
+    var w=img.getAttribute('width')||'',h=img.getAttribute('height')||'';
+    if(parseFloat(w)<=2||parseFloat(h)<=2){p.removeChild(img);schedule();return;}
+    var alt=(img.getAttribute('alt')||'').trim();
+    var box=document.createElement('span');
+    box.className='mc-img-off';
+    box.setAttribute('role','img');
+    box.setAttribute('aria-label',alt?${JSON.stringify(IMAGE_OFF)}+': '+alt:${JSON.stringify(IMAGE_OFF)});
+    box.setAttribute('style',(parseFloat(w)?'width:'+size(w)+';':'')+(parseFloat(h)?'height:'+size(h)+';':'')+(img.getAttribute('style')||''));
+    box.textContent=alt;
+    p.replaceChild(box,img);
+    schedule();
+  }
   function failed(img,i){
     var s=img.currentSrc||img.src||'';
-    if(s&&s.indexOf('data:')!==0)send({type:'image',index:i,src:s});
+    if(!s||s.indexOf('data:')===0||img.__mcAsked){off(img);return;}
+    img.__mcAsked=true;
+    send({type:'image',index:i,src:s});
   }
-  var imgs=document.images;
+  // Fixed at the start: indexes stay valid when a picture is replaced by its box.
+  var imgs=Array.prototype.slice.call(document.images);
   for(var i=0;i<imgs.length;i++){(function(img,i){
     img.addEventListener('load',schedule);
     img.addEventListener('error',function(){failed(img,i);schedule();});
     if(img.complete&&img.naturalWidth===0&&img.getAttribute('src'))failed(img,i);
   })(imgs[i],i);}
-  window.__mcImg=function(i,uri){var img=document.images[i];if(img){img.src=uri;}};
+  window.__mcImg=function(i,uri){var img=imgs[i];if(img){img.src=uri;}};
+  window.__mcImgOff=function(i){var img=imgs[i];if(img)off(img);};
   ${opts.relight ? RELIGHT : ""}
   measure();
   window.addEventListener('load',schedule);

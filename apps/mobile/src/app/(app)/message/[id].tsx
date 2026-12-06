@@ -2,7 +2,7 @@ import { userMessage } from "@postern/core";
 import type { MessageBody } from "@postern/protocol";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PixelRatio, Platform, StyleSheet, View } from "react-native";
+import { PixelRatio, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
 import { useOpenLink } from "@/components/MessageBodyView";
@@ -10,7 +10,7 @@ import { Button, EmptyState, Spinner } from "@/components/ui";
 import { useApiBase, useClient } from "@/data/ClientProvider";
 import { useEntity } from "@/data/hooks";
 import { absolutizeApiUrls, emailDocument, emailScript, mailAppearance, originOf, textAsHtml } from "@/lib/emailDocument";
-import { fetchImageDataUri } from "@/lib/inlineImages";
+import { fetchImageDataUri, imageReply } from "@/lib/inlineImages";
 import { usePalette } from "@/theme/ThemeProvider";
 
 /**
@@ -81,12 +81,13 @@ export default function MessageViewer() {
       } catch {
         return;
       }
-      if (msg.type !== "image" || typeof msg.index !== "number" || typeof msg.src !== "string" || !apiBase || fallbacks.current >= 40) return;
-      fallbacks.current++;
+      if (msg.type !== "image" || typeof msg.index !== "number" || typeof msg.src !== "string") return;
+      // Not to be had through the app either: the picture becomes a quiet box.
       const index = msg.index;
-      void fetchImageDataUri(client, apiBase, msg.src).then((uri) => {
-        if (uri) web.current?.injectJavaScript(`window.__mcImg&&window.__mcImg(${index},${JSON.stringify(uri)});true;`);
-      });
+      const reply = (uri: string | null) => web.current?.injectJavaScript(imageReply(index, uri));
+      if (!apiBase || fallbacks.current >= 40) return reply(null);
+      fallbacks.current++;
+      void fetchImageDataUri(client, apiBase, msg.src).then(reply);
     },
     [apiBase, client],
   );
@@ -110,7 +111,9 @@ export default function MessageViewer() {
           source={source}
           originWhitelist={ORIGINS}
           style={[styles.fill, { backgroundColor: background }]}
-          javaScriptEnabled={Platform.OS === "android"}
+          // The injected script needs it on iOS too (see MessageBodyView); the page's own scripts stay
+          // off through the server's sanitizer and the CSP (script-src 'none').
+          javaScriptEnabled
           injectedJavaScript={script}
           injectedJavaScriptForMainFrameOnly
           onMessage={onMessage}

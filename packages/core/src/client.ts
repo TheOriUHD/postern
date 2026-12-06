@@ -202,6 +202,17 @@ export class MailClient {
     this.outbox.events.on("confirmed", ({ command }) => {
       if (command.type === "sender.allowImages") this.refreshBodiesFrom(command.email);
     });
+    // So does the account's "Pictures in messages", whichever device changes it.
+    this.unsubs.push(this.store.subscribe("settings", () => this.onImagesSetting()));
+    // Changed here, the store shows the new value before the server has it: bodies asked for
+    // in between still came with the old rendering. Once it is saved, ask again.
+    this.unsubs.push(
+      this.api.events.on("settingsSaved", ({ request, settings }) => {
+        if (request.account?.remoteImages === undefined || !this.store.getSingleton("user")) return;
+        this.bodyImages = settings.account.remoteImages;
+        this.rerenderDefaultBodies();
+      }),
+    );
     // Leaving the foreground is the last safe moment to save what changed.
     const off = lifecycle?.onBackground?.(() => void this.persistNow());
     if (off) this.unsubs.push(off);
@@ -220,6 +231,8 @@ export class MailClient {
 
   /** The last signed-in user this client held data for (null after a wipe). */
   private accountId: ID | null = null;
+  /** "Pictures in messages" as the cached bodies were rendered (null: not known yet), see onImagesSetting. */
+  private bodyImages: string | null = null;
 
   /** Drop what belongs to the previous account (store and lists were already reset by the sync). */
   private async forgetAccount(): Promise<void> {
@@ -737,21 +750,54 @@ export class MailClient {
     for (const m of this.store.values("message")) {
       const from = m.from.email.toLowerCase();
       if (domain ? !(from.endsWith("@" + domain) || from.endsWith("." + domain)) : from !== e) continue;
-      for (const remote of [undefined, "block", "load"] as const) {
-        const key = this.bodyKey(m.id, remote);
-        const shown = this.bodyListeners.has(key);
-        if (!shown) {
-          if (!this.bodyMem.has(key) && !this.bodyOrder.includes(key)) continue;
-          this.bodyMem.delete(key);
-          this.bodyFresh.delete(key);
-          this.bodyOrder = this.bodyOrder.filter((k) => k !== key);
-          void this.persistence.delete(PERSIST_KEYS.bodyPrefix + key).catch(() => undefined);
-        } else if (!this.bodyFlights.has(key) && !this.api.held) {
-          // Keep what is shown until the new rendering arrives, then swap it.
-          this.bodyFresh.delete(key);
-          this.bodyFlight(m.id, remote, key).pinned = true;
-        }
-      }
+      for (const remote of [undefined, "block", "load"] as const) this.rerenderBody(m.id, remote);
+    }
+  }
+
+  /**
+   * "Pictures in messages" changed (here or on another device): every body that was rendered
+   * under the account setting, i.e. not with an explicit "load" or "block", is out of date.
+   * Called on every settings change; `bodyImages` is the value the cached bodies were made under.
+   */
+  private onImagesSetting(): void {
+    const next = this.store.getSingleton("settings").remoteImages;
+    // Signed out or reset: nothing is cached for this account yet. Restoring the saved store sets
+    // the user together with the settings the saved bodies were made under.
+    if (!this.store.getSingleton("user")) {
+      this.bodyImages = null;
+      return;
+    }
+    const prev = this.bodyImages;
+    this.bodyImages = next;
+    if (prev !== null && prev !== next) this.rerenderDefaultBodies();
+  }
+
+  /** Every cached body rendered under the account setting (no explicit "load" or "block") is out of date. */
+  private rerenderDefaultBodies(): void {
+    const suffix = this.bodyKey("", undefined); // ":default", see bodyKey
+    const keys = new Set([...this.bodyMem.keys(), ...this.bodyOrder, ...this.bodyListeners.keys()]);
+    for (const key of keys) if (key.endsWith(suffix)) this.rerenderBody(key.slice(0, -suffix.length), undefined);
+  }
+
+  /** A cached body is out of date: drop it, or, while it is on screen, keep it until the new rendering replaces it. */
+  private rerenderBody(messageId: ID, remote: "load" | "block" | undefined, waited = false): void {
+    const key = this.bodyKey(messageId, remote);
+    const out = this.bodyFlights.get(key);
+    if (out) {
+      // A request already out may bring the old rendering: deal with it once it is back. A request
+      // that is out by then was asked after the change.
+      if (!waited) void out.promise.catch(() => undefined).then(() => this.rerenderBody(messageId, remote, true));
+      return;
+    }
+    if (!this.bodyListeners.has(key)) {
+      if (!this.bodyMem.has(key) && !this.bodyOrder.includes(key)) return;
+      this.bodyMem.delete(key);
+      this.bodyFresh.delete(key);
+      this.bodyOrder = this.bodyOrder.filter((k) => k !== key);
+      void this.persistence.delete(PERSIST_KEYS.bodyPrefix + key).catch(() => undefined);
+    } else if (!this.api.held) {
+      this.bodyFresh.delete(key);
+      this.bodyFlight(messageId, remote, key).pinned = true;
     }
   }
 

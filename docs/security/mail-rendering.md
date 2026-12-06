@@ -104,9 +104,10 @@ default-src 'none'; img-src data: <your Hub or the app's engine>; style-src 'uns
 font-src data:; script-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'
 ```
 
-JavaScript is off in the web view on iOS. On Android it is on only for a small script the
-app itself injects (to measure the height and report failed images); the page's policy still
-blocks every script from the mail. The web view has no file access, cannot open windows and
+JavaScript in the web view runs only a small script the app itself injects (to measure the
+height and to fetch or replace pictures that did not load); the page's policy blocks every
+script from the mail, and the Hub has already removed them. A picture that is blocked or cannot be loaded shows as a quiet box with its
+description, as in the web app. The web view has no file access, cannot open windows and
 does not autoplay media. Every navigation is cancelled and handled by the app instead (see
 [Links](#links)). Plain-text mail is drawn with a native text view.
 

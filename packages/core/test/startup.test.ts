@@ -4,7 +4,7 @@ import { MailClient } from "../src/client";
 import type { FakeHub } from "../src/fake";
 import { MemoryPersistence, PERSIST_KEYS, type Persistence } from "../src/persistence";
 import { EntityStore } from "../src/store";
-import { loadRows, noRetries, setup, sleep, until } from "./helpers";
+import { apiFor, loadRows, noRetries, setup, sleep, until } from "./helpers";
 
 const INBOX: ThreadListQuery = { view: "inbox" };
 
@@ -513,5 +513,71 @@ describe("threads and bodies: cache first, one request, prefetch (D-023, D-024, 
     await until(() => updates.length === 1);
     expect(updates).toEqual(["loaded"]);
     expect(client.peekBody(mid)?.remoteContent).toBe("loaded");
+  });
+
+  it("follows a change of 'Pictures in messages' made on another device, for bodies already cached", async () => {
+    const persistence = new MemoryPersistence();
+    const { hub, client } = started({}, { persistence });
+    (hub as unknown as { settings: { remoteImages: string } }).settings.remoteImages = "known";
+    await client.start();
+    await until(() => client.sync.connection.get().live);
+    const [shown, cached] = [...hub.messages.keys()].filter((id) => (hub.bodies.get(id)?.remoteImages ?? 0) > 0);
+    expect(cached).toBeDefined();
+    expect((await client.getBody(shown!)).remoteContent).toBe("blocked");
+    expect((await client.getBody(cached!)).remoteContent).toBe("blocked");
+    await client.persistNow();
+    const updates: string[] = [];
+    cleanups.push(client.subscribeBody(shown!, undefined, (next) => updates.push(next.remoteContent)));
+    const before = bodyRequests(hub);
+
+    // The web app sets "Always load"; the change reaches this client through the feed.
+    await apiFor(hub).settings.update({ account: { remoteImages: "allow" } });
+    await until(() => client.store.getSingleton("settings").remoteImages === "allow");
+
+    // The message on screen is rendered again; the one that is not is asked for anew when opened.
+    await until(() => updates.length === 1);
+    expect(updates).toEqual(["loaded"]);
+    expect(client.peekBody(cached!)).toBeUndefined();
+    expect((await client.getBody(cached!)).remoteContent).toBe("loaded");
+    expect(bodyRequests(hub)).toBe(before + 2);
+    // The copy saved on the device went too: a restart does not show the old rendering.
+    expect(await persistence.get(PERSIST_KEYS.bodyPrefix + `${cached!}:default`)).toMatchObject({ remoteContent: "loaded" });
+  });
+
+  it("follows 'Pictures in messages' changed on this device, once the server has it", async () => {
+    const { hub, client } = started();
+    (hub as unknown as { settings: { remoteImages: string } }).settings.remoteImages = "known";
+    await client.start();
+    await until(() => client.sync.connection.get().live);
+    const mid = [...hub.messages.keys()].find((id) => (hub.bodies.get(id)?.remoteImages ?? 0) > 0)!;
+    expect((await client.getBody(mid)).remoteContent).toBe("blocked");
+    const updates: string[] = [];
+    cleanups.push(client.subscribeBody(mid, undefined, (next) => updates.push(next.remoteContent)));
+
+    // What the settings screens do: show the new value at once, then save it.
+    client.store.setSingleton("settings", { ...client.store.getSingleton("settings"), remoteImages: "allow" });
+    await sleep(20); // the body asked for right away still got the old rendering
+    await client.api.settings.update({ account: { remoteImages: "allow" } });
+    await until(() => updates.includes("loaded"));
+    expect(client.peekBody(mid)?.remoteContent).toBe("loaded");
+  });
+
+  it("keeps the bodies saved on the device when a restart only restores the setting", async () => {
+    const persistence = new MemoryPersistence();
+    const { hub, client } = started({}, { persistence });
+    (hub as unknown as { settings: { remoteImages: string } }).settings.remoteImages = "allow";
+    await client.start();
+    const mid = [...hub.messages.keys()].find((id) => (hub.bodies.get(id)?.remoteImages ?? 0) > 0)!;
+    expect((await client.getBody(mid)).remoteContent).toBe("loaded");
+    await client.persistNow();
+    client.stop();
+
+    hub.offline = true;
+    const b = second(hub, persistence);
+    cleanups.push(() => b.stop());
+    noRetries(b);
+    await b.restore();
+    expect(b.store.getSingleton("settings").remoteImages).toBe("allow");
+    expect((await b.getBody(mid)).remoteContent).toBe("loaded");
   });
 });

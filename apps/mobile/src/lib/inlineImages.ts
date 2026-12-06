@@ -102,3 +102,11 @@ export async function fetchImageDataUri(client: MailClient, apiBase: string, url
     }
   });
 }
+
+/**
+ * The script that answers the page's report of a picture it could not load (see `emailScript`):
+ * the picture as a `data:` URI, or, when the app could not get it either, its quiet box.
+ */
+export function imageReply(index: number, uri: string | null): string {
+  return uri ? `window.__mcImg&&window.__mcImg(${index},${JSON.stringify(uri)});true;` : `window.__mcImgOff&&window.__mcImgOff(${index});true;`;
+}

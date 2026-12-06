@@ -356,7 +356,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, e *entry) {
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	hd.Set("Referrer-Policy", "no-referrer")
-	hd.Set("Cross-Origin-Resource-Policy", "same-origin")
+	// Mail is shown in documents without an origin of their own: the phone's web view
+	// (about:blank) and the web app's sandboxed frame. "same-origin" made the browser
+	// refuse every proxied picture there (WebKit draws a broken-image box). The URL is
+	// signed and the body is a sniffed image; nothing in it is worth keeping from them.
+	hd.Set("Cross-Origin-Resource-Policy", "cross-origin")
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(e.body)

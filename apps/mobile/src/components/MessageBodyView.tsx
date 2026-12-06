@@ -9,7 +9,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
 import { useApiBase, useClient } from "@/data/ClientProvider";
 import { absolutizeApiUrls, emailDocument, emailScript, mailAppearance, originOf, textAsHtml } from "@/lib/emailDocument";
-import { fetchImageDataUri } from "@/lib/inlineImages";
+import { fetchImageDataUri, imageReply } from "@/lib/inlineImages";
 import { useMountTurn } from "@/lib/mountQueue";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, motion, space } from "@/theme/tokens";
@@ -238,14 +238,14 @@ const HtmlBody = memo(function HtmlBody({
         mounted();
         return;
       }
-      if (msg.type === "image" && typeof msg.index === "number" && typeof msg.src === "string" && apiBase) {
+      if (msg.type === "image" && typeof msg.index === "number" && typeof msg.src === "string") {
         // The web view could not load this image itself: fetch it with the app's own connection.
-        if (fallbacks.current >= MAX_FALLBACK_IMAGES) return;
-        fallbacks.current++;
+        // Without it the picture becomes a quiet box instead of a broken-image frame.
         const index = msg.index;
-        void fetchImageDataUri(client, apiBase, msg.src).then((uri) => {
-          if (uri) web.current?.injectJavaScript(`window.__mcImg&&window.__mcImg(${index},${JSON.stringify(uri)});true;`);
-        });
+        const reply = (uri: string | null) => web.current?.injectJavaScript(imageReply(index, uri));
+        if (!apiBase || fallbacks.current >= MAX_FALLBACK_IMAGES) return reply(null);
+        fallbacks.current++;
+        void fetchImageDataUri(client, apiBase, msg.src).then(reply);
       }
     },
     [sizeKey, mounted, apiBase, client],
@@ -285,7 +285,11 @@ const HtmlBody = memo(function HtmlBody({
               containerStyle={styles.webContainer}
               scrollEnabled={false}
               bounces={false}
-              javaScriptEnabled={Platform.OS === "android"}
+              // On for both systems: iOS with JavaScript off still runs the injected script once,
+              // but never its listeners or timers, so failed pictures were neither fetched by the
+              // app nor replaced, and the height was measured before any picture had loaded. The
+              // page's own scripts stay off: the server removes them and the CSP says script-src 'none'.
+              javaScriptEnabled
               injectedJavaScript={script}
               injectedJavaScriptForMainFrameOnly
               onMessage={onMessage}

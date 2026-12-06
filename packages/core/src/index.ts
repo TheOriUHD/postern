@@ -18,5 +18,6 @@ export * from "./util/snooze";
 export * from "./util/query";
 export * from "./util/mailto";
 export * from "./util/edge";
+export * from "./util/images";
 export * from "./engine";
 export * from "./attachments";

@@ -116,6 +116,17 @@ func (e *Engine) newProxy() http.Handler {
 				e.rememberUpload(b)
 				res.Body = io.NopCloser(bytes.NewReader(b))
 			}
+			if res.StatusCode < 300 && res.Request.Method == http.MethodPatch && res.Request.URL.Path == "/api/v1/settings" {
+				// Take the saved settings at once: the app asks for the bodies on screen again
+				// when "Pictures in messages" changes, before the Hub's feed would bring it.
+				b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+				res.Body.Close()
+				if err != nil {
+					return err
+				}
+				e.rememberSettings(b)
+				res.Body = io.NopCloser(bytes.NewReader(b))
+			}
 			switch {
 			case res.StatusCode == http.StatusUnauthorized:
 				// Maybe the device token was revoked; check (signs out on 401).
