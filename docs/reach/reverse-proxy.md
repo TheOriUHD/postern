@@ -12,6 +12,15 @@ internet and passes requests to the Hub on `127.0.0.1:8080`. Use this when you w
 address that works in any browser without installing anything. For other options see
 [Reaching your Hub](../reach.md).
 
+> [!TIP]
+> **Used the [installer](../setup.md)?** It does this for you when you choose **A domain with
+> HTTPS (Caddy)**. It installs Caddy and writes its configuration. With **Behind my own reverse
+> proxy** it sets up the Hub's side and prints what to add to your proxy. To switch later, run the
+> installer again and choose **Change how it is set up**.
+> This page is for doing it by hand, or for understanding what was set up. With the installer, the
+> Docker files are in `/opt/postern` instead of `~/postern`, and the program is
+> `/usr/local/bin/postern-hub`.
+
 You need:
 
 - a domain (or subdomain) whose DNS you control,

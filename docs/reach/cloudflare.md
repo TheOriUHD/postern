@@ -13,6 +13,15 @@ sends visitors' requests down that connection. The second half of the page adds 
 Access, so only you and your apps get past Cloudflare at all. For other options see
 [Reaching your Hub](../reach.md).
 
+> [!TIP]
+> **Used the [installer](../setup.md)?** It does this for you when you choose **Cloudflare
+> Tunnel**. It runs `cloudflared` with your tunnel token and sets the Hub's address and client IP
+> header. Cloudflare Access (below) stays a manual step. To switch later, run the installer again
+> and choose **Change how it is set up**.
+> This page is for doing it by hand, or for understanding what was set up. With the installer, the
+> Docker files are in `/opt/postern` instead of `~/postern`, and the program is
+> `/usr/local/bin/postern-hub`.
+
 You need:
 
 - a Cloudflare account (the free plan is enough),

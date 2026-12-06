@@ -12,6 +12,10 @@ domain, what happens when you change the domain, and why self-signed certificate
 option. If you already use [Tailscale](tailscale.md), a [reverse proxy](reverse-proxy.md) or
 [Cloudflare Tunnel](cloudflare.md), you have HTTPS and only need the passkey sections.
 
+> [!NOTE]
+> The [installer](../setup.md) does not set up the Hub's own HTTPS: it uses Caddy, Tailscale or
+> Cloudflare instead. The passkey sections below apply to every setup.
+
 ## Which way to HTTPS
 
 | Way | Certificate | Notes |

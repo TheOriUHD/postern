@@ -9,13 +9,30 @@ os: [docker, debian, fedora, raspi, desktop]
 This page explains how your phone, your laptop and your browser get to the Hub, compares the
 ways to make that happen and helps you pick one. Each way has its own step-by-step page.
 
+## With the installer
+
+The [installer](setup.md) asks how you want to reach the Hub and sets it up. Each choice has a
+page here for doing the same by hand, or for changing it:
+
+| Installer choice | What it sets up | By hand |
+|---|---|---|
+| **This machine's address on your network** | The Hub listens on the network at `http://<address>:8080`. | [LAN only](reach/lan.md) |
+| **A domain with HTTPS (Caddy)** | Caddy in front of the Hub, with a Let's Encrypt certificate. | [Reverse proxy](reach/reverse-proxy.md#caddy) |
+| **Behind my own reverse proxy** | The Hub's side; it prints what to add to your proxy. | [Reverse proxy](reach/reverse-proxy.md) |
+| **Only on Tailscale** | Tailscale and `tailscale serve`, at `https://<machine>.<tailnet>.ts.net`. | [Tailscale](reach/tailscale.md) |
+| **Cloudflare Tunnel** | `cloudflared` with your tunnel token. | [Cloudflare Tunnel](reach/cloudflare.md) |
+
+To switch, run the installer again and choose **Change how it is set up**. Your data and
+accounts stay. Passkeys are tied to the Hub's domain, so they stop working when the domain
+changes: see [Changing the domain later](reach/https.md#changing-the-domain-later).
+
 ## Why the Hub only listens on 127.0.0.1
 
 After a fresh install the Hub answers only on the machine it runs on:
 
 ::: os docker
 `compose.yaml` publishes the Hub's port as `127.0.0.1:8080` on the host (the `POSTERN_BIND`
-setting in `~/postern/.env`). Inside the container the Hub listens on `:8080`, but Docker only
+setting in `.env`: `/opt/postern/.env` with the installer, `~/postern/.env` in these pages). Inside the container the Hub listens on `:8080`, but Docker only
 forwards connections that arrive on the host's loopback address.
 :::
 ::: os debian fedora raspi

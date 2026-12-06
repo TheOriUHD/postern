@@ -13,8 +13,15 @@ working.
 
 ## Install
 
-[Setup guide](setup.md): build from source and install with Docker Compose, systemd (Debian,
-Ubuntu, Fedora, Raspberry Pi OS) or the desktop app's built-in Hub.
+[Setup guide](setup.md): one command installs the Hub on Debian, Ubuntu, Raspberry Pi OS,
+Fedora or RHEL, in Docker or as a systemd service:
+
+```sh
+curl -fsSL https://postern-updates.theoriginuhd.de/install | sudo sh
+```
+
+The installer is [deploy/install.sh](../deploy/install.sh). Building from source is in
+[Build from source and development](development.md).
 
 ## First run
 
@@ -39,7 +46,7 @@ Ubuntu, Fedora, Raspberry Pi OS) or the desktop app's built-in Hub.
 
 ## Upgrades
 
-[Upgrades](admin/upgrades.md).
+[Updates](updates.md) (automatic) and [Upgrades](admin/upgrades.md) (by hand).
 
 ## `doctor`
 

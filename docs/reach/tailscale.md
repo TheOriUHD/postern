@@ -11,6 +11,15 @@ in to Tailscale reaches it at an address like `https://hub.tailnet-1234.ts.net`,
 certificate, while nobody else on the internet can connect at all. It is the recommended way
 for most people. For other options see [Reaching your Hub](../reach.md).
 
+> [!TIP]
+> **Used the [installer](../setup.md)?** It does this for you when you choose **Only on
+> Tailscale**. It installs Tailscale if needed, signs the machine in, runs `tailscale serve` and
+> sets the Hub's address. To switch later, run the installer again and choose **Change how it is
+> set up**.
+> This page is for doing it by hand, or for understanding what was set up. With the installer, the
+> Docker files are in `/opt/postern` instead of `~/postern`, and the program is
+> `/usr/local/bin/postern-hub`.
+
 What you get:
 
 - HTTPS with a real certificate, so passkeys, Google sign-in and Web Push work.

@@ -10,6 +10,14 @@ This page makes the Hub answer on your local network, for example at `http://192
 without HTTPS and without anything reachable from the internet. It is the quickest option, and
 the most limited. For the others see [Reaching your Hub](../reach.md).
 
+> [!TIP]
+> **Used the [installer](../setup.md)?** It does this for you when you choose **This machine's
+> address on your network**. It makes the Hub listen on the network and sets its address. To
+> switch later, run the installer again and choose **Change how it is set up**.
+> This page is for doing it by hand, or for understanding what was set up. With the installer, the
+> Docker files are in `/opt/postern` instead of `~/postern`, and the program is
+> `/usr/local/bin/postern-hub`.
+
 ## What you give up
 
 Without HTTPS:
