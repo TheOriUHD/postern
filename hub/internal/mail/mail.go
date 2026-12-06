@@ -76,6 +76,10 @@ type Service struct {
 	// Body downloads in progress by user+message (bodies.go).
 	flightMu sync.Mutex
 	flights  map[string]*bodyFlight
+	// Messages handed out before their body was stored (bodies.go, noteBare).
+	bareMu    sync.Mutex
+	bare      map[string]struct{}
+	bareOrder []string
 	// Sanitized bodies and decrypted raw messages served recently.
 	bodyCache *bodyCache
 

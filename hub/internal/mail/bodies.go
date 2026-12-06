@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -71,13 +72,15 @@ func (s *Service) writeBlob(ctx context.Context, userID, msgID, kind string, dat
 // writeFileSync writes data to path atomically and durably: the temporary
 // file is synced before the rename and the directory after it, so a power
 // loss never leaves an empty or truncated blob behind a committed
-// body_state = 'available' (HS-04).
+// body_state = 'available' (HS-04). Each write has its own temporary file:
+// the same body can be stored twice at once (a download someone waits for and
+// the sync storing it too), and a shared one fails the rename of the second.
 func writeFileSync(path string, data []byte) error {
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
 	}
+	tmp := f.Name()
 	_, err = f.Write(data)
 	if err == nil {
 		err = f.Sync()
@@ -189,6 +192,53 @@ const (
 	bodyOpened
 )
 
+// bareMax bounds the messages remembered by noteBare.
+const bareMax = 4096
+
+// noteBare remembers the messages of msgs whose body is not stored yet: they
+// were just handed to a client (a thread opened) without their attachments,
+// which exist only once the body is stored. When a download started ahead of
+// time stores such a body, the message is announced if its attachments
+// changed; other bodies fetched ahead of time stay quiet (no client holds a
+// copy without them, and a change per prefetched body would flood the feed).
+func (s *Service) noteBare(userID string, msgs []mailapi.Message) {
+	s.bareMu.Lock()
+	defer s.bareMu.Unlock()
+	for _, m := range msgs {
+		if m.BodyState != "fetchable" {
+			continue
+		}
+		key := userID + "\x00" + m.ID
+		if _, ok := s.bare[key]; ok {
+			continue
+		}
+		if s.bare == nil {
+			s.bare = map[string]struct{}{}
+		}
+		s.bare[key] = struct{}{}
+		s.bareOrder = append(s.bareOrder, key)
+	}
+	for len(s.bareOrder) > bareMax {
+		delete(s.bare, s.bareOrder[0])
+		s.bareOrder = s.bareOrder[1:]
+	}
+}
+
+// isBare reports whether noteBare saw the message.
+func (s *Service) isBare(userID, msgID string) bool {
+	s.bareMu.Lock()
+	defer s.bareMu.Unlock()
+	_, ok := s.bare[userID+"\x00"+msgID]
+	return ok
+}
+
+// forgetBare forgets the message once its body is stored.
+func (s *Service) forgetBare(userID, msgID string) {
+	s.bareMu.Lock()
+	defer s.bareMu.Unlock()
+	delete(s.bare, userID+"\x00"+msgID) // its slot in bareOrder ages out
+}
+
 // storeBody parses and stores a raw message, updating attachments, invite,
 // link warnings, snippet and the full-text index.
 func (s *Service) storeBody(ctx context.Context, userID, msgID string, raw []byte, live bool) error {
@@ -274,22 +324,31 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 			hasAtt = true
 		}
 	}
+	// A client was handed the message before its body was stored, so without
+	// its attachments (noteBare).
+	bare := s.isBare(userID, msgID)
 	return s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		existing := map[int]string{}
-		rows, err := tx.QueryContext(ctx, `SELECT part, id FROM mail_attachments WHERE message_id = ?`, msgID)
+		oldAtts, newAtts := map[string]bool{}, map[string]bool{}
+		rows, err := tx.QueryContext(ctx, `SELECT part, id, filename, content_type, inline FROM mail_attachments WHERE message_id = ?`, msgID)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
 			var p int
-			var id string
-			if err := rows.Scan(&p, &id); err != nil {
+			var id, name, ct string
+			var inline bool
+			if err := rows.Scan(&p, &id, &name, &ct, &inline); err != nil {
 				rows.Close()
 				return err
 			}
 			existing[p] = id
+			oldAtts[attKey(p, name, ct, inline)] = true
 		}
 		rows.Close()
+		for _, a := range parsed.Attachments {
+			newAtts[attKey(a.Index, a.Filename, a.ContentType, a.Inline)] = true
+		}
 		if _, err := tx.Exec(`DELETE FROM mail_attachments WHERE message_id = ?`, msgID); err != nil {
 			return err
 		}
@@ -326,8 +385,14 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		if err := s.indexMessage(tx, m, text); err != nil {
 			return err
 		}
-		tx.OnCommit(func() { s.bodyCache.dropMessage(userID, msgID) })
-		if emit != bodyOpened && !summaryInputs {
+		tx.OnCommit(func() {
+			s.bodyCache.dropMessage(userID, msgID)
+			s.forgetBare(userID, msgID)
+		})
+		// Fetched ahead of time for a message a client holds without its
+		// attachments: it learns them like when the message is opened.
+		announce := emit == bodyOpened || emit == bodyBackground && bare && !maps.Equal(oldAtts, newAtts)
+		if !announce && !summaryInputs {
 			return nil // the thread's aggregate cannot have changed
 		}
 		res, err := s.recomputeThreads(ctx, tx, userID, []string{m.ThreadID}, s.prefs(ctx, userID).Screener)
@@ -335,11 +400,16 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 			return err
 		}
 		var msgs []string
-		if emit == bodyOpened {
+		if announce {
 			msgs = []string{msgID}
 		}
 		return s.emitRecomputedChanged(ctx, tx, userID, res, msgs)
 	})
+}
+
+// attKey identifies an attachment row as a client sees it.
+func attKey(part int, filename, contentType string, inline bool) string {
+	return fmt.Sprintf("%d\x00%s\x00%s\x00%t", part, filename, contentType, inline)
 }
 
 func filterWarnings(in []mailapi.SecurityWarning, drop string) []mailapi.SecurityWarning {
@@ -362,6 +432,19 @@ const bodyFetchTimeout = 5 * time.Minute
 type bodyFlight struct {
 	done chan struct{}
 	err  error
+	// emit is the strongest reason anyone asked for the body (flightMu): a
+	// person opening the message joins a download started ahead of time, and
+	// storing it must then announce it like an opened one. stored is what
+	// storing announced (set before done closes).
+	emit, stored bodyEmit
+}
+
+// storeEmit returns what storing f's body announces, and remembers it.
+func (s *Service) storeEmit(f *bodyFlight) bodyEmit {
+	s.flightMu.Lock()
+	defer s.flightMu.Unlock()
+	f.stored = f.emit
+	return f.emit
 }
 
 // ensureBody makes sure the message's body is stored, fetching it from the
@@ -399,19 +482,21 @@ func (s *Service) ensureBodyFor(ctx context.Context, userID, msgID string, emit 
 	s.flightMu.Lock()
 	f := s.flights[key]
 	if f == nil {
-		f = &bodyFlight{done: make(chan struct{})}
+		f = &bodyFlight{done: make(chan struct{}), emit: emit}
 		s.flights[key] = f
 		fctx, cancel := context.WithTimeout(s.background(ctx), bodyFetchTimeout)
 		s.bgWG.Add(1)
 		go func() {
 			defer s.bgWG.Done()
 			defer cancel()
-			f.err = s.fetchBody(fctx, m, emit)
+			f.err = s.fetchBody(fctx, m, emit, f)
 			s.flightMu.Lock()
 			delete(s.flights, key)
 			s.flightMu.Unlock()
 			close(f.done)
 		}()
+	} else if emit > f.emit {
+		f.emit = emit
 	}
 	s.flightMu.Unlock()
 	select {
@@ -427,16 +512,39 @@ func (s *Service) ensureBodyFor(ctx context.Context, userID, msgID string, emit 
 	if f.err != nil {
 		return m, f.err
 	}
+	if emit == bodyOpened && f.stored != bodyOpened {
+		// Joined just after the body was stored as fetched ahead of time.
+		if err := s.announceMessage(ctx, userID, msgID); err != nil {
+			s.log.Warn("announce opened message", "msg", msgID, "err", err)
+		}
+	}
 	return s.loadMessage(ctx, s.d.Store.R, userID, msgID)
 }
 
-// fetchBody downloads and stores the body of m.
-func (s *Service) fetchBody(ctx context.Context, m *msgRow, emit bodyEmit) error {
+// announceMessage puts the message (and its thread when its summary changed)
+// on the change feed, as storing an opened body does.
+func (s *Service) announceMessage(ctx context.Context, userID, msgID string) error {
+	m, err := s.loadMessage(ctx, s.d.Store.R, userID, msgID)
+	if err != nil {
+		return err
+	}
+	return s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+		res, err := s.recomputeThreads(ctx, tx, userID, []string{m.ThreadID}, s.prefs(ctx, userID).Screener)
+		if err != nil {
+			return err
+		}
+		return s.emitRecomputedChanged(ctx, tx, userID, res, []string{msgID})
+	})
+}
+
+// fetchBody downloads and stores the body of m (the download f, started for
+// emit: how urgent it is).
+func (s *Service) fetchBody(ctx context.Context, m *msgRow, emit bodyEmit, f *bodyFlight) error {
 	// A device asks its Hub first: the Hub usually has the message already
 	// (one fast request on the Hub's connection) while the provider fetch
 	// waits behind this device's own download of the mailbox.
 	if raw := s.sourceFromHub(ctx, m, emit == bodyOpened); raw != nil {
-		if err := s.storeBodyParts(ctx, m.UserID, m.ID, raw, emit, nil); err == nil {
+		if err := s.storeBodyParts(ctx, m.UserID, m.ID, raw, s.storeEmit(f), nil); err == nil {
 			return nil
 		}
 	}
@@ -452,7 +560,7 @@ func (s *Service) fetchBody(ctx context.Context, m *msgRow, emit bodyEmit) error
 		}
 		return err
 	}
-	return s.storeBodyParts(ctx, m.UserID, m.ID, raw, emit, omitted)
+	return s.storeBodyParts(ctx, m.UserID, m.ID, raw, s.storeEmit(f), omitted)
 }
 
 // background returns a context for work that outlives the request that

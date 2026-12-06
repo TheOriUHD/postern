@@ -557,3 +557,55 @@ func TestSnippet(t *testing.T) {
 		t.Fatalf("rune cut = %q", got)
 	}
 }
+
+// Mail that is only attachments: every part is listed (not inline), whatever
+// its disposition. An image only counts as inline when an HTML body shows it.
+func TestAttachmentOnlyMail(t *testing.T) {
+	const pdf = "JVBERi0xLjQKJSVFT0YK"
+	const png = "iVBORw0KGgo="
+	hdr := "From: a@example.test\r\nTo: b@example.test\r\nSubject: s\r\nMIME-Version: 1.0\r\n"
+	cases := []struct {
+		name, body string
+		want       []string // filename/contentType of the listed (non-inline) parts
+		inline     int
+	}{
+		{"pdf only", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pdf + "\r\n--b--\r\n",
+			[]string{"a.pdf application/pdf"}, 0},
+		{"pdf as the whole message", "Content-Type: application/pdf; name=top.pdf\r\nContent-Disposition: attachment; filename=top.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pdf + "\r\n",
+			[]string{"top.pdf application/pdf"}, 0},
+		{"image only", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: image/png; name=IMG_1.png\r\nContent-Disposition: inline; filename=IMG_1.png\r\nContent-Transfer-Encoding: base64\r\n\r\n" + png + "\r\n--b--\r\n",
+			[]string{"IMG_1.png image/png"}, 0},
+		{"unnamed inline image only", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: image/png\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n" + png + "\r\n--b--\r\n",
+			[]string{"attachment-1.png image/png"}, 0},
+		{"unnamed image as the whole message", "Content-Type: image/png\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n" + png + "\r\n",
+			[]string{"attachment-1.png image/png"}, 0},
+		{"related image without html", "Content-Type: multipart/related; boundary=r\r\n\r\n--r\r\nContent-Type: text/plain\r\n\r\nScan attached.\r\n--r\r\nContent-Type: image/png\r\nContent-ID: <scan>\r\nContent-Transfer-Encoding: base64\r\n\r\n" + png + "\r\n--r--\r\n",
+			[]string{"attachment-1.png image/png"}, 0},
+		{"text and pdf", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee attached.\r\n--b\r\nContent-Type: application/pdf; name=c.pdf\r\nContent-Disposition: attachment; filename=c.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pdf + "\r\n--b--\r\n",
+			[]string{"c.pdf application/pdf"}, 0},
+		{"forwarded message", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment\r\n\r\nFrom: x@example.test\r\nSubject: Inner\r\n\r\nInner body\r\n--b--\r\n",
+			[]string{"Inner.eml message/rfc822"}, 0},
+		{"inline pdf without content-id", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: application/pdf; name=e.pdf\r\nContent-Disposition: inline; filename=e.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pdf + "\r\n--b--\r\n",
+			[]string{"e.pdf application/pdf"}, 0},
+		// Still inline: an unnamed inline image next to an HTML body.
+		{"html with unnamed inline image", "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n<p>Hi</p>\r\n--b\r\nContent-Type: image/png\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n" + png + "\r\n--b--\r\n",
+			nil, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := mustParse(t, []byte(hdr+c.body))
+			var got []string
+			inline := 0
+			for _, a := range p.Attachments {
+				if a.Inline {
+					inline++
+					continue
+				}
+				got = append(got, a.Filename+" "+a.ContentType)
+			}
+			if strings.Join(got, ",") != strings.Join(c.want, ",") || inline != c.inline {
+				t.Fatalf("listed %q, %d inline; want %q, %d inline (%+v)", got, inline, c.want, c.inline, p.Attachments)
+			}
+		})
+	}
+}

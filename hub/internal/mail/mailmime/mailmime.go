@@ -701,9 +701,14 @@ func assemble(root *node) *Parsed {
 			ContentID:   contentID(n.header.get("Content-ID")),
 		}
 		part.Filename = filename(n, count)
+		// Inline parts are shown inside the HTML body and left out of the
+		// attachment list. Without an HTML body nothing would show them: an
+		// image that is the whole message (a bare scan or photo, no text) is
+		// an attachment.
 		switch {
 		case part.ContentID != "" && strings.Contains(lowerHTML, "cid:"+strings.ToLower(part.ContentID)):
 			part.Inline = true
+		case p.HTML == "":
 		case a.inlineOK[n.index] && strings.HasPrefix(n.mediaType, "image/"):
 			part.Inline = true
 		case n.disp == "inline" && strings.HasPrefix(n.mediaType, "image/") && rawFilename(n) == "":
