@@ -126,6 +126,7 @@ header in seconds. The buckets are kept in memory and reset when the Hub restart
 | Failed sign-ins per account | Wrong password or TOTP at sign-in, and wrong confirmations of the password | 5 | 1 min |
 | Setup and registration per IP | `POST /setup`, `POST /auth/register` | 5 | 1 min |
 | Pairing claims per IP | `POST /pairing/claim` | 10 | 30 s |
+| Companion devices per user | `POST /devices/current/companions` | 5 | 1 min |
 | Other public endpoints per IP | `GET /auth/invites/{code}`, `POST /auth/app-token`, `GET /auth/oidc/start`, `POST /auth/passkeys/login/begin` | 30 | 5 s |
 | TOTP setup per user | `POST /account/totp/enable` | 5 | 1 min |
 
@@ -242,6 +243,7 @@ paths start with `/api/v1`.
 | `GET /devices` | user | Your signed-in devices. |
 | `PATCH /devices/{id}`, `DELETE /devices/{id}` | user | Rename or sign out a device. |
 | `POST /devices/current/push`, `DELETE /devices/current/push` | user | Register or remove this device's push channel (Web Push, relay, UnifiedPush). |
+| `POST /devices/current/companions` | user (iPhone app sessions only) | Sign in a companion device (`{"client":"watchos","deviceName":"Apple Watch"}`). Answers `201` with an `AuthResult` and token. The companion is listed with `parentId`, never gets mailbox credentials, and is signed out with its phone. Capability `companionDevices`. |
 | `GET /settings`, `PATCH /settings` | user | Account and device settings (see [Capabilities](capabilities.md#settings-model)). |
 | `GET /sync/bootstrap`, `GET /sync/changes` | user | Sync, see above. |
 | `GET /ws` | public (authenticates itself) | The WebSocket. |

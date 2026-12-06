@@ -31,6 +31,8 @@ export function clientLabel(kind: ClientKind | string | undefined): string {
       return "Web browser";
     case "desktop":
       return "Desktop app";
+    case "watchos":
+      return "Apple Watch";
     default:
       return "Device";
   }

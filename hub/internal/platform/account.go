@@ -143,7 +143,8 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 // revokeOtherDevicesTx signs out every device of the user except keep ("" =
 // all), deleting the device rows, and returns the revoked device ids.
 func (p *Platform) revokeOtherDevicesTx(ctx context.Context, tx *store.Tx, userID, keep string) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM devices WHERE user_id = ? AND id <> ?`, userID, keep)
+	// The kept device's own companions (its watch) stay with it.
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM devices WHERE user_id = ? AND id <> ? AND (parent_device_id IS NULL OR parent_device_id <> ?)`, userID, keep, keep)
 	if err != nil {
 		return nil, err
 	}

@@ -121,14 +121,26 @@ lockout above.
 - The web app and the desktop app get an `HttpOnly` cookie (`mc_session`, `SameSite=Lax`,
   `Secure` over HTTPS). Mobile apps send the token as a bearer token and keep it in the iOS
   Keychain or Android Keystore.
-- Sessions slide: 30 days after the last use for web and desktop, 90 days for iOS and
-  Android.
+- Sessions slide: 30 days after the last use for web and desktop, 90 days for iOS, Android and
+  Apple Watch.
 - Every signed-in app is a device in **Settings → Devices**, where you can rename or revoke
   it. Revoking ends the session immediately.
 - Changing your password signs out your other devices.
 - New devices sign in through the Hub's own sign-in page in the system browser, or by
   [pairing](apps/pairing.md): a code valid for 5 minutes that a signed-in device has to
   approve.
+- An **Apple Watch** is signed in by the iPhone app it pairs with, as a *companion* of that
+  phone. The phone asks the Hub directly with its own session, so no other device is asked to
+  approve it, and no recent password is needed. In return the watch gets less than any other
+  device:
+  - it never receives mailbox credentials (the credentials vault refuses it);
+  - it has no recent sign-in of its own, so sensitive changes ask it for your password;
+  - it is signed out together with its phone, whether the phone is signed out, revoked from
+    another device or its session runs out.
+
+  It is listed in **Settings → Devices** as "Apple Watch" next to its phone, and the security
+  log records "Apple Watch connected by" the phone's name. A web browser session cannot
+  create companions.
 - **Settings → Security → Recent security activity** lists sign-ins, failed sign-ins,
   pairings, revoked devices and changes to passwords and two-step verification.
 

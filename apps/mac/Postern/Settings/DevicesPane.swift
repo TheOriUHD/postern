@@ -103,6 +103,7 @@ struct DevicesPane: View {
         switch d.client {
         case "ios": "iphone"
         case "android": "smartphone"
+        case "watchos": "applewatch"
         case "desktop": "laptopcomputer"
         default: "globe"
         }
@@ -113,6 +114,7 @@ struct DevicesPane: View {
         let kind = switch d.client {
         case "ios": "iOS app"
         case "android": "Android app"
+        case "watchos": "Apple Watch"
         case "desktop": "Desktop app"
         default: "Web browser"
         }

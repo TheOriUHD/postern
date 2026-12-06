@@ -63,6 +63,8 @@ func platformSummary(client, ua string) string {
 		return "iOS"
 	case core.ClientAndroid:
 		return "Android"
+	case core.ClientWatchOS:
+		return "watchOS"
 	}
 	switch i.OS {
 	case "iPhone":
@@ -86,6 +88,8 @@ func defaultDeviceName(client, ua string) string {
 		return "iPhone"
 	case core.ClientAndroid:
 		return "Android device"
+	case core.ClientWatchOS:
+		return "Apple Watch"
 	case core.ClientDesktop:
 		if i.OS != "" {
 			return "Desktop app on " + i.OS

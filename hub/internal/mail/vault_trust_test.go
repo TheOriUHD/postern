@@ -27,3 +27,15 @@ func TestVaultRequiresTrustedSession(t *testing.T) {
 		t.Fatalf("trusted desktop session: %d %s", r.StatusCode, b)
 	}
 }
+
+// A companion device (watch) is refused by its kind alone, even with a session
+// that would otherwise count as trusted.
+func TestVaultRefusesCompanion(t *testing.T) {
+	imapA := imapAccount("me@example.com")
+	e := newTestEnv(t, imapA)
+	e.addMailbox(userA, imapA)
+	r, b := e.do(http.MethodGet, "/api/v1/vault/mailboxes", userA, nil, "X-Test-Client", core.ClientWatchOS)
+	if r.StatusCode != http.StatusForbidden {
+		t.Fatalf("watch session: %d %s", r.StatusCode, b)
+	}
+}

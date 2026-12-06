@@ -17,12 +17,12 @@ import (
 const (
 	sessionCookie = "mc_session"
 	cookieTTL     = 30 * 24 * time.Hour // web/desktop, sliding
-	bearerTTL     = 90 * 24 * time.Hour // ios/android, sliding
+	bearerTTL     = 90 * 24 * time.Hour // ios/android/watchos, sliding
 	touchEvery    = time.Minute         // persist last-seen at most this often per session
 )
 
 func sessionTTL(client string) time.Duration {
-	if client == core.ClientIOS || client == core.ClientAndroid {
+	if client == core.ClientIOS || client == core.ClientAndroid || client == core.ClientWatchOS {
 		return bearerTTL
 	}
 	return cookieTTL
@@ -110,10 +110,14 @@ func (p *Platform) resolveToken(ctx context.Context, token string, viaCookie boo
 		authAt   sql.NullString
 		disabled int
 		delReq   int
+		parent   sql.NullString // companion devices: the parent device
+		parentTo sql.NullString // ... and when its newest session expires
 	)
-	err := p.d.Store.R.QueryRowContext(ctx, `SELECT s.id, s.user_id, s.device_id, s.expires_at, s.auth_at, s.trusted, u.role, u.disabled, u.delete_requested, d.client
+	err := p.d.Store.R.QueryRowContext(ctx, `SELECT s.id, s.user_id, s.device_id, s.expires_at, s.auth_at, s.trusted, u.role, u.disabled, u.delete_requested, d.client,
+			d.parent_device_id, (SELECT MAX(ps.expires_at) FROM sessions ps WHERE ps.device_id = d.parent_device_id)
 		FROM sessions s JOIN users u ON u.id = s.user_id JOIN devices d ON d.id = s.device_id
-		WHERE s.token_hash = ?`, ids.Hash(token)).Scan(&pr.SessionID, &pr.UserID, &pr.DeviceID, &expires, &authAt, &pr.Trusted, &pr.Role, &disabled, &delReq, &pr.Client)
+		WHERE s.token_hash = ?`, ids.Hash(token)).Scan(&pr.SessionID, &pr.UserID, &pr.DeviceID, &expires, &authAt, &pr.Trusted, &pr.Role, &disabled, &delReq, &pr.Client,
+		&parent, &parentTo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errSessionExpired
 	}
@@ -122,6 +126,16 @@ func (p *Platform) resolveToken(ctx context.Context, token string, viaCookie boo
 	}
 	if exp, _ := store.ParseTime(expires); !exp.IsZero() && time.Now().After(exp) {
 		return nil, errSessionExpired
+	}
+	// A companion (watch) is signed in only while its phone is: the phone's session
+	// expiring or being revoked ends it at once, before the cleanup removes it.
+	if parent.Valid {
+		if !parentTo.Valid {
+			return nil, errSessionExpired
+		}
+		if exp, _ := store.ParseTime(parentTo.String); exp.IsZero() || time.Now().After(exp) {
+			return nil, errSessionExpired
+		}
 	}
 	if disabled != 0 || delReq != 0 {
 		return nil, httpx.Unauthorized("This account has been disabled.")
@@ -244,6 +258,8 @@ type signInReq struct {
 	AuthAt time.Time
 	// Trusted: the new session may read the credentials vault.
 	Trusted bool
+	// ParentDeviceID: set for a companion device (watch), signed out with its parent.
+	ParentDeviceID string
 }
 
 // signInFrom describes a sign-in where the user just proved a credential
@@ -274,9 +290,13 @@ func (p *Platform) createDeviceSession(ctx context.Context, tx *store.Tx, userID
 	ts := store.FormatTime(now)
 	name := cleanDeviceName(si.DeviceName, si.Client, si.UserAgent)
 	devID := ids.New(ids.Device)
-	if _, err := tx.Exec(`INSERT INTO devices(id, user_id, name, client, platform, user_agent, created_at, last_seen_at, last_ip)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, devID, userID, name, si.Client, platformSummary(si.Client, si.UserAgent),
-		truncate(si.UserAgent, 400), ts, ts, si.IP); err != nil {
+	var parent any // NULL unless a companion
+	if si.ParentDeviceID != "" {
+		parent = si.ParentDeviceID
+	}
+	if _, err := tx.Exec(`INSERT INTO devices(id, user_id, name, client, platform, user_agent, created_at, last_seen_at, last_ip, parent_device_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, devID, userID, name, si.Client, platformSummary(si.Client, si.UserAgent),
+		truncate(si.UserAgent, 400), ts, ts, si.IP, parent); err != nil {
 		return nil, err
 	}
 	token := ids.Token(32)

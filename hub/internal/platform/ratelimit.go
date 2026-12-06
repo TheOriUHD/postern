@@ -119,6 +119,7 @@ type limiters struct {
 	register  *limiter // registrations & setup, per IP
 	publicIP  *limiter // other public auth endpoints (invite lookups, app-token, passkey finish)
 	totpUser  *limiter // TOTP enable attempts, per user
+	companion *limiter // companion devices (watch) connected, per user
 }
 
 // Rate-limit settings (variables so tests can tighten or relax them).
@@ -134,6 +135,7 @@ var (
 	limitRegister  = limitSpec{5, time.Minute}
 	limitPublicIP  = limitSpec{30, 5 * time.Second}
 	limitTOTPUser  = limitSpec{5, time.Minute}
+	limitCompanion = limitSpec{5, time.Minute}
 )
 
 func mk(s limitSpec) *limiter { return newLimiter(s.burst, s.per) }
@@ -146,11 +148,12 @@ func newLimiters() *limiters {
 		register:  mk(limitRegister),
 		publicIP:  mk(limitPublicIP),
 		totpUser:  mk(limitTOTPUser),
+		companion: mk(limitCompanion),
 	}
 }
 
 func (ls *limiters) sweep() {
-	for _, l := range []*limiter{ls.loginIP, ls.account, ls.pairingIP, ls.register, ls.publicIP, ls.totpUser} {
+	for _, l := range []*limiter{ls.loginIP, ls.account, ls.pairingIP, ls.register, ls.publicIP, ls.totpUser, ls.companion} {
 		l.sweep()
 	}
 }

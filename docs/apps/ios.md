@@ -225,6 +225,25 @@ iOS pauses apps soon after you leave them. While Postern is paused:
 When you open the app, it catches up at once. The app does not use iOS background refresh, so
 without a push relay nothing new shows until you open it.
 
+## Apple Watch
+
+Postern on Apple Watch shows your Inbox on your wrist. On the watch you can read a
+conversation, reply by dictation or a quick reply, and archive, trash, star or snooze. It is
+installed with the iPhone app and needs the phone to be signed in to your Hub (not the demo).
+
+To connect it, tap **Connect** on the watch and confirm on the iPhone. You can also go to
+**Settings → Apple Watch → Connect Apple Watch** on the phone. The watch gets its own sign-in
+to your Hub, listed as "Apple Watch" next to your phone in **Settings → Devices**.
+
+That sign-in is limited:
+- It never receives your mailbox passwords.
+- When you sign the phone out, the watch is signed out too.
+- With Hubs before companion devices (no `companionDevices` capability), the phone pairs the
+  watch instead. It then shows as an "iPhone or iPad" device named "Apple Watch", and you sign
+  it out on its own.
+
+When the watch can't reach your Hub, it goes through your iPhone.
+
 ## Lost your phone
 
 Sign it out from **Settings → Devices** on another device. See

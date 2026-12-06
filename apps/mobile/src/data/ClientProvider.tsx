@@ -181,8 +181,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     setStarting(false);
     setState({ status: "signedOut", notice: opts.notice });
     await clearSession().catch(() => undefined);
-    // The Apple Watch signs out with its phone: its own device sign-in is revoked when this one is
-    // left deliberately (an expired or revoked phone can only tell the watch to forget its token).
+    // The Apple Watch signs out with its phone: the watch forgets its token, and its device sign-in
+    // is revoked when this one is left deliberately. (A Hub with companion devices also ends the
+    // watch's session with the phone's; an older Hub keeps a paired watch until it is revoked.)
     await disconnectWatch(opts.remote !== false && session?.mode === "hub" ? session : null).catch(() => undefined);
     publishPhoneState(null);
     // The next account starts with its own Space selection and its own notification question.

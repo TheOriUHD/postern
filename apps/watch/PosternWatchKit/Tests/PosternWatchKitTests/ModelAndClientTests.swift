@@ -104,7 +104,7 @@ let threadJSON = #"""
         #expect(page.threads.count == 2 && route == .direct)
         let r = try #require(t.sent.first)
         #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer " + String(repeating: "t", count: 43))
-        #expect(r.value(forHTTPHeaderField: "X-MC-Client") == "ios")
+        #expect(r.value(forHTTPHeaderField: "X-MC-Client") == "watchos")
         #expect(r.value(forHTTPHeaderField: "CF-Access-Client-Id") == "id")
         let q = URLComponents(url: r.url!, resolvingAgainstBaseURL: false)!.queryItems!
         #expect(q.contains(.init(name: "view", value: "inbox")) && q.contains(.init(name: "cursor", value: "c1")) && q.contains(.init(name: "limit", value: "20")))

@@ -58,7 +58,12 @@ export const APP_SCHEME = "postern";
 /** Scheme from before the rename to Postern: still accepted for app-login redirects and deep links. */
 export const LEGACY_APP_SCHEME = "mailclient";
 
-export type ClientKind = "web" | "desktop" | "ios" | "android";
+/**
+ * "watchos": a companion device (Apple Watch) signed in through its iPhone with
+ * POST /api/v1/devices/current/companions (Hubs with the "companionDevices" capability).
+ * It never signs in by itself, has a bearer token, and never gets mailbox credentials.
+ */
+export type ClientKind = "web" | "desktop" | "ios" | "android" | "watchos";
 
 /** Request header every client sends on non-GET requests (CSRF protection). */
 export const CLIENT_HEADER = "X-MC-Client";
@@ -94,7 +99,9 @@ export type Capability =
   /** POST /drafts/{id}/send honours `draft` (save and send in one request) and `baseUpdatedAt`.
    *  A server without it ignores both fields, so clients send `draft` only when this is listed
    *  (and never to a device engine, which passes its Hub's capabilities through). */
-  | "sendWithDraft";
+  | "sendWithDraft"
+  /** POST /devices/current/companions: a phone app signs in its watch directly (no pairing prompt). */
+  | "companionDevices";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -162,9 +169,11 @@ export interface Device {
   lastIp?: string;
   current: boolean; // the device making this request
   pushEnabled: boolean;
+  /** A companion device (client "watchos"): the phone it was connected through and is signed out with. */
+  parentId?: ID;
 }
 
-/** Result of every successful sign-in. `token` is only returned to ios/android clients. */
+/** Result of every successful sign-in. `token` is only returned to ios/android/watchos clients. */
 export interface AuthResult {
   user: User;
   device: Device;
@@ -293,6 +302,19 @@ export interface PairingCode {
   url: string; // https://hub/pair#K7QF-2M9X (opens the web app's pairing screen)
   qr: string; // postern://pair?hub=<urlencoded base url>&code=K7QF-2M9X
 }
+/**
+ * POST /api/v1/devices/current/companions (authed, ios app sessions only; capability
+ * "companionDevices") → 201 AuthResult with `token`. Signs in a companion device (the user's
+ * Apple Watch) as a child of the calling device: no pairing code, no approval prompt on other
+ * devices. The companion is never trusted for mailbox credentials (vault routes answer 403)
+ * and is signed out together with its parent device. Rate limited per user. A Hub without it
+ * answers 404: fall back to pairing (the watch then signs in as "ios").
+ */
+export interface CompanionRequest {
+  client: "watchos";
+  deviceName?: string; // default "Apple Watch"
+}
+
 export interface PairingClaimRequest {
   code: string;
   client: ClientKind;

@@ -34,6 +34,10 @@ const (
 	ClientDesktop = "desktop"
 	ClientIOS     = "ios"
 	ClientAndroid = "android"
+	// ClientWatchOS is a companion device (Apple Watch) signed in through its
+	// phone (POST /api/v1/devices/current/companions), never by itself: bearer
+	// token, no credentials vault, signed out with its parent device.
+	ClientWatchOS = "watchos"
 )
 
 // Principal is the authenticated caller of a request.

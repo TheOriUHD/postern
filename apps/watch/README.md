@@ -17,7 +17,7 @@ Plan and App Store notes: [docs/dev/WATCH-APP-PLAN.md](../../docs/dev/WATCH-APP-
 | `Widgets/` | WidgetKit extension: unread count and the newest sender (circular, rectangular, inline, corner). |
 | `PosternWatchKit/` | Swift package with models, Hub client, commands, plain-text rendering, reply, snooze times and the WatchConnectivity formats. It is compiled straight into both targets and has unit tests (`swift test`). |
 | `project.yml` | XcodeGen spec to build the watch app on its own. The `.xcodeproj` is generated and not checked in. |
-| `scripts/dev-hub.sh` | A throwaway local Hub with fake mail (`hub/cmd/devmail`) and a watch sign-in made exactly the way the phone makes one. |
+| `scripts/dev-hub.sh` | A throwaway local Hub with fake mail (`hub/cmd/devmail`) and a watch sign-in made exactly the way the phone makes one: a companion, or with `PAIRING=1` the fallback pairing flow. It also shows that the vault refuses the watch's token. |
 | `scripts/screenshots.sh` | Builds the app for the simulator, installs it and screenshots every screen into `build/screenshots/`. |
 
 `JSON.swift` and `Names.swift` are copies of the Mac app's `apps/mac/PosternKit` files, marked as copies at the top. `Models.swift` is a trimmed copy of the Mac models. Keep them in step when the protocol changes. Sharing one package with the Mac app is a later step (see the plan).
@@ -63,10 +63,15 @@ The shipped watch app is built inside the iPhone app's Xcode project. `apps/mobi
 
 ## How the watch signs in
 
-The watch has its own device sign-in on the Hub, listed as "Apple Watch" in Settings → Devices and revocable there like any other device.
+The watch has its own device sign-in on the Hub, listed as "Apple Watch" (client kind `watchos`) next to its phone in Settings → Devices and revocable there like any other device.
 
 1. On the watch, **Connect** sends `setup.request` to the phone over WatchConnectivity. In the phone app you can also use Settings → Apple Watch → Connect Apple Watch.
-2. The phone (`apps/mobile/src/lib/watch.ts`) runs the Hub's ordinary pairing flow and plays both sides:
+2. The phone (`apps/mobile/src/lib/watch.ts`) asks its Hub for a companion sign-in with its own session: `POST /devices/current/companions` with `{"client":"watchos","deviceName":"Apple Watch"}`.
+   - Nothing is announced to other devices.
+   - The companion never gets mailbox credentials.
+   - The Hub signs it out together with the phone (revoked, signed out or expired).
+
+   A Hub from before companion devices answers 405/404. The phone then runs the ordinary pairing flow and plays both sides:
    1. `POST /pairing` with its own token;
    2. `POST /pairing/claim` as `client: "ios"`, `deviceName: "Apple Watch"`;
    3. `POST /pairing/claims/{id}/approve`;
@@ -102,6 +107,5 @@ Message formats: `PosternWatchKit/Sources/PosternWatchKit/WatchLink.swift`. The 
 
 - Try the hand-over, relay, Handoff and notification actions on a real iPhone and watch. They can't be tried in the simulator here; see the plan for exactly what is untested.
 - Register the app group `group.app.postern.watch` and the two watch bundle ids on the team before the first device build.
-- Hub: a watch client kind and a quieter companion pairing (see the plan's Hub notes).
 - Share `PosternKit` with the Mac app as a package instead of copying.
 - Custom notification long-look, only if the mirrored notifications prove too plain.

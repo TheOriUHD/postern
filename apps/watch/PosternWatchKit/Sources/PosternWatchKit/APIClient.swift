@@ -102,9 +102,10 @@ final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
 /// Typed client for the parts of the Hub API (packages/protocol) the watch uses. Every request
 /// carries the bearer token, the CSRF header and the access-gateway headers.
 public final class APIClient: Sendable {
-    /// The watch signs in as an app client: "ios" sessions get a bearer token (the protocol has no
-    /// watch kind; the device is told apart by its name, "Apple Watch").
-    public static let clientKind = "ios"
+    /// The watch's client kind (protocol ClientKind "watchos"), sent as the X-MC-Client header. Its
+    /// session is a companion of the iPhone (POST /devices/current/companions); against an older Hub
+    /// the phone pairs it as an "ios" device instead, and the header's value doesn't matter there.
+    public static let clientKind = "watchos"
 
     public let baseURL: URL
     public let token: String

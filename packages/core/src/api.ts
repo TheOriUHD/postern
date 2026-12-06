@@ -19,6 +19,7 @@ import {
   type Bootstrap,
   type ChangePasswordRequest,
   type ChangesPage,
+  type CompanionRequest,
   type CheckMailResult,
   type ClientKind,
   type Command,
@@ -610,6 +611,8 @@ export class ApiClient {
     revoke: (id: ID) => this.del(`/devices/${enc(id)}`),
     registerPush: (reg: PushRegistration) => this.post<void>("/devices/current/push", reg),
     unregisterPush: () => this.del("/devices/current/push"),
+    /** Signs in a companion (the user's Apple Watch) as a child of this device; bearer sessions only. */
+    createCompanion: (req: CompanionRequest) => this.post<AuthResult>("/devices/current/companions", req),
   };
 
   readonly settings = {

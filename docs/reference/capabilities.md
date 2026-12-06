@@ -61,6 +61,7 @@ These capabilities are part of every Hub. Nothing in the configuration turns the
 | `imageProxy` | Remote images are loaded through the Hub, so senders do not see your IP address. |
 | `calendarInvites` | Calendar invitations in mail are shown and can be answered. |
 | `sendWithDraft` | `POST /api/v1/drafts/{id}/send` accepts the draft contents in the same request. |
+| `companionDevices` | The iPhone app can sign in its Apple Watch directly (`POST /api/v1/devices/current/companions`). Without it the phone pairs the watch instead. |
 
 ### Present only when configured
 

@@ -1,4 +1,5 @@
 import { ApiClient, ApiError, type PairingRequest } from "@postern/core";
+import type { AuthResult } from "@postern/protocol";
 import * as Crypto from "expo-crypto";
 
 import { getPrefs, setPrefs } from "@/data/prefs";
@@ -10,8 +11,12 @@ import * as WatchLink from "../../modules/watch-link";
  * The Apple Watch app (apps/watch) talks to the Hub itself, with a device sign-in of its own that
  * shows as "Apple Watch" in Settings → Devices and can be signed out there like any other.
  *
- * This phone makes that sign-in with the Hub's ordinary pairing flow, playing both sides: it asks
- * for a pairing code, claims it as the watch, approves the claim and collects the watch's token.
+ * The phone asks its Hub for that sign-in with its own session (POST /devices/current/companions):
+ * the watch becomes a companion of this phone ("watchos"), never trusted with mailbox credentials,
+ * and signed out by the Hub together with the phone. A Hub without that route (0.7.x answers 404)
+ * gets the ordinary pairing flow instead, with the phone playing both sides: it asks for a pairing
+ * code, claims it as the watch ("ios"), approves the claim and collects the watch's token.
+ *
  * The token goes to the watch over WatchConnectivity (modules/watch-link) and lives in the watch's
  * keychain only; the phone keeps just the watch's device id, to sign it out again.
  */
@@ -55,6 +60,38 @@ function hubApi(session: HubSession, withToken = true): ApiClient {
   });
 }
 
+/** The watch's own sign-in: a companion of this phone, or (older Hubs) a paired device. */
+async function signInWatch(session: HubSession, api: ApiClient): Promise<AuthResult> {
+  try {
+    const auth = await api.devices.createCompanion({ client: "watchos", deviceName: WATCH_DEVICE_NAME });
+    if (auth.token) return auth;
+  } catch (err) {
+    // 404/405: a Hub from before companion devices. Anything else is a real answer.
+    if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 405)) throw err;
+  }
+  return pairWatch(session, api);
+}
+
+/** Hubs before companion devices: the pairing flow, with this phone on both sides. */
+async function pairWatch(session: HubSession, api: ApiClient): Promise<AuthResult> {
+  try {
+    const { code } = await api.pairing.create();
+    ownPairing = { code, until: Date.now() + 60_000 };
+    const claim = await hubApi(session, false).pairing.claim({ code, client: "ios", deviceName: WATCH_DEVICE_NAME });
+    ownPairing = { ...ownPairing, claimId: claim.claimId };
+    await api.pairing.approve(claim.claimId);
+    for (let i = 0; ; i++) {
+      const s = await api.pairing.status(claim.claimId, claim.pollToken);
+      if (s.status === "approved" && s.auth?.token) return s.auth;
+      if (s.status !== "pending" || i >= 10) throw new WatchSetupError("hub", "Your Hub didn't finish the sign-in for the watch. Try again.");
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } finally {
+    // The Hub's announcement of the claim may come a moment after the claim itself.
+    if (ownPairing) ownPairing.until = Date.now() + 15_000;
+  }
+}
+
 export function watchStatus(): WatchLink.WatchStatus {
   return WatchLink.watchStatus();
 }
@@ -79,34 +116,16 @@ export async function connectWatch(session: HubSession): Promise<{ deviceId: str
   const previous = getPrefs().watchDeviceId;
   if (previous) await api.devices.revoke(previous).catch(() => undefined);
 
-  let deviceId: string;
-  let token: string;
-  let auth: Awaited<ReturnType<ApiClient["pairing"]["status"]>>["auth"];
+  let auth: AuthResult;
   try {
-    const { code } = await api.pairing.create();
-    ownPairing = { code, until: Date.now() + 60_000 };
-    const claim = await hubApi(session, false).pairing.claim({ code, client: "ios", deviceName: WATCH_DEVICE_NAME });
-    ownPairing = { ...ownPairing, claimId: claim.claimId };
-    await api.pairing.approve(claim.claimId);
-    for (let i = 0; ; i++) {
-      const s = await api.pairing.status(claim.claimId, claim.pollToken);
-      if (s.status === "approved" && s.auth?.token) {
-        auth = s.auth;
-        break;
-      }
-      if (s.status !== "pending" || i >= 10) throw new WatchSetupError("hub", "Your Hub didn't finish the sign-in for the watch. Try again.");
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    deviceId = auth.device.id;
-    token = auth.token!;
+    auth = await signInWatch(session, api);
   } catch (err) {
     if (err instanceof WatchSetupError) throw err;
     const reason = err instanceof ApiError && err.isNetwork ? "Your Hub can't be reached right now." : "Your Hub didn't allow a sign-in for the watch.";
     throw new WatchSetupError("hub", reason);
-  } finally {
-    // The Hub's announcement of the claim may come a moment after the claim itself.
-    if (ownPairing) ownPairing.until = Date.now() + 15_000;
   }
+  const deviceId = auth.device.id;
+  const token = auth.token!;
 
   // The phone's state names the new watch device before the token goes out: the watch drops an
   // older sign-in when it sees another device named there, never the new one.

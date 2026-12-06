@@ -212,6 +212,7 @@ func (p *Platform) Routes(s *api.Server) {
 	s.Handle("PATCH /api/v1/devices/{id}", authed, p.handleDeviceRename)
 	s.Handle("DELETE /api/v1/devices/{id}", authed, p.handleDeviceRevoke)
 	s.Handle("POST /api/v1/devices/current/push", authed, p.handlePushRegister)
+	s.Handle("POST /api/v1/devices/current/companions", authed, p.handleCompanionCreate)
 	s.Handle("DELETE /api/v1/devices/current/push", authed, p.handlePushUnregister)
 
 	// Settings.

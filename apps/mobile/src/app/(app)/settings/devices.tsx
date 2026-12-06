@@ -14,8 +14,8 @@ import { clientLabel, deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
 import { usePalette } from "@/theme/ThemeProvider";
 
-const ICON = { ios: "phone", android: "phone", web: "globe", desktop: "laptop" } as const;
-const RAW_KINDS = new Set(["ios", "android", "web", "desktop"]);
+const ICON = { ios: "phone", android: "phone", web: "globe", desktop: "laptop", watchos: "watch" } as const;
+const RAW_KINDS = new Set(["ios", "android", "web", "desktop", "watchos"]);
 
 /** "Safari on macOS" when the Hub knows it, otherwise the kind of device in words. */
 function describe(d: Device): string {
@@ -23,10 +23,25 @@ function describe(d: Device): string {
   return platform && !RAW_KINDS.has(platform.toLowerCase()) ? platform : clientLabel(d.client);
 }
 
+/** "With Pat's iPhone" for a companion (watch) whose phone is in the list. */
+function parentName(d: Device, all: Device[]): string | null {
+  if (!d.parentId) return null;
+  const parent = all.find((x) => x.id === d.parentId);
+  return parent ? `With ${parent.name}` : null;
+}
+
 /** The account's devices, most recently active first. */
 async function fetchDevices(client: MailClient): Promise<Device[]> {
   const r = await client.api.devices.list();
-  return [...r.devices].sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+  const sorted = [...r.devices].sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+  // A watch sits right below the phone it was connected through.
+  const ids = new Set(sorted.map((d) => d.id));
+  const out: Device[] = [];
+  for (const d of sorted) {
+    if (d.parentId && ids.has(d.parentId)) continue;
+    out.push(d, ...sorted.filter((c) => c.parentId === d.id));
+  }
+  return out;
 }
 
 export default function DevicesSettings() {
@@ -71,7 +86,9 @@ export default function DevicesSettings() {
   }, [client, hubOffline]);
 
   const signOutDevice = (d: Device) => {
-    Alert.alert(`Sign out “${d.name}”?`, "That device loses access at once, and the mail saved on it is removed the next time it connects.", [
+    const companions = devices?.filter((x) => x.parentId === d.id) ?? [];
+    const withCompanions = companions.length ? ` ${companions.map((c) => c.name).join(" and ")} connected through it is signed out too.` : "";
+    Alert.alert(`Sign out “${d.name}”?`, `That device loses access at once, and the mail saved on it is removed the next time it connects.${withCompanions}`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Sign out",
@@ -80,7 +97,7 @@ export default function DevicesSettings() {
           haptic.medium();
           try {
             await client.api.devices.revoke(d.id);
-            setDevices((list) => list?.filter((x) => x.id !== d.id) ?? null);
+            setDevices((list) => list?.filter((x) => x.id !== d.id && x.parentId !== d.id) ?? null);
             snack.show({ message: `${d.name} was signed out` });
           } catch (err) {
             haptic.error();
@@ -127,7 +144,9 @@ export default function DevicesSettings() {
               <Row
                 key={d.id}
                 title={current ? `${d.name} (this device)` : d.name}
-                subtitle={[describe(d), current ? "Active now" : df.relative(d.lastSeenAt), d.pushEnabled ? "Notifications on" : null].filter(Boolean).join(" · ")}
+                subtitle={[describe(d), parentName(d, devices), current ? "Active now" : df.relative(d.lastSeenAt), d.pushEnabled ? "Notifications on" : null]
+                  .filter(Boolean)
+                  .join(" · ")}
                 icon={ICON[d.client] ?? "phone"}
                 iconColor={current ? p.success : p.tileGray}
                 last={i === devices.length - 1}

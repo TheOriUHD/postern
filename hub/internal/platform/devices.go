@@ -24,6 +24,8 @@ type Device struct {
 	LastIP      string `json:"lastIp,omitempty"`
 	Current     bool   `json:"current"`
 	PushEnabled bool   `json:"pushEnabled"`
+	// ParentID: for a companion device (a watch), the phone it was connected through.
+	ParentID string `json:"parentId,omitempty"`
 }
 
 type deviceRow struct {
@@ -31,6 +33,7 @@ type deviceRow struct {
 	Settings                           string
 	CreatedAt, LastSeenAt, LastIP      string
 	PushKind                           sql.NullString
+	ParentID                           sql.NullString
 }
 
 // json converts the row; currentID marks the requesting device. Change-log
@@ -46,15 +49,16 @@ func (d *deviceRow) json(currentID string) Device {
 		LastIP:      d.LastIP,
 		Current:     currentID != "" && d.ID == currentID,
 		PushEnabled: d.PushKind.Valid,
+		ParentID:    d.ParentID.String,
 	}
 }
 
-const deviceSelect = `SELECT d.id, d.user_id, d.name, d.client, d.platform, d.settings, d.created_at, d.last_seen_at, d.last_ip, pr.kind
+const deviceSelect = `SELECT d.id, d.user_id, d.name, d.client, d.platform, d.settings, d.created_at, d.last_seen_at, d.last_ip, pr.kind, d.parent_device_id
 	FROM devices d LEFT JOIN push_registrations pr ON pr.device_id = d.id`
 
 func scanDevice(s scanner) (*deviceRow, error) {
 	var d deviceRow
-	err := s.Scan(&d.ID, &d.UserID, &d.Name, &d.Client, &d.Platform, &d.Settings, &d.CreatedAt, &d.LastSeenAt, &d.LastIP, &d.PushKind)
+	err := s.Scan(&d.ID, &d.UserID, &d.Name, &d.Client, &d.Platform, &d.Settings, &d.CreatedAt, &d.LastSeenAt, &d.LastIP, &d.PushKind, &d.ParentID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
@@ -164,18 +168,24 @@ func (p *Platform) handleDeviceRevoke(w http.ResponseWriter, r *http.Request) er
 	return httpx.NoContent(w)
 }
 
-// revokeDevice deletes a device (its sessions and push registration cascade),
-// records the event and disconnects its WebSocket connections.
+// revokeDevice deletes a device (its sessions and push registration cascade)
+// and its companion devices (a phone's watch), records the event and
+// disconnects their WebSocket connections.
 func (p *Platform) revokeDevice(ctx context.Context, userID, deviceID, eventKind, actorDevice, ip string) error {
-	var sessions []string
+	var sessions, companions []string
 	err := p.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		d, err := getDevice(ctx, tx, userID, deviceID)
 		if err != nil {
 			return notFoundIfMissing(err, "Device")
 		}
+		var kicked []string
+		if companions, kicked, err = p.revokeCompanionsTx(ctx, tx, userID, d, ip); err != nil {
+			return err
+		}
 		if sessions, err = revokeSessionsTx(ctx, tx, `device_id = ?`, deviceID); err != nil {
 			return err
 		}
+		sessions = append(sessions, kicked...)
 		if _, err := tx.Exec(`DELETE FROM devices WHERE id = ? AND user_id = ?`, deviceID, userID); err != nil {
 			return err
 		}
@@ -195,6 +205,9 @@ func (p *Platform) revokeDevice(ctx context.Context, userID, deviceID, eventKind
 	}
 	p.kickSessions(sessions)
 	p.ws.revokeDevice(deviceID)
+	for _, c := range companions {
+		p.ws.revokeDevice(c)
+	}
 	return nil
 }
 

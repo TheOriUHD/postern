@@ -1,8 +1,9 @@
 #!/bin/bash
 # A throwaway local Hub with devmail for the watch app, and a watch sign-in made the way the
-# iPhone makes one (apps/mobile/src/lib/watch.ts): pairing code from a signed-in "phone",
-# claimed as "Apple Watch", approved by the phone, token from the poll. Never a real Hub or
-# real credentials: everything lives in a temporary folder.
+# iPhone makes one (apps/mobile/src/lib/watch.ts): a companion device of a signed-in "phone"
+# (POST /devices/current/companions), or with PAIRING=1 (what the phone does with a Hub from
+# before companion devices) a pairing code claimed as "Apple Watch" and approved by the phone.
+# Never a real Hub or real credentials: everything lives in a temporary folder.
 #
 #   apps/watch/scripts/dev-hub.sh start    build + start, write build/dev-hub.env
 #   apps/watch/scripts/dev-hub.sh stop     stop it and delete the folder
@@ -74,7 +75,19 @@ send "{\"from\":\"Grace Hopper <grace@example.test>\",\"to\":[\"you@work.test\"]
 # The phone: an app sign-in like the one on the owner's iPhone.
 phone="$(post /api/v1/auth/login "{\"email\":\"pat@example.test\",\"password\":\"$password\",\"client\":\"ios\",\"deviceName\":\"Dev iPhone\"}" | field token)"
 
-# The watch hand-over, exactly as apps/mobile/src/lib/watch.ts does it.
+# The watch hand-over, exactly as apps/mobile/src/lib/watch.ts does it: a companion of the phone,
+# or the pairing flow when the Hub has no companion route (404).
+companion_status=skipped
+if [ "${PAIRING:-0}" != "1" ]; then
+  companion_status="$(curl -sS -o "$work/companion.json" -w '%{http_code}' -X POST "$hub/api/v1/devices/current/companions" \
+    -H "Content-Type: application/json" -H "X-MC-Client: ios" -H "Authorization: Bearer $phone" \
+    --data '{"client":"watchos","deviceName":"Apple Watch"}')"
+fi
+if [ "${PAIRING:-0}" != "1" ] && [ "$companion_status" = "201" ]; then
+  watch_token="$(field token < "$work/companion.json")"
+  watch_device="$(field device.id < "$work/companion.json")"
+  how="companion"
+elif [ "${PAIRING:-0}" = "1" ] || [ "$companion_status" = "404" ] || [ "$companion_status" = "405" ]; then
 code="$(post /api/v1/pairing '{}' "$phone" | field code)"
 claim="$(post /api/v1/pairing/claim "{\"code\":\"$code\",\"client\":\"ios\",\"deviceName\":\"Apple Watch\"}")"
 claim_id="$(echo "$claim" | field claimId)"
@@ -84,6 +97,10 @@ auth="$(curl -fsS "$hub/api/v1/pairing/claims/$claim_id?pollToken=$poll_token" -
 [ "$(echo "$auth" | field status)" = "approved" ] || { echo "pairing was not approved: $auth" >&2; exit 1; }
 watch_token="$(echo "$auth" | field auth.token)"
 watch_device="$(echo "$auth" | field auth.device.id)"
+  how="pairing"
+else
+  echo "companion sign-in failed: HTTP $companion_status $(cat "$work/companion.json")" >&2; exit 1
+fi
 
 # Give the first sync a moment so the Inbox has mail when the watch opens.
 for _ in $(seq 1 60); do
@@ -104,5 +121,9 @@ POSTERN_DEV_DEVICE_ID=$watch_device
 PHONE_TOKEN=$phone
 EOF
 chmod 600 "$state"
-echo "dev Hub $hub (logs in $work), watch device $watch_device; settings in build/dev-hub.env"
-curl -fsS "$hub/api/v1/devices" -H "Authorization: Bearer $phone" | python3 -c 'import json,sys; [print("  device:", d["name"], "·", d["client"], "·", d.get("platform","")) for d in json.load(sys.stdin)["devices"]]'
+echo "dev Hub $hub (logs in $work), watch device $watch_device ($how); settings in build/dev-hub.env"
+curl -fsS "$hub/api/v1/devices" -H "Authorization: Bearer $phone" | python3 -c 'import json,sys
+ds=json.load(sys.stdin)["devices"]; names={d["id"]: d["name"] for d in ds}
+for d in ds: print("  device:", d["name"], "·", d["client"], "·", d.get("platform",""), ("· with " + names.get(d["parentId"], "?")) if d.get("parentId") else "")'
+# The watch never gets mailbox credentials.
+echo "  vault with the watch's token: HTTP $(curl -sS -o /dev/null -w '%{http_code}' "$hub/api/v1/vault/mailboxes" -H "Authorization: Bearer $watch_token")"

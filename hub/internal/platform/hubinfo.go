@@ -130,7 +130,7 @@ func (p *Platform) hubInfo(ctx context.Context, r *http.Request) (HubInfo, error
 	} else if p.cfg.PublicURL != "" {
 		passkeys = passkeyCapableURL(p.cfg.PublicURL)
 	}
-	caps := map[string]bool{"totp": true, "pairing": true, "invites": true}
+	caps := map[string]bool{"totp": true, "pairing": true, "invites": true, "companionDevices": true}
 	for _, c := range mailCapabilities {
 		caps[c] = true
 	}

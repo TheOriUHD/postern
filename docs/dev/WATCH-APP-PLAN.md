@@ -21,7 +21,9 @@ A companion to the iPhone app that feels like Mail on the watch: quick to glance
 ## Architecture
 
 - **Its own Hub sign-in.** The watch talks to the Hub over HTTPS with a device token of its own ("Apple Watch" in Settings → Devices).
-  - The iPhone makes that sign-in with the ordinary pairing flow, playing both sides, and hands it over with WatchConnectivity.
+  - The iPhone asks for that sign-in with its own session: `POST /api/v1/devices/current/companions`, client kind `watchos`, capability `companionDevices`. It hands the token over with WatchConnectivity.
+  - The companion session records its phone (`parentId`). It is never trusted for the credentials vault, has no recent sign-in, and ends with the phone's session.
+  - Against a Hub without that route (0.7.x answers 405/404), the phone falls back to the pairing flow, playing both sides; the watch is then an `ios` device.
   - The token is kept only in the watch keychain. The phone keeps only the device id, to revoke it.
   - Signing out on the phone, or Disconnect, revokes the watch too.
 - **Relay through the phone.** When the watch gets no answer from the Hub, it sends the same request through the phone.
@@ -40,16 +42,22 @@ A companion to the iPhone app that feels like Mail on the watch: quick to glance
   - app group `group.app.postern.watch` (shared by the app and its widgets);
   - Handoff activity `app.postern.conversation`.
 
-## Hub notes (gaps found)
+## Hub notes
 
-1. **No `watchos` client kind.** The watch signs in as `ios`, so Devices shows it as "iPhone or iPad" with the name "Apple Watch". A `watchos` kind would be clearer, and would let the Hub restrict it.
-2. **Pairing a companion announces itself to every device.** `pairing.request` goes to all of the user's sessions.
-   - The phone skips its own claim by code, but the web app and other devices show "Connect a new device?".
-   - If someone presses "Don't allow" there after the phone has approved, they get a 409.
-   - Better: a companion pairing endpoint (`POST /devices/companion` from an app session) that creates the session directly, with no claim or broadcast.
-3. **The watch session inherits trust.** A claim approved by a trusted session is trusted, so the watch can read the credentials vault, which it never needs. A companion endpoint should create untrusted sessions.
-4. **Signing out an expired phone can't revoke the watch.** The phone's token is gone. The watch is told to forget its token, but its device stays listed until it is revoked in Devices.
+Gaps 1–4 below were found with the first version and are fixed by companion devices
+(`POST /api/v1/devices/current/companions`, Dec 2026). They remain only against Hubs without the
+`companionDevices` capability, where the phone still pairs the watch:
+
+1. ~~No `watchos` client kind~~: the watch is a `watchos` device ("Apple Watch", watchOS), shown with its phone.
+2. ~~Pairing a companion announces itself to every device~~: the companion route broadcasts nothing; no prompt anywhere.
+3. ~~The watch session inherits trust~~: a companion is always untrusted and its kind is not a vault client; every vault route answers 403 (Go test `TestCompanionRefusedByVault`).
+4. ~~Signing out an expired phone can't revoke the watch~~: the companion ends with its parent's session (revoked, signed out or expired), checked on every request and cleaned up by the Hub.
+
+Still open:
+
 5. **Snippets are empty until a body has been fetched**, so the first Inbox may show only subjects. A server-side snippet at sync time would help every client.
+
+Decision: creating a companion asks for **no recent sign-in** (step-up). The phone's bearer session may already approve a pairing without one, and the companion can do strictly less than the phone. Browser sessions can't create companions, so a stolen web cookie can't mint a token.
 
 ## App Store notes
 
@@ -68,5 +76,4 @@ A companion to the iPhone app that feels like Mail on the watch: quick to glance
 ## Open decisions for the owner
 
 - Should the watch be a dependent companion (now), or later also installable without the phone (`WKRunsIndependentlyOfCompanionApp`)? Independence would need sign-in on the watch itself (pairing code entry).
-- Should the Hub get the companion pairing endpoint and the `watchos` kind before release (Hub notes 1–3)?
 - Should the watch show mail from Spaces or a focused Inbox, or stay with the unified Inbox only (now)?

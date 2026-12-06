@@ -1,5 +1,5 @@
 import type { Device, Passkey, SecurityEvent, TotpSetup } from "@postern/protocol";
-import { Copy, Download, ExternalLink, Fingerprint, KeyRound, Laptop, Monitor, Plus, Smartphone, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, Fingerprint, KeyRound, Laptop, Monitor, Plus, Smartphone, Trash2, Watch } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isDemo, openExternal } from "../../app/client";
@@ -9,6 +9,7 @@ import { ui } from "../../app/ui";
 import { useConfirm } from "../../components/confirm";
 import { Dialog, Spinner } from "../../components/ui";
 import { copyWithToast } from "../../lib/clipboard";
+import { withCompanionsBelow } from "../../lib/devices";
 import { inSentence, t } from "../../lib/i18n";
 import { QrCode } from "../mailboxes/PairDevice";
 import { deviceName } from "../auth/AuthPages";
@@ -504,8 +505,15 @@ export function SecuritySettings() {
   );
 }
 
+/** "with Pat's iPhone" for a watch whose phone is in the list. */
+function companionOf(d: Device, all: Device[]): string | null {
+  const parent = d.parentId ? all.find((p) => p.id === d.parentId) : undefined;
+  return parent ? t("with {name}", { name: parent.name }) : null;
+}
+
 function DeviceIcon({ d }: { d: Device }) {
   if (d.client === "ios" || d.client === "android") return <Smartphone />;
+  if (d.client === "watchos") return <Watch />;
   if (d.client === "desktop") return <Laptop />;
   return <Monitor />;
 }
@@ -544,10 +552,12 @@ export function DeviceSettings() {
     }
   };
 
-  const details = (d: Device & { current: boolean }) =>
+  const details = (d: Device & { current: boolean }, all: Device[]) =>
     [
       // Sessions created without an app report no platform.
       d.platform && d.platform.toLowerCase() !== "unknown" ? d.platform : null,
+      // A watch is connected through (and signed out with) its phone.
+      companionOf(d, all),
       d.current ? t("active now") : t("last seen {when}", { when: inSentence(fmt.list(d.lastSeenAt)) }),
       d.lastIp || null,
       d.pushEnabled ? t("notifications on") : null,
@@ -574,10 +584,9 @@ export function DeviceSettings() {
               list.length === 0 ? (
                 <Empty>{t("No devices are signed in.")}</Empty>
               ) : (
-                list
-                  .map((d) => ({ ...d, current: d.id === me?.id }))
-                  .sort((a, b) => Number(b.current) - Number(a.current) || b.lastSeenAt.localeCompare(a.lastSeenAt))
-                  .map((d) => (
+                withCompanionsBelow(
+                  list.map((d) => ({ ...d, current: d.id === me?.id })).sort((a, b) => Number(b.current) - Number(a.current) || b.lastSeenAt.localeCompare(a.lastSeenAt)),
+                ).map((d) => (
                     <Row
                       key={d.id}
                       label={
@@ -585,7 +594,7 @@ export function DeviceSettings() {
                           <DeviceIcon d={d} /> {d.name} {d.current && <span className="chip chip-accent">{t("This device")}</span>}
                         </span>
                       }
-                      description={details(d)}
+                      description={details(d, list)}
                     >
                       <div className="inline-controls">
                         <button
@@ -605,12 +614,14 @@ export function DeviceSettings() {
                             onClick={() =>
                               confirm({
                                 title: t("Sign out {name}?", { name: d.name }),
-                                description: t("Its session ends now, and the mail saved on it is removed the next time it connects."),
+                                description: list.some((c) => c.parentId === d.id)
+                                  ? t("Its session ends now, and the mail saved on it is removed the next time it connects. The watch connected through it is signed out too.")
+                                  : t("Its session ends now, and the mail saved on it is removed the next time it connects."),
                                 confirmLabel: t("Sign out device"),
                                 done: t("{name} was signed out", { name: d.name }),
                                 run: async () => {
                                   await mc.api.devices.revoke(d.id);
-                                  devices.setData((x) => x.filter((k) => k.id !== d.id));
+                                  devices.setData((x) => x.filter((k) => k.id !== d.id && k.parentId !== d.id));
                                 },
                               })
                             }

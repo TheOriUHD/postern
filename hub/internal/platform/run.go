@@ -82,6 +82,7 @@ func (p *Platform) nextBackupTime() time.Time {
 func (p *Platform) cleanup(ctx context.Context) {
 	now := time.Now()
 	ts := store.FormatTime(now)
+	var kicked []string
 	err := p.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		for _, q := range []string{
 			`DELETE FROM sessions WHERE expires_at < ?`,
@@ -92,6 +93,11 @@ func (p *Platform) cleanup(ctx context.Context) {
 			if _, err := tx.Exec(q, ts); err != nil {
 				return err
 			}
+		}
+		// A watch whose phone is no longer signed in goes with it (below).
+		var err error
+		if kicked, err = orphanedCompanionSessionsTx(ctx, tx); err != nil {
+			return err
 		}
 		// Keep finished claims a while so late polls still read "expired".
 		if _, err := tx.Exec(`DELETE FROM pairing_claims WHERE expires_at < ?`, store.FormatTime(now.Add(-time.Hour))); err != nil {
@@ -132,6 +138,9 @@ func (p *Platform) cleanup(ctx context.Context) {
 	})
 	if err != nil && ctx.Err() == nil {
 		p.log.Warn("cleanup failed", "err", err)
+	}
+	if err == nil {
+		p.kickSessions(kicked)
 	}
 }
 
