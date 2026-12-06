@@ -1,0 +1,4 @@
+*.xcodeproj
+.build/
+.swiftpm/
+PosternWatchKit/.build/

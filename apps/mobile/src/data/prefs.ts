@@ -23,9 +23,11 @@ type Prefs = {
    * switch to another copy of the mail), so the lock never depends on what was cached.
    */
   appLock: boolean;
+  /** The Apple Watch this phone handed its own Hub sign-in to (lib/watch.ts); null when none. */
+  watchDeviceId: string | null;
 };
 
-const DEFAULTS: Prefs = { spaceId: null, collapsed: {}, pushAsked: false, contactsAsked: false, appLock: false };
+const DEFAULTS: Prefs = { spaceId: null, collapsed: {}, pushAsked: false, contactsAsked: false, appLock: false, watchDeviceId: null };
 const KEY = "mailclient.prefs.v1";
 
 let current: Prefs | null = null;

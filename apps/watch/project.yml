@@ -1,0 +1,79 @@
+# XcodeGen spec for Postern on Apple Watch, built on its own (simulator work, screenshots).
+#   cd apps/watch && xcodegen && open PosternWatch.xcodeproj
+# The generated PosternWatch.xcodeproj is not checked in. In the shipped app the same sources are
+# built inside the iOS app's project by apps/mobile/plugins/withWatchApp.js (expo prebuild).
+name: PosternWatch
+options:
+  bundleIdPrefix: app.postern
+  deploymentTarget:
+    watchOS: "11.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    WATCHOS_DEPLOYMENT_TARGET: "11.0"
+    DEVELOPMENT_TEAM: WG7XM5NA8P
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    POSTERN_COMPANION_BUNDLE_ID: app.postern
+
+targets:
+  PosternWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: App
+      - path: PosternWatchKit/Sources/PosternWatchKit
+        group: PosternWatchKit
+    dependencies:
+      - target: PosternWatchWidgets
+    entitlements:
+      path: App/Resources/PosternWatch.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.watchkitapp
+        PRODUCT_NAME: PosternWatch
+        INFOPLIST_FILE: App/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+
+  PosternWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: Widgets
+      - path: PosternWatchKit/Sources/PosternWatchKit
+        group: PosternWatchKit
+    entitlements:
+      path: Widgets/PosternWatchWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.watchkitapp.widgets
+        PRODUCT_NAME: PosternWatchWidgets
+        INFOPLIST_FILE: Widgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+
+schemes:
+  PosternWatch:
+    build:
+      targets:
+        PosternWatch: all
+        PosternWatchWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release

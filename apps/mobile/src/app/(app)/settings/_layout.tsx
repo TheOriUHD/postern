@@ -35,6 +35,7 @@ export default function SettingsLayout() {
       />
       <Stack.Screen name="account" options={{ title: "Account" }} />
       <Stack.Screen name="devices" options={{ title: "Devices" }} />
+      <Stack.Screen name="watch" options={{ title: "Apple Watch" }} />
       <Stack.Screen name="security" options={{ title: "Security log" }} />
       <Stack.Screen name="mailboxes" options={{ title: "Mailboxes" }} />
       <Stack.Screen name="mailbox/[id]" options={{ title: "Mailbox" }} />

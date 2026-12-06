@@ -93,6 +93,7 @@
         }
       ],
       "./plugins/withNotificationService",
+      "./plugins/withWatchApp",
       "./plugins/withLocalCleartextOnly",
       "expo-sqlite",
       "expo-secure-store",

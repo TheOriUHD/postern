@@ -95,6 +95,7 @@ const ICONS = {
   template: { ios: "text.badge.plus", android: "post_add" },
   globe: { ios: "globe", android: "language" },
   phone: { ios: "iphone", android: "smartphone" },
+  watch: { ios: "applewatch", android: "watch" },
   laptop: { ios: "laptopcomputer", android: "computer" },
   key: { ios: "key", android: "key" },
   history: { ios: "clock.arrow.circlepath", android: "history" },

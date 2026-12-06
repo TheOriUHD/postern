@@ -7,6 +7,7 @@ import { clearAttachmentCache, pruneAttachmentCache } from "@/lib/attachmentCach
 import { CLIENT_KIND } from "@/lib/device";
 import { clearLocalDrafts, dropForeignLocalDrafts } from "@/lib/localDrafts";
 import { clearSession, loadSession, saveSession, type StoredSession } from "@/lib/session";
+import { disconnectWatch, publishPhoneState } from "@/lib/watch";
 
 import { authAwareSocketFactory } from "./authSocket";
 import { createDemoClient, disposeDemo } from "./demo";
@@ -180,6 +181,10 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     setStarting(false);
     setState({ status: "signedOut", notice: opts.notice });
     await clearSession().catch(() => undefined);
+    // The Apple Watch signs out with its phone: its own device sign-in is revoked when this one is
+    // left deliberately (an expired or revoked phone can only tell the watch to forget its token).
+    await disconnectWatch(opts.remote !== false && session?.mode === "hub" ? session : null).catch(() => undefined);
+    publishPhoneState(null);
     // The next account starts with its own Space selection and its own notification question.
     resetPrefs();
     // Deliberate sign-out: unsent text must not stay on the phone. An expired or revoked session

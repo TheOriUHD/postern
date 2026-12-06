@@ -11,8 +11,9 @@ import { syncLocalDrafts } from "@/lib/draftSession";
 import { haptic } from "@/lib/haptics";
 import { ACTION_ARCHIVE, ACTION_MARK_READ, dismissStaleMailNotifications, enablePush, notificationTarget, pushPermission, registerMailCategory, registerPushToken, resolveThreadId, type MailTarget } from "@/lib/push";
 import { askForContactPhotos, contactPhotosState, loadContactPhotos, setSiteIcons } from "@/lib/senderPictures";
+import { connectWatch, isOwnWatchPairing, onWatchSetupRequest, publishPhoneState, WatchSetupError } from "@/lib/watch";
 
-import { useClient, useClientRoute, useIsDemo } from "./ClientProvider";
+import { useClient, useClientRoute, useIsDemo, useSession } from "./ClientProvider";
 import { useEngineStatus, useSingleton } from "./hooks";
 import { isAppCovered, useAppCovered } from "./lockState";
 import { getPrefs, setPrefs, usePref } from "./prefs";
@@ -177,6 +178,8 @@ export function SessionBridges() {
   useEffect(
     () =>
       client.sync.events.on("pairingRequest", (req) => {
+        // This phone is signing in its own Apple Watch (lib/watch.ts) and approves that itself.
+        if (isOwnWatchPairing(req)) return;
         if (isAppCovered()) waitingRequest.current = req;
         else askToApprove(req);
       }),
@@ -189,6 +192,52 @@ export function SessionBridges() {
     const expires = Date.parse(req.expiresAt);
     if (Number.isNaN(expires) || expires > Date.now()) askToApprove(req);
   }, [covered, askToApprove]);
+
+  // The Apple Watch app: it learns whether this phone is signed in (and to which Hub its requests
+  // may be passed on), and its "Connect" button asks here. Never on top of App Lock, like above.
+  const { state: sessionState } = useSession();
+  const hubSession = sessionState.status === "signedIn" && sessionState.session.mode === "hub" ? sessionState.session : null;
+  const waitingWatch = useRef(false);
+  const askToConnectWatch = useCallback(() => {
+    if (!hubSession) return;
+    Alert.alert("Connect your Apple Watch?", "Postern on your Apple Watch gets its own sign-in to your Hub. You can remove it any time in Settings → Devices.", [
+      { text: "Not now", style: "cancel" },
+      {
+        text: "Connect",
+        onPress: () =>
+          void connectWatch(hubSession).then(
+            () => {
+              haptic.success();
+              snack.show({ message: "Your Apple Watch is connected" });
+            },
+            (err: unknown) => snack.show({ message: err instanceof WatchSetupError ? err.message : "The watch couldn't be connected.", tone: "error" }),
+          ),
+      },
+    ]);
+  }, [hubSession, snack]);
+  useEffect(() => {
+    if (demo) return;
+    publishPhoneState(hubSession);
+  }, [demo, hubSession]);
+  useEffect(
+    () =>
+      onWatchSetupRequest(() => {
+        if (isAppCovered() || AppState.currentState !== "active") waitingWatch.current = true;
+        else askToConnectWatch();
+      }),
+    [askToConnectWatch],
+  );
+  // A request that came while the app was in the background or locked: asked once it is in front.
+  useEffect(() => {
+    const ask = () => {
+      if (!waitingWatch.current || covered || isAppCovered() || AppState.currentState !== "active") return;
+      waitingWatch.current = false;
+      askToConnectWatch();
+    };
+    ask();
+    const sub = AppState.addEventListener("change", ask);
+    return () => sub.remove();
+  }, [covered, askToConnectWatch]);
 
   // Notifications are asked for once per sign-in, at a calm moment: mail has synced, there is
   // a mailbox, the app is in front and not locked. A short question of our own comes first,

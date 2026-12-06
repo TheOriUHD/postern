@@ -8,10 +8,12 @@ import { useIsDemo, useSession } from "@/data/ClientProvider";
 import { mailboxNeedsAttention } from "@/data/health";
 import { useList, useSingleton } from "@/data/hooks";
 import { noteAppLockEnabledHere, withSystemPrompt } from "@/data/lockState";
+import { usePref } from "@/data/prefs";
 import { useUpdateSettings } from "@/data/settings";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
 import { bySortOrder } from "@/lib/sort";
+import { watchStatus } from "@/lib/watch";
 import { usePalette } from "@/theme/ThemeProvider";
 
 export default function SettingsHome() {
@@ -26,6 +28,9 @@ export default function SettingsHome() {
   const update = useUpdateSettings();
   const hubUrl = state.status === "signedIn" && state.session.mode === "hub" ? state.session.hubUrl : null;
   const problems = mailboxes.filter((m) => mailboxNeedsAttention(m)).length;
+  // Only with a paired Apple Watch (and only on a Hub sign-in: the watch needs a Hub to talk to).
+  const [watchDeviceId] = usePref("watchDeviceId");
+  const showWatch = !demo && hubUrl !== null && (watchStatus().paired || watchDeviceId !== null);
 
   const go = (path: Parameters<typeof router.push>[0]) => router.push(path);
 
@@ -54,7 +59,11 @@ export default function SettingsHome() {
   const confirmSignOut = () => {
     Alert.alert(
       demo ? "Leave the demo?" : `Sign out of this ${deviceNoun()}?`,
-      demo ? "The sample mail is discarded." : `Mail saved on this ${deviceNoun()} is removed. Nothing changes in your mailboxes or on your other devices.`,
+      demo
+        ? "The sample mail is discarded."
+        : watchDeviceId
+          ? `Mail saved on this ${deviceNoun()} is removed and your Apple Watch is signed out too. Nothing changes in your mailboxes or on your other devices.`
+          : `Mail saved on this ${deviceNoun()} is removed. Nothing changes in your mailboxes or on your other devices.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -113,6 +122,7 @@ export default function SettingsHome() {
       <Section title={`This ${deviceNoun()}`} footer="App Lock asks for Face ID, Touch ID or your passcode when you open Postern.">
         <SwitchRow title="App Lock" icon="lock" iconColor={p.tileGraphite} value={deviceSettings.appLock} onValueChange={(v) => void setAppLock(v)} />
         <Row title="Devices" icon="devices" iconColor={p.tileBlue} chevron onPress={() => go("/settings/devices")} />
+        {showWatch ? <Row title="Apple Watch" icon="watch" iconColor={p.tileGraphite} chevron onPress={() => go("/settings/watch")} /> : null}
         <Row title="Security log" icon="security" iconColor={p.tileGraphite} chevron last onPress={() => go("/settings/security")} />
       </Section>
 
