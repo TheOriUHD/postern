@@ -24,7 +24,22 @@ started=$SECONDS
 note() { echo "  $* ($((SECONDS - started)) s)"; }
 fail_with() { echo "✗ $1 failed; last lines of $2:" >&2; tail -25 "$2" >&2; exit 1; }
 
-pnpm install --frozen-lockfile >"$OUT/logs/install.log" 2>&1 || fail_with "pnpm install" "$OUT/logs/install.log"
+# pnpm 11 sometimes never exits after it pruned packages, although it printed "Done" (the 0.9.3 release waited
+# 20 minutes on it): once "Done" is in the log it gets 20 s to exit, then it is stopped and the install counts.
+install_log="$OUT/logs/install.log"
+pnpm install --frozen-lockfile >"$install_log" 2>&1 &
+pnpm_pid=$!
+done_at=
+while kill -0 "$pnpm_pid" 2>/dev/null; do
+  if [ -z "$done_at" ] && grep -q '^Done in' "$install_log"; then done_at=$SECONDS; fi
+  if [ -n "$done_at" ] && [ $((SECONDS - done_at)) -ge 20 ]; then
+    kill "$pnpm_pid" 2>/dev/null || true
+    echo "(pnpm did not exit 20 s after Done; stopped it)" >>"$install_log"
+    break
+  fi
+  sleep 1
+done
+if ! wait "$pnpm_pid" && ! grep -q '^Done in' "$install_log"; then fail_with "pnpm install" "$install_log"; fi
 
 # ── Hub and relay ────────────────────────────────────────────────────────────
 if [ "$MODE" = dry ]; then args=(release --snapshot --clean --skip=sign,sbom,docker,publish,announce,validate)
