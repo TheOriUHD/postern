@@ -60,6 +60,7 @@ struct ComposeView: View {
     @State private var importing = false
     @State private var dropTargeted = false
     @FocusState private var subjectFocused: Bool
+    @AppStorage("composeShowsFormatBar") private var showFormatBar = false
 
     enum ConfirmSend: Identifiable {
         case noSubject, attachment
@@ -75,15 +76,20 @@ struct ComposeView: View {
                 conflictBanner
             }
             header
-            FormatBar(editor: model.editor, attach: { importing = true }, link: openLinkSheet)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-            Divider()
-            editorArea
-            if !model.attachments.isEmpty || (model.isForward && model.includeOriginalAttachments) {
+            if showFormatBar {
+                FormatBar(editor: model.editor, link: openLinkSheet)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 Divider()
-                AttachmentTray(model: model)
             }
+            // Files sit right under the header, where they are seen before sending (Mail shows
+            // them in the text; a tray keeps them out of the way of writing).
+            if !model.attachments.isEmpty || (model.isForward && model.includeOriginalAttachments) {
+                AttachmentTray(model: model, add: { importing = true })
+                Divider()
+            }
+            editorArea
             if style == .inline { inlineBar }
         }
         .background(style == .window ? Color(nsColor: .textBackgroundColor) : Color.clear)
@@ -131,6 +137,7 @@ struct ComposeView: View {
             }
         }
         .disabled(model.phase == .sending)
+        .animation(.snappy(duration: 0.2), value: showFormatBar)
         .overlay {
             if model.phase == .loading {
                 ProgressView().controlSize(.small)
@@ -159,24 +166,31 @@ struct ComposeView: View {
             }
             if model.showCc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, api: model.store.api).frame(minHeight: 22) }
+                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, api: model.store.api, identifier: "compose.cc").frame(minHeight: 22) }
             }
             if model.showBcc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, api: model.store.api).frame(minHeight: 22) }
+                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, api: model.store.api, identifier: "compose.bcc").frame(minHeight: 22) }
             }
             Divider().padding(.leading, 16)
             FieldRow(label: "Subject:") {
                 TextField("", text: $model.subject)
                     .textFieldStyle(.plain)
+                    .accessibilityLabel("Subject")
+                    .accessibilityIdentifier("compose.subject")
                     .focused($subjectFocused)
                     .onSubmit { model.editor.focus() }
             }
-            if model.store.identities.count > 1 || model.smartFromHint != nil {
+            if model.store.identities.count > 1 || model.smartFromHint != nil || !model.signatureChoices.isEmpty {
                 Divider().padding(.leading, 16)
                 FieldRow(label: "From:") {
-                    fromMenu
+                    if model.store.identities.count > 1 || model.smartFromHint != nil {
+                        fromMenu
+                    } else {
+                        Text(model.identity?.label ?? "").foregroundStyle(.secondary)
+                    }
                     Spacer()
+                    if !model.signatureChoices.isEmpty { signatureMenu }
                 }
             }
             if let hint = model.smartFromHint {
@@ -220,6 +234,25 @@ struct ComposeView: View {
         .fixedSize()
     }
 
+    /// Mail's Signature pop-up: None, or the signature of any of your addresses.
+    private var signatureMenu: some View {
+        HStack(spacing: 6) {
+            Text("Signature:").foregroundStyle(.secondary)
+            Picker("Signature", selection: Binding(get: { model.signatureChoiceId ?? (model.signatureRemoved || model.signature == nil ? "" : "custom") },
+                                                   set: { model.chooseSignature($0.isEmpty || $0 == "custom" ? nil : $0) })) {
+                Text("None").tag("")
+                ForEach(model.signatureChoices) { i in Text(i.label).tag(i.id) }
+                if model.signatureChoiceId == nil, !model.signatureRemoved, model.signature != nil {
+                    Text("Edited").tag("custom")
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityIdentifier("compose.signature")
+        }
+    }
+
     // MARK: Text, signature, quote
 
     private var editorArea: some View {
@@ -257,6 +290,7 @@ struct ComposeView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             SaveStatus(state: model.saveState)
+            formatBarToggle
             RemindMenu(model: model)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
                 .help("Attach Files (⇧⌘A)")
@@ -267,6 +301,16 @@ struct ComposeView: View {
         }
     }
 
+    /// Mail's "Aa" button: shows or hides the format bar.
+    private var formatBarToggle: some View {
+        Toggle(isOn: $showFormatBar) {
+            Label(showFormatBar ? "Hide Format Bar" : "Show Format Bar", systemImage: "textformat")
+        }
+        .toggleStyle(.button)
+        .help(showFormatBar ? "Hide Format Bar (⇧⌘T)" : "Show Format Bar (⇧⌘T)")
+        .accessibilityIdentifier("compose.formatBarToggle")
+    }
+
     private var inlineBar: some View {
         HStack(spacing: 10) {
             SendButton(model: model, send: { startSend() })
@@ -274,6 +318,9 @@ struct ComposeView: View {
             Button { importing = true } label: { Image(systemName: "paperclip") }
                 .buttonStyle(.borderless)
                 .help("Attach Files")
+                .accessibilityLabel("Attach Files")
+            formatBarToggle
+                .buttonStyle(.borderless)
             Spacer()
             SaveStatus(state: model.saveState)
             if let popOut {
@@ -447,6 +494,7 @@ struct SendButton: View {
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.return, modifiers: .command)
+            .accessibilityIdentifier("compose.send")
             .help(model.sendAt.map { String(localized: "Send at \($0.formatted(date: .abbreviated, time: .shortened)) (⌘↩)") } ?? String(localized: "Send (⌘↩)"))
             .disabled(model.phase == .sending || model.phase == .loading)
             Menu {
@@ -467,6 +515,8 @@ struct SendButton: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .help("Send Later")
+            .accessibilityLabel("Send Later")
+            .accessibilityIdentifier("compose.sendLater")
             .popover(isPresented: $custom) {
                 WhenPicker(title: "Send Later", presets: TimePresets.sendLater(), current: model.sendAt) { d in
                     model.sendAt = d
@@ -506,6 +556,7 @@ struct RemindMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Remind me if nobody replies")
+        .accessibilityIdentifier("compose.remind")
         .popover(isPresented: $custom) {
             WhenPicker(title: "Remind Me", presets: TimePresets.followUp(), current: model.followUpAt) { d in
                 model.followUpAt = d
@@ -534,42 +585,108 @@ struct SaveStatus: View {
     }
 }
 
-/// Bold, italic, lists, quote level, link, attach.
+/// Mail's format bar: text style, bold / italic / underline / strikethrough, colour, lists,
+/// quote, link and clear formatting. Hidden until shown with the "Aa" button or
+/// Format ▸ Show Format Bar (⇧⌘T); the choice is remembered.
 struct FormatBar: View {
     let editor: RichTextController
-    let attach: () -> Void
     let link: () -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
-            toggle("bold", on: editor.isBold, help: "Bold (⌘B)") { editor.toggleBold() }
-            toggle("italic", on: editor.isItalic, help: "Italic (⌘I)") { editor.toggleItalic() }
-            toggle("underline", on: editor.isUnderline, help: "Underline (⌘U)") { editor.toggleUnderline() }
-            toggle("strikethrough", on: editor.isStrike, help: "Strikethrough") { editor.toggleStrike() }
-            Divider().frame(height: 16).padding(.horizontal, 6)
-            toggle("list.bullet", on: editor.listKind == .bullet, help: "Bulleted List") { editor.toggleList(.bullet) }
-            toggle("list.number", on: editor.listKind == .numbered, help: "Numbered List") { editor.toggleList(.numbered) }
-            toggle("increase.quotelevel", on: editor.quoteLevel > 0, help: "Increase Quote Level (⌘')") { editor.changeQuoteLevel(1) }
-            toggle("decrease.quotelevel", on: false, help: "Decrease Quote Level (⌥⌘')") { editor.changeQuoteLevel(-1) }
-                .disabled(editor.quoteLevel == 0)
-            Divider().frame(height: 16).padding(.horizontal, 6)
-            toggle("link", on: editor.selectedLink != nil, help: "Add Link (⌘K)", action: link)
-            toggle("textformat.characters.dottedunderline", on: false, help: "Clear Formatting") { editor.clearFormatting() }
-            Spacer()
+        HStack(spacing: 8) {
+            Picker("Text Style", selection: Binding(get: { editor.style }, set: { editor.setStyle($0) })) {
+                ForEach(RichTextStyle.allCases, id: \.self) { s in Text(s.title).tag(s) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .help("Text Style")
+            .accessibilityIdentifier("format.style")
+
+            ControlGroup {
+                toggle("bold", "Bold (⌘B)", "format.bold", on: editor.isBold) { editor.toggleBold() }
+                toggle("italic", "Italic (⌘I)", "format.italic", on: editor.isItalic) { editor.toggleItalic() }
+                toggle("underline", "Underline (⌘U)", "format.underline", on: editor.isUnderline) { editor.toggleUnderline() }
+                toggle("strikethrough", "Strikethrough (⇧⌘X)", "format.strike", on: editor.isStrike) { editor.toggleStrike() }
+            }
+            .fixedSize()
+
+            colorMenu
+
+            ControlGroup {
+                toggle("list.bullet", "Bulleted List (⇧⌘7)", "format.bullets", on: editor.listKind == .bullet) { editor.toggleList(.bullet) }
+                toggle("list.number", "Numbered List (⇧⌘8)", "format.numbers", on: editor.listKind == .numbered) { editor.toggleList(.numbered) }
+            }
+            .fixedSize()
+
+            toggle("text.quote", "Quote (⌘\u{2019})", "format.quote", on: editor.quoteLevel > 0) { editor.toggleQuote() }
+                .fixedSize()
+            toggle("link", "Add Link (⌘K)", "format.link", on: editor.selectedLink != nil, action: link)
+                .fixedSize()
+            Button { editor.clearFormatting() } label: { Label("Clear Formatting", systemImage: "eraser") }
+                .labelStyle(.iconOnly)
+                .help("Clear Formatting")
+                .accessibilityIdentifier("format.clear")
+                .fixedSize()
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.borderless)
+        .controlSize(.small)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Format Bar")
+        .accessibilityIdentifier("compose.formatBar")
     }
 
-    private func toggle(_ symbol: String, on: Bool, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .frame(width: 24, height: 22)
-                .background(on ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 5))
-                .foregroundStyle(on ? Color.accentColor : .primary)
+    private var colorMenu: some View {
+        Menu {
+            Button { editor.setColor(nil) } label: { Label("Default Colour", systemImage: "circle.slash") }
+            Divider()
+            ForEach(RichTextController.palette, id: \.hex) { c in
+                Button { editor.setColor(c.hex) } label: {
+                    Label { Text(c.name) } icon: { Image(nsImage: Self.swatch(c.hex)) }
+                }
+            }
+        } label: {
+            Label {
+                Text("Text Colour")
+            } icon: {
+                Image(nsImage: Self.swatch(editor.colorHex, letter: true))
+            }
+            .labelStyle(.iconOnly)
         }
+        .menuIndicator(.visible)
+        .fixedSize()
+        .help("Text Colour")
+        .accessibilityIdentifier("format.color")
+    }
+
+    /// A round colour swatch for menus (NSMenu draws images, not SwiftUI shapes). With
+    /// `letter`, an "A" over a bar in the colour, like Mail's colour button.
+    static func swatch(_ hex: String?, letter: Bool = false) -> NSImage {
+        let color = hex.flatMap(NSColor.init(posternHex:)) ?? .labelColor
+        let img = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { r in
+            if letter {
+                let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.labelColor]
+                NSAttributedString(string: "A", attributes: attrs).draw(at: NSPoint(x: 3, y: 2.5))
+                color.setFill()
+                NSBezierPath(roundedRect: NSRect(x: 1, y: 0, width: 12, height: 2.5), xRadius: 1, yRadius: 1).fill()
+            } else {
+                color.setFill()
+                NSBezierPath(ovalIn: r.insetBy(dx: 1.5, dy: 1.5)).fill()
+            }
+            return true
+        }
+        img.isTemplate = false
+        return img
+    }
+
+    private func toggle(_ symbol: String, _ help: LocalizedStringKey, _ id: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: { _ in action() })) {
+            Label(help, systemImage: symbol)
+        }
+        .toggleStyle(.button)
+        .labelStyle(.iconOnly)
         .help(help)
-        .accessibilityLabel(Text(help))
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -726,53 +843,107 @@ private struct QuoteBlock: View {
     }
 }
 
-/// Files attached to the message being written.
+/// Files attached to the message being written: a count and total size, then a tile per file
+/// (a preview for pictures), with Quick Look, Retry and Remove.
 private struct AttachmentTray: View {
     @Bindable var model: ComposeModel
+    let add: () -> Void
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                if model.isForward && model.includeOriginalAttachments {
-                    Label("Original attachments", systemImage: "paperclip")
-                        .font(.caption)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Color.secondary.opacity(0.12)))
-                }
-                ForEach(model.attachments) { a in
-                    HStack(spacing: 6) {
-                        Image(nsImage: NSWorkspace.shared.icon(for: UTType(mimeType: a.contentType) ?? .data))
-                            .resizable()
-                            .frame(width: 18, height: 18)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(a.filename).lineLimit(1).truncationMode(.middle)
-                            switch a.state {
-                            case .uploading: Text("Uploading…").foregroundStyle(.secondary)
-                            case .done: Text(a.size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
-                            case .failed(let m): Text(m).foregroundStyle(.red)
-                            }
-                        }
-                        .font(.caption)
-                        .frame(maxWidth: 180, alignment: .leading)
-                        if case .uploading = a.state { ProgressView().controlSize(.mini) }
-                        if case .failed = a.state {
-                            Button { model.retry(a.id) } label: { Image(systemName: "arrow.clockwise") }
-                                .buttonStyle(.borderless)
-                                .help("Try Again")
-                        }
-                        Button { model.remove(a.id) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            .buttonStyle(.borderless)
-                            .help("Remove")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "paperclip").foregroundStyle(.secondary)
+                Text(summary).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Add…", action: add)
+                    .buttonStyle(.link)
+                    .font(.caption)
+            }
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    if model.isForward && model.includeOriginalAttachments {
+                        Label("Original attachments", systemImage: "paperclip")
+                            .font(.caption)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))
                     }
-                    .padding(.leading, 8)
-                    .padding(.trailing, 6)
-                    .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.1)))
+                    ForEach(model.attachments) { a in
+                        AttachmentTile(attachment: a, retry: { model.retry(a.id) }, remove: { model.remove(a.id) })
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.never)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Attachments")
+        .accessibilityIdentifier("compose.attachments")
+    }
+
+    private var summary: String {
+        let n = model.attachments.count
+        let total = model.attachments.reduce(Int64(0)) { $0 + $1.size }
+        let files = n == 1 ? String(localized: "1 attachment") : String(localized: "\(n) attachments")
+        return n == 0 ? String(localized: "Original attachments") : "\(files) · \(total.formatted(.byteCount(style: .file)))"
+    }
+}
+
+private struct AttachmentTile: View {
+    let attachment: ComposeAttachment
+    let retry: () -> Void
+    let remove: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            preview
+                .frame(width: 34, height: 34)
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(attachment.filename).lineLimit(1).truncationMode(.middle)
+                switch attachment.state {
+                case .uploading: Text("Uploading…").foregroundStyle(.secondary)
+                case .done: Text(attachment.size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+                case .failed(let m): Text(m).foregroundStyle(.red).lineLimit(1)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .font(.caption)
+            .frame(maxWidth: 170, alignment: .leading)
+            if case .uploading = attachment.state { ProgressView().controlSize(.mini) }
+            if case .failed = attachment.state {
+                Button(action: retry) { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless)
+                    .help("Try Again")
+                    .accessibilityLabel("Try Again")
+            }
+            Button(action: remove) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                .buttonStyle(.borderless)
+                .help("Remove")
+                .accessibilityLabel("Remove \(attachment.filename)")
+                .opacity(hover ? 1 : 0.55)
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(hover ? 0.14 : 0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.06)))
+        .onHover { hover = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("compose.attachment")
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        if UTType(mimeType: attachment.contentType)?.conforms(to: .image) == true, let data = attachment.data, let img = NSImage(data: data) {
+            Image(nsImage: img).resizable().scaledToFill()
+        } else {
+            Image(nsImage: NSWorkspace.shared.icon(for: UTType(mimeType: attachment.contentType) ?? .data))
+                .resizable()
+                .scaledToFit()
+                .padding(2)
         }
     }
 }

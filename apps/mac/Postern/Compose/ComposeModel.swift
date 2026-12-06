@@ -11,6 +11,8 @@ struct ComposeRequest: Codable, Hashable, Sendable {
         case new(identityId: ID?, to: [Address])
         case reply(mode: ReplyMode, messageId: ID, threadId: ID)
         case draft(id: ID)
+        /// A mailto: link (recipients, subject, text).
+        case mailto(MailtoLink)
     }
 
     var id = UUID()
@@ -134,6 +136,18 @@ final class ComposeModel: Identifiable {
             self.to = to
             signature = nonEmpty(identity?.signatureHtml)
             editor.setHTML(DraftHTML.emptyBody, images: [:])
+        case .mailto(let link):
+            identityId = store.defaultIdentity?.id
+            to = link.to
+            cc = link.cc
+            bcc = link.bcc
+            showCc = !link.cc.isEmpty
+            showBcc = !link.bcc.isEmpty
+            subject = link.subject
+            signature = nonEmpty(identity?.signatureHtml)
+            editor.setHTML(link.body.isEmpty ? DraftHTML.emptyBody : link.bodyHTML, images: [:])
+            // The link's content is worth keeping as a draft even before the first keystroke.
+            if !link.to.isEmpty || !link.subject.isEmpty || !link.body.isEmpty { changedAfterLoad = true }
         case .reply(let mode, let messageId, let threadId):
             self.threadId = threadId
             replyMode = mode
@@ -166,6 +180,26 @@ final class ComposeModel: Identifiable {
             }
         }
         saveState = created ? .saved(Date()) : .clean
+        if changedAfterLoad {
+            changedAfterLoad = false
+            loadingContent = false
+            changed()
+        }
+    }
+
+    /// Set by a load whose content should be saved without an edit (a mailto: link).
+    private var changedAfterLoad = false
+
+    /// A reply written in a notification: the Hub's reply prefill with `text` on top, sent at
+    /// once with the account's undo-send delay. Returns nil when it couldn't be sent.
+    static func quickReply(store: MailStore, messageId: ID, threadId: ID, text: String) async -> (OutboxItem?, String?) {
+        let m = ComposeModel(store: store, request: .init(kind: .reply(mode: .reply, messageId: messageId, threadId: threadId)))
+        await m.load()
+        if case .failed(let e) = m.phase { return (nil, e) }
+        m.editor.setHTML(MailtoLink.textToHTML(text), images: [:])
+        let item = await m.send()
+        if item == nil, case .failed(let e) = m.phase { return (nil, e) }
+        return (item, nil)
     }
 
     private func nonEmpty(_ s: String?) -> String? {
@@ -352,6 +386,34 @@ final class ComposeModel: Identifiable {
     func restoreSignature() {
         signatureRemoved = false
         if signature == nil { signature = nonEmpty(identity?.signatureHtml) }
+        changed()
+    }
+
+    /// Signatures that can be put under this message (Mail's Signature pop-up): every address's
+    /// own signature, the sender's first, each text once.
+    var signatureChoices: [Identity] {
+        var seen = Set<String>()
+        let ordered = (identity.map { [$0] } ?? []) + store.identities.filter { $0.id != identityId }
+        return ordered.filter { i in
+            guard let s = nonEmpty(i.signatureHtml) else { return false }
+            return seen.insert(s).inserted
+        }
+    }
+
+    /// The address whose signature is under the message now (nil: none, or edited by hand).
+    var signatureChoiceId: ID? {
+        guard !signatureRemoved, let sig = signature else { return nil }
+        return signatureChoices.first { nonEmpty($0.signatureHtml) == sig }?.id
+    }
+
+    /// Puts another address's signature under the message, or none (nil).
+    func chooseSignature(_ identityId: ID?) {
+        guard let identityId, let sig = nonEmpty(store.identity(identityId)?.signatureHtml) else {
+            removeSignature()
+            return
+        }
+        signature = sig
+        signatureRemoved = false
         changed()
     }
 

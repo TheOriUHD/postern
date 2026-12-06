@@ -361,7 +361,7 @@ final class WindowModel {
 
     /// Applies commands at once (lists animate), sends them, offers Undo in the toast and in
     /// Edit ▸ Undo. Moves to the next conversation when the open one leaves the list.
-    func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil) {
+    func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, onDone: (@MainActor () -> Void)? = nil) {
         let before = selection
         let ids = list.threads.map(\.id)
         let firstIndex = ids.firstIndex { before.contains($0) } ?? 0
@@ -387,6 +387,7 @@ final class WindowModel {
                 await list.refresh()
                 return
             }
+            onDone?()
         }
         guard let label else { return }
         if let inverse, !inverse.isEmpty {
@@ -615,7 +616,10 @@ final class WindowModel {
 
     func allowImages(_ key: String, message: Message) {
         act([.senderAllowImages(email: key, allow: true)], label: String(localized: "Always Load Images"),
-            note: key.hasPrefix("@") ? String(localized: "Pictures from \(key.dropFirst()) will load") : String(localized: "Pictures from \(key) will load"))
+            note: key.hasPrefix("@") ? String(localized: "Pictures from \(key.dropFirst()) will load") : String(localized: "Pictures from \(key) will load")) { [weak self] in
+            // Other messages from the same sender or domain in this conversation load theirs too.
+            self?.detail?.reloadBodiesForPictureSetting(from: key)
+        }
         detail?.loadRemoteImages(message.id)
     }
 

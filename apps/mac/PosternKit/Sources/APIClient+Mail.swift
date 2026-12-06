@@ -6,6 +6,13 @@ import UniformTypeIdentifiers
 extension APIClient {
     // MARK: Drafts
 
+    /// GET /threads/lookup?messageIdHeader=: this device's thread for a Message-ID (nil: none).
+    public func lookupThread(messageIdHeader: String) async throws -> ID? {
+        struct Lookup: Decodable { var threadId: String? }
+        let r: Lookup = try await send("GET", "/api/v1/threads/lookup", query: [URLQueryItem(name: "messageIdHeader", value: messageIdHeader)])
+        return r.threadId
+    }
+
     public func drafts() async throws -> [Draft] {
         struct R: Decodable { var drafts: [Draft]? }
         return try await send("GET", "/api/v1/drafts", as: R.self).drafts ?? []

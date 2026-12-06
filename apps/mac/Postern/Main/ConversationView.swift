@@ -40,6 +40,7 @@ struct ConversationView: View {
                         }
                         .padding(.bottom, 28)
                     }
+                    .accessibilityIdentifier("conversation")
                     .onChange(of: model.inlineReply?.id) { _, id in
                         if id != nil { withAnimation { proxy.scrollTo("reply", anchor: .bottom) } }
                     }
@@ -47,6 +48,18 @@ struct ConversationView: View {
             }
         }
         .background(Color(nsColor: .textBackgroundColor))
+        // A changed "Pictures in messages" applies to what is already open.
+        .onChange(of: store.settings.remoteImages) { _, _ in detail.reloadBodiesForPictureSetting() }
+        // Handoff: the conversation can be continued on another Mac signed in to the same Hub.
+        // Thread ids are per device, so the newest message's Message-ID identifies it.
+        .userActivity(SystemIntegration.conversationActivity, isActive: handoffHeader != nil) { activity in
+            activity.title = subject
+            activity.isEligibleForHandoff = true
+            activity.isEligibleForSearch = false
+            activity.isEligibleForPublicIndexing = false
+            activity.userInfo = ["messageIdHeader": handoffHeader ?? ""]
+            activity.requiredUserInfoKeys = ["messageIdHeader"]
+        }
     }
 
     // MARK: Header
@@ -85,6 +98,7 @@ struct ConversationView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Unsubscribe from this mailing list and archive the conversation")
+                        .accessibilityIdentifier("unsubscribe")
                     }
                 }
             }
@@ -92,6 +106,10 @@ struct ConversationView: View {
         .padding(.horizontal, 20)
         .padding(.top, 18)
         .padding(.bottom, 12)
+    }
+
+    private var handoffHeader: String? {
+        detail.messages.last { !$0.isDraft && !$0.messageIdHeader.isEmpty }?.messageIdHeader
     }
 
     private var subject: String {
@@ -257,11 +275,15 @@ private struct ScreenerBanner: View {
             }
             Spacer()
             Button("Screen Out") { model.screen(email, allow: false) }
+                .accessibilityIdentifier("screener.out")
             Button("Allow") { model.screen(email, allow: true) }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("screener.allow")
         }
         .padding(12)
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("screenerBanner")
     }
 }
 
@@ -349,8 +371,15 @@ struct MessageView: View {
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
         .background(hovering && !expanded ? Color.primary.opacity(0.035) : .clear)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        // "contain", not "combine": the hover bar's buttons stay reachable on their own. VoiceOver
+        // also gets them as actions, since the bar only shows under the pointer.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("\(message.from.displayName), \(MailDate.long(message.date))\(message.seen ? "" : ", unread")"))
+        .accessibilityIdentifier("message.header")
+        .accessibilityAction { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
+        .accessibilityAction(named: "Reply") { model.reply(.reply, to: message) }
+        .accessibilityAction(named: "Reply All") { model.reply(.replyAll, to: message) }
+        .accessibilityAction(named: "Forward") { model.reply(.forward, to: message) }
         .accessibilityHint(expanded ? "Folds this message" : "Shows this message")
     }
 
@@ -372,6 +401,8 @@ struct MessageView: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .help("More")
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("message.hover.more")
         }
         .padding(.horizontal, 4)
         .background(.regularMaterial, in: Capsule())
@@ -385,6 +416,7 @@ struct MessageView: View {
         .buttonStyle(.borderless)
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("message.hover." + symbol)
     }
 
     @ViewBuilder
@@ -495,10 +527,13 @@ private struct RemoteImagesBanner: View {
             .menuStyle(.borderedButton)
             .controlSize(.small)
             .fixedSize()
+            .accessibilityIdentifier("remoteImages.load")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("remoteImagesBanner")
     }
 
     /// A company's domain (not a free mail provider's, where "everyone" would be allowed).
@@ -617,6 +652,8 @@ private struct InviteCard: View {
         }
         .padding(12)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("invite")
     }
 
     private func rsvp(_ label: LocalizedStringKey, _ value: String) -> some View {
@@ -629,6 +666,8 @@ private struct InviteCard: View {
         .buttonStyle(.bordered)
         .tint(invite.myStatus == value ? .accentColor : nil)
         .controlSize(.small)
+        .accessibilityAddTraits(invite.myStatus == value ? .isSelected : [])
+        .accessibilityIdentifier("invite." + value)
     }
 
     private var timeText: String {

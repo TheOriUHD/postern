@@ -102,6 +102,7 @@ struct ThreadListView: View {
             }
         }
         .listStyle(.inset)
+        .accessibilityIdentifier("threadList")
         .environment(\.defaultMinListRowHeight, ThreadRow.minHeight(density))
         .contextMenu(forSelectionType: ID.self) { ids in
             ThreadActionsMenu(model: model, ids: ids)
@@ -169,7 +170,19 @@ struct ThreadRow: View {
         }
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.backgroundProminence) private var prominence
+
     private var unread: Bool { thread.isUnread }
+
+    /// The date of an unread conversation is in the accent colour, lifted in dark mode so small
+    /// text keeps its contrast (#3b6cf6 on the dark list is under 4:1). On a selected row
+    /// (accent background) it follows the row's text colour, else it would vanish.
+    private var dateStyle: AnyShapeStyle {
+        if prominence == .increased { return AnyShapeStyle(.secondary) }
+        guard unread else { return AnyShapeStyle(.secondary) }
+        return colorScheme == .dark ? AnyShapeStyle(Color.accentColor.mix(with: .white, by: 0.35)) : AnyShapeStyle(Color.accentColor)
+    }
 
     var body: some View {
         HStack(alignment: density == .compact ? .center : .top, spacing: 8) {
@@ -183,6 +196,7 @@ struct ThreadRow: View {
         .padding(.vertical, density == .compact ? 2 : 4)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
+        .accessibilityIdentifier("threadRow")
     }
 
     /// Unread dot and, with several mailboxes, a slim bar in the mailbox colour.
@@ -195,7 +209,7 @@ struct ThreadRow: View {
                     .padding(.top, density == .compact ? 0 : 2)
             }
             Circle()
-                .fill(unread ? Color.accentColor : .clear)
+                .fill(unread ? (prominence == .increased ? Color.white : Color.accentColor) : .clear)
                 .frame(width: 8, height: 8)
                 .padding(.top, density == .compact ? 0 : 5)
         }
@@ -222,7 +236,7 @@ struct ThreadRow: View {
                 icons
                 Text(dateText)
                     .font(.caption)
-                    .foregroundStyle(unread ? Color.accentColor : .secondary)
+                    .foregroundStyle(dateStyle)
                     .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize()
@@ -264,7 +278,7 @@ struct ThreadRow: View {
             icons
             Text(dateText)
                 .font(.caption)
-                .foregroundStyle(unread ? Color.accentColor : .secondary)
+                .foregroundStyle(dateStyle)
                 .monospacedDigit()
                 .fixedSize()
         }
@@ -310,13 +324,14 @@ struct ThreadRow: View {
 
     private var senders: String {
         let me = Set(store.mailboxes.map { $0.email.lowercased() })
-        let names = thread.participants.map { a -> String in
-            me.contains(a.email.lowercased()) ? String(localized: "me") : (a.name?.split(separator: " ").first.map(String.init) ?? a.email)
-        }
+        // First names for people only: "The Daily Byte" stays whole instead of becoming "The".
+        let names = thread.participants.map { $0.shortName(me: me, meLabel: String(localized: "me")) }
         var seen = Set<String>()
         let unique = names.filter { seen.insert($0).inserted }
         if unique.count <= 1 { return thread.lastFrom.displayName }
-        return unique.prefix(3).joined(separator: ", ")
+        if unique.count <= 3 { return unique.joined(separator: ", ") }
+        // Like the web: the first participant, then the last two.
+        return "\(unique[0]) … \(unique.suffix(2).joined(separator: ", "))"
     }
 
     private func highlighted(_ text: String) -> AttributedString {

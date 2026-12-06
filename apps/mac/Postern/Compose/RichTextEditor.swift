@@ -15,8 +15,20 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     private(set) var isStrike = false
     private(set) var listKind: ListKind?
     private(set) var quoteLevel = 0
+    private(set) var style: RichTextStyle = .body
+    /// The chosen colour at the selection ("#rrggbb"), nil for the default text colour.
+    private(set) var colorHex: String?
+    /// The text view has keyboard focus (the format bar shows what applies there).
+    private(set) var isFocused = false
 
     enum ListKind { case bullet, numbered }
+
+    /// The colours of the format bar's colour menu (Mail's palette, readable in light and dark).
+    static let palette: [(name: String, hex: String)] = [
+        (String(localized: "Red"), "#d93025"), (String(localized: "Orange"), "#e8710a"), (String(localized: "Yellow"), "#b58b00"),
+        (String(localized: "Green"), "#188038"), (String(localized: "Blue"), "#1a73e8"), (String(localized: "Purple"), "#8430ce"),
+        (String(localized: "Grey"), "#6b6b70"),
+    ]
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var onFiles: (([URL], Bool) -> Void)?
@@ -67,6 +79,7 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         tv.minSize = NSSize(width: 0, height: 120)
         tv.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         tv.setAccessibilityLabel(String(localized: "Message text"))
+        tv.setAccessibilityIdentifier("compose.body")
         tv.registerForDraggedTypes([.fileURL, .png, .tiff, .URL, .string])
     }
 
@@ -280,6 +293,59 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         updateState()
     }
 
+    /// Body, Heading or Subheading for the paragraphs of the selection.
+    func setStyle(_ new: RichTextStyle) {
+        guard let s = textView.textStorage else { return }
+        let paras = (s.string as NSString).paragraphRange(for: textView.selectedRange())
+        if paras.length == 0 {
+            var t = textView.typingAttributes
+            t[.font] = new.font(base: Self.baseFont)
+            t[.posternHeading] = new == .body ? nil : new.rawValue
+            textView.typingAttributes = t
+            updateState()
+            return
+        }
+        guard textView.shouldChangeText(in: paras, replacementString: nil) else { return }
+        s.beginEditing()
+        s.enumerateAttribute(.font, in: paras) { v, r, _ in
+            let f = (v as? NSFont) ?? Self.baseFont
+            let italic = NSFontManager.shared.traits(of: f).contains(.italicFontMask)
+            var font = new.font(base: Self.baseFont)
+            if italic { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
+            s.addAttribute(.font, value: font, range: r)
+        }
+        if new == .body { s.removeAttribute(.posternHeading, range: paras) } else { s.addAttribute(.posternHeading, value: new.rawValue, range: paras) }
+        s.endEditing()
+        textView.didChangeText()
+        var t = textView.typingAttributes
+        t[.font] = new.font(base: Self.baseFont)
+        t[.posternHeading] = new == .body ? nil : new.rawValue
+        textView.typingAttributes = t
+        updateState()
+    }
+
+    /// Colours the selection (or what is typed next); nil goes back to the default colour.
+    func setColor(_ hex: String?) {
+        let color = hex.flatMap(NSColor.init(posternHex:))
+        apply { s, r in
+            if let hex, let color {
+                s.addAttribute(.foregroundColor, value: color, range: r)
+                s.addAttribute(.posternColor, value: hex, range: r)
+            } else {
+                s.removeAttribute(.posternColor, range: r)
+                s.addAttribute(.foregroundColor, value: NSColor.textColor, range: r)
+            }
+        } typing: { attrs in
+            attrs[.foregroundColor] = color ?? NSColor.textColor
+            attrs[.posternColor] = color == nil ? nil : hex
+        }
+    }
+
+    /// The format bar's Quote button: quotes the paragraphs, or unquotes them.
+    func toggleQuote() {
+        changeQuoteLevel(quoteLevel > 0 ? -quoteLevel : 1)
+    }
+
     func changeQuoteLevel(_ delta: Int) {
         guard let s = textView.textStorage else { return }
         let paras = (s.string as NSString).paragraphRange(for: textView.selectedRange())
@@ -313,7 +379,9 @@ final class RichTextController: NSObject, NSTextViewDelegate {
                 style.firstLineHeadIndent = CGFloat(level) * 14
             }
             s.addAttribute(.paragraphStyle, value: style, range: sub)
-            s.addAttribute(.foregroundColor, value: level > 0 ? NSColor.secondaryLabelColor : NSColor.textColor, range: sub)
+            s.enumerateAttribute(.posternColor, in: sub) { c, run, _ in
+                if c == nil { s.addAttribute(.foregroundColor, value: level > 0 ? NSColor.secondaryLabelColor : NSColor.textColor, range: run) }
+            }
         }
     }
 
@@ -394,6 +462,22 @@ final class RichTextController: NSObject, NSTextViewDelegate {
                 return true
             }
         }
+        // Return at the end of a heading goes on in body text (as in the web editor).
+        if selector == #selector(NSResponder.insertNewline(_:)), style != .body, textView.selectedRange().length == 0 {
+            let ns = textView.string as NSString
+            let loc = textView.selectedRange().location
+            let p = ns.paragraphRange(for: NSRange(location: loc, length: 0))
+            let atEnd = loc >= NSMaxRange(p) - ((p.length > 0 && ns.character(at: NSMaxRange(p) - 1) == 0x0A) ? 1 : 0)
+            if atEnd {
+                var body = textView.typingAttributes
+                body[.font] = Self.baseFont
+                body[.posternHeading] = nil
+                textView.insertText(NSAttributedString(string: "\n", attributes: body), replacementRange: textView.selectedRange())
+                textView.typingAttributes = body
+                updateState()
+                return true
+            }
+        }
         // Return on an empty list item ends the list, as in Mail.
         if selector == #selector(NSResponder.insertNewline(_:)), listKind != nil {
             let ns = textView.string as NSString
@@ -428,7 +512,13 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         let lists = (attrs[.paragraphStyle] as? NSParagraphStyle)?.textLists ?? []
         listKind = lists.last.map { RichTextHTMLIsOrdered($0) ? .numbered : .bullet }
         quoteLevel = attrs[.posternQuote] as? Int ?? 0
+        style = (attrs[.posternHeading] as? Int).flatMap(RichTextStyle.init(rawValue:)) ?? .body
+        colorHex = attrs[.posternColor] as? String
+        isFocused = tv.window?.firstResponder === tv
     }
+
+    /// Called by the text view when it gains or loses keyboard focus.
+    func focusChanged() { updateState() }
 }
 
 func RichTextHTMLIsOrdered(_ l: NSTextList) -> Bool {
@@ -441,6 +531,18 @@ func RichTextHTMLIsOrdered(_ l: NSTextList) -> Bool {
 /// The text view: pasted and dropped pictures become inline images, other files attachments.
 final class ComposeTextView: NSTextView {
     weak var controller: RichTextController?
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        DispatchQueue.main.async { [weak self] in self?.controller?.focusChanged() }
+        return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        DispatchQueue.main.async { [weak self] in self?.controller?.focusChanged() }
+        return ok
+    }
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
         [.fileURL, .png, .tiff] + super.readablePasteboardTypes
@@ -502,4 +604,12 @@ struct RichTextEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSScrollView, context: Context) {}
+}
+
+extension NSColor {
+    /// "#rrggbb" in sRGB.
+    convenience init?(posternHex hex: String) {
+        guard hex.wholeMatch(of: /#[0-9a-fA-F]{6}/) != nil, let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(srgbRed: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
 }

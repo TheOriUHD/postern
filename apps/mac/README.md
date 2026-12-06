@@ -52,7 +52,9 @@ Debug builds also read these environment variables (not compiled into Release):
 
 | Variable | Effect |
 |---|---|
-| `POSTERN_DEV_HUB_URL`, `POSTERN_DEV_HUB_TOKEN` | Use this Hub and desktop device token instead of the browser sign-in (stored in the keychain like a normal sign-in). |
+| `POSTERN_DEV_HUB_URL`, `POSTERN_DEV_HUB_TOKEN` | Use this Hub and device token instead of the browser sign-in (stored in the keychain like a normal sign-in). |
+| `POSTERN_DEV_KEYCHAIN_SERVICE=env` | Take the sign-in from the two variables above only; nothing is read from or written to the keychain (your own sign-in stays untouched, and it works while the keychain is locked). |
+| `POSTERN_DEV_NO_NOTIFICATION_PROMPT=1` | Don't ask for notification permission (the system alert would cover the window in UI tests). |
 | `POSTERN_DEV_SIDEBAR=<view>` | Start in another list, for example `starred`. |
 | `POSTERN_DEV_OPEN=<n>` | Open the n-th conversation of the list after loading. |
 | `POSTERN_DEV_SCRIPT="step;step…"` | Run actions after loading (see `Postern/Support/DevScript.swift`: `open 0;do thread.archive;undo;compose a@x.test|Hi|Text;send;shot name` …). Each step is logged to `tmp/devscript.log` in the app's container. |
@@ -75,10 +77,13 @@ PosternKit/Sources/
   Keychain.swift             the stored sign-in
   EmailDocument.swift        the HTML document a message body is shown in (CSP, dark mode, sizing)
 PosternKit/Tests/            decoding tests on JSON shaped like the real API; sign-in, query, document tests
+PosternUITests/              XCUITests that drive the app against a dev Hub (scripts/ui-test.sh)
 Postern/App/                 the App, menu commands, Settings
 Postern/Onboarding/          the welcome window (Hub address, sign-in)
 Postern/Main/                window model, sidebar, conversation list, conversation, mail web view
-Postern/Support/             colours, dates, avatars, device name
+Postern/Support/             colours, dates, avatars, device name; SystemIntegration (notifications,
+                             mailto:, Dock badge, menu bar extra, quick-compose hot key, Handoff,
+                             sign-in approval)
 Postern/Resources/           assets, generated Info.plist and entitlements
 ```
 
@@ -101,10 +106,29 @@ checked against a development Hub, and notes what the engine API cannot do.
   identities and signatures, attachments and inline images, autosave with conflict handling,
   send later, reminders, and undo send.
 - Single-key shortcuts and g-sequences (honouring custom keys), the ⌘K palette, a full menu bar,
-  a customisable toolbar.
+  a customisable toolbar (Apple Mail's short default set).
+- On the Mac: notifications with Archive / Mark as Read / Reply, `mailto:` and "default mail
+  app", Dock badge, an optional menu bar extra and quick-compose shortcut, sign-in approval
+  from anywhere, Handoff of the open conversation between Macs.
+
+## Tests
+
+```sh
+# Unit tests (no signing needed):
+xcodebuild -scheme Postern -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test -only-testing:PosternKitTests
+# UI tests against a throwaway dev Hub with devmail (needs an unlocked Mac and code signing):
+scripts/ui-test.sh                    # all; v3-*.png screenshots go to build/screenshots
+scripts/ui-test.sh ScreenshotTour     # one class, or Class/testMethod
+```
+
+`scripts/ui-test.sh` builds the Hub and devmail into a temporary folder, sets up a test admin
+with two devmail mailboxes, signs in two test devices (one for the app, one for "another
+device" changes), runs the `PosternUITests` scheme and stops everything. The first run asks to
+let Xcode's test runner control the computer.
 
 ## What is next
 
 - A CI job that builds the macOS engine, and a smoke test in a sandboxed test host.
 - Pairing with a code from another device. The Hub gives desktop clients a cookie when pairing, not a token, so this needs a Hub change first.
-- Steps 5 to 7 of the plan: notifications, Spotlight, Handoff, an accessibility audit, localisation, the App Store.
+- A share extension (share a page or file into a new message): needs an app group and a shared keychain item.
+- Steps 5 to 7 of the plan: Spotlight, a full accessibility audit, localisation, the App Store.

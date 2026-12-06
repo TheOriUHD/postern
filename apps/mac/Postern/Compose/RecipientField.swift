@@ -27,6 +27,7 @@ struct RecipientField: NSViewRepresentable {
     let api: APIClient
     var placeholder: String = ""
     var onFocus: (() -> Void)?
+    var identifier: String = "compose.to"
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -46,6 +47,7 @@ struct RecipientField: NSViewRepresentable {
         f.lineBreakMode = .byWordWrapping
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         f.objectValue = addresses.map(RecipientToken.init)
+        f.setAccessibilityIdentifier(identifier)
         return f
     }
 

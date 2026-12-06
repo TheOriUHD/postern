@@ -109,6 +109,7 @@ struct ToastOverlay: View {
                 .id(t.id)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier("toast")
             }
         }
         .animation(.spring(duration: 0.3, bounce: 0.15), value: center.toast)

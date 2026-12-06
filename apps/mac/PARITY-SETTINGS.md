@@ -51,7 +51,7 @@ running). **Done differently** = native, but a different path than the web, with
 | Rename a device | Done |
 | Sign a device out (confirm) | Done |
 | Connect a device: code, QR code (CoreImage), countdown, copy link, new code | Done |
-| Approve or deny a device's sign-in, with a password prompt when the Hub asks for it again (`reauth_required`) | **Done differently**: requests arrive over the WebSocket while the Connect a Device sheet is open, which is where you are when you pair. The web also shows them on any page; on a Mac that would need a global listener in the app shell. |
+| Approve or deny a device's sign-in, with a password prompt when the Hub asks for it again (`reauth_required`) | Done, app-wide as on the web: the request arrives over the engine's WebSocket and opens a small "Sign-In Request" window wherever you are (or a notification when Postern is in the background). Deny is the default key. The Connect a Device sheet closes when the prompt appears. |
 
 ## Mail
 
@@ -118,7 +118,7 @@ running). **Done differently** = native, but a different path than the web, with
 | Notifications on this Mac, sound | Done (per-device settings) |
 | Banners and alerts | Done: opens System Settings ▸ Notifications |
 | Notifications in this browser (web push) | **N/A**: web push is for browsers. A Mac app's notifications come from the engine through macOS. |
-| Default mail app | **Done differently**: the row uses `NSWorkspace.setDefaultApplication(at:toOpenURLsWithScheme: "mailto")`. It only shows once the app declares `mailto` in its Info.plist (`CFBundleURLTypes`) and handles those links. Both belong to compose (not part of this work), so the row stays hidden until then, rather than being a dead control. |
+| Default mail app | Done: the row uses `NSWorkspace.setDefaultApplication(at:toOpenURLsWithScheme: "mailto")`. The app declares `mailto` (`CFBundleURLTypes`) and opens those links as a filled New Message. |
 
 ### Appearance, Reading & sending, Keyboard shortcuts, AI assist
 | Option | Status |
@@ -136,12 +136,13 @@ running). **Done differently** = native, but a different path than the web, with
 |---|---|
 | Opening at login | Done: This Mac ▸ Open at login (`SMAppService`, sandbox-safe) |
 | Spelling | **N/A as a setting**: every Mac text view follows Edit ▸ Spelling and Grammar. |
-| Menu bar / tray icon | **Not built, a decision for the owner**: the wrapper needs a tray icon because it has no native Dock badge. The native app has the Dock (and Apple Mail has no menu bar icon). If wanted, it is a `MenuBarExtra` scene in the app shell, not a setting. |
-| Quick-compose global shortcut | **Not built, a decision for the owner**: a system-wide hotkey (Carbon `RegisterEventHotKey` works in the sandbox) belongs with the compose window, which another part of the app owns. |
+| Menu bar / tray icon | Done: This Mac ▸ Show in the menu bar (off by default): unread count, the newest unread mail, New Message, Get New Mail. Plus This Mac ▸ Dock badge (unread in Inbox, or off). |
+| Quick-compose global shortcut | Done: This Mac ▸ Quick compose shortcut (off by default; ⌃⌥⌘N, with a key recorder). Carbon `RegisterEventHotKey`, which works in the sandbox and needs no Accessibility permission; if another app holds the combination, the pane says so. |
 
 ### This Mac (Mac only)
 Hub address and name, signed-in account, this Mac's device name, mail engine status and
-version, changes waiting for the Hub, open at login, sign out.
+version, changes waiting for the Hub, open at login, Dock badge, menu bar, quick compose
+shortcut, sign out.
 
 ## Hub (admins)
 

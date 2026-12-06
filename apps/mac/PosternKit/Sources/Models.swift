@@ -679,6 +679,8 @@ public enum ServerMessage: Sendable, Equatable {
     case engineStatus(hubOnline: Bool, pendingChanges: Int)
     case sessionRevoked
     case notification(MailNotification)
+    /// Someone used a "Connect a device" code: approve or deny it (shown wherever the user is).
+    case pairingRequest(DevicesPairingRequest)
     case pong
     case error(code: String, message: String)
     case other(type: String)
@@ -711,6 +713,8 @@ public enum ServerMessage: Sendable, Equatable {
     public static func parse(_ data: Data) -> ServerMessage? {
         guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
         switch r.type {
+        case "pairing.request":
+            return DevicesPairingRequest.parse(String(decoding: data, as: UTF8.self)).map(ServerMessage.pairingRequest) ?? .other(type: r.type)
         case "hello": return .hello(cursor: r.cursor ?? 0, deviceId: r.deviceId ?? "")
         case "changes": return .changes(cursor: r.cursor ?? 0)
         case "engine.status": return .engineStatus(hubOnline: r.hubOnline ?? false, pendingChanges: r.pendingChanges ?? 0)

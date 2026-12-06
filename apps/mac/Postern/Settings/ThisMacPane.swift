@@ -1,3 +1,4 @@
+import AppKit
 import PosternKit
 import ServiceManagement
 import SwiftUI
@@ -9,6 +10,12 @@ struct ThisMacPane: View {
     @State private var engine = EngineHost.status()
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginNote: String?
+    @AppStorage(SystemIntegration.dockBadgeKey) private var dockBadge = "inbox"
+    @AppStorage(SystemIntegration.menuBarKey) private var menuBarExtra = false
+    @AppStorage(QuickComposeHotKey.enabledKey) private var quickCompose = false
+    @State private var combo = QuickComposeHotKey.combo
+    @State private var recording = false
+    @State private var hotKeyNote: String?
 
     var body: some View {
         Form {
@@ -33,6 +40,41 @@ struct ThisMacPane: View {
                 Text("Startup")
             } footer: {
                 Text("Spelling and grammar checking follow Edit ▸ Spelling and Grammar, like in every Mac app.").foregroundStyle(.secondary)
+            }
+            Section {
+                Picker(selection: $dockBadge) {
+                    Text("Unread in Inbox").tag("inbox")
+                    Text("Off").tag("off")
+                } label: {
+                    Text("Dock badge")
+                    Text("The number on Postern's icon in the Dock.")
+                }
+                Toggle(isOn: $menuBarExtra) {
+                    Text("Show in the menu bar")
+                    Text("Unread count, the newest mail and New Message, from the menu bar.")
+                }
+                .accessibilityIdentifier("thisMac.menuBar")
+                Toggle(isOn: $quickCompose) {
+                    Text("Quick compose shortcut")
+                    Text(hotKeyNote ?? "Press \(combo.display) in any app to write a new message.")
+                }
+                .accessibilityIdentifier("thisMac.quickCompose")
+                if quickCompose {
+                    LabeledContent("Shortcut") {
+                        HotKeyRecorder(combo: $combo, recording: $recording)
+                    }
+                }
+            } header: {
+                Text("On this Mac")
+            }
+            .onChange(of: combo) { _, c in
+                QuickComposeHotKey.combo = c
+                QuickComposeHotKey.shared.apply()
+                hotKeyNote = QuickComposeHotKey.shared.failure
+            }
+            .onChange(of: quickCompose) { _, _ in
+                QuickComposeHotKey.shared.apply()
+                hotKeyNote = QuickComposeHotKey.shared.failure
             }
             Section("Mail engine") {
                 LabeledContent("Status", value: engineText)
@@ -86,5 +128,59 @@ struct ThisMacPane: View {
         }
         if engine.signedOut { return String(localized: "Signed out by the Hub") }
         return engine.error.map { String(localized: "Stopped (\($0))") } ?? String(localized: "Stopped")
+    }
+}
+
+/// Records a global shortcut: click, then press the keys (⌘, ⌃ or ⌥ plus a key). Esc cancels.
+struct HotKeyRecorder: View {
+    @Binding var combo: QuickComposeHotKey.Combo
+    @Binding var recording: Bool
+    @State private var monitor: Any?
+    @State private var hint: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                recording ? stop() : start()
+            } label: {
+                Text(recording ? String(localized: "Type the Shortcut…") : combo.display)
+                    .font(.system(.body, design: .rounded).weight(.medium))
+                    .frame(minWidth: 110)
+            }
+            .accessibilityIdentifier("thisMac.quickComposeRecorder")
+            .accessibilityLabel(recording ? "Type the shortcut" : "Shortcut \(combo.display). Click to change.")
+            if combo != .default {
+                Button("Reset") { combo = .default }.buttonStyle(.link)
+            }
+            if let hint { Text(hint).font(.caption).foregroundStyle(.red) }
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func start() {
+        recording = true
+        hint = nil
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            if e.keyCode == 53 { // Esc
+                stop()
+                return nil
+            }
+            let flags = e.modifierFlags.intersection([.command, .option, .control, .shift])
+            let key = (e.charactersIgnoringModifiers ?? "").uppercased()
+            let c = QuickComposeHotKey.Combo(keyCode: UInt32(e.keyCode), modifiers: flags.rawValue, key: key.isEmpty ? "?" : key)
+            if c.isAcceptable {
+                combo = c
+                stop()
+            } else {
+                hint = String(localized: "Use ⌘, ⌃ or ⌥ with a key.")
+            }
+            return nil
+        }
+    }
+
+    private func stop() {
+        recording = false
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }

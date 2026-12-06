@@ -6,6 +6,7 @@ import SwiftUI
 struct PosternApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var session: AppSession
+    @AppStorage(SystemIntegration.menuBarKey) private var menuBarShown = false
 
     init() {
         #if DEBUG
@@ -66,6 +67,27 @@ struct PosternApp: App {
         }
         .defaultSize(width: 900, height: 640)
         .restorationBehavior(.disabled)
+
+        // A device asks to sign in with a "Connect a Device" code: shown over everything.
+        Window("Sign-In Request", id: PairingCenter.windowID) {
+            PairingApprovalWindow()
+                .environment(session)
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+        .windowLevel(.floating)
+        .defaultPosition(.center)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+
+        // Optional (Settings ▸ This Mac): unread count, newest mail, New Message.
+        MenuBarExtra(isInserted: $menuBarShown) {
+            MenuBarMenu()
+                .environment(session)
+        } label: {
+            MenuBarLabel()
+        }
+        .menuBarExtraStyle(.menu)
     }
 }
 
@@ -74,8 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var session: AppSession?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let s = Self.session, s.hasSavedSession {
-            Task { await s.resume() }
+        if let s = Self.session {
+            SystemIntegration.shared.start(session: s)
+            if s.hasSavedSession { Task { await s.resume() } }
         }
         #if DEBUG
         SettingsDevLaunch.openIfAsked()
@@ -87,6 +110,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// mailto: links (Postern as the default mail app). Implementing this keeps SwiftUI from
+    /// opening a new viewer window for the URL.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { SystemIntegration.shared.handle(url: url) }
+    }
+
+    /// Clicking the Dock icon with every window closed opens a mail window, as in Mail.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag, Self.session?.hasSavedSession == true {
+            SystemIntegration.shared.showMailWindow()
+            return false
+        }
+        return true
+    }
+
+    /// Handoff: a conversation open on another Mac.
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == SystemIntegration.conversationActivity else { return false }
+        let info = userActivity.userInfo as? [String: Any] ?? [:]
+        // Thread ids belong to each device's engine: the Message-ID finds this Mac's own thread.
+        SystemIntegration.shared.open(threadId: nil, messageIdHeader: info["messageIdHeader"] as? String)
+        return true
+    }
 }
 
 #if DEBUG

@@ -3,6 +3,32 @@ import AppKit
 extension NSAttributedString.Key {
     /// Paragraphs inside a quote block (Format ▸ Quote Level). Value: nesting level (Int ≥ 1).
     public static let posternQuote = NSAttributedString.Key("app.postern.quote")
+    /// Heading paragraphs (Format ▸ Style): 2 = Heading (<h2>), 3 = Subheading (<h3>), as the web editor writes.
+    public static let posternHeading = NSAttributedString.Key("app.postern.heading")
+    /// A colour chosen for the text, as "#rrggbb" (the run's foregroundColor shows it).
+    public static let posternColor = NSAttributedString.Key("app.postern.color")
+}
+
+/// Text styles of the compose format bar.
+public enum RichTextStyle: Int, CaseIterable, Sendable {
+    case body = 0, heading = 2, subheading = 3
+
+    public var title: String {
+        switch self {
+        case .body: String(localized: "Body")
+        case .heading: String(localized: "Heading")
+        case .subheading: String(localized: "Subheading")
+        }
+    }
+
+    /// The editor font for this style, from the body font.
+    public func font(base: NSFont) -> NSFont {
+        switch self {
+        case .body: base
+        case .heading: NSFont.systemFont(ofSize: (base.pointSize * 1.45).rounded(), weight: .bold)
+        case .subheading: NSFont.systemFont(ofSize: (base.pointSize * 1.18).rounded(), weight: .semibold)
+        }
+    }
 }
 
 /// A picture in the text of a message being written: uploaded inline, referenced as `cid:`.
@@ -15,8 +41,9 @@ public final class InlineImageAttachment: NSTextAttachment {
 
 /// The HTML a message is sent with, from the editor's attributed text, and back.
 ///
-/// Output uses only tags every mail client and the Hub's sanitizer keep: p, br, b, i, u, s, a,
-/// ul, ol, li, blockquote, img. The same subset the web editor writes.
+/// Output uses only tags every mail client and the Hub's sanitizer keep: p, h2, h3, br, b, i, u,
+/// s, a, ul, ol, li, blockquote, img, and `<span style="color:…">` for coloured text. The web
+/// editor writes the same subset (it has no colour button, but keeps coloured text).
 public enum RichTextHTML {
     // MARK: Attributed string → HTML
 
@@ -65,10 +92,12 @@ public enum RichTextHTML {
                     contentRange = NSRange(location: contentRange.location + cut, length: contentRange.length - cut)
                 }
             }
-            let inline = inlineHTML(text, contentRange)
+            let heading = lists.isEmpty ? (attrs[.posternHeading] as? Int).flatMap(RichTextStyle.init(rawValue:)) ?? .body : .body
+            let inline = inlineHTML(text, contentRange, heading: heading != .body)
             if lists.isEmpty {
                 closeLists(to: 0)
-                out += inline.isEmpty ? "<p><br></p>" : "<p>\(inline)</p>"
+                let tag = heading == .heading ? "h2" : heading == .subheading ? "h3" : "p"
+                out += inline.isEmpty ? "<\(tag)><br></\(tag)>" : "<\(tag)>\(inline)</\(tag)>"
                 continue
             }
             // Keep the lists this paragraph shares with the previous one; close or open the rest.
@@ -109,7 +138,7 @@ public enum RichTextHTML {
     }
 
     /// One paragraph's runs as inline HTML.
-    static func inlineHTML(_ text: NSAttributedString, _ range: NSRange) -> String {
+    static func inlineHTML(_ text: NSAttributedString, _ range: NSRange, heading: Bool = false) -> String {
         guard range.length > 0 else { return "" }
         var out = ""
         // List markers NSTextView draws are not part of the string; tabs it inserts before list
@@ -125,13 +154,15 @@ public enum RichTextHTML {
             if s.isEmpty { return }
             let font = attrs[.font] as? NSFont
             let traits = font.map { NSFontManager.shared.traits(of: $0) } ?? []
-            let bold = traits.contains(.boldFontMask)
+            // A heading is bold by itself: its font says nothing about <b>.
+            let bold = !heading && traits.contains(.boldFontMask)
             let italic = traits.contains(.italicFontMask)
             let underline = (attrs[.underlineStyle] as? Int ?? 0) != 0
             let strike = (attrs[.strikethroughStyle] as? Int ?? 0) != 0
             if bold { s = "<b>\(s)</b>" }
             if italic { s = "<i>\(s)</i>" }
             if strike { s = "<s>\(s)</s>" }
+            if let hex = attrs[.posternColor] as? String, isHexColor(hex) { s = #"<span style="color:\#(hex)">\#(s)</span>"# }
             let link: String? = (attrs[.link] as? URL)?.absoluteString ?? (attrs[.link] as? String)
             if let link, isSafeLink(link) {
                 s = #"<a href="\#(escapeAttr(link))">\#(s)</a>"#
@@ -141,6 +172,16 @@ public enum RichTextHTML {
             out += s
         }
         return out
+    }
+
+    static func isHexColor(_ s: String) -> Bool {
+        s.wholeMatch(of: /#[0-9a-fA-F]{6}/) != nil
+    }
+
+    /// "#rrggbb" of a colour in sRGB.
+    public static func hex(_ c: NSColor) -> String? {
+        guard let c = c.usingColorSpace(.sRGB) else { return nil }
+        return String(format: "#%02x%02x%02x", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
     }
 
     static func isSafeLink(_ s: String) -> Bool {
@@ -227,10 +268,25 @@ public enum RichTextHTML {
                 if t.contains(.boldFontMask) { traits.insert(.boldFontMask) }
                 if t.contains(.italicFontMask) { traits.insert(.italicFontMask) }
             }
-            var font = baseFont
-            if !traits.isEmpty { font = NSFontManager.shared.convert(baseFont, toHaveTrait: traits) }
+            // <h2>/<h3> come in as larger fonts: they become the editor's heading styles.
+            let size = (attrs[.font] as? NSFont)?.pointSize ?? baseFont.pointSize
+            let style: RichTextStyle = size >= baseFont.pointSize * 1.35 ? .heading : size >= baseFont.pointSize * 1.12 ? .subheading : .body
+            var font = style.font(base: baseFont)
+            if style == .body, !traits.isEmpty { font = NSFontManager.shared.convert(baseFont, toHaveTrait: traits) }
+            if style != .body, traits.contains(.italicFontMask) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
             s.addAttribute(.font, value: font, range: r)
-            if attrs[.link] == nil { s.addAttribute(.foregroundColor, value: textColor, range: r) } else { s.removeAttribute(.foregroundColor, range: r) }
+            if style != .body { s.addAttribute(.posternHeading, value: style.rawValue, range: r) }
+            // Coloured text keeps its colour (anything but the default black); the rest takes the editor's.
+            let colour = (attrs[.foregroundColor] as? NSColor).flatMap { $0.usingColorSpace(.sRGB) }
+            let isDefault = colour.map { $0.redComponent < 0.13 && $0.greenComponent < 0.13 && $0.blueComponent < 0.13 } ?? true
+            if attrs[.link] != nil {
+                s.removeAttribute(.foregroundColor, range: r)
+            } else if let colour, !isDefault, let hex = hex(colour) {
+                s.addAttribute(.foregroundColor, value: colour, range: r)
+                s.addAttribute(.posternColor, value: hex, range: r)
+            } else {
+                s.addAttribute(.foregroundColor, value: textColor, range: r)
+            }
             s.removeAttribute(.backgroundColor, range: r)
             if let p = attrs[.paragraphStyle] as? NSParagraphStyle {
                 let m = NSMutableParagraphStyle()

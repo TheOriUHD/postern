@@ -16,12 +16,14 @@ struct SidebarView: View {
                     Label(v.title, systemImage: v.symbol)
                         .badge(v.counts ? store.counts.unread(view: v.id) : 0)
                         .tag(SidebarItem.view(v.id))
+                        .accessibilityIdentifier("sidebar.\(v.id)")
                         .modifier(ThreadDropTarget(model: model, action: dropAction(view: v.id)))
                         .contextMenu { viewMenu(v.id) }
                     if v.id == "followups" {
                         Label("Drafts", systemImage: "doc")
                             .badge(store.drafts.count)
                             .tag(SidebarItem.drafts)
+                            .accessibilityIdentifier("sidebar.drafts")
                         if !store.pendingOutbox.isEmpty || model.sidebar == .outbox {
                             Label("Scheduled", systemImage: "paperplane.circle")
                                 .badge(store.pendingOutbox.count)
@@ -62,6 +64,7 @@ struct SidebarView: View {
                     }
                     .badge(store.counts.tags[tag.id]?.unread ?? 0)
                     .tag(SidebarItem.tag(tag.id))
+                    .accessibilityIdentifier("sidebar.tag.\(tag.name)")
                     .modifier(ThreadDropTarget(model: model) { ids in model.setTag(ids, tag: tag, add: true) })
                 }
                 Button {
@@ -75,6 +78,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .accessibilityIdentifier("sidebar")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SyncStatusFooter(store: store)
         }

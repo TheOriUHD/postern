@@ -105,7 +105,7 @@ struct MailWindow: View {
                 model.searchFocused = false
             }
         }
-        .toolbar(id: "mail") { MailToolbar(model: model) }
+        .toolbar(id: "mail.v2") { MailToolbar(model: model) }
         .toolbarRole(.editor)
         .overlay { ToastOverlay() }
         .sheet(item: $model.picker) { kind in PickerSheet(model: model, kind: kind) }
@@ -138,6 +138,8 @@ struct MailWindow: View {
                let item = try? JSONDecoder().decode(SidebarItem.self, from: data), item != .inbox {
                 model.go(to: item)
             }
+            // Opened for a notification, the menu bar extra or Handoff.
+            if let id = SystemIntegration.shared.takePendingThread() { model.openThread(id) }
         }
         .onChange(of: undoManager) { _, u in if let u { model.undoManager = u } }
         .onChange(of: activeState) { _, s in
@@ -323,6 +325,10 @@ private struct SourceView: View {
 }
 
 /// The window's toolbar; every item can be moved or removed (View ▸ Customize Toolbar…).
+/// The default set is Apple Mail's: New Message | Archive, Trash, Junk | Reply, Reply All,
+/// Forward | Star | More. Move, Tag, Snooze, Read, Pin, Mute, Get Mail and the palette are in
+/// the customise palette, the More menu and the Message menu. (The toolbar id carries a version
+/// so a new default set replaces a saved one from an older build.)
 struct MailToolbar: CustomizableToolbarContent {
     let model: WindowModel
 
@@ -336,20 +342,6 @@ struct MailToolbar: CustomizableToolbarContent {
                 .help("Check for New Mail (⇧⌘N)")
         }
         .defaultCustomization(.hidden)
-
-        ToolbarItem(id: "reply", placement: .primaryAction) {
-            ControlGroup {
-                Button { model.reply(.reply) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
-                    .help("Reply (⌘R)")
-                Button { model.reply(.replyAll) } label: { Label("Reply All", systemImage: "arrowshape.turn.up.left.2") }
-                    .help("Reply All (⇧⌘R)")
-                Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
-                    .help("Forward (⇧⌘F)")
-            } label: {
-                Label("Reply", systemImage: "arrowshape.turn.up.left")
-            }
-            .disabled(model.detail == nil)
-        }
 
         ToolbarItem(id: "file", placement: .primaryAction) {
             ControlGroup {
@@ -365,6 +357,20 @@ struct MailToolbar: CustomizableToolbarContent {
             } label: {
                 Label("Archive", systemImage: "archivebox")
             }
+        }
+
+        ToolbarItem(id: "reply", placement: .primaryAction) {
+            ControlGroup {
+                Button { model.reply(.reply) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+                    .help("Reply (⌘R)")
+                Button { model.reply(.replyAll) } label: { Label("Reply All", systemImage: "arrowshape.turn.up.left.2") }
+                    .help("Reply All (⇧⌘R)")
+                Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+                    .help("Forward (⇧⌘F)")
+            } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left")
+            }
+            .disabled(model.detail == nil)
         }
 
         ToolbarItem(id: "move", placement: .primaryAction) {
@@ -386,6 +392,7 @@ struct MailToolbar: CustomizableToolbarContent {
             .help("Move to a Folder (V)")
             .disabled(!model.hasSelection)
         }
+        .defaultCustomization(.hidden)
 
         ToolbarItem(id: "tag", placement: .primaryAction) {
             Menu {
@@ -403,6 +410,7 @@ struct MailToolbar: CustomizableToolbarContent {
             .help("Tag (L)")
             .disabled(!model.hasSelection)
         }
+        .defaultCustomization(.hidden)
 
         ToolbarItem(id: "snooze", placement: .primaryAction) {
             Menu {
@@ -421,6 +429,7 @@ struct MailToolbar: CustomizableToolbarContent {
             .help("Snooze (H)")
             .disabled(!model.hasSelection)
         }
+        .defaultCustomization(.hidden)
 
         ToolbarItem(id: "read", placement: .primaryAction) {
             Button { model.toggleRead() } label: {
@@ -430,6 +439,7 @@ struct MailToolbar: CustomizableToolbarContent {
             .help(model.selectionHasUnread ? "Mark as Read (⇧⌘U)" : "Mark as Unread (⇧⌘U)")
             .disabled(!model.hasSelection)
         }
+        .defaultCustomization(.hidden)
 
         ToolbarItem(id: "star", placement: .primaryAction) {
             Button { model.toggleFlag() } label: {

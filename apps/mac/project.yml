@@ -61,6 +61,13 @@ targets:
         # plain http on localhost. Everything else still needs HTTPS.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # mailto: links open a new message (Settings ▸ Notifications ▸ Default mail app).
+        CFBundleURLTypes:
+          - CFBundleURLName: Email Address
+            CFBundleURLSchemes: [mailto]
+            CFBundleTypeRole: Editor
+        # Handoff of the open conversation between Macs.
+        NSUserActivityTypes: [app.postern.conversation]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.postern
@@ -110,6 +117,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.postern.kit.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  # Drives the real app against a local dev Hub with devmail: scripts/ui-test.sh.
+  PosternUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: PosternUITests
+    dependencies:
+      - target: Postern
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Postern
+        # XCTest's UI API predates strict concurrency; the tests run on the main thread.
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+
 schemes:
   Postern:
     build:
@@ -125,3 +149,14 @@ schemes:
         - PosternKitTests
     archive:
       config: Release
+
+  # Separate, so `xcodebuild test -scheme Postern` stays the quick unit tests.
+  PosternUITests:
+    build:
+      targets:
+        Postern: all
+        PosternUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - PosternUITests

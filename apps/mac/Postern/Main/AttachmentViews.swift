@@ -186,6 +186,10 @@ private struct AttachmentTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(attachment.filename), \(ByteCountFormatter.string(fromByteCount: attachment.size, countStyle: .file))")
         .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Shows it in Quick Look. More actions are in the context menu.")
+        .accessibilityIdentifier("attachment.tile")
+        .accessibilityAction(named: "Quick Look") { run { quickLook($0) } }
+        .accessibilityAction(named: "Save to Downloads") { saveToDownloads() }
         .task(id: attachment.id) { await loadThumb() }
     }
 

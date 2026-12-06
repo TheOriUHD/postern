@@ -40,6 +40,8 @@ struct DevicesPane: View {
         }
         .formStyle(.grouped)
         .task { await load() }
+        // A sign-in was approved or denied in the approval window: show the new list.
+        .onChange(of: PairingCenter.shared.revision) { _, _ in Task { await load() } }
         .sheet(isPresented: $pairing, onDismiss: { Task { await load() } }) { PairDeviceSheet() }
         .sheet(item: $renaming) { d in
             VStack(alignment: .leading, spacing: 14) {
@@ -137,8 +139,9 @@ struct DevicesPane: View {
     }
 }
 
-/// "Connect a device": a one-time code and QR code; the sign-in is approved here when the
-/// other device uses it (web PairDeviceDialog + PairingApprovals).
+/// "Connect a device": a one-time code and QR code. When the other device uses it, this sheet
+/// closes and the app-wide approval window asks (PairingCenter; web PairDeviceDialog +
+/// PairingApprovals). `approval` stays for a request handed in directly.
 struct PairDeviceSheet: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -146,7 +149,6 @@ struct PairDeviceSheet: View {
     @State private var attempt = 0
     @State private var now = Date()
     @State private var request: DevicesPairingRequest?
-    @State private var listener: DevicesPairingListener?
     @State private var needPassword = false
     @State private var password = ""
     @State private var decision = SettingsAction()
@@ -172,17 +174,13 @@ struct PairDeviceSheet: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .onAppear {
-            let l = DevicesPairingListener(baseURL: store.api.baseURL, token: store.api.token ?? "")
-            l.start { r in await MainActor.run { request = r; needPassword = false; password = "" } }
-            listener = l
-        }
-        .onDisappear { listener?.stop() }
+        // The code was used: the app-wide prompt (its own window) takes over, as on the web.
+        .onChange(of: PairingCenter.shared.queue.isEmpty) { _, empty in if !empty { dismiss() } }
     }
 
     @ViewBuilder private var codeView: some View {
         Text("Connect a device").font(.title3.weight(.semibold))
-        Text("Scan this with the Postern app on your phone, or open the link on another computer. Then approve the sign-in here.")
+        Text("Scan this with the Postern app on your phone, or open the link on another computer. Postern then asks you to approve the sign-in.")
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         switch code {
         case .loading:

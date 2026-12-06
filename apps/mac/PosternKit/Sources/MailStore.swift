@@ -45,6 +45,10 @@ public final class MailStore {
     public var onSessionRevoked: (@MainActor () -> Void)?
     /// Called for notifications the engine relays (new mail, follow-ups, failed sends).
     public var onNotification: (@MainActor (MailNotification) -> Void)?
+    /// Called when another device asks to sign in with a "Connect a device" code.
+    public var onPairingRequest: (@MainActor (DevicesPairingRequest) -> Void)?
+    /// This Mac's own settings (notifications, sound): GET /settings `device`.
+    public private(set) var deviceSettings: SettingsDevice = .defaults
 
     @ObservationIgnored private var cursor: Int64 = 0
     @ObservationIgnored private var live: LiveUpdates?
@@ -68,6 +72,7 @@ public final class MailStore {
     public func load() async throws {
         try await bootstrap()
         loaded = true
+        if let doc = try? await api.settingsDocument() { deviceSettings = doc.device }
         await refreshCounts()
         startLive()
     }
@@ -126,6 +131,8 @@ public final class MailStore {
                 onSessionRevoked?()
             case .notification(let n):
                 onNotification?(n)
+            case .pairingRequest(let r):
+                onPairingRequest?(r)
             case .error(let code, _) where code == "unauthorized":
                 onSessionRevoked?()
             default:
@@ -341,6 +348,31 @@ public final class MailStore {
             }
         }
         scheduleCounts()
+    }
+
+    /// The Settings window changed this Mac's settings.
+    public func noteDeviceSettings(_ d: SettingsDevice) { deviceSettings = d }
+
+    /// The thread a notification should open on this device: the Message-ID lookup finds this
+    /// engine's own thread, waiting up to `wait` for it to sync; the notification's threadId is
+    /// the fallback (packages/core resolveNotificationThread).
+    public func resolveThread(threadId: ID?, messageIdHeader: String?, wait: Duration = .seconds(4)) async -> ID? {
+        guard let header = messageIdHeader, !header.isEmpty else { return threadId }
+        let deadline = ContinuousClock.now + wait
+        while true {
+            do {
+                if let id = try await api.lookupThread(messageIdHeader: header) { return id }
+                return threadId
+            } catch let e as APIError {
+                // Not synced yet, or the engine is busy: try again until the deadline.
+                let st = e.status ?? 0
+                let waitable = st == 404 || st == 0 || (st >= 500 && st != 501)
+                if !waitable || ContinuousClock.now >= deadline { return threadId }
+            } catch {
+                if ContinuousClock.now >= deadline { return threadId }
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
     }
 
     // MARK: Drafts and outbox

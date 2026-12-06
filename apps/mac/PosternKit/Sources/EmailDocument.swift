@@ -75,7 +75,7 @@ public enum EmailDocument {
         body{font-family:-apple-system,system-ui,"Helvetica Neue",sans-serif;font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:anywhere;padding:\(padding);}
         #mc-root{overflow:hidden;}
         img{max-width:100%!important;height:auto!important;box-sizing:border-box;}
-        img:not([src]),img[src=""]{height:2.6em!important;max-height:2.6em;min-width:2.6em;border-radius:6px;background:rgba(128,128,128,.12);font-size:12px;color:rgba(128,128,128,.9);overflow:hidden;vertical-align:middle;}
+        \(placeholderCSS)
         table{max-width:100%!important;}
         td,th{word-break:normal;}
         pre,code{white-space:pre-wrap;}
@@ -83,8 +83,58 @@ public enum EmailDocument {
         \(darkFix)
         a{color:\(link)\(darkThemed ? "!important" : "");}
         .mc-text{font:inherit;margin:0;white-space:pre-wrap;}
-        </style></head><body><div id="mc-root">\(o.html)</div></body></html>
+        </style></head><body><div id="mc-root">\(tidyBlockedImages(o.html))</div></body></html>
         """
+    }
+
+    /// What a picture that is not shown says (its description follows).
+    public static let imageOffLabel = String(localized: "Image not loaded")
+
+    /// A picture that is not shown (blocked, or it could not be loaded): a quiet box of its size
+    /// with its description, as in the web app and on the phone, instead of WebKit's broken-image
+    /// frame. The box never grows past the text column, and a huge declared height is capped.
+    static let placeholderCSS =
+        ".mc-img-off{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;min-height:24px;max-width:100%!important;max-height:160px;"
+        + "padding:2px 8px;overflow:hidden;vertical-align:middle;border-radius:6px;border:1px dashed rgba(128,128,128,.45);background:rgba(128,128,128,.07);"
+        + "color:#8a8d96;font:500 12px/1.3 -apple-system,system-ui,sans-serif;text-align:center;text-decoration:none;}"
+
+    /// An `<img>` without a source (pictures are off, or the engine could not fetch this one)
+    /// becomes a `.mc-img-off` box of the same size with the picture's description in it.
+    /// Spacer pictures (1×1) and pictures that say nothing about themselves are removed.
+    /// Port of packages/core `tidyBlockedImages`.
+    public static func tidyBlockedImages(_ html: String, label: String = imageOffLabel) -> String {
+        guard html.range(of: "<img", options: .caseInsensitive) != nil else { return html }
+        return html.replacing(/<img\b([^>]*)>/.ignoresCase()) { m -> String in
+            var attrs = String(m.output.1)
+            if attrs.hasSuffix("/") { attrs.removeLast() }
+            if !(attrValue(attrs, "src") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return String(m.output.0) }
+            let alt = (attrValue(attrs, "alt") ?? "").trimmingCharacters(in: .whitespaces)
+            let w = cssSize(attrValue(attrs, "width")), h = cssSize(attrValue(attrs, "height"))
+            let tiny = (w?.px ?? 99) <= 2 || (h?.px ?? 99) <= 2
+            if tiny || (alt.isEmpty && w == nil && h == nil) { return "" }
+            let style = [w.map { "width:\($0.css)" }, h.map { "height:\($0.css)" }, attrValue(attrs, "style")]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ";")
+            func quoted(_ x: String) -> String { x.replacingOccurrences(of: "\"", with: "&quot;").replacingOccurrences(of: "<", with: "&lt;") }
+            let name = quoted(alt.isEmpty ? label : "\(label): \(alt)")
+            let styleAttr = style.isEmpty ? "" : " style=\"\(quoted(style))\""
+            return "<span class=\"mc-img-off\" role=\"img\" aria-label=\"\(name)\"\(styleAttr)>\(alt.replacingOccurrences(of: "<", with: "&lt;"))</span>"
+        }
+    }
+
+    static func attrValue(_ attrs: String, _ name: String) -> String? {
+        let pattern = "(?:^|\\s)\(name)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))"
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let m = re.firstMatch(in: attrs, range: NSRange(attrs.startIndex..., in: attrs)) else { return nil }
+        for i in 1...3 {
+            if let r = Range(m.range(at: i), in: attrs) { return String(attrs[r]) }
+        }
+        return ""
+    }
+
+    static func cssSize(_ raw: String?) -> (css: String, px: Double?)? {
+        guard let raw, let m = raw.wholeMatch(of: /\s*([0-9]+(?:\.[0-9]+)?)\s*(%|px)?\s*/), let n = Double(m.output.1) else { return nil }
+        let num = n == n.rounded() ? String(Int(n)) : String(n)
+        return m.output.2 == "%" ? ("\(num)%", nil) : ("\(num)px", n)
     }
 
     /// Plain text as HTML, with web addresses as links.
@@ -162,8 +212,27 @@ public enum EmailDocument {
             last=h;post(h);
           }
           function schedule(){if(!timer)timer=setTimeout(measure,50);}
-          var imgs=document.images;
-          for(var i=0;i<imgs.length;i++){imgs[i].addEventListener('load',schedule);imgs[i].addEventListener('error',schedule);}
+          function size(v){return /%$/.test(v)?v:parseFloat(v)+'px';}
+          function off(img){
+            var p=img.parentNode;if(!p)return;
+            var w=img.getAttribute('width')||'',h=img.getAttribute('height')||'';
+            if(parseFloat(w)<=2||parseFloat(h)<=2){p.removeChild(img);schedule();return;}
+            var alt=(img.getAttribute('alt')||'').trim();
+            var box=document.createElement('span');
+            box.className='mc-img-off';
+            box.setAttribute('role','img');
+            box.setAttribute('aria-label',alt?\(jsString(imageOffLabel))+': '+alt:\(jsString(imageOffLabel)));
+            box.setAttribute('style',(parseFloat(w)?'width:'+size(w)+';':'')+(parseFloat(h)?'height:'+size(h)+';':'')+(img.getAttribute('style')||''));
+            box.textContent=alt;
+            p.replaceChild(box,img);
+            schedule();
+          }
+          var imgs=Array.prototype.slice.call(document.images);
+          for(var i=0;i<imgs.length;i++){(function(img){
+            img.addEventListener('load',schedule);
+            img.addEventListener('error',function(){off(img);});
+            if(img.complete&&img.naturalWidth===0&&img.getAttribute('src'))off(img);
+          })(imgs[i]);}
           \(relight ? relightScript : "")
           measure();
           window.addEventListener('load',schedule);
@@ -172,6 +241,12 @@ public enum EmailDocument {
           setTimeout(schedule,300);setTimeout(schedule,1500);
         })();
         """
+    }
+
+    static func jsString(_ s: String) -> String {
+        let data = try? JSONSerialization.data(withJSONObject: [s])
+        let arr = data.map { String(decoding: $0, as: UTF8.self) } ?? "[\"\"]"
+        return String(arr.dropFirst().dropLast())
     }
 
     static let relightScript = """

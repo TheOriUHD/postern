@@ -30,6 +30,10 @@ public final class SettingsStore {
         self.api = api
     }
 
+    /// Posted (object: the new `SettingsDevice`) when this Mac's own settings were saved, so the
+    /// notification code follows them at once.
+    public static let deviceSettingsChanged = Notification.Name("app.postern.deviceSettingsChanged")
+
     public var account: SettingsAccount { doc.account }
     public var deviceSettings: SettingsDevice { doc.device }
     public var isAdmin: Bool { user?.isAdmin == true }
@@ -79,6 +83,7 @@ public final class SettingsStore {
         do {
             let saved = try await api.updateSettings(patch)
             if pending == 1 { doc = saved }
+            if !patch.device.isEmpty { NotificationCenter.default.post(name: Self.deviceSettingsChanged, object: saved.device) }
         } catch {
             doc = before
             changeError = SettingsErrorText.describe(error, fallback: "That change wasn't saved. Try again.")

@@ -88,6 +88,7 @@ public final class ThreadDetailStore {
             if case .loading = b { return }
         }
         if loadRemote == nil || bodies[id] == nil { bodies[id] = .loading }
+        if loadRemote != nil { explicitPictures.insert(id) }
         do {
             let b = try await store.api.body(messageId: id, loadRemote: loadRemote)
             bodies[id] = .loaded(b)
@@ -101,6 +102,29 @@ public final class ThreadDetailStore {
     /// Shows remote images of one message this time (the engine fetches them through its proxy).
     public func loadRemoteImages(_ id: ID) {
         Task { await loadBody(id, loadRemote: true) }
+    }
+
+    /// Messages whose pictures were chosen by hand (Load Pictures): the account setting no
+    /// longer applies to them.
+    private var explicitPictures: Set<ID> = []
+
+    /// "Pictures in messages" changed (here or on another device), or a sender's pictures are
+    /// now always allowed: every body shown under the account setting is fetched again. The
+    /// old body stays on screen until the new one is there.
+    public func reloadBodiesForPictureSetting(from email: String? = nil) {
+        let key = email?.lowercased()
+        for (id, state) in bodies where !explicitPictures.contains(id) {
+            guard case .loaded = state else { continue }
+            if let key, let m = messages.first(where: { $0.id == id }) {
+                let from = m.from.email.lowercased()
+                let matches = key.hasPrefix("@") ? from.hasSuffix(key) || from.hasSuffix("." + key.dropFirst()) : from == key
+                if !matches { continue }
+            }
+            Task { [weak self] in
+                guard let self else { return }
+                if let b = try? await self.store.api.body(messageId: id, loadRemote: nil) { self.bodies[id] = .loaded(b) }
+            }
+        }
     }
 
     /// Applies a local change (read, flag) before the feed confirms it.
