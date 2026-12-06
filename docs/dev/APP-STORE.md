@@ -32,28 +32,37 @@ in **sandbox** mode for the developer build, reachable only from that Hub
 App Store get no notifications, whatever Hub they run. Review would most likely pass anyway
 (the app works without push), but it is the first thing users would miss.
 
-The relay code is ready for it: open registration with a limit per caller
-(`RELAY_REGISTRATION=open`, `RELAY_MAX_REGISTER_PER_HOUR`), a push limit per Hub, no stored
-messages, and with `RELAY_CLIENT_IP_HEADER=CF-Connecting-IP` it counts the real caller behind
-Cloudflare.
+### Plan: the official relay as a Cloudflare Worker
 
-What it takes (needs the owner's go, it is a public service):
+The public relay runs on Cloudflare, like the update feed (`deploy/cloudflare`), not at
+home: `deploy/cloudflare-relay`, Worker `postern-relay`, at
+`https://postern-relay.theoriginuhd.de`.
 
-1. **Where it runs.** Either next to the live Hub on the homelab, published through the
-   existing Cloudflare Tunnel as its own hostname (no Access policy: other people's Hubs must
-   reach it), or as a Cloudflare Container. The homelab is the interim choice for the Hub
-   too; a relay outage only delays notifications, mail is not lost.
-2. **Production mode.** `APNS_SANDBOX=false`, `RELAY_TRUST_PROXY=true`,
-   `RELAY_CLIENT_IP_HEADER=CF-Connecting-IP`. The developer build on the owner's iPhone then
-   stops getting pushes; install the TestFlight build instead (same bundle ID, production
-   tokens).
-3. **The address in the docs and on the Hub.** `docs/relay.md` says there is no official
-   relay yet; it gets the address, and `docs/relay/what-it-sees.md` stays the statement of
-   what passes through. Whether a Hub uses the official relay by default (empty
-   `POSTERN_RELAY_URL` = the official one) or only when its owner sets it is a separate
-   decision: default-on is what App Store users expect, opt-in is what self-hosters expect.
-4. **App Privacy answers** stay "Data Not Collected" only if the relay keeps nothing beyond
-   delivering a push: it does not log payloads today, keep it that way.
+- **Same API as `relay/`** (`docs/dev/CONTRACT.md`, "Push relay API"): `POST /v1/register`,
+  `POST /v1/push`, `GET /healthz`, same limits, error codes and results, so a Hub needs no
+  change beyond `POSTERN_RELAY_URL`.
+- **State in D1** (`postern-relay`): the registered Hubs (id, SHA-256 of the secret, name,
+  version, counters, disabled), the registration log for the limit per caller (hashed
+  address, one hour), and the APNs provider token, shared by every Worker instance so Apple's
+  20-minute refresh limit holds. No device tokens, no payloads, nothing logged about them.
+- **APNs** through `fetch` (Cloudflare reaches Apple over HTTP/2), an ES256 provider token
+  signed with WebCrypto, the same payload, headers, retry and error mapping as
+  `relay/internal/apns`. Production (`APNS_SANDBOX=false`): TestFlight and App Store builds.
+- **Limits**: registrations per caller per hour counted in D1 by `CF-Connecting-IP`; pushes
+  per Hub per minute with Workers Rate Limiting.
+- **Secrets**: the APNs key as a Worker secret (`APNS_KEY`); key id, team and topic as
+  plain variables. FCM (Android) is not part of the first version: Android has no Firebase
+  project yet, and the relay answers `platform_not_configured` like `relay/` does.
+- **Tests**: `node --test`, D1 faked with `node:sqlite`, APNs faked; part of the release
+  checks next to the feed Worker's.
+
+Then: deploy (the owner's go; the APNs key goes up as a secret), point the live Hub at it,
+install the TestFlight build on the owner's iPhone (the developer build only gets sandbox
+pushes), and give the address in `docs/relay.md`. Whether a Hub uses the official relay by
+default (empty `POSTERN_RELAY_URL` = the official one) or only when its owner sets it is a
+separate decision: default-on is what App Store users expect, opt-in is what self-hosters
+expect. App Privacy stays "Data Not Collected" only while the relay keeps nothing beyond
+delivering a push.
 
 ## Not checked from here: App Store Connect
 

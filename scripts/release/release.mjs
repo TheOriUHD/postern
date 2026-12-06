@@ -233,7 +233,7 @@ async function tests() {
     run('pnpm', ['--filter', '@postern/core', 'test'], { log: 'test-core' }).then(() => note('core: vitest passed')),
     run('pnpm', ['--filter', '@postern/web', 'test'], { log: 'test-web' }).then(() => note('web: vitest passed')),
     run('pnpm', ['--filter', '@postern/desktop', 'test'], { log: 'test-desktop' }).then(() => note('desktop: node --test passed')),
-    run('node', ['--test', 'scripts/release/release-lib.test.mjs', 'deploy/cloudflare/src/index.test.mjs'], { log: 'test-release' }).then(() => note('release tooling and feed Worker: passed')),
+    run('node', ['--test', 'scripts/release/release-lib.test.mjs', 'deploy/cloudflare/src/index.test.mjs', 'deploy/cloudflare-relay/src/index.test.mjs'], { log: 'test-release' }).then(() => note('release tooling, feed Worker and relay Worker: passed')),
   ]);
   note(`all tests passed (${elapsed(t)})`);
 }

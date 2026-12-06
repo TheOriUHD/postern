@@ -17,6 +17,6 @@
     "lint": "pnpm -r --if-present lint",
     "release": "node scripts/release/release.mjs",
     "release:verify": "node scripts/release/verify-feed.mjs",
-    "test:release": "node --test scripts/release/*.test.mjs deploy/cloudflare/src/*.test.mjs"
+    "test:release": "node --test scripts/release/*.test.mjs deploy/cloudflare/src/*.test.mjs deploy/cloudflare-relay/src/*.test.mjs"
   }
 }

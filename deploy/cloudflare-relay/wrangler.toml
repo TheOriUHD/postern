@@ -1,0 +1,34 @@
+# Postern's official push relay: a Worker with the Go relay's API (relay/, docs/dev/CONTRACT.md), for apps signed by the
+# project (TestFlight, App Store). Plan and status: docs/dev/APP-STORE.md. Setup and operation: README.md here.
+name = "postern-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Its own first-level subdomain, so the zone's Universal SSL certificate covers it (like postern-updates).
+routes = [{ pattern = "postern-relay.theoriginuhd.de", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+[vars]
+APNS_KEY_ID = "2F2T52FY74"
+APNS_TEAM_ID = "WG7XM5NA8P"
+APNS_TOPIC = "app.postern"
+APNS_SANDBOX = "false"        # TestFlight and App Store builds; a developer build's tokens get BadDeviceToken here
+RELAY_REGISTRATION = "open"
+RELAY_MAX_REGISTER_PER_HOUR = "10"
+# APNS_KEY (the .p8 file's contents) is a secret: npx wrangler@4 secret put APNS_KEY < AuthKey_<id>.p8
+
+[[d1_databases]]
+binding = "DB"
+database_name = "postern-relay"
+database_id = "REPLACE_WITH_ID_FROM_d1_create"
+migrations_dir = "migrations"
+
+# Pushes per Hub per minute (the Go relay's RELAY_MAX_PUSH_PER_MINUTE).
+[[ratelimits]]
+name = "PUSH_LIMIT"
+namespace_id = "7401"
+simple = { limit = 120, period = 60 }
+
+[observability]
+enabled = true
