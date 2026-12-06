@@ -149,8 +149,9 @@ struct SettingsWindowContent: View {
                     }
                 }
             }
+            .frame(minWidth: 215)
+            .navigationSplitViewColumnWidth(min: 215, ideal: 225, max: 280)
             .searchable(text: $search, placement: .sidebar, prompt: "Search")
-            .navigationSplitViewColumnWidth(min: 210, ideal: 225, max: 280)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail

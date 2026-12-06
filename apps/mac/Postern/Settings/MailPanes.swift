@@ -193,13 +193,11 @@ struct SpacesPane: View {
             }
         }
         .formStyle(.grouped)
-        .toolbar {
-            ToolbarItem {
-                Button { editing = SpaceDraft(id: nil, name: "", color: SettingsPalette.swatches[(spaces.value?.count ?? 0) % SettingsPalette.swatches.count], mailboxIds: []) } label: {
-                    Label("New Space", systemImage: "plus")
-                }
-                .help("New space")
+        .settingsPaneBar {
+            Button { editing = SpaceDraft(id: nil, name: "", color: SettingsPalette.swatches[(spaces.value?.count ?? 0) % SettingsPalette.swatches.count], mailboxIds: []) } label: {
+                Label("New Space…", systemImage: "plus")
             }
+            .help("New space")
         }
         .task { await load() }
         .sheet(item: Binding(get: { editing.map { IdentifiedDraft(draft: $0) } }, set: { editing = $0?.draft })) { d in
@@ -445,7 +443,7 @@ struct SendersPane: View {
             }
             .formStyle(.grouped)
         }
-        .searchable(text: $query, placement: .toolbar, prompt: "Search senders")
+        .settingsPaneBar(search: $query, prompt: "Search senders") { EmptyView() }
         .task { await load() }
     }
 
@@ -581,8 +579,10 @@ struct SplitInboxPane: View {
             }
             Section {
                 TextField("Tab name", text: $name, prompt: Text("Clients"))
-                TextField("What goes into the tab, written like a search", text: $query, prompt: Text("from:@client.com"))
-                    .font(.system(.body, design: .monospaced))
+                TextField(text: $query, prompt: Text("from:@client.com")) {
+                    Text("Search").font(.body)
+                }
+                .font(.system(.body, design: .monospaced))
                 HStack {
                     Spacer()
                     Button { add() } label: { Label("Add Tab", systemImage: "plus") }
@@ -591,7 +591,7 @@ struct SplitInboxPane: View {
             } header: {
                 Text("New tab")
             } footer: {
-                Text("Use search words like from:, to:, subject: or has:attachment.").foregroundStyle(.secondary)
+                Text("Mail that matches the search goes into the tab. Use search words like from:, to:, subject: or has:attachment.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -661,10 +661,8 @@ struct TemplatesPane: View {
             }
         }
         .formStyle(.grouped)
-        .toolbar {
-            ToolbarItem {
-                Button { creating = true } label: { Label("New Template", systemImage: "plus") }.help("New template")
-            }
+        .settingsPaneBar {
+            Button { creating = true } label: { Label("New Template…", systemImage: "plus") }.help("New template")
         }
         .task { await load() }
         .sheet(item: $editing) { tp in TemplateEditor(template: tp) { if $0 { Task { await load() } } } }

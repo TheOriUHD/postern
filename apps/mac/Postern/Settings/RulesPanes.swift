@@ -89,11 +89,9 @@ struct RulesPane: View {
             limitsSection
         }
         .formStyle(.grouped)
-        .toolbar {
-            ToolbarItem {
-                Button { openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: nil)) } label: { Label("New Rule", systemImage: "plus") }
-                    .help("New rule")
-            }
+        .settingsPaneBar {
+            Button { openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: nil)) } label: { Label("New Rule…", systemImage: "plus") }
+                .help("New rule")
         }
         .task(id: store.rulesRevision) { await load() }
         .confirmationDialog("Delete the rule “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { r in

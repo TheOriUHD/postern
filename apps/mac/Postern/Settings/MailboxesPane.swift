@@ -30,11 +30,9 @@ struct MailboxesPane: View {
             }
         }
         .formStyle(.grouped)
-        .toolbar {
-            ToolbarItem {
-                Button { adding = true } label: { Label("Add Mailbox", systemImage: "plus") }
-                    .help("Add a mailbox")
-            }
+        .settingsPaneBar {
+            Button { adding = true } label: { Label("Add Mailbox…", systemImage: "plus") }
+                .help("Add a mailbox")
         }
         .task {
             // Status and download progress change while the pane is open.

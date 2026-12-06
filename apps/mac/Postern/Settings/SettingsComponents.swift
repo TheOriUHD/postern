@@ -391,3 +391,36 @@ struct SettingsSavedField: View {
         }
     }
 }
+
+/// A pane's own action (Add Mailbox, New Rule…) and, optionally, its search field, in a slim bar
+/// above the pane. The Settings window draws pane toolbar items as a second, centred toolbar row
+/// that makes the window jump in height, so panes don't use the toolbar.
+struct SettingsPaneBar<Trailing: View>: ViewModifier {
+    var search: Binding<String>?
+    var prompt: LocalizedStringKey = "Search"
+    @ViewBuilder var trailing: () -> Trailing
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 10) {
+                if let search {
+                    TextField(prompt, text: search)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 260)
+                }
+                Spacer()
+                trailing()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 2)
+        }
+    }
+}
+
+extension View {
+    /// See SettingsPaneBar.
+    func settingsPaneBar<T: View>(search: Binding<String>? = nil, prompt: LocalizedStringKey = "Search", @ViewBuilder trailing: @escaping () -> T) -> some View {
+        modifier(SettingsPaneBar(search: search, prompt: prompt, trailing: trailing))
+    }
+}
