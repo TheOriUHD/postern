@@ -348,3 +348,44 @@ describe("a cancelled thread load is not reused", () => {
     }
   });
 });
+
+describe("a thread answer that is older than the change feed", () => {
+  it("does not undo a mark-as-read the feed already brought in (opened from a notification)", async () => {
+    const hub = new FakeHub({ start: "signedIn" });
+    // GET /threads/{id} reads the thread at once, but its answer is held back until `release()`:
+    // a request that left before the command and is answered after the command's change.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const transport: Transport = async (req) => {
+      const res = await hub.transport(req);
+      if (req.method === "GET" && /\/threads\/(?!lookup)[^/?]+(\?|$)/.test(req.url)) await gate;
+      return res;
+    };
+    const client = new MailClient({ client: "web", transport, socketFactory: hub.socketFactory, lifecycle: null });
+    try {
+      await client.start();
+      await until(() => client.sync.connection.get().live);
+      const unsub = await loadRows(client, INBOX, 1);
+      const tid = client.cache.getState(INBOX).ids.find((id) => (client.store.get("thread", id)?.unreadCount ?? 0) > 0)!;
+      expect(tid).toBeTruthy();
+      // The conversation opens: its messages are requested, and it is marked read at once.
+      let answered = false;
+      const load = client.loadThread(tid).then(() => (answered = true));
+      await sleep(10);
+      const h = client.commands.markRead([tid]);
+      await h.done;
+      // The command's change came in through the feed; the optimistic overlay is gone.
+      await until(() => !client.store.hasOverlay(h.id) && client.store.baseThread(tid)?.unreadCount === 0);
+      expect(answered).toBe(false);
+      // Only now does the answer from before the command arrive.
+      release();
+      await load;
+      expect(client.store.get("thread", tid)?.unreadCount).toBe(0);
+      expect(client.store.threadMessages(tid)?.every((m) => m.seen)).toBe(true);
+      unsub();
+    } finally {
+      client.stop();
+      hub.dispose();
+    }
+  });
+});

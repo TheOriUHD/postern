@@ -163,6 +163,8 @@ export interface SelectOptions<T> {
 type Maps = { [K in CollectionName]: Map<ID, Collections[K]> };
 
 const EMPTY_MESSAGES: Message[] = [];
+/** Change-feed marks kept for threads and messages (see `feedMark`). */
+const FEED_MARKS = 5000;
 
 function newChange(): StoreChange {
   return { keys: new Set(), threadIds: new Set(), reset: false, entityIds: {}, feedThreadIds: new Set(), threadMessageIds: new Set(), previousThreads: new Map() };
@@ -219,6 +221,13 @@ export class EntityStore {
   private flushing = false;
   private feed = false;
   private rev = 0;
+  /**
+   * When the change feed last brought a thread or message ("thread:<id>", "message:<id>"; a
+   * counter, not a time), whether or not it changed what is shown: a thread fetch that left
+   * before that is older than the store for it (`putThreadDetail`).
+   */
+  private feedSeq = 0;
+  private feedAt = new Map<string, number>();
 
   constructor() {
     const maps = {} as Record<CollectionName, Map<ID, unknown>>;
@@ -640,12 +649,34 @@ export class EntityStore {
     });
   }
 
-  /** Store a fetched thread detail (summary + messages). */
-  putThreadDetail(detail: ThreadDetail): void {
+  /** Position of the change feed, to pass to `putThreadDetail` with a fetch that starts now. */
+  feedMark(): number {
+    return this.feedSeq;
+  }
+
+  private fedSince(key: string, since: number | undefined): boolean {
+    return since !== undefined && (this.feedAt.get(key) ?? -1) > since;
+  }
+
+  /**
+   * Store a fetched thread detail (summary + messages). `since` (`feedMark()` when the request
+   * left): what the change feed brought after that is newer than the answer and stays. A mail
+   * opened from a notification is marked read while its messages are still being fetched; an
+   * answer that arrives after the read state came in through the feed must not make it unread
+   * again (nothing would correct it: the mark-read already happened).
+   */
+  putThreadDetail(detail: ThreadDetail, since?: number): void {
     this.transaction(() => {
-      this.upsert("thread", detail.thread);
+      const tid = detail.thread.id;
+      const threadFed = this.fedSince(`thread:${tid}`, since);
+      if (!threadFed) this.upsert("thread", detail.thread);
       const ids: ID[] = [];
       for (const m of detail.messages) {
+        if (this.fedSince(`message:${m.id}`, since)) {
+          // Changed, moved or deleted by the feed meanwhile: keep that.
+          if (this.base.message.get(m.id)?.threadId === tid) ids.push(m.id);
+          continue;
+        }
         const prev = this.base.message.get(m.id);
         const next = shareStructure(prev, m);
         if (next !== prev) {
@@ -655,7 +686,15 @@ export class EntityStore {
         if (prev && prev.threadId !== next.threadId) this.detachMessage(prev.threadId, m.id);
         ids.push(m.id);
       }
-      this.setThreadMessageIds(detail.thread.id, ids);
+      if (threadFed) {
+        // Messages the feed added to the conversation meanwhile are not in the answer.
+        const have = new Set(ids);
+        for (const id of this.threadMsgs.get(tid) ?? []) {
+          if (!have.has(id) && this.base.message.get(id)?.threadId === tid) ids.push(id);
+        }
+        ids.sort((a, b) => this.base.message.get(a)!.date.localeCompare(this.base.message.get(b)!.date));
+      }
+      this.setThreadMessageIds(tid, ids);
     });
   }
 
@@ -870,14 +909,28 @@ export class EntityStore {
       default: {
         const name = c.entity as CollectionName;
         if (!COLLECTIONS.includes(name)) return;
+        if (name === "thread" || name === "message") this.markFed(`${name}:${c.id}`);
         if (c.op === "delete") this.remove(name, c.id);
         else if (c.data) this.upsert(name, c.data as Collections[typeof name]);
       }
     }
   }
 
+  private markFed(key: string): void {
+    this.feedAt.delete(key);
+    this.feedAt.set(key, ++this.feedSeq);
+    if (this.feedAt.size > FEED_MARKS) {
+      // Oldest first (insertion order): a fetch older than thousands of changes is rare.
+      for (const k of this.feedAt.keys()) {
+        this.feedAt.delete(k);
+        if (this.feedAt.size <= FEED_MARKS / 2) break;
+      }
+    }
+  }
+
   /** Drop everything (logout, device revoked, different user). */
   reset(): void {
+    this.feedAt.clear();
     this.transaction(() => {
       for (const c of COLLECTIONS) {
         for (const id of this.maps[c].keys()) this.touch(c, id);

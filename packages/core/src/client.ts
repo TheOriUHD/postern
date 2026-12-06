@@ -515,10 +515,12 @@ export class MailClient {
     // joining it would hand the new caller that cancellation ("That was canceled").
     if (f && !f.ctrl.signal.aborted) return f;
     const ctrl = new AbortController();
+    // What the change feed brings while the request is out is newer than its answer.
+    const since = this.store.feedMark();
     const promise = this.api.threads
       .get(id, ctrl.signal)
       .then((detail) => {
-        this.store.putThreadDetail(detail);
+        this.store.putThreadDetail(detail, since);
         // ThreadDetail.newestBody: exactly what GET /messages/{id}/body would return — it goes
         // straight into the body cache, so the newest message renders without a second request.
         if (detail.newestBody?.messageId) {

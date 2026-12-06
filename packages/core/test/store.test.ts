@@ -335,6 +335,30 @@ describe("EntityStore: fine-grained subscriptions", () => {
     ]);
   });
 
+  it("a thread detail fetched before a change-feed entry does not override it", () => {
+    const s = new EntityStore();
+    s.putThreadDetail({ thread: thread("t1", { unreadCount: 1 }), messages: [message("m1", "t1")] });
+    const since = s.feedMark();
+    // While the next fetch is out, the feed marks the thread read and adds a message to it.
+    s.applyChanges(
+      [
+        { seq: 1, entity: "message", op: "upsert", id: "m1", data: message("m1", "t1", { seen: true }) },
+        { seq: 2, entity: "message", op: "upsert", id: "m2", data: message("m2", "t1", { seen: true }) },
+        { seq: 3, entity: "thread", op: "upsert", id: "t1", data: thread("t1", { unreadCount: 0, messageCount: 2 }) },
+      ],
+      3,
+    );
+    s.putThreadDetail({ thread: thread("t1", { unreadCount: 1 }), messages: [message("m1", "t1")] }, since);
+    expect(s.get("thread", "t1")?.unreadCount).toBe(0);
+    expect(s.threadMessages("t1")!.map((m) => [m.id, m.seen])).toEqual([
+      ["m1", true],
+      ["m2", true],
+    ]);
+    // A fetch that left after those entries applies as usual.
+    s.putThreadDetail({ thread: thread("t1", { unreadCount: 1 }), messages: [message("m1", "t1")] }, s.feedMark());
+    expect(s.get("thread", "t1")?.unreadCount).toBe(1);
+  });
+
   it("fills in restored thread details without overriding newer data", () => {
     const s = new EntityStore();
     s.upsert("thread", thread("t1"));
