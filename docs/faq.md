@@ -20,7 +20,7 @@ mail server, and Postern connects to them. See [How it works](how-it-works.md).
 
 Yes. The Hub holds your account, your mailbox sign-ins (encrypted), your settings and rules, and
 it is what signs in new devices, runs the web app and sends push notifications. If you have no
-server, the desktop app can run a Hub on your own computer ("No server? Run a Hub on this
+server, the Linux app can run a Hub on your own computer ("No server? Run a Hub on this
 computer"), but that Hub only serves that computer. See [Set up Postern](setup.md).
 
 ### What happens when my Hub is down?
@@ -44,7 +44,7 @@ data folder on your machine. See [Configuration](configuration.md) and
 
 Desktop and phone apps normally fetch mail straight from your providers and keep their own copy
 on the device ("direct mode"). The web app cannot reach mail servers from a browser, so it works
-through the Hub, which then keeps a copy for it. The desktop app can also work through the Hub
+through the Hub, which then keeps a copy for it. The Linux app can also work through the Hub
 (the option "Don't keep mail on this computer" when you connect), which keeps no mail on the
 computer but needs the Hub to be reachable. See [Apps](apps.md) and
 [Offline and direct mode](apps/offline.md).
@@ -65,10 +65,11 @@ See [Requirements](requirements.md).
 
 ### Can I run the Hub on Windows or macOS?
 
-Not as a supported server. The release configuration also builds Hub binaries for macOS and
-Windows, but they are not tested as servers and the setup guide does not cover them. On a Mac or
-a Windows PC, the desktop app's built-in Hub is the supported way, for that one computer.
-For a Hub that your phone can use, use a Linux machine. See [Requirements](requirements.md).
+Not as a supported server. Each release also has Hub archives for macOS
+(`postern-hub_<version>_darwin_<arch>.tar.gz`), but they are not tested as servers, the
+installer does not support Macs, and there is no Windows build of the Hub. For a Hub that your
+phone can use, use a Linux machine. To try Postern on one computer without a server, the Linux
+app can run a Hub of its own. See [Requirements](requirements.md).
 
 ### How much does it need? Is a Raspberry Pi enough?
 
@@ -93,23 +94,30 @@ Cloudflare Tunnel need no open ports, a reverse proxy needs 80 and 443. See
 
 ### Where are the installers and Docker images?
 
-There are none yet. No releases are published: no release archives, no `.deb` or `.rpm`
-packages, no container images and no signed desktop installers. `deploy/install.sh` downloads
-releases, so it does not work before the first one. Today you build from source: the Hub with
-`scripts/build-hub.sh` (or the Docker image locally), the desktop app with
-`pnpm --filter @postern/desktop dist`. See [Set up Postern](setup.md) and
-[Development](development.md).
+- **The Hub:** `curl -fsSL https://updates.posternmail.app/install | sudo sh` installs it with
+  Docker or as a systemd service (see the [setup guide](setup.md)). The image is
+  `ghcr.io/theoriuhd/postern-hub`. `.deb` and `.rpm` packages and archives are attached to each
+  [release on GitHub](https://github.com/TheOriUHD/postern/releases).
+- **The Mac, Windows and Linux apps:** on the [download page](https://posternmail.app/download/).
+  The Mac app is signed and notarized; the Windows installer isn't code-signed yet.
+
+Building from source is still possible: see [Build from source](development.md).
 
 ### Is the iOS app in the App Store? What about Android?
 
-The iOS app is being prepared for the App Store and is not there yet. The Android app is built
-from source; it has no Play Store listing, and builds from the repository have no push until you
-add your own Firebase project. See [iOS](apps/ios.md) and [Android](apps/android.md).
+Yes: Postern for iPhone and iPad is [in the App Store](https://apps.apple.com/app/id6843372124),
+with an Apple Watch app that comes with it. It gets push notifications through the official
+relay once your Hub sets `POSTERN_RELAY_URL=https://relay.posternmail.app`. The Android app is
+built from source; it has no Play Store listing, and it has no push until you run your own relay
+with your own Firebase project. See [iOS](apps/ios.md) and [Android](apps/android.md).
 
 ### How do I update the Hub?
 
-The Hub never updates itself. You build or install the new version and restart it; it migrates
-its database on start, after writing a backup. Downgrades are not supported. See
+It updates itself if you installed it with the installer, or with Docker and the compose file's
+`updater` service: it checks every 10 minutes and installs a new version when it is quiet (turn
+it off with **Update automatically** in **Settings › Admin**). A Hub from a `.deb` or `.rpm`
+package, or built from source, you update yourself. Each new version migrates the database on
+start, after writing a backup. Downgrades are not supported. See [Updates](updates.md) and
 [Upgrades](admin/upgrades.md).
 
 ## Mail providers
@@ -180,7 +188,7 @@ noncommercial purposes. See [License](license.md).
 
 ### Do I get push notifications without the push relay?
 
-Browsers and the desktop app do: they use Web Push or a live connection to the Hub, no relay
+Browsers and the desktop apps do: they use Web Push or a live connection to the Hub, no relay
 needed (Web Push needs HTTPS). Phones need the relay for push, because Apple and Google only
 accept pushes signed with the app developer's keys. Without it, phones update when the app runs.
 The Hub can push to UnifiedPush endpoints, but the Android app does not register one yet. See
@@ -199,8 +207,10 @@ credentials. See [What the relay sees](relay/what-it-sees.md) and
 
 No. The Hub and the apps do not phone home. Their traffic goes to your mail providers, your Hub
 and, if you use push, the relay. Remote images in mail load through your Hub, so senders do not
-see your IP address. Signed desktop builds check GitHub for updates (none exist yet; builds from
-source do not update themselves), and `POSTERN_DISABLE_UPDATES=1` turns that off. See
+see your IP address. The Hub and the desktop apps ask Postern's download server
+(`updates.posternmail.app`) for the newest version; the request carries nothing about you or
+your mail ([what a check sends](updates.md#what-a-check-sends)). Turn it off with
+**Check for updates automatically** in the apps and `POSTERN_UPDATE_FEED=off` on the Hub. See
 [Security](security.md).
 
 ### Is my data encrypted on the Hub?

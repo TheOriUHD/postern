@@ -54,6 +54,11 @@ A Linux copy installed some other way, or built from source, doesn't update itse
 | **Docker**, with the `updater` service from Postern's compose file | The same, with the new image: the updater pulls it and recreates the Hub. |
 | **Docker**, without the updater | Run `docker compose pull && docker compose up -d` yourself. |
 
+> [!NOTE]
+> Installers up to 0.9.3 wrote the version number into `.env`, which keeps a Docker Hub on that
+> version. Set `POSTERN_VERSION=latest` in `/opt/postern/.env` and run
+> `cd /opt/postern && sudo docker compose up -d` once.
+
 **Settings › Admin** always shows the newest version, even with automatic updates off. The apps
 also tell you when your Hub is older than they need. For details about upgrading by hand, going
 back and version compatibility, see [Upgrades](admin/upgrades.md).

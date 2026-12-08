@@ -544,8 +544,7 @@ copy the file next to your `.env`, and set the domain there:
 cd ~/postern && docker compose down
 ```
 
-Copy `deploy/traefik/compose.traefik.yaml` from your source checkout into `~/postern/`. Then add to `~/postern/.env`
-(keep `POSTERN_VERSION=local`, the image you built; there is no published image yet):
+Copy [deploy/traefik/compose.traefik.yaml](../../deploy/traefik/compose.traefik.yaml) into `~/postern/`. Then add to `~/postern/.env`:
 
 ```sh
 POSTERN_DOMAIN=mail.example.com
@@ -602,8 +601,8 @@ Not applicable to the built-in Hub.
 > - `404 page not found` from Traefik: the router rule does not match. Check `POSTERN_DOMAIN`
 >   and that the Hub container is on the `traefik` network.
 > - `pull access denied` or `manifest unknown` for `ghcr.io/theoriuhd/postern-hub`:
->   `POSTERN_VERSION=local` is missing from `.env`, so Compose looks for a published image that
->   does not exist yet.
+>   `POSTERN_VERSION` in `.env` names a tag that doesn't exist, or `local` without an image you
+>   built. See [Docker: the image cannot be pulled](../troubleshooting.md#docker-the-image-cannot-be-pulled).
 > - A certificate error: the resolver name in the labels does not exist in your Traefik.
 
 ## 4. Tell the Hub its address

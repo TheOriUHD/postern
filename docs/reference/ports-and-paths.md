@@ -88,9 +88,9 @@ The Hub (and the apps in direct mode) open outgoing connections to:
 ::: os docker
 | What | Path |
 |---|---|
-| Compose project | `~/postern/compose.yaml` (copied from [deploy/docker/compose.yaml](../../deploy/docker/compose.yaml)) |
-| Configuration | `~/postern/.env`, `~/postern/compose.override.yaml` |
-| Image | `ghcr.io/theoriuhd/postern-hub:local`, built from the repository (no images are published yet) |
+| Compose project | `/opt/postern/compose.yaml` when the installer set it up (`--dir`), otherwise where you put [deploy/docker/compose.yaml](../../deploy/docker/compose.yaml), such as `~/postern/` |
+| Configuration | `.env` and `compose.override.yaml` next to `compose.yaml` |
+| Image | `ghcr.io/theoriuhd/postern-hub`, tag from `POSTERN_VERSION` (default `latest`); `:local` for an image built from the repository |
 | Binary in the image | `/usr/local/bin/postern-hub` (and the link `/usr/local/bin/mailclient-hub`) |
 | User in the container | UID and GID `10001` (`postern`) |
 | Container file system | read-only, with a `tmpfs` on `/tmp`; all capabilities dropped |
@@ -112,15 +112,9 @@ It uses `ProtectSystem=strict`: the Hub can write only to its state directories 
 you add with `ReadWritePaths=`).
 :::
 ::: os desktop
-The Hub binary is bundled in the app's resources:
-
-| System | Path |
-|---|---|
-| macOS | `/Applications/Postern.app/Contents/Resources/hub/hub` |
-| Windows | `hub\hub.exe` in the `resources` folder of the installed app |
-| Linux | `hub/hub` in the `resources` folder of the installed app |
-
-Builds without a bundled Hub do not offer **Run a Hub on this computer**.
+Only the Linux app has a built-in Hub. Its binary is `resources/hub/hub` in the installed app,
+`/opt/Postern/resources/hub/hub` for the `.deb`. Builds without a bundled Hub do not offer
+**Run a Hub on this computer**.
 :::
 
 ## Data directory
@@ -235,13 +229,10 @@ See [Logs](../admin/logs.md).
 
 ## Desktop app data folder
 
-The desktop app keeps everything in one folder:
-
-| System | Folder |
-|---|---|
-| macOS | `~/Library/Application Support/Postern` |
-| Windows | `%APPDATA%\Postern` |
-| Linux | `~/.config/Postern` |
+The Linux app keeps everything in one folder, `~/.config/Postern`. The Mac app keeps its mail
+in `~/Library/Application Support/Postern/engine` and its sign-in in the login keychain; the
+Windows app keeps everything in `%LOCALAPPDATA%\Postern` (see
+[Desktop apps](../apps/desktop.md)). The rest of this section is about the Linux app.
 
 An install from before the rename keeps using its `MailClient` folder until a `Postern` folder
 exists.

@@ -18,7 +18,9 @@ wins and shows as coming from the environment.
 ## Where to set variables
 
 ::: os docker
-With Docker Compose, the Hub's settings live in `~/postern/`, next to `compose.yaml`.
+With Docker Compose, the Hub's settings live next to `compose.yaml`: in `/opt/postern/` when
+the installer set the Hub up. The examples below use `~/postern/`, a folder made by hand; use
+whichever folder holds your `compose.yaml`.
 
 **`.env`** holds the variables that `compose.yaml` passes to the Hub or uses itself. Only these
 work in `.env`:
@@ -30,7 +32,7 @@ work in `.env`:
 | `POSTERN_DOMAIN` | The optional `caddy` profile |
 
 ```ini
-POSTERN_VERSION=local
+POSTERN_VERSION=latest
 POSTERN_BIND=127.0.0.1:8080
 POSTERN_PUBLIC_URL=https://mail.example.com
 POSTERN_TRUST_PROXY=true
@@ -109,16 +111,16 @@ For settings that are better kept out of a file (like `POSTERN_KEY_PASSPHRASE`),
 with `sudo systemctl edit postern-hub`.
 :::
 ::: os desktop
-Not applicable. The desktop app starts its built-in Hub itself and passes everything it needs on
-the command line: `--data-dir`, `--key-file`, `--listen 127.0.0.1:<port>` and
-`--public-url http://localhost:<port>`, plus `POSTERN_LOG_FORMAT=json`,
+Not applicable. The Linux app starts its built-in Hub itself (the Mac and Windows apps have
+none) and passes everything it needs on the command line: `--data-dir`, `--key-file`,
+`--listen 127.0.0.1:<port>` and `--public-url http://localhost:<port>`, plus `POSTERN_LOG_FORMAT=json`,
 `POSTERN_TRUST_PROXY=false` and `POSTERN_EXIT_ON_STDIN_CLOSE=1`. There is no file to edit and no
 setting in the app for Hub variables.
 
 The built-in Hub inherits the environment the app was started from, so a `POSTERN_*` variable
 set there also reaches it. This is not a supported way to configure it.
 
-The desktop app itself reads a few variables of its own: see
+The Linux app itself reads a few variables of its own: see
 [Desktop app variables](#desktop-app-variables).
 :::
 
@@ -315,7 +317,7 @@ copy of my mail on my Hub**.
 |---|---|---|---|
 | `POSTERN_DEV` | off | override | Development mode, see below. |
 | `POSTERN_WEB_DIR` | empty | override | Serve the web app from this directory instead of the copy built into the binary (for development or a custom web build). |
-| `POSTERN_EXIT_ON_STDIN_CLOSE` | off | not used | **For the desktop app only.** Exactly `1` makes `postern-hub serve` shut down when its standard input, a pipe held by the parent process, reaches its end. Never set it for a Hub run by systemd, Docker, launchd or a shell pipeline. Without it, and whenever standard input is not a pipe or socket (a terminal, `/dev/null`, a file), the Hub never stops because of its standard input. |
+| `POSTERN_EXIT_ON_STDIN_CLOSE` | off | not used | **For the Linux app's built-in Hub only.** Exactly `1` makes `postern-hub serve` shut down when its standard input, a pipe held by the parent process, reaches its end. Never set it for a Hub run by systemd, Docker, launchd or a shell pipeline. Without it, and whenever standard input is not a pipe or socket (a terminal, `/dev/null`, a file), the Hub never stops because of its standard input. |
 
 `POSTERN_DEV` (or `--dev`) changes this:
 
@@ -352,7 +354,7 @@ ignores the backup, public URL, TLS and relay settings.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `POSTERN_VERSION` | `latest` | Image tag of `ghcr.io/theoriuhd/postern-hub`. No images are published yet: build one from source and set `POSTERN_VERSION=local` (see [Build from source](development.md#docker-image)). |
+| `POSTERN_VERSION` | `latest` | Image tag of `ghcr.io/theoriuhd/postern-hub`: `latest`, a version such as `0.9.3`, or `0.9` or `0` for the newest of that line. The `updater` service only updates a Hub on `latest`. `local` runs an image you built yourself (see [Build from source](development.md#docker-image)). |
 | `POSTERN_BIND` | `127.0.0.1:8080` | Host address and port the Hub's port 8080 is published on. `8080` or `0.0.0.0:8080` publishes it on every interface (LAN access over plain HTTP). |
 | `POSTERN_DOMAIN` | empty | Domain for the optional `caddy` profile (`docker compose --profile caddy up -d`). Caddy gets a certificate for it; ports 80 and 443 must reach the host. The profile stops with `caddy profile: set POSTERN_DOMAIN in .env` when it is empty. |
 | `POSTERN_DATA_VOLUME` | `postern_postern-data` | Name of the data volume (mounted at `/data`). |
@@ -367,28 +369,33 @@ install from before the rename keeps its volumes with
 
 ## Installer variables
 
-[deploy/install.sh](../deploy/install.sh) downloads a release archive. **No releases are
-published yet, so it does not work until the first release.** It reads:
+The installer (`curl -fsSL https://updates.posternmail.app/install | sudo sh`, source in
+[deploy/install.sh](../deploy/install.sh)) takes its answers as options (see
+[Installing without questions](setup.md#installing-without-questions)) and reads these
+variables:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `POSTERN_VERSION` | the latest release | Version to install, like `1.4.2`. Same as `--version 1.4.2`. |
-| `POSTERN_REPO` | `TheOriUHD/postern` | GitHub repository to download from. |
+| `POSTERN_UPDATE_FEED` | `https://updates.posternmail.app` | Where it downloads the Hub and its signature from. Whatever the feed, the Hub must be signed with Postern's key. |
+| `POSTERN_TUNNEL_TOKEN` | empty | The Cloudflare Tunnel token, instead of `--tunnel-token`. |
+| `TS_AUTHKEY` | empty | A Tailscale auth key, so Tailscale signs in without a browser. |
 
-`MAILCLIENT_VERSION` and `MAILCLIENT_REPO` are read as a fallback.
+The version to install is the option `--version X.Y.Z`; without it, the newest on the channel
+(`--channel stable` or `beta`).
 
 ## Desktop app variables
 
-The desktop app reads these from the environment it was started from. `MAILCLIENT_*` names work
+The Linux app reads these from the environment it was started from. `MAILCLIENT_*` names work
 where the `POSTERN_*` one is not set.
 
 | Variable | What it does |
 |---|---|
-| `POSTERN_DISABLE_UPDATES=1` | Turns off automatic updates. Updates only run in signed, packaged builds, which are not published yet. |
+| `POSTERN_DISABLE_UPDATES=1` | Turns off automatic updates, like switching off **Check for updates automatically**. |
+| `POSTERN_UPDATE_FEED` | Another update server (an `http` or `https` address), for testing. Updates must still be signed with Postern's key. The Mac and Windows apps read it too. |
 | `POSTERN_DEVTOOLS=1` | Adds **View → Toggle Developer Tools** to the menu of a packaged build (development builds always have it). |
 | `POSTERN_THEME=light` or `dark` | Forces the theme (for development and screenshots). |
 
-See [Desktop app](apps/desktop.md).
+The Mac and Windows apps have their settings in the app (see [Desktop apps](apps/desktop.md)).
 
 ## Client IP behind a proxy
 
@@ -430,7 +437,7 @@ the Hub's port to the LAN.
 **Behind the `caddy` profile on a server** (`~/postern/.env`):
 
 ```ini
-POSTERN_VERSION=local
+POSTERN_VERSION=latest
 POSTERN_DOMAIN=mail.example.com
 POSTERN_PUBLIC_URL=https://mail.example.com
 POSTERN_TRUST_PROXY=true
@@ -442,7 +449,7 @@ Start it with `docker compose --profile caddy up -d`.
 **At home over Tailscale** (`tailscale serve` on the host proxies HTTPS to `127.0.0.1:8080`):
 
 ```ini
-POSTERN_VERSION=local
+POSTERN_VERSION=latest
 POSTERN_PUBLIC_URL=https://hub.tailnet-1234.ts.net
 POSTERN_TRUST_PROXY=true
 ```
@@ -453,7 +460,7 @@ the default `POSTERN_TRUSTED_PROXIES` covers it.
 **LAN only, no HTTPS:**
 
 ```ini
-POSTERN_VERSION=local
+POSTERN_VERSION=latest
 POSTERN_BIND=8080
 POSTERN_PUBLIC_URL=http://192.168.1.20:8080
 ```

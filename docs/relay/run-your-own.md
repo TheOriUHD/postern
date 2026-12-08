@@ -79,9 +79,12 @@ The relay reads `client_email`, `private_key`, `private_key_id`, `project_id` an
 
 ## Build the relay
 
-Both ways build from the repository's `relay/` folder, which is its own Go module. There are
-no release archives or images yet (the planned image name is
-`ghcr.io/theoriuhd/postern-relay`).
+Each release has a ready relay: the archives `postern-relay_<version>_linux_amd64.tar.gz` and
+`_linux_arm64.tar.gz` on the [releases page](https://github.com/TheOriUHD/postern/releases)
+(check them against the release's `checksums.txt`), and the image
+`ghcr.io/theoriuhd/postern-relay` (tags `latest`, the version, `0.9` and `0`). The image runs
+like the one built below. To build it yourself, both ways start from the repository's `relay/`
+folder, which is its own Go module.
 
 Get the source if you do not have it yet:
 
@@ -266,7 +269,7 @@ sudo chmod 0400 ~/postern-relay/secrets/*
 ```yaml
 services:
   relay:
-    image: postern-relay:local
+    image: ghcr.io/theoriuhd/postern-relay:latest   # or postern-relay:local, built above
     restart: unless-stopped
     ports:
       - "127.0.0.1:8090:8090"

@@ -1,5 +1,5 @@
 ---
-description: The Postern app for iPhone and iPad, building it with Xcode until it is in the App Store, connecting, notifications, App Lock, swipe actions and what iOS pauses in the background.
+description: The Postern app for iPhone, iPad and Apple Watch from the App Store, connecting, notifications through the official relay, App Lock, swipe actions, what iOS pauses in the background, and building it yourself with Xcode.
 sidebar: iOS app
 ---
 
@@ -9,17 +9,27 @@ Postern for iPhone and iPad is built for quick triage with one hand: swipe actio
 replies, its own copy of your mail and an optional App Lock. This page covers getting the app,
 connecting it, notifications and how it behaves in the background.
 
-Like the desktop app, the iOS app runs the mail engine inside the app ("direct mode", see
+Like the desktop apps, the iOS app runs the mail engine inside the app ("direct mode", see
 [Apps](../apps.md#direct-mode-and-through-your-hub)): it connects straight to your providers
 and keeps working when your Hub is down.
 
-## Status
+## Get the app
 
-The iOS app is being prepared for the App Store. Until it is there, build it from source with
-Xcode and install it on your own device. The in-app mail engine has been verified on the iOS
-simulator.
+Install Postern [from the App Store](https://apps.apple.com/app/id6843372124). It is free and
+needs iOS or iPadOS 16.4 or later. The [Apple Watch app](#apple-watch) comes with it and needs
+watchOS 11 or later. The App Store keeps the apps up to date.
+
+For notifications while the app is closed, your Hub needs a push relay. The App Store app works
+with the official one: whoever runs your Hub sets
+`POSTERN_RELAY_URL=https://relay.posternmail.app` (see [How push works](../relay.md)). Then
+continue with [Connect to your Hub](#connect-to-your-hub).
 
 ## Build the app
+
+You don't need this to use Postern. Build the app yourself only to work on it, or to run your
+own build. A build of your own can't use the official relay (see
+[Push notifications for your own build](#push-notifications-for-your-own-build)), and it doesn't
+update itself.
 
 ### What you need
 
@@ -165,7 +175,7 @@ iOS asks.
 
 | Message | Meaning |
 |---|---|
-| Your Hub isn't set up to send notifications yet. Whoever runs it can turn that on in the Hub's settings. | The Hub has no push relay (`POSTERN_RELAY_URL` is empty). |
+| Your Hub isn't set up to send notifications yet. Whoever runs it can turn that on in the Hub's settings. | The Hub has no push relay (`POSTERN_RELAY_URL` is empty). For the App Store app, set it to `https://relay.posternmail.app`. |
 | Notifications are turned off for Postern in the Settings app. | You denied permission. **Open Settings** goes there. |
 | Notifications will be turned on as soon as your Hub can be reached. | The Hub is down; the app registers later. |
 

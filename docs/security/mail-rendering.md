@@ -90,7 +90,7 @@ object-src 'none'; base-uri 'self'; form-action 'self' postern: mailclient: exp:
 could not run code. Images can come only from the Hub itself (the proxy and attachments),
 `data:` and `blob:`.
 
-The desktop app adds Electron's own protections: pages run with `contextIsolation`, the
+The Linux app adds Electron's own protections: pages run with `contextIsolation`, the
 Chromium sandbox and no Node.js access, and permission requests (camera, microphone,
 location and others) are refused except notifications.
 

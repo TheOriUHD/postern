@@ -26,14 +26,7 @@ sudo journalctl -u postern-hub -f
 ```
 :::
 ::: os desktop
-The built-in Hub writes to `logs/hub.log` in the app's data folder:
-
-| System | File |
-|---|---|
-| macOS | `~/Library/Application Support/Postern/logs/hub.log` |
-| Windows | `%APPDATA%\Postern\logs\hub.log` |
-| Linux | `~/.config/Postern/logs/hub.log` |
-
+The Linux app's built-in Hub writes to `~/.config/Postern/logs/hub.log`.
 **Help → Open Log Folder** in the app opens that folder.
 :::
 
@@ -102,8 +95,8 @@ sudo systemctl status postern-hub
 sudo journalctl -u postern-hub -n 50 --no-pager
 ```
 
-`status=203/EXEC` means systemd cannot run the program at the path in `ExecStart`. The unit in
-the repository uses `/usr/bin/postern-hub`; a Hub built from source is installed to
+`status=203/EXEC` means systemd cannot run the program at the path in `ExecStart`. The `.deb`
+and `.rpm` packages install `/usr/bin/postern-hub`; the installer and a Hub built from source use
 `/usr/local/bin/postern-hub`. Check with `systemctl cat postern-hub` and fix the path with
 `sudo systemctl edit --full postern-hub`, then `sudo systemctl daemon-reload` and
 `sudo systemctl restart postern-hub`.
@@ -111,8 +104,10 @@ the repository uses `/usr/bin/postern-hub`; a Hub built from source is installed
 ::: os desktop
 When the built-in Hub stops several times in a row, the app shows "Your Hub on this computer
 stopped" and does not start it again on its own. The reason is at the end of `logs/hub.log`.
-"This copy of Postern can't run a Hub" means the app was built without the Hub binary: build it
-with the Hub included ([Development](development.md)), or run the Hub on a server.
+Only the Linux app has a built-in Hub. "This copy of Postern can't run a Hub" means the app was
+built without the Hub binary: install the `.deb` or AppImage from the
+[download page](https://posternmail.app/download/), build it with the Hub included
+([Development](development.md#desktop-app)), or run the Hub on a server.
 :::
 
 ### Docker: the image cannot be pulled
@@ -120,13 +115,13 @@ with the Hub included ([Development](development.md)), or run the Hub on a serve
 `docker compose up -d` fails with `pull access denied`, `manifest unknown` or `not found` for
 `ghcr.io/theoriuhd/postern-hub`.
 
-No images are published yet. `compose.yaml` uses the tag from `POSTERN_VERSION` and falls back
-to `latest`, which does not exist. Build the image locally as described in
-[Set up Postern](setup.md), and set the tag in `~/postern/.env`:
-
-```sh
-POSTERN_VERSION=local
-```
+`compose.yaml` uses the image tag from `POSTERN_VERSION` in `.env` and falls back to `latest`.
+The published tags are `latest`, the versions (such as `0.9.3`) and the lines `0.9` and `0`.
+Check that `POSTERN_VERSION` names one of these (a typo, or a `v` in front, gives `manifest
+unknown`), and that the machine can reach `ghcr.io`. `pull access denied` with
+`POSTERN_VERSION=local` means Compose looks for an image you build yourself
+([Build from source](development.md#docker-image)) and doesn't find it: build it, or set
+`POSTERN_VERSION=latest`.
 
 ### Docker: permission denied on /data
 
@@ -546,8 +541,7 @@ postern-hub version
 ```
 :::
 ::: os desktop
-The version of the app, shown by the **About** item (in the **Postern** menu on macOS, at the
-end of the **Help** menu on Windows and Linux).
+The version of the app, shown by the **About** item at the end of the **Help** menu.
 :::
 
 3. The output of doctor (commands in [First steps](#first-steps)).

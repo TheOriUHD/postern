@@ -28,10 +28,12 @@ agent](setup-with-ai.md).
 
 | | |
 |---|---|
-| What Postern is | A self-hosted mail client: the Hub (one Go binary, `postern-hub`) plus web, desktop, iOS and Android apps. Not a mail server: it connects to existing mailboxes over IMAP/SMTP, the Gmail API, Microsoft Graph or JMAP. |
-| Status | Beta. **No releases, packages, container images or signed installers exist yet.** Build from source. `deploy/install.sh`, `.deb`/`.rpm` and `ghcr.io/theoriuhd/postern-hub` are planned and do not work yet. |
+| What Postern is | A self-hosted mail client: the Hub (one Go binary, `postern-hub`) plus web, Mac, Windows, Linux, iOS and Android apps. Not a mail server: it connects to existing mailboxes over IMAP/SMTP, the Gmail API, Microsoft Graph or JMAP. |
+| Status | Beta (0.9.x). Releases are published: the installer `https://updates.posternmail.app/install` (Docker or systemd, checks the Ed25519 signature), the image `ghcr.io/theoriuhd/postern-hub`, `.deb`/`.rpm` and archives on [GitHub releases](https://github.com/TheOriUHD/postern/releases). The Hub updates itself when installed with the installer or with the compose `updater` service. Desktop apps: [download page](https://posternmail.app/download/). iPhone, iPad, Apple Watch: App Store. Android: build from source. |
+| Install | `curl -fsSLo install.sh https://updates.posternmail.app/install`, read it, then `sudo sh install.sh` (wizard) or `sudo sh install.sh --docker\|--native --access lan\|domain\|proxy\|tailscale\|cloudflare [--domain NAME] --yes`. Log: `/var/log/postern-install.log`; answers: `/etc/postern/install.conf`. `--update`, `--uninstall` (keeps data). |
+| Push relay | Official: `POSTERN_RELAY_URL=https://relay.posternmail.app` (App Store apps only, no Android). |
 | Server platform | Linux, amd64 or arm64. systemd for the binary install; Docker Engine 23+ with Compose for the container. |
-| Build tools | Go 1.27+ (`hub/go.mod`), Node.js 24+, pnpm 11 via `corepack enable` (`package.json`). Docker builds need none of these on the host. |
+| Build tools | Only to build from source: Go 1.27+ (`hub/go.mod`), Node.js 24+, pnpm 11 via `corepack enable` (`package.json`). The installer needs none of these. |
 | Default listen address | `127.0.0.1:8080`. Never expose plain HTTP publicly. |
 | Health check | `curl -fsS http://127.0.0.1:8080/api/v1/info` returns JSON; `"setupRequired":true` until the admin account exists. |
 | Configuration | Environment variables `POSTERN_*` ([Configuration](configuration.md)). Legacy `MC_*` names are still read. |
@@ -43,37 +45,34 @@ agent](setup-with-ai.md).
 ::: os docker
 | | |
 |---|---|
-| Source checkout | `~/postern-src` |
-| Compose project | `~/postern` with `compose.yaml` (from `deploy/docker/compose.yaml`) and `.env` |
-| Image | built locally: `docker build -f deploy/docker/Dockerfile -t ghcr.io/theoriuhd/postern-hub:local .` in the source checkout; `.env` has `POSTERN_VERSION=local` |
-| Variables | `.env` for `POSTERN_PUBLIC_URL`, `POSTERN_TRUST_PROXY`, `POSTERN_RELAY_URL`, `POSTERN_LOG_FORMAT`, `POSTERN_BIND`, `POSTERN_DOMAIN`, `POSTERN_VERSION`, `TZ`; anything else in `~/postern/compose.override.yaml` under `services: hub: environment:` |
+| Compose project | `/opt/postern` (installer default, `--dir`) with `compose.yaml` and `.env`; a hand-made project is wherever its `compose.yaml` is |
+| Image | `ghcr.io/theoriuhd/postern-hub`, tag from `POSTERN_VERSION` in `.env`; the `updater` service updates only the tag `latest` |
+| Variables | `.env` for `POSTERN_PUBLIC_URL`, `POSTERN_TRUST_PROXY`, `POSTERN_RELAY_URL`, `POSTERN_LOG_FORMAT`, `POSTERN_BIND`, `POSTERN_DOMAIN`, `POSTERN_VERSION`, `TZ`; anything else in `compose.override.yaml` next to it, under `services: hub: environment:` |
 | Data, key | volumes `postern_postern-data` (`/data`) and `postern_postern-key` (`/key/hub.key`) |
-| Run a command | `cd ~/postern && docker compose exec hub postern-hub <command>` (`docker compose run --rm hub <command>` while stopped) |
-| Apply changes | `docker compose up -d` |
-| Logs | `docker compose logs -f hub` |
-| Upgrade | `git -C ~/postern-src pull`, rebuild the image with the same tag, `docker compose up -d` |
+| Run a command | `cd /opt/postern && sudo docker compose exec hub postern-hub <command>` (`docker compose run --rm hub <command>` while stopped) |
+| Apply changes | `sudo docker compose up -d` |
+| Logs | `sudo docker compose logs -f hub` |
+| Upgrade | automatic (Settings › Admin › Updates); by hand: `curl -fsSL https://updates.posternmail.app/install \| sudo sh -s -- --update`, or `docker compose pull && docker compose up -d` |
 :::
 ::: os debian fedora raspi
 | | |
 |---|---|
-| Source checkout | `~/postern` |
-| Build | `pnpm install --frozen-lockfile --filter "@postern/web..."` then `scripts/build-hub.sh`, output `hub/bin/postern-hub` |
-| Binary | `/usr/local/bin/postern-hub` (installed with `sudo install -m 0755`) |
-| Service | `/etc/systemd/system/postern-hub.service`, from `deploy/systemd/postern-hub.service` with `ExecStart=/usr/local/bin/postern-hub serve` |
+| Binary | `/usr/local/bin/postern-hub` (installer); `/usr/bin/postern-hub` from the `.deb`/`.rpm` |
+| Service | `/etc/systemd/system/postern-hub.service` (installer, with the self-update units from `deploy/systemd/`) |
 | Variables | `/etc/postern/hub.env`, root:postern, mode 0640, one `KEY=value` per line, no inline comments |
 | Data, key | `/var/lib/postern`, `/var/lib/postern-key/hub.key` (user `postern`, mode 0700) |
 | Run a command | `sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec /usr/local/bin/postern-hub <command>'` |
 | Apply changes | `sudo systemctl restart postern-hub` |
 | Logs | `sudo journalctl -u postern-hub -f` |
-| Upgrade | `git pull`, rebuild, `sudo install -m 0755 hub/bin/postern-hub /usr/local/bin/postern-hub`, `sudo systemctl restart postern-hub` |
+| Upgrade | automatic (Settings › Admin › Updates); by hand: `curl -fsSL https://updates.posternmail.app/install \| sudo sh -s -- --update`. A `.deb`/`.rpm` install: install the new package. |
 :::
 ::: os desktop
 | | |
 |---|---|
-| What it is | The desktop app's **No server? Run a Hub on this computer**. Runs only while the app is open, on `127.0.0.1` only. |
-| Build | `pnpm install`, `scripts/build-hub.sh --web-only`, `pnpm --filter @postern/desktop bundle-hub`, `pnpm --filter @postern/desktop dist`; installers in `apps/desktop/release/` |
-| Data, key | `hub-data/` and `hub-key/hub.key` in the app data folder: `~/Library/Application Support/Postern`, `%APPDATA%\Postern`, `~/.config/Postern` |
-| Logs | `logs/hub.log` in the app data folder |
+| What it is | The Linux app's **No server? Run a Hub on this computer**. Runs only while the app is open, on `127.0.0.1` only. The Mac and Windows apps have no built-in Hub. |
+| Install | The `.deb` or AppImage from https://posternmail.app/download/ (it bundles the Hub). |
+| Data, key | `hub-data/` and `hub-key/hub.key` in `~/.config/Postern` |
+| Logs | `logs/hub.log` in `~/.config/Postern` |
 | Configuration | None; the app manages the Hub. Other devices cannot reach it. |
 :::
 
@@ -82,8 +81,9 @@ agent](setup-with-ai.md).
 1. Ask the person: is this the right machine, how will devices reach the Hub (Tailscale, a
    domain with a reverse proxy, Cloudflare Tunnel, LAN only), and which mailboxes they plan to
    connect.
-2. Follow the [setup guide](setup.md) for the method, in order. Run every **Check** and stop at
-   the first one that fails.
+2. Follow the [setup guide](setup.md): download the installer, show it to the person, run it
+   (with the options for their answers and `--yes`, or interactively). Run every **Check** and
+   stop at the first one that fails.
 3. Set up access with the matching page under [Reaching your Hub](reach.md). Set
    `POSTERN_PUBLIC_URL` to the exact address the person will type, without a trailing slash.
    Set `POSTERN_TRUST_PROXY=true` only when a proxy (Caddy, nginx, Traefik, `tailscale serve`,
@@ -96,7 +96,8 @@ agent](setup-with-ai.md).
 
 Always:
 
-- verify every download against its published checksum before unpacking or running it;
+- verify every download against its published checksum or signature before unpacking or
+  running it (the installer checks the Hub's signature itself);
 - keep the Hub on `127.0.0.1` behind HTTPS (Tailscale, a reverse proxy or Cloudflare) unless
   the person chose LAN only;
 - keep the master key file outside the data folder, and tell the person to back it up
@@ -122,10 +123,10 @@ Never:
 
 ::: os docker
 ```sh
-cd ~/postern
-docker compose ps
+cd /opt/postern
+sudo docker compose ps
 curl -fsS http://127.0.0.1:8080/api/v1/info
-docker compose exec hub postern-hub doctor
+sudo docker compose exec hub postern-hub doctor
 ```
 :::
 ::: os debian fedora raspi

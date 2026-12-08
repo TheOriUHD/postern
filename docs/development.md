@@ -1,15 +1,15 @@
 ---
-description: Build the Hub, the Docker image, the desktop and mobile apps and the push relay from source, run everything locally, run the tests, and follow the project's conventions.
+description: Build the Hub, the Docker image, the Linux, Mac, Windows and mobile apps and the push relay from source, run everything locally, run the tests, and follow the project's conventions.
 sidebar: Build from source
 ---
 
 # Build from source and development
 
 This page explains how to build every part of Postern from the source code and how to run it
-on your own computer while you work on it. Postern is in beta and **no releases are published
-yet**: there are no release archives, `.deb` or `.rpm` packages, container images or signed
-desktop installers. Building from source is the way to get Postern today. To install a Hub you
-built, follow the [setup guide](setup.md).
+on your own computer while you work on it. You don't need it to use Postern: the
+[setup guide](setup.md) installs a released Hub, and the apps come from the
+[download page](https://posternmail.app/download/) and the App Store. A Hub or an app you build
+yourself doesn't update itself.
 
 Before you change code, read the developer contract,
 [docs/dev/CONTRACT.md](dev/CONTRACT.md). It defines who owns which part, the API conventions
@@ -24,7 +24,8 @@ and the security rules.
 | Node.js | 24 or newer (`engines` in `package.json`) | the web, desktop and mobile apps |
 | pnpm | 11 (`packageManager`: `pnpm@11.22.0`) | installing and running the JavaScript packages |
 | Docker | any recent | only for the Docker image |
-| Xcode | current | only for the iOS app and the iOS engine |
+| Xcode | 16 or newer | only for the iOS and Mac apps and their engines |
+| .NET SDK | 10, on Windows | only for the Windows app |
 | Android SDK, NDK r26 or newer, JDK 17 | | only for the Android app and the Android engine |
 
 `corepack enable` makes Node use the pnpm version the repository asks for. Then install the
@@ -46,7 +47,7 @@ postern/
 ├─ hub/                     Go module postern/hub: the Hub
 │  ├─ cmd/hub/              the postern-hub program (serve and every CLI command)
 │  ├─ cmd/devmail/          local test mail server (IMAP, SMTP, seeded accounts)
-│  ├─ engine/               the in-app mail engine for iOS and Android (built with gomobile)
+│  ├─ engine/               the in-app mail engine for iOS, Android and the Mac (built with gomobile)
 │  └─ internal/
 │     ├─ app/               wiring: builds and starts every part
 │     ├─ config/            environment variables and flags
@@ -71,7 +72,9 @@ postern/
 │  └─ core/                 @postern/core: API client, sync, stores, outbox for every app
 ├─ apps/
 │  ├─ web/                  @postern/web: the React web app (built into the Hub)
-│  ├─ desktop/              @postern/desktop: the Electron app
+│  ├─ desktop/              @postern/desktop: the Electron app, the Linux app
+│  ├─ mac/                  the native Mac app (SwiftUI, Xcode project from XcodeGen)
+│  ├─ windows/              the native Windows app (WinUI 3, C#, .NET 10)
 │  ├─ mobile/               @postern/mobile: the Expo app for iOS and Android
 │  └─ site/                 @postern/site: the website and these docs
 ├─ tests/e2e/               end-to-end tests against a real Hub and devmail
@@ -95,6 +98,8 @@ reliably that way. `tests/e2e` is not part of the workspace.
 | `pnpm test` | `test` in every package that has it |
 | `pnpm lint` | `lint` in every package that has it |
 | `pnpm test:core-e2e` | the core end-to-end test (`tests/e2e/core.e2e.test.ts`) |
+| `pnpm release <version>` | a release, see [Releases](#releases) (needs the signing key and the build machines) |
+| `pnpm release:verify <feed>` | checks a feed folder or the live feed the way a client does |
 
 ## Run it locally
 
@@ -258,9 +263,10 @@ and needs the whole repository as its build context. Run it from the repository 
 docker build -f deploy/docker/Dockerfile -t ghcr.io/theoriuhd/postern-hub:local .
 ```
 
-The tag `ghcr.io/theoriuhd/postern-hub:local` is the one the setup guide's `.env` expects
-(`POSTERN_VERSION=local`). The image is not published anywhere; the name only matches the
-Compose file.
+Set `POSTERN_VERSION=local` in the Compose project's `.env` to run this image instead of the
+published one. A Hub on the `local` tag doesn't update itself. The released images are
+`ghcr.io/theoriuhd/postern-hub` and `ghcr.io/theoriuhd/postern-relay`; they are built by the
+release from the GoReleaser binaries with `deploy/docker/Dockerfile.goreleaser`.
 
 | Build argument | Default | What it does |
 |---|---|---|
@@ -295,7 +301,10 @@ listed in [Ports and paths](reference/ports-and-paths.md).
 
 ## Desktop app
 
-The desktop app lives in `apps/desktop` (Electron). Run it in development mode:
+`apps/desktop` is the Electron app. It ships only for Linux: the Mac and Windows apps are the
+native ones in `apps/mac` and `apps/windows`, each with its own README
+([apps/mac/README.md](../apps/mac/README.md), [apps/windows/README.md](../apps/windows/README.md))
+for building, testing and packaging. Run the Electron app in development mode:
 
 ```sh
 pnpm --filter @postern/desktop dev
@@ -320,7 +329,7 @@ app with `POSTERN_DEVTOOLS=1` to get the same item.
 | `screenshot` | Like `smoke`, and saves `release/connect.png` |
 | `e2e:direct` | End-to-end test of direct mode |
 | `bundle-hub` | Build the Hub for the app's built-in Hub, see below |
-| `dist` | Build installers into `release/` with electron-builder |
+| `dist` | Build the Linux packages into `release/` with electron-builder |
 | `icons` | Regenerate the app, tray and badge icons from the SVG sources |
 
 ### Bundle the Hub into the desktop app
@@ -335,29 +344,29 @@ pnpm --filter @postern/desktop bundle-hub
 
 | Option | What it does |
 |---|---|
-| none | Build for this system and every architecture the app ships: macOS arm64 and amd64, Windows amd64, or Linux amd64 and arm64 |
+| none | Build for this system and both architectures: Linux amd64 and arm64 (on a Mac or Windows, that system's targets, for development) |
 | `--target os/arch` | Build for the given targets (repeat it or separate with commas) |
 | `--with-web` | Build the web app first, instead of using what `hub/internal/webui/dist` holds |
 
 The binaries go to `apps/desktop/resources/hub/<mac|win|linux>-<x64|arm64>/hub` (`hub.exe` on
 Windows), where electron-builder picks the one for each package.
 
-### Build installers
+### Build the Linux packages
 
 ```sh
 pnpm --filter @postern/desktop dist
 pnpm --filter @postern/desktop dist -- --dir
 ```
 
-The second command builds an unpacked app only, which is faster for testing. Other arguments
-after `--` go to electron-builder, for example `--mac` or `--publish never`. Installers are
-unsigned unless `CSC_LINK`, `WIN_CSC_LINK` or `CSC_NAME` is set; the app only updates itself in
-signed builds.
+The first command builds the AppImage and the `.deb` for x64 and arm64. The second builds an
+unpacked app only, which is faster for testing. Other arguments after `--` go to
+electron-builder, for example `--x64` or `--publish never`. Linux packages carry no code
+signature; the app updates itself only when it was installed from a released AppImage or
+`.deb`, and checks each update's Ed25519 signature.
 
 Code layout: `src/main` (windows, navigation policy, IPC, tray, menu, built-in Hub, updater),
 `src/preload` (the bridge for Hub pages and a small API for the local pages), `src/renderer`
-(connect, offline and **Desktop App Options** pages), `packaging/` (icons and entitlements for
-electron-builder).
+(connect, offline and **Desktop App Options** pages), `packaging/` (icons for electron-builder).
 
 ## Mobile app
 
@@ -488,16 +497,19 @@ pnpm test:core-e2e
 | Go tests on arm64 (hub) | `go test -count=1` on an arm64 runner |
 | Build hub | `scripts/build-hub.sh --skip-web` for linux/amd64, linux/arm64, darwin/arm64, darwin/amd64 and windows/amd64 |
 | TypeScript | `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build:web` on Node 24 |
-| Desktop | typecheck, test and build on Linux, macOS and Windows, plus `smoke` on macOS |
+| Desktop (Linux) | typecheck, test and build of the Electron app |
 | Shell scripts | `shellcheck` and `bash -n` |
 
 ### Releases
 
-`.github/workflows/release.yml` runs GoReleaser (`.goreleaser.yaml`) when a `v*` tag is pushed.
-It is set up to produce Hub archives named `postern-hub_<version>_<os>_<arch>`, relay archives,
-`.deb` and `.rpm` packages, multi-architecture images for `ghcr.io/theoriuhd/postern-hub` and
-`ghcr.io/theoriuhd/postern-relay`, checksums, SBOMs and cosign signatures. No release has been
-made yet, so none of these exist.
+Releases are made with `pnpm release <version>` (`scripts/release/`). It builds every part (the
+Hub and relay with GoReleaser, the images, the Linux, Mac and Windows apps), signs every package
+with Postern's Ed25519 update key, publishes the update feed at `https://updates.posternmail.app`,
+pushes the images to `ghcr.io/theoriuhd/postern-hub` and `ghcr.io/theoriuhd/postern-relay`, and
+creates the GitHub release with the same files, their `.sig` files and `checksums.txt`. The
+steps are in [docs/dev/RELEASING.md](dev/RELEASING.md); how clients check updates is in
+[Updates](updates.md). `.github/workflows/release.yml` is a manual fallback for the Hub and the
+Linux app. The iOS app goes to the App Store separately.
 
 ## Conventions
 

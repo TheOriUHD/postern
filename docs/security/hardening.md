@@ -315,11 +315,13 @@ Nothing to open. Do not forward any port to the built-in Hub.
 
 ## Update regularly
 
-Security fixes only help once they run on your Hub. Postern does not notify you about new
-versions yet: watch the [repository](https://github.com/TheOriUHD/postern) (**Watch →
-Custom → Releases** and **Security alerts**) and update when something comes out. No
-release has been published yet, so for now updating means pulling the source and building
-again. See [Upgrades](../admin/upgrades.md).
+Security fixes only help once they run on your Hub. A Hub installed with the installer, or with
+Docker and the compose file's `updater` service, updates itself: keep **Update automatically**
+on in **Settings › Admin**. **Settings › Admin** also shows when a newer version exists, for a
+Hub that can't update itself (a package, a pinned image, a build from source); update those by
+hand. To hear about security fixes, watch the
+[repository](https://github.com/TheOriUHD/postern) (**Watch → Custom → Releases** and
+**Security alerts**). See [Updates](../updates.md) and [Upgrades](../admin/upgrades.md).
 
 Also keep the operating system, Docker and your reverse proxy updated.
 

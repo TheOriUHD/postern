@@ -1,5 +1,5 @@
 ---
-description: Upgrade a Postern Hub built from source, what happens on the first start of a new version, how releases will work, version compatibility with the apps, and how to uninstall.
+description: Upgrade a Postern Hub (automatically, with the installer, Docker, a package or from source), what happens on the first start of a new version, going back, version compatibility with the apps, and how to uninstall.
 sidebar: Upgrades
 os: [docker, debian, fedora, raspi, desktop]
 ---
@@ -9,25 +9,74 @@ os: [docker, debian, fedora, raspi, desktop]
 This page shows how to bring your Hub to a newer version, what the Hub does on its first start
 after an upgrade, and how to go back or remove it.
 
-> [!NOTE]
-> Postern is in beta and **no releases are published yet**: no container images, no `.deb` or
-> `.rpm` packages, no release archives and no signed desktop installers. Today you upgrade by
-> pulling the source and building again. The [release-based steps](#once-releases-exist) below
-> describe how it will work once the first release is out.
+Most Hubs need none of this: a Hub installed with the installer, or with Docker and the
+compose file's `updater` service, [updates itself](#automatic-updates). The steps below are for
+updating right away, for Hubs that don't update themselves, and for going back.
 
 ## Before you upgrade
 
-1. Read the commit log or release notes for anything marked as a breaking change.
+1. Read the [release notes](https://github.com/TheOriUHD/postern/releases) for anything marked
+   as a breaking change.
 2. Make sure you have a recent backup and a copy of the key file somewhere other than the Hub's
    machine ([Backups and restore](backups.md)). The Hub copies its database before changing it,
    but not `blobs/` and not the key.
 3. Note the version that runs now (**Settings → Admin → Status → Version**, or
    `postern-hub version`), in case you have to go back.
 
-## Upgrade from source
+## Upgrade now
 
 ::: os docker
-The source checkout lives in `~/postern-src` and the Compose project in `~/postern`. Pull, build
+**Installed with the installer** (the Compose project in `/opt/postern`): run it with
+`--update`. It downloads the newest release, checks its signature, updates `compose.yaml` and
+the image, and restarts the Hub:
+
+```sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
+```
+
+**Docker Compose by hand:** with `POSTERN_VERSION` set to `latest` (or not set), or to a line
+such as `0.9`, pull the new image and recreate the container:
+
+```sh
+cd ~/postern
+docker compose pull
+docker compose up -d
+```
+
+With a fixed version such as `0.9.3`, change `POSTERN_VERSION` in `.env` to the new version
+first. The image is `ghcr.io/theoriuhd/postern-hub`. The volumes, and with them your data and
+key, stay. Old images pile up over time; `docker image prune` removes the untagged ones.
+:::
+::: os debian fedora raspi
+**Installed with the installer:** run it with `--update`. It downloads the newest release,
+checks its signature, replaces `/usr/local/bin/postern-hub` and restarts the Hub. If the new
+Hub doesn't answer, it puts the old one back:
+
+```sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
+```
+
+**Installed from a `.deb` or `.rpm`** (the program is `/usr/bin/postern-hub`): download the new
+package from the [releases page](https://github.com/TheOriUHD/postern/releases) and install it
+over the old one. It restarts a running Hub:
+
+```sh
+sudo apt install ./postern-hub_*.deb      # Debian, Ubuntu, Raspberry Pi OS
+sudo dnf install ./postern-hub-*.rpm      # Fedora, RHEL
+```
+:::
+::: os desktop
+The built-in Hub is part of the Linux app and is updated with it: the `.deb` and the AppImage
+from the download page update themselves (see [Desktop apps](../apps/desktop.md#updates)).
+**Check for Updates…** in the **Help** menu looks right away.
+:::
+
+### Upgrade a Hub built from source
+
+A Hub you built yourself doesn't update itself.
+
+::: os docker
+With the source checkout in `~/postern-src` and the Compose project in `~/postern`, pull, build
 the image under the same tag, and recreate the container:
 
 ```sh
@@ -38,17 +87,13 @@ cd ~/postern
 docker compose up -d
 ```
 
-`docker compose up -d` sees the new image behind the `local` tag and replaces the container. The
-volumes, and with them your data and key, stay.
-
-Without a version build argument the admin panel shows `0.0.0-docker` as the version. To see which
-commit runs, build with
+`docker compose up -d` sees the new image behind the `local` tag and replaces the container.
+Without a version build argument the admin panel shows `0.0.0-docker` as the version. To see
+which commit runs, build with
 `--build-arg VERSION=$(git describe --tags --always) --build-arg COMMIT=$(git rev-parse HEAD)`.
-
-Old images pile up over time. `docker image prune` removes the untagged ones.
 :::
 ::: os debian fedora raspi
-The source checkout lives in `~/postern`. Pull, build, install the new binary and restart:
+With the source checkout in `~/postern`, pull, build, install the new binary and restart:
 
 ```sh
 cd ~/postern
@@ -62,23 +107,12 @@ sudo systemctl restart postern-hub
 `scripts/build-hub.sh` builds the web app, embeds it and writes one static binary to
 `hub/bin/postern-hub`, with the version from `git describe`. If the build fails after a pull,
 check whether the Go or Node version the project needs has changed (see
-[Set up your Hub](../setup.md)).
+[Build from source](../development.md)).
 :::
 ::: os desktop
-The built-in Hub is part of the desktop app, so you upgrade it by building and installing a new
-app. In your source checkout:
-
-```sh
-git pull
-pnpm install --frozen-lockfile
-pnpm --filter @postern/desktop bundle-hub -- --with-web
-pnpm --filter @postern/desktop dist
-```
-
-Install the app from `apps/desktop/release/` over the old one. Your data folder is kept. Details:
-[Development](../development.md).
-
-**Check for Updates…** in the app only reports desktop releases on GitHub, which do not exist yet.
+For a Linux app you built yourself, pull the source, build it again as in
+[Build from source](../development.md#desktop-app) and install the new package. Your data
+folder is kept.
 :::
 
 > **Check:** open **Settings → Admin**. **Version** shows the new version and **Running for** a
@@ -116,7 +150,11 @@ changed; it would start on a schema it does not know, with unpredictable results
 an older version, go back to the database from before the upgrade too:
 
 1. Stop the Hub.
-2. Install the older version (check out the old commit and build it).
+2. Install the older version: with the installer,
+   `curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update --version X.Y.Z`;
+   with Docker by hand, `POSTERN_VERSION=X.Y.Z` in `.env` and `docker compose up -d`; with a
+   package, the older package from the releases page; from source, check out the old commit
+   and build it. Turn off **Update automatically** first, or the Hub updates itself again.
 3. Restore the `pre-migrate-*.db` written by the upgrade with `postern-hub restore --from
    <backup-dir>/pre-migrate-<time>.db` (see [Restore](backups.md#restore)). This replaces the
    database only and keeps `blobs/`.
@@ -129,13 +167,14 @@ Anything that happened between the upgrade and the restore is lost on the Hub.
 The Hub serves the web app itself, so they always match. The desktop and mobile apps check the
 Hub's API version (`apiVersion` in `/api/v1/info`, currently `1`) when they connect:
 
-| Situation | What the desktop app says |
+| Situation | What the Linux app says |
 |---|---|
 | Same API version | Connects. |
 | Hub's API version is older | "Your Hub is too old for this app" with "Update your Hub, then connect again." |
 | Hub's API version is newer | "Your Hub is newer than this app" with "Update Postern on this computer, then connect again." |
 
-Within one API version the API is meant to change only by adding things, so an app usually works
+The Mac, Windows, iOS and Android apps don't compare the API version. Within one API version the
+API is meant to change only by adding things, so an app usually works
 with a somewhat older or newer Hub. New features of a newer app can need a newer Hub, so upgrade
 the Hub first and the apps after it. The Hub also receives the security fixes, so keep it current.
 
@@ -172,63 +211,24 @@ press **Update now**.
 Going back restores the program, not the database: see [Going back](#going-back) if a new
 version changed it.
 
-## Once releases exist
-
-These steps use the planned release files. They do not work until the first release is
-published.
-
-::: os docker
-Set `POSTERN_VERSION` in `~/postern/.env` to the release you want (a version such as `1.4`, or
-`latest`) instead of `local`, then:
-
-```sh
-cd ~/postern
-docker compose pull
-docker compose up -d
-```
-
-The image is `ghcr.io/theoriuhd/postern-hub`. Pinning a major or minor version gives calmer
-upgrades than `latest`.
-:::
-::: os debian fedora raspi
-With the packages (installed to `/usr/bin/postern-hub`), install the new package over the old one.
-It restarts a running Hub:
-
-```sh
-sudo apt install ./postern-hub_*.deb
-```
-
-On Fedora:
-
-```sh
-sudo dnf install ./postern-hub-*.rpm
-```
-
-With `deploy/install.sh`, run it again. It downloads the release archive
-`postern-hub_<version>_linux_<arch>.tar.gz`, checks it against `checksums.txt`, replaces
-`/usr/local/bin/postern-hub` and restarts the Hub if it was running. `--version 1.4.2` (or
-`POSTERN_VERSION`) picks a version:
-
-```sh
-sudo bash install.sh --version 1.4.2
-```
-:::
-::: os desktop
-Signed desktop builds will update themselves: they check GitHub 15 seconds after launch and every
-6 hours, download in the background and offer **Restart to Update**. The built-in Hub is updated
-with the app.
-:::
-
 ## Uninstall
 
 Uninstalling removes the program. **Your data and key are always kept** until you delete them
 yourself, so you can reinstall and carry on.
 
 ::: os docker
+**Installed with the installer:**
+
+```sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --uninstall
+```
+
+It stops and removes the containers and keeps `/opt/postern` and the volumes. **Docker Compose
+by hand:**
+
 ```sh
 cd ~/postern
 docker compose down
-docker image rm ghcr.io/theoriuhd/postern-hub:local
 ```
 
 `docker compose down` removes the containers and keeps the volumes. To delete all data for good,
@@ -236,11 +236,19 @@ including the master key (make sure you no longer need any backup inside the vol
 
 ```sh
 docker volume rm postern_postern-data postern_postern-key
-rm -rf ~/postern ~/postern-src
+rm -rf ~/postern ~/postern-src      # or: sudo rm -rf /opt/postern
 ```
 :::
 ::: os debian fedora raspi
-For a Hub built from source, remove the service and the binary:
+**Installed with the installer:**
+
+```sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --uninstall
+```
+
+It removes the service units and the binary, and keeps the data, the key and the settings.
+**From a package:** `sudo apt remove postern-hub` or `sudo dnf remove postern-hub`. **Built
+from source:** remove the service and the binary:
 
 ```sh
 sudo systemctl disable --now postern-hub
@@ -248,8 +256,9 @@ sudo rm /etc/systemd/system/postern-hub.service /usr/local/bin/postern-hub
 sudo systemctl daemon-reload
 ```
 
-Kept until you remove them: `/var/lib/postern` (data and backups), `/var/lib/postern-key` (master
-key), `/etc/postern` (configuration), the `postern` user and the source checkout `~/postern`. To
+None of these deletes the data, the key or the user, not even a purge. Kept until you remove
+them: `/var/lib/postern` (data and backups), `/var/lib/postern-key` (master key),
+`/etc/postern` (configuration), the `postern` user and a source checkout in `~/postern`. To
 remove everything for good:
 
 ```sh
@@ -257,14 +266,10 @@ sudo rm -rf /var/lib/postern /var/lib/postern-key /etc/postern
 sudo userdel postern
 rm -rf ~/postern
 ```
-
-Later, an install made with `deploy/install.sh` is removed with `sudo bash install.sh --uninstall`
-(binary and unit only), and a package with `sudo apt remove postern-hub` or
-`sudo dnf remove postern-hub`. Neither deletes the data, the key or the user, not even a purge.
 :::
 ::: os desktop
-Remove the app as you remove any other app. The built-in Hub's data stays in the app's data
-folder (`hub-data/` and `hub-key/`). Delete that folder too if you want nothing left: on macOS
-`~/Library/Application Support/Postern`, on Windows `%APPDATA%\Postern`, on Linux
-`~/.config/Postern`. It also contains the desktop app's settings and its copy of your mail.
+Remove the app (`sudo apt remove postern`, or delete the AppImage). The built-in Hub's data
+stays in the app's data folder, `~/.config/Postern` (`hub-data/` and `hub-key/`). Delete that
+folder too if you want nothing left. It also contains the app's settings and its copy of your
+mail.
 :::

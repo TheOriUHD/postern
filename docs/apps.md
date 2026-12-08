@@ -1,28 +1,30 @@
 ---
-description: The four Postern apps (web, desktop, iOS, Android), how they get your mail, what each needs, and how the Hub and the apps stay compatible.
+description: The Postern apps (web, Mac, Windows, Linux, iPhone and iPad, Apple Watch, Android), where to get them, how they get your mail, what each needs, and how the Hub and the apps stay compatible.
 sidebar: Overview
 ---
 
 # Apps
 
-Postern has four apps: the web app, the desktop app, and the iOS and Android apps. This page
-explains how they differ, what each one needs, and which settings belong to a single device.
+Postern has a web app, desktop apps for Mac, Windows and Linux, an app for iPhone and iPad
+with an Apple Watch companion, and an Android app. This page explains how they differ, what
+each one needs, and which settings belong to a single device.
 Every app signs in to your Hub and shows the same mailboxes, settings, rules, drafts and
 per-message state (snooze, pin, mute, follow-up).
 
-| App | Page | How you get it today |
+| App | Page | How you get it |
 |---|---|---|
 | Web | [Web app](apps/web.md) | Built into the Hub: open your Hub's address in a browser. |
-| Desktop (macOS, Windows, Linux) | [Desktop app](apps/desktop.md) | Build it from source. No installers are published yet. |
-| iOS (iPhone, iPad) | [iOS app](apps/ios.md) | Being prepared for the App Store. Until then, build it from source with Xcode. |
-| Android | [Android app](apps/android.md) | Build it from source. |
+| Mac | [Desktop apps](apps/desktop.md#mac) | [Download](https://posternmail.app/download/) the disk image. Native, signed and notarized, macOS 15 or later. Updates itself. |
+| Windows | [Desktop apps](apps/desktop.md#windows) | [Download](https://posternmail.app/download/) the installer (x64 or ARM64). Native; the installer isn't code-signed yet. Updates itself. |
+| Linux | [Desktop apps](apps/desktop.md#linux) | [Download](https://posternmail.app/download/) the `.deb` or the AppImage (x86-64 or ARM64). Updates itself. |
+| iPhone, iPad, Apple Watch | [iOS app](apps/ios.md) | [The App Store](https://apps.apple.com/app/id6843372124). The Watch app comes with the iPhone app. |
+| Android | [Android app](apps/android.md) | Build it from source. There is no store listing. |
 
 Two more pages cover what all apps share: [pairing a device](apps/pairing.md) with a QR code
 or a short code, and [working offline](apps/offline.md).
 
-> [!NOTE]
-> Postern is in beta and no releases are published yet. The **No app yet?** links in the web
-> app point at the project's releases page, which stays empty until the first release.
+The **No app yet?** links in the web app's pairing screen open the
+[download page](https://posternmail.app/download/).
 
 ## Direct mode and through your Hub
 
@@ -45,7 +47,8 @@ the web app, the Hub keeps a full copy of your mail (see
 | App | Direct mode | Through your Hub |
 |---|---|---|
 | Web | Never | Always |
-| Desktop | The default, when the build includes the mail engine | When you tick **Don't keep mail on this computer**, or the build has no engine |
+| Mac, Windows | Always | Never |
+| Linux | The default, when the build includes the mail engine | When you tick **Don't keep mail on this computer**, or the build has no engine |
 | iOS, Android | The default, when the build includes the mail engine | When the engine is missing or couldn't start; the app says so and tries again |
 
 The Hub records every time a device fetches or updates your mailbox sign-ins. You find these
@@ -56,8 +59,8 @@ entries under **Settings → Security** as "Mailbox sign-ins sent to one of your
 | App | Needs |
 |---|---|
 | Web | A Hub that the browser can reach. Passkeys, Web Push and installing the app need HTTPS (or `localhost`). See [HTTPS](reach/https.md). |
-| Desktop | A Hub that the computer can reach for the first sign-in. After that, only for the things listed in [What works without the Hub](apps/offline.md#what-works-without-the-hub). Or no Hub at all: the app can run one for you (see [Run a Hub on this computer](apps/desktop.md#no-server-run-a-hub-on-this-computer)). |
-| iOS | A Hub the phone can reach for the first sign-in, a Mac with Xcode to build the app, and a [push relay](relay.md) for notifications while the app is closed. |
+| Mac, Windows, Linux | A Hub that the computer can reach for the first sign-in. After that, only for the things listed in [What works without the Hub](apps/offline.md#what-works-without-the-hub). On Linux, no Hub at all also works: the app can run one for you (see [Run a Hub on this computer](apps/desktop.md#no-server-run-a-hub-on-this-computer)). |
+| iOS | A Hub the phone can reach for the first sign-in, and a [push relay](relay.md) for notifications while the app is closed: the official one, `https://relay.posternmail.app`, works for the App Store app. |
 | Android | A Hub the phone can reach for the first sign-in, the Android SDK and NDK to build the app, and a push relay with Firebase set up for notifications. |
 
 Your mailbox sign-ins are added once, in any app (or the web app), and reach every other
@@ -67,13 +70,13 @@ device through the Hub. You don't add mailboxes per device.
 
 | | Web | Desktop | iOS | Android |
 |---|---|---|---|---|
-| Platforms | A current desktop or mobile browser | macOS (Apple silicon and Intel), Windows (x64), Linux (x64 and arm64) | iPhone and iPad | Android phones and tablets |
+| Platforms | A current desktop or mobile browser | macOS 15+ (Apple silicon and Intel), Windows 10 1809+ and 11 (x64 and ARM64), Linux (x86-64 and ARM64) | iPhone and iPad (16.4+), Apple Watch (watchOS 11+) | Android phones and tablets |
 | Where mail comes from | Your Hub | Direct from providers | Direct from providers | Direct from providers |
 | Copy of your mail on the device | What the browser already loaded (IndexedDB) | Full copy | Full copy | Full copy |
-| New-mail notifications | Web Push, also with the tab closed (needs HTTPS) | Native notifications while the app runs | Push through the relay (APNs) | Push through the relay (FCM; needs your own Firebase setup) |
+| New-mail notifications | Web Push, also with the tab closed (needs HTTPS) | Native notifications while the app runs | Push through the relay (APNs; the official relay works) | Push through the relay (FCM; needs your own relay and Firebase setup) |
 | Works without the Hub | No: shows only what it already loaded | Yes, after the first sign-in | Yes, after the first sign-in | Yes, after the first sign-in (not yet tested on Android) |
 | Biometric lock | No | No | Face ID, Touch ID or passcode | Fingerprint, face or device PIN |
-| How to get it today | Served by your Hub | [Build from source](apps/desktop.md#build-the-desktop-app) | [Build from source](apps/ios.md#build-the-app) | [Build from source](apps/android.md#build-the-app) |
+| How to get it | Served by your Hub | [Download page](https://posternmail.app/download/) | [App Store](https://apps.apple.com/app/id6843372124) | [Build from source](apps/android.md#build-the-app) |
 
 ## Version compatibility
 
@@ -83,18 +86,20 @@ capabilities.
 
 - **Web app.** It is built into the Hub, so it always has the Hub's version. There is nothing
   to keep in step.
-- **Desktop app.** Before it signs in, it reads `/api/v1/info`. If the Hub's `apiVersion`
+- **Linux app.** Before it signs in, it reads `/api/v1/info`. If the Hub's `apiVersion`
   differs from the one the app speaks, it stops with **Your Hub is newer than this app**
   ("Update Postern on this computer, then connect again") or **Your Hub is too old for this
   app** ("Update your Hub, then connect again"). **Details** shows both numbers.
-- **iOS and Android apps.** They check that the address answers like a Hub, but don't compare
-  the API version.
+- **Mac, Windows, iOS and Android apps.** They check that the address answers like a Hub, but
+  don't compare the API version.
 - **Within one API version**, the Hub lists optional features as capabilities (for example
   `passkeys`, `relayPush`, `rules`, `sendLater`). Apps hide what the Hub doesn't offer, so an
   app that is a little newer or older than the Hub keeps working.
 
 The desktop and mobile apps carry their own copy of the mail engine, built from the same
-source as the Hub. Keep the Hub and the apps on the same release where you can. `postern-hub
+source as the Hub. Keep the Hub and the apps on the same release where you can: the Hub and the
+desktop apps [update themselves](updates.md), and the App Store updates the iPhone, iPad and
+Watch apps. `postern-hub
 doctor` also checks that the Hub's public address answers with the expected API version (see
 [Doctor](admin/doctor.md)).
 
@@ -109,8 +114,8 @@ the defaults below.
 | Sound | On | Same place as Notifications. |
 | App Lock (Face ID, Touch ID, fingerprint or passcode) | Off | Phones: **Settings → This phone → App Lock**. |
 
-The desktop app adds settings of its own that live on the computer, not on the Hub: see
-[Desktop App Options](apps/desktop.md#desktop-app-options).
+The desktop apps add settings of their own that live on the computer, not on the Hub: see
+[Desktop apps](apps/desktop.md) (on Linux, [Desktop App Options](apps/desktop.md#desktop-app-options)).
 
 > [!NOTE]
 > The Hub also stores a per-device value `cacheDays` (default 90) for an "offline window". No

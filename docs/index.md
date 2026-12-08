@@ -11,20 +11,20 @@ every app signs in to your Hub. Your mail and your mailbox passwords never touch
 servers.
 
 > [!WARNING]
-> Postern is in beta. Features are still missing, behaviour changes between versions, and no
-> releases are published yet: you build it from source. Keep your mail at your provider;
-> Postern never needs to be the only copy.
+> Postern is in beta (0.9.x). Features are still missing, behaviour changes between versions,
+> and some things break. Keep your mail at your provider; Postern never needs to be the only
+> copy.
 
 ## Where to start
 
 | If you want to | Read |
 |---|---|
 | Understand what you are about to install | [How Postern works](how-it-works.md) and [Requirements](requirements.md) |
-| Install a Hub | [Setup guide](setup.md), with a selector for Docker Compose, Debian, Ubuntu, Fedora, Raspberry Pi OS or the desktop app |
+| Install a Hub | [Setup guide](setup.md): one command on Debian, Ubuntu, Fedora, RHEL or Raspberry Pi OS |
 | Let an AI coding agent install it | [Set up with an AI agent](setup-with-ai.md) |
 | Reach the Hub from your phone and laptop | [Reaching your Hub](reach.md) |
 | Add Gmail, Outlook, iCloud or any IMAP mailbox | [Connect mailboxes](providers.md) |
-| Get the apps | [Apps](apps.md) and [Pairing a device](apps/pairing.md) |
+| Get the apps | [The download page](https://posternmail.app/download/), the [App Store](https://apps.apple.com/app/id6843372124), [Apps](apps.md) and [Pairing a device](apps/pairing.md) |
 | Filter, forward or redirect mail automatically | [Rules](rules.md) |
 | Look up a setting or command | [Configuration](configuration.md) and [Command line](reference/cli.md) |
 | Fix something | [Troubleshooting](troubleshooting.md) |
@@ -35,7 +35,7 @@ servers.
 - **Reaching your Hub**: Tailscale, a reverse proxy with your own domain, Cloudflare Tunnel,
   LAN only, and HTTPS.
 - **Connect mailboxes**: one page per provider, with the exact steps and server settings.
-- **Apps**: web, desktop, iOS and Android, pairing, and what works offline.
+- **Apps**: web, Mac, Windows, Linux, iPhone and iPad, Android, pairing, and what works offline.
 - **Using Postern**: the unified inbox and Spaces, search, compose, snooze and send later, the
   screener, tags, shortcuts, notifications and settings.
 - **Rules**: conditions, steps, Test mode, the activity log, the sending queue, limits, alerts
@@ -61,7 +61,7 @@ Agents that set up a Hub should start with [For AI agents](agents.md).
 | Term | Meaning |
 |---|---|
 | **Hub** | The server program you run (`postern-hub`). It holds your account, your mailbox sign-ins (encrypted), settings and rules, and watches your inboxes. One Hub can hold several people. |
-| **App** | The web, desktop, iOS or Android client. The desktop and phone apps connect to your mail providers directly and keep their own copy of your mail. |
+| **App** | The web, Mac, Windows, Linux, iOS or Android client. The desktop and phone apps connect to your mail providers directly and keep their own copy of your mail. |
 | **Mailbox** | One connected email account, such as a Gmail address or an IMAP account. |
 | **Space** | A group of mailboxes with its own unified inbox, such as "Work" or "Personal". |
 | **Push relay** | A small service that forwards "new mail" wake-ups to phones through Apple and Google. Optional. |

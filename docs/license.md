@@ -46,7 +46,7 @@ Anyone who gets a copy from you must also get the license terms (or their URL) a
 
 Postern is built on third-party software, and each component keeps its own license. The Go
 modules are listed in `hub/go.mod` and `relay/go.mod`, the npm packages in `pnpm-lock.yaml`.
-The desktop app includes Electron with Chromium and Node.js; their licenses ship next to the
+The Linux app includes Electron with Chromium and Node.js; their licenses ship next to the
 app's executable. See [NOTICE](../NOTICE).
 
 The fonts on this website are under the SIL Open Font License.

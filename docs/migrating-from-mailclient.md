@@ -15,8 +15,11 @@ still reads the old `MC_*` environment variables, the old paths keep working whe
 configuration points at them, the data and the master key need no conversion, and apps built
 before the rename can still sign in. Rename things when it suits you, or never.
 
-MailClient never had published releases either, so your install was built from source (or from a
-package or image you built yourself). The steps below build Postern from source too.
+MailClient never had published releases, so your install was built from source (or from a
+package or image you built yourself). Postern is published: the steps below use the published
+Docker image, and build the native Hub from source to keep the move close to what you have.
+Once you are on Postern you can switch to the installer whenever you like (see
+[Upgrades](admin/upgrades.md)).
 
 ## What was renamed
 
@@ -158,12 +161,10 @@ The Postern image still contains a `mailclient-hub` command and reads the `MC_*`
 existing `compose.yaml` keeps working with only the image changed. Moving to the new
 `compose.yaml` is just as easy, because it can be told to use your old volumes.
 
-1. Build the Postern image from source as in [Set up your Hub](setup.md):
+1. Get the Postern image (`ghcr.io/theoriuhd/postern-hub`, published for amd64 and arm64):
 
    ```sh
-   git clone https://github.com/TheOriUHD/postern.git ~/postern-src
-   cd ~/postern-src
-   docker build -f deploy/docker/Dockerfile -t ghcr.io/theoriuhd/postern-hub:local .
+   docker pull ghcr.io/theoriuhd/postern-hub:latest
    ```
 
 2. Stop the old project (the volumes stay) and look up the volume names:
@@ -182,7 +183,7 @@ existing `compose.yaml` keeps working with only the image changed. Moving to the
 
    ```sh
    mkdir -p ~/postern
-   cp ~/postern-src/deploy/docker/compose.yaml ~/postern/
+   curl -fsSLo ~/postern/compose.yaml https://raw.githubusercontent.com/TheOriUHD/postern/main/deploy/docker/compose.yaml
    cp ~/mailclient/.env ~/postern/.env
    ```
 
@@ -191,7 +192,7 @@ existing `compose.yaml` keeps working with only the image changed. Moving to the
    add:
 
    ```ini
-   POSTERN_VERSION=local
+   POSTERN_VERSION=latest
    POSTERN_DATA_VOLUME=mailclient_mailclient-data
    POSTERN_KEY_VOLUME=mailclient_mailclient-key
    ```
@@ -212,18 +213,22 @@ existing `compose.yaml` keeps working with only the image changed. Moving to the
 Once it runs, `~/mailclient` can go. Keep the volumes: they now hold the Postern Hub's data.
 :::
 ::: os desktop
-The desktop app's built-in Hub needs nothing: install the renamed app and your data, key and
+The Linux app's built-in Hub needs nothing: install the renamed app and your data, key and
 settings come along (see [The apps](#the-apps)).
 :::
 
 ## The apps
 
 - **Web app:** served by your Hub. It shows the new name after the Hub upgrade. Nothing to do.
-- **Desktop app:** the renamed app keeps using the old `MailClient` data folder (Hubs, settings,
+- **Linux app:** the renamed app keeps using the old `MailClient` data folder (Hubs, settings,
   the built-in Hub's data and key, and the mail kept on this computer) as long as no `Postern`
   folder exists. It may ask you to sign in to your Hub once, because the system's key storage is
   tied to the app's name.
+- **Mac and Windows:** the native apps are new apps. Install them from the
+  [download page](https://posternmail.app/download/) and sign in to your Hub; remove the old
+  MailClient desktop app afterwards.
 - **iOS and Android:** the app has a new ID (`app.postern`), so it installs next to the old one.
+  On iPhone and iPad, get it from the [App Store](https://apps.apple.com/app/id6843372124).
   Sign it in again (for example with a code from **Settings → Devices → Connect a device**, see
   [Pairing](apps/pairing.md)) and then remove the old app. The old app keeps working with an
   upgraded Hub until then.

@@ -1,7 +1,8 @@
 # App Store: the iPhone app (with the watch app inside)
 
-Where the first submission of `app.postern` stands, and what is left. The Mac App Store build is
-a separate step (`docs/dev/MAC-APP-PLAN.md`, step 7) and not covered here.
+The iPhone, iPad and Watch app 0.9.3 is **in the App Store** (approved December 2026,
+https://apps.apple.com/app/id6843372124). The sections below keep what the submission used. The
+Mac App Store build is the next one: [Mac](#mac) at the end.
 
 ## Ready
 
@@ -79,3 +80,35 @@ our servers" predates the official relay: push notifications now pass through it
 Archive in Xcode (`apps/mobile/ios/Postern.xcworkspace`, scheme Postern, Release, team
 `WG7XM5NA8P`), upload to App Store Connect, test it through TestFlight, then submit. Nothing
 is submitted without the owner's go.
+
+## Mac
+
+The same app record (`app.postern`, universal purchase) with macOS added as a platform. The
+store build is the sandboxed Release configuration of `apps/mac`, without the self-updater:
+
+```sh
+apps/mac/scripts/appstore.sh 0.9.3            # archive and signed .pkg, nothing is uploaded
+apps/mac/scripts/appstore.sh 0.9.3 --upload   # upload to App Store Connect
+```
+
+Checked 2026-12-08: the package is universal, signed for team `WG7XM5NA8P`, sandboxed
+(network client and server, user-selected and Downloads files, print), carries the privacy
+manifest and `ITSAppUsesNonExemptEncryption` = false, and has no updater code.
+
+Still open: macOS platform on the app record, the build upload, screenshots (2880×1800 or
+2560×1600, made-up mail, `scripts/ui-test.sh ScreenshotTour` drives the screen), a TestFlight
+run, and the owner's go to submit. Description, keywords and URLs are the iPhone's with the
+Mac's own wording.
+
+Review notes for the Mac version:
+
+> Postern is a mail client for people who run their own Postern Hub, a small server that
+> connects to their mailboxes. We set up a demo Hub with made-up mail for the review.
+>
+> To sign in: open Postern, enter demo.posternmail.app under "Hub address", click "Sign In…"
+> and sign in on the Hub's page with the user name and password above. The demo has two mailboxes with
+> sample mail; a new message arrives every 20 minutes. Mail sent to any address stays in the
+> demo server.
+>
+> About the incoming-connections entitlement: the app's mail engine runs inside the app and
+> serves the app's own interface on 127.0.0.1 only. Nothing listens on the network.

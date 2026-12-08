@@ -34,7 +34,7 @@ To report a vulnerability, see [Reporting a vulnerability](#reporting-a-vulnerab
 | Hostile email (scripts, tracking pixels, phishing overlays, attempts to make the Hub probe your network) | The Hub cleans HTML with an allow-list, apps render it with scripts off and a strict Content Security Policy, remote images go through a proxy that refuses private addresses, known trackers are removed. |
 | A lost or stolen phone or computer | Every app is a device you can revoke in **Settings → Devices**. Revoking ends its session at once; the app wipes its local data and keys the next time it reaches the Hub. Tokens on the device sit in the system's secure storage. |
 | The push relay, Apple or Google reading notification text | Previews can be turned off, then pushes carry no sender, subject or text. The relay stores nothing about messages. |
-| A tampered download | Releases are planned to be signed with cosign and to ship checksums and SBOMs. See [Verifying releases](#verifying-releases). |
+| A tampered download | Every release file is signed with Postern's Ed25519 update key. The apps, the Hub and the installer check that signature before they install anything; the Mac app is also signed and notarized by Apple. See [Verifying releases](#verifying-releases). |
 
 ### Out of scope
 
@@ -178,37 +178,50 @@ within 14 days. The full policy, including what is in and out of scope, is in
 
 ## Verifying releases
 
-> [!IMPORTANT]
-> No release of Postern has been published yet, so there is nothing to verify today. If you
-> build from source, you verify the source instead: clone from
-> `https://github.com/TheOriUHD/postern` and check the commit you build.
+Every file of a release (the Hub archives, `.deb` and `.rpm`, the Mac, Windows and Linux apps)
+has a `.sig` file next to it, on the download server `https://updates.posternmail.app` and on
+the [GitHub release](https://github.com/TheOriUHD/postern/releases). It is an **Ed25519**
+signature made with Postern's update key, whose public half is built into every app, the Hub
+and the installer, and is in the repository as
+[deploy/updates/update-signing.pub](../deploy/updates/update-signing.pub):
 
-The release configuration (`.goreleaser.yaml`) is set up so that every release will publish:
-
-- `checksums.txt` with the SHA-256 checksum of every archive and package;
-- `checksums.txt.sig` and `checksums.txt.pem`: a keyless **cosign** signature of the
-  checksums file, issued to the project's GitHub release workflow;
-- cosign signatures for the container images `ghcr.io/theoriuhd/postern-hub` and
-  `ghcr.io/theoriuhd/postern-relay`;
-- an SBOM (software bill of materials) for each archive.
-
-Once releases exist, verify a download like this. First check the checksums file's signature
-(download `checksums.txt`, `checksums.txt.sig` and `checksums.txt.pem` from the same release):
-
-```sh
-cosign verify-blob --certificate checksums.txt.pem --signature checksums.txt.sig \
-  --certificate-identity-regexp 'https://github.com/TheOriUHD/postern/' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+```text
+B1UalMWyB2gDdPELJLKxRioCWRKE8eopiGxyT+VNVpM=
 ```
 
-Then check the archive against it:
+You rarely need to check by hand: the installer, the Hub's self-update and the apps' updaters
+check the signature before they download, and the size and SHA-512 after. To check a file
+yourself, you need OpenSSL 3 or newer (`openssl version`; the LibreSSL that comes with macOS
+can't do it). The signed text is `postern-update:v1`, the file name and the file's SHA-512 in
+base64, one per line:
 
 ```sh
-sha256sum -c checksums.txt --ignore-missing
+F=postern-hub_0.9.3_linux_arm64.tar.gz      # the file you downloaded, with F.sig next to it
+printf 'postern-update:v1\n%s\n%s' "$F" "$(openssl dgst -sha512 -binary "$F" | openssl base64 -A)" > msg
+openssl base64 -d -A -in "$F.sig" -out sig.bin
+printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAB1UalMWyB2gDdPELJLKxRioCWRKE8eopiGxyT+VNVpM=\n-----END PUBLIC KEY-----\n' > postern.pub
+openssl pkeyutl -verify -pubin -inkey postern.pub -rawin -in msg -sigfile sig.bin
 ```
 
-A valid signature plus a matching checksum shows that the archive was built by the
-project's release workflow on GitHub. Container images are signed by digest; verify them
-with `cosign verify` and the same identity and issuer.
+It prints `Signature Verified Successfully` for a genuine file.
+
+What else there is, and what there isn't:
+
+- **`checksums.txt`** on the GitHub release lists the SHA-256 of every file. It is not signed
+  itself, so it only tells you a download is complete: `sha256sum -c checksums.txt
+  --ignore-missing` (on macOS `shasum -a 256 -c checksums.txt --ignore-missing`).
+- **The Mac app** is signed with a Developer ID and notarized by Apple. `spctl -a -vv
+  /Applications/Postern.app` shows it as accepted, from a notarized Developer ID.
+- **The Windows installer** is not code-signed yet; check its `.sig` as above.
+- **The iPhone, iPad and Watch apps** come from the App Store, which checks them itself.
+- **Container images** (`ghcr.io/theoriuhd/postern-hub`, `ghcr.io/theoriuhd/postern-relay`) are
+  not signed. The update manifest (`https://updates.posternmail.app/stable/latest.json`) names
+  the Hub image's digest for each release, under `hub-image`; the manifest's file entries are
+  signed, but this digest is not.
+- **The relay archives** have no `.sig`; check them against `checksums.txt`.
+- There are no cosign signatures and no SBOMs.
+
+If you build from source, you verify the source instead: clone from
+`https://github.com/TheOriUHD/postern` and check the commit or the release tag you build.
 
 Builds use `-trimpath` and are statically linked (`CGO_ENABLED=0`).

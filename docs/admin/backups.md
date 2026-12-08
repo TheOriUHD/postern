@@ -353,8 +353,8 @@ cd ~/postern
 docker compose up -d
 docker compose stop hub
 cd ~
-docker run --rm --user 0 --entrypoint sh -v postern_postern-key:/key -v "$PWD":/src:ro ghcr.io/theoriuhd/postern-hub:local -c 'cp /src/hub.key /key/hub.key && chown 10001:10001 /key/hub.key && chmod 600 /key/hub.key'
-docker run --rm --user 0 --entrypoint sh -v postern_postern-data:/data -v "$PWD":/src:ro ghcr.io/theoriuhd/postern-hub:local -c 'mkdir -p /data/backups && cp -a /src/backup-20261205-033000 /data/backups/ && chown -R 10001:10001 /data/backups'
+docker run --rm --user 0 --entrypoint sh -v postern_postern-key:/key -v "$PWD":/src:ro ghcr.io/theoriuhd/postern-hub -c 'cp /src/hub.key /key/hub.key && chown 10001:10001 /key/hub.key && chmod 600 /key/hub.key'
+docker run --rm --user 0 --entrypoint sh -v postern_postern-data:/data -v "$PWD":/src:ro ghcr.io/theoriuhd/postern-hub -c 'mkdir -p /data/backups && cp -a /src/backup-20261205-033000 /data/backups/ && chown -R 10001:10001 /data/backups'
 cd ~/postern
 docker compose run --rm hub restore --from /data/backups/backup-20261205-033000 --yes
 docker compose start hub

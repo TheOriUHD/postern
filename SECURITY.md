@@ -57,7 +57,8 @@ Out of scope:
 
 ## Verifying releases
 
-Every release ships with `checksums.txt` (SHA-256), cosign signatures and an SBOM.
-See [docs/security.md](docs/security.md#verifying-releases).
+Release files have an Ed25519 signature (`.sig`) made with Postern's update key; the apps, the
+Hub and the installer check it. What is signed and what is not:
+[docs/security.md](docs/security.md#verifying-releases).
 
 More about the security design: [docs/security.md](docs/security.md).

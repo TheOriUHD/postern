@@ -12,7 +12,8 @@ work as described on the iOS page.
 
 ## Status
 
-There is no Android release yet: build the app from source. The in-app mail engine is set up
+There is no Android release and no Play Store listing: build the app from source. The official
+push relay doesn't reach Android, so notifications need a relay of your own (see below). The in-app mail engine is set up
 for Android (`build-engine.sh android`), but it has not been tested end to end on Android yet,
 and neither has push. If the engine is missing or doesn't start, the app loads mail through
 your Hub and says so under **Settings → About**.

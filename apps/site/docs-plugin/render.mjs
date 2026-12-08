@@ -48,7 +48,7 @@ export const METHODS = [
   { id: "debian", label: "Debian and Ubuntu", short: "Debian" },
   { id: "fedora", label: "Fedora and RHEL", short: "Fedora" },
   { id: "raspi", label: "Raspberry Pi OS", short: "Raspberry Pi" },
-  { id: "desktop", label: "Desktop app (built-in Hub)", short: "Desktop app" },
+  { id: "desktop", label: "Linux app (built-in Hub)", short: "Desktop app" },
 ];
 const METHOD = Object.fromEntries(METHODS.map((m) => [m.id, m]));
 
@@ -620,7 +620,7 @@ export function buildDocs(assets, { docsHost = true } = {}) {
   files.set("docs/search-index.json", JSON.stringify(search));
 
   const summary =
-    "Postern is a self-hosted mail client in two parts: the Hub, one small Go server you run on your own Linux machine (Docker or systemd), and web, desktop (macOS, Windows, Linux), iOS and Android apps that sign in to it. It connects to the mailboxes you already have (Gmail, Microsoft 365, iCloud, Yahoo, Fastmail, any IMAP/SMTP, JMAP); it is not a mail server. Unified inbox, Spaces, search, rules that run on the Hub while devices are off, push through a relay you run. No telemetry. Source-available under PolyForm Noncommercial 1.0.0. Beta: no published releases yet; build from source.";
+    "Postern is a self-hosted mail client in two parts: the Hub, one small Go server you run on your own Linux machine (Docker or systemd), and web, desktop (macOS, Windows, Linux), iOS and Android apps that sign in to it. It connects to the mailboxes you already have (Gmail, Microsoft 365, iCloud, Yahoo, Fastmail, any IMAP/SMTP, JMAP); it is not a mail server. Unified inbox, Spaces, search, rules that run on the Hub while devices are off, phone push through the official relay or your own. No telemetry. Source-available under PolyForm Noncommercial 1.0.0. Beta: releases, installer and downloads at https://posternmail.app/download/; iPhone, iPad and Apple Watch apps in the App Store.";
   const llms = [
     "# Postern",
     "",

@@ -40,8 +40,7 @@ the separate volume `postern_postern-data` (`/data`).
 Both folders have mode 0700 and belong to the `postern` user; the file has mode 0600.
 :::
 ::: os desktop
-`hub-key/hub.key` in the desktop app's data folder (`~/Library/Application Support/Postern`,
-`%APPDATA%\Postern` or `~/.config/Postern`), next to `hub-data/`. The app creates and
+`hub-key/hub.key` in the Linux app's data folder, `~/.config/Postern`, next to `hub-data/`. The app creates and
 manages it.
 :::
 
@@ -284,8 +283,10 @@ After a rotation:
 | App | What it stores | Protection |
 |---|---|---|
 | **Web** | Nothing beyond the browser's normal cache. | The session is an `HttpOnly` cookie, which page scripts cannot read. |
-| **Desktop** | Its Hub sign-in token in `hub-tokens.json` in the app's data folder (owner-only), encrypted with the system's key storage: Keychain on macOS, DPAPI on Windows, Secret Service or KWallet on Linux. If Linux offers no real key storage, the token is kept in memory only and you sign in again after a restart. | System key storage. |
-| **Desktop, direct mode** | Its own mail engine in `engine/<hub>/` in the app's data folder: a database (`engine.db`) with your synced mail and the mailbox credentials fetched from the Hub, sealed with a key file (`engine.key`) in the same folder. | Your user account and disk encryption. The engine wipes the folder when the Hub revokes the device. |
+| **Mac** | Its Hub sign-in token in the login keychain. | Keychain. |
+| **Windows** | Its Hub sign-in token in `%LOCALAPPDATA%\Postern`, encrypted with DPAPI for your Windows user. | DPAPI. |
+| **Linux** | Its Hub sign-in token in `hub-tokens.json` in the app's data folder (owner-only), encrypted with Secret Service or KWallet. If the desktop offers no real key storage, the token is kept in memory only and you sign in again after a restart. | System key storage. |
+| **Desktop, direct mode** | Its own mail engine in the app's data folder (`engine/<hub>/` on Linux, `~/Library/Application Support/Postern/engine` on a Mac, `%LOCALAPPDATA%\Postern` on Windows): a database (`engine.db`) with your synced mail and the mailbox credentials fetched from the Hub, sealed with a key file (`engine.key`) in the same folder. | Your user account and disk encryption. The engine wipes the folder when the Hub revokes the device. |
 | **iOS and Android** | The session token in the iOS Keychain or Android Keystore (`expo-secure-store`, on iOS only readable after the first unlock and never moved to another device). The mail engine's folder with mail and sealed credentials in the app's private storage; on iOS it is excluded from iCloud and computer backups. | System secure storage and the app sandbox; optional app lock with Face ID, Touch ID or fingerprint. The engine wipes its data when the device is revoked. |
 
 Revoking a device in **Settings → Devices** ends its session at once. The app deletes its

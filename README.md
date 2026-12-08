@@ -206,12 +206,17 @@ Design details: [docs/dev/DIRECT-MODE.md](docs/dev/DIRECT-MODE.md).
 
 ## Install
 
-You need a Linux machine (amd64 or arm64) that stays on. Pick one way.
+You need a Linux machine (amd64 or arm64) that stays on. Pick one way. Every way installs a published release; the [setup guide](docs/setup.md) has the details.
 
-> [!NOTE]
-> Releases are being prepared. Until the first one is published, build from source: see [Development](#development).
+### The installer (recommended)
 
-### Docker Compose (recommended)
+```sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh
+```
+
+A short wizard asks whether the Hub runs in Docker or as a systemd service and how your devices reach it, then installs it, checks its signature and starts it. The Hub keeps itself up to date. To read the script first, download it with `curl -fsSLo install.sh https://updates.posternmail.app/install`.
+
+### Docker Compose
 
 ```sh
 mkdir postern && cd postern
@@ -231,15 +236,7 @@ POSTERN_TRUST_PROXY=true
 
 Then run `docker compose --profile caddy up -d`.
 
-### Install script (binary and systemd)
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/TheOriUHD/postern/main/deploy/install.sh -o install.sh
-less install.sh          # read it first
-sudo bash install.sh
-```
-
-It detects your architecture, downloads the latest release, verifies its checksum and installs `postern-hub` with a hardened systemd service.
+The image is `ghcr.io/theoriuhd/postern-hub` (amd64 and arm64). The compose file's `updater` service keeps it up to date.
 
 ### .deb / .rpm
 
@@ -251,7 +248,7 @@ sudo dnf install ./postern-hub-*.rpm     # Fedora, RHEL, Rocky, Alma
 sudo systemctl enable --now postern-hub
 ```
 
-Configuration lives in `/etc/postern/hub.env`, data in `/var/lib/postern`.
+Configuration lives in `/etc/postern/hub.env`, data in `/var/lib/postern`. A Hub installed from a package doesn't update itself: install the new package with your package manager.
 
 ### Reaching your Hub
 
@@ -271,8 +268,9 @@ Step-by-step guides: [docs/reach.md](docs/reach.md).
 ## Connect your apps
 
 - **Web:** open your Hub's URL in a browser.
-- **Desktop (macOS, Windows, Linux):** install the app, enter your Hub URL, sign in. No server? The desktop app can run a Hub on your computer.
-- **Mobile (iOS, Android):** scan the pairing QR code shown in any signed-in app, or type your Hub URL and sign in through the browser. The phone apps are built from source for now; there is no store listing yet.
+- **Mac, Windows, Linux:** download the app from [posternmail.app/download](https://posternmail.app/download/), enter your Hub URL, sign in. The Mac app is native, signed and notarized (macOS 15 or later); the Windows app is native, with a per-user installer that is not code-signed yet; the Linux app comes as a `.deb` and an AppImage and can run a Hub on your computer if you have no server. All three update themselves.
+- **iPhone, iPad and Apple Watch:** get Postern [from the App Store](https://apps.apple.com/app/id6843372124) (iOS and iPadOS 16.4 or later, watchOS 11 or later). Scan the pairing QR code shown in any signed-in app, or type your Hub URL and sign in through the browser. For notifications, set `POSTERN_RELAY_URL=https://relay.posternmail.app` on the Hub.
+- **Android:** built from source; there is no store listing, and the official relay doesn't push to Android.
 
 Details: [docs/apps.md](docs/apps.md).
 
@@ -296,7 +294,7 @@ The full documentation, with search, is at <https://docs.posternmail.app/>. Its 
 
 | Doc | What is in it |
 |---|---|
-| [Setup guide](docs/setup.md) | Build, install and start the Hub, first account, master key backup |
+| [Setup guide](docs/setup.md) | Install and start the Hub, first account, master key backup |
 | [Reaching your Hub](docs/reach.md) | Tailscale, reverse proxy, Cloudflare Tunnel, LAN only, HTTPS |
 | [Administration](docs/admin/admin-panel.md) | Users, sign-in methods, backups, upgrades, logs, `doctor` |
 | [Configuration](docs/configuration.md) | Every environment variable and flag |
@@ -317,17 +315,18 @@ cd hub && POSTERN_DEV=1 go run ./cmd/hub --data-dir ../data # the Hub on :8080
 pnpm --filter @postern/web dev                              # web app with hot reload
 ```
 
-The Hub and the push relay are Go. The apps are TypeScript: React for the web, Electron for the desktop, Expo for iOS and Android, sharing `packages/core` and `packages/protocol`. See [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+The Hub and the push relay are Go. The web app is React and TypeScript; the Linux app is Electron around it; iOS and Android are Expo, sharing `packages/core` and `packages/protocol`. The Mac app is SwiftUI (`apps/mac`) and the Windows app WinUI 3 in C# (`apps/windows`); like the phone apps, they run the Hub's Go mail engine inside the app. See [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br>
 
 ## Status
 
-Beta, used daily by its author. What to expect today:
+Beta (0.9.x), used daily by its author. What to expect today:
 
-- **Works:** the Hub, the web app, the desktop app, the iOS app, Gmail, Microsoft and IMAP mailboxes, push on iOS through your own relay, rules.
+- **Released:** the Hub (installer, Docker image, `.deb`, `.rpm`, archives), the Mac, Windows and Linux apps from [the download page](https://posternmail.app/download/), and the iPhone, iPad and Apple Watch apps in the App Store. The Hub and the apps update themselves. Release notes are on the [releases page](https://github.com/TheOriUHD/postern/releases).
+- **Works:** the Hub, the web app, the desktop apps, the iOS app, Gmail, Microsoft and IMAP mailboxes, push on iPhone and iPad through the official relay, rules.
 - **Less tested:** JMAP, Android, rules that send through Gmail and Microsoft (run them in Test mode first).
-- **Not there yet:** published releases and signed desktop installers, App Store and Play Store listings, push on Android.
+- **Not there yet:** a code-signed Windows installer, the Mac App Store, a Play Store listing, push on Android through the official relay.
 
 ## FAQ
 
@@ -335,7 +334,7 @@ Beta, used daily by its author. What to expect today:
 No. It is a client with a server part. Your addresses and your mail stay at Gmail, Outlook, iCloud, Fastmail or wherever they are now.
 
 **Do I need the Hub?**
-Yes, for the web app, for adding devices and for push. The desktop app can run a Hub on your own computer if you have no server.
+Yes, for the web app, for adding devices and for push. The Linux app can run a Hub on your own computer if you have no server.
 
 **What happens when my Hub is down?**
 The desktop and phone apps keep working, including sending, because they talk to your providers directly. They sync with the Hub when it is back. The web app and push need the Hub.
