@@ -371,6 +371,11 @@ detect_existing() {
   DIR=${DIR:-/opt/postern}
   if [ "$m" = docker ]; then
     EXISTING_VERSION=$(get_env "$DIR/.env" POSTERN_VERSION)
+    # "latest" says nothing about the version, and the updater moves it: ask the running Hub.
+    if [ "$EXISTING_VERSION" = latest ]; then
+      EXISTING_VERSION=$( (cd "$DIR" && docker compose exec -T hub postern-hub version) 2>/dev/null |
+        grep -Eo '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*' | head -n 1 || true)
+    fi
   elif [ -x "$BIN" ]; then
     EXISTING_VERSION=$("$BIN" version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*' | head -n 1 || true)
   fi
@@ -779,6 +784,11 @@ ensure_docker() {
 
 dc() { (cd "$DIR" && docker compose "$@"); }
 
+IMAGE=ghcr.io/theoriuhd/postern-hub
+# The Hub updates itself only while compose.yaml follows "latest" (the updater moves that tag to
+# each new image). An install with --version stays on that version, as asked.
+env_tag() { if [ -n "$VERSION" ]; then printf '%s' "$IMAGE_TAG"; else printf latest; fi; }
+
 host_tz() {
   local tz=""
   [ -r /etc/timezone ] && tz=$(head -n 1 /etc/timezone)
@@ -797,7 +807,7 @@ write_docker_files() {
     printf '# Postern Hub settings for compose.yaml, written by the installer.\n# Every variable: %s/configuration/\n' "$DOCS" >"$env"
   fi
   chmod 0600 "$env"
-  set_env "$env" POSTERN_VERSION "$IMAGE_TAG"
+  set_env "$env" POSTERN_VERSION "$(env_tag)"
   set_env "$env" TZ "$(host_tz)"
   set_env "$env" POSTERN_PUBLIC_URL "$(public_url || true)"
   case "$ACCESS" in
@@ -847,6 +857,11 @@ EOF
 start_docker_hub() {
   # Caddy is a profile of compose.yaml: --remove-orphans does not stop it when the profile is off.
   [ "$ACCESS" = domain ] || dc --profile caddy rm -sf caddy
+  # "latest" on this machine is the release that was just checked (also on the beta channel, whose
+  # versions the registry's "latest" does not name).
+  if [ -z "$VERSION" ]; then
+    docker pull "$IMAGE:$IMAGE_TAG" && docker tag "$IMAGE:$IMAGE_TAG" "$IMAGE:latest" || return 1
+  fi
   dc up -d --remove-orphans
 }
 
@@ -1166,7 +1181,9 @@ do_update() {
   if [ -z "$VERSION" ]; then
     fetch "$FEED/$CHANNEL/latest.json" "$TMP/latest.json" || die "could not reach the update feed at $FEED"
     NEW_VERSION=$(tr -d '\n\r' <"$TMP/latest.json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
-    if [ -n "$EXISTING_VERSION" ] && [ "$NEW_VERSION" = "$EXISTING_VERSION" ]; then
+    local pinned=""
+    [ "$METHOD" = docker ] && [ "$(get_env "$DIR/.env" POSTERN_VERSION)" != latest ] && pinned=1
+    if [ -z "$pinned" ] && [ -n "$EXISTING_VERSION" ] && [ "$NEW_VERSION" = "$EXISTING_VERSION" ]; then
       say "Already up to date ($EXISTING_VERSION)."
       return 0
     fi
@@ -1202,7 +1219,7 @@ update_compose() {
     cp "$DIR/compose.yaml" "$DIR/compose.yaml.bak"
     install -m 0644 "$src" "$DIR/compose.yaml"
   fi
-  set_env "$DIR/.env" POSTERN_VERSION "$IMAGE_TAG"
+  set_env "$DIR/.env" POSTERN_VERSION "$(env_tag)"
 }
 
 do_uninstall() {
