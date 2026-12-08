@@ -206,6 +206,9 @@ struct AddMailboxSheet: View {
                     if let s = d.appPasswordUrl, let url = URL(string: s) {
                         Button { NSWorkspace.shared.open(url) } label: { Label("Create an App Password", systemImage: "arrow.up.forward.app") }
                     }
+                    if d.providerLabel == "iCloud", let guide = URL(string: "https://docs.posternmail.app/providers/icloud/") {
+                        Link("Step-by-step guide", destination: guide)
+                    }
                 }
             }
             Section {

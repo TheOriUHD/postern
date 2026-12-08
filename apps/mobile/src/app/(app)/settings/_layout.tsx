@@ -41,6 +41,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="mailbox/[id]" options={{ title: "Mailbox" }} />
       <Stack.Screen name="add-mailbox" options={{ title: "Add mailbox" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
+      <Stack.Screen name="notifications-global" options={{ title: "Global notifications" }} />
+      <Stack.Screen name="notifications-mailboxes" options={{ title: "Mailbox" }} />
       <Stack.Screen name="appearance" options={{ title: "Appearance" }} />
       <Stack.Screen name="swipe" options={{ title: "Swipe actions" }} />
       <Stack.Screen name="reading" options={{ title: "Reading & sending" }} />

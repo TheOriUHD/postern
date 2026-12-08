@@ -20,6 +20,15 @@ import { mono } from "@/theme/typography";
 
 const SECURITY: ServerConfig["security"][] = ["tls", "starttls", "none"];
 
+/** iCloud is the one people can't guess, so it gets its steps spelled out and a guide. */
+const ICLOUD_GUIDE = "https://docs.posternmail.app/providers/icloud/";
+const ICLOUD_DOMAINS = ["icloud.com", "me.com", "mac.com"];
+const ICLOUD_STEPS = [
+  "Tap “Create an app password” and sign in to your Apple Account.",
+  "Open Sign-In and Security → App-Specific Passwords, add one and name it Postern.",
+  "Copy the password Apple shows, come back and paste it below. Your normal Apple password won't work.",
+];
+
 const GOOGLE_NEEDS_HUB = "Adding a Google account needs your Hub, and it can't be reached right now.";
 
 /** Close the in-app browser if it is open (iOS; Android closes it itself when the app returns). */
@@ -395,7 +404,25 @@ export default function AddMailbox() {
         <>
           <View style={[styles.card, { backgroundColor: p.surface }]}>
             <Text variant="headline">{found.providerLabel}</Text>
-            {found.help ? (
+            {found.providerLabel === "iCloud" ? (
+              <>
+                {ICLOUD_STEPS.map((step, i) => (
+                  <View key={step} style={styles.step} accessible>
+                    <Text variant="subhead" weight="600" style={styles.stepNumber}>
+                      {i + 1}.
+                    </Text>
+                    <Text variant="subhead" tone="secondary" style={styles.stepText}>
+                      {step}
+                    </Text>
+                  </View>
+                ))}
+                {ICLOUD_DOMAINS.includes(domainOf(email.trim()).toLowerCase()) ? null : (
+                  <Text variant="subhead" tone="secondary">
+                    Your own domain on iCloud+: if signing in fails, use your @icloud.com address as the username.
+                  </Text>
+                )}
+              </>
+            ) : found.help ? (
               <Text variant="subhead" tone="secondary">
                 {found.help}
               </Text>
@@ -405,6 +432,14 @@ export default function AddMailbox() {
                 <Icon name="openExternal" size={15} color={p.accent} />
                 <Text variant="subhead" tone="accent" weight="600">
                   {useToken ? "Create an API token" : "Create an app password"}
+                </Text>
+              </Pressable>
+            ) : null}
+            {found.providerLabel === "iCloud" ? (
+              <Pressable onPress={() => void WebBrowser.openBrowserAsync(ICLOUD_GUIDE)} accessibilityRole="link" style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                <Icon name="openExternal" size={15} color={p.accent} />
+                <Text variant="subhead" tone="accent">
+                  Step-by-step guide
                 </Text>
               </Pressable>
             ) : null}
@@ -486,6 +521,9 @@ function ServerFields({ value, onChange }: { value: ServerConfig; onChange: (v: 
 }
 
 const styles = StyleSheet.create({
+  step: { flexDirection: "row", gap: space.sm },
+  stepNumber: { width: 18 },
+  stepText: { flex: 1 },
   content: { padding: space.lg, gap: 14, paddingBottom: 60 },
   card: { borderRadius: radius.xl - 2, padding: space.lg, gap: 10 },
   code: { alignSelf: "center", paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.md },

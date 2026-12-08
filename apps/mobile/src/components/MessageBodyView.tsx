@@ -10,6 +10,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { useApiBase, useClient } from "@/data/ClientProvider";
 import { absolutizeApiUrls, emailDocument, emailScript, mailAppearance, originOf, textAsHtml } from "@/lib/emailDocument";
 import { fetchImageDataUri, imageReply } from "@/lib/inlineImages";
+import { mailtoParam } from "@/lib/mailtoParam";
 import { useMountTurn } from "@/lib/mountQueue";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, motion, space } from "@/theme/tokens";
@@ -46,7 +47,7 @@ export function useOpenLink(): (url: string) => void {
   return useCallback(
     (url: string) => {
       if (url.startsWith("mailto:")) {
-        if (parseMailto(url)) router.push({ pathname: "/compose", params: { mailto: url } });
+        if (parseMailto(url)) router.push({ pathname: "/compose", params: { mailto: mailtoParam(url) } });
         return;
       }
       if (/^https?:\/\//i.test(url)) {

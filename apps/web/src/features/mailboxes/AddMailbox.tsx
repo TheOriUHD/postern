@@ -14,6 +14,8 @@ import { GOOGLE_NEEDS_HUB } from "../../lib/hubStatus";
 import { t } from "../../lib/i18n";
 import { BrandSignInButton, GoogleLogo, MicrosoftLogo, ProviderMark, providerInfo, ProviderTiles, type ProviderPick } from "./providers";
 
+const ICLOUD_GUIDE = "https://docs.posternmail.app/providers/icloud/";
+
 type Step =
   | { kind: "email" }
   | { kind: "method"; d: DiscoverResult }
@@ -486,6 +488,11 @@ export function AddMailboxDialog() {
                     <a className="btn btn-sm" href={step.d.appPasswordUrl} target="_blank" rel="noopener noreferrer" onClick={externalClick(providerSignInInBrowser(engine), step.d.appPasswordUrl)}>
                       <ExternalLink /> {t("Create an app password")}
                     </a>
+                    {step.d.providerLabel === "iCloud" && (
+                      <a className="btn btn-sm" href={ICLOUD_GUIDE} target="_blank" rel="noopener noreferrer" onClick={externalClick(providerSignInInBrowser(engine), ICLOUD_GUIDE)}>
+                        <ExternalLink /> {t("Step-by-step guide")}
+                      </a>
+                    )}
                   </div>
                 )}
               </div>

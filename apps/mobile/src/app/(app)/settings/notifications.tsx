@@ -1,44 +1,48 @@
-import { useState } from "react";
-import { Linking, ScrollView, StyleSheet } from "react-native";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ChoiceRow, Row, Section, SwitchRow } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { Button, Dot, Row, Section, SwitchRow, TextButton } from "@/components/ui";
 import { useClient, useIsDemo } from "@/data/ClientProvider";
-import { useDateFormat } from "@/data/dateFormat";
-import { useSettings, useSingleton } from "@/data/hooks";
+import { useList, useSettings, useSingleton } from "@/data/hooks";
+import { bulkSaves, GLOBAL_NOTIFY_LABEL, notifyChoiceLabel, notifyRowValue } from "@/data/mailboxNotify";
 import { useUpdateSettings } from "@/data/settings";
+import { haptic } from "@/lib/haptics";
 import { disablePush, enablePush, usePushPermission } from "@/lib/push";
-import { actionSheet } from "@/lib/sheet";
+import { bySortOrder } from "@/lib/sort";
 import { usePalette } from "@/theme/ThemeProvider";
+import { space } from "@/theme/tokens";
 
-/** Whole hours offered for quiet hours; exact minutes can be set in the web app. */
-const START_HOURS = [19, 20, 21, 22, 23, 0, 1];
-const END_HOURS = [5, 6, 7, 8, 9, 10];
-
-function atHour(hour: number): Date {
-  const d = new Date();
-  d.setHours(hour, 0, 0, 0);
-  return d;
-}
-
-/** "22:00" → a Date today at that time, for display in the user's clock format. */
-function parseClock(value: string): Date {
-  const [h, m] = value.split(":").map((x) => Number.parseInt(x, 10));
-  const d = new Date();
-  d.setHours(Number.isFinite(h) ? h! : 0, Number.isFinite(m) ? m! : 0, 0, 0);
-  return d;
-}
-
+/**
+ * Notifications: this device, the global choice as one entry, then every mailbox. A mailbox
+ * opens its own setting; "Select" sets the same one on several at once.
+ */
 export default function NotificationSettings() {
   const p = usePalette();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const client = useClient();
   const demo = useIsDemo();
   const settings = useSettings();
   const device = useSingleton("deviceSettings");
   const update = useUpdateSettings();
-  const df = useDateFormat();
+  const mailboxes = useList("mailbox", bySortOrder);
   const [permission, refreshPermission] = usePushPermission();
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** null: not selecting. */
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+  const savesAtOpen = useRef(bulkSaves);
+
+  // Back from a bulk change that was applied: the selection has done its job.
+  useFocusEffect(
+    useCallback(() => {
+      if (savesAtOpen.current !== bulkSaves) setSelected(null);
+      savesAtOpen.current = bulkSaves;
+    }, []),
+  );
 
   // The switch shows what really happens: on only when the setting is on AND the system
   // allows notifications. "Never asked" and "denied" are both off.
@@ -72,75 +76,107 @@ export default function NotificationSettings() {
     }
   };
 
-  const pickHour = (which: "start" | "end") => {
-    const hours = which === "start" ? START_HOURS : END_HOURS;
-    const labels = hours.map((h) => df.time(atHour(h)));
-    const apply = (hour: number) => void update.account({ quietHours: { ...settings.quietHours, [which]: `${String(hour).padStart(2, "0")}:00` } });
-    // The system sheet on iOS, the app's bottom sheet on Android (it holds every hour).
-    actionSheet({
-      title: which === "start" ? "Quiet hours start at" : "Quiet hours end at",
-      options: hours.map((h, i) => ({ label: labels[i]!, onPress: () => apply(h) })),
+  const choose = (id: string) => {
+    haptic.selection();
+    setSelected((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
     });
   };
+  const edit = (ids: string[]) => {
+    savesAtOpen.current = bulkSaves;
+    router.push({ pathname: "/settings/notifications-mailboxes", params: { ids: ids.join(",") } });
+  };
+
+  const selecting = selected !== null;
+  const count = mailboxes.filter((m) => selected?.has(m.id)).length;
+  const all = count === mailboxes.length;
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
-      <Section
-        title="This device"
-        footer={
-          status ??
-          (denied
-            ? "Notifications are turned off for Postern in the Settings app. Turn them on there to get notified about new mail."
-            : "Your Hub lets this device know when mail arrives. Unless previews are on, Apple and Google only learn that something arrived, not who sent it.")
-        }
-      >
-        <SwitchRow title="Notifications" value={on} onValueChange={(v) => void toggle(v)} disabled={busy || permission === null || denied} last={false} />
-        <SwitchRow title="Sound" value={device.sound} onValueChange={(v) => void update.device({ sound: v })} disabled={!on} last={!denied} />
-        {denied ? <Row title="Open Settings" subtitle="Allow notifications for Postern" icon="openExternal" iconColor={p.tileGray} onPress={() => void Linking.openSettings()} chevron last /> : null}
-      </Section>
-
-      <Section title="Notify me about" footer="Applies to all your devices. A mailbox can have its own choice under Settings → Mailboxes.">
-        <ChoiceRow title="All new mail" selected={settings.notifyMode === "all"} onPress={() => void update.account({ notifyMode: "all" })} />
-        <ChoiceRow title="VIPs only" selected={settings.notifyMode === "vip"} onPress={() => void update.account({ notifyMode: "vip" })} />
-        <ChoiceRow title="Nothing" selected={settings.notifyMode === "none"} last onPress={() => void update.account({ notifyMode: "none" })} />
-      </Section>
-
-      <Section footer="Shows the sender and subject in notifications on phones. That text then passes through Apple or Google.">
-        <SwitchRow title="Show previews on phones" value={settings.notifyPreviewOnMobile} onValueChange={(v) => void update.account({ notifyPreviewOnMobile: v })} last />
-      </Section>
-
-      <Section
-        title="Quiet hours"
-        footer="No notifications during quiet hours, on all your devices. Times to the minute can be set in the web app."
-      >
-        <SwitchRow
-          title="Quiet hours"
-          value={settings.quietHours.enabled}
-          onValueChange={(v) => void update.account({ quietHours: { ...settings.quietHours, enabled: v } })}
-          last={!settings.quietHours.enabled}
-        />
-        {settings.quietHours.enabled ? (
+    <View style={{ flex: 1, backgroundColor: p.groupedBackground }}>
+      <Stack.Screen
+        options={{
+          title: selecting ? (count === 0 ? "Select mailboxes" : `${count} selected`) : "Notifications",
+          headerRight:
+            mailboxes.length > 1
+              ? () => <TextButton title={selecting ? "Cancel" : "Select"} onPress={() => setSelected(selecting ? null : new Set())} />
+              : undefined,
+        }}
+      />
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        {selecting ? null : (
           <>
-            <Row
-              title="From"
-              value={df.time(parseClock(settings.quietHours.start))}
-              chevron
-              onPress={() => pickHour("start")}
-              accessibilityHint="Choose when quiet hours start"
-            />
-            <Row
-              title="Until"
-              value={df.time(parseClock(settings.quietHours.end))}
-              chevron
-              onPress={() => pickHour("end")}
-              accessibilityHint="Choose when quiet hours end"
-              last
-            />
+            <Section
+              title="This device"
+              footer={
+                status ??
+                (denied
+                  ? "Notifications are turned off for Postern in the Settings app. Turn them on there to get notified about new mail."
+                  : "Your Hub lets this device know when mail arrives. Unless previews are on, Apple and Google only learn that something arrived, not who sent it.")
+              }
+            >
+              <SwitchRow title="Notifications" value={on} onValueChange={(v) => void toggle(v)} disabled={busy || permission === null || denied} last={false} />
+              <SwitchRow title="Sound" value={device.sound} onValueChange={(v) => void update.device({ sound: v })} disabled={!on} last={!denied} />
+              {denied ? <Row title="Open Settings" subtitle="Allow notifications for Postern" icon="openExternal" iconColor={p.tileGray} onPress={() => void Linking.openSettings()} chevron last /> : null}
+            </Section>
+
+            <Section footer="What every mailbox does unless it has its own setting. Previews and quiet hours are here too.">
+              <Row title="Global notifications" value={GLOBAL_NOTIFY_LABEL[settings.notifyMode]} chevron last onPress={() => router.push("/settings/notifications-global")} />
+            </Section>
           </>
+        )}
+
+        {mailboxes.length > 0 ? (
+          <Section title="Mailboxes">
+            {mailboxes.map((m, i) => {
+              const checked = !!selected?.has(m.id);
+              return (
+                <Row
+                  key={m.id}
+                  title={m.email}
+                  value={notifyRowValue(m.notify)}
+                  leading={
+                    <View style={styles.leading}>
+                      {selecting ? <Icon name={checked ? "checkCircle" : "circle"} size={22} color={checked ? p.accent : p.textTertiary} fixed /> : null}
+                      <Dot color={m.color} size={14} />
+                    </View>
+                  }
+                  chevron={!selecting}
+                  last={i === mailboxes.length - 1}
+                  accessibilityRole={selecting ? "checkbox" : "button"}
+                  accessibilityState={selecting ? { checked } : undefined}
+                  accessibilityLabel={`${m.email}, ${notifyChoiceLabel(m.notify)}`}
+                  onPress={() => (selecting ? choose(m.id) : edit([m.id]))}
+                />
+              );
+            })}
+          </Section>
         ) : null}
-      </Section>
-    </ScrollView>
+
+        {selecting ? (
+          <View style={styles.selectAll}>
+            <TextButton title={all ? "Deselect all" : "Select all"} onPress={() => setSelected(new Set(all ? [] : mailboxes.map((m) => m.id)))} />
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {selecting ? (
+        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+          <Button
+            title="Notification settings"
+            disabled={count === 0}
+            onPress={() => edit(mailboxes.filter((m) => selected.has(m.id)).map((m) => m.id))}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
-const styles = StyleSheet.create({ content: { paddingBottom: 40 } });
+const styles = StyleSheet.create({
+  content: { paddingBottom: 40 },
+  leading: { flexDirection: "row", alignItems: "center", gap: 12, marginRight: 14 },
+  selectAll: { alignItems: "center", marginTop: space.md },
+  bar: { paddingHorizontal: space.lg, paddingTop: space.md },
+});

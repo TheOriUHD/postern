@@ -34,6 +34,10 @@ Apple's help: <https://support.apple.com/en-us/102654>.
 
 ## 2. Add the mailbox
 
+On an iPhone or iPad: **Settings → Mailboxes → Add mailbox**, type your iCloud Mail address,
+tap **Continue**, paste the app-specific password and tap **Add mailbox**. The steps below are
+the web app's.
+
 1. **Settings → Mailboxes → Add mailbox** and pick **iCloud**.
 2. Type your iCloud Mail address and click **Continue**. The dialog goes straight to the
    password form. Its note says: "iCloud Mail needs an app-specific password: sign in at

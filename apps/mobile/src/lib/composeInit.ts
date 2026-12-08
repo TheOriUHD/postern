@@ -3,6 +3,7 @@ import type { Draft, ID } from "@postern/protocol";
 
 import { emptyFields, fieldsFromDraft, prefillFromDevice, type ComposeFields, type ReplyMode } from "./composeModel";
 import { readLocalDraft, type LocalDraft } from "./localDrafts";
+import { mailtoFromParam } from "./mailtoParam";
 
 export type ComposeMode = "new" | ReplyMode;
 
@@ -10,6 +11,7 @@ export interface ComposeParams {
   mode?: string;
   messageId?: string;
   draftId?: string;
+  /** A mailto: link, packed by `mailtoParam`. */
   mailto?: string;
   /** A copy kept on this iPhone that was never saved (Drafts → "Not saved yet"). */
   local?: string;
@@ -139,7 +141,8 @@ export function initialCompose(client: MailClient, owner: string, params: Compos
 
   const fields = emptyFields();
   if (params.mailto) {
-    const m = parseMailto(params.mailto);
+    const link = mailtoFromParam(params.mailto);
+    const m = link ? parseMailto(link) : null;
     if (m) {
       fields.to = m.to;
       fields.cc = m.cc;

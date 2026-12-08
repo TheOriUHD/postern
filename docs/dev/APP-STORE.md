@@ -118,3 +118,15 @@ Review notes for the Mac version:
 >
 > About the incoming-connections entitlement: the app's mail engine runs inside the app and
 > serves the app's own interface on 127.0.0.1 only. Nothing listens on the network.
+
+## Default mail app (iPhone, iPad)
+
+The app registers `mailto:` and opens such a link as a new message. To be listed under
+**Settings → Apps → Default Apps → Email**, it also needs Apple's managed entitlement
+`com.apple.developer.mail-client`, which the Account Holder requests at
+<https://developer.apple.com/contact/request/default-mail-client>. Apple requires the `mailto:`
+scheme, sending to any recipient and receiving from any sender.
+
+Not requested yet. Do not add the entitlement before Apple grants it: signing fails without a
+profile that has it. Once granted, add it under `ios.entitlements` in `apps/mobile/app.json`,
+run prebuild and ship a new build.

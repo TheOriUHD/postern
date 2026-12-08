@@ -1413,7 +1413,7 @@ export class FakeHub {
         imap: { host: "imap.mail.me.com", port: 993, security: "tls" },
         smtp: { host: "smtp.mail.me.com", port: 587, security: "starttls" },
         appPasswordUrl: "https://account.apple.com/account/manage/section/security",
-        usernameHint: email.split("@")[0],
+        usernameHint: email,
         help: "iCloud needs an app-specific password. Create one under Sign-In and Security → App-Specific Passwords.",
       };
     if (/^yahoo\.[a-z.]+$/.test(domain))

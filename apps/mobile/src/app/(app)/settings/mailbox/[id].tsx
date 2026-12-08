@@ -10,17 +10,11 @@ import { useClient, useClientRoute } from "@/data/ClientProvider";
 import { useDateFormat } from "@/data/dateFormat";
 import { mailboxHealth } from "@/data/health";
 import { useHubOffline } from "@/data/hooks";
+import { MAILBOX_NOTIFY, notifyChoiceLabel } from "@/data/mailboxNotify";
 import { useEntity } from "@/data/selectors";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
 import { usePalette } from "@/theme/ThemeProvider";
-
-const NOTIFY: { value: Mailbox["notify"]; label: string }[] = [
-  { value: "default", label: "Same as my other mailboxes" },
-  { value: "all", label: "All new mail" },
-  { value: "vip", label: "VIPs only" },
-  { value: "none", label: "Never" },
-];
 
 export default function MailboxDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -130,14 +124,14 @@ export default function MailboxDetail() {
         </Section>
       ) : null}
       <Section title="Notifications">
-        {NOTIFY.map((o, i) => (
+        {MAILBOX_NOTIFY.map((value, i) => (
           <ChoiceRow
-            key={o.value}
-            title={o.label}
-            selected={mailbox.notify === o.value}
-            last={i === NOTIFY.length - 1}
+            key={value}
+            title={notifyChoiceLabel(value)}
+            selected={mailbox.notify === value}
+            last={i === MAILBOX_NOTIFY.length - 1}
             onPress={() => {
-              if (mailbox.notify !== o.value) void patch({ notify: o.value }, { notify: o.value }, "That choice couldn't be saved. Try again.");
+              if (mailbox.notify !== value) void patch({ notify: value }, { notify: value }, "That choice couldn't be saved. Try again.");
             }}
           />
         ))}
