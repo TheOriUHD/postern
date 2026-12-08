@@ -36,7 +36,7 @@ settings:
     ENABLE_HARDENED_RUNTIME: YES
     # The release script passes both: MARKETING_VERSION is the numeric x.y.z, POSTERN_VERSION the
     # full semver (0.9.1-beta.1) the updater compares (Info.plist PosternVersion).
-    MARKETING_VERSION: "0.9.0"
+    MARKETING_VERSION: "0.9.3"
     POSTERN_VERSION: "$(MARKETING_VERSION)"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -69,6 +69,8 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "Postern"
         NSSupportsAutomaticTermination: false
+        # Only the system's TLS and standard encryption: exempt, as for the iPhone app.
+        ITSAppUsesNonExemptEncryption: false
         NSSupportsSuddenTermination: false
         # The in-app engine serves its API on http://127.0.0.1; a development Hub may be
         # plain http on localhost. Everything else still needs HTTPS.
