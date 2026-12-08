@@ -34,8 +34,8 @@ See [Offline and direct mode](apps/offline.md).
 ### Does the Hub store my mail?
 
 Partly. It watches your inboxes for new mail (for notifications and rules) and keeps what it
-needs for that. A full copy of your mail is kept only while you use the web app: up to date for 7
-days after your last visit, deleted after `POSTERN_HUB_MAIL_COPY_DAYS` (30 by default), or kept for
+needs for that. A full copy of your mail is kept only while you use the web or Apple Watch app: up to date
+for 7 days after your last use, deleted after `POSTERN_HUB_MAIL_COPY_DAYS` (30 by default), or kept for
 good if you switch on "Keep a full copy of my mail on my Hub". Everything is encrypted in one
 data folder on your machine. See [Configuration](configuration.md) and
 [Encryption](security/encryption.md).

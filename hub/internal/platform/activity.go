@@ -12,9 +12,11 @@ import (
 )
 
 // Web activity (core.ActivityReader): mail-core keeps a full copy of a
-// user's mail on the Hub only while they use the web app (DIRECT-MODE.md §7).
-// Every request authenticated with the browser session cookie counts; the
-// time is kept in memory and persisted at most every activityPersistEvery.
+// user's mail on the Hub only while an app that reads it from the Hub is in
+// use: the web app and the Apple Watch app (DIRECT-MODE.md §7). Requests with
+// the browser session cookie or a watch's token count; the time is kept in
+// memory and persisted at most every activityPersistEvery. The names say
+// "web" from before the watch counted.
 
 const activityPersistEvery = 5 * time.Minute
 

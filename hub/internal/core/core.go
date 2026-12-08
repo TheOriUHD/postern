@@ -59,6 +59,13 @@ type Principal struct {
 	CreatedAt time.Time
 }
 
+// ReadsThroughHub reports a session of an app that gets its mail from the Hub:
+// the web app (a browser cookie) or the watch app. Their use keeps the Hub's
+// full copy of the user's mail (DIRECT-MODE.md §7).
+func (p *Principal) ReadsThroughHub() bool {
+	return p.ViaCookie || p.Client == ClientWatchOS
+}
+
 // IsAdmin reports whether the principal is a Hub administrator.
 func (p *Principal) IsAdmin() bool { return p != nil && p.Role == RoleAdmin }
 
@@ -115,8 +122,8 @@ type SettingsReader interface {
 // ActivityReader reports how a user is using the Hub (implemented by platform).
 // mail-core uses it to decide between watch mode and full mode (DIRECT-MODE.md §7).
 type ActivityReader interface {
-	// LastWebActivity is the last time the user made a request from a browser
-	// session (the web app). Zero if never.
+	// LastWebActivity is the last time the user read mail through the Hub: from
+	// a browser session (the web app) or the watch app. Zero if never.
 	LastWebActivity(ctx context.Context, userID string) (time.Time, error)
 }
 

@@ -197,7 +197,7 @@ More in [docs/rules.md](docs/rules.md).
 - **Desktop and mobile apps are real mail clients.** They run the same mail engine as the Hub, connect directly to your providers and keep their own local copy. If the Hub is unreachable they keep working, including sending, and sync changes when it is back.
 - **The Hub is your control plane.** You set mailboxes up once; every device gets the sign-ins (encrypted), settings, signatures, tags, rules, templates, drafts and per-message state from it.
 - **The Hub watches your inboxes** and pushes "new mail" within seconds. It runs what must happen while your devices are off: rules, snooze wake-ups, follow-up reminders and scheduled sends.
-- **The web app** cannot reach mail servers from a browser, so it uses the Hub's engine. While you use it, and for a while after, the Hub keeps a full copy of your mail. A setting makes that permanent.
+- **The web app** cannot reach mail servers from a browser, so it uses the Hub's engine, as does the Apple Watch app. While you use either, and for a while after, the Hub keeps a full copy of your mail. A setting makes that permanent.
 - **The push relay** forwards wake-ups to phones, because Apple and Google only accept pushes signed with the app developer's keys. It is optional.
 
 Design details: [docs/dev/DIRECT-MODE.md](docs/dev/DIRECT-MODE.md).
@@ -340,7 +340,7 @@ Yes, for the web app, for adding devices and for push. The Linux app can run a H
 The desktop and phone apps keep working, including sending, because they talk to your providers directly. They sync with the Hub when it is back. The web app and push need the Hub.
 
 **Does the Hub store my mail?**
-It keeps recent inbox headers to watch for new mail. It keeps a full copy while you use the web app, or always if you turn that setting on. Everything is in one data folder on your machine.
+It keeps recent inbox headers to watch for new mail. It keeps a full copy while you use the web or Apple Watch app, or always if you turn that setting on. Everything is in one data folder on your machine.
 
 **Can I use it for work email?**
 Yes. The license's Additional Permission allows running the Hub and the apps for your own mail, including at work. It does not allow selling Postern or hosting it for others for payment.

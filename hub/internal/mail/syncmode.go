@@ -196,13 +196,13 @@ func (s *Service) noteWebActivity(ctx context.Context, userID string) {
 	s.evaluateMode(ctx, userID)
 }
 
-// webActivity wraps a handler so browser-session requests count as web use.
+// webActivity wraps a handler so requests of the web and watch apps count as use.
 func (s *Service) webActivity(h httpx.HandlerFunc) httpx.HandlerFunc {
 	if s.client() {
 		return h
 	}
 	return func(w http.ResponseWriter, r *http.Request) error {
-		if p := httpx.PrincipalFrom(r.Context()); p != nil && p.ViaCookie {
+		if p := httpx.PrincipalFrom(r.Context()); p != nil && p.ReadsThroughHub() {
 			s.noteWebActivity(r.Context(), p.UserID)
 		}
 		return h(w, r)

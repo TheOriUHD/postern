@@ -239,13 +239,14 @@ first time you open it.
 
 The apps on your devices get mail straight from your providers. The Hub keeps the sign-ins,
 your settings and the state of every message in sync between them, runs rules and sends
-notifications. It keeps a full copy of your mail only while you use the web app:
+notifications. It keeps a full copy of your mail only while you use the web app or the Apple
+Watch app:
 
-- **For 7 days after you last used the web app**, the Hub syncs every folder and fetches
+- **For 7 days after you last used the web or watch app**, the Hub syncs every folder and fetches
   bodies, as described above.
 - **After that**, it only watches each mailbox's inbox (the last 7 days, without bodies). That
   is enough for notifications, rules, the Screener and snooze.
-- **After 30 days without the web app** (`POSTERN_HUB_MAIL_COPY_DAYS`), the Hub deletes its copy
+- **After 30 days without either** (`POSTERN_HUB_MAIL_COPY_DAYS`), the Hub deletes its copy
   of older mail. The next time you open the web app, it downloads it again.
 
 To keep a full copy on the Hub all the time, turn on **Settings → Reading & sending → Keep a

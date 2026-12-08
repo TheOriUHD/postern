@@ -85,7 +85,7 @@ public sealed class ReadingPage : SettingsPage
 
         var kept = SettingsUi.Section(_page.Body, "Where your mail is kept", id: "reading-section-kept");
         kept.Children.Add(SettingsUi.Card("Keep a full copy of my mail on my Hub",
-            "The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app. Turn this on to have it keep a complete copy as well.",
+            "The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app or Apple Watch. Turn this on to have it keep a complete copy as well.",
             _live.Switch(() => Ctx.A("hubMailCopy", "auto") == "always", v => Set("hubMailCopy", v ? "always" : "auto"), "Keep a full copy of my mail on my Hub", "reading-hub-mail-copy"),
             Glyphs.Cloud, "reading-hub-mail-copy-card"));
     }

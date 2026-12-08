@@ -68,8 +68,8 @@ for m in "work #2f5fe8" "personal #e8632f"; do
   set -- $m
   post /api/v1/mailboxes "{\"kind\":\"password\",\"email\":\"you@$1.test\",\"displayName\":\"Pat Example\",\"username\":\"you@$1.test\",\"password\":\"devpass\",\"color\":\"$2\",\"imap\":{\"host\":\"127.0.0.1\",\"port\":$imap_port,\"security\":\"none\"},\"smtp\":{\"host\":\"127.0.0.1\",\"port\":$smtp_port,\"security\":\"none\"}}" "$admin" >/dev/null
 done
-# The screenshot Hub keeps whole mail (previews), as it does while the web app is in use. Without this
-# a Hub nobody opens in a browser keeps headers only, and rows have no preview line.
+# The screenshot Hub keeps whole mail from the first sync, so the previews are there before the watch
+# has asked once (a watch's own requests turn the full copy on).
 if [ "${STORE:-0}" = "1" ]; then
   curl -fsS -X PATCH "$hub/api/v1/settings" -H "Content-Type: application/json" -H "X-MC-Client: ios" \
     -H "Authorization: Bearer $admin" --data '{"account":{"hubMailCopy":"always"}}' >/dev/null

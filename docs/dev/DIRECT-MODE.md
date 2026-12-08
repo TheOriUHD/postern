@@ -172,7 +172,8 @@ present the Hub uses it instead of looking up the thread.
 ## 7. Hub mail engine: watch mode vs full mode
 
 Per user, setting `AccountSettings.hubMailCopy: "auto" | "always"` (default `auto`). With
-`auto`, three stages follow the user's last web app use (a browser-cookie session):
+`auto`, three stages follow the user's last web app use (a browser-cookie session) or watch app
+use (a `watchos` token on the same paths); "web use" below means either:
 
 1. **full mode**, for 7 days (and always with `always`): all folders, bodies, search, what
    the web app needs.

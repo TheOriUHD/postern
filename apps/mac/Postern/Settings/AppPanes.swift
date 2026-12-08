@@ -419,7 +419,7 @@ struct ReadingPane: View {
             Section("Where your mail is kept") {
                 Toggle(isOn: Binding(get: { store.account.hubMailCopy == .always }, set: { v in Task { await store.setAccount(.hubMailCopy, JSONValue.of(v ? SettingsAccount.HubMailCopy.always : .auto)) } })) {
                     Text("Keep a full copy of my mail on my Hub")
-                    Text("The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app. Turn this on to have it keep a complete copy as well.")
+                    Text("The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app or Apple Watch. Turn this on to have it keep a complete copy as well.")
                 }
             }
         }

@@ -43,11 +43,20 @@ func TestWebActivity(t *testing.T) {
 		t.Fatal("app-login flow counted as web app use")
 	}
 
-	// Native clients (bearer tokens) never count.
+	// Phone and desktop apps (their own bearer tokens) never count.
 	member, mres := h.createMember(admin, "kid@example.com", "ios")
 	member.call(200, "GET", "/api/v1/sync/bootstrap", nil, nil)
 	if !last(mres.User.ID).IsZero() {
 		t.Fatal("bearer session counted as web app use")
+	}
+	// Their watch does: it reads its mail from the Hub.
+	watch, _ := connectWatch(t, h, member)
+	if !last(mres.User.ID).IsZero() {
+		t.Fatal("connecting a watch counted before it read mail")
+	}
+	watch.call(200, "GET", "/api/v1/sync/bootstrap", nil, nil)
+	if last(mres.User.ID).IsZero() {
+		t.Fatal("watch use not recorded")
 	}
 
 	// The web app's bootstrap does.

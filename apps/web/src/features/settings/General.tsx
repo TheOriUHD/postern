@@ -145,7 +145,7 @@ export function ReadingSettings() {
       <Section title={t("Where your mail is kept")}>
         <Row
           label={t("Keep a full copy of my mail on my Hub")}
-          description={t("The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app. Turn this on to have it keep a complete copy as well.")}
+          description={t("The apps on your devices get mail straight from your mail providers. Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications; it only fetches mail itself while you use the web app or Apple Watch. Turn this on to have it keep a complete copy as well.")}
         >
           <Switch checked={s.hubMailCopy === "always"} onChange={(v) => set({ hubMailCopy: v ? "always" : "auto" })} label={t("Keep a full copy of my mail on my Hub")} />
         </Row>

@@ -41,7 +41,7 @@ connection to your providers, it keeps working when the Hub is down. See
 
 **Through your Hub.** The app asks the Hub for everything, and the Hub fetches the mail. This
 is how the web app always works, because a browser can't talk to mail servers. While you use
-the web app, the Hub keeps a full copy of your mail (see
+the web app or the Apple Watch app, the Hub keeps a full copy of your mail (see
 [The Hub's copy of your mail](apps/web.md#the-hubs-copy-of-your-mail)).
 
 | App | Direct mode | Through your Hub |

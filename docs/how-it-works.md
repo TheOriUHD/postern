@@ -47,8 +47,8 @@ plane** of your setup:
   an instant IMAP IDLE connection, sends push notifications, runs your rules, wakes snoozed
   conversations, reminds you of follow-ups and sends scheduled mail.
 - **The web app.** The Hub serves the web app at its own address. A browser cannot talk to
-  mail servers, so the web app uses the Hub's mail engine. While you use it, the Hub keeps a
-  full copy of your mail.
+  mail servers, so the web app uses the Hub's mail engine. While you use it, or the Apple Watch
+  app, the Hub keeps a full copy of your mail.
 
 The Hub listens on `127.0.0.1:8080` by default, so only the machine itself can reach it. You
 decide how your devices reach it: [Reaching your Hub](reach.md).
@@ -100,7 +100,7 @@ and the app deletes the mail it kept for that Hub the next time it reaches the H
 
 | Data | Where |
 |---|---|
-| Your mail | At your provider. A copy on each desktop and phone app. A full copy on the Hub only while you use the web app (or always, if you turn that on). |
+| Your mail | At your provider. A copy on each desktop and phone app. A full copy on the Hub only while you use the web or Apple Watch app (or always, if you turn that on). |
 | Mailbox passwords and tokens | Encrypted in the Hub's database. Sealed copies on devices you approved. |
 | Settings, rules, tags, drafts, snoozes | In the Hub's database, mirrored to each device. |
 | The master key | One file next to the data folder (not inside it). Back it up separately. |

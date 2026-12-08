@@ -97,13 +97,14 @@ browser** has a **Turn on** button. The browser then asks for permission; allow 
 
 ## The Hub's copy of your mail
 
-A browser can't connect to mail servers, so the Hub fetches mail for the web app. The apps on
-your other devices get mail straight from your providers and don't need this. To save disk
-space and work, the Hub keeps a full copy of your mail only while you use the web app:
+A browser can't connect to mail servers, so the Hub fetches mail for the web app. The Apple
+Watch app reads from the Hub too. The apps on your other devices get mail straight from your
+providers and don't need this. To save disk space and work, the Hub keeps a full copy of your
+mail only while you use the web app or the watch app:
 
 | Stage | When | What the Hub syncs |
 |---|---|---|
-| 1. Full copy | From your last use of the web app, for 7 days | All folders, message bodies, search: everything the web app shows. |
+| 1. Full copy | From your last use of the web or watch app, for 7 days | All folders, message bodies, search: everything those apps show. |
 | 2. Watching, copy kept | From day 7 until `POSTERN_HUB_MAIL_COPY_DAYS` (default 30) | Only each inbox: headers of the last 7 days, no bodies. Enough for notifications, rules, mute, blocked senders, the Screener, follow-up and snooze. The rest of the copy is kept as it was. |
 | 3. Watching, copy dropped | After `POSTERN_HUB_MAIL_COPY_DAYS` | Same as stage 2. Everything outside the recent inbox is deleted from the Hub. |
 
@@ -113,6 +114,7 @@ takes a while to appear.
 
 "Using the web app" means reading mail in a browser, or in the desktop app with **Don't keep
 mail on this computer**. Signing in a phone or computer through the browser does not count.
+A connected watch counts whenever it reads mail, including its background refresh.
 
 ### Keep a full copy all the time
 
