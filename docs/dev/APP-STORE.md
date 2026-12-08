@@ -81,6 +81,13 @@ Archive in Xcode (`apps/mobile/ios/Postern.xcworkspace`, scheme Postern, Release
 `WG7XM5NA8P`), upload to App Store Connect, test it through TestFlight, then submit. Nothing
 is submitted without the owner's go.
 
+## iOS 0.9.4
+
+Built and uploaded on 2026-12-08 with `apps/mobile/scripts/appstore.sh --upload` (per-mailbox
+notifications, iCloud sign-in steps, `mailto:`). The version page has the headline screenshots
+for iPhone and iPad, new promotional text, release notes and manual release. It is **not
+submitted**.
+
 ## Mac
 
 The same app record (`app.postern`, universal purchase) with macOS added as a platform. The
