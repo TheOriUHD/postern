@@ -24,6 +24,22 @@ Estimate: a decent version in a few days, a really good one in one to two weeks.
 - **Testing:** the iOS simulator has Duo postures (`mcp__Claude_Code_iOS_Simulator__control`,
   `set_posture`); hardware is not needed for most of it.
 
+### Started 2026-12-08
+
+**Toolchain.** The Duo APIs are iOS 27.1: `ArrangementView` (split and overlay layouts across
+the hinge), `ReservedRegion` (fold and camera) and `onHingeChange`, with toolbars moving to a
+vertical bar on builds made with the 27.1 SDK
+([Apple forums](https://developer.apple.com/forums/thread/847644)). This Mac had Xcode 27.0
+and the iOS 26.4 simulator, so neither the SDK nor a Duo simulator was there yet.
+
+**Open choice: what "native" means.**
+
+- *SwiftUI app* replacing the Expo app on iPhone and iPad. `apps/mac/PosternKit` (API, models,
+  stores, engine host; AppKit only in `RichTextHTML.swift` and `Updater.swift`) can be shared,
+  and the watch app is already SwiftUI. It is a rewrite to the Expo app's feature set (about
+  20,000 lines of TypeScript), and the Expo app stays for Android.
+- *Adapt the Expo app*: much less work, but the Duo APIs have to be bridged one by one.
+
 ## 2. The Mac App Store
 
 The native Mac app (`apps/mac`) already ships as a signed, notarized download with its own

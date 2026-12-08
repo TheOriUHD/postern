@@ -85,8 +85,8 @@ is submitted without the owner's go.
 
 Built and uploaded on 2026-12-08 with `apps/mobile/scripts/appstore.sh --upload` (per-mailbox
 notifications, iCloud sign-in steps, `mailto:`). The version page has the headline screenshots
-for iPhone and iPad, new promotional text, release notes and manual release. It is **not
-submitted**.
+for iPhone and iPad, new promotional text, release notes, manual release and build 1. It is
+**not submitted**.
 
 ## Mac
 
