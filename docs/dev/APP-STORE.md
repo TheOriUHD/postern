@@ -134,6 +134,6 @@ The app registers `mailto:` and opens such a link as a new message. To be listed
 <https://developer.apple.com/contact/request/default-mail-client>. Apple requires the `mailto:`
 scheme, sending to any recipient and receiving from any sender.
 
-Not requested yet. Do not add the entitlement before Apple grants it: signing fails without a
+Requested on 2026-12-08; waiting for Apple's answer. Do not add the entitlement before Apple grants it: signing fails without a
 profile that has it. Once granted, add it under `ios.entitlements` in `apps/mobile/app.json`,
 run prebuild and ship a new build.
