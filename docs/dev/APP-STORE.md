@@ -95,14 +95,16 @@ Checked 2026-12-08: the package is universal, signed for team `WG7XM5NA8P`, sand
 (network client and server, user-selected and Downloads files, print), carries the privacy
 manifest and `ITSAppUsesNonExemptEncryption` = false, and has no updater code.
 
-The first build (0.9.3) was uploaded on 2026-12-08. Screenshots (2560×1600, made-up mail,
-light and dark) are in `apps/mac/store/`; take them again with
-`apps/mac/scripts/ui-test.sh StoreShots` (drives the screen; they are attached to the result
-bundle, flatten the window corners before uploading).
+The first build (0.9.3) was uploaded on 2026-12-08. The same day the macOS platform was added
+and filled in as **version 0.9.3**: texts, five screenshots, the build, review sign-in and notes,
+manual release. It is saved and **not submitted**.
 
-Still open: the macOS platform and listing on the app record, a TestFlight run, and the
-owner's go to submit. Description, keywords and URLs are the iPhone's with the Mac's own
-wording.
+Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
+the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
+screen) and `apps/mobile/store/ios/raw/`. Watch screenshots stay unframed. The framed iPhone and
+iPad shots are in App Store Connect's Asset Library, not placed and not submitted: a live
+version's screenshots are locked, so they go in with the next iOS version. The owner wants app
+changes on all platforms first, so submit nothing until told.
 
 Review notes for the Mac version:
 

@@ -432,6 +432,93 @@ h3 {
   display: none;
 }
 
+.hero h1 span {
+  display: block;
+  color: var(--accent);
+}
+
+/* The same mail on three screens: the Mac window, with the phone and the watch in front. */
+.devices {
+  position: relative;
+  padding-bottom: clamp(36px, 7vw, 104px);
+}
+.devices .device-mac {
+  width: 86%;
+  margin-inline: auto;
+  border-radius: clamp(8px, 1.5vw, 18px);
+}
+.device-phone,
+.device-watch {
+  position: absolute;
+  background: #0b0d12;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 28px 60px -24px rgba(4, 10, 40, 0.55);
+}
+.device-phone {
+  right: 3%;
+  bottom: clamp(14px, 3vw, 44px);
+  width: 19%;
+  padding: 0.7%;
+  border-radius: 13% / 6%;
+}
+.device-watch {
+  left: 4%;
+  bottom: clamp(14px, 3vw, 44px);
+  width: 13%;
+  padding: 0.9%;
+  border-radius: 28% / 24%;
+}
+.devices .device-phone img,
+.devices .device-watch img {
+  display: block;
+  box-shadow: none;
+}
+.devices .device-phone img {
+  border-radius: 12% / 5.5%;
+}
+.devices .device-watch img {
+  border-radius: 24% / 20%;
+}
+
+/* Three steps, in order. */
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: clamp(40px, 6vw, 64px) 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  padding: 24px 24px 26px;
+  border-radius: 14px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+}
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.steps p {
+  margin-top: 10px;
+  font-size: 0.9688rem;
+  color: var(--ink-2);
+}
+@media (max-width: 760px) {
+  .steps {
+    grid-template-columns: 1fr;
+  }
+}
+
 .works-with {
   display: flex;
   flex-wrap: wrap;

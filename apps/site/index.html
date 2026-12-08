@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Postern: one inbox for all your mailboxes, hosted by you</title>
-<meta name="description" content="Postern is a mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web. Its small server, the Hub, runs on your own machine. Unified inbox, rules that run while your devices are off, and no telemetry.">
+<title>Postern: add your mailboxes once, read them on every device</title>
+<meta name="description" content="Stop setting up the same mailboxes on every device. Add them once to a small server you own, sign in anywhere, and they are there: apps for iPhone, iPad, Apple Watch, Mac, Windows and Linux.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://posternmail.app/">
@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Postern">
-<meta property="og:title" content="Postern: one inbox for all your mailboxes, hosted by you">
-<meta property="og:description" content="A mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web, with a small server you run yourself. Your mail and passwords stay with you.">
+<meta property="og:title" content="Postern: add your mailboxes once, read them on every device">
+<meta property="og:description" content="Add each mailbox once to your own server. Then sign in on any device and they are all there, with real apps for iPhone, iPad, Apple Watch, Mac, Windows and Linux.">
 <meta property="og:url" content="https://posternmail.app/">
 <meta property="og:image" content="https://posternmail.app/og.png">
 <meta property="og:image:width" content="1200">
@@ -43,8 +43,8 @@
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="Postern home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Postern</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="/#features">Features</a>
       <a href="/#apps">Apps</a>
+      <a href="/#features">Features</a>
       <a href="/#rules">Rules</a>
       <a href="/#privacy">Privacy</a>
       <a href="https://docs.posternmail.app/">Docs</a>
@@ -64,18 +64,20 @@
 
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-copy">
-      <h1 id="hero-title">One inbox for all your mailboxes, hosted by you.</h1>
-      <p class="lead">Postern is a mail client for iPhone, iPad, Mac, Windows, Android, Linux and the web. It brings Gmail, Outlook, iCloud, Fastmail and any IMAP account into one inbox, and it runs on a small server you own, so your mail and passwords stay with you.</p>
+      <h1 id="hero-title">Ten mailboxes. Five devices. <span>Fifty logins?</span></h1>
+      <p class="lead">Not with Postern. Add each mailbox once to a small server you own. Then sign in on any device and they are all there, in a real app for iPhone, iPad, Apple Watch, Mac, Windows and Linux.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <a class="btn btn-quiet" href="#how">See how it works</a>
+        <a class="btn btn-quiet" href="#once">See how it works</a>
       </div>
       <p class="hero-note">Free for your own mail. Source-available. No telemetry.</p>
     </div>
     <div class="wrap wrap-wide">
-      <figure class="stage stage-hero">
-        <img class="only-light" src="/img/inbox-light.webp" srcset="/img/inbox-light-1280.webp 1280w, /img/inbox-light.webp 2560w" sizes="(min-width: 1360px) 1200px, calc(100vw - 48px)" width="2560" height="1600" fetchpriority="high" decoding="async" alt="The Postern web app. The sidebar lists Inbox, Starred, Snoozed, Screener and three mailboxes. The unified inbox shows conversations from three mailboxes, each marked with its mailbox colour, next to an open message about Q4 planning.">
-        <img class="only-dark" src="/img/inbox-dark.webp" srcset="/img/inbox-dark-1280.webp 1280w, /img/inbox-dark.webp 2560w" sizes="(min-width: 1360px) 1200px, calc(100vw - 48px)" width="2560" height="1600" loading="lazy" decoding="async" alt="The Postern web app in dark mode. The sidebar lists Inbox, Starred, Snoozed, Screener and three mailboxes. The unified inbox shows conversations from three mailboxes, each marked with its mailbox colour, next to an open message about Q4 planning.">
+      <figure class="stage devices">
+        <img class="device-mac only-light" src="/img/app-mac-light-1100.webp" srcset="/img/app-mac-light-1100.webp 1100w, /img/app-mac-light.webp 2000w" sizes="(min-width: 1360px) 1000px, 82vw" width="2000" height="1250" fetchpriority="high" decoding="async" alt="Postern on a Mac: work and personal mail in one inbox next to an open conversation.">
+        <img class="device-mac only-dark" src="/img/app-mac-dark-1100.webp" srcset="/img/app-mac-dark-1100.webp 1100w, /img/app-mac-dark.webp 2000w" sizes="(min-width: 1360px) 1000px, 82vw" width="2000" height="1250" loading="lazy" decoding="async" alt="Postern on a Mac in dark mode: work and personal mail in one inbox next to an open message.">
+        <div class="device-phone"><img src="/img/app-iphone.webp" width="600" height="1304" decoding="async" alt="Postern on an iPhone, showing the inbox of three mailboxes."></div>
+        <div class="device-watch"><img src="/img/app-watch.webp" width="422" height="514" decoding="async" alt="Postern on an Apple Watch, showing the newest conversations."></div>
       </figure>
     </div>
     <div class="wrap">
@@ -83,7 +85,40 @@
     </div>
   </section>
 
-  <section class="section" id="features" aria-labelledby="features-title">
+  <section class="section section-tint" id="once" aria-labelledby="once-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="once-title">Set up once. Signed in everywhere.</h2>
+        <p>Other mail apps make you add every account again on every device, password by password. Postern keeps them in one place that belongs to you, and your devices get them from there.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Add your mailboxes, once</h3><p>Gmail, Outlook, iCloud, Fastmail or any IMAP account goes into your Hub, a small server you run.</p></li>
+        <li><h3>Sign in on a device</h3><p>One sign-in to your Hub, or scan a QR code from a device you already use. You approve what joins.</p></li>
+        <li><h3>Everything is there</h3><p>Every mailbox, with its signatures, rules, tags and drafts. No provider passwords to type again.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="apps" aria-labelledby="apps-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="apps-title">A real app on every screen</h2>
+        <p>Not one website squeezed into six shapes. The Mac and Windows apps are native, the phone and watch apps are made for their screens, and they keep working when you are offline. Use Postern in place of Apple Mail, Outlook or Thunderbird.</p>
+      </div>
+      <ul class="platforms">
+        <li><div class="platform-head"><h3>Mac</h3><a class="status status-ready" href="/download/#macos">Download</a></div><p>A native app for macOS 15 or later, on Apple silicon and Intel. Signed and notarized, and it updates itself.</p></li>
+        <li><div class="platform-head"><h3>Windows</h3><a class="status status-ready" href="/download/#windows">Download</a></div><p>A native app for Windows 10 and 11, on x64 and ARM64. Installs without admin rights and updates itself.</p></li>
+        <li><div class="platform-head"><h3>Linux</h3><a class="status status-ready" href="/download/#linux">Download</a></div><p>The web app in a desktop window, as AppImage and .deb, with a tray icon and system notifications.</p></li>
+        <li><div class="platform-head"><h3>iPhone and iPad</h3><a class="status status-ready" href="https://apps.apple.com/app/id6843372124">App Store</a></div><p>Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading. Free on the App Store, for iOS and iPadOS 16.4 or later.</p></li>
+        <li><div class="platform-head"><h3>Apple Watch</h3><span class="status status-ready">Comes with the iPhone app</span></div><p>A companion to the iPhone app. Read your inbox, reply by dictation or a quick reply, archive and snooze.</p></li>
+        <li><div class="platform-head"><h3>Android</h3><span class="status">Beta</span></div><p>The same app as on iPhone, built for Android. Build it from source for now.</p></li>
+        <li><div class="platform-head"><h3>Web</h3><span class="status status-ready">Included</span></div><p>Built into your Hub. Open its address in any browser and sign in. Installs as a web app too.</p></li>
+      </ul>
+      <p class="more more-row"><a href="/download/">Download the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a> <a href="https://docs.posternmail.app/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <section class="section section-tint" id="features" aria-labelledby="features-title">
     <div class="wrap">
       <div class="section-head">
         <h2 id="features-title">Made for people with more than one inbox</h2>
@@ -118,7 +153,7 @@
           <p>The phone apps are built for the phone, not a website in a frame. Swipe to archive or snooze, archive straight from the notification, and keep reading and writing when you are offline.</p>
           <p>Add a phone by scanning a QR code on a device that is already signed in.</p>
         </div>
-        <figure class="stage stage-phone"><img src="/img/phone-600.webp" srcset="/img/phone-600.webp 600w, /img/phone.webp 1170w" sizes="300px" width="1170" height="2532" loading="lazy" decoding="async" alt="The inbox on a phone: a search field, split inbox tabs and a list of conversations marked with mailbox colours."></figure>
+        <figure class="stage stage-phone"><img src="/img/app-iphone.webp" width="600" height="1304" loading="lazy" decoding="async" alt="The inbox of the iPhone app: split inbox tabs, mailbox filters and conversations marked with mailbox colours."></figure>
       </div>
 
       <ul class="tiles">
@@ -129,25 +164,6 @@
         <li><h3>Keyboard first</h3><p>Shortcuts for everything, and a command palette.</p></li>
         <li><h3>Passkeys</h3><p>Sign in with a passkey, a one-time code or single sign-on.</p></li>
       </ul>
-    </div>
-  </section>
-
-  <section class="section section-tint" id="apps" aria-labelledby="apps-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="apps-title">An app for every device you read mail on</h2>
-        <p>Postern is a mail client you install. The apps keep their own copy of your mail, work offline, send system notifications and open <code>mailto:</code> links. You can use it in place of Apple Mail, Outlook or Thunderbird.</p>
-      </div>
-      <ul class="platforms">
-        <li><div class="platform-head"><h3>Mac</h3><a class="status status-ready" href="/download/#macos">Download</a></div><p>A native app for macOS 15 or later, on Apple silicon and Intel. Signed and notarized, and it updates itself.</p></li>
-        <li><div class="platform-head"><h3>Windows</h3><a class="status status-ready" href="/download/#windows">Download</a></div><p>A native app for Windows 10 and 11, on x64 and ARM64. Installs without admin rights and updates itself.</p></li>
-        <li><div class="platform-head"><h3>Linux</h3><a class="status status-ready" href="/download/#linux">Download</a></div><p>The web app in a desktop window, as AppImage and .deb, with a tray icon and system notifications.</p></li>
-        <li><div class="platform-head"><h3>iPhone and iPad</h3><a class="status status-ready" href="https://apps.apple.com/app/id6843372124">App Store</a></div><p>Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading. Free on the App Store, for iOS and iPadOS 16.4 or later.</p></li>
-        <li><div class="platform-head"><h3>Apple Watch</h3><span class="status status-ready">Comes with the iPhone app</span></div><p>A companion to the iPhone app. Read your inbox, reply by dictation or a quick reply, archive and snooze.</p></li>
-        <li><div class="platform-head"><h3>Android</h3><span class="status">Beta</span></div><p>The same app as on iPhone, built for Android. Build it from source for now.</p></li>
-        <li><div class="platform-head"><h3>Web</h3><span class="status status-ready">Included</span></div><p>Built into your Hub. Open its address in any browser and sign in. Installs as a web app too.</p></li>
-      </ul>
-      <p class="more more-row"><a href="/download/">Download the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a> <a href="https://docs.posternmail.app/apps/">Read about the apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -229,8 +245,8 @@
           <p>Desktop and phone apps are full mail clients. They keep reading and sending, then sync when the Hub is back.</p>
         </div>
         <div>
-          <h3>Set up once</h3>
-          <p>Mailboxes, signatures, rules, tags and drafts live on the Hub, so every device you add is ready at once.</p>
+          <h3>One front door</h3>
+          <p>Your devices sign in to the Hub with a passkey, a one-time code or single sign-on. Lose one, and you revoke it there.</p>
         </div>
       </div>
     </div>
@@ -245,7 +261,7 @@
       <dl class="facts">
         <div><dt>No telemetry</dt><dd>No analytics and no usage reporting, in the Hub or in any app.</dd></div>
         <div><dt>Encrypted at rest</dt><dd>Passwords, tokens, message bodies and attachments are sealed with a key per user.</dd></div>
-        <div><dt>Safe to open</dt><dd>HTML mail is cleaned on the Hub and shown without scripts. Remote images load through your Hub.</dd></div>
+        <div><dt>Safe to open</dt><dd>HTML mail is cleaned on the Hub and shown without scripts. Remote images load through a proxy, and known trackers are removed.</dd></div>
         <div><dt>Push you control</dt><dd>Choose whether phone notifications show sender and subject, or nothing at all.</dd></div>
         <div><dt>Devices you can revoke</dt><dd>Every signed-in app is listed. Revoke one and it wipes its copy of your mail.</dd></div>
         <div><dt>Source you can read</dt><dd>The code is public, and releases come with checksums and signatures.</dd></div>
@@ -307,7 +323,7 @@
   <section class="closing" aria-labelledby="closing-title">
     <div class="wrap">
       <svg class="closing-mark" aria-hidden="true"><use href="#mark"/></svg>
-      <h2 id="closing-title">Try Postern with your own mail.</h2>
+      <h2 id="closing-title">Add your mailboxes one last time.</h2>
       <div class="cta-row">
         <a class="btn btn-primary" href="/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         <a class="btn btn-quiet" href="https://docs.posternmail.app/setup/">Open the setup guide</a>
