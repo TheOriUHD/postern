@@ -2,202 +2,470 @@ import AppKit
 import PosternKit
 import SwiftUI
 
-/// One recipient as a token in the field.
-final class RecipientToken: NSObject {
-    let address: Address
-    init(_ a: Address) { address = a }
-
-    var isValid: Bool { ComposeModel.isValidEmail(address.email) }
-
-    /// "Pat Doe <pat@example.com>", "pat@example.com", "Pat <pat@x>" → Address.
-    static func parse(_ raw: String) -> Address? {
-        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;")))
-        guard !s.isEmpty else { return nil }
-        if let m = s.wholeMatch(of: /\s*"?([^"<]*?)"?\s*<([^>]+)>\s*/) {
-            let name = String(m.1).trimmingCharacters(in: .whitespaces)
-            return Address(name: name.isEmpty ? nil : name, email: String(m.2).trimmingCharacters(in: .whitespaces))
-        }
-        return Address(name: nil, email: s)
-    }
-}
-
-/// An NSTokenField that SwiftUI can measure. Asking a token field for its size or baseline while someone types
-/// makes it turn the typed text into tokens (`_validateEditing`), which marks its size as changed, which makes SwiftUI
-/// measure it again: a layout loop that froze the compose window as soon as the To field had focus.
-final class RecipientTokenField: NSTokenField {
-    private var measuring = false
-
-    override func invalidateIntrinsicContentSize() {
-        if !measuring { super.invalidateIntrinsicContentSize() }
-    }
-
-    /// The height the tokens wrap to at `width`; changes the field makes to itself meanwhile don't ask for a new layout.
-    func height(forWidth width: CGFloat) -> CGFloat {
-        measuring = true
-        defer { measuring = false }
-        return cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height ?? 22
-    }
-}
-
-/// To, Cc and Bcc: an NSTokenField with contact suggestions from the engine (GET /contacts?q=).
-struct RecipientField: NSViewRepresentable {
+/// To, Cc and Bcc. Addresses are pills; what is being typed is a plain text field that sits
+/// after them, or in a pill's place while that pill is edited. A click on a pill edits it, and
+/// Backspace in an empty field turns the pill before it back into text.
+struct RecipientField: View {
     @Binding var addresses: [Address]
+    /// Typed but not an address yet. The model keeps it, so Send and Close can't lose it.
+    @Binding var typed: String
     let api: APIClient
-    var placeholder: String = ""
-    var onFocus: (() -> Void)?
     var identifier: String = "compose.to"
+    var focusOnAppear = false
+
+    /// Where the text field stands among the pills while one of them is edited.
+    @State private var editing: Int?
+    @State private var focusRequest = 0
+    @State private var focused = false
+    @State private var suggestions: [Address] = []
+    @State private var highlighted: Int?
+
+    private enum Item: Identifiable {
+        case pill(Address)
+        case input
+        var id: String {
+            switch self {
+            case .pill(let a): "pill \(a.email.lowercased())"
+            case .input: "input"
+            }
+        }
+    }
+
+    private var inputIndex: Int { min(editing ?? addresses.count, addresses.count) }
+
+    private var items: [Item] {
+        var out = addresses.map(Item.pill)
+        out.insert(.input, at: inputIndex)
+        return out
+    }
+
+    var body: some View {
+        RecipientFlow {
+            ForEach(items) { item in
+                switch item {
+                case .pill(let a):
+                    RecipientPill(address: a, edit: { edit(a) }, remove: { remove(a) })
+                case .input:
+                    RecipientInput(
+                        text: typed, identifier: identifier, label: label, focusRequest: focusRequest,
+                        changed: changed, command: command,
+                        focus: { on in
+                            focused = on
+                            if !on { commit() }
+                        }
+                    )
+                    .layoutValue(key: InputWidth.self, value: inputWidth)
+                    .layoutValue(key: InputFills.self, value: inputIndex == addresses.count)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focusRequest += 1 }
+        .anchorPreference(key: RecipientSuggestionKey.self, value: .bounds) { anchor in
+            guard focused, !suggestions.isEmpty else { return [] }
+            return [RecipientSuggestions(anchor: anchor, addresses: suggestions, highlighted: highlighted, pick: pick)]
+        }
+        .task(id: typed) { await suggest() }
+        .onAppear { if focusOnAppear { focusRequest += 1 } }
+    }
+
+    private var label: String {
+        switch identifier {
+        case "compose.cc": String(localized: "Cc")
+        case "compose.bcc": String(localized: "Bcc")
+        default: String(localized: "To")
+        }
+    }
+
+    private var inputWidth: CGFloat {
+        // Out of use, the empty field must not open a line of its own after the pills.
+        if !focused && typed.isEmpty && !addresses.isEmpty { return 1 }
+        let w = (typed as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
+        return max(ceil(w) + 12, inputIndex == addresses.count ? 90 : 30)
+    }
+
+    // MARK: Changes
+
+    private func changed(_ new: String, pasted: Bool) {
+        var new = new
+        // Spaces in front of an address are never meant.
+        while let first = new.unicodeScalars.first, CharacterSet.whitespacesAndNewlines.contains(first) || first == "\u{200B}" || first == "\u{FEFF}" {
+            new.unicodeScalars.removeFirst()
+        }
+        typed = new
+        guard !new.isEmpty else { return }
+        let parsed = Recipients.parse(new)
+        let valid = parsed.filter { Recipients.isAddress($0.email) }
+        if pasted {
+            // A pasted address, or a list of them, becomes pills at once.
+            if !valid.isEmpty && (parsed.count > 1 || valid.count == parsed.count) { commit() }
+            return
+        }
+        let quoted = new.filter { $0 == "\"" }.count % 2 == 1
+        let angled = new.lastIndex(of: "<").map { new[$0...].contains(">") == false } ?? false
+        if let last = new.last, !quoted, !angled {
+            if last == "," || last == ";" || last.isNewline { commit() }
+            else if last.isWhitespace, parsed.count == 1, valid.count == 1 { commit() }
+        }
+    }
+
+    /// Turns the typed text into pills where the text field stands.
+    private func commit() {
+        let parsed = Recipients.parse(typed)
+        if !typed.isEmpty { typed = "" }
+        let index = inputIndex
+        editing = nil
+        suggestions = []
+        insert(parsed, at: index)
+    }
+
+    private func insert(_ new: [Address], at index: Int) {
+        var have = Set(addresses.map { $0.email.lowercased() })
+        let add = new.filter { have.insert($0.email.lowercased()).inserted }
+        guard !add.isEmpty else { return }
+        addresses.insert(contentsOf: add, at: min(index, addresses.count))
+    }
+
+    private func pick(_ a: Address) {
+        let index = inputIndex
+        typed = ""
+        editing = nil
+        suggestions = []
+        insert([a], at: index)
+        focusRequest += 1
+    }
+
+    private func edit(_ a: Address) {
+        commit()
+        guard let i = addresses.firstIndex(of: a) else { return }
+        addresses.remove(at: i)
+        editing = i
+        typed = Recipients.text(for: a)
+        focusRequest += 1
+    }
+
+    private func remove(_ a: Address) {
+        guard let i = addresses.firstIndex(of: a) else { return }
+        addresses.remove(at: i)
+        if let e = editing, i < e { editing = e - 1 }
+    }
+
+    private func command(_ command: RecipientInput.Command) -> Bool {
+        switch command {
+        case .down, .up:
+            guard !suggestions.isEmpty else { return false }
+            let step = command == .down ? 1 : -1
+            highlighted = ((highlighted ?? (step == 1 ? -1 : 0)) + step + suggestions.count) % suggestions.count
+            return true
+        case .accept, .tab:
+            if let h = highlighted, suggestions.indices.contains(h) {
+                pick(suggestions[h])
+                return command == .accept
+            }
+            guard !typed.isEmpty else { return false }
+            commit()
+            return command == .accept
+        case .escape:
+            guard !suggestions.isEmpty else { return false }
+            suggestions = []
+            return true
+        case .backspace:
+            // Only reached with nothing typed: the pill before the cursor becomes text again.
+            let i = inputIndex - 1
+            guard i >= 0 else { return false }
+            let a = addresses.remove(at: i)
+            editing = i == addresses.count ? nil : i
+            typed = Recipients.text(for: a)
+            return true
+        }
+    }
+
+    // MARK: Suggestions
+
+    private func suggest() async {
+        let q = typed.trimmingCharacters(in: .whitespaces)
+        guard focused, !q.isEmpty, !q.contains("<") else {
+            suggestions = []
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(120))
+        guard !Task.isCancelled else { return }
+        let found = (try? await api.contacts(matching: q)) ?? []
+        guard !Task.isCancelled, focused else { return }
+        let have = Set(addresses.map { $0.email.lowercased() })
+        suggestions = Array(found.filter { !$0.blocked }
+            .flatMap { c in c.emails.map { Address(name: c.name, email: $0) } }
+            .filter { !have.contains($0.email.lowercased()) }
+            .prefix(6))
+        // A finished address stays what was typed, unless it is exactly a contact's.
+        if Recipients.isAddress(q) {
+            highlighted = suggestions.firstIndex { $0.email.lowercased() == q.lowercased() }
+        } else {
+            highlighted = suggestions.isEmpty ? nil : 0
+        }
+    }
+}
+
+private struct RecipientPill: View {
+    let address: Address
+    let edit: () -> Void
+    let remove: () -> Void
+    @State private var hovering = false
+
+    private var valid: Bool { Recipients.isAddress(address.email) }
+    private var title: String { address.name.flatMap { $0.isEmpty ? nil : $0 } ?? address.email }
+    private var tint: Color { valid ? .accentColor : .red }
+
+    var body: some View {
+        Button(action: edit) {
+            Text(title)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.horizontal, 8)
+                .frame(height: 20)
+                .foregroundStyle(valid ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))
+                .background(tint.opacity(hovering ? 0.28 : 0.16), in: Capsule())
+                .overlay(Capsule().strokeBorder(tint.opacity(valid ? 0.28 : 0.7)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(valid ? address.email : String(localized: "\(address.email) doesn't look like an email address. Click to fix it."))
+        .accessibilityLabel(address.name.map { "\($0), \(address.email)" } ?? address.email)
+        .accessibilityHint("Edits this address")
+        .contextMenu {
+            Section(address.email) {
+                Button("Edit Address", action: edit)
+                Button("Copy Address") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(address.email, forType: .string)
+                }
+                Button("Remove", role: .destructive, action: remove)
+            }
+        }
+    }
+}
+
+// MARK: - Text field
+
+private struct RecipientInput: NSViewRepresentable {
+    enum Command { case accept, tab, escape, backspace, up, down }
+
+    let text: String
+    let identifier: String
+    let label: String
+    let focusRequest: Int
+    let changed: (String, Bool) -> Void
+    let command: (Command) -> Bool
+    let focus: (Bool) -> Void
+
+    final class Field: NSTextField {
+        var onFocus: (() -> Void)?
+        override func becomeFirstResponder() -> Bool {
+            let ok = super.becomeFirstResponder()
+            if ok {
+                // Not the whole text selected: typing after a click would replace it.
+                currentEditor()?.selectedRange = NSRange(location: (stringValue as NSString).length, length: 0)
+                onFocus?()
+            }
+            return ok
+        }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> RecipientTokenField {
-        let f = RecipientTokenField()
+    func makeNSView(context: Context) -> Field {
+        let f = Field()
         f.delegate = context.coordinator
-        f.tokenStyle = .rounded
         f.isBordered = false
         f.drawsBackground = false
         f.focusRingType = .none
         f.font = .systemFont(ofSize: NSFont.systemFontSize)
-        f.tokenizingCharacterSet = CharacterSet(charactersIn: ",;")
-        f.completionDelay = 0.05
-        f.placeholderString = placeholder
-        f.cell?.wraps = true
-        f.cell?.isScrollable = false
-        f.lineBreakMode = .byWordWrapping
-        f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        f.objectValue = addresses.map(RecipientToken.init)
+        f.cell?.isScrollable = true
+        f.cell?.wraps = false
+        f.isAutomaticTextCompletionEnabled = false
+        f.stringValue = text
         f.setAccessibilityIdentifier(identifier)
+        f.setAccessibilityLabel(label)
+        let coordinator = context.coordinator
+        f.onFocus = { [weak coordinator] in
+            DispatchQueue.main.async { coordinator?.parent.focus(true) }
+        }
         return f
     }
 
-    /// Takes the offered width and is as tall as its tokens wrap to (RecipientTokenField says why it measures itself).
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView f: RecipientTokenField, context: Context) -> CGSize? {
-        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
-        return CGSize(width: width, height: max(22, ceil(f.height(forWidth: width))))
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Field, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 90, height: 17)
     }
 
-    func updateNSView(_ f: RecipientTokenField, context: Context) {
-        context.coordinator.parent = self
-        let current = (f.objectValue as? [Any])?.compactMap { ($0 as? RecipientToken)?.address } ?? []
-        if current != addresses, f.currentEditor() == nil {
-            f.objectValue = addresses.map(RecipientToken.init)
+    func updateNSView(_ f: Field, context: Context) {
+        let c = context.coordinator
+        c.parent = self
+        if f.stringValue != text {
+            if let editor = f.currentEditor() {
+                editor.string = text
+                editor.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+            } else {
+                f.stringValue = text
+            }
+        }
+        c.length = (text as NSString).length
+        if c.focusRequest != focusRequest {
+            c.focusRequest = focusRequest
+            // After this update: the field may just have moved or only now be in its window.
+            DispatchQueue.main.async {
+                guard let window = f.window else { return }
+                if f.currentEditor() == nil { window.makeFirstResponder(f) }
+                f.currentEditor()?.selectedRange = NSRange(location: (f.stringValue as NSString).length, length: 0)
+            }
         }
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTokenFieldDelegate {
-        var parent: RecipientField
-        private var cache: [String: [Contact]] = [:]
-        private var pending: String?
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: RecipientInput
+        var focusRequest = 0
+        var length = 0
 
-        init(_ p: RecipientField) { parent = p }
+        init(_ p: RecipientInput) { parent = p }
 
-        func controlTextDidChange(_ obj: Notification) { sync(obj.object as? NSTokenField) }
+        func controlTextDidChange(_ obj: Notification) {
+            guard let f = obj.object as? NSTextField else { return }
+            if let editor = f.currentEditor() as? NSTextView, editor.hasMarkedText() { return }
+            let new = f.stringValue
+            // More than one character at once is a paste or a drop.
+            let pasted = (new as NSString).length - length > 1
+            length = (new as NSString).length
+            parent.changed(new, pasted)
+        }
+
         func controlTextDidEndEditing(_ obj: Notification) {
-            guard let f = obj.object as? NSTokenField else { return }
-            // Commit what was typed but not tokenized yet.
-            sync(f, commitTyped: true)
+            parent.focus(false)
         }
-        func controlTextDidBeginEditing(_ obj: Notification) { parent.onFocus?() }
 
-        private func sync(_ f: NSTokenField?, commitTyped: Bool = false) {
-            guard let f else { return }
-            var out: [Address] = []
-            for item in (f.objectValue as? [Any]) ?? [] {
-                if let t = item as? RecipientToken { out.append(t.address) }
-                else if commitTyped, let s = item as? String { out += s.split(whereSeparator: { ",;\n".contains($0) }).compactMap { RecipientToken.parse(String($0)) } }
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            switch selector {
+            case #selector(NSResponder.insertNewline(_:)): parent.command(.accept)
+            case #selector(NSResponder.insertTab(_:)): parent.command(.tab)
+            case #selector(NSResponder.cancelOperation(_:)): parent.command(.escape)
+            case #selector(NSResponder.moveUp(_:)): parent.command(.up)
+            case #selector(NSResponder.moveDown(_:)): parent.command(.down)
+            case #selector(NSResponder.deleteBackward(_:)): textView.string.isEmpty && parent.command(.backspace)
+            default: false
             }
-            var seen = Set<String>()
-            out = out.filter { seen.insert($0.email.lowercased()).inserted }
-            if out != parent.addresses { parent.addresses = out }
-            if commitTyped { f.objectValue = out.map(RecipientToken.init) }
         }
+    }
+}
 
-        func tokenField(_ tokenField: NSTokenField, representedObjectForEditing editingString: String) -> Any? {
-            RecipientToken.parse(editingString).map(RecipientToken.init) ?? editingString
-        }
+// MARK: - Layout
 
-        func tokenField(_ tokenField: NSTokenField, displayStringForRepresentedObject representedObject: Any) -> String? {
-            guard let t = representedObject as? RecipientToken else { return representedObject as? String }
-            if let n = t.address.name, !n.isEmpty { return n }
-            return t.address.email
-        }
+private struct InputWidth: LayoutValueKey { static let defaultValue: CGFloat = 0 }
+private struct InputFills: LayoutValueKey { static let defaultValue = false }
 
-        func tokenField(_ tokenField: NSTokenField, editingStringForRepresentedObject representedObject: Any) -> String? {
-            guard let t = representedObject as? RecipientToken else { return representedObject as? String }
-            if let n = t.address.name, !n.isEmpty { return "\(n) <\(t.address.email)>" }
-            return t.address.email
-        }
+/// Pills and the text field in rows; the field at the end takes the rest of its row.
+private struct RecipientFlow: Layout {
+    private let spacing: CGFloat = 4
+    private let row: CGFloat = 22
+    private let gap: CGFloat = 3
 
-        func tokenField(_ tokenField: NSTokenField, styleForRepresentedObject representedObject: Any) -> NSTokenField.TokenStyle {
-            (representedObject as? RecipientToken)?.isValid == false ? .plainSquared : .rounded
-        }
-
-        func tokenField(_ tokenField: NSTokenField, hasMenuForRepresentedObject representedObject: Any) -> Bool {
-            representedObject is RecipientToken
-        }
-
-        func tokenField(_ tokenField: NSTokenField, menuForRepresentedObject representedObject: Any) -> NSMenu? {
-            guard let t = representedObject as? RecipientToken else { return nil }
-            let m = NSMenu()
-            let header = NSMenuItem(title: t.address.email, action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            m.addItem(header)
-            if !t.isValid {
-                let bad = NSMenuItem(title: String(localized: "This address doesn't look right"), action: nil, keyEquivalent: "")
-                bad.isEnabled = false
-                m.addItem(bad)
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0
+        return subviews.map { view in
+            let wanted = view[InputWidth.self]
+            var size = wanted > 0 ? CGSize(width: min(wanted, width), height: 17) : view.sizeThatFits(.unspecified)
+            size.width = min(size.width, width)
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += row + gap
             }
-            m.addItem(.separator())
-            let copy = NSMenuItem(title: String(localized: "Copy Address"), action: #selector(copyAddress(_:)), keyEquivalent: "")
-            copy.target = self
-            copy.representedObject = t.address.email
-            m.addItem(copy)
-            return m
+            if view[InputFills.self] { size.width = max(size.width, width - x) }
+            let frame = CGRect(x: x, y: y + (row - size.height) / 2, width: size.width, height: size.height)
+            x += size.width + spacing
+            return frame
         }
+    }
 
-        @objc func copyAddress(_ sender: NSMenuItem) {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(sender.representedObject as? String ?? "", forType: .string)
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 300
+        let bottom = frames(width: width, subviews: subviews).map(\.maxY).max() ?? row
+        return CGSize(width: width, height: max(row, ceil(bottom / row) > 1 ? bottom + 2 : row))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, f) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + f.minX, y: bounds.minY + f.minY), proposal: ProposedViewSize(f.size))
         }
+    }
 
-        func tokenField(_ tokenField: NSTokenField, tooltipForRepresentedObject representedObject: Any) -> String? {
-            (representedObject as? RecipientToken)?.address.email
-        }
+    /// A fixed first line, so SwiftUI never asks the AppKit field for its baseline.
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guide == .firstTextBaseline ? bounds.minY + 16 : nil
+    }
+}
 
-        /// Suggestions come from the cache; a miss asks the engine and re-opens the list.
-        func tokenField(_ tokenField: NSTokenField, completionsForSubstring substring: String, indexOfToken tokenIndex: Int, indexOfSelectedItem selectedIndex: UnsafeMutablePointer<Int>?) -> [Any]? {
-            let q = substring.trimmingCharacters(in: .whitespaces)
-            guard q.count >= 1, !q.contains(where: { ",;\n".contains($0) }) else { return [] }
-            selectedIndex?.pointee = -1
-            if let hit = cache[q.lowercased()] {
-                return hit.filter { !$0.blocked }.flatMap { c in
-                    c.emails.map { e in c.name.map { "\($0) <\(e)>" } ?? e }
-                }.prefix(8).map { $0 as Any }
-            }
-            fetch(q, field: tokenField)
-            // Meanwhile: the best match among shorter queries already answered.
-            let prefix = cache.keys.filter { q.lowercased().hasPrefix($0) }.max { $0.count < $1.count }
-            return prefix.flatMap { cache[$0] }?.filter { c in
-                c.emails.contains { $0.lowercased().contains(q.lowercased()) } || (c.name?.lowercased().contains(q.lowercased()) ?? false)
-            }.flatMap { c in c.emails.map { e in c.name.map { "\($0) <\(e)>" } ?? e } }.prefix(8).map { $0 as Any } ?? []
-        }
+// MARK: - Suggestions
 
-        private func fetch(_ q: String, field: NSTokenField) {
-            guard pending != q.lowercased() else { return }
-            pending = q.lowercased()
-            let api = parent.api
-            Task { [weak self, weak field] in
-                try? await Task.sleep(for: .milliseconds(120))
-                guard let self, self.pending == q.lowercased() else { return }
-                let found = (try? await api.contacts(matching: q)) ?? []
-                self.cache[q.lowercased()] = found
-                self.pending = nil
-                // Still typing the same thing: show the list now.
-                if let field, let editor = field.currentEditor() as? NSTextView, !found.isEmpty {
-                    let typed = (editor.string as NSString)
-                    if typed.length > 0, typed.lowercased.hasSuffix(q.lowercased()) { editor.complete(nil) }
+struct RecipientSuggestions {
+    let anchor: Anchor<CGRect>
+    let addresses: [Address]
+    let highlighted: Int?
+    let pick: (Address) -> Void
+}
+
+struct RecipientSuggestionKey: PreferenceKey {
+    static var defaultValue: [RecipientSuggestions] { [] }
+    static func reduce(value: inout [RecipientSuggestions], nextValue: () -> [RecipientSuggestions]) {
+        value += nextValue()
+    }
+}
+
+extension View {
+    /// Draws the contact suggestions of the recipient fields inside this view above everything in it.
+    func recipientSuggestions() -> some View {
+        overlayPreferenceValue(RecipientSuggestionKey.self) { all in
+            GeometryReader { proxy in
+                if let s = all.first {
+                    let field = proxy[s.anchor]
+                    RecipientSuggestionList(suggestions: s)
+                        .frame(width: min(max(field.width, 260), 380))
+                        .offset(x: field.minX, y: field.maxY + 5)
                 }
             }
         }
+    }
+}
+
+private struct RecipientSuggestionList: View {
+    let suggestions: RecipientSuggestions
+    @State private var hovered: Int?
+
+    var body: some View {
+        VStack(spacing: 1) {
+            ForEach(Array(suggestions.addresses.enumerated()), id: \.offset) { i, a in
+                let on = i == (hovered ?? suggestions.highlighted)
+                Button { suggestions.pick(a) } label: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let name = a.name, !name.isEmpty {
+                            Text(name).lineLimit(1)
+                            Text(a.email).font(.caption).foregroundStyle(on ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary)).lineLimit(1)
+                        } else {
+                            Text(a.email).lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(on ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { inside in hovered = inside ? i : (hovered == i ? nil : hovered) }
+            }
+        }
+        .padding(5)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+        .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
     }
 }

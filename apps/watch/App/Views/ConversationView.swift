@@ -288,7 +288,7 @@ struct PhoneHint: View {
                     .lineLimit(1)
             }
             if attachments.count > 3 {
-                Label(String(localized: "\(attachments.count - 3) more files"), systemImage: "paperclip")
+                Label(attachments.count == 4 ? String(localized: "1 more file") : String(localized: "\(attachments.count - 3) more files"), systemImage: "paperclip")
             }
             HStack(spacing: 4) {
                 Image(systemName: "iphone")

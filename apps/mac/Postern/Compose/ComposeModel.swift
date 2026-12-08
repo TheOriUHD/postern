@@ -59,6 +59,10 @@ final class ComposeModel: Identifiable {
     var to: [Address] = [] { didSet { changed(); scheduleSmartFrom() } }
     var cc: [Address] = [] { didSet { changed() } }
     var bcc: [Address] = [] { didSet { changed() } }
+    /// Typed into To, Cc or Bcc and not a pill yet; Send and Close take it along.
+    var typedTo = ""
+    var typedCc = ""
+    var typedBcc = ""
     var showCc = false
     var showBcc = false
     var subject = "" { didSet { changed() } }
@@ -548,6 +552,7 @@ final class ComposeModel: Identifiable {
 
     /// Checks that stop sending (or ask first).
     func problems() -> [SendProblem] {
+        commitRecipients()
         var out: [SendProblem] = []
         let all = to + cc + bcc
         if all.isEmpty { out.append(.noRecipients) }
@@ -561,11 +566,19 @@ final class ComposeModel: Identifiable {
         return out
     }
 
-    /// Compiled once: the token field asks for every token on every redraw.
-    nonisolated(unsafe) private static let emailPattern = /[^@\s<>()",;]+@[^@\s<>()",;]+\.[^@\s<>()",;]+/
+    nonisolated static func isValidEmail(_ s: String) -> Bool { Recipients.isAddress(s) }
 
-    nonisolated static func isValidEmail(_ s: String) -> Bool {
-        s.wholeMatch(of: emailPattern) != nil
+    func commitRecipients() {
+        func take(_ typed: ReferenceWritableKeyPath<ComposeModel, String>, into list: ReferenceWritableKeyPath<ComposeModel, [Address]>) {
+            guard !self[keyPath: typed].isEmpty else { return }
+            let have = Set(self[keyPath: list].map { $0.email.lowercased() })
+            let add = Recipients.parse(self[keyPath: typed]).filter { !have.contains($0.email.lowercased()) }
+            self[keyPath: typed] = ""
+            if !add.isEmpty { self[keyPath: list] += add }
+        }
+        take(\.typedTo, into: \.to)
+        take(\.typedCc, into: \.cc)
+        take(\.typedBcc, into: \.bcc)
     }
 
     static func mentionsAttachment(_ text: String) -> Bool {
@@ -605,6 +618,7 @@ final class ComposeModel: Identifiable {
 
     /// Deletes the draft; the toast offers to bring it back.
     func discard() async {
+        commitRecipients()
         saveTask?.cancel()
         let snapshot = input
         let wasCreated = created
@@ -629,6 +643,7 @@ final class ComposeModel: Identifiable {
     /// Closing the window keeps the draft (saved now); empty new drafts are deleted.
     func closeAndKeep() async {
         guard phase == .editing || phase.isFailed else { return }
+        commitRecipients()
         if isEmpty && replyMode == nil {
             if created { try? await store.api.deleteDraft(draftId); store.forgetDraft(draftId) }
             phase = .sent

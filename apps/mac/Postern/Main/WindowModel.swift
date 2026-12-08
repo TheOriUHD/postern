@@ -213,6 +213,8 @@ final class WindowModel {
     func submitSearch() {
         let s = searchText.trimmingCharacters(in: .whitespaces)
         activeSearch = s.isEmpty ? nil : s
+        // A request still on its way would open the list again over the results.
+        suggestTask?.cancel()
         suggestions = []
     }
 
@@ -224,7 +226,7 @@ final class WindowModel {
     private func scheduleSuggestions() {
         suggestTask?.cancel()
         let q = searchText.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 1 else { suggestions = []; return }
+        guard q.count >= 1, q != activeSearch else { suggestions = []; return }
         suggestTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(140))
             guard let self, !Task.isCancelled else { return }
@@ -275,7 +277,7 @@ final class WindowModel {
         case .folder(let id): n = store.folder(id)?.unreadCount ?? 0
         case .tag(let id): n = store.counts.tags[id]?.unread ?? 0
         case .space(let id): n = store.spaceUnread[id] ?? 0
-        case .drafts: return store.drafts.isEmpty ? "" : String(localized: "\(store.drafts.count) drafts")
+        case .drafts: return store.drafts.isEmpty ? "" : store.drafts.count == 1 ? String(localized: "1 draft") : String(localized: "\(store.drafts.count) drafts")
         case .outbox: return ""
         }
         return n > 0 ? String(localized: "\(n) unread") : ""

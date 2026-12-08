@@ -292,7 +292,9 @@ struct MessageView: View {
     let message: Message
     let detail: ThreadDetailStore
     let model: WindowModel
-    @State private var bodyHeight: CGFloat = 40
+    /// 0 until the web view has said how tall the message is.
+    @State private var bodyHeight: CGFloat = 0
+    @State private var waited = false
     @State private var hovering = false
     @State private var darkened: Bool?
     @AppStorage("darkenDesignedMail") private var darkenByDefault = false
@@ -463,7 +465,7 @@ struct MessageView: View {
                     .foregroundStyle(.secondary)
             }
             if b.trackersBlocked > 0 {
-                Label("\(b.trackersBlocked) trackers blocked", systemImage: "shield.lefthalf.filled")
+                Label(b.trackersBlocked == 1 ? String(localized: "1 tracker blocked") : String(localized: "\(b.trackersBlocked) trackers blocked"), systemImage: "shield.lefthalf.filled")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -490,13 +492,19 @@ struct MessageView: View {
         var look = appearance ?? EmailDocument.appearance(of: html)
         if look == .sheet, scheme == .dark, isDarkened { look = .sheetDarkened }
         return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight)
-            .frame(height: max(bodyHeight, 20))
+            .frame(height: bodyHeight > 0 ? max(bodyHeight, 20) : 40)
+            // Nothing is drawn until the text is there, or an empty box flashes first.
+            .opacity(bodyHeight > 0 || waited ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: .seconds(3))
+                waited = true
+            }
             .overlay {
-                if look != .themed {
+                if look != .themed && (bodyHeight > 0 || waited) {
                     RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))
                 }
             }
-            .shadow(color: look != .themed && scheme == .light ? .black.opacity(0.05) : .clear, radius: 4, y: 1)
+            .shadow(color: look != .themed && scheme == .light && bodyHeight > 0 ? .black.opacity(0.05) : .clear, radius: 4, y: 1)
     }
 }
 

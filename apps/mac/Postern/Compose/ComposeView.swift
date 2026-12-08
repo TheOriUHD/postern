@@ -72,6 +72,8 @@ struct ComposeView: View {
     @State private var importing = false
     @State private var dropTargeted = false
     @FocusState private var subjectFocused: Bool
+    /// The Cc or Bcc field just opened by its button: the cursor goes there.
+    @State private var opened: String?
     @AppStorage("composeShowsFormatBar") private var showFormatBar = false
 
     enum ConfirmSend: Identifiable {
@@ -104,6 +106,7 @@ struct ComposeView: View {
             editorArea
             if style == .inline { inlineBar }
         }
+        .recipientSuggestions()
         .background(style == .window ? Color(nsColor: .textBackgroundColor) : Color.clear)
         .overlay {
             if dropTargeted {
@@ -166,24 +169,22 @@ struct ComposeView: View {
     private var header: some View {
         VStack(spacing: 0) {
             FieldRow(label: "To:") {
-                RecipientField(addresses: $model.to, api: model.store.api)
-                    .frame(minHeight: 22)
-                    .recipientBaseline()
+                RecipientField(addresses: $model.to, typed: $model.typedTo, api: model.store.api, focusOnAppear: model.to.isEmpty && model.replyMode == nil)
                 if !model.showCc || !model.showBcc {
                     HStack(spacing: 8) {
-                        if !model.showCc { Button("Cc") { model.showCc = true }.buttonStyle(.link) }
-                        if !model.showBcc { Button("Bcc") { model.showBcc = true }.buttonStyle(.link) }
+                        if !model.showCc { Button("Cc") { opened = "compose.cc"; model.showCc = true }.buttonStyle(.link) }
+                        if !model.showBcc { Button("Bcc") { opened = "compose.bcc"; model.showBcc = true }.buttonStyle(.link) }
                     }
                     .font(.callout)
                 }
             }
             if model.showCc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, api: model.store.api, identifier: "compose.cc").frame(minHeight: 22).recipientBaseline() }
+                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, typed: $model.typedCc, api: model.store.api, identifier: "compose.cc", focusOnAppear: opened == "compose.cc") }
             }
             if model.showBcc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, api: model.store.api, identifier: "compose.bcc").frame(minHeight: 22).recipientBaseline() }
+                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, typed: $model.typedBcc, api: model.store.api, identifier: "compose.bcc", focusOnAppear: opened == "compose.bcc") }
             }
             Divider().padding(.leading, 16)
             FieldRow(label: "Subject:") {
@@ -482,12 +483,6 @@ struct ComposeView: View {
 }
 
 /// Label and field, aligned like Mail's header rows.
-private extension View {
-    /// The label lines up with the first line of tokens without SwiftUI asking the token field for its baseline
-    /// (that query alone starts RecipientTokenField's layout loop).
-    func recipientBaseline() -> some View { alignmentGuide(.firstTextBaseline) { _ in 16 } }
-}
-
 private struct FieldRow<Content: View>: View {
     let label: LocalizedStringKey
     @ViewBuilder var content: Content
