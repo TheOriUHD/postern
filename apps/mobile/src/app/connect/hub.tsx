@@ -12,6 +12,7 @@ import { Button, Field, Text } from "@/components/ui";
 import { useSession } from "@/data/ClientProvider";
 import { CLIENT_KIND, deviceName, deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { keyboardScroll } from "@/lib/keyboardScroll";
 import { createPkce } from "@/lib/pkce";
 import { hubHost, isInsecurePublicHub, normalizeHubUrl, parseQuery } from "@/lib/session";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -161,6 +162,7 @@ export default function ConnectHub() {
     const settingUp = step.kind === "settingUp";
     return (
       <KeyboardAwareScrollView
+        {...keyboardScroll}
         style={{ backgroundColor: p.groupedBackground }}
         contentContainerStyle={styles.container}
         contentInsetAdjustmentBehavior="automatic"
@@ -236,6 +238,7 @@ export default function ConnectHub() {
 
   return (
     <KeyboardAwareScrollView
+      {...keyboardScroll}
       style={{ backgroundColor: p.groupedBackground }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic"

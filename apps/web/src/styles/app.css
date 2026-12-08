@@ -2193,6 +2193,16 @@ mark.hl {
   contain: layout style;
 }
 
+.mail-frame-fit {
+  overflow: hidden;
+}
+
+/* The measuring copy is as wide as the frame, inside the sheet's margins. */
+.frame-wrap.is-paper .frame-measure {
+  left: 16px;
+  right: 16px;
+}
+
 .mail-frame {
   display: block;
   width: 100%;

@@ -58,6 +58,10 @@ struct ReplyView: View {
                 }
             }
         }
+        // The app's own toast sits under this sheet: a reply that did not go out must say so here.
+        .overlay(alignment: .bottom) {
+            if model.toast?.isError == true { ToastView() }
+        }
         .task { await model.loadTemplates() }
     }
 

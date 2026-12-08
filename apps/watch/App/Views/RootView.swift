@@ -112,7 +112,8 @@ struct ToastView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task(id: toast.id) {
                     try? await Task.sleep(for: .seconds(toast.duration))
-                    if model.toast?.id == toast.id { model.toast = nil }
+                    // Cancelled means this copy left the screen, not that the toast ran out.
+                    if !Task.isCancelled, model.toast?.id == toast.id { model.toast = nil }
                 }
                 .accessibilityElement(children: .combine)
             }

@@ -3,10 +3,11 @@ import type { Folder, ID } from "@postern/protocol";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/Icon";
+import { SteadyTextInput } from "@/components/SteadyTextInput";
 import { Text, TextButton } from "@/components/ui";
 import { useThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
@@ -185,7 +186,7 @@ export default function MoveSheet() {
       </View>
       <View style={[styles.filter, { backgroundColor: p.fill }]}>
         <Icon name="search" size={16} color={p.textSecondary} />
-        <TextInput
+        <SteadyTextInput
           value={filter}
           onChangeText={setFilter}
           placeholder="Find a folder"

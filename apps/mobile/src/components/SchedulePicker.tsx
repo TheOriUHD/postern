@@ -1,6 +1,6 @@
 import { addDays, loadSnoozeParser, parseSnooze, snoozePresets } from "@postern/core";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { useDateFormat } from "@/data/dateFormat";
 import { haptic } from "@/lib/haptics";
@@ -10,6 +10,7 @@ import { type } from "@/theme/typography";
 
 import { DateTimePicker, roundToPickerStep } from "./DateTimePicker";
 import { Icon, type IconName } from "./Icon";
+import { SteadyTextInput } from "./SteadyTextInput";
 import { Button, Text, TextButton } from "./ui";
 
 export interface SchedulePreset {
@@ -79,6 +80,7 @@ export function SchedulePicker({
   kind = "snooze",
   presets: given,
   busy = false,
+  onCustom,
 }: {
   onPick: (date: Date) => void;
   kind?: ScheduleKind;
@@ -86,6 +88,8 @@ export function SchedulePicker({
   presets?: SchedulePreset[];
   /** The choice is being carried out: nothing else can be picked. */
   busy?: boolean;
+  /** The calendar was opened (true) or closed. It needs more room than the suggestions. */
+  onCustom?: (open: boolean) => void;
 }) {
   const p = usePalette();
   const dates = useDateFormat();
@@ -147,7 +151,14 @@ export function SchedulePicker({
     return (
       <View style={styles.wrap}>
         <View style={styles.backRow}>
-          <TextButton title="Suggestions" onPress={() => setMode("suggestions")} disabled={busy} />
+          <TextButton
+            title="Suggestions"
+            onPress={() => {
+              setMode("suggestions");
+              onCustom?.(false);
+            }}
+            disabled={busy}
+          />
         </View>
         <DateTimePicker value={custom} onChange={setCustom} minimumDate={opened} hour12={hour12} />
         <Button
@@ -170,7 +181,7 @@ export function SchedulePicker({
     <View style={styles.wrap}>
       <View style={[styles.inputRow, { backgroundColor: p.fill }]}>
         <Icon name="keyboard" size={18} color={p.textSecondary} />
-        <TextInput
+        <SteadyTextInput
           value={text}
           onChangeText={setText}
           placeholder="Type a time, like “fri 3pm”"
@@ -230,6 +241,7 @@ export function SchedulePicker({
           haptic.selection();
           setCustom((c) => (c.getTime() > Date.now() ? c : roundToPickerStep(new Date(Date.now() + 3600_000))));
           setMode("custom");
+          onCustom?.(true);
         }}
         disabled={busy}
         accessibilityRole="button"

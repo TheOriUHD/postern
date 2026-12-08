@@ -554,6 +554,23 @@ public struct Counts: Decodable, Sendable, Hashable {
     public func unread(view: String) -> Int { views[view]?.unread ?? 0 }
 }
 
+/// When the section chips of a list narrowed to one account or Space need their
+/// own counts again: the scope changed, or the synced (all-account) counts did.
+public struct ListCountsKey: Equatable, Sendable {
+    public var space: ID?
+    public var mailbox: ID?
+    public var all: Counts
+
+    public init(space: ID?, mailbox: ID?, all: Counts) {
+        self.space = space
+        self.mailbox = mailbox
+        self.all = all
+    }
+
+    public var isNarrowed: Bool { space != nil || mailbox != nil }
+    public var scope: String { "\(space ?? "")|\(mailbox ?? "")" }
+}
+
 // MARK: - Sync
 
 /// GET /api/v1/sync/bootstrap, the parts this app keeps.

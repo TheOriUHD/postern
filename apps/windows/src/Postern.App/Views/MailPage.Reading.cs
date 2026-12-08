@@ -296,12 +296,13 @@ public sealed partial class MailPage
             }
             return;
         }
+        var counts = SplitCounts();
         _suppressSplit = true;
         try
         {
             string Label(string name, string? id)
             {
-                var n = id is null ? 0 : _counts?.Splits.GetValueOrDefault(id)?.Unread ?? 0;
+                var n = id is null ? 0 : counts?.Splits.GetValueOrDefault(id)?.Unread ?? 0;
                 return n > 0 ? $"{name}  {UnreadText(n)}" : name;
             }
             var want = new List<(string? Id, string Text)> { (null, "Everything") };
@@ -331,6 +332,35 @@ public sealed partial class MailPage
         finally
         {
             _suppressSplit = false;
+        }
+    }
+
+    private Counts? SplitCounts()
+    {
+        var (space, mailbox) = (_query.Space, _query.Mailbox);
+        if (space is null && mailbox is null) return _counts;
+        var key = $"{space}|{mailbox}";
+        if (_narrowAsked != key)
+        {
+            _narrowAsked = key;
+            _ = LoadNarrowCountsAsync(key, space, mailbox);
+        }
+        return _narrow?.Key == key ? _narrow?.Counts : null;
+    }
+
+    private async Task LoadNarrowCountsAsync(string key, string? space, string? mailbox)
+    {
+        if (_s.Api is not { } api) return;
+        try
+        {
+            var counts = await api.GetCountsAsync(space, mailbox);
+            if (_narrowAsked != key) return;
+            _narrow = (key, counts);
+            UpdateSplitTabs();
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("counts: " + e.Message);
         }
     }
 

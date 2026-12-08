@@ -1,5 +1,5 @@
 import { mailboxFilterValue, queryMailboxIds, type EntityStore, type StoreKey } from "@postern/core";
-import type { ID, Split, ThreadListQuery, ThreadSummary, ViewId } from "@postern/protocol";
+import type { Counts, ID, Split, ThreadListQuery, ThreadSummary, ViewId } from "@postern/protocol";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -281,7 +281,7 @@ export default function ThreadListScreen() {
         ) : null}
         <ListStatus query={query} refreshFailed={refreshFailed || !!meta.refreshError} />
         <ConnectionBanner />
-        {showSplits ? <SplitChips splits={splits} selected={split} onSelect={pickSplit} /> : null}
+        {showSplits ? <SplitChips splits={splits} selected={split} onSelect={pickSplit} space={query.space} mailbox={query.mailbox} /> : null}
         {filterable && visibleMailboxes.length > 1 ? <MailboxChips mailboxes={visibleMailboxes} selected={mailboxFilter} onSelect={pickMailbox} /> : null}
       </View>
     ),
@@ -431,8 +431,47 @@ function readableFolders(store: EntityStore, query: ThreadListQuery): ID[] {
 
 // ──────────────────────────────────────────────────────────────── chips ──
 
-const SplitChips = memo(function SplitChips({ splits, selected, onSelect }: { splits: Split[]; selected: string | null; onSelect: (id: string | null) => void }) {
-  const counts = useSingleton("counts");
+/**
+ * The counts behind the section chips. The synced ones cover every account, so a
+ * list narrowed to one account (or a few) asks the Hub for its own.
+ */
+function useListCounts(space?: ID, mailbox?: string): Counts | null {
+  const client = useClient();
+  const all = useSingleton("counts");
+  const [narrow, setNarrow] = useState<{ key: string; counts: Counts } | null>(null);
+  const key = mailbox ? `${space ?? ""}|${mailbox}` : null;
+  useEffect(() => {
+    if (!key) return;
+    let stale = false;
+    client.api.counts({ space, mailbox }).then(
+      (counts) => {
+        if (!stale) setNarrow({ key, counts });
+      },
+      () => undefined,
+    );
+    return () => {
+      stale = true;
+    };
+    // `all` changes whenever the synced counts do: ask again then.
+  }, [client, key, space, mailbox, all]);
+  if (!key) return all;
+  return narrow?.key === key ? narrow.counts : null;
+}
+
+const SplitChips = memo(function SplitChips({
+  splits,
+  selected,
+  onSelect,
+  space,
+  mailbox,
+}: {
+  splits: Split[];
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  space?: ID;
+  mailbox?: string;
+}) {
+  const counts = useListCounts(space, mailbox);
   return (
     // scrollsToTop off: with a second scroll view claiming it, tapping the status bar would do nothing.
     <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">

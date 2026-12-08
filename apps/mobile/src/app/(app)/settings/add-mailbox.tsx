@@ -1,4 +1,4 @@
-import { ApiError, domainOf, isHubUnreachableError, isValidEmail, userMessage } from "@postern/core";
+import { ApiError, domainOf, isHubUnreachableError, isValidEmail, parseAddress, userMessage } from "@postern/core";
 import type { DeviceFlowStart, DiscoverResult, ServerConfig } from "@postern/protocol";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -14,6 +14,7 @@ import { useClient, useClientRoute, useIsDemo, useSession } from "@/data/ClientP
 import { useHubOffline } from "@/data/hooks";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { keyboardScroll } from "@/lib/keyboardScroll";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { mono } from "@/theme/typography";
@@ -109,11 +110,13 @@ export default function AddMailbox() {
   };
 
   const discover = async () => {
-    const address = email.trim();
+    // A pasted address may bring spaces, a name or "mailto:" along.
+    const address = parseAddress(email)?.email ?? email.trim();
     if (!isValidEmail(address)) {
       setError("Enter the full email address, like you@example.com.");
       return;
     }
+    if (address !== email) setEmail(address);
     setBusy(true);
     setError(null);
     try {
@@ -312,6 +315,7 @@ export default function AddMailbox() {
 
   return (
     <KeyboardAwareScrollView
+      {...keyboardScroll}
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: p.groupedBackground }}
       contentContainerStyle={styles.content}
@@ -333,6 +337,7 @@ export default function AddMailbox() {
         autoCorrect={false}
         keyboardType="email-address"
         textContentType="emailAddress"
+        autoComplete="email"
         autoFocus={!params.email}
         returnKeyType="next"
         onSubmitEditing={discover}

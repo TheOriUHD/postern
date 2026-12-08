@@ -65,6 +65,47 @@ public partial class ComposeTests
         WaitUntil(() => Name(status) == "Saved", 30, "the draft to be saved (status " + Name(status) + ")");
     }
 
+    private static void Paste(AutomationElement into, string text)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("pwsh") { UseShellExecute = false, CreateNoWindow = true };
+        info.ArgumentList.Add("-NoProfile");
+        info.ArgumentList.Add("-Command");
+        info.ArgumentList.Add("Set-Clipboard -Value '" + text + "'");
+        using (var p = System.Diagnostics.Process.Start(info)!) p.WaitForExit();
+        into.Click();
+        App.Wait(300);
+        App.Keys(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_V);
+        App.Wait(600);
+    }
+
+    [Fact]
+    public void Recipients_PastedAddressBecomesAChipThatOneClickEdits()
+    {
+        Skip();
+        using var app = new App("light");
+        WaitForMail(app);
+        app.Click("NewMessageButton");
+        var w = app.FindWindow("New message", 30);
+        app.Find("ComposeFrom", root: w, seconds: 30);
+        // WinUI reports an element here more than once; addresses are unique in a field.
+        string[] Chips() => w.FindAllDescendants(c => c.ByAutomationId("ComposeToChipRemove")).Select(b => Name(b).Replace("Remove ", "")).Distinct().ToArray();
+
+        Paste(app.Find("ComposeTo", root: w), "   Dana Okafor <dana@work.test> ");
+        app.Shot("compose-pasted", w);
+        Assert.Equal(["dana@work.test"], Chips());
+
+        TypeInto(app.Find("ComposeTo", root: w), "lee@side.test, sam@personal.test ");
+        WaitUntil(() => Chips().Length == 3, 10, "three chips, got " + string.Join(" ", Chips()));
+        app.Shot("compose-recipients", w);
+
+        app.Find("ComposeToChip", root: w).Click();
+        App.Wait(600);
+        Assert.Equal(["lee@side.test", "sam@personal.test"], Chips());
+        App.Type("x");
+        App.Keys(VirtualKeyShort.RETURN);
+        WaitUntil(() => Chips().Length == 3, 10, "the edited address back as a chip, got " + string.Join(" ", Chips()));
+    }
+
     private static void AssertInSent(App app, string subject)
     {
         var sent = app.Find("Sent", byName: true);

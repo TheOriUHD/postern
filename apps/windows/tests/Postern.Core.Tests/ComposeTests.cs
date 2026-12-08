@@ -163,6 +163,29 @@ public class AddressTests
         Assert.Equal(["nope"], invalid);
     }
 
+    [Theory]
+    [InlineData("   jane@example.test")]
+    [InlineData("\u00a0\u200bjane@example.test \n")]
+    [InlineData("\tjane@example.test, ")]
+    [InlineData("jane@example.test.")]
+    [InlineData("<jane@example.test>")]
+    [InlineData("<jane@example.test")]
+    [InlineData("mailto:jane@example.test?subject=Hi")]
+    public void DropsWhatPastingBringsAlong(string pasted)
+    {
+        var (valid, invalid) = Addresses.ParseList(pasted);
+        Assert.Equal([new Address { Email = "jane@example.test" }], valid);
+        Assert.Empty(invalid);
+    }
+
+    [Fact]
+    public void KeepsNamesAndSplitsPastedLists()
+    {
+        Assert.Equal([new Address { Name = "Doe, Jane", Email = "jane@example.test" }], Addresses.ParseList("Doe, Jane <jane@example.test>").Valid);
+        Assert.Equal(["a@x.test", "b@x.test", "c@x.test", "d@x.test", "e@x.test"], Addresses.ParseList("a@x.test, b@x.test; c@x.test\r\nd@x.test e@x.test").Valid.Select(a => a.Email));
+        Assert.Equal(["Jane"], Addresses.ParseList("Jane, bob@x.test").Invalid);
+    }
+
     [Fact]
     public void FormatQuotesNamesThatNeedIt()
     {

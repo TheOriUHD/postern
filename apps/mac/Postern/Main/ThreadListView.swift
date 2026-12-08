@@ -439,15 +439,19 @@ private struct EmptyListView: View {
 /// Split Inbox sections above the list.
 private struct SplitPicker: View {
     @Bindable var model: WindowModel
+    @State private var narrowed: (scope: String, counts: Counts)?
 
     var body: some View {
+        let query = model.query
+        let key = ListCountsKey(space: query.space, mailbox: query.mailbox, all: model.store.counts)
+        let counts = !key.isNarrowed ? key.all : narrowed?.scope == key.scope ? narrowed?.counts : nil
         let splits = model.store.splits.filter(\.enabled)
         let ids = splits.isEmpty ? InboxCategory.allCases.map(\.rawValue) : splits.map(\.id)
         Picker("Section", selection: $model.split) {
             Text("Everything").tag(String?.none)
             ForEach(ids, id: \.self) { id in
                 let name = splits.first { $0.id == id }?.name ?? id.capitalized
-                let n = model.store.counts.splits[id]?.unread ?? 0
+                let n = counts?.splits[id]?.unread ?? 0
                 Text(n > 0 ? "\(name) \(n)" : name).tag(String?.some(id))
             }
         }
@@ -457,6 +461,10 @@ private struct SplitPicker: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(.bar)
+        .task(id: key) {
+            guard key.isNarrowed, let c = try? await model.store.api.counts(space: key.space, mailbox: key.mailbox) else { return }
+            narrowed = (key.scope, c)
+        }
     }
 }
 

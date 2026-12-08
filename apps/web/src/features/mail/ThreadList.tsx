@@ -142,6 +142,32 @@ function UnreadSpectrum({ mailboxes, counts, active, onPick }: { mailboxes: Mail
 }
 
 /**
+ * The counts behind the section tabs. The synced ones cover every account (of the Space on
+ * screen), so a list narrowed to one account or a few asks the Hub for its own.
+ */
+function useListCounts(counts: Counts | null, space?: ID | null, mailbox?: string): Counts | null {
+  const mc = useMC();
+  const [narrow, setNarrow] = useState<{ key: string; counts: Counts } | null>(null);
+  const key = mailbox ? `${space ?? ""}|${mailbox}` : null;
+  useEffect(() => {
+    if (!key) return;
+    let stale = false;
+    mc.api.counts({ space: space ?? undefined, mailbox }).then(
+      (c) => {
+        if (!stale) setNarrow({ key, counts: c });
+      },
+      () => undefined,
+    );
+    return () => {
+      stale = true;
+    };
+    // `counts` changes whenever the synced ones do: ask again then.
+  }, [mc, key, space, mailbox, counts]);
+  if (!key) return counts;
+  return narrow?.key === key ? narrow.counts : null;
+}
+
+/**
  * Inbox sections. They filter the list rather than switch panels, so they are toggle buttons, not
  * tabs. When they don't fit, the row scrolls sideways: the cut edge fades, and the active one is
  * kept in view.
@@ -350,6 +376,7 @@ export function ThreadList() {
   const route = useMailRoute();
   const settings = useSettings();
   const counts = useSingleton("counts");
+  const listCounts = useListCounts(counts, route.spaceId, route.mailbox);
   const conn = useConnection();
   const mailboxes = useCollection("mailbox");
   const tags = useCollection("tag");
@@ -555,7 +582,7 @@ export function ThreadList() {
   const title = viewTitle(route.view, folders, tags, route.q);
   const filterMailbox = route.mailbox ? mailboxes.get(route.mailbox) : undefined;
   const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: ids.length, complete: meta.complete });
-  const unread = isInbox ? (route.split ? counts?.splits[route.split]?.unread : filterMailbox ? counts?.mailboxes[filterMailbox.id]?.inboxUnread : counts?.views.inbox?.unread) : undefined;
+  const unread = isInbox ? (route.split ? listCounts?.splits[route.split]?.unread : filterMailbox ? counts?.mailboxes[filterMailbox.id]?.inboxUnread : counts?.views.inbox?.unread) : undefined;
   let sub: string | null = null;
   if (route.view === "search") {
     if (meta.loaded) {
@@ -623,7 +650,7 @@ export function ThreadList() {
           </div>
         )}
         {isInbox && !route.split && sortedMailboxes.length > 1 && <UnreadSpectrum mailboxes={sortedMailboxes} counts={counts} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
-        {isInbox && settings.splitInbox && <SplitTabs counts={counts} split={route.split} onPick={(s) => route.setFilter({ split: s })} />}
+        {isInbox && settings.splitInbox && <SplitTabs counts={listCounts} split={route.split} onPick={(s) => route.setFilter({ split: s })} />}
       </header>
       <div
         ref={parentRef}

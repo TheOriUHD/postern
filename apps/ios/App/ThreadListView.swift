@@ -7,6 +7,7 @@ struct ThreadListView: View {
     var wide = false
     @State private var editMode = EditMode.inactive
     @State private var picked: Set<ID> = []
+    @State private var narrowed: (scope: String, counts: Counts)?
 
     private var store: MailStore { model.store }
     private var list: ThreadListStore { model.list }
@@ -43,6 +44,11 @@ struct ThreadListView: View {
     private var rows: some View {
         if showsFilters {
             filters
+                .task(id: countsKey) {
+                    let key = countsKey
+                    guard key.isNarrowed, let c = try? await store.api.counts(space: key.space, mailbox: key.mailbox) else { return }
+                    narrowed = (key.scope, c)
+                }
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
@@ -68,13 +74,24 @@ struct ThreadListView: View {
         return store.mailboxes.count > 1 || store.settings.splitInbox
     }
 
+    /// The synced counts cover every account; a narrowed list has its own.
+    private var countsKey: ListCountsKey {
+        ListCountsKey(space: model.query.space, mailbox: model.query.mailbox, all: store.counts)
+    }
+
+    private var listCounts: Counts? {
+        let key = countsKey
+        if !key.isNarrowed { return key.all }
+        return narrowed?.scope == key.scope ? narrowed?.counts : nil
+    }
+
     private var filters: some View {
         VStack(alignment: .leading, spacing: 8) {
             if store.settings.splitInbox {
                 chipRow {
                     FilterChip(title: "All", selected: model.split == nil) { model.split = nil }
                     ForEach(store.splits.filter(\.enabled)) { s in
-                        let n = store.counts.splits[s.id]?.unread ?? 0
+                        let n = listCounts?.splits[s.id]?.unread ?? 0
                         FilterChip(title: n > 0 ? "\(s.name) \(n)" : s.name, selected: model.split == s.id) { model.split = s.id }
                     }
                 }
@@ -253,6 +270,9 @@ struct ThreadRow: View {
                     .padding(.top, 4)
                 }
             }
+            // Dividers start at the text column; by default they follow the first
+            // text in the row, which here is the avatar's initials.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(unread ? "Unread" : "")

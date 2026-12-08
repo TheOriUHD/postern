@@ -2,11 +2,12 @@ import { userMessage, type EntityStore, type StoreKey } from "@postern/core";
 import type { ID, Tag } from "@postern/protocol";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/Icon";
 import { useSnackbar } from "@/components/Snackbar";
+import { SteadyTextInput } from "@/components/SteadyTextInput";
 import { Dot, Row, Section, Spinner, Text, TextButton } from "@/components/ui";
 import { useThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
@@ -102,7 +103,7 @@ export default function TagsSheet() {
       <Section style={styles.section} footer={tags.length === 0 ? "Tags work across all your mailboxes. They become labels in Gmail, categories in Outlook and keywords elsewhere." : undefined}>
         <View style={styles.newRow}>
           <Icon name="add" size={18} color={p.accent} />
-          <TextInput
+          <SteadyTextInput
             value={name}
             onChangeText={setName}
             onSubmitEditing={() => void create()}

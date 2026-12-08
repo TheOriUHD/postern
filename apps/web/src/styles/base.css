@@ -626,6 +626,17 @@ select.select:focus-visible,
   margin-top: 8px;
 }
 
+/* A long address in a button wraps instead of running off a narrow card. */
+.banner .banner-actions .btn {
+  height: auto;
+  min-height: 28px;
+  max-width: 100%;
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .divider {
   height: 1px;
   background: var(--line);
@@ -1250,9 +1261,10 @@ select.select:focus-visible,
 }
 
 /* Touch screens: no keycaps until a hardware keyboard has been used (main.tsx sets .has-keyboard).
-   Keys inside a sentence (.keys-inline) stay, the sentence needs them. */
+   Keys inside a sentence (.keys-inline) stay, the sentence needs them, and so do the ones in a
+   list of shortcuts (.help-keys), which is about nothing else. */
 @media (hover: none) and (pointer: coarse) {
-  :root:not(.has-keyboard) .keys:not(.keys-inline),
+  :root:not(.has-keyboard) .keys:not(.keys-inline, .help-keys .keys),
   :root:not(.has-keyboard) .reading-tips {
     display: none;
   }

@@ -8,7 +8,13 @@ namespace Postern.Core.Compose;
 public static partial class Addresses
 {
     [GeneratedRegex(@"^[^\s@<>(),;:""\[\]]+@[^\s@<>(),;:""\[\]]+\.[^\s@<>(),;:""\[\]]+$")] private static partial Regex EmailRe();
-    [GeneratedRegex(@"^(.*)<([^<>]+)>\s*$", RegexOptions.Singleline)] private static partial Regex Angle();
+    // The closing bracket is sometimes left behind when copying.
+    [GeneratedRegex(@"^(.*)<([^<>]*)>?$", RegexOptions.Singleline)] private static partial Regex Angle();
+    // Spaces of every kind, and the invisible characters web pages and chats put around an address.
+    private const string Pad = @"\s\u00a0\u200b-\u200f\u2060\ufeff\u202a-\u202e,;";
+    [GeneratedRegex("^[" + Pad + "]+|[" + Pad + "]+$")] private static partial Regex PadEnds();
+    [GeneratedRegex("[" + Pad + "]+")] private static partial Regex PadRun();
+    [GeneratedRegex(@"^[\p{L}'\u2019. -]+$")] private static partial Regex NameOnly();
     [GeneratedRegex(@"[\"",;:<>@()\[\]\\]")] private static partial Regex NeedsQuotes();
 
     public static bool IsValidEmail(string email) => EmailRe().IsMatch(email.Trim());
@@ -20,19 +26,33 @@ public static partial class Addresses
         return $"{name} <{a.Email}>";
     }
 
+    /// <summary>Pasted text without the invisible characters and separators around it.</summary>
+    public static string Trim(string s) => PadEnds().Replace(s, "");
+
+    private static string CleanEmail(string raw)
+    {
+        var s = Trim(Trim(raw).Trim('"', '\'', '<', '>', '(', ')', '[', ']'));
+        if (s.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) s = Decode(s[7..].Split('?')[0]);
+        // A full stop picked up from the end of a sentence.
+        if (s.Contains('@')) s = s.TrimEnd('.');
+        return Trim(s);
+    }
+
+    /// <summary>One address: <c>Name &lt;a@b.c&gt;</c>, <c>a@b.c</c>, <c>&lt;a@b.c&gt;</c> or a mailto: link.</summary>
     public static Address? Parse(string input)
     {
-        var s = input.Trim();
+        var s = Trim(input);
         if (s.Length == 0) return null;
         if (Angle().Match(s) is { Success: true } m)
         {
-            var email = m.Groups[2].Value.Trim();
+            var email = CleanEmail(m.Groups[2].Value);
             if (!IsValidEmail(email)) return null;
-            var name = m.Groups[1].Value.Trim();
+            var name = Trim(m.Groups[1].Value);
             if (name.Length >= 2 && name[0] == '"' && name[^1] == '"') name = Regex.Replace(name[1..^1], @"\\([""\\])", "$1");
-            return name.Length > 0 ? new Address { Name = name, Email = email } : new Address { Email = email };
+            else if (name.Length >= 2 && name[0] == '\'' && name[^1] == '\'') name = name[1..^1];
+            return name.Length > 0 && !name.Equals(email, StringComparison.OrdinalIgnoreCase) ? new Address { Name = name, Email = email } : new Address { Email = email };
         }
-        var bare = s.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? s[7..] : s;
+        var bare = CleanEmail(s);
         return IsValidEmail(bare) ? new Address { Email = bare } : null;
     }
 
@@ -49,26 +69,51 @@ public static partial class Addresses
             if (ch == '"' && (i == 0 || input[i - 1] != '\\')) inQuote = !inQuote;
             else if (!inQuote && ch == '<') depth++;
             else if (!inQuote && ch == '>') depth = Math.Max(0, depth - 1);
-            if (!inQuote && depth == 0 && ch is ',' or ';' or '\n')
+            if (!inQuote && depth == 0 && ch is ',' or ';' or '\n' or '\r')
             {
-                if (cur.ToString().Trim().Length > 0) o.Add(cur.ToString().Trim());
+                if (Trim(cur.ToString()) is { Length: > 0 } piece) o.Add(piece);
                 cur.Clear();
                 continue;
             }
             cur.Append(ch);
         }
-        if (cur.ToString().Trim().Length > 0) o.Add(cur.ToString().Trim());
+        if (Trim(cur.ToString()) is { Length: > 0 } last) o.Add(last);
         return o;
     }
 
+    /// <summary>
+    /// Every address in what was typed or pasted: one, or a list split by commas, semicolons,
+    /// lines or spaces. What is no address comes back in Invalid, so the field can mark it.
+    /// </summary>
     public static (List<Address> Valid, List<string> Invalid) ParseList(string input)
     {
+        // "Doe, Jane <jane@x.test>", as some mail programs copy it: the first comma is part of the name.
+        var pieces = new List<string>();
+        string? surname = null;
+        foreach (var piece in SplitList(input))
+        {
+            if (NameOnly().IsMatch(piece))
+            {
+                if (surname is not null) pieces.Add(surname);
+                surname = piece;
+                continue;
+            }
+            var open = piece.IndexOf('<');
+            if (surname is null) pieces.Add(piece);
+            else if (open > 0) pieces.Add($"\"{surname}, {Trim(piece[..open])}\" {piece[open..]}");
+            else pieces.AddRange([surname, piece]);
+            surname = null;
+        }
+        if (surname is not null) pieces.Add(surname);
+
         var valid = new List<Address>();
         var invalid = new List<string>();
-        foreach (var part in SplitList(input))
+        foreach (var piece in pieces)
         {
-            if (Parse(part) is { } a) valid.Add(a);
-            else invalid.Add(part);
+            var words = piece.Contains('<') ? [] : PadRun().Split(piece).Select(CleanEmail).Where(w => w.Length > 0).ToList();
+            if (words.Count > 1 && words.All(IsValidEmail)) valid.AddRange(words.Select(w => new Address { Email = w }));
+            else if (Parse(piece) is { } a) valid.Add(a);
+            else invalid.Add(piece);
         }
         return (valid, invalid);
     }

@@ -2,7 +2,7 @@ import { formatBytes } from "@postern/core";
 import type { Upload } from "@postern/protocol";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputSelectionChangeEvent } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, type TextInputInstance, type TextInputSelectionChangeEvent } from "react-native";
 
 import { FOLLOW_UP } from "@/lib/copy";
 import { haptic } from "@/lib/haptics";
@@ -12,6 +12,7 @@ import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { type } from "@/theme/typography";
 
 import { Icon, type IconName } from "./Icon";
+import { SteadyTextInput } from "./SteadyTextInput";
 import { Text, TextButton } from "./ui";
 
 // ─────────────────────────────────────────────────────────── glyphs ──
@@ -185,7 +186,7 @@ export const BodyEditor = memo(function BodyEditor({
   }));
 
   return (
-    <TextInput
+    <SteadyTextInput
       ref={input}
       value={text}
       onChangeText={onType}
@@ -235,7 +236,7 @@ export const SubjectField = memo(function SubjectField({
       <Text variant="body" tone="secondary" style={styles.fieldLabel}>
         Subject:
       </Text>
-      <TextInput
+      <SteadyTextInput
         ref={input}
         value={text}
         onChangeText={(t) => {

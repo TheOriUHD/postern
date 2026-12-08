@@ -462,7 +462,9 @@ export function ShortcutSettings() {
                     </>
                   }
                 >
-                  <Keys keys={s.sendShortcut} />
+                  <span className="help-keys">
+                    <Keys keys={s.sendShortcut} />
+                  </span>
                 </Row>
               );
             const keys = bindings.get(x.id) ?? "";
@@ -515,7 +517,9 @@ export function ShortcutSettings() {
           })}
           {FIXED_KEYS.filter((x) => x.group === g).map((x) => (
             <Row key={x.id} label={t(x.label)} description={t("Always this key.")}>
-              <Keys keys={x.keys} />
+              <span className="help-keys">
+                    <Keys keys={x.keys} />
+                  </span>
             </Row>
           ))}
         </Section>

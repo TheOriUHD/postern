@@ -93,7 +93,7 @@ function darkFrameDocument(html: string): string {
 export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; title: string }) {
   const doc = useMemo(() => (tone === "dark" ? darkFrameDocument(html) : frameDocument(html, location.origin)), [html, tone]);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(60);
+  const [size, setSize] = useState({ height: 60, width: 0, scale: 1 });
 
   // Keys keep working after a click in the frame; ⌘C after selecting in it still copies.
   useEffect(
@@ -124,10 +124,22 @@ export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; tit
     wrapper.appendChild(body);
     root.appendChild(wrapper);
     shadow.replaceChildren(style, root);
-    const update = () => setHeight(Math.ceil(wrapper.getBoundingClientRect().height) + 6);
+    // A message wider than the pane (a fixed 600px layout) is laid out at its own width and the
+    // frame scaled down, as the in-page drawing does with `zoom` (no script runs in the frame).
+    const update = () => {
+      root.style.width = "";
+      const room = host.clientWidth;
+      const need = wrapper.scrollWidth;
+      const scale = room > 0 && need > room + 1 ? Math.max(0.4, room / need) : 1;
+      const width = scale < 1 ? Math.ceil(room / scale) : 0;
+      if (width) root.style.width = `${width}px`;
+      const height = Math.ceil(wrapper.getBoundingClientRect().height) + 6;
+      setSize((s) => (s.height === height && s.width === width && s.scale === scale ? s : { height, width, scale }));
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(wrapper);
+    ro.observe(host);
     // Images change the height as they load.
     const onLoad = () => update();
     wrapper.addEventListener("load", onLoad, true);
@@ -141,7 +153,16 @@ export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; tit
   return (
     <div className={tone === "paper" ? "frame-wrap is-paper" : "frame-wrap"}>
       <div ref={measureRef} className="frame-measure" aria-hidden />
-      <iframe className={tone === "dark" ? "mail-frame is-dark" : "mail-frame"} title={title} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} style={{ height }} referrerPolicy="no-referrer" />
+      <div className="mail-frame-fit" style={size.scale < 1 ? { height: Math.ceil(size.height * size.scale) } : undefined}>
+        <iframe
+          className={tone === "dark" ? "mail-frame is-dark" : "mail-frame"}
+          title={title}
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          srcDoc={doc}
+          style={size.scale < 1 ? { height: size.height, width: size.width, transform: `scale(${size.scale})`, transformOrigin: "0 0" } : { height: size.height }}
+          referrerPolicy="no-referrer"
+        />
+      </div>
     </div>
   );
 }

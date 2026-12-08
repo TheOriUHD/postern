@@ -31,7 +31,6 @@ targets:
     sources:
       - path: App
       - path: PosternWatchKit/Sources/PosternWatchKit
-        group: PosternWatchKit
     dependencies:
       - target: PosternWatchWidgets
     entitlements:
@@ -53,7 +52,6 @@ targets:
     sources:
       - path: Widgets
       - path: PosternWatchKit/Sources/PosternWatchKit
-        group: PosternWatchKit
     entitlements:
       path: Widgets/PosternWatchWidgets.entitlements
     settings:

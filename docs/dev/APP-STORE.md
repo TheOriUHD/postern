@@ -10,7 +10,7 @@ Mac App Store build is the next one: [Mac](#mac) at the end.
 |---|---|
 | Version 0.9.3, build 1, the same in the app, the notification service and the watch app and its widgets | `apps/mobile/app.json` (`version`; the plugins pass it on; `apps/mobile/ios` is generated from it), `apps/watch/project.yml` |
 | iPhone screenshots, 6.9" (1320×2868) and 6.3" (1206×2622); iPad 13" (2064×2752) | `apps/mobile/store/ios/` |
-| Apple Watch screenshots, Ultra 3 49 mm (422×514) and 41 mm (352×430), made-up people only | `apps/mobile/store/watch/`, from `apps/watch/scripts/screenshots.sh` against `dev-hub.sh` |
+| Apple Watch screenshots, Ultra 3 49 mm (422×514) and 41 mm (352×430), made-up people only | `apps/mobile/store/watch/`, from `apps/watch/scripts/screenshots.sh` against `STORE=1 dev-hub.sh` (`SEARCH=Friday`) |
 | Privacy manifest: no tracking, no collected data, reasons for UserDefaults, file timestamps, boot time | `apps/mobile/ios/Postern/PrivacyInfo.xcprivacy` (generated) |
 | Usage texts: camera (pairing QR), photos (attachments), contacts (photos, stay on the device), Face ID (App Lock), local network (the Hub) | `apps/mobile/app.json` |
 | Export compliance: `ITSAppUsesNonExemptEncryption` = false (HTTPS and the system's crypto only) | `apps/mobile/app.json` → `ios.config.usesNonExemptEncryption` |

@@ -33,6 +33,9 @@ public sealed partial class MailPage : UserControl
     private CancellationTokenSource? _readerCts;
     private CancellationTokenSource? _refreshDebounce;
     private Counts? _counts;
+    // The section tabs of a list narrowed to a space or an account have counts of their own.
+    private (string Key, Counts Counts)? _narrow;
+    private string? _narrowAsked;
     private bool _suppressNav;
     private bool _suppressThread;
     private bool _restarting;
@@ -522,6 +525,7 @@ public sealed partial class MailPage : UserControl
         try
         {
             _counts = await api.GetCountsAsync();
+            _narrowAsked = null;
             _s.SetInboxUnread(_counts.Views.GetValueOrDefault("inbox")?.Unread ?? 0);
             BuildNav();
             UpdateSplitTabs();

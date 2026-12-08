@@ -159,9 +159,13 @@ struct ThreadRow: View {
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(MailFormat.senders(thread, me: model.me))
-                        .font(.headline)
-                        .lineLimit(1)
+                    // A first name says more than "Kwame M…" when the whole name has no room.
+                    let who = MailFormat.senders(thread, me: model.me)
+                    ViewThatFits(in: .horizontal) {
+                        Text(who).lineLimit(1)
+                        Text(PersonName.short(who)).lineLimit(1)
+                    }
+                    .font(.headline)
                     Spacer(minLength: 2)
                     if thread.flagged {
                         Image(systemName: "star.fill")

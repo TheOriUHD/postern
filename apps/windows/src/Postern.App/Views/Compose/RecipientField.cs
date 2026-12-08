@@ -14,7 +14,8 @@ namespace Postern.App.Views.Compose;
 /// <summary>
 /// To, Cc or Bcc (web Recipients.tsx): addresses as chips, typing with contact suggestions
 /// (GET /contacts), commas, semicolons, Enter or leaving the field turn the text into chips,
-/// Backspace in the empty box takes the last one back, pasting a list splits it. Something that
+/// a click on a chip or Backspace in the empty box takes one back to edit, and a pasted address
+/// or list becomes chips at once. Something that
 /// is not an address stays as a red chip, so nothing typed is lost and Send can point at it.
 /// AutomationIds: &lt;id&gt; (the text box), &lt;id&gt;Chip (Name = address), &lt;id&gt;ChipRemove.
 /// </summary>
@@ -29,6 +30,7 @@ internal sealed class RecipientField : Grid
     private readonly List<Address> _items = [];
     private CancellationTokenSource? _lookup;
     private bool _choosing;
+    private string _last = "";
 
     public RecipientField(AppSession s, ThemeBrushes brushes, string label, string id, UIElement? trailing = null)
     {
@@ -211,12 +213,15 @@ internal sealed class RecipientField : Grid
         _brushes.Set(chip, Border.BackgroundProperty, valid ? "ControlFillColorSecondaryBrush" : "SystemFillColorCriticalBackgroundBrush");
         _brushes.Set(chip, Border.BorderBrushProperty, valid ? "ControlStrokeColorDefaultBrush" : "SystemFillColorCriticalBrush");
         if (!valid) _brushes.Set(text, TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
-        ToolTipService.SetToolTip(chip, valid ? Addresses.Format(a) : $"“{a.Email}” is not an email address. Double-click to fix it.");
+        ToolTipService.SetToolTip(chip, valid ? Addresses.Format(a) : $"“{a.Email}” is not an email address. Click to fix it.");
         AutomationProperties.SetAutomationId(chip, _id + "Chip");
         AutomationProperties.SetName(chip, a.Email);
-        chip.DoubleTapped += (_, _) =>
+        chip.Tapped += (_, e) =>
         {
-            // Edit: the address goes back into the box.
+            for (var d = e.OriginalSource as DependencyObject; d is not null; d = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(d))
+                if (ReferenceEquals(d, x)) return;
+            // Edit: the address goes back into the box, after what was there became a chip.
+            Commit();
             _items.Remove(a);
             Rebuild();
             _box.Text = Addresses.Format(a);
@@ -246,8 +251,21 @@ internal sealed class RecipientField : Grid
 
     private async void OnTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e)
     {
-        if (e.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
         var text = sender.Text;
+        var previous = _last;
+        _last = text;
+        if (e.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        // A paste (several characters at once; typing can deliver two) of whole addresses, or a
+        // space after one, turns into chips straight away. Spaces inside a name don't.
+        var pasted = text.Length - previous.Length > 3;
+        var spaced = text.EndsWith(' ') && text.Count(c => c == '<') == text.Count(c => c == '>');
+        if ((pasted || spaced) && Addresses.ParseList(text) is { Valid.Count: > 0, Invalid.Count: 0 })
+        {
+            sender.Text = "";
+            AddText(text);
+            await LookupAsync("");
+            return;
+        }
         // A separator typed or a list pasted: what is before the last separator becomes chips.
         var cut = text.LastIndexOfAny([',', ';', '\n']);
         if (cut >= 0 && Addresses.SplitList(text[..cut]).Count > 0)

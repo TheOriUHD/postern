@@ -119,6 +119,24 @@ describe("addresses", () => {
   });
 });
 
+describe("pasted addresses", () => {
+  const emails = (s: string) => parseAddressList(s).valid.map((a) => a.email);
+
+  it("drops spaces, invisible characters and wrappers", () => {
+    for (const s of ["   jane@example.test", "\u00a0\u200bjane@example.test \n", "\tjane@example.test, ", "jane@example.test.", "<jane@example.test>", "<jane@example.test", "mailto:jane@example.test?subject=Hi"]) {
+      expect(parseAddressList(s)).toEqual({ valid: [{ email: "jane@example.test" }], invalid: [] });
+    }
+  });
+
+  it("keeps names and splits lists", () => {
+    expect(parseAddressList("  Jane Doe <jane@example.test> ").valid).toEqual([{ name: "Jane Doe", email: "jane@example.test" }]);
+    expect(parseAddressList("Doe, Jane <jane@example.test>").valid).toEqual([{ name: "Doe, Jane", email: "jane@example.test" }]);
+    expect(emails("a@x.test, b@x.test; c@x.test\nd@x.test e@x.test")).toEqual(["a@x.test", "b@x.test", "c@x.test", "d@x.test", "e@x.test"]);
+    expect(parseAddressList(" jane ")).toEqual({ valid: [], invalid: ["jane"] });
+    expect(parseAddressList("Jane, bob@x.test")).toEqual({ valid: [{ email: "bob@x.test" }], invalid: ["Jane"] });
+  });
+});
+
 describe("mailto", () => {
   it("parses recipients and headers", () => {
     const m = parseMailto("mailto:ada@example.com,bob@example.com?cc=carol@example.com&subject=Hello%20there&body=Line%201%0D%0ALine%202")!;

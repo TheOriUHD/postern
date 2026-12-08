@@ -1,7 +1,7 @@
-import { displayName, parseAddress, splitAddressList } from "@postern/core";
+import { displayName, formatAddress, isValidEmail, parseAddressList, trimAddressText } from "@postern/core";
 import type { Address, Contact } from "@postern/protocol";
 import { memo, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import { Pressable, StyleSheet, TextInput, View, type AccessibilityActionEvent, type TextInputInstance } from "react-native";
+import { Pressable, StyleSheet, View, type AccessibilityActionEvent, type TextInputInstance } from "react-native";
 
 import { useClient } from "@/data/ClientProvider";
 import { haptic } from "@/lib/haptics";
@@ -9,6 +9,7 @@ import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { type } from "@/theme/typography";
 
+import { SteadyTextInput } from "./SteadyTextInput";
 import { Text } from "./ui";
 
 export interface RecipientFieldHandle {
@@ -22,24 +23,20 @@ export interface RecipientFieldHandle {
 
 /** Every part of `raw` as an address, or null when one of them is not one. */
 function parseAll(raw: string): Address[] | null {
-  const parts = splitAddressList(raw);
-  const out: Address[] = [];
-  for (const part of parts) {
-    const a = parseAddress(part);
-    if (!a) return null;
-    out.push(a);
-  }
-  return out.length ? out : null;
+  const { valid, invalid } = parseAddressList(raw);
+  return valid.length && !invalid.length ? valid : null;
 }
 
 /** Whether typed text could be committed as it is (for enabling Send). */
 export function isCompleteAddressList(raw: string): boolean {
-  return raw.trim() !== "" && parseAll(raw) !== null;
+  return parseAll(raw) !== null;
 }
 
 /**
  * Recipients as tokens plus a text field. Typing asks for matching contacts
- * after a short pause. Text becomes a recipient on comma, semicolon, return, a
+ * after a short pause. Pasted addresses become tokens at once; tapping a token,
+ * or Backspace in an empty field, turns it back into text to be edited. Typed
+ * text becomes a recipient on comma, semicolon, return, a
  * space after a complete address, when the field loses focus, and whenever the
  * composer calls `commit()` (before Send, Save and closing), so an address that
  * was typed is never left behind.
@@ -76,10 +73,14 @@ export const RecipientField = memo(function RecipientField({
   const [text, setTextState] = useState(initialText);
   // The handle and the blur handler must see the text as typed, not as last rendered.
   const typed = useRef(initialText);
+  // What the native field last reported, and the part of it that already became
+  // tokens. Clearing the field takes a moment: keys pressed in that moment arrive
+  // behind the old text, which must not be read a second time.
+  const reported = useRef(initialText);
+  const consumed = useRef("");
   const [focused, setFocused] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [suggestions, setSuggestions] = useState<Contact[]>([]);
-  const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
   const input = useRef<TextInputInstance>(null);
 
   const setText = (t: string) => {
@@ -107,7 +108,8 @@ export const RecipientField = memo(function RecipientField({
   }, [client, text, focused]);
 
   const add = (addrs: Address[], rest = "") => {
-    onAdd(addrs);
+    if (addrs.length) onAdd(addrs);
+    consumed.current = rest ? "" : reported.current;
     setText(rest);
     setSuggestions([]);
     setInvalid(false);
@@ -115,12 +117,17 @@ export const RecipientField = memo(function RecipientField({
 
   /** Commits the typed text. True when nothing is left behind. */
   const commitTyped = (): boolean => {
-    const raw = typed.current.trim();
+    const raw = trimAddressText(typed.current);
     if (!raw) return true;
-    const parsed = parseAll(raw.replace(/[,;\s]+$/, ""));
-    if (!parsed) return false;
-    add(parsed);
-    return true;
+    const parsed = parseAll(raw);
+    if (parsed) {
+      add(parsed);
+      return true;
+    }
+    // The good addresses in a list become tokens; only what is wrong stays to be fixed.
+    const { valid, invalid: wrong } = parseAddressList(raw);
+    if (valid.length && wrong.length) add(valid, wrong.join(", "));
+    return false;
   };
 
   useImperativeHandle(ref, () => ({
@@ -133,25 +140,37 @@ export const RecipientField = memo(function RecipientField({
     focus: () => input.current?.focus(),
   }));
 
-  const onChangeText = (t: string) => {
-    setSelectedEmail(null);
+  const onChangeText = (raw: string) => {
     if (invalid) setInvalid(false);
+    reported.current = raw;
+    let t = raw;
+    if (consumed.current && raw.length > consumed.current.length && raw.startsWith(consumed.current)) {
+      t = raw.slice(consumed.current.length);
+    } else {
+      consumed.current = "";
+    }
+    // More than one new character at once is a paste or an AutoFill.
+    const pasted = t.length - typed.current.length > 1;
+    // Nothing starts with a space or a separator (a copied address often brings
+    // some). They are skipped here, not cut out of the field: rewriting a field
+    // while it is being typed into loses keys.
+    const next = t.replace(/^[\s\u00a0\u200b-\u200f\u2060\ufeff,;]+/, "");
     // A separator ends an address; a space ends one only after a complete address
     // (names contain spaces).
-    const ended = /[,;\n]\s*$/.test(t) || /@[^\s@]+\.[^\s@]+\s$/.test(t);
-    if (ended) {
-      const parsed = parseAll(t.replace(/[,;\s]+$/, ""));
+    const ended = /[,;\n]\s*$/.test(next) || /@[^\s@]+\.[^\s@<>]+>?\s$/.test(next);
+    if (pasted || ended) {
+      const parsed = parseAll(next);
       if (parsed) {
         add(parsed);
         return;
       }
-    } else if (/[,;\n]/.test(t)) {
-      // Several addresses pasted at once: take the complete ones, keep typing the last.
-      const cut = Math.max(t.lastIndexOf(","), t.lastIndexOf(";"), t.lastIndexOf("\n"));
-      const head = parseAll(t.slice(0, cut));
-      if (head) {
-        add(head, t.slice(cut + 1).replace(/^\s+/, ""));
-        return;
+      // A pasted list with something wrong in it: take the good ones, leave the rest to fix.
+      if (pasted && /[,;\n]/.test(next)) {
+        const { valid, invalid: wrong } = parseAddressList(next);
+        if (valid.length) {
+          add(valid, wrong.join(", "));
+          return;
+        }
       }
     }
     setText(t);
@@ -160,7 +179,22 @@ export const RecipientField = memo(function RecipientField({
   const remove = (email: string) => {
     haptic.selection();
     onRemove(email);
-    setSelectedEmail(null);
+  };
+
+  /** Puts a recipient back into the field as text. Whatever was typed there becomes a token first. */
+  const edit = (a: Address) => {
+    if (!commitTyped()) {
+      haptic.error();
+      setInvalid(true);
+      input.current?.focus();
+      return;
+    }
+    haptic.selection();
+    onRemove(a.email);
+    setInvalid(false);
+    consumed.current = "";
+    setText(isValidEmail(a.email) ? formatAddress(a) : a.email);
+    input.current?.focus();
   };
 
   return (
@@ -170,42 +204,34 @@ export const RecipientField = memo(function RecipientField({
           {label}
         </Text>
         <View style={styles.tokens}>
-          {value.map((a) => {
-            const selected = selectedEmail === a.email;
-            return (
-              <Pressable
-                key={a.email}
-                onPress={() => {
-                  if (!editable) return;
-                  haptic.selection();
-                  setSelectedEmail(selected ? null : a.email);
-                  input.current?.focus();
-                }}
-                hitSlop={TOKEN_SLOP}
-                accessibilityRole="button"
-                accessibilityLabel={`${displayName(a)}, ${a.email}`}
-                accessibilityHint={selected ? "Press delete to remove" : "Double tap to select"}
-                accessibilityState={{ selected }}
-                accessibilityActions={TOKEN_ACTIONS}
-                onAccessibilityAction={(e: AccessibilityActionEvent) => {
-                  if (e.nativeEvent.actionName === "delete" && editable) remove(a.email);
-                }}
-                style={[styles.token, { backgroundColor: selected ? p.accent : p.accentSoft }]}
-              >
-                <Text variant="subhead" style={{ color: selected ? p.accentText : p.accent }} numberOfLines={1}>
-                  {a.name || a.email}
-                </Text>
-              </Pressable>
-            );
-          })}
-          <TextInput
+          {value.map((a) => (
+            <Pressable
+              key={a.email}
+              onPress={() => {
+                if (editable) edit(a);
+              }}
+              hitSlop={TOKEN_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={`${displayName(a)}, ${a.email}`}
+              accessibilityHint="Double tap to edit"
+              accessibilityActions={TOKEN_ACTIONS}
+              onAccessibilityAction={(e: AccessibilityActionEvent) => {
+                if (e.nativeEvent.actionName === "delete" && editable) remove(a.email);
+              }}
+              style={({ pressed }) => [styles.token, { backgroundColor: p.accentSoft, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text variant="subhead" style={{ color: isValidEmail(a.email) ? p.accent : p.danger }} numberOfLines={1}>
+                {a.name || a.email}
+              </Text>
+            </Pressable>
+          ))}
+          <SteadyTextInput
             ref={input}
             value={text}
             onChangeText={onChangeText}
             onKeyPress={(e) => {
               if (e.nativeEvent.key !== "Backspace" || typed.current.length > 0 || value.length === 0) return;
-              if (selectedEmail !== null) remove(selectedEmail);
-              else setSelectedEmail(value[value.length - 1]!.email);
+              edit(value[value.length - 1]!);
             }}
             onSubmitEditing={() => {
               if (!typed.current.trim()) {
@@ -220,7 +246,6 @@ export const RecipientField = memo(function RecipientField({
             onFocus={() => setFocused(true)}
             onBlur={() => {
               setFocused(false);
-              setSelectedEmail(null);
               if (!commitTyped()) setInvalid(true);
             }}
             autoFocus={autoFocus}

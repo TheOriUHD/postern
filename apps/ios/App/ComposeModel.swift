@@ -208,10 +208,10 @@ final class ComposeModel {
     }
 
     func commit(_ typed: ReferenceWritableKeyPath<ComposeModel, String>, into list: ReferenceWritableKeyPath<ComposeModel, [Address]>) {
-        let s = self[keyPath: typed].trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
+        let parsed = Recipients.parse(self[keyPath: typed])
         self[keyPath: typed] = ""
-        if !s.isEmpty, !self[keyPath: list].contains(where: { $0.email.caseInsensitiveCompare(s) == .orderedSame }) {
-            self[keyPath: list].append(Address(email: s))
+        for a in parsed where !self[keyPath: list].contains(where: { $0.email.caseInsensitiveCompare(a.email) == .orderedSame }) {
+            self[keyPath: list].append(a)
         }
     }
 
@@ -323,7 +323,7 @@ final class ComposeModel {
 
     /// A reason not to send without asking.
     var warning: String? {
-        let bad = (to + cc + bcc).map(\.email).filter { $0.wholeMatch(of: /[^@\s<>()",;]+@[^@\s<>()",;]+\.[^@\s<>()",;]+/) == nil }
+        let bad = (to + cc + bcc).map(\.email).filter { !Recipients.isAddress($0) }
         if !bad.isEmpty { return "\(bad.joined(separator: ", ")) doesn’t look like an email address." }
         if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { return "A file couldn’t be uploaded and won’t be sent." }
         if subject.trimmingCharacters(in: .whitespaces).isEmpty { return "This message has no subject." }

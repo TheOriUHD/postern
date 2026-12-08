@@ -995,6 +995,13 @@
   gap: 6px;
 }
 
+/* All ten stay on one line on a phone instead of leaving one behind. */
+@media (max-width: 420px) {
+  .swatches {
+    column-gap: 4px;
+  }
+}
+
 .swatch {
   width: 26px;
   height: 26px;
@@ -1082,6 +1089,8 @@
 }
 
 .sig-editor {
+  flex: 1;
+  min-width: 0;
   border-radius: var(--radius);
   box-shadow: inset 0 0 0 1px var(--line-strong);
   padding: 6px 10px 10px;

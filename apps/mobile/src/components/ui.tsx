@@ -2,24 +2,7 @@ import { hueFor, initials, isHubUnreachableError, userMessage, ApiError } from "
 import type { Address } from "@postern/protocol";
 import { Image as ExpoImage } from "expo-image";
 import { memo, useState, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  type AccessibilityRole,
-  type AccessibilityState,
-  Pressable,
-  Text as RNText,
-  StyleSheet,
-  Switch,
-  TextInput,
-  View,
-  type PressableProps,
-  type StyleProp,
-  type TextInputProps,
-  type TextProps,
-  type TextStyle,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Platform, type AccessibilityRole, type AccessibilityState, Pressable, Text as RNText, StyleSheet, Switch, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { haptic } from "@/lib/haptics";
@@ -31,6 +14,7 @@ import { MIN_TOUCH, motion, radius } from "@/theme/tokens";
 import { CHROME_MAX_SCALE, type TypeName, type } from "@/theme/typography";
 
 import { Icon, type IconName } from "./Icon";
+import { SteadyTextInput } from "./SteadyTextInput";
 
 // ───────────────────────────────────────────────────────────── Text ──
 
@@ -418,42 +402,42 @@ export const Avatar = memo(function Avatar({ address, size: baseSize = 40, ring 
   // picture can't be loaded).
   const picture = useSenderPicture(address?.email);
   const [failed, setFailed] = useState<string | null>(null);
-  if (picture && failed !== picture.uri) {
-    const site = picture.kind === "site";
-    return (
-      <View
-        style={[
-          styles.avatar,
-          { width: size, height: size, borderRadius: size / 2, backgroundColor: site ? "#FFFFFF" : bg, overflow: "hidden" },
-          ring ? { borderWidth: 2, borderColor: ring } : null,
-        ]}
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
-      >
-        <ExpoImage
-          source={{ uri: picture.uri }}
-          style={site ? { width: size * 0.62, height: size * 0.62 } : { width: size, height: size }}
-          contentFit={site ? "contain" : "cover"}
-          cachePolicy="disk"
-          recyclingKey={picture.uri}
-          onError={() => setFailed(picture.uri)}
-        />
-      </View>
-    );
-  }
+  // The initials stay until the picture has really arrived: a slow or empty answer must not
+  // leave a hole in the list.
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const shown = picture && failed !== picture.uri ? picture : null;
+  const ready = !!shown && loaded === shown.uri;
+  const site = shown?.kind === "site";
   return (
     <View
       style={[
         styles.avatar,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: bg },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: ready && site ? "#FFFFFF" : bg, overflow: "hidden" },
+        ready && site ? { borderWidth: StyleSheet.hairlineWidth, borderColor: p.separator } : null,
         ring ? { borderWidth: 2, borderColor: ring } : null,
       ]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      <RNText style={{ color: fg, fontSize: size * 0.38, fontWeight: "600" }} allowFontScaling={false}>
-        {initials(address)}
-      </RNText>
+      {ready ? null : (
+        <RNText style={{ color: fg, fontSize: size * 0.38, fontWeight: "600" }} allowFontScaling={false}>
+          {initials(address)}
+        </RNText>
+      )}
+      {shown ? (
+        <ExpoImage
+          source={{ uri: shown.uri }}
+          style={[
+            { position: "absolute", opacity: ready ? 1 : 0 },
+            site ? { width: size * 0.62, height: size * 0.62 } : { width: size, height: size },
+          ]}
+          contentFit={site ? "contain" : "cover"}
+          cachePolicy="disk"
+          recyclingKey={shown.uri}
+          onLoad={() => setLoaded(shown.uri)}
+          onError={() => setFailed(shown.uri)}
+        />
+      ) : null}
     </View>
   );
 });
@@ -586,7 +570,7 @@ export function Field({
           {label}
         </Text>
       ) : null}
-      <TextInput
+      <SteadyTextInput
         placeholderTextColor={p.textTertiary}
         selectionColor={p.accent}
         accessibilityLabel={input.accessibilityLabel ?? label ?? input.placeholder}

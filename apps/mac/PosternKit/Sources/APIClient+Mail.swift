@@ -135,8 +135,11 @@ extension APIClient {
         return try await send("GET", "/api/v1/search/suggest", query: [.init(name: "q", value: q)], as: R.self).suggestions ?? []
     }
 
-    public func counts(space: ID?) async throws -> Counts {
-        try await send("GET", "/api/v1/counts", query: space.map { [.init(name: "space", value: $0)] } ?? [])
+    public func counts(space: ID?, mailbox: ID? = nil) async throws -> Counts {
+        var query: [URLQueryItem] = []
+        if let space { query.append(.init(name: "space", value: space)) }
+        if let mailbox { query.append(.init(name: "mailbox", value: mailbox)) }
+        return try await send("GET", "/api/v1/counts", query: query)
     }
 
     /// Asks the engine to look for new mail now (all mailboxes, or one).

@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Field, Text } from "@/components/ui";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { haptic } from "@/lib/haptics";
+import { keyboardScroll } from "@/lib/keyboardScroll";
 import { normalizeHubUrl, noteTypedPairing, parsePairingUrl } from "@/lib/session";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
@@ -77,6 +78,7 @@ export default function ScanPairingCode() {
     return (
       <View style={[styles.fill, { backgroundColor: p.groupedBackground }]}>
         <KeyboardAwareScrollView
+          {...keyboardScroll}
           contentContainerStyle={[styles.form, { paddingTop: insets.top + 64, paddingBottom: insets.bottom + space.xxl }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"

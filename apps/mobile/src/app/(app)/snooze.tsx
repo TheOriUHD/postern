@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
@@ -21,6 +21,7 @@ import { MIN_TOUCH, space } from "@/theme/tokens";
 export default function SnoozeSheet() {
   const { ids, mode, pick, leave } = useLocalSearchParams<{ ids?: string; mode?: string; pick?: string; leave?: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const p = usePalette();
   const actions = useThreadActions();
   const [busy, setBusy] = useState(false);
@@ -69,7 +70,15 @@ export default function SnoozeSheet() {
           {hint}
         </Text>
       ) : null}
-      <SchedulePicker onPick={(d) => void onPick(d)} kind={kind} presets={presets} busy={busy} />
+      <SchedulePicker
+        onPick={(d) => void onPick(d)}
+        kind={kind}
+        presets={presets}
+        busy={busy}
+        // The calendar with its time wheels does not fit the half-height sheet: open it fully,
+        // or the time and the confirm button are out of sight.
+        onCustom={(open) => navigation.setOptions({ sheetAllowedDetents: open ? [1] : [0.62, 1] })}
+      />
     </ScrollView>
   );
 }

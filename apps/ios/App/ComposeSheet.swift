@@ -16,6 +16,8 @@ struct ComposeSheet: View {
     @State private var asking: String?
     @State private var confirmDiscard = false
     @FocusState private var focus: Field?
+    /// The address fields are UIKit's own, which `FocusState` can't drive.
+    @State private var addressFocus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
     enum Scheduling: String, Identifiable { case sendLater, followUp; var id: String { rawValue } }
@@ -29,14 +31,14 @@ struct ComposeSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipientField(label: "To", store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $focus, field: .to) {
+                    RecipientField(label: "To", store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $addressFocus, field: .to) {
                         if !showCc && model.cc.isEmpty && model.bcc.isEmpty {
                             Button("Cc/Bcc") { showCc = true }.font(.subheadline)
                         }
                     }
                     if showCc || !model.cc.isEmpty || !model.bcc.isEmpty {
-                        RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, text: $model.typedCc, commit: { model.commit(\.typedCc, into: \.cc) }, focus: $focus, field: .cc) { EmptyView() }
-                        RecipientField(label: "Bcc", store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $focus, field: .bcc) { EmptyView() }
+                        RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, text: $model.typedCc, commit: { model.commit(\.typedCc, into: \.cc) }, focus: $addressFocus, field: .cc) { EmptyView() }
+                        RecipientField(label: "Bcc", store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $addressFocus, field: .bcc) { EmptyView() }
                     }
                     from
                     TextField("Subject", text: $model.subject)
@@ -92,7 +94,8 @@ struct ComposeSheet: View {
             await model.load()
             // The fields are disabled while loading and take focus only once that has drawn.
             try? await Task.sleep(for: .milliseconds(350))
-            if focus == nil { focus = model.to.isEmpty ? .to : .body }
+            guard focus == nil, addressFocus == nil else { return }
+            if model.to.isEmpty { addressFocus = .to } else { focus = .body }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] { model.attach(url: url) }
@@ -280,7 +283,7 @@ private struct RecipientField<Accessory: View>: View {
     @Binding var addresses: [Address]
     @Binding var text: String
     let commit: () -> Void
-    var focus: FocusState<ComposeSheet.Field?>.Binding
+    @Binding var focus: ComposeSheet.Field?
     let field: ComposeSheet.Field
     @ViewBuilder let accessory: () -> Accessory
 
@@ -292,34 +295,42 @@ private struct RecipientField<Accessory: View>: View {
                 Text(label).foregroundStyle(.secondary)
                 Flow(spacing: 6) {
                     ForEach(addresses, id: \.email) { a in
-                        Menu {
-                            Text(a.email)
-                            Button("Remove", systemImage: "trash", role: .destructive) { addresses.removeAll { $0.email == a.email } }
-                        } label: {
-                            Chip(text: a.displayName, color: .accentColor)
+                        // Tap to edit; hold for the rest.
+                        Button { edit(a) } label: {
+                            Chip(text: a.displayName, color: Recipients.isAddress(a.email) ? .accentColor : .red)
                         }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Text(a.email)
+                            Button("Edit", systemImage: "pencil") { edit(a) }
+                            Button("Copy Address", systemImage: "doc.on.doc") { UIPasteboard.general.string = a.email }
+                            Button("Remove", systemImage: "trash", role: .destructive) { remove(a) }
+                        }
+                        .accessibilityLabel("\(a.displayName), \(a.email)")
+                        .accessibilityHint("Edits this address")
                     }
-                    TextField("", text: $text)
-                        .keyboardType(.emailAddress)
-                        .textContentType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused(focus, equals: field)
+                    AddressInput(label: label, text: $text, wantsFocus: focus == field,
+                                 typed: typed,
+                                 backspace: { if let last = addresses.last { edit(last) } },
+                                 submit: commit,
+                                 editing: { began in
+                                     if began {
+                                         focus = field
+                                     } else {
+                                         commit()
+                                         if focus == field { focus = nil }
+                                     }
+                                 })
                         // Folds away once there are addresses and you've moved on.
                         .frame(width: typing ? 160 : 1)
-                        .onSubmit { commit() }
-                        .onChange(of: text) { _, t in
-                            if t.hasSuffix(",") || t.hasSuffix(";") || t.hasSuffix(" ") { commit() }
-                        }
-                        .accessibilityLabel(label)
                 }
                 Spacer(minLength: 0)
                 accessory()
             }
             .padding(.vertical, 12)
             .contentShape(.rect)
-            .onTapGesture { focus.wrappedValue = field }
-            if focus.wrappedValue == field {
+            .onTapGesture { focus = field }
+            if focus == field {
                 ForEach(suggestions, id: \.email) { a in
                     Button {
                         add(a)
@@ -339,9 +350,6 @@ private struct RecipientField<Accessory: View>: View {
             }
             Divider()
         }
-        .onChange(of: focus.wrappedValue) { old, _ in
-            if old == field { commit() }
-        }
         .task(id: text) {
             let q = text.trimmingCharacters(in: .whitespaces)
             guard !q.isEmpty else { suggestions = []; return }
@@ -351,10 +359,128 @@ private struct RecipientField<Accessory: View>: View {
         }
     }
 
-    private var typing: Bool { focus.wrappedValue == field || addresses.isEmpty || !text.isEmpty }
+    private var typing: Bool { focus == field || addresses.isEmpty || !text.isEmpty }
+
+    private func typed(from old: String, to raw: String) {
+        let before = AddressInput.clean(old)
+        let next = AddressInput.clean(raw)
+        text = next
+        // More than one new character at once is a paste or an AutoFill.
+        let pasted = next.count - before.count > 1
+        let parsed = Recipients.parse(next)
+        let complete = !parsed.isEmpty && parsed.allSatisfy { Recipients.isAddress($0.email) }
+        let separated = next.last == "," || next.last == ";"
+        // A space ends an address only once it is one: names contain spaces.
+        let spaced = next.last == " " && complete && next.filter({ $0 == "<" }).count == next.filter({ $0 == ">" }).count
+        let quoting = next.filter({ $0 == "\"" }).count % 2 == 1
+        if (pasted && complete) || (separated && !quoting) || spaced { commit() }
+    }
+
+    private func edit(_ a: Address) {
+        commit()
+        remove(a)
+        text = Recipients.text(for: a)
+        focus = field
+    }
+
+    private func remove(_ a: Address) { addresses.removeAll { $0.email == a.email } }
 
     private func add(_ a: Address) {
         if !addresses.contains(where: { $0.email.caseInsensitiveCompare(a.email) == .orderedSame }) { addresses.append(a) }
         suggestions = []
+    }
+}
+
+/// UIKit's text field. SwiftUI's empties itself a moment after an address becomes a pill,
+/// taking with it whatever was typed in between, and says nothing about Backspace in an
+/// empty field. Here both happen while the keystroke is handled.
+private struct AddressInput: UIViewRepresentable {
+    let label: String
+    @Binding var text: String
+    let wantsFocus: Bool
+    let typed: (_ old: String, _ new: String) -> Void
+    let backspace: () -> Void
+    let submit: () -> Void
+    let editing: (_ began: Bool) -> Void
+
+    /// Nothing starts with a space or a separator (a copied address often brings some).
+    static func clean(_ raw: String) -> String {
+        let invisible = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{00A0}\u{200B}\u{200E}\u{200F}\u{2060}\u{FEFF},;"))
+        return String(String.UnicodeScalarView(raw.unicodeScalars.drop { invisible.contains($0) }))
+    }
+
+    final class Field: UITextField {
+        var emptyBackspace: () -> Void = {}
+        override func deleteBackward() {
+            if (text ?? "").isEmpty { emptyBackspace() } else { super.deleteBackward() }
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: AddressInput
+        var last = ""
+        init(_ parent: AddressInput) { self.parent = parent }
+
+        /// Brings the field in line when the text was changed by the code.
+        func show(in field: UITextField) {
+            let wanted = parent.text
+            if AddressInput.clean(field.text ?? "") != wanted { field.text = wanted }
+            last = field.text ?? ""
+        }
+
+        @objc func changed(_ field: UITextField) {
+            // An input method mid-word (Japanese, Chinese) must be left alone.
+            guard field.markedTextRange == nil else { return }
+            parent.typed(last, field.text ?? "")
+            show(in: field)
+        }
+
+        func textFieldShouldReturn(_ field: UITextField) -> Bool {
+            parent.submit()
+            show(in: field)
+            return false
+        }
+
+        func textFieldDidBeginEditing(_ field: UITextField) { parent.editing(true) }
+        func textFieldDidEndEditing(_ field: UITextField) { parent.editing(false) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> Field {
+        let field = Field()
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed), for: .editingChanged)
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.keyboardType = .emailAddress
+        field.textContentType = .emailAddress
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.accessibilityLabel = label
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return field
+    }
+
+    func updateUIView(_ field: Field, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        field.emptyBackspace = { [weak field] in
+            coordinator.parent.backspace()
+            if let field { coordinator.show(in: field) }
+        }
+        // Not `isEnabled`: turning that off ends editing in the middle of a view update.
+        field.isUserInteractionEnabled = context.environment.isEnabled
+        coordinator.show(in: field)
+        if wantsFocus, !field.isFirstResponder {
+            Task { @MainActor in
+                if coordinator.parent.wantsFocus { field.becomeFirstResponder() }
+            }
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Field, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 160, height: uiView.intrinsicContentSize.height)
     }
 }

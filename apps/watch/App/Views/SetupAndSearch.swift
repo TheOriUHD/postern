@@ -107,13 +107,18 @@ struct SearchView: View {
 
     private func search() async {
         guard !query.isEmpty, let api = model.api else { return }
+        // A slow earlier search must not replace the answer to a later one.
+        let asked = query
         searching = true
         failed = false
-        defer { searching = false }
         do {
-            results = try await api.threads(view: "search", search: query, limit: 20).0.threads
+            let found = try await api.threads(view: "search", search: asked, limit: 20).0.threads
+            guard asked == query else { return }
+            results = found
         } catch {
+            guard asked == query else { return }
             failed = true
         }
+        searching = false
     }
 }

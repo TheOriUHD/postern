@@ -129,23 +129,51 @@ export function sameAddress(a: Address | string, b: Address | string): boolean {
   return ea === eb;
 }
 
+// Spaces of every kind, and the invisible characters web pages and chats put around an address.
+const PAD = "\\s\\u00a0\\u200b-\\u200f\\u2060\\ufeff\\u202a-\\u202e,;";
+const PAD_ENDS = new RegExp(`^[${PAD}]+|[${PAD}]+$`, "g");
+const PAD_ONE = new RegExp(`[${PAD}]+`);
+
+/** Pasted text without the invisible characters and separators around it. */
+export function trimAddressText(s: string): string {
+  return s.replace(PAD_ENDS, "");
+}
+
+function cleanEmail(raw: string): string {
+  let s = trimAddressText(raw).replace(/^["'<>()[\]]+|["'<>()[\]]+$/g, "");
+  s = trimAddressText(s);
+  if (/^mailto:/i.test(s)) {
+    s = s.slice(7).split("?")[0]!;
+    try {
+      s = decodeURIComponent(s);
+    } catch {
+      // A stray percent sign: keep it as written.
+    }
+  }
+  // A full stop picked up from the end of a sentence.
+  if (s.includes("@")) s = s.replace(/\.+$/, "");
+  return trimAddressText(s);
+}
+
 /**
- * Parse one address: `Name <a@b.c>`, `"Last, First" <a@b.c>`, `a@b.c`, `<a@b.c>`.
+ * Parse one address: `Name <a@b.c>`, `"Last, First" <a@b.c>`, `a@b.c`, `<a@b.c>`, `mailto:a@b.c`.
  * Returns null when no valid address is present.
  */
 export function parseAddress(input: string): Address | null {
-  const s = input.trim();
+  const s = trimAddressText(input);
   if (!s) return null;
-  const angle = /^(.*)<([^<>]+)>\s*$/.exec(s);
+  // The closing bracket is sometimes left behind when copying.
+  const angle = /^(.*)<([^<>]*)>?$/s.exec(s);
   if (angle) {
-    const email = angle[2]!.trim();
+    const email = cleanEmail(angle[2]!);
     if (!isValidEmail(email)) return null;
-    let name = angle[1]!.trim();
-    if (name.startsWith('"') && name.endsWith('"')) name = name.slice(1, -1).replace(/\\(["\\])/g, "$1");
-    return name ? { name, email } : { email };
+    let name = trimAddressText(angle[1]!);
+    if (name.length > 1 && name.startsWith('"') && name.endsWith('"')) name = name.slice(1, -1).replace(/\\(["\\])/g, "$1");
+    else if (name.length > 1 && name.startsWith("'") && name.endsWith("'")) name = name.slice(1, -1);
+    return name && name.toLowerCase() !== email.toLowerCase() ? { name, email } : { email };
   }
-  const bare = s.replace(/^mailto:/i, "");
-  return isValidEmail(bare) ? { email: bare } : null;
+  const email = cleanEmail(s);
+  return isValidEmail(email) ? { email } : null;
 }
 
 /** Split a list on commas/semicolons/newlines while respecting quotes and angle brackets. */
@@ -154,29 +182,60 @@ export function splitAddressList(input: string): string[] {
   let cur = "";
   let inQuote = false;
   let depth = 0;
+  const push = () => {
+    const piece = trimAddressText(cur);
+    if (piece) out.push(piece);
+    cur = "";
+  };
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!;
     if (ch === '"' && input[i - 1] !== "\\") inQuote = !inQuote;
     else if (!inQuote && ch === "<") depth++;
     else if (!inQuote && ch === ">") depth = Math.max(0, depth - 1);
-    if (!inQuote && depth === 0 && (ch === "," || ch === ";" || ch === "\n")) {
-      if (cur.trim()) out.push(cur.trim());
-      cur = "";
+    if (!inQuote && depth === 0 && (ch === "," || ch === ";" || ch === "\n" || ch === "\r")) {
+      push();
       continue;
     }
     cur += ch;
   }
-  if (cur.trim()) out.push(cur.trim());
+  push();
   return out;
 }
 
+/**
+ * Every address in what was typed or pasted: one, or a list split by commas, semicolons, lines
+ * or spaces. What is no address comes back in `invalid`, so the field can mark it.
+ */
 export function parseAddressList(input: string): { valid: Address[]; invalid: string[] } {
+  // "Doe, Jane <jane@x.test>", as some mail programs copy it: the first comma is part of the name.
+  const pieces: string[] = [];
+  let surname: string | null = null;
+  for (const piece of splitAddressList(input)) {
+    if (/^[\p{L}'\u2019. -]+$/u.test(piece)) {
+      if (surname !== null) pieces.push(surname);
+      surname = piece;
+      continue;
+    }
+    if (surname === null) pieces.push(piece);
+    else if (piece.indexOf("<") > 0) {
+      const open = piece.indexOf("<");
+      pieces.push(`"${surname}, ${trimAddressText(piece.slice(0, open))}" ${piece.slice(open)}`);
+    } else pieces.push(surname, piece);
+    surname = null;
+  }
+  if (surname !== null) pieces.push(surname);
+
   const valid: Address[] = [];
   const invalid: string[] = [];
-  for (const part of splitAddressList(input)) {
-    const a = parseAddress(part);
+  for (const piece of pieces) {
+    const words = piece.includes("<") ? [] : piece.split(PAD_ONE).map(cleanEmail).filter(Boolean);
+    if (words.length > 1 && words.every(isValidEmail)) {
+      valid.push(...words.map((email) => ({ email })));
+      continue;
+    }
+    const a = parseAddress(piece);
     if (a) valid.push(a);
-    else invalid.push(part);
+    else invalid.push(piece);
   }
   return { valid, invalid };
 }

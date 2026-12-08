@@ -201,8 +201,10 @@ export function emailScript(mode: "inline" | "full", opts: { relight?: boolean }
     if(inline){
       root.style.zoom='';
       scale=1;
-      var sw=Math.max(root.scrollWidth,document.body.scrollWidth);
-      if(sw>vw+4){scale=Math.max(0.4,vw/sw);root.style.zoom=String(scale);}
+      // Against the room inside the page's margins: #mc-root clips what sticks out.
+      var room=root.clientWidth||vw;
+      var sw=root.scrollWidth;
+      if(sw>room+1){scale=Math.max(0.4,room/sw);root.style.zoom=String(scale);}
     }else{
       var w=Math.max(root.scrollWidth,document.body.scrollWidth);
       var meta=document.querySelector('meta[name=viewport]');

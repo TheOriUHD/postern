@@ -3,6 +3,7 @@ import type { Address, Draft, Template } from "@postern/protocol";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, AppState, Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
@@ -34,6 +35,7 @@ import { addAddresses, fieldsFromDraft, fieldsFromPrefill, pickIdentity, type Co
 import { useDraftOwner } from "@/lib/draftOwner";
 import { DraftSession, syncLocalDrafts } from "@/lib/draftSession";
 import { haptic } from "@/lib/haptics";
+import { keyboardScroll } from "@/lib/keyboardScroll";
 import { isEditing, setEditing, useLocalDrafts } from "@/lib/localDrafts";
 import { registerPick } from "@/lib/pickerBridge";
 import { actionSheet } from "@/lib/sheet";
@@ -192,6 +194,8 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
   const subjectRef = useRef<SubjectFieldHandle>(null);
   const bodyRef = useRef<BodyEditorHandle>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  // The list runs under the header, so its top is that far above offset 0.
+  const headerHeight = useHeaderHeight();
   // What the user changed by hand: the server's version of a reply never overwrites it.
   const touched = useRef({ recipients: false, subject: false, from: false, quote: false });
 
@@ -518,7 +522,8 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
   // ── leaving ──────────────────────────────────────────────────────────────────
 
   // Something would be lost by closing: ask (Cancel and the swipe down both land here).
-  const guard = !leaving && !sending && state.touched && (state.content || uploads.length > 0);
+  // Everything deleted again after a save is caught too, so no blank draft stays behind.
+  const guard = !leaving && !sending && state.touched && (state.content || uploads.length > 0 || state.draftId !== null);
 
   // Swipe down / back while something would be lost: ask instead (the handler is set below).
   const onPrevented = useRef<() => void>(() => undefined);
@@ -544,7 +549,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     setLeaving(false);
     haptic.error();
     if (out.reason === "failed") setLeaveProblem(`${out.message} What you wrote is kept on this ${deviceNoun()}.`);
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    scrollRef.current?.scrollTo({ y: -headerHeight, animated: true });
   };
 
   const deleteAndLeave = () => {
@@ -565,19 +570,22 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     });
   };
 
+  const close = () => {
+    commitRecipients();
+    const s = session.getState();
+    if (!s.touched) leave();
+    else if (s.content || uploads.length > 0) askLeave();
+    else if (s.draftId !== null) deleteAndLeave();
+    else leave();
+  };
+
   useEffect(() => {
-    onPrevented.current = () => {
-      commitRecipients();
-      askLeave();
-    };
+    onPrevented.current = close;
   });
 
   const cancel = () => {
     if (sending || leaving) return;
-    commitRecipients();
-    const s = session.getState();
-    if (s.touched && (s.content || uploads.length > 0)) askLeave();
-    else leave();
+    close();
   };
 
   // ── sending ──────────────────────────────────────────────────────────────────
@@ -717,7 +725,9 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     <>
       <Stack.Screen options={options} />
       <KeyboardAwareScrollView
+        {...keyboardScroll}
         ref={scrollRef}
+        scrollToOverflowEnabled
         style={{ backgroundColor: p.background }}
         contentContainerStyle={{ paddingBottom: insets.bottom + TOOLBAR_HEIGHT + space.xxl }}
         keyboardShouldPersistTaps="handled"

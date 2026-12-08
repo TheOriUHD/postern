@@ -294,6 +294,7 @@
 }
 
 .rcpt-chip-text {
+  cursor: text;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -306,9 +307,6 @@
 }
 
 /* A wrong entry can be clicked to correct it. */
-.rcpt-chip.is-invalid .rcpt-chip-text {
-  cursor: text;
-}
 
 .rcpt-chip button {
   position: relative;

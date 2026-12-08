@@ -1,4 +1,4 @@
-import { isValidEmail, parseAddress, parseAddressList } from "@postern/core";
+import { formatAddress, isValidEmail, parseAddress, parseAddressList, trimAddressText } from "@postern/core";
 import type { Address, Contact } from "@postern/protocol";
 import { Star, X } from "lucide-react";
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -132,6 +132,16 @@ export const RecipientField = forwardRef<RecipientHandle, Props>(function Recipi
     onChangeRef.current(next);
   };
 
+  /** A click on a chip, or Backspace behind it, puts it back into the field as text. */
+  const edit = (a: Address) => {
+    commitText();
+    removeAt(valueRef.current.findIndex((x) => x.email === a.email));
+    const next = isValidEmail(a.email) ? formatAddress(a) : a.email;
+    textRef.current = next;
+    setText(next);
+    inputRef.current?.focus();
+  };
+
   const chipButtons = (from: HTMLElement) => [...(from.closest(".rcpt-chips")?.querySelectorAll<HTMLButtonElement>("button[data-chip]") ?? [])];
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -162,9 +172,7 @@ export const RecipientField = forwardRef<RecipientHandle, Props>(function Recipi
     }
     if (e.key === "Backspace" && !text && value.length) {
       e.preventDefault();
-      const last = value[value.length - 1]!;
-      removeAt(value.length - 1);
-      setText(last.name ? `${last.name} <${last.email}>` : last.email);
+      edit(value[value.length - 1]!);
       return;
     }
     if (e.key === "ArrowLeft" && !text && value.length) {
@@ -207,18 +215,10 @@ export const RecipientField = forwardRef<RecipientHandle, Props>(function Recipi
             <span key={`${a.email}-${i}`} className={cx("rcpt-chip", bad && "is-invalid")} title={bad ? t("Not an email address") : a.name ? `${a.name} <${a.email}>` : a.email}>
               <span
                 className="rcpt-chip-text"
-                onClick={
-                  bad
-                    ? (e) => {
-                        // A wrong entry goes back into the field to be corrected.
-                        e.stopPropagation();
-                        commitText();
-                        removeAt(valueRef.current.findIndex((x) => x === a));
-                        setText(a.email);
-                        inputRef.current?.focus();
-                      }
-                    : undefined
-                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  edit(a);
+                }}
               >
                 {a.name || a.email}
               </span>
@@ -246,7 +246,17 @@ export const RecipientField = forwardRef<RecipientHandle, Props>(function Recipi
           value={text}
           onChange={(e) => {
             navigated.current = false;
-            setText(e.target.value);
+            // Nothing starts with a space or a separator (a copied address often brings some).
+            const next = e.target.value.replace(/^[\s\u200b-\u200f\u2060\ufeff,;]+/, "");
+            textRef.current = next;
+            setText(next);
+            // Phone keyboards send no key for a comma, so the text says it too. A space ends an
+            // address only once it is one (names contain spaces).
+            const quoting = (next.split('"').length - 1) % 2 === 1;
+            if (!quoting && (/[,;]\s*$/.test(next) || (/\s$/.test(next) && parseAddress(next)))) {
+              const { valid, invalid } = parseAddressList(next);
+              if (valid.length && !invalid.length) commitText();
+            }
           }}
           onKeyDown={onKeyDown}
           onFocus={() => setFocused(true)}
@@ -259,9 +269,13 @@ export const RecipientField = forwardRef<RecipientHandle, Props>(function Recipi
           }}
           onPaste={(e) => {
             const pasted = e.clipboardData.getData("text");
-            if (/[,;\n]/.test(pasted)) {
+            const field = e.currentTarget;
+            const replacing = !textRef.current || (field.selectionStart === 0 && field.selectionEnd === field.value.length);
+            const alone = parseAddressList(pasted);
+            const complete = replacing && alone.valid.length > 0 && alone.invalid.length === 0;
+            if (complete || /[,;\n]/.test(trimAddressText(pasted))) {
               e.preventDefault();
-              const { valid, invalid } = parseAddressList(`${textRef.current} ${pasted}`.trim());
+              const { valid, invalid } = replacing ? alone : parseAddressList(`${textRef.current} ${pasted}`);
               add([...valid, ...invalid.map((s) => ({ email: s }))]);
               textRef.current = "";
               setText("");
