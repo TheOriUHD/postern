@@ -18,6 +18,8 @@ struct DraftsView: View {
                 .foregroundStyle(.primary)
                 .swipeActions {
                     Button("Delete", systemImage: "trash", role: .destructive) { delete(d.id) }
+                        // The app tint would otherwise paint it blue.
+                        .tint(.red)
                 }
             }
         }
@@ -49,16 +51,27 @@ struct DraftsView: View {
 
 struct ScheduledView: View {
     let model: MailModel
+    @State private var chosen: ID?
 
     var body: some View {
         List {
             ForEach(model.store.pendingOutbox) { item in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.to.map(\.displayName).joined(separator: ", ")).fontWeight(.medium).lineLimit(1)
-                    Text(item.subject.isEmpty ? "(no subject)" : item.subject).font(.subheadline).lineLimit(1)
-                    Text(item.status == .failed ? item.error ?? "Couldn’t be sent" : "Sends \(MailDate.long(item.sendAt))")
-                        .font(.footnote)
-                        .foregroundStyle(item.status == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                // A tap asks first: editing takes the message out of the queue.
+                Button {
+                    chosen = item.id
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.to.map(\.displayName).joined(separator: ", ")).fontWeight(.medium).lineLimit(1)
+                        Text(item.subject.isEmpty ? "(no subject)" : item.subject).font(.subheadline).lineLimit(1)
+                        Text(item.status == .failed ? item.error ?? "Couldn’t be sent" : "Sends \(MailDate.long(item.sendAt))")
+                            .font(.footnote)
+                            .foregroundStyle(item.status == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                    }
+                }
+                .foregroundStyle(.primary)
+                .confirmationDialog("Scheduled message", isPresented: Binding(get: { chosen == item.id }, set: { if !$0 { chosen = nil } }), titleVisibility: .hidden) {
+                    Button("Edit") { cancel(item.id) }
+                    Button("Send Now") { sendNow(item.id) }
                 }
                 .swipeActions {
                     Button("Edit", systemImage: "pencil") { cancel(item.id) }
@@ -71,6 +84,11 @@ struct ScheduledView: View {
             if model.store.pendingOutbox.isEmpty { ContentUnavailableView("Nothing scheduled", systemImage: "clock.arrow.circlepath") }
         }
         .navigationTitle("Scheduled")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Message", systemImage: "square.and.pencil") { model.compose() }
+            }
+        }
         .refreshable { await model.store.refreshOutbox() }
         .task { await model.store.refreshOutbox() }
     }

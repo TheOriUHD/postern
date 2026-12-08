@@ -13,7 +13,6 @@ struct PosternApp: App {
         WindowGroup {
             RootView(pendingMailto: $pendingMailto)
                 .environment(session)
-                .environment(toasts)
                 .modifier(ToastOverlay())
                 .environment(toasts)
                 .onOpenURL { url in

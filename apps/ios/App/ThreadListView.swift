@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ThreadListView: View {
     @Bindable var model: MailModel
+    /// Several columns are showing, so search belongs to this one rather than the screen's corner.
+    var wide = false
     @State private var editMode = EditMode.inactive
     @State private var picked: Set<ID> = []
 
@@ -23,13 +25,15 @@ struct ThreadListView: View {
         .environment(\.editMode, $editMode)
         .overlay { emptyState }
         .navigationTitle(selecting ? "\(picked.count) selected" : model.title)
-        .searchable(text: $model.searchText, prompt: "Search mail")
-        .searchToolbarBehavior(.minimize)
+        // Left to itself the field lands in the empty conversation column when there is one.
+        .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
+        .searchToolbarBehavior(wide ? .automatic : .minimize)
         .onSubmit(of: .search) { model.submitSearch() }
         .refreshable { await model.refresh() }
         .toolbar { toolbar }
         .safeAreaInset(edge: .top, spacing: 0) { banner }
-        .onChange(of: model.place) {
+        .onChange(of: model.finished) { finishSelecting() }
+        .onChange(of: model.shown) {
             editMode = .inactive
             picked = []
         }
@@ -60,7 +64,7 @@ struct ThreadListView: View {
     }
 
     private var showsFilters: Bool {
-        guard !model.isSearching, case .view("inbox") = model.place ?? .view("inbox") else { return false }
+        guard !model.isSearching, case .view("inbox") = model.shown else { return false }
         return store.mailboxes.count > 1 || store.settings.splitInbox
     }
 
@@ -160,7 +164,10 @@ struct ThreadListView: View {
                 Spacer()
                 Button("Read or Unread", systemImage: "envelope.badge") { model.toggleRead(picked); finishSelecting() }.disabled(picked.isEmpty)
                 Spacer()
-                Menu("More", systemImage: "ellipsis") { ThreadMenu(model: model, ids: picked) }.disabled(picked.isEmpty)
+                Menu("More", systemImage: "ellipsis") { ThreadMenu(model: model, ids: picked) }
+                    // Opened from the bottom, iOS would otherwise list it upside down.
+                    .menuOrder(.fixed)
+                    .disabled(picked.isEmpty)
             }
         } else {
             ToolbarItem(placement: .primaryAction) {
@@ -170,8 +177,10 @@ struct ThreadListView: View {
                 }
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
-            DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            ToolbarSpacer(.fixed, placement: .bottomBar)
+            if !wide {
+                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                ToolbarSpacer(.fixed, placement: .bottomBar)
+            }
             ToolbarItem(placement: .bottomBar) {
                 Button("New Message", systemImage: "square.and.pencil") { model.compose() }
             }

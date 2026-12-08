@@ -60,9 +60,21 @@ final class MailModel {
     let engineOrigin: String?
     @ObservationIgnored let toasts: Toasts
 
+    /// Counts every pick in Mailboxes, the current one included.
+    private(set) var picks = 0
+    func pickAgain() { picks += 1 }
     var place: Place? = .view("inbox") {
-        didSet { if place != oldValue, place != nil { split = nil; mailboxFilter = nil; searchText = ""; search = nil; rebuild() } }
+        didSet {
+            picks += 1
+            guard let place, place != oldValue else { return }
+            shown = place
+            split = nil; mailboxFilter = nil; searchText = ""; search = nil
+            rebuild()
+        }
     }
+    /// What the middle column holds. A phone clears `place` on the way back to Mailboxes,
+    /// and unfolding then has to find the same list again.
+    private(set) var shown = Place.view("inbox")
     var split: String? { didSet { if split != oldValue { rebuild() } } }
     /// The mailbox chips above the unified inbox.
     var mailboxFilter: ID? { didSet { if mailboxFilter != oldValue { rebuild() } } }
@@ -76,6 +88,8 @@ final class MailModel {
     var composing: ComposeRequest?
     var showingSettings = false
     var confirmDelete: Set<ID>?
+    /// Counts finished actions on mail, so a list can leave selection mode after one.
+    private(set) var finished = 0
 
     @ObservationIgnored private var markReadTask: Task<Void, Never>?
 
@@ -95,7 +109,7 @@ final class MailModel {
 
     var query: ThreadQuery {
         var q: ThreadQuery
-        switch place ?? .view("inbox") {
+        switch shown {
         case .view(let v): q = ThreadQuery(view: v)
         case .space(let id): q = ThreadQuery(view: "inbox", space: id)
         case .mailbox(let id): q = ThreadQuery(view: "inbox", mailbox: id)
@@ -135,7 +149,7 @@ final class MailModel {
     }
 
     var title: String {
-        switch place ?? .view("inbox") {
+        switch shown {
         case .view(let v): SmartView.named(v)?.title ?? v
         case .space(let id): store.space(id)?.name ?? "Space"
         case .mailbox(let id): store.mailbox(id)?.title ?? "Inbox"
@@ -211,6 +225,7 @@ final class MailModel {
             }
         }
         guard let note else { return }
+        finished += 1
         if let inverse, !inverse.isEmpty {
             toasts.show(note) { [weak self] in self?.act(inverse) }
         } else {
@@ -312,7 +327,7 @@ final class MailModel {
     func compose() {
         // A new message from the mailbox on screen, when one is.
         var identity: ID?
-        if case .mailbox(let id) = place { identity = store.identities.first { $0.mailboxId == id }?.id }
+        if case .mailbox(let id) = shown { identity = store.identities.first { $0.mailboxId == id }?.id }
         composing = .new(identityId: identity)
     }
 

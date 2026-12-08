@@ -155,6 +155,8 @@ struct AddMailboxView: View {
                             Text(p.examples).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    // On the label, "primary" would still mean the button's blue.
+                    .foregroundStyle(.primary)
                 }
             }
         case .email(let p):

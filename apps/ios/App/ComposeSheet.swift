@@ -29,14 +29,14 @@ struct ComposeSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipientField(label: "To", store: mail.store, addresses: $model.to, focus: $focus, field: .to) {
+                    RecipientField(label: "To", store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $focus, field: .to) {
                         if !showCc && model.cc.isEmpty && model.bcc.isEmpty {
                             Button("Cc/Bcc") { showCc = true }.font(.subheadline)
                         }
                     }
                     if showCc || !model.cc.isEmpty || !model.bcc.isEmpty {
-                        RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, focus: $focus, field: .cc) { EmptyView() }
-                        RecipientField(label: "Bcc", store: mail.store, addresses: $model.bcc, focus: $focus, field: .bcc) { EmptyView() }
+                        RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, text: $model.typedCc, commit: { model.commit(\.typedCc, into: \.cc) }, focus: $focus, field: .cc) { EmptyView() }
+                        RecipientField(label: "Bcc", store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $focus, field: .bcc) { EmptyView() }
                     }
                     from
                     TextField("Subject", text: $model.subject)
@@ -44,10 +44,25 @@ struct ComposeSheet: View {
                         .padding(.vertical, 12)
                     Divider()
                     notices
-                    TextField("Write your message", text: $model.text, axis: .vertical)
+                    // Not a vertical TextField: Return on a hardware keyboard ends editing there.
+                    TextEditor(text: $model.text)
                         .focused($focus, equals: .body)
-                        .lineLimit(8...)
-                        .padding(.vertical, 12)
+                        .scrollDisabled(true)
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: 180, alignment: .top)
+                        .accessibilityLabel("Message")
+                        .overlay(alignment: .topLeading) {
+                            if model.text.isEmpty {
+                                Text("Write your message")
+                                    .foregroundStyle(Color(uiColor: .placeholderText))
+                                    .padding(.horizontal, 5)
+                                    .padding(.top, 8)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .padding(.horizontal, -5)
+                        .padding(.vertical, 4)
                     if let signature = model.signature {
                         Text(ComposeModel.plainText(signature)).foregroundStyle(.secondary).padding(.bottom, 12)
                     }
@@ -75,7 +90,9 @@ struct ComposeSheet: View {
         .interactiveDismissDisabled()
         .task {
             await model.load()
-            focus = model.to.isEmpty ? .to : .body
+            // The fields are disabled while loading and take focus only once that has drawn.
+            try? await Task.sleep(for: .milliseconds(350))
+            if focus == nil { focus = model.to.isEmpty ? .to : .body }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] { model.attach(url: url) }
@@ -94,18 +111,21 @@ struct ComposeSheet: View {
         }
         .sheet(item: $scheduling) { kind in
             NavigationStack {
-                switch kind {
-                case .sendLater:
-                    TimeList(title: "Send Later", presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : "Send Now Instead") {
-                        model.sendAt = $0
-                        scheduling = nil
-                    }
-                case .followUp:
-                    TimeList(title: "Remind Me If No Reply", presets: TimePresets.followUp(), remove: model.followUpAt == nil ? nil : "Remove Reminder") {
-                        model.followUpAt = $0
-                        scheduling = nil
+                Group {
+                    switch kind {
+                    case .sendLater:
+                        TimeList(title: "Send Later", presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : "Send Now Instead") {
+                            model.sendAt = $0
+                            scheduling = nil
+                        }
+                    case .followUp:
+                        TimeList(title: "Remind Me If No Reply", presets: TimePresets.followUp(), remove: model.followUpAt == nil ? nil : "Remove Reminder") {
+                            model.followUpAt = $0
+                            scheduling = nil
+                        }
                     }
                 }
+                .pickerBar { scheduling = nil }
             }
             .presentationDetents([.medium, .large])
         }
@@ -189,6 +209,7 @@ struct ComposeSheet: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Close", systemImage: "xmark") {
+                model.commitRecipients()
                 guard model.nothingToKeep else { confirmDiscard = true; return }
                 Task {
                     _ = await model.closeAndKeep()
@@ -221,6 +242,7 @@ struct ComposeSheet: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button("Send", systemImage: "arrow.up") {
+                model.commitRecipients()
                 if let w = model.warning { asking = w } else { send() }
             }
             .disabled(!model.canSend)
@@ -256,11 +278,12 @@ private struct RecipientField<Accessory: View>: View {
     let label: String
     let store: MailStore
     @Binding var addresses: [Address]
+    @Binding var text: String
+    let commit: () -> Void
     var focus: FocusState<ComposeSheet.Field?>.Binding
     let field: ComposeSheet.Field
     @ViewBuilder let accessory: () -> Accessory
 
-    @State private var text = ""
     @State private var suggestions: [Address] = []
 
     var body: some View {
@@ -284,7 +307,7 @@ private struct RecipientField<Accessory: View>: View {
                         .focused(focus, equals: field)
                         // Folds away once there are addresses and you've moved on.
                         .frame(width: typing ? 160 : 1)
-                        .onSubmit(commit)
+                        .onSubmit { commit() }
                         .onChange(of: text) { _, t in
                             if t.hasSuffix(",") || t.hasSuffix(";") || t.hasSuffix(" ") { commit() }
                         }
@@ -329,12 +352,6 @@ private struct RecipientField<Accessory: View>: View {
     }
 
     private var typing: Bool { focus.wrappedValue == field || addresses.isEmpty || !text.isEmpty }
-
-    private func commit() {
-        let s = text.trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
-        text = ""
-        if !s.isEmpty { add(Address(email: s)) }
-    }
 
     private func add(_ a: Address) {
         if !addresses.contains(where: { $0.email.caseInsensitiveCompare(a.email) == .orderedSame }) { addresses.append(a) }

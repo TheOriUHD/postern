@@ -199,10 +199,11 @@ public enum EmailDocument {
           var last=-1,scale=1,timer=0;
           function post(h){try{window.webkit.messageHandlers.mc.postMessage(h);}catch(e){}}
           function fit(){
-            var vw=document.documentElement.clientWidth||window.innerWidth;
             root.style.zoom='';scale=1;
-            var sw=Math.max(root.scrollWidth,document.body.scrollWidth);
-            if(sw>vw+4){scale=Math.max(0.4,vw/sw);root.style.zoom=String(scale);}
+            // Against the room inside the page's margins: #mc-root clips what sticks out.
+            var vw=root.clientWidth||document.documentElement.clientWidth||window.innerWidth;
+            var sw=root.scrollWidth;
+            if(sw>vw+1){scale=Math.max(0.4,vw/sw);root.style.zoom=String(scale);}
           }
           function measure(){
             timer=0;fit();

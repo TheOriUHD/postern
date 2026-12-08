@@ -46,22 +46,74 @@ private struct MailColumns: View {
     @Bindable var model: MailModel
     // A phone starts in the Inbox, with Mailboxes one step back.
     @State private var compactColumn = NavigationSplitViewColumn.content
+    // Not .automatic: the sidebar button then needs two taps the first time.
+    @State private var columns = NavigationSplitViewVisibility.doubleColumn
+    // Read outside the split view: its narrow columns report "compact" themselves.
+    @Environment(\.horizontalSizeClass) private var width
+    @State private var relaying = false
+    @State private var upright = false
 
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            MailboxesView(model: model)
+        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+            MailboxesView(model: model, wide: width == .regular)
         } content: {
-            switch model.place ?? .view("inbox") {
-            case .drafts: DraftsView(model: model)
-            case .scheduled: ScheduledView(model: model)
-            default: ThreadListView(model: model)
+            Group {
+                switch model.shown {
+                case .drafts: DraftsView(model: model)
+                case .scheduled: ScheduledView(model: model)
+                default:
+                    if relaying {
+                        Color.clear.navigationTitle(model.title)
+                    } else {
+                        ThreadListView(model: model, wide: width == .regular)
+                    }
+                }
             }
+            // As a side column the title stays small; left to itself it flips to large
+            // after selecting.
+            .navigationBarTitleDisplayMode(width == .regular ? .inline : .automatic)
         } detail: {
-            if let detail = model.detail {
+            if relaying {
+                Color.clear
+            } else if let detail = model.detail {
                 ConversationView(model: model, detail: detail)
                     .id(detail.threadId)
             } else {
                 ContentUnavailableView("No conversation open", systemImage: "envelope.open", description: Text("Pick one from the list."))
+            }
+        }
+        // Upright, the list lies over the conversation and iOS starts with it off screen,
+        // which leaves "Pick one from the list" with no list in sight. So it slides in when
+        // nothing is open, and out again once something is picked.
+        .onChange(of: model.openThread) {
+            if upright, width == .regular, model.openThread != nil { columns = .detailOnly }
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { tall in
+            let turnedBack = upright && !tall
+            upright = tall
+            if turnedBack, width == .regular { columns = .doubleColumn }
+            guard tall, width == .regular, model.openThread == nil else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                columns = .detailOnly
+                try? await Task.sleep(for: .milliseconds(50))
+                columns = .doubleColumn
+            }
+        }
+        // On the open Duo, Mailboxes gets out of the way once a place is picked.
+        .onChange(of: model.picks) { if columns == .all { columns = .doubleColumn } }
+        // Unfolding needs two repairs. iOS can come back with the list column hidden. And
+        // folded, search and the actions on a conversation live in a side toolbar that
+        // never hands them back: they return once their column has been without them for
+        // a moment.
+        .onChange(of: width) {
+            guard width == .regular else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if columns == .detailOnly { columns = .doubleColumn }
+                relaying = true
+                try? await Task.sleep(for: .milliseconds(100))
+                relaying = false
             }
         }
         .sheet(item: $model.composing) { request in

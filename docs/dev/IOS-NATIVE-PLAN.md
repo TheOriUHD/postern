@@ -37,15 +37,23 @@ The engine comes from `apps/mobile/scripts/build-engine.sh ios`.
 
 ## iPhone Duo
 
-Checked 2026-12-08 in the iOS 27.2 Duo simulator, closed, open and half open. The system
-`NavigationSplitView`, sheets and toolbars already do the right thing, so there is no
-hinge-specific code: half open, the columns split at the hinge and a new message sits on one
-side of it; closed, the toolbar runs down the side next to the camera.
+Checked 2026-12-08 in the iOS 27.2 Duo simulator: closed, open, half open, tabletop (turned
+upright), light and dark. There is no hinge-specific code, but `MailRoot` repairs four things
+the system `NavigationSplitView` gets wrong:
 
-Not checked: the tabletop posture (device rotated, half open), and a real device.
+- **Unfolding** never returns search or the conversation's bottom actions from the folded side
+  toolbar. Both columns are taken out for a tenth of a second (`relaying`), which also resets
+  their scroll position. Remove this once iOS does it itself; test by folding and unfolding.
+- **Unfolding** can come back with the list column hidden.
+- **Upright**, the list starts off screen. It slides in when nothing is open and out again after
+  a pick, and returns as a column when the device is turned back.
+- **A phone clears the picked place** on the way back to Mailboxes, so the list column follows
+  `MailModel.shown`.
+
+Not checked: a real device.
 
 ## Next
 
 1. Push notifications and app lock.
 2. Switch the bundle id to `app.postern`, embed the Watch app, ship it as the iPhone app.
-3. Only if the tabletop posture needs it: `ArrangementView` / `onHingeChange`.
+3. Scroll back to the open conversation after unfolding.

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct MailboxesView: View {
     @Bindable var model: MailModel
+    /// A side column next to the list, which has its own New Message button.
+    var wide = false
     @State private var space: ID?
 
     private var store: MailStore { model.store }
@@ -42,7 +44,7 @@ struct MailboxesView: View {
 
             ForEach(visibleMailboxes) { mailbox in
                 Section {
-                    NavigationLink(value: Place.mailbox(mailbox.id)) {
+                    link(.mailbox(mailbox.id), count: store.counts.mailboxes[mailbox.id] ?? 0) {
                         HStack(spacing: 12) {
                             Circle().fill(Color(hex: mailbox.color)).frame(width: 10, height: 10)
                             VStack(alignment: .leading, spacing: 1) {
@@ -54,15 +56,13 @@ struct MailboxesView: View {
                             }
                         }
                     }
-                    .badge(store.counts.mailboxes[mailbox.id] ?? 0)
                     ForEach(store.folderTree(mailbox: mailbox.id), id: \.folder.id) { entry in
                         let f = entry.folder
                         if f.role == .custom && !f.hidden && f.selectable {
-                            NavigationLink(value: Place.folder(f.id)) {
+                            link(.folder(f.id), count: f.unreadCount) {
                                 Label(f.name, systemImage: "folder")
                                     .padding(.leading, CGFloat(entry.depth) * 14)
                             }
-                            .badge(f.unreadCount)
                         }
                     }
                 }
@@ -71,27 +71,29 @@ struct MailboxesView: View {
             if !store.tags.isEmpty {
                 Section("Tags") {
                     ForEach(store.tags) { tag in
-                        NavigationLink(value: Place.tag(tag.id)) {
+                        link(.tag(tag.id), count: store.counts.tags[tag.id]?.unread ?? 0) {
                             Label {
                                 Text(tag.name)
                             } icon: {
                                 Image(systemName: "tag.fill").foregroundStyle(Color(hex: tag.color))
                             }
                         }
-                        .badge(store.counts.tags[tag.id]?.unread ?? 0)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Mailboxes")
+        .navigationBarTitleDisplayMode(wide ? .inline : .automatic)
         .refreshable { await model.refresh() }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { model.showingSettings = true }
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button("New Message", systemImage: "square.and.pencil") { model.compose() }
+            if !wide {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Message", systemImage: "square.and.pencil") { model.compose() }
+                }
             }
         }
         .task {
@@ -117,9 +119,23 @@ struct MailboxesView: View {
     }
 
     private func row(_ place: Place, _ title: String, _ symbol: String, count: Int) -> some View {
-        NavigationLink(value: place) {
+        link(place, count: count) {
             Label(title, systemImage: symbol)
         }
-        .badge(count)
+    }
+
+    private func link(_ place: Place, count: Int, @ViewBuilder label: () -> some View) -> some View {
+        NavigationLink(value: place) {
+            // Not .badge: it lands outside the chevron.
+            LabeledContent {
+                if count > 0 { Text(count, format: .number).monospacedDigit() }
+            } label: {
+                label()
+            }
+            .contentShape(Rectangle())
+            // The list says nothing when the current place is tapped again. Only that row
+            // listens, and only as a side column: elsewhere a gesture swallows the tap.
+            .simultaneousGesture(TapGesture().onEnded { model.pickAgain() }, isEnabled: wide && model.place == place)
+        }
     }
 }

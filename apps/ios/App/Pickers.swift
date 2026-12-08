@@ -29,14 +29,21 @@ struct PickerSheet: View {
                     TagList(model: model, ids: ids)
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
-            }
+            .pickerBar { dismiss() }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+extension View {
+    /// The small title and close button every picker sheet has.
+    func pickerBar(close: @escaping () -> Void) -> some View {
+        navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark", action: close)
+                }
+            }
     }
 }
 

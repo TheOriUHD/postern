@@ -66,6 +66,8 @@ struct NotificationSettings: View {
                             }
                         }
                     }
+                    // A settings row, not a blue link.
+                    .tint(.primary)
                     .disabled(editMode == .active)
                     .tag(m.id)
                 }
@@ -97,7 +99,7 @@ struct NotificationSettings: View {
                 }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
                 ToolbarItem(placement: .bottomBar) {
-                    Menu("Set…") { choices(picked, current: nil) }.disabled(picked.isEmpty)
+                    Menu("Set…") { choices(picked, current: nil) }.menuOrder(.fixed).disabled(picked.isEmpty)
                 }
             }
         }

@@ -49,6 +49,10 @@ final class ComposeModel {
     var to: [Address] = [] { didSet { changed() } }
     var cc: [Address] = [] { didSet { changed() } }
     var bcc: [Address] = [] { didSet { changed() } }
+    /// Typed in To, Cc or Bcc and not yet made into an address.
+    var typedTo = ""
+    var typedCc = ""
+    var typedBcc = ""
     var subject = "" { didSet { changed() } }
     var text = "" { didSet { if text != oldValue { changed() } } }
     private(set) var signature: String?
@@ -203,6 +207,21 @@ final class ComposeModel {
         return text.isEmpty ? DraftHTML.emptyBody : MailtoLink.textToHTML(text)
     }
 
+    func commit(_ typed: ReferenceWritableKeyPath<ComposeModel, String>, into list: ReferenceWritableKeyPath<ComposeModel, [Address]>) {
+        let s = self[keyPath: typed].trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
+        self[keyPath: typed] = ""
+        if !s.isEmpty, !self[keyPath: list].contains(where: { $0.email.caseInsensitiveCompare(s) == .orderedSame }) {
+            self[keyPath: list].append(Address(email: s))
+        }
+    }
+
+    /// Send and Close must not leave a half-confirmed address behind.
+    func commitRecipients() {
+        commit(\.typedTo, into: \.to)
+        commit(\.typedCc, into: \.cc)
+        commit(\.typedBcc, into: \.bcc)
+    }
+
     private var isEmpty: Bool {
         to.isEmpty && cc.isEmpty && bcc.isEmpty && subject.trimmingCharacters(in: .whitespaces).isEmpty
             && attachments.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && replyMode == nil
@@ -300,7 +319,7 @@ final class ComposeModel {
 
     // MARK: Sending
 
-    var canSend: Bool { phase == .editing && !(to + cc + bcc).isEmpty && !attachments.contains { $0.state == .uploading } }
+    var canSend: Bool { phase == .editing && (!(to + cc + bcc).isEmpty || [typedTo, typedCc, typedBcc].contains { $0.contains("@") }) && !attachments.contains { $0.state == .uploading } }
 
     /// A reason not to send without asking.
     var warning: String? {

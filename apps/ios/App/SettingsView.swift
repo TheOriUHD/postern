@@ -149,9 +149,13 @@ struct SettingsView: View {
                 NavigationLink {
                     MailboxSettingsList(model: model)
                 } label: {
-                    Label("Mailboxes", systemImage: "tray.2")
+                    // Not .badge: it lands outside the chevron.
+                    LabeledContent {
+                        Text(model.mailboxes.count, format: .number)
+                    } label: {
+                        Label("Mailboxes", systemImage: "tray.2")
+                    }
                 }
-                .badge(model.mailboxes.count)
                 NavigationLink {
                     NotificationSettings(model: model)
                 } label: {
@@ -276,7 +280,7 @@ private struct DeviceSettingsList: View {
                 }
                 .swipeActions {
                     if !d.current {
-                        Button("Sign Out", role: .destructive) { revoking = d }
+                        Button("Sign Out", role: .destructive) { revoking = d }.tint(.red)
                     }
                 }
             }
