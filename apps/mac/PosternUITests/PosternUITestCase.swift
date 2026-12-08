@@ -93,7 +93,8 @@ class PosternUITestCase: XCTestCase {
 
     /// The conversation row whose label (senders, subject, snippet, date) contains `text`.
     func row(_ text: String, timeout: TimeInterval = 45) -> XCUIElement {
-        let r = rows.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        // The row's text is its label up to macOS 26 and its value on macOS 27.
+        let r = rows.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch
         XCTAssertTrue(r.waitForExistence(timeout: timeout), "no conversation with “\(text)”")
         return r
     }

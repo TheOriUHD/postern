@@ -48,6 +48,9 @@ struct MailWindowRoot: View {
             }
         }
         .frame(minWidth: 900, minHeight: 520)
+        #if DEBUG
+        .background(DevWindowSize())
+        #endif
         .onAppear { ComposeRouter.shared.openWindow = openWindow }
         .onChange(of: session.phase, initial: true) { _, phase in
             if case .signedOut = phase {
@@ -57,6 +60,32 @@ struct MailWindowRoot: View {
         }
     }
 }
+
+#if DEBUG
+/// Development only: POSTERN_DEV_WINDOW=1280x800 gives the mail window that size in points, at
+/// the top left of the screen, and POSTERN_DEV_APPEARANCE=light|dark the app that appearance
+/// whatever the system uses (the App Store screenshots, PosternUITests/StoreShots).
+private struct DevWindowSize: NSViewRepresentable {
+    final class Sizer: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let look = ProcessInfo.processInfo.environment["POSTERN_DEV_APPEARANCE"] {
+                NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)
+            }
+            let parts = (ProcessInfo.processInfo.environment["POSTERN_DEV_WINDOW"] ?? "").split(separator: "x").compactMap { Double($0) }
+            guard parts.count == 2, window != nil else { return }
+            // After SwiftUI has placed the window.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let window = self?.window, let screen = window.screen else { return }
+                let top = screen.visibleFrame.maxY
+                window.setFrame(NSRect(x: screen.visibleFrame.minX, y: top - parts[1], width: parts[0], height: parts[1]), display: true)
+            }
+        }
+    }
+    func makeNSView(context: Context) -> Sizer { Sizer() }
+    func updateNSView(_ view: Sizer, context: Context) {}
+}
+#endif
 
 /// Sidebar, conversation list and reading pane, with the toolbar, sheets and notices.
 struct MailWindow: View {

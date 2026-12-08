@@ -395,12 +395,12 @@ func (s *seeder) specials() {
 
 	// Phishing (personal).
 	phish := &msgSpec{
-		From: mail.Address{Name: "PayPal", Address: "security@paypa1-support.test"}, To: addrs(youPersonal),
-		Subject: "Your account has been limited – action required", Date: s.ago(0.8), MessageID: s.msgID("paypa1-support.test"),
-		Extra: [][2]string{{"Authentication-Results", "mx.personal.test; spf=fail smtp.mailfrom=paypa1-support.test; dkim=none; dmarc=fail header.from=paypa1-support.test"}},
+		From: mail.Address{Name: "Paylane", Address: "security@pay1ane-support.test"}, To: addrs(youPersonal),
+		Subject: "Your account has been limited – action required", Date: s.ago(0.8), MessageID: s.msgID("pay1ane-support.test"),
+		Extra: [][2]string{{"Authentication-Results", "mx.personal.test; spf=fail smtp.mailfrom=pay1ane-support.test; dkim=none; dmarc=fail header.from=pay1ane-support.test"}},
 		Body: multipart("multipart/alternative",
-			textPart("Dear customer,\n\nWe noticed unusual activity. Your account has been limited. Verify your identity within 24 hours: https://paypal.com.account-verify.paypa1-support.test/login\n\nPayPal Security"),
-			htmlPart(`<html><body><img src="https://paypa1-support.test/logo.png" alt="PayPal"><p>Dear customer,</p><p>We noticed unusual activity. Your account has been <b>limited</b>.</p><p><a href="https://paypal.com.account-verify.paypa1-support.test/login">https://www.paypal.com/myaccount/verify</a></p><p>PayPal Security</p></body></html>`)),
+			textPart("Dear customer,\n\nWe noticed unusual activity. Your account has been limited. Verify your identity within 24 hours: https://paylane.example.account-verify.pay1ane-support.test/login\n\nPaylane Security"),
+			htmlPart(`<html><body><img src="https://pay1ane-support.test/logo.png" alt="Paylane"><p>Dear customer,</p><p>We noticed unusual activity. Your account has been <b>limited</b>.</p><p><a href="https://paylane.example.account-verify.pay1ane-support.test/login">https://www.paylane.example/account/verify</a></p><p>Paylane Security</p></body></html>`)),
 	}
 	s.add("you@personal.test", "INBOX", phish.Date, phish.bytes(s.rnd))
 

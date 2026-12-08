@@ -95,10 +95,14 @@ Checked 2026-12-08: the package is universal, signed for team `WG7XM5NA8P`, sand
 (network client and server, user-selected and Downloads files, print), carries the privacy
 manifest and `ITSAppUsesNonExemptEncryption` = false, and has no updater code.
 
-Still open: macOS platform on the app record, the build upload, screenshots (2880×1800 or
-2560×1600, made-up mail, `scripts/ui-test.sh ScreenshotTour` drives the screen), a TestFlight
-run, and the owner's go to submit. Description, keywords and URLs are the iPhone's with the
-Mac's own wording.
+The first build (0.9.3) was uploaded on 2026-12-08. Screenshots (2560×1600, made-up mail,
+light and dark) are in `apps/mac/store/`; take them again with
+`apps/mac/scripts/ui-test.sh StoreShots` (drives the screen; they are attached to the result
+bundle, flatten the window corners before uploading).
+
+Still open: the macOS platform and listing on the app record, a TestFlight run, and the
+owner's go to submit. Description, keywords and URLs are the iPhone's with the Mac's own
+wording.
 
 Review notes for the Mac version:
 
