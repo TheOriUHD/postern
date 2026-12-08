@@ -32,7 +32,11 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
 /// Every request carries `X-MC-Client` (the CSRF header the protocol requires on every
 /// non-GET) and, when known, `Authorization: Bearer`.
 public final class APIClient: Sendable {
+    #if os(macOS)
     public static let clientKind = "desktop"
+    #else
+    public static let clientKind = "ios"
+    #endif
 
     public let baseURL: URL
     public let token: String?

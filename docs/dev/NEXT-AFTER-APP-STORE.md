@@ -11,8 +11,6 @@ awareness. The app is portrait-only (`apps/mobile/app.json`, `orientation`) and 
 layout (`supportsTablet`), so a basic version already runs on the Duo's large inner screen.
 App Store Connect has an iPhone Duo screenshot slot, empty for now.
 
-Estimate: a decent version in a few days, a really good one in one to two weeks.
-
 - **Open (large inner screen):** the iPad two-pane layout (list left, message right), tuned to
   the Duo's aspect ratio.
 - **Half open (laptop posture):** list on top and message below, or message on top and compose

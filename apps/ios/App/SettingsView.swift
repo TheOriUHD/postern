@@ -1,0 +1,293 @@
+import PosternKit
+import SwiftUI
+
+/// What the settings screens edit. Account settings live on the Hub and reach every device.
+@MainActor
+@Observable
+final class SettingsModel {
+    let store: MailStore
+    private let toasts: Toasts
+    private(set) var account = SettingsAccount.defaults
+    private(set) var mailboxes: [AccountsMailbox] = []
+    private(set) var devices: [DevicesDevice] = []
+    private(set) var loaded = false
+
+    init(store: MailStore, toasts: Toasts) {
+        self.store = store
+        self.toasts = toasts
+    }
+
+    func load() async {
+        do {
+            account = try await store.api.settingsDocument().account
+            mailboxes = try await store.api.mailboxesFull().sorted { $0.sortOrder < $1.sortOrder }
+            loaded = true
+        } catch {
+            toasts.show("Couldn’t load settings: \(error.localizedDescription)")
+        }
+    }
+
+    func loadDevices() async {
+        do { devices = try await store.api.devices() } catch { toasts.show("Couldn’t load your devices: \(error.localizedDescription)") }
+    }
+
+    /// Changes one account setting: shown at once, put back if the Hub says no.
+    func set(_ key: SettingsAccount.CodingKeysPublic, _ value: JSONValue) {
+        let before = account
+        let patch = SettingsPatch.account(key, value)
+        account = patch.applied(to: SettingsDocument(account: account, device: .defaults)).account
+        Task {
+            do {
+                account = try await store.api.updateSettings(patch).account
+                await store.pull()
+            } catch {
+                account = before
+                toasts.show("That couldn’t be saved: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func binding<T: Hashable>(_ path: KeyPath<SettingsAccount, T>, _ key: SettingsAccount.CodingKeysPublic, _ json: @escaping (T) -> JSONValue) -> Binding<T> {
+        Binding(get: { self.account[keyPath: path] }, set: { self.set(key, json($0)) })
+    }
+
+    /// The same notification choice on one mailbox or several.
+    func setNotify(_ ids: Set<ID>, _ notify: AccountsMailbox.Notify) {
+        for i in mailboxes.indices where ids.contains(mailboxes[i].id) && mailboxes[i].notify != notify {
+            let before = mailboxes[i]
+            mailboxes[i].notify = notify
+            Task {
+                do {
+                    _ = try await store.api.updateMailbox(before.id, notify: notify)
+                } catch {
+                    if let j = mailboxes.firstIndex(where: { $0.id == before.id }) { mailboxes[j] = before }
+                    toasts.show("That choice couldn’t be saved. Try again.")
+                }
+            }
+        }
+    }
+
+    func rename(_ id: ID, _ name: String) async {
+        do {
+            _ = try await store.api.updateMailbox(id, displayName: name)
+            await load()
+            await store.pull()
+        } catch {
+            toasts.show("Couldn’t rename it: \(error.localizedDescription)")
+        }
+    }
+
+    func resync(_ id: ID) async {
+        do {
+            try await store.api.resyncMailbox(id)
+            toasts.show("Downloading again")
+        } catch {
+            toasts.show("Couldn’t start that: \(error.localizedDescription)")
+        }
+    }
+
+    func remove(_ id: ID) async {
+        do {
+            try await store.api.removeMailbox(id)
+            await store.pull()
+            await load()
+        } catch {
+            toasts.show("Couldn’t remove it: \(error.localizedDescription)")
+        }
+    }
+
+    func revoke(_ id: ID) async {
+        do {
+            try await store.api.revokeDevice(id)
+            await loadDevices()
+        } catch {
+            toasts.show("Couldn’t sign that device out: \(error.localizedDescription)")
+        }
+    }
+}
+
+struct SettingsView: View {
+    @State private var model: SettingsModel?
+    let mail: MailModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Toasts.self) private var toasts
+    @Environment(AppSession.self) private var session
+    @State private var confirmSignOut = false
+
+    init(model: MailModel) {
+        mail = model
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let model {
+                    form(model)
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark") { dismiss() }
+                }
+            }
+        }
+        .modifier(ToastOverlay())
+        .task {
+            let m = SettingsModel(store: mail.store, toasts: toasts)
+            model = m
+            await m.load()
+        }
+    }
+
+    private func form(_ model: SettingsModel) -> some View {
+        Form {
+            Section {
+                NavigationLink {
+                    MailboxSettingsList(model: model)
+                } label: {
+                    Label("Mailboxes", systemImage: "tray.2")
+                }
+                .badge(model.mailboxes.count)
+                NavigationLink {
+                    NotificationSettings(model: model)
+                } label: {
+                    Label("Notifications", systemImage: "bell")
+                }
+                NavigationLink {
+                    ReadingSettings(model: model)
+                } label: {
+                    Label("Reading and Writing", systemImage: "text.alignleft")
+                }
+                NavigationLink {
+                    SwipeSettings(model: model)
+                } label: {
+                    Label("Swipe Actions", systemImage: "hand.draw")
+                }
+                NavigationLink {
+                    DeviceSettingsList(model: model)
+                } label: {
+                    Label("Devices", systemImage: "laptopcomputer.and.iphone")
+                }
+            }
+            Section {
+                LabeledContent("Signed in as", value: mail.store.user?.email ?? "")
+                LabeledContent("Hub", value: session.saved.flatMap { URL(string: $0.hubURL)?.host() } ?? "")
+                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                    .confirmationDialog("Sign out of Postern?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                        Button("Sign Out", role: .destructive) {
+                            dismiss()
+                            Task { await session.signOut() }
+                        }
+                    } message: {
+                        Text("Mail stored on this device is removed. Your mailboxes stay on your Hub.")
+                    }
+            }
+        }
+    }
+}
+
+private struct ReadingSettings: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section("Inbox") {
+                Toggle("Split inbox", isOn: model.binding(\.splitInbox, .splitInbox) { .bool($0) })
+                Toggle("Screen new senders", isOn: model.binding(\.screener, .screener) { .bool($0) })
+                Picker("List density", selection: model.binding(\.density, .density) { .string($0.rawValue) }) {
+                    Text("Comfortable").tag(SettingsAccount.Density.comfortable)
+                    Text("Compact").tag(SettingsAccount.Density.compact)
+                }
+            }
+            Section("Reading") {
+                Picker("Mark as read", selection: model.binding(\.markReadOnOpen, .markReadOnOpen) { .string($0.rawValue) }) {
+                    Text("When opened").tag(SettingsAccount.MarkRead.immediately)
+                    Text("After 2 seconds").tag(SettingsAccount.MarkRead.delay)
+                    Text("Never").tag(SettingsAccount.MarkRead.never)
+                }
+                Picker("Remote pictures", selection: model.binding(\.remoteImages, .remoteImages) { .string($0.rawValue) }) {
+                    Text("Ask first").tag(SettingsAccount.RemoteImages.block)
+                    Text("From known senders").tag(SettingsAccount.RemoteImages.known)
+                    Text("Always").tag(SettingsAccount.RemoteImages.allow)
+                }
+                Picker("After archiving", selection: model.binding(\.afterArchive, .afterArchive) { .string($0.rawValue) }) {
+                    Text("Next conversation").tag(SettingsAccount.AfterArchive.next)
+                    Text("Previous conversation").tag(SettingsAccount.AfterArchive.previous)
+                    Text("Back to the list").tag(SettingsAccount.AfterArchive.list)
+                }
+            }
+            Section("Writing") {
+                Picker("Reply button", selection: model.binding(\.defaultReply, .defaultReply) { .string($0.rawValue) }) {
+                    Text("Reply").tag(SettingsAccount.DefaultReply.reply)
+                    Text("Reply all").tag(SettingsAccount.DefaultReply.replyAll)
+                }
+                Picker("Undo send", selection: model.binding(\.undoSendSeconds, .undoSendSeconds) { .number(Double($0)) }) {
+                    ForEach([0, 5, 10, 20, 30], id: \.self) { s in
+                        Text(s == 0 ? "Off" : "\(s) seconds").tag(s)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Reading and Writing")
+    }
+}
+
+private struct SwipeSettings: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Form {
+            picker("Swipe right", \.swipeRight, .swipeRight)
+            picker("Swipe left", \.swipeLeft, .swipeLeft)
+        }
+        .navigationTitle("Swipe Actions")
+    }
+
+    private func picker(_ title: String, _ path: KeyPath<SettingsAccount, SettingsAccount.Swipe>, _ key: SettingsAccount.CodingKeysPublic) -> some View {
+        Picker(title, selection: model.binding(path, key) { .string($0.rawValue) }) {
+            Text("Archive").tag(SettingsAccount.Swipe.archive)
+            Text("Trash").tag(SettingsAccount.Swipe.trash)
+            Text("Read or unread").tag(SettingsAccount.Swipe.read)
+            Text("Star").tag(SettingsAccount.Swipe.flag)
+            Text("Snooze").tag(SettingsAccount.Swipe.snooze)
+            Text("Nothing").tag(SettingsAccount.Swipe.none)
+        }
+        .pickerStyle(.inline)
+    }
+}
+
+private struct DeviceSettingsList: View {
+    let model: SettingsModel
+    @State private var revoking: DevicesDevice?
+
+    var body: some View {
+        List {
+            ForEach(DevicesDevice.sorted(model.devices, current: model.store.device?.id)) { d in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.name)
+                    Text(d.current ? "This device" : d.lastSeenAt.map { "Last seen \(MailDate.short($0))" } ?? d.platform)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .swipeActions {
+                    if !d.current {
+                        Button("Sign Out", role: .destructive) { revoking = d }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Devices")
+        .task { await model.loadDevices() }
+        .refreshable { await model.loadDevices() }
+        .confirmationDialog("Sign out \(revoking?.name ?? "this device")?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) {
+                if let id = revoking?.id { Task { await model.revoke(id) } }
+            }
+        }
+    }
+}

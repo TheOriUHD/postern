@@ -20,7 +20,7 @@ public enum EngineError: Error, LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .signedOut: "Your Hub signed this Mac out."
+        case .signedOut: "Your Hub signed \(EngineHost.thisDevice) out."
         case .startFailed(let m): "The mail engine couldn't start: \(m)"
         case .badAnswer(let m): "The mail engine gave an unexpected answer (\(m))."
         case .notLinked: "This build doesn't include the mail engine."
@@ -104,6 +104,15 @@ public enum EngineHost {
     public static func hubKey(_ hubURL: String) -> String {
         let digest = SHA256.hash(data: Data(hubURL.lowercased().utf8))
         return digest.map { String(format: "%02x", $0) }.joined().prefix(20).description
+    }
+
+    /// How the sign-in messages name the device the app runs on.
+    public static var thisDevice: String {
+        #if os(macOS)
+        "this Mac"
+        #else
+        "this device"
+        #endif
     }
 
     public static func dataDir(for hubURL: String) -> URL {

@@ -1,0 +1,370 @@
+import Observation
+import PosternKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// What a new message starts from.
+struct ComposeRequest: Identifiable, Hashable {
+    enum Kind: Hashable {
+        case new(identityId: ID?)
+        case reply(mode: ReplyMode, messageId: ID, threadId: ID)
+        case draft(id: ID)
+        case mailto(MailtoLink)
+    }
+
+    let id = UUID()
+    var kind: Kind
+
+    static func new(identityId: ID? = nil) -> ComposeRequest { .init(kind: .new(identityId: identityId)) }
+}
+
+struct ComposeAttachment: Identifiable, Equatable {
+    enum State: Equatable { case uploading, done(Upload), failed(String) }
+    let id = UUID()
+    var filename: String
+    var size: Int64
+    var state: State
+
+    var upload: Upload? { if case .done(let u) = state { u } else { nil } }
+}
+
+/// One message being written, saved as a draft shortly after the last change and sent from
+/// there. The text is edited as plain text; formatting written on another device is kept as
+/// long as the text isn't changed here.
+@MainActor
+@Observable
+final class ComposeModel {
+    enum Phase: Equatable { case loading, editing, sending, done, failed(String) }
+
+    let store: MailStore
+    private let request: ComposeRequest
+    private(set) var phase: Phase = .loading
+    private(set) var saveError: String?
+
+    private var draftId: PosternKit.ID
+    private var created = false
+    private var baseUpdatedAt: String?
+
+    var identityId: PosternKit.ID? { didSet { if identityId != oldValue { identityChanged(from: oldValue) } } }
+    var to: [Address] = [] { didSet { changed() } }
+    var cc: [Address] = [] { didSet { changed() } }
+    var bcc: [Address] = [] { didSet { changed() } }
+    var subject = "" { didSet { changed() } }
+    var text = "" { didSet { if text != oldValue { changed() } } }
+    private(set) var signature: String?
+    private var signatureRemoved = false
+    private(set) var quote = ""
+    private(set) var attachments: [ComposeAttachment] = []
+    var sendAt: Date?
+    var followUpAt: Date?
+
+    private(set) var replyMode: ReplyMode?
+    private var inReplyToMessageId: PosternKit.ID?
+    private var forwardOfMessageId: PosternKit.ID?
+    private var includeOriginalAttachments = false
+    private var inReplyToHeader: String?
+    private var referencesHeader: [String]?
+
+    /// The body as it was loaded, so unchanged text goes back exactly as it came.
+    private var loadedHTML = ""
+    private var loadedText = ""
+    private var inlineIds: [PosternKit.ID] = []
+    private var saveTask: Task<Void, Never>?
+    private var loadingContent = true
+
+    init(store: MailStore, request: ComposeRequest) {
+        self.store = store
+        self.request = request
+        if case .draft(let id) = request.kind {
+            draftId = id
+        } else {
+            let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+            draftId = "drf_" + String((0..<26).map { _ in chars.randomElement()! })
+        }
+    }
+
+    var identity: Identity? { store.identity(identityId) }
+
+    var title: String {
+        let s = subject.trimmingCharacters(in: .whitespaces)
+        if !s.isEmpty { return s }
+        return switch replyMode {
+        case .reply, .replyAll: "Reply"
+        case .forward: "Forward"
+        case nil: "New Message"
+        }
+    }
+
+    var hasFormatting: Bool { loadedHTML.contains(/<(b|strong|i|em|u|a|ul|ol|img|table|h[1-6]|blockquote)[\s>\/]/) }
+
+    // MARK: Loading
+
+    func load() async {
+        defer {
+            loadingContent = false
+            if phase == .loading { phase = .editing }
+        }
+        switch request.kind {
+        case .new(let identity):
+            identityId = identity ?? store.defaultIdentity?.id
+            signature = nonEmpty(self.identity?.signatureHtml)
+        case .mailto(let link):
+            identityId = store.defaultIdentity?.id
+            to = link.to
+            cc = link.cc
+            bcc = link.bcc
+            subject = link.subject
+            text = link.body
+            signature = nonEmpty(identity?.signatureHtml)
+        case .reply(let mode, let messageId, _):
+            replyMode = mode
+            do {
+                let p = try await store.api.prefill(mode: mode, messageId: messageId)
+                identityId = p.identityId ?? store.defaultIdentity?.id
+                (to, cc, bcc, subject) = (p.to, p.cc, p.bcc, p.subject)
+                replyMode = p.replyMode ?? mode
+                inReplyToMessageId = p.inReplyToMessageId
+                forwardOfMessageId = p.forwardOfMessageId
+                includeOriginalAttachments = p.includeOriginalAttachments ?? false
+                inReplyToHeader = p.inReplyToHeader
+                referencesHeader = p.referencesHeader
+                take(html: p.html, reply: true)
+                if signature == nil && !signatureRemoved { signature = nonEmpty(identity?.signatureHtml) }
+            } catch {
+                phase = .failed(error.localizedDescription)
+            }
+        case .draft(let id):
+            do {
+                var found = store.drafts.first { $0.id == id }
+                if found == nil { found = try await store.api.drafts().first { $0.id == id } }
+                guard let d = found else {
+                    phase = .failed("This draft is gone.")
+                    return
+                }
+                created = true
+                baseUpdatedAt = d.updatedAtRaw
+                identityId = d.identityId
+                (to, cc, bcc, subject) = (d.to, d.cc, d.bcc, d.subject)
+                replyMode = d.replyMode
+                inReplyToMessageId = d.inReplyToMessageId
+                forwardOfMessageId = d.forwardOfMessageId
+                includeOriginalAttachments = d.includeOriginalAttachments
+                inReplyToHeader = d.inReplyToHeader
+                referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
+                take(html: d.html, reply: d.replyMode != nil)
+                attachments = d.attachments.filter { $0.contentId == nil }.map { ComposeAttachment(filename: $0.filename, size: $0.size, state: .done($0)) }
+                inlineIds = d.attachments.filter { $0.contentId != nil }.map(\.id)
+            } catch {
+                phase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    private func take(html: String, reply: Bool) {
+        let parts = DraftHTML.split(html, reply: reply)
+        signature = parts.signature
+        signatureRemoved = parts.signatureRemoved
+        quote = parts.quote
+        loadedHTML = parts.body
+        loadedText = Self.plainText(parts.body)
+        text = loadedText
+    }
+
+    private func nonEmpty(_ s: String?) -> String? {
+        guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return s
+    }
+
+    private func identityChanged(from old: PosternKit.ID?) {
+        guard !loadingContent else { return }
+        // Swap the signature only while it is still the previous sender's.
+        if !signatureRemoved, signature == nonEmpty(store.identity(old)?.signatureHtml) || signature == nil {
+            signature = nonEmpty(identity?.signatureHtml)
+        }
+        changed()
+    }
+
+    /// Readable text of a bit of draft HTML.
+    static func plainText(_ html: String) -> String {
+        var s = html.replacingOccurrences(of: "\n", with: " ")
+        s = s.replacingOccurrences(of: #"<br\s*/?>\s*</(p|div)>"#, with: "</$1>", options: [.regularExpression, .caseInsensitive])
+        s = s.replacingOccurrences(of: #"<br\s*/?>|</(p|div|li|h[1-6]|blockquote|tr)>"#, with: "\n", options: [.regularExpression, .caseInsensitive])
+        s = s.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
+        for (entity, char) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")] {
+            s = s.replacingOccurrences(of: entity, with: char)
+        }
+        return s.trimmingCharacters(in: .newlines)
+    }
+
+    // MARK: Saving
+
+    private var bodyHTML: String {
+        if !loadedHTML.isEmpty && text == loadedText { return loadedHTML }
+        return text.isEmpty ? DraftHTML.emptyBody : MailtoLink.textToHTML(text)
+    }
+
+    private var isEmpty: Bool {
+        to.isEmpty && cc.isEmpty && bcc.isEmpty && subject.trimmingCharacters(in: .whitespaces).isEmpty
+            && attachments.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && replyMode == nil
+    }
+
+    private var input: DraftInput {
+        let html = DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote))
+        return DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
+                          attachmentIds: attachments.compactMap { $0.upload?.id } + inlineIds,
+                          replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
+                          includeOriginalAttachments: replyMode == .forward ? includeOriginalAttachments : nil,
+                          inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
+    }
+
+    private func changed() {
+        guard !loadingContent, phase == .editing else { return }
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled, let self else { return }
+            // save() cancels a pending autosave; this one is no longer pending.
+            self.saveTask = nil
+            await self.save()
+        }
+    }
+
+    @discardableResult
+    private func save(force: Bool = false) async -> Bool {
+        saveTask?.cancel()
+        if !created && isEmpty && !force { return true }
+        do {
+            var body = input
+            let d: Draft
+            if created {
+                do {
+                    d = try await store.api.updateDraft(draftId, body)
+                } catch let e as APIError where e.isNotFound {
+                    d = try await create(&body)
+                } catch let e as APIError where e.isConflict {
+                    // Changed on another device meanwhile: keep both, this one as a new draft.
+                    d = try await create(&body)
+                }
+            } else {
+                d = try await store.api.createDraft(body)
+                created = true
+            }
+            baseUpdatedAt = d.updatedAtRaw
+            store.noteDraft(d)
+            saveError = nil
+            return true
+        } catch {
+            saveError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func create(_ body: inout DraftInput) async throws -> Draft {
+        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        draftId = "drf_" + String((0..<26).map { _ in chars.randomElement()! })
+        body.id = draftId
+        body.baseUpdatedAt = nil
+        return try await store.api.createDraft(body)
+    }
+
+    // MARK: Attachments
+
+    func attach(url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        attach(data: data, filename: url.lastPathComponent, contentType: UTType(filenameExtension: url.pathExtension)?.preferredMIMEType)
+    }
+
+    func attach(data: Data, filename: String, contentType: String?) {
+        let a = ComposeAttachment(filename: filename, size: Int64(data.count), state: .uploading)
+        attachments.append(a)
+        Task {
+            let state: ComposeAttachment.State
+            do {
+                state = .done(try await store.api.upload(data: data, filename: filename, contentType: contentType ?? "application/octet-stream"))
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            if let i = attachments.firstIndex(where: { $0.id == a.id }) {
+                attachments[i].state = state
+                changed()
+            }
+        }
+    }
+
+    func remove(_ id: UUID) {
+        attachments.removeAll { $0.id == id }
+        changed()
+    }
+
+    // MARK: Sending
+
+    var canSend: Bool { phase == .editing && !(to + cc + bcc).isEmpty && !attachments.contains { $0.state == .uploading } }
+
+    /// A reason not to send without asking.
+    var warning: String? {
+        let bad = (to + cc + bcc).map(\.email).filter { $0.wholeMatch(of: /[^@\s<>()",;]+@[^@\s<>()",;]+\.[^@\s<>()",;]+/) == nil }
+        if !bad.isEmpty { return "\(bad.joined(separator: ", ")) doesn’t look like an email address." }
+        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { return "A file couldn’t be uploaded and won’t be sent." }
+        if subject.trimmingCharacters(in: .whitespaces).isEmpty { return "This message has no subject." }
+        let lower = text.lowercased()
+        if attachments.isEmpty && !includeOriginalAttachments && ["attached", "attachment", "enclosed", "anbei", "angehängt", "im anhang"].contains(where: lower.contains) {
+            return "You mention an attachment, but none is added."
+        }
+        return nil
+    }
+
+    func send() async -> OutboxItem? {
+        phase = .sending
+        guard await save(force: true) else {
+            phase = .failed(saveError ?? "The draft couldn’t be saved.")
+            return nil
+        }
+        do {
+            let undo = sendAt == nil ? store.settings.undoSendSeconds : nil
+            let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt))
+            store.noteOutbox(item)
+            store.forgetDraft(draftId)
+            phase = .done
+            return item
+        } catch {
+            phase = .failed(error.localizedDescription)
+            return nil
+        }
+    }
+
+    func keepEditing() { phase = .editing }
+
+    func discard() async {
+        saveTask?.cancel()
+        phase = .done
+        if created {
+            try? await store.api.deleteDraft(draftId)
+            store.forgetDraft(draftId)
+        }
+    }
+
+    /// Nothing written yet, or a reply nobody has touched: closing needn't ask.
+    var nothingToKeep: Bool {
+        isEmpty || (!created && replyMode != nil && text == loadedText && attachments.isEmpty)
+    }
+
+    /// Closing keeps the draft; an empty new one is dropped. Returns true when one was kept.
+    func closeAndKeep() async -> Bool {
+        guard phase == .editing else { return false }
+        if isEmpty {
+            await discard()
+            return false
+        }
+        // An untouched reply leaves nothing behind.
+        if !created && replyMode != nil && text == loadedText && attachments.isEmpty {
+            phase = .done
+            return false
+        }
+        saveTask?.cancel()
+        let ok = await save(force: true)
+        phase = .done
+        return ok
+    }
+}

@@ -1,0 +1,243 @@
+import PosternKit
+import QuickLook
+import SwiftUI
+
+struct ConversationView: View {
+    let model: MailModel
+    let detail: ThreadDetailStore
+    @State private var preview: URL?
+    @State private var opening: ID?
+
+    private var store: MailStore { model.store }
+    private var thread: ThreadSummary? { detail.thread }
+    private var ids: Set<ID> { [detail.threadId] }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header
+                Divider()
+                ForEach(detail.messages) { message in
+                    MessageView(model: model, detail: detail, message: message, opening: opening) { open($0) }
+                    Divider()
+                }
+                if let last = detail.messages.last(where: { !$0.isDraft }) {
+                    replyRow(last)
+                }
+            }
+            // Mail stays readable on a wide screen.
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
+        }
+        .overlay {
+            if detail.messages.isEmpty {
+                if let error = detail.error {
+                    ContentUnavailableView("Couldn’t open this conversation", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else {
+                    ProgressView()
+                }
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbar }
+        .quickLookPreview($preview)
+        .onChange(of: detail.messages.isEmpty && !detail.isLoading) { _, gone in
+            if gone, detail.error == nil { model.openThread = nil }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(thread?.subject.isEmpty == false ? thread!.subject : "(no subject)")
+                .font(.title2.bold())
+                .textSelection(.enabled)
+            if let thread {
+                Flow(spacing: 8) {
+                    ForEach(thread.mailboxIds, id: \.self) { id in
+                        if let m = store.mailbox(id) { Chip(text: m.email, color: Color(hex: m.color)) }
+                    }
+                    ForEach(thread.tagIds, id: \.self) { id in
+                        if let t = store.tag(id) { Chip(text: t.name, color: Color(hex: t.color)) }
+                    }
+                    if let d = thread.snoozedUntil { Chip(text: "Snoozed until \(MailDate.long(d))", color: .purple, symbol: "clock") }
+                    if let d = thread.followUpAt { Chip(text: "Follow up \(MailDate.long(d))", color: .orange, symbol: "bell") }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private func replyRow(_ message: Message) -> some View {
+        Flow(spacing: 20) {
+            Button("Reply", systemImage: "arrowshape.turn.up.left") { model.reply(.reply, to: message) }
+            if message.to.count + message.cc.count > 1 {
+                Button("Reply all", systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
+            }
+            Button("Forward", systemImage: "arrowshape.turn.up.right") { model.reply(.forward, to: message) }
+        }
+        .padding(16)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button(thread?.flagged == true ? "Unstar" : "Star", systemImage: thread?.flagged == true ? "star.fill" : "star") {
+                model.toggleFlag(ids)
+            }
+            Menu("More", systemImage: "ellipsis") {
+                ThreadMenu(model: model, ids: ids)
+                if detail.messages.count > 1 {
+                    Button("Expand All", systemImage: "arrow.up.and.down") { detail.expandAll() }
+                }
+            }
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button("Archive", systemImage: "archivebox") { model.archive(ids) }
+            Spacer()
+            Button("Trash", systemImage: "trash") { model.trash(ids) }
+            Spacer()
+            Button("Move", systemImage: "folder") { model.picker = .move(ids) }
+            Spacer()
+            Button("Snooze", systemImage: "clock") { model.picker = .snooze(ids) }
+            Spacer()
+            Button("Reply", systemImage: "arrowshape.turn.up.left") {
+                if let last = detail.messages.last(where: { !$0.isDraft }) {
+                    model.reply(store.settings.defaultReply == .replyAll ? .replyAll : .reply, to: last)
+                }
+            }
+        }
+    }
+
+    /// Downloads an attachment and shows it in Quick Look.
+    private func open(_ a: PosternKit.Attachment) {
+        guard opening == nil else { return }
+        opening = a.id
+        Task {
+            defer { opening = nil }
+            do {
+                let data = try await store.api.attachmentData(a.id)
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent("attachments/\(a.id)", isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                // The name comes from the mail: keep only its last part.
+                let name = (a.filename as NSString).lastPathComponent
+                let url = folder.appendingPathComponent(name.isEmpty || name == ".." || name == "." ? "attachment" : name)
+                try data.write(to: url)
+                preview = url
+            } catch {
+                model.toasts.show("Couldn’t open the attachment: \(error.localizedDescription)")
+            }
+        }
+    }
+}
+
+private struct MessageView: View {
+    let model: MailModel
+    let detail: ThreadDetailStore
+    let message: Message
+    let opening: ID?
+    let open: (PosternKit.Attachment) -> Void
+    @State private var showDetails = false
+
+    private var expanded: Bool { detail.isExpanded(message.id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                if message.isDraft { model.open(draft: message.id) } else { detail.toggle(message.id) }
+            } label: {
+                head
+            }
+            .buttonStyle(.plain)
+
+            if expanded && !message.isDraft {
+                Button {
+                    showDetails.toggle()
+                } label: {
+                    Label("Details", systemImage: showDetails ? "chevron.up" : "chevron.down")
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline)
+                }
+                if showDetails { details }
+                ForEach(message.warnings, id: \.self) { w in
+                    Label(w.message, systemImage: "exclamationmark.shield")
+                        .font(.subheadline)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                }
+                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin)
+                attachments
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var head: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Avatar(address: message.from)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(message.isDraft ? "Draft" : message.from.displayName)
+                        .fontWeight(message.seen ? .semibold : .bold)
+                        .foregroundStyle(message.isDraft ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        .lineLimit(1)
+                    Spacer()
+                    if !message.attachments.isEmpty { Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary) }
+                    Text(MailDate.short(message.date)).font(.footnote).foregroundStyle(.secondary)
+                }
+                Text(expanded ? "to \((message.to + message.cc).map(\.displayName).joined(separator: ", "))" : message.snippet)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            line("From", [message.from])
+            line("To", message.to)
+            line("Cc", message.cc)
+            line("Bcc", message.bcc)
+            Text(MailDate.long(message.date))
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .textSelection(.enabled)
+    }
+
+    @ViewBuilder
+    private func line(_ label: String, _ addresses: [Address]) -> some View {
+        if !addresses.isEmpty {
+            Text("\(label): \(addresses.map { a in a.name.map { "\($0) <\(a.email)>" } ?? a.email }.joined(separator: ", "))")
+        }
+    }
+
+    @ViewBuilder
+    private var attachments: some View {
+        let files = message.attachments.filter { !$0.inline }
+        if !files.isEmpty {
+            Flow(spacing: 8) {
+                ForEach(files) { a in
+                    Button {
+                        open(a)
+                    } label: {
+                        HStack(spacing: 10) {
+                            if opening == a.id { ProgressView() } else { Image(systemName: "doc").font(.title3) }
+                            VStack(alignment: .leading) {
+                                Text(a.filename).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                                Text(a.size.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}

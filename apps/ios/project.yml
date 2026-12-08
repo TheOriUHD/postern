@@ -1,0 +1,68 @@
+# XcodeGen spec for the native iPhone, iPad and iPhone Duo app (docs/dev/IOS-NATIVE-PLAN.md).
+#   cd apps/ios && xcodegen && open Postern.xcodeproj
+# The generated project is not checked in. The mail logic is PosternKit, shared with the Mac app.
+# While the React Native app is the one in the App Store, this one installs beside it.
+name: Postern
+options:
+  bundleIdPrefix: app.postern
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: WG7XM5NA8P
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Postern:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Resources/Assets.xcassets
+    dependencies:
+      - target: PosternKit
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Postern
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Postern connects to your Hub, which may run on your local network.
+        NSCameraUsageDescription: Postern uses the camera to scan the pairing QR code shown by your Hub or another signed-in device.
+        NSFaceIDUsageDescription: Postern uses Face ID to unlock the app when App Lock is on.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [mailto, posternnative]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.native
+        PRODUCT_NAME: Postern
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  PosternKit:
+    type: framework
+    platform: iOS
+    sources:
+      - path: ../mac/PosternKit/Sources
+        excludes: [Updater.swift, UpdateFeed.swift, RichTextHTML.swift]
+    dependencies:
+      - framework: ../mobile/modules/mail-engine/ios/Engine.xcframework
+        embed: false
+      - sdk: Security.framework
+      - sdk: libresolv.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.kit
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES

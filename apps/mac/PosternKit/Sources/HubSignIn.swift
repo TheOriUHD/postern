@@ -111,7 +111,7 @@ public enum HubSignIn {
         let api = APIClient(baseURL: hub, token: nil, edgeHeaders: edgeHeaders ?? [:])
         let auth: AuthResult = try await api.send("POST", "/api/v1/auth/app-token", json: Body(code: code, codeVerifier: verifier))
         guard let token = auth.token, !token.isEmpty else {
-            throw APIError.decoding("the Hub answered without a token for this Mac; update the Hub")
+            throw APIError.decoding("the Hub answered without a token for \(EngineHost.thisDevice); update the Hub")
         }
         return auth
     }

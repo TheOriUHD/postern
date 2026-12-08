@@ -83,7 +83,7 @@ public final class AppSession {
             self.store = store
             phase = .ready
         } catch EngineError.signedOut {
-            await forget(notice: "Your Hub signed this Mac out. Sign in again to continue.")
+            await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
         } catch let e as APIError where e.isUnauthorized {
             await handleRevoked()
         } catch {
@@ -96,7 +96,7 @@ public final class AppSession {
     private func handleRevoked() async {
         let status = EngineHost.status()
         if status.signedOut || !status.running {
-            await forget(notice: "Your Hub signed this Mac out. Sign in again to continue.")
+            await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
         } else if let s = saved {
             // A 401 can also mean the engine restarted with a new local token: start again.
             await connect(s, firstStart: false)
