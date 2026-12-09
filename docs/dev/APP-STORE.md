@@ -101,8 +101,9 @@ apps/ios/scripts/appstore.sh --upload   # upload to App Store Connect; submits n
 The version and build number are `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
 `apps/ios/project.yml`. Uploaded on 2026-12-09: build 1, and **build 2, the one to submit** (build 1
 has placeholder demo mail and no unread counts in the demo). The built-in demo's mail
-(`Resources/demo.json`) comes from `apps/ios/scripts/demo-data.sh`. New iPhone and iPad screenshots
-of the native app are in `apps/ios/store/`.
+(`Resources/demo.json`) comes from `apps/ios/scripts/demo-data.sh`. New iPhone, iPad and iPhone Duo screenshots
+of the native app are in `apps/ios/store/` (Duo: `duo-outer` 1398×2034, `duo-inner` 2853×2007; take
+them with `xcrun simctl io <Duo> screenshot --display=1` closed and `--display=3` open).
 
 Still to do in App Store Connect: make the version page 1.0.0 (the unsubmitted 0.9.4 page), pick
 build 2, replace the screenshots, set the review notes, save. Submit only on the owner's word.

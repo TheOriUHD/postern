@@ -51,27 +51,32 @@ def mac_page(shot, title, subtitle, dark):
         f'box-shadow:0 0 0 1px {edge},0 50px 100px -30px rgba(4,10,40,.6),0 16px 40px -16px rgba(4,10,40,.45)">')
 
 
-def ios_page(shot, title, subtitle, w, h, pad):
-    sw = round(w * (0.80 if pad else 0.765))           # screen width
+def ios_page(shot, title, subtitle, w, h, kind):
+    pad, duo, wide = kind == "ipad", kind.startswith("duo"), w > h
+    one_line = pad or wide
+    sw = round(w * (0.74 if wide else 0.80 if pad else 0.72 if duo else 0.765))   # screen width
     sh = round(sw * h / w)
-    bezel = round(w * (0.016 if pad else 0.018))
-    radius = round(sw * (0.040 if pad else 0.135))
+    bezel = round(w * (0.010 if wide else 0.016 if pad else 0.018))
+    radius = round(sw * (0.030 if wide else 0.040 if pad else 0.080 if duo else 0.135))
     left = (w - sw) // 2 - bezel
     top = h - sh - 2 * bezel - round(h * 0.016)
-    hs = round(w * (0.060 if pad else 0.098))
-    ht = round(h * (0.030 if pad else 0.036))
-    pt = ht + round(hs * (1.06 if pad else 2.12)) + round(h * 0.010)
-    ps = round(w * (0.027 if pad else 0.040))
+    hs = round(w * (0.045 if wide else 0.060 if pad else 0.098))
+    ht = round(h * (0.045 if wide else 0.030 if pad else 0.036))
+    pt = ht + round(hs * (1.06 if one_line else 2.12)) + round(h * 0.010)
+    ps = round(w * (0.020 if wide else 0.027 if pad else 0.040))
     html = BASE.format(font=font, w=w, h=h, al=-round(w * 0.12), at=round(h * 0.185), aw=round(w * 1.24), ar=round(w * 0.62),
                        ht=ht, hs=hs, pt=pt, ps=ps, title=title, subtitle=subtitle, **colors(False))
     html += (f'<div style="position:absolute;left:{left}px;top:{top}px;width:{sw}px;height:{sh}px;border:{bezel}px solid #0b0d12;'
              f'border-radius:{radius + bezel}px;box-shadow:0 0 0 2px rgba(255,255,255,.22),0 60px 120px -40px rgba(4,10,40,.65)">'
              f'<div style="position:relative;width:{sw}px;height:{sh}px;border-radius:{radius}px;overflow:hidden">'
              f'<img src="{shot}" style="display:block;width:100%;height:100%">')
-    if not pad:  # the simulator's screenshot has no Dynamic Island
+    if not pad and not duo:  # the simulator's screenshot has no Dynamic Island
         iw = round(sw * 0.285)
         html += (f'<div style="position:absolute;left:{(sw - iw) // 2}px;top:{round(sw * 0.027)}px;width:{iw}px;'
                  f'height:{round(sw * 0.084)}px;border-radius:99px;background:#000"></div>')
+    if kind == "duo-outer":  # nor the outer screen's camera, where the simulator shows it
+        d, x, y = (round(sw * v / 1398) for v in (111, 1199, 88))
+        html += f'<div style="position:absolute;left:{x}px;top:{y}px;width:{d}px;height:{d}px;border-radius:50%;background:#000"></div>'
     return html + "</div></div>"
 
 
@@ -92,11 +97,13 @@ with tempfile.TemporaryDirectory() as d:
     for name, title, subtitle in MAC:
         render(tmp, mac_page((mac / "raw" / name).as_uri(), title, subtitle, "dark" in name), (2560, 1600), mac / name)
     ios = root / "apps/ios/store"
-    for kind, w, h in (("iphone", 1320, 2868), ("iphone-6.3", 1206, 2622), ("ipad", 2064, 2752)):
+    for kind, w, h in (("iphone", 1320, 2868), ("iphone-6.3", 1206, 2622), ("ipad", 2064, 2752),
+                       ("duo-outer", 1398, 2034), ("duo-inner", 2853, 2007)):
         for name, title, subtitle in IOS:
             raw = ios / "raw" / kind / name
             if not raw.exists():
                 continue
-            if kind == "ipad":
+            if kind in ("ipad", "duo-inner"):
                 title = title.replace("<br>", " ")
-            render(tmp, ios_page(raw.as_uri(), title, subtitle, w, h, kind == "ipad"), (w, h), ios / kind / name)
+            (ios / kind).mkdir(exist_ok=True)
+            render(tmp, ios_page(raw.as_uri(), title, subtitle, w, h, kind), (w, h), ios / kind / name)
