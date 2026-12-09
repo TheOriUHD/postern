@@ -64,7 +64,7 @@ Mail
 - [x] Settings: appearance, account name, security log, about, mailbox pause and sign in again.
 
 Watch
-- [ ] Embed the watch app and widgets, phone side of WatchConnectivity, connect and disconnect,
+- [x] Embed the watch app and widgets, phone side of WatchConnectivity, connect and disconnect,
       "Open on iPhone".
 
 Widgets and a share extension are in neither app.

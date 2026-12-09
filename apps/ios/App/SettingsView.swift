@@ -214,6 +214,13 @@ struct SettingsView: View {
                 } label: {
                     Label("Devices", systemImage: "laptopcomputer.and.iphone")
                 }
+                if !session.isDemo, WatchConnection.shared.paired || WatchConnection.shared.deviceId != nil {
+                    NavigationLink {
+                        WatchSettings(toasts: toasts)
+                    } label: {
+                        Label("Apple Watch", systemImage: "applewatch")
+                    }
+                }
             }
             if !session.isDemo {
                 Section {

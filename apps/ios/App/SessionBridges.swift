@@ -28,6 +28,8 @@ struct SessionBridges: ViewModifier {
 
     private var store: MailStore { model.store }
     private var push: PushCenter { .shared }
+    private var watch: WatchConnection { .shared }
+    @State private var connectingWatch = false
     private var unread: Int { store.counts.unread(view: "inbox") }
 
     func body(content: Content) -> some View {
@@ -84,6 +86,21 @@ struct SessionBridges: ViewModifier {
                 guard !Task.isCancelled, !askingForPush, pushAsked || push.status != .notDetermined,
                       !store.mailboxes.isEmpty, scenePhase == .active, !AppLock.shared.locked else { return }
                 await SenderPictures.shared.askForContacts()
+            }
+            .task {
+                if !session.isDemo, let saved = session.saved { watch.signedIn(saved) }
+            }
+            // The watch asked to be connected: the question waits until the app is open and unlocked.
+            .onChange(of: watch.asked && scenePhase == .active && !AppLock.shared.locked, initial: true) { _, ask in
+                guard ask, !session.isDemo else { return }
+                watch.asked = false
+                connectingWatch = true
+            }
+            .alert("Connect your Apple Watch?", isPresented: $connectingWatch) {
+                Button("Connect") { Task { model.toasts.show(await watch.connect()) } }
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("Postern on your Apple Watch gets its own sign-in to your Hub. You can remove it any time in Settings, under Devices.")
             }
             // Text left unsent when the app was closed or the Hub was away.
             .task(id: store.user?.id) { await recoverDrafts() }

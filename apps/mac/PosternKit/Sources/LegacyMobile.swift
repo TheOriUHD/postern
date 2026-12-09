@@ -22,6 +22,26 @@ public enum LegacyMobile {
         return StoredSession(hubURL: hub, token: token, edgeHeaders: old.edgeHeaders, hubName: old.hubName)
     }
 
+    /// What the old app remembered about this device (apps/mobile/src/data/prefs.ts).
+    struct Preferences: Decodable {
+        var pushAsked: Bool?
+        var appLock: Bool?
+        var watchDeviceId: String?
+    }
+
+    static func preferences(in database: URL) -> Preferences? {
+        LegacyDrafts.values(database)["mailclient.prefs.v1"].flatMap { try? JSONDecoder().decode(Preferences.self, from: Data($0.utf8)) }
+    }
+
+    /// Carries them over: App Lock must be up from the first launch, the notification question
+    /// is not asked again, and a connected watch can still be disconnected.
+    static func takePreferences(from database: URL = LegacyDrafts.database, into defaults: UserDefaults = .standard) {
+        guard let old = preferences(in: database) else { return }
+        if old.appLock == true { defaults.set(true, forKey: "appLock") }
+        if old.pushAsked == true { defaults.set(true, forKey: "pushAsked") }
+        if let watch = old.watchDeviceId, !watch.isEmpty { defaults.set(watch, forKey: "watchDeviceId") }
+    }
+
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: keychainService,

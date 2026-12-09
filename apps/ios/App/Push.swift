@@ -120,6 +120,7 @@ final class PushCenter {
 
 final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        WatchLink.shared.activate()
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories([

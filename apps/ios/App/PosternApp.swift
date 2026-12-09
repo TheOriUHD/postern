@@ -27,6 +27,10 @@ struct PosternApp: App {
                         else { session.leaveDemo(); pendingPairing = link }
                     }
                 }
+                // "Open on iPhone" from the watch: the same way as a notification tap.
+                .onContinueUserActivity("app.postern.conversation") { activity in
+                    if let target = MailTarget(userInfo: activity.userInfo ?? [:]) { PushCenter.shared.target = target }
+                }
                 .task {
                     AppLock.shared.show()
                     AppLock.shared.unlock()
@@ -82,6 +86,7 @@ struct RootView: View {
                 .onAppear {
                     UserDefaults.standard.set(false, forKey: "inDemo")
                     PushCenter.shared.forget()
+                    WatchConnection.shared.signedOut()
                     AppLock.shared.reset()
                 }
         case .starting(let hub):

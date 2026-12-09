@@ -26,6 +26,7 @@ public final class AppSession {
     /// iPhone and iPad keep working through the Hub when the engine can't start.
     @ObservationIgnored public var allowsHubFallback = false
     @ObservationIgnored private var reviving = false
+    @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var starting: Task<Void, Never>?
 
     @ObservationIgnored private let keychain: SessionKeychain
@@ -42,7 +43,10 @@ public final class AppSession {
         self.deviceName = deviceName
         var s = keychain.load()
         #if os(iOS)
-        if s == nil { s = LegacyMobile.takeSession(into: keychain) }
+        if s == nil {
+            s = LegacyMobile.takeSession(into: keychain)
+            if s != nil { LegacyMobile.takePreferences() }
+        }
         #endif
         saved = s
         phase = s.map { .starting(hub: $0.hubURL) } ?? .signedOut(notice: nil)
@@ -183,6 +187,8 @@ public final class AppSession {
 
     /// The engine or the Hub says this device is no longer signed in.
     private func handleRevoked() async {
+        // The user is signing out: the Hub refusing this device is expected, not news.
+        if signingOut { return }
         let status = EngineHost.status()
         if !onDevice || status.signedOut || !status.running {
             await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
@@ -196,6 +202,8 @@ public final class AppSession {
     /// deletes its data and the saved sign-in.
     public func signOut() async {
         if isDemo { return leaveDemo() }
+        signingOut = true
+        defer { signingOut = false }
         if let s = saved, let hub = URL(string: s.hubURL) {
             let api = APIClient(baseURL: hub, token: s.token, edgeHeaders: s.edgeHeaders ?? [:])
             _ = try? await Self.withTimeout(.seconds(5)) { try await api.logout() }

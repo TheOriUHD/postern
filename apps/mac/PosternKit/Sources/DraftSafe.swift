@@ -125,7 +125,7 @@ public enum LegacyDrafts {
         }
     }
 
-    private static func values(_ database: URL) -> [String: String] {
+    static func values(_ database: URL) -> [String: String] {
         var db: OpaquePointer?
         // Read-write so a write-ahead log left by a killed app is taken in.
         guard FileManager.default.fileExists(atPath: database.path),
