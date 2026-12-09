@@ -3,9 +3,9 @@
 Started 2026-12-08. SwiftUI, iOS 26 and later. It shares **PosternKit** (the Mac app's mail
 layer) and the Go engine xcframework, and keeps the look of the other Postern apps.
 
-The Expo app (`apps/mobile`) stays for Android and stays in the App Store until this one
-reaches parity. Until then this app's bundle id is `app.postern.native`, so both install side
-by side.
+It ships as `app.postern` and replaces the Expo app on iPhone and iPad as version 1.0.0, with
+the watch app inside. The Expo app (`apps/mobile`) stays for Android; the App Store has it until
+1.0.0 is released.
 
 ## Build
 
@@ -86,8 +86,26 @@ the system `NavigationSplitView` gets wrong:
 
 Not checked: a real device.
 
-## Next
+## Parity reached 2026-12-09
 
-1. Push notifications and app lock.
-2. Switch the bundle id to `app.postern`, embed the Watch app, ship it as the iPhone app.
-3. Scroll back to the open conversation after unfolding.
+Tried in the simulators on iPhone 18 Pro, iPad Pro 11" (upright and landscape) and iPhone Duo
+(closed, half open, open; an open conversation and a half-written reply survive folding), and a
+paired watch. A Release build for devices succeeds.
+
+Only a real device can show:
+
+- Push: registration with the relay, taps and actions, the sender picture on a notification.
+- Camera capture, picking a video, scanning a pairing QR code.
+- Updating over the App Store's Expo app: still signed in, App Lock and unsent text kept.
+- Watch: Open on iPhone, the widgets, and reaching a Hub through the phone.
+- The fold on a real iPhone Duo.
+
+## Before the release
+
+1. A signed archive and upload (like `apps/mobile/scripts/appstore.sh`), then TestFlight on the
+   owner's iPhone for the list above.
+2. New iPhone and iPad screenshots from this app.
+3. The 1.0.0 version page and review notes ([APP-STORE.md](APP-STORE.md#ios-100-the-native-app)).
+   Nothing is submitted without the owner's go.
+
+Later: scroll back to the open conversation after unfolding.

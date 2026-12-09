@@ -88,6 +88,20 @@ notifications, iCloud sign-in steps, `mailto:`). The version page has the headli
 for iPhone and iPad, new promotional text, release notes, manual release and build 1. It is
 **not submitted**.
 
+## iOS 1.0.0: the native app
+
+`apps/ios` replaces the Expo app under the same bundle id ([IOS-NATIVE-PLAN.md](IOS-NATIVE-PLAN.md)).
+It needs iOS 26, so older phones stay on the last Expo version. Not archived or uploaded yet. Its
+welcome screen differs, so the sign-in paragraph of the review notes becomes:
+
+> To sign in: on the welcome screen enter demo.posternmail.app under "Hub address" and tap
+> "Sign In". Sign in on the Hub's page with the user name and password above. The demo has two
+> mailboxes with sample mail; a new message arrives every 20 minutes. Sending works inside the
+> demo only: mail to any address stays in the demo server.
+>
+> Without signing in, "Try the Demo" on the welcome screen opens a built-in demo with sample
+> mail on the device.
+
 ## Mac
 
 The same app record (`app.postern`, universal purchase) with macOS added as a platform. The
