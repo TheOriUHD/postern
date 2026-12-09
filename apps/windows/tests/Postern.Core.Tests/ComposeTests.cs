@@ -178,6 +178,18 @@ public class AddressTests
         Assert.Empty(invalid);
     }
 
+    [Theory]
+    [InlineData("\"Shah, Priya\" <priya@x.test>  sam@x.test", "priya@x.test sam@x.test")]
+    [InlineData("Ann <a@x.test> Ben <b@x.test>", "a@x.test b@x.test")]
+    [InlineData("a@x.test Bob <b@x.test>", "a@x.test b@x.test")]
+    [InlineData("jane@x.test <jane@x.test>", "jane@x.test")]
+    public void KeepsAddressesWithOnlyASpaceBetween(string pasted, string expected)
+    {
+        var (valid, invalid) = Addresses.ParseList(pasted);
+        Assert.Empty(invalid);
+        Assert.Equal(expected, string.Join(' ', valid.Select(a => a.Email)));
+    }
+
     [Fact]
     public void KeepsNamesAndSplitsPastedLists()
     {

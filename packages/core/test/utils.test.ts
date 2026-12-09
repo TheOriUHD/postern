@@ -128,6 +128,13 @@ describe("pasted addresses", () => {
     }
   });
 
+  it("keeps addresses with only a space between them", () => {
+    expect(emails('"Shah, Priya" <priya@x.test>  sam@x.test')).toEqual(["priya@x.test", "sam@x.test"]);
+    expect(emails("Ann <a@x.test> Ben <b@x.test>")).toEqual(["a@x.test", "b@x.test"]);
+    expect(emails("a@x.test Bob <b@x.test>")).toEqual(["a@x.test", "b@x.test"]);
+    expect(parseAddressList("jane@x.test <jane@x.test>").valid).toEqual([{ email: "jane@x.test" }]);
+  });
+
   it("keeps names and splits lists", () => {
     expect(parseAddressList("  Jane Doe <jane@example.test> ").valid).toEqual([{ name: "Jane Doe", email: "jane@example.test" }]);
     expect(parseAddressList("Doe, Jane <jane@example.test>").valid).toEqual([{ name: "Doe, Jane", email: "jane@example.test" }]);

@@ -31,6 +31,14 @@ struct RecipientsTests {
         #expect(emails("Ann <a@x.test>, Bob <b@x.test>") == ["a@x.test", "b@x.test"])
     }
 
+    @Test("Addresses with only a space between them are all kept")
+    func sideBySide() {
+        #expect(emails("\"Shah, Priya\" <priya@x.test>  sam@x.test") == ["priya@x.test", "sam@x.test"])
+        #expect(emails("Ann <a@x.test> Ben <b@x.test>") == ["a@x.test", "b@x.test"])
+        #expect(emails("a@x.test Bob <b@x.test>") == ["a@x.test", "b@x.test"])
+        #expect(Recipients.parse("jane@x.test <jane@x.test>") == [Address(email: "jane@x.test")])
+    }
+
     @Test("What is no address stays as typed")
     func invalid() {
         #expect(emails(" jane ") == ["jane"])

@@ -336,13 +336,14 @@ struct MessageView: View {
                     Text(message.from.displayName)
                         .font(.system(size: 13.5, weight: message.seen ? .semibold : .bold))
                         .lineLimit(1)
+                        .layoutPriority(1)
                     if expanded, message.from.name != nil {
-                        Text(message.from.email)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
+                        // In a narrow pane the hover buttons leave a few letters of the address;
+                        // it steps aside for them instead.
+                        ViewThatFits(in: .horizontal) {
+                            senderAddress.fixedSize()
+                            if hovering { Color.clear.frame(width: 0, height: 0) } else { senderAddress }
+                        }
                     }
                     if !message.seen { Circle().fill(Color.accentColor).frame(width: 7, height: 7) }
                     Spacer(minLength: 8)
@@ -383,6 +384,15 @@ struct MessageView: View {
         .accessibilityAction(named: "Reply All") { model.reply(.replyAll, to: message) }
         .accessibilityAction(named: "Forward") { model.reply(.forward, to: message) }
         .accessibilityHint(expanded ? "Folds this message" : "Shows this message")
+    }
+
+    private var senderAddress: some View {
+        Text(message.from.email)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .textSelection(.enabled)
     }
 
     /// Reply, Reply All, Forward and More, shown while the pointer is over an open message.

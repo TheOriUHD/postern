@@ -176,7 +176,15 @@ export function parseAddress(input: string): Address | null {
   return isValidEmail(email) ? { email } : null;
 }
 
-/** Split a list on commas/semicolons/newlines while respecting quotes and angle brackets. */
+// Another address before the next separator (a quoted name may hold commas of its own).
+const MORE_ADDRESS = /^(?:"[^"]*"|[^,;\n\r"])*?@/;
+// A bare address in front of "Name <a@b.c>".
+const LEADING_ADDRESS = /^\s*([^\s"<>,;]+@[^\s"<>,;]+)\s+(?=\S)/;
+
+/**
+ * Split a list on commas/semicolons/newlines while respecting quotes and angle brackets, and
+ * where two addresses stand side by side with only a space between them.
+ */
 export function splitAddressList(input: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -190,8 +198,21 @@ export function splitAddressList(input: string): string[] {
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!;
     if (ch === '"' && input[i - 1] !== "\\") inQuote = !inQuote;
-    else if (!inQuote && ch === "<") depth++;
-    else if (!inQuote && ch === ">") depth = Math.max(0, depth - 1);
+    else if (!inQuote && ch === "<") {
+      const first = depth === 0 ? LEADING_ADDRESS.exec(cur) : null;
+      if (first) {
+        out.push(first[1]!);
+        cur = cur.slice(first[0].length);
+      }
+      depth++;
+    } else if (!inQuote && ch === ">") {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0 && MORE_ADDRESS.test(input.slice(i + 1))) {
+        cur += ch;
+        push();
+        continue;
+      }
+    }
     if (!inQuote && depth === 0 && (ch === "," || ch === ";" || ch === "\n" || ch === "\r")) {
       push();
       continue;

@@ -56,7 +56,16 @@ public static partial class Addresses
         return IsValidEmail(bare) ? new Address { Email = bare } : null;
     }
 
-    /// <summary>Splits on commas, semicolons and newlines, respecting quotes and angle brackets.</summary>
+    // Another address before the next separator (a quoted name may hold commas of its own).
+    private static readonly Regex MoreAddress = new("""\G(?:"[^"]*"|[^,;\n\r"])*?@""");
+
+    // A bare address in front of "Name <a@b.c>".
+    private static readonly Regex LeadingAddress = new("""^\s*([^\s"<>,;]+@[^\s"<>,;]+)\s+(?=\S)""");
+
+    /// <summary>
+    /// Splits on commas, semicolons and newlines, respecting quotes and angle brackets, and where
+    /// two addresses stand side by side with only a space between them.
+    /// </summary>
     public static List<string> SplitList(string input)
     {
         var o = new List<string>();
@@ -67,8 +76,26 @@ public static partial class Addresses
         {
             var ch = input[i];
             if (ch == '"' && (i == 0 || input[i - 1] != '\\')) inQuote = !inQuote;
-            else if (!inQuote && ch == '<') depth++;
-            else if (!inQuote && ch == '>') depth = Math.Max(0, depth - 1);
+            else if (!inQuote && ch == '<')
+            {
+                if (depth == 0 && LeadingAddress.Match(cur.ToString()) is { Success: true } first)
+                {
+                    o.Add(first.Groups[1].Value);
+                    cur.Remove(0, first.Length);
+                }
+                depth++;
+            }
+            else if (!inQuote && ch == '>')
+            {
+                depth = Math.Max(0, depth - 1);
+                if (depth == 0 && MoreAddress.IsMatch(input, i + 1))
+                {
+                    cur.Append(ch);
+                    if (Trim(cur.ToString()) is { Length: > 0 } done) o.Add(done);
+                    cur.Clear();
+                    continue;
+                }
+            }
             if (!inQuote && depth == 0 && ch is ',' or ';' or '\n' or '\r')
             {
                 if (Trim(cur.ToString()) is { Length: > 0 } piece) o.Add(piece);

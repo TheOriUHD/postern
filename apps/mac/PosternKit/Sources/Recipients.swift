@@ -43,15 +43,31 @@ public enum Recipients {
         return pieces.flatMap(addresses).filter { seen.insert($0.email.lowercased()).inserted }
     }
 
-    /// At commas, semicolons and line ends, except inside quotes or angle brackets.
+    /// At commas, semicolons and line ends, except inside quotes or angle brackets, and where two
+    /// addresses stand side by side with only a space between them.
     private static func split(_ raw: String) -> [String] {
         var out: [String] = []
         var current = ""
         var quoted = false, angled = false
-        for c in raw {
+        for (i, c) in zip(raw.indices, raw) {
             if c == "\"" { quoted.toggle() }
-            if !quoted && c == "<" { angled = true }
-            if !quoted && c == ">" { angled = false }
+            if !quoted && c == "<" {
+                // A bare address in front of "Name <a@b.c>".
+                if !angled, let first = current.prefixMatch(of: /\s*([^\s"<>,;]+@[^\s"<>,;]+)\s+/), first.range.upperBound < current.endIndex {
+                    out.append(String(first.1))
+                    current.removeSubrange(first.range)
+                }
+                angled = true
+            }
+            if !quoted && c == ">" {
+                angled = false
+                // Another address before the next separator (a quoted name may hold commas).
+                if raw[raw.index(after: i)...].prefixMatch(of: /(?:"[^"]*"|[^,;\n\r"])*?@/) != nil {
+                    out.append(current + ">")
+                    current = ""
+                    continue
+                }
+            }
             if !quoted && !angled && (c == "," || c == ";" || c.isNewline) {
                 out.append(current)
                 current = ""

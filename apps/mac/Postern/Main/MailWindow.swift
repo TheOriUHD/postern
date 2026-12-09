@@ -47,7 +47,7 @@ struct MailWindowRoot: View {
                 Color.clear
             }
         }
-        .frame(minWidth: 900, minHeight: 520)
+        .frame(minWidth: 1000, minHeight: 520)
         #if DEBUG
         .background(DevWindowSize())
         #endif
@@ -114,7 +114,10 @@ struct MailWindow: View {
             ThreadListView(model: model)
                 .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
         } detail: {
+            // Without a floor the list keeps its width and the reading pane is what gives way:
+            // sender names and the reply buttons were cut to a few letters.
             detail
+                .navigationSplitViewColumnWidth(min: 400, ideal: 600)
         }
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(model.title)
