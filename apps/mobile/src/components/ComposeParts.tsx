@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type TextInputInstance,
 import { FOLLOW_UP } from "@/lib/copy";
 import { haptic } from "@/lib/haptics";
 import { useFontScale } from "@/theme/fontScale";
+import { BULLET, bulletReturn } from "@/lib/bullets";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { type } from "@/theme/typography";
@@ -99,8 +100,6 @@ export interface BodyEditorHandle {
   toggleBullets(): void;
 }
 
-const BULLET = "• ";
-
 /**
  * The message text. It holds its own state, so a keystroke re-renders this one
  * input and nothing else on the screen; the composer hears about the text through
@@ -135,27 +134,11 @@ export const BodyEditor = memo(function BodyEditor({
     onChangeText(t);
   };
 
-  // Return at the end of a bulleted line starts the next bullet; return on an empty bullet ends the list.
   const onType = (t: string) => {
-    const prev = typed.current;
-    const { start } = selection.current;
-    if (t.length === prev.length + 1 && t[start] === "\n" && t.slice(0, start) === prev.slice(0, start)) {
-      const lineStart = prev.lastIndexOf("\n", start - 1) + 1;
-      const line = prev.slice(lineStart, start);
-      if (line.startsWith(BULLET)) {
-        if (line === BULLET) {
-          change(prev.slice(0, lineStart) + prev.slice(start));
-          requestAnimationFrame(() => input.current?.setSelection(lineStart, lineStart));
-          return;
-        }
-        const next = `${t.slice(0, start + 1)}${BULLET}${t.slice(start + 1)}`;
-        change(next);
-        const caret = start + 1 + BULLET.length;
-        requestAnimationFrame(() => input.current?.setSelection(caret, caret));
-        return;
-      }
-    }
-    change(t);
+    const bullet = bulletReturn(typed.current, t);
+    if (!bullet) return change(t);
+    change(bullet.text);
+    requestAnimationFrame(() => input.current?.setSelection(bullet.caret, bullet.caret));
   };
 
   useImperativeHandle(ref, () => ({

@@ -14,7 +14,7 @@ import { useThreadActions } from "@/data/actions";
 import { useClient, useClientRoute } from "@/data/ClientProvider";
 import { useDateFormat, type DateFormat } from "@/data/dateFormat";
 import { useCollection, useMailboxColors, useMyEmails, useSettings, useThread, useThreadMessages } from "@/data/hooks";
-import { continueToThread, finishesThread, neighboursOf, originOf } from "@/data/threadNav";
+import { continueToThread, finishesThread, neighboursOf, originOf, rememberOrigin } from "@/data/threadNav";
 import { FOLLOW_UP, MOVE_TO_TRASH, STAR, UNSTAR } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
@@ -116,7 +116,12 @@ function initiallyExpanded(messages: readonly Message[]): ReadonlySet<ID> {
   return s;
 }
 
-function ThreadScreen({ id }: { id: ID }) {
+/** A conversation shown as a column beside its list: it has no header of its own and no screen to leave. */
+export interface ThreadPane {
+  show(id: ID | null): void;
+}
+
+export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
   const client = useClient();
   const router = useRouter();
   const navigation = useNavigation();
@@ -206,12 +211,13 @@ function ThreadScreen({ id }: { id: ID }) {
     const after = client.store.getSingleton("settings").afterArchive;
     const { previous, next } = neighbours.current;
     const target = after === "next" ? (next ?? previous) : after === "previous" ? (previous ?? next) : undefined;
-    if (target && target !== id && client.store.get("thread", target)) {
-      continueToThread(router, id, target);
-      return;
-    }
-    if (router.canGoBack()) router.back();
-  }, [client, router, id]);
+    const going = target && target !== id && client.store.get("thread", target) ? target : null;
+    if (pane) {
+      if (going) rememberOrigin(going, originOf(id));
+      pane.show(going);
+    } else if (going) continueToThread(router, id, going);
+    else if (router.canGoBack()) router.back();
+  }, [client, router, id, pane]);
   const leaveWhenBack = useRef(false);
   const known = useRef(!!thread);
   useEffect(
@@ -266,7 +272,7 @@ function ThreadScreen({ id }: { id: ID }) {
   if (!thread && !messages) {
     return (
       <View style={[styles.center, { backgroundColor: p.groupedBackground }]}>
-        <Stack.Screen options={{ title: "" }} />
+        {pane ? null : <Stack.Screen options={{ title: "" }} />}
         {loadError ? <ErrorState error={loadError} title="Couldn't open this conversation" onRetry={() => setAttempt((a) => a + 1)} /> : <Spinner />}
       </View>
     );
@@ -292,25 +298,25 @@ function ThreadScreen({ id }: { id: ID }) {
     });
   };
 
+  const moreActions = () => thread && router.push({ pathname: "/actions", params: lastId ? { id: thread.id, messageId: lastId, from: "thread" } : { id: thread.id, from: "thread" } });
+
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: "",
-          headerRight: () =>
-            thread ? (
-              <View style={styles.headerRight}>
-                <HeaderButton icon={thread.flagged ? "starFill" : "starred"} label={thread.flagged ? UNSTAR : STAR} color={thread.flagged ? p.star : p.accent} onPress={() => actions.flag([thread.id], !thread.flagged)} />
-                <HeaderButton
-                  icon="moreCircle"
-                  label="More actions"
-                  onPress={() => router.push({ pathname: "/actions", params: lastId ? { id: thread.id, messageId: lastId, from: "thread" } : { id: thread.id, from: "thread" } })}
-                />
-              </View>
-            ) : null,
-        }}
-      />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.background }} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + TOOLBAR + space.xxl }]}>
+      {pane ? null : (
+        <Stack.Screen
+          options={{
+            title: "",
+            headerRight: () =>
+              thread ? (
+                <View style={styles.headerRight}>
+                  <HeaderButton icon={thread.flagged ? "starFill" : "starred"} label={thread.flagged ? UNSTAR : STAR} color={thread.flagged ? p.star : p.accent} onPress={() => actions.flag([thread.id], !thread.flagged)} />
+                  <HeaderButton icon="moreCircle" label="More actions" onPress={moreActions} />
+                </View>
+              ) : null,
+          }}
+        />
+      )}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.background }} contentContainerStyle={[styles.content, styles.measure, { paddingBottom: insets.bottom + TOOLBAR + space.xxl }]}>
         <View style={styles.subjectBlock}>
           <Text variant="title2" selectable accessibilityRole="header">
             {subject}
@@ -358,7 +364,7 @@ function ThreadScreen({ id }: { id: ID }) {
         )}
       </ScrollView>
 
-      {thread && Platform.OS === "ios" ? (
+      {thread && Platform.OS === "ios" && !pane ? (
         // The system toolbar: the same floating glass as the header on iOS 26 (a translucent bar
         // before), instead of an opaque slab of our own.
         <Stack.Toolbar placement="bottom">
@@ -402,6 +408,13 @@ function ThreadScreen({ id }: { id: ID }) {
             onPress={() => reply(settings.defaultReply)}
             onLongPress={replyMenu}
           />
+          {/* In a column these have no header to live in. */}
+          {pane ? (
+            <>
+              <ToolbarButton icon={thread.flagged ? "starFill" : "starred"} label={thread.flagged ? UNSTAR : STAR} onPress={() => actions.flag([thread.id], !thread.flagged)} />
+              <ToolbarButton icon="moreCircle" label="More actions" onPress={moreActions} />
+            </>
+          ) : null}
         </View>
       ) : null}
     </>
@@ -712,6 +725,8 @@ function SmallAction({ icon, label, accessibilityLabel, onPress }: { icon: IconN
 }
 
 const styles = StyleSheet.create({
+  // A line of text longer than this is hard to read.
+  measure: { width: "100%", maxWidth: 800, alignSelf: "center" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   opening: { alignItems: "center", gap: space.md },
   pressed: { opacity: 0.5 },

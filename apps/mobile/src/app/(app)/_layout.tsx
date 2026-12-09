@@ -1,9 +1,11 @@
 import { Stack, usePathname, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
+import { Sidebar } from "@/components/Sidebar";
 import { useClient } from "@/data/ClientProvider";
+import { useColumns } from "@/lib/columns";
 import { usePalette } from "@/theme/ThemeProvider";
 
 // Mailboxes is always the bottom of the stack: a launch straight into the Inbox
@@ -49,55 +51,69 @@ function ResetOnClientSwap() {
 export default function AppLayout() {
   const p = usePalette();
   const reduced = useReducedMotion();
+  const { split, sidebar } = useColumns();
   const ios = Platform.OS === "ios";
   const groupedHeader = LEGACY_HEADER ? { backgroundColor: p.groupedBackground } : undefined;
 
   return (
     <>
       <ResetOnClientSwap />
-      <Stack
-        screenOptions={{
-          headerTintColor: p.accent,
-          headerTitleStyle: { color: p.text },
-          headerLargeTitleEnabled: false,
-          headerBackButtonDisplayMode: "minimal",
-          headerShadowVisible: false,
-          animation: reduced ? "fade" : "default",
-          contentStyle: { backgroundColor: p.background },
-        }}
-        screenListeners={({ route, navigation }) => ({
-          // An Inbox that was opened without animation at launch (`initial`) forgets that once
-          // it is on screen, so going back from it slides like every other screen.
-          transitionEnd: (e) => {
-            const params = route.params as { initial?: string } | undefined;
-            if (!e.data.closing && route.name === "list/[view]" && params?.initial) navigation.setParams({ initial: undefined });
-          },
-        })}
-      >
-        <Stack.Screen
-          name="index"
-          options={{ title: "Mailboxes", headerLargeTitleEnabled: ios, contentStyle: { backgroundColor: p.groupedBackground }, headerStyle: groupedHeader }}
-        />
-        <Stack.Screen
-          name="list/[view]"
-          options={({ route }) => ({
-            headerLargeTitleEnabled: ios,
-            headerBackButtonDisplayMode: "default",
-            animation: (route.params as { initial?: string } | undefined)?.initial ? "none" : reduced ? "fade" : "default",
-          })}
-        />
-        <Stack.Screen name="thread/[id]" options={{ title: "", headerStyle: groupedHeader }} />
-        <Stack.Screen name="search" options={{ title: "Search" }} />
-        <Stack.Screen name="drafts" options={{ title: "Drafts", headerLargeTitleEnabled: ios }} />
-        <Stack.Screen name="scheduled" options={{ title: "Scheduled", headerLargeTitleEnabled: ios }} />
-        <Stack.Screen name="compose" options={{ presentation: "modal", headerShown: true }} />
-        <Stack.Screen name="snooze" options={{ ...sheet, sheetAllowedDetents: [0.62, 1] }} />
-        <Stack.Screen name="move" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
-        <Stack.Screen name="tags" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
-        {/* Fixed detents: with "fit to contents" a long list of actions ran off the screen and could not scroll. */}
-        <Stack.Screen name="actions" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
-        <Stack.Screen name="settings" options={{ presentation: "modal", headerShown: false }} />
-      </Stack>
+      {/* The same tree with and without the sidebar, so turning an iPad keeps every screen. */}
+      <View style={styles.columns}>
+        {sidebar ? <Sidebar /> : null}
+        <View style={styles.main}>
+          <Stack
+            screenOptions={{
+              headerTintColor: p.accent,
+              headerTitleStyle: { color: p.text },
+              headerLargeTitleEnabled: false,
+              headerBackButtonDisplayMode: "minimal",
+              headerShadowVisible: false,
+              animation: reduced ? "fade" : "default",
+              contentStyle: { backgroundColor: p.background },
+            }}
+            screenListeners={({ route, navigation }) => ({
+              // An Inbox that was opened without animation at launch (`initial`) forgets that once
+              // it is on screen, so going back from it slides like every other screen.
+              transitionEnd: (e) => {
+                const params = route.params as { initial?: string } | undefined;
+                if (!e.data.closing && route.name === "list/[view]" && params?.initial) navigation.setParams({ initial: undefined });
+              },
+            })}
+          >
+            <Stack.Screen
+              name="index"
+              options={{ title: "Mailboxes", headerLargeTitleEnabled: ios, contentStyle: { backgroundColor: p.groupedBackground }, headerStyle: groupedHeader }}
+            />
+            <Stack.Screen
+              name="list/[view]"
+              options={({ route }) => ({
+                headerLargeTitleEnabled: ios,
+                headerBackButtonDisplayMode: "default",
+                animation: (route.params as { initial?: string } | undefined)?.initial ? "none" : reduced ? "fade" : "default",
+              })}
+            />
+            <Stack.Screen name="thread/[id]" options={{ title: "", headerStyle: groupedHeader }} />
+            <Stack.Screen name="search" options={{ title: "Search" }} />
+            <Stack.Screen name="drafts" options={{ title: "Drafts", headerLargeTitleEnabled: ios, headerBackVisible: !sidebar, gestureEnabled: !sidebar }} />
+            <Stack.Screen name="scheduled" options={{ title: "Scheduled", headerLargeTitleEnabled: ios, headerBackVisible: !sidebar, gestureEnabled: !sidebar }} />
+            {/* Full screen on a wide screen: in a sheet that stops short of the bottom edge, the bar
+                above the keyboard floats too high and covers the line being typed. */}
+            <Stack.Screen name="compose" options={{ presentation: split ? "fullScreenModal" : "modal", headerShown: true }} />
+            <Stack.Screen name="snooze" options={{ ...sheet, sheetAllowedDetents: [0.62, 1] }} />
+            <Stack.Screen name="move" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
+            <Stack.Screen name="tags" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
+            {/* Fixed detents: with "fit to contents" a long list of actions ran off the screen and could not scroll. */}
+            <Stack.Screen name="actions" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
+            <Stack.Screen name="settings" options={{ presentation: "modal", headerShown: false }} />
+          </Stack>
+        </View>
+      </View>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  columns: { flex: 1, flexDirection: "row" },
+  main: { flex: 1 },
+});

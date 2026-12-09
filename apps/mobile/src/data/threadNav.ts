@@ -15,7 +15,8 @@ interface ReplacingRouter {
   replace(href: { pathname: "/thread/[id]"; params: { id: string } }): void;
 }
 
-function rememberOrigin(id: ID, origin: ThreadListQuery): void {
+/** For a conversation shown beside its list, which is not opened through `openThread`. */
+export function rememberOrigin(id: ID, origin: ThreadListQuery): void {
   origins.delete(id);
   origins.set(id, origin);
   if (origins.size > MAX_ORIGINS) origins.delete(origins.keys().next().value!);

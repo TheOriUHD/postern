@@ -24,6 +24,8 @@ export interface ThreadListEnv {
   /** Multi-select; leave out for lists without it. */
   selection?: SelectionStore;
   onOpen: (id: ID) => void;
+  /** The conversation shown beside the list (two columns). */
+  current?: ID | null;
   onSwipe: (spec: SwipeSpec, thread: ThreadSummary) => void;
 }
 
@@ -114,6 +116,7 @@ function Row({ thread, env }: { thread: ThreadSummary; env: ThreadListEnv }) {
         thread={thread}
         ctx={env.ctx}
         selected={selected}
+        current={env.current === id}
         selecting={selecting}
         onPress={onPress}
         onLongPress={selection ? onLongPress : undefined}

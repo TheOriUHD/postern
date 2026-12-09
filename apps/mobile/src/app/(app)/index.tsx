@@ -1,9 +1,9 @@
 import { UNIFIED_VIEWS, type EntityStore, type StoreKey } from "@postern/core";
 import type { Counts, Folder, FolderRole, ID, Space, Tag } from "@postern/protocol";
 import { FlashList } from "@shopify/flash-list";
-import { Stack, useNavigation, useRouter, type Href } from "expo-router";
+import { Stack, useFocusEffect, useNavigation, useRouter, type Href } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ConnectionBanner } from "@/components/ConnectionBanner";
@@ -17,6 +17,7 @@ import { useConnection, useList, useSettings, useSingleton, useStoreSelect } fro
 import { usePref } from "@/data/prefs";
 import { BUILTIN_VIEWS, compareFolders, folderIcon } from "@/data/views";
 import { haptic } from "@/lib/haptics";
+import { useColumns } from "@/lib/columns";
 import { bySortOrder } from "@/lib/sort";
 import { updatedText } from "@/lib/syncLabel";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -165,6 +166,53 @@ function groupRows(rows: Omit<Extract<Item, { kind: "row" }>, "kind" | "first" |
 export default function Mailboxes() {
   const client = useClient();
   const router = useRouter();
+  const { sidebar } = useColumns();
+  const { width } = useWindowDimensions();
+  const navigation = useNavigation();
+
+  // The Inbox at launch after a fresh sign-in (a cold start is seeded with it already, so this
+  // screen mounts underneath and only marks itself). It has to be decided on mount: on the
+  // first focus it would be the Back from that Inbox, which would open it again.
+  const openInbox = useCallback(() => {
+    if (navigation.isFocused()) router.push({ pathname: "/list/[view]", params: { view: "inbox", initial: "1" } });
+  }, [router, navigation]);
+  useEffect(() => {
+    if (autoOpened.has(client)) return;
+    autoOpened.add(client);
+    if (!sidebar) openInbox();
+  }, [client, sidebar, openInbox]);
+  // Beside the sidebar this screen only repeats it, so the Inbox always covers it there.
+  useFocusEffect(
+    useCallback(() => {
+      if (sidebar) openInbox();
+    }, [sidebar, openInbox]),
+  );
+
+  const open = useCallback((href: Href) => router.push(href), [router]);
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerLeft: () => <HeaderButton icon="settings" label="Settings" onPress={() => router.push("/settings")} />,
+          headerRight: () => (
+            <View style={styles.headerRight}>
+              <HeaderButton icon="search" label="Search" onPress={() => router.push("/search")} />
+              <HeaderButton icon="compose" label="New message" onPress={() => router.push("/compose")} />
+            </View>
+          ),
+        }}
+      />
+      {/* A row of mailboxes across a whole iPad is mostly gap: held to a readable width. */}
+      <MailboxList onOpen={open} gutter={Math.max(0, Math.round((width - 680) / 2))} />
+    </>
+  );
+}
+
+/** The places mail can be: the Mailboxes screen on a phone, the sidebar where there is room. */
+export function MailboxList({ onOpen: open, current, gutter = 0 }: { onOpen: (href: Href) => void; current?: string; gutter?: number }) {
+  const client = useClient();
+  const router = useRouter();
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const demo = useIsDemo();
@@ -186,15 +234,6 @@ export default function Mailboxes() {
   const folderSelector = useMemo(() => makeFolderSelector(expandedKey ? expandedKey.split(",") : []), [expandedKey]);
   const folders = useStoreSelect(folderSelector, FOLDER_KEYS, sameFolders);
 
-  // The Inbox at launch after a fresh sign-in (a cold start is seeded with it already).
-  const navigation = useNavigation();
-  useEffect(() => {
-    if (autoOpened.has(client)) return;
-    autoOpened.add(client);
-    if (!navigation.isFocused()) return;
-    router.push({ pathname: "/list/[view]", params: { view: "inbox", initial: "1" } });
-  }, [client, router, navigation]);
-
   useEffect(() => {
     client.sync.setCountsScope({ space: spaceId ?? undefined });
   }, [client, spaceId]);
@@ -213,7 +252,6 @@ export default function Mailboxes() {
     [space, mailboxes, folders, tags, counts, collapsed, settings.screener, draftCount, outbox],
   );
 
-  const open = useCallback((href: Href) => router.push(href), [router]);
   // Mailboxes that can't update: the footer must not say "Updated now" over them.
   const troubled = useMemo(() => allMailboxes.filter((m) => m.problem).length, [allMailboxes]);
 
@@ -230,6 +268,7 @@ export default function Mailboxes() {
               mailbox={item.mailbox}
               unread={item.unread}
               collapsed={item.collapsed}
+              active={current === `inbox|${item.mailbox.id}`}
               onToggle={toggle}
               onOpen={(id) => open({ pathname: "/list/[view]", params: { view: "inbox", mailbox: id } })}
             />
@@ -249,11 +288,12 @@ export default function Mailboxes() {
               indent={item.indent ?? 0}
               emphasize={!!item.emphasize}
               warn={!!item.warn}
+              active={current !== undefined && current === placeOf(item.href)}
             />
           );
       }
     },
-    [open, toggle],
+    [open, toggle, current],
   );
 
   const header = (
@@ -266,30 +306,30 @@ export default function Mailboxes() {
   );
 
   return (
-    <>
-      <Stack.Screen
-        options={{
-          headerLeft: () => <HeaderButton icon="settings" label="Settings" onPress={() => router.push("/settings")} />,
-          headerRight: () => (
-            <View style={styles.headerRight}>
-              <HeaderButton icon="search" label="Search" onPress={() => router.push("/search")} />
-              <HeaderButton icon="compose" label="New message" onPress={() => router.push("/compose")} />
-            </View>
-          ),
-        }}
-      />
-      <FlashList
-        data={items}
-        keyExtractor={keyOf}
-        getItemType={typeOf}
-        renderItem={renderItem}
-        contentInsetAdjustmentBehavior="automatic"
-        ListHeaderComponent={header}
-        ListFooterComponent={<StatusFooter bottom={insets.bottom} troubled={troubled} />}
-        style={{ backgroundColor: p.groupedBackground }}
-      />
-    </>
+    <FlashList
+      data={items}
+      extraData={current}
+      keyExtractor={keyOf}
+      getItemType={typeOf}
+      renderItem={renderItem}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={gutter ? { paddingHorizontal: gutter } : undefined}
+      ListHeaderComponent={header}
+      ListFooterComponent={<StatusFooter bottom={insets.bottom} troubled={troubled} />}
+      style={{ backgroundColor: p.groupedBackground }}
+    />
   );
+}
+
+/**
+ * What the sidebar marks: the same string for a row and for the screen it opens. Only the
+ * view and the mailbox count; the chosen space applies to every unified view alike.
+ */
+export function placeOf(href: Href | undefined): string {
+  if (!href) return "";
+  if (typeof href === "string") return href;
+  const { view, mailbox } = (href.params ?? {}) as { view?: string; mailbox?: string };
+  return view ? `${view}|${mailbox ?? ""}` : String(href.pathname);
 }
 
 const keyOf = (item: Item) => item.key;
@@ -448,6 +488,7 @@ const SidebarRow = memo(function SidebarRow({
   indent,
   emphasize,
   warn,
+  active,
 }: {
   icon?: IconName;
   dot?: string;
@@ -461,6 +502,7 @@ const SidebarRow = memo(function SidebarRow({
   indent: number;
   emphasize: boolean;
   warn: boolean;
+  active: boolean;
 }) {
   const p = usePalette();
   const leading: ReactNode = dot ? <Dot color={dot} size={12} /> : icon ? <Icon name={icon} size={22} color={warn ? p.danger : p.accent} /> : null;
@@ -469,9 +511,10 @@ const SidebarRow = memo(function SidebarRow({
       onPress={href ? () => onOpen(href) : undefined}
       disabled={!href}
       accessibilityRole={href ? "button" : "text"}
+      accessibilityState={{ selected: active }}
       accessibilityLabel={count > 0 ? `${title}, ${count}${unit ? ` ${unit}` : ""}` : title}
       android_ripple={{ color: p.fill }}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.fill : p.surface }, first && styles.first, last && styles.last]}
+      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.fill : active ? p.accentSoft : p.surface }, first && styles.first, last && styles.last]}
     >
       <View style={[styles.rowIcon, { marginLeft: indent * space.lg }]}>{leading}</View>
       <View style={[styles.rowBody, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.separator }]}>
@@ -489,22 +532,25 @@ const MailboxHeader = memo(function MailboxHeader({
   mailbox,
   unread,
   collapsed,
+  active,
   onToggle,
   onOpen,
 }: {
   mailbox: MailboxInfo;
   unread: number;
   collapsed: boolean;
+  active: boolean;
   onToggle: (id: ID) => void;
   onOpen: (id: ID) => void;
 }) {
   const p = usePalette();
   return (
-    <View style={styles.mbHeader}>
+    <View style={[styles.mbHeader, active && { backgroundColor: p.accentSoft, borderRadius: radius.group }]}>
       <Pressable
         onPress={() => onOpen(mailbox.id)}
         style={({ pressed }) => [styles.mbTitle, pressed && styles.pressed]}
         accessibilityRole="button"
+        accessibilityState={{ selected: active }}
         accessibilityLabel={`${mailbox.name} inbox${unread ? `, ${unread} unread` : ""}, ${mailbox.problem ?? mailbox.subtitle}`}
         accessibilityHint={mailbox.attention ? "This mailbox needs your attention" : undefined}
       >
@@ -548,7 +594,7 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm, paddingRight: 14, paddingVertical: space.md, alignSelf: "stretch" },
   flex: { flex: 1 },
   pressed: { opacity: 0.5 },
-  mbHeader: { flexDirection: "row", alignItems: "center", marginTop: space.xxl, marginLeft: space.xl, marginRight: space.sm, gap: space.xs },
+  mbHeader: { flexDirection: "row", alignItems: "center", marginTop: space.xxl, marginLeft: space.sm, paddingLeft: space.md, marginRight: space.sm, gap: space.xs },
   mbTitle: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: MIN_TOUCH },
   note: { marginHorizontal: space.xl, marginTop: space.sm, minHeight: MIN_TOUCH - space.md },
   disclosure: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: "center", justifyContent: "center" },

@@ -3,9 +3,11 @@ import type { Counts, ID, Split, ThreadListQuery, ThreadSummary, ViewId } from "
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { BackHandler, LayoutAnimation, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ThreadScreen, type ThreadPane } from "@/app/(app)/thread/[id]";
 
 import { BULK_BAR, BulkBar } from "@/components/BulkBar";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
@@ -14,7 +16,7 @@ import { useSnackbarInset } from "@/components/Snackbar";
 import type { SwipeSpec } from "@/components/SwipeableRow";
 import { ThreadListRow, type ThreadListEnv } from "@/components/ThreadListRow";
 import { threadRowType, type ThreadRowContext } from "@/components/ThreadRow";
-import { Chip, HeaderButton, Text, TextButton } from "@/components/ui";
+import { Chip, EmptyState, HeaderButton, Text, TextButton } from "@/components/ui";
 import { useThreadActions, type ThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
 import { useDateFormat } from "@/data/dateFormat";
@@ -24,8 +26,9 @@ import { usePref } from "@/data/prefs";
 import { refreshList } from "@/data/refresh";
 import { SelectionStore, useSelectedIds, useSelecting } from "@/data/selection";
 import { searchHref } from "@/data/searchScope";
-import { openThread } from "@/data/threadNav";
+import { openThread, rememberOrigin } from "@/data/threadNav";
 import { UNIFIED, viewTitle } from "@/data/views";
+import { useColumns } from "@/lib/columns";
 import { bySortOrder } from "@/lib/sort";
 import { haptic } from "@/lib/haptics";
 import { actionSheet } from "@/lib/sheet";
@@ -65,7 +68,13 @@ function sameChips(a: MailboxChip[], b: MailboxChip[]): boolean {
 
 // ─────────────────────────────────────────────────────────────── screen ──
 
-export default function ThreadListScreen() {
+export default function ThreadListRoute() {
+  const params = useLocalSearchParams<{ view: string; space?: string; mailbox?: string; title?: string }>();
+  // The sidebar swaps the list in place: each one starts with its own filters and nothing open.
+  return <ThreadListScreen key={`${params.view}|${params.mailbox ?? ""}|${params.space ?? ""}`} />;
+}
+
+function ThreadListScreen() {
   const params = useLocalSearchParams<{ view: string; space?: string; mailbox?: string; title?: string }>();
   const view = (params.view ?? "inbox") as ViewId;
   const client = useClient();
@@ -209,7 +218,17 @@ export default function ThreadListScreen() {
     if (!client.cache.getState(query).loadMoreError) void client.cache.loadMore(query);
   }, [client, query]);
 
-  const onOpen = useCallback((id: ID) => openThread(router, id, query), [router, query]);
+  const columns = useColumns();
+  const [current, setCurrent] = useState<ID | null>(null);
+  const pane = useMemo<ThreadPane>(() => ({ show: setCurrent }), []);
+  const onOpen = useCallback(
+    (id: ID) => {
+      if (!columns.split) return openThread(router, id, query);
+      rememberOrigin(id, query);
+      setCurrent(id);
+    },
+    [columns.split, router, query],
+  );
 
   const onSwipe = useCallback(
     (spec: SwipeSpec, thread: ThreadSummary) => {
@@ -233,8 +252,8 @@ export default function ThreadListScreen() {
   );
 
   const env = useMemo<ThreadListEnv>(
-    () => ({ query, ctx, swipeLeft: settings.swipeLeft, swipeRight: settings.swipeRight, selection, onOpen, onSwipe }),
-    [query, ctx, settings.swipeLeft, settings.swipeRight, selection, onOpen, onSwipe],
+    () => ({ query, ctx, swipeLeft: settings.swipeLeft, swipeRight: settings.swipeRight, selection, onOpen, onSwipe, current: columns.split ? current : null }),
+    [query, ctx, settings.swipeLeft, settings.swipeRight, selection, onOpen, onSwipe, columns.split, current],
   );
 
   const renderItem = useCallback(({ item }: { item: ID }) => <ThreadListRow id={item} env={env} />, [env]);
@@ -300,9 +319,8 @@ export default function ThreadListScreen() {
   // "swipe back from anywhere" would compete with it, so it is left to the screen edge.
   const rowsSwipeRight = settings.swipeRight !== "none";
 
-  return (
+  const column = (
     <>
-      <ListHeader title={title} view={view} query={query} selection={selection} actions={actions} fullScreenBack={!rowsSwipeRight} />
       <FlashList
         ref={listRef}
         data={ids}
@@ -325,6 +343,22 @@ export default function ThreadListScreen() {
       {selecting ? <BulkBar view={view} selection={selection} actions={actions} run={runBulk} /> : null}
     </>
   );
+
+  return (
+    <>
+      <ListHeader title={title} view={view} query={query} selection={selection} actions={actions} fullScreenBack={!rowsSwipeRight} split={columns.split} sidebar={columns.sidebar} />
+      {columns.split ? (
+        <View style={styles.columns}>
+          <View style={{ width: columns.listWidth, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: p.separator }}>{column}</View>
+          <View style={[styles.detail, { backgroundColor: p.background }]}>
+            {current ? <ThreadScreen key={current} id={current} pane={pane} /> : <EmptyState icon="mail" title="No conversation selected" />}
+          </View>
+        </View>
+      ) : (
+        column
+      )}
+    </>
+  );
 }
 
 /** Report as soon as a row has been on screen for a moment; half-visible rows count. */
@@ -345,6 +379,8 @@ const ListHeader = memo(function ListHeader({
   selection,
   actions,
   fullScreenBack,
+  split,
+  sidebar,
 }: {
   title: string;
   view: ViewId;
@@ -352,6 +388,8 @@ const ListHeader = memo(function ListHeader({
   selection: SelectionStore;
   actions: ThreadActions;
   fullScreenBack: boolean;
+  split: boolean;
+  sidebar: boolean;
 }) {
   const router = useRouter();
   const client = useClient();
@@ -391,8 +429,10 @@ const ListHeader = memo(function ListHeader({
     <Stack.Screen
       options={{
         title: selecting ? (selected.length ? `${selected.length} selected` : "Select conversations") : title,
-        headerBackVisible: !selecting,
-        gestureEnabled: !selecting,
+        // A large title over two columns belongs to neither; beside the sidebar there is nothing to go back to.
+        headerLargeTitleEnabled: Platform.OS === "ios" && !split,
+        headerBackVisible: !selecting && !sidebar,
+        gestureEnabled: !selecting && !sidebar,
         fullScreenGestureEnabled: fullScreenBack,
         headerLeft: selecting
           ? () => <TextButton title={allSelected ? "Deselect all" : meta.hasMore ? `Select first ${meta.count}` : "Select all"} onPress={selectAll} disabled={meta.count === 0} />
@@ -532,6 +572,8 @@ function chipLabel(email: string, all: { email: string }[]): string {
 }
 
 const styles = StyleSheet.create({
+  columns: { flex: 1, flexDirection: "row" },
+  detail: { flex: 1, justifyContent: "center" },
   headerRight: { flexDirection: "row", gap: 2 },
   scope: { paddingHorizontal: space.lg, paddingBottom: 2 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 6 },

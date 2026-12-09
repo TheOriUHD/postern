@@ -50,6 +50,7 @@ export const ThreadRow = memo(function ThreadRow({
   thread,
   ctx,
   selected,
+  current,
   selecting,
   onPress,
   onLongPress,
@@ -60,6 +61,7 @@ export const ThreadRow = memo(function ThreadRow({
   thread: ThreadSummary;
   ctx: ThreadRowContext;
   selected: boolean;
+  current?: boolean;
   selecting: boolean;
   onPress: (id: ID) => void;
   onLongPress?: (id: ID) => void;
@@ -107,11 +109,11 @@ export const ThreadRow = memo(function ThreadRow({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityHint={selecting ? "Toggles selection" : onLongPress ? "Opens the conversation. Touch and hold to select." : "Opens the conversation."}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected: selected || !!current }}
       accessibilityActions={actions}
       onAccessibilityAction={onAction ? (e: AccessibilityActionEvent) => onAction(e.nativeEvent.actionName) : undefined}
       android_ripple={{ color: p.fill }}
-      style={({ pressed }) => [styles.row, { backgroundColor: selected ? p.accentSoft : p.background }, pressed && !selecting && { backgroundColor: p.fill }]}
+      style={({ pressed }) => [styles.row, { backgroundColor: selected || current ? p.accentSoft : p.background }, pressed && !selecting && { backgroundColor: p.fill }]}
     >
       <View style={styles.lead}>
         {/* Compact rows have no avatar column: the check takes the dot's place, so nothing shifts when selection starts. */}
