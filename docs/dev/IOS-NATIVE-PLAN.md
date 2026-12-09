@@ -28,12 +28,45 @@ The engine comes from `apps/mobile/scripts/build-engine.sh ios`.
   per mailbox, several at once), reading and writing, swipe actions, devices, sign out.
 - Three columns on a wide screen, one at a time on a phone; iPhone Duo in all three postures.
 
-## Still missing compared with the Expo app
+## Parity checklist (inventory of the Expo app, 2026-12-09)
 
-- Push notifications (needs the final bundle id `app.postern` and its entitlements).
-- Rich text while composing (drafts with formatting are kept until their text is changed).
-- Signature editing, pairing by QR code, app lock, sender photos, Watch app embedding.
-- Widgets and share extension, if wanted later.
+PosternKit already has the API calls and commands for most of this; the work is iOS UI and the
+iOS-only plumbing.
+
+Plumbing
+- [ ] Ship as `app.postern` (entitlements, usage texts, URL schemes `postern`, `mailclient`,
+      `mailto`, privacy manifest, version above 0.9.4).
+- [ ] Take over the Expo app's sign-in on update: Keychain service `app:no-auth`, account
+      `mailclient.session.v1`; engine data `Documents/engine/<hubKey>` moves to
+      `Application Support/Postern/engine`; unsent text in `Documents/SQLite/ExpoSQLiteStorage`
+      (keys `mailclient.compose.v1/…`).
+- [ ] Engine: restart it when its local socket died in the background; fall back to talking to
+      the Hub directly when it can't start.
+
+Push
+- [ ] Ask once, register the token (`POST /devices/current/push`), re-register on change.
+- [ ] Taps open the conversation (Message-ID lookup); Archive and Mark as Read actions.
+- [ ] Badge; clear notifications of mail read elsewhere; in-app note for new mail and failed send.
+- [ ] Notification service extension (sender picture; from `apps/mobile/plugins`).
+
+Sign-in and security
+- [ ] App Lock with privacy cover; never show pairing or watch questions over it.
+- [ ] Pairing: scan QR or type a code, `postern://pair` links, approve other devices, show a code.
+- [ ] Demo without a Hub ("Try the demo", mentioned in the App Review notes).
+
+Mail
+- [ ] Rich text composing, inline pictures, templates, signature editing.
+- [ ] Unsent text survives a killed app.
+- [ ] Invitations (RSVP), unsubscribe, screener banner, VIP, block, remote pictures, trackers.
+- [ ] Search filters and recent searches.
+- [ ] Sender pictures (contacts, site icons).
+- [ ] Settings: appearance, account name, security log, about, mailbox pause and sign in again.
+
+Watch
+- [ ] Embed the watch app and widgets, phone side of WatchConnectivity, connect and disconnect,
+      "Open on iPhone".
+
+Widgets and a share extension are in neither app.
 
 ## iPhone Duo
 
