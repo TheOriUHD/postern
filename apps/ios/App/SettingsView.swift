@@ -17,6 +17,8 @@ final class SettingsModel {
         self.toasts = toasts
     }
 
+    func report(_ problem: String) { toasts.show(problem) }
+
     func load() async {
         do {
             account = try await store.api.settingsDocument().account

@@ -26,6 +26,7 @@ targets:
       - path: Resources/PrivacyInfo.xcprivacy
     dependencies:
       - target: PosternKit
+      - target: PosternNotificationService
     info:
       path: Resources/Info.plist
       properties:
@@ -59,6 +60,28 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  # New mail looks like a message from its sender (the same source as the React Native app's).
+  PosternNotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../mobile/plugins/notification-service/NotificationService.swift
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: Postern
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.PosternNotificationService
+        PRODUCT_NAME: PosternNotificationService
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
   PosternKit:
     type: framework
     platform: iOS

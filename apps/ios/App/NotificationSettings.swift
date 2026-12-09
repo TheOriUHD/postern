@@ -30,6 +30,14 @@ struct NotificationSettings: View {
 
     var body: some View {
         List(selection: $picked) {
+            Section {
+                Toggle("Notifications on \(EngineHost.thisDevice)", isOn: Binding(get: { here && push.status != .denied }, set: turn))
+                    .disabled(push.status == .denied)
+            } footer: {
+                if push.status == .denied { Text("Notifications are turned off for Postern in the Settings app.") }
+            }
+            .selectionDisabled()
+
             Section("New mail") {
                 Picker("Notify me about", selection: model.binding(\.notifyMode, .notifyMode) { .string($0.rawValue) }) {
                     Text("All new mail").tag(SettingsAccount.NotifyMode.all)
@@ -77,12 +85,11 @@ struct NotificationSettings: View {
                 Button("Open iOS notification settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                 }
-            } footer: {
-                Text("Push notifications aren’t wired up in this build yet. These choices already apply to your other devices.")
             }
             .selectionDisabled()
         }
         .environment(\.editMode, $editMode)
+        .task { await push.refreshStatus() }
         .navigationTitle(editMode == .active ? "\(picked.count) selected" : "Notifications")
         .toolbar {
             if model.mailboxes.count > 1 {
@@ -101,6 +108,21 @@ struct NotificationSettings: View {
                 ToolbarItem(placement: .bottomBar) {
                     Menu("Set…") { choices(picked, current: nil) }.menuOrder(.fixed).disabled(picked.isEmpty)
                 }
+            }
+        }
+    }
+
+    private var push: PushCenter { .shared }
+    private var here: Bool { model.store.deviceSettings.notifications && push.granted }
+
+    private func turn(_ on: Bool) {
+        let store = model.store
+        Task {
+            do {
+                store.noteDeviceSettings(try await store.api.updateSettings(.device("notifications", .bool(on))).device)
+                if on { await push.enable(store, prompt: true) } else { await push.disable(store) }
+            } catch {
+                model.report("That couldn’t be saved. Try again.")
             }
         }
     }

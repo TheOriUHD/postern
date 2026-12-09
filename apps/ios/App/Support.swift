@@ -133,11 +133,17 @@ final class Toasts {
     struct Toast: Identifiable {
         let id = UUID()
         let text: String
+        var action = "Undo"
         let undo: (@MainActor () -> Void)?
     }
 
     private(set) var current: Toast?
     @ObservationIgnored private var timer: Task<Void, Never>?
+
+    func show(_ text: String, action: String, seconds: Double = 5, _ run: @escaping @MainActor () -> Void) {
+        show(text, undo: run, seconds: seconds)
+        current?.action = action
+    }
 
     func show(_ text: String, undo: (@MainActor () -> Void)? = nil, seconds: Double = 5) {
         timer?.cancel()
@@ -164,7 +170,7 @@ struct ToastOverlay: ViewModifier {
                 HStack(spacing: 14) {
                     Text(t.text).font(.subheadline).lineLimit(2)
                     if let undo = t.undo {
-                        Button("Undo") {
+                        Button(t.action) {
                             toasts.dismiss()
                             undo()
                         }

@@ -116,6 +116,7 @@ private struct MailColumns: View {
                 relaying = false
             }
         }
+        .modifier(SessionBridges(model: model) { compactColumn = .detail })
         .sheet(item: $model.composing) { request in
             ComposeSheet(mail: model, request: request)
         }

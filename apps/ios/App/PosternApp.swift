@@ -3,11 +3,8 @@ import SwiftUI
 
 @main
 struct PosternApp: App {
-    @State private var session = {
-        let s = AppSession(deviceName: DeviceName.current)
-        s.allowsHubFallback = true
-        return s
-    }()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var session = Shared.session
     @State private var toasts = Toasts()
     /// A mailto: link that arrived before the mail was on screen.
     @State private var pendingMailto: MailtoLink?
@@ -24,7 +21,7 @@ struct PosternApp: App {
                         pendingMailto = link
                     }
                 }
-                .task { await session.resume() }
+                .task { await session.start() }
                 .onChange(of: scenePhase) { _, phase in
                     // Back in front: bring in what arrived meanwhile.
                     guard phase == .active else { return }
@@ -37,6 +34,16 @@ struct PosternApp: App {
     }
 }
 
+/// One session for the window and for the app delegate, which can be woken without a window.
+@MainActor
+enum Shared {
+    static let session = {
+        let s = AppSession(deviceName: DeviceName.current)
+        s.allowsHubFallback = true
+        return s
+    }()
+}
+
 struct RootView: View {
     @Binding var pendingMailto: MailtoLink?
     @Environment(AppSession.self) private var session
@@ -45,6 +52,7 @@ struct RootView: View {
         switch session.phase {
         case .signedOut:
             WelcomeView()
+                .onAppear { PushCenter.shared.forget() }
         case .starting(let hub):
             VStack(spacing: 16) {
                 ProgressView().controlSize(.large)

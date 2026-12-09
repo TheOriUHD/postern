@@ -23,6 +23,7 @@ public final class AppSession {
     /// iPhone and iPad keep working through the Hub when the engine can't start.
     @ObservationIgnored public var allowsHubFallback = false
     @ObservationIgnored private var reviving = false
+    @ObservationIgnored private var starting: Task<Void, Never>?
 
     @ObservationIgnored private let keychain: SessionKeychain
     @ObservationIgnored private let deviceName: String
@@ -46,6 +47,16 @@ public final class AppSession {
 
     /// True when a sign-in is saved (the app then opens the mail window, not the welcome window).
     public var hasSavedSession: Bool { saved != nil }
+
+    /// `resume()` once, however many ask: the window, and a notification button that woke the app.
+    public func start() async {
+        if store != nil { return }
+        if let starting { return await starting.value }
+        let t = Task { await resume() }
+        starting = t
+        await t.value
+        starting = nil
+    }
 
     /// Starts the engine for the saved sign-in.
     public func resume() async {
