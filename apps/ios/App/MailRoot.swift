@@ -33,6 +33,7 @@ struct MailRoot: View {
         }
         .onChange(of: pendingMailto) { takeMailto() }
         .tint(Color(hex: store.settings.accent))
+        .onChange(of: [store.settings.theme, store.settings.timeFormat], initial: true) { Appearance.apply(store.settings) }
     }
 
     private func takeMailto() {

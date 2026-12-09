@@ -79,6 +79,16 @@ final class SettingsModel {
         }
     }
 
+    func setPaused(_ id: ID, _ paused: Bool) async {
+        do {
+            _ = try await store.api.updateMailbox(id, paused: paused)
+            await load()
+            await store.pull()
+        } catch {
+            toasts.show(paused ? "The mailbox couldn’t be paused. Try again." : "The mailbox couldn’t be resumed. Try again.")
+        }
+    }
+
     func resync(_ id: ID) async {
         do {
             try await store.api.resyncMailbox(id)
@@ -137,6 +147,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .tint(Color(hex: model?.account.accent ?? mail.store.settings.accent))
         .modifier(ToastOverlay())
         .task {
             let m = SettingsModel(store: mail.store, toasts: toasts)
@@ -161,6 +172,10 @@ struct SettingsView: View {
         })
     }
 
+    private var hubURL: URL? {
+        session.isDemo ? nil : session.saved.flatMap { URL(string: $0.hubURL) }
+    }
+
     private func form(_ model: SettingsModel) -> some View {
         Form {
             Section {
@@ -178,6 +193,11 @@ struct SettingsView: View {
                     NotificationSettings(model: model)
                 } label: {
                     Label("Notifications", systemImage: "bell")
+                }
+                NavigationLink {
+                    AppearanceSettings(model: model)
+                } label: {
+                    Label("Appearance", systemImage: "paintpalette")
                 }
                 NavigationLink {
                     ReadingSettings(model: model)
@@ -203,9 +223,23 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LabeledContent("Signed in as", value: mail.store.user?.email ?? "")
-                LabeledContent("Hub", value: session.isDemo ? "Demo (made-up mail)" : session.saved.flatMap { URL(string: $0.hubURL)?.host() } ?? "")
-                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                if !session.isDemo {
+                    NavigationLink {
+                        AccountScreen(model: model, hubURL: hubURL)
+                    } label: {
+                        Label("Account", systemImage: "person.crop.circle")
+                    }
+                    NavigationLink {
+                        SecurityLogScreen(model: model)
+                    } label: {
+                        Label("Security Log", systemImage: "lock.shield")
+                    }
+                }
+                NavigationLink {
+                    AboutScreen(model: model, hubURL: hubURL, onDevice: session.engineEndpoint != nil)
+                } label: {
+                    Label("About", systemImage: "info.circle")
+                }
                 Button(session.isDemo ? "Leave Demo" : "Sign Out", role: .destructive) {
                     if session.isDemo {
                         dismiss()
@@ -237,10 +271,6 @@ private struct ReadingSettings: View {
             Section("Inbox") {
                 Toggle("Split inbox", isOn: model.binding(\.splitInbox, .splitInbox) { .bool($0) })
                 Toggle("Screen new senders", isOn: model.binding(\.screener, .screener) { .bool($0) })
-                Picker("List density", selection: model.binding(\.density, .density) { .string($0.rawValue) }) {
-                    Text("Comfortable").tag(SettingsAccount.Density.comfortable)
-                    Text("Compact").tag(SettingsAccount.Density.compact)
-                }
             }
             Section("Reading") {
                 Picker("Mark as read", selection: model.binding(\.markReadOnOpen, .markReadOnOpen) { .string($0.rawValue) }) {

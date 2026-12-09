@@ -38,6 +38,7 @@ private struct MailboxDetail: View {
     let id: ID
     @State private var name = ""
     @State private var confirmRemove = false
+    @State private var signingIn = false
     @Environment(\.dismiss) private var dismiss
 
     private var mailbox: AccountsMailbox? { model.mailboxes.first { $0.id == id } }
@@ -50,6 +51,18 @@ private struct MailboxDetail: View {
                     LabeledContent("Provider", value: m.providerLabel)
                     TextField("Name", text: $name)
                         .onSubmit { Task { await model.rename(id, name) } }
+                }
+                Section {
+                    LabeledContent("Mail", value: m.statusText.text)
+                    if let d = m.lastSyncAt { LabeledContent("Last updated", value: MailDate.long(d)) }
+                    if m.status == .authError { Button("Sign In Again", systemImage: "key") { signingIn = true } }
+                } footer: {
+                    if let details = m.statusText.details { Text(details) }
+                }
+                Section {
+                    Toggle("Pause this mailbox", isOn: Binding(get: { m.status == .paused }, set: { on in Task { await model.setPaused(id, on) } }))
+                } footer: {
+                    Text("While paused, no new mail is fetched. Everything already here stays.")
                 }
                 Section {
                     Picker("Notifications", selection: Binding(get: { m.notify }, set: { model.setNotify([id], $0) })) {
@@ -74,6 +87,9 @@ private struct MailboxDetail: View {
         }
         .navigationTitle(mailbox?.title ?? "Mailbox")
         .onAppear { name = mailbox?.displayName ?? "" }
+        .sheet(isPresented: $signingIn, onDismiss: { Task { await model.store.pull(); await model.load() } }) {
+            AddMailboxView(store: model.store, again: mailbox)
+        }
     }
 }
 
@@ -93,6 +109,8 @@ private enum ICloud {
 
 struct AddMailboxView: View {
     let store: MailStore
+    /// A mailbox whose saved sign-in stopped working: sign in to it again.
+    var again: AccountsMailbox?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -130,7 +148,7 @@ struct AddMailboxView: View {
             }
             .disabled(busy)
             .overlay { if busy { ProgressView().controlSize(.large) } }
-            .navigationTitle("Add Mailbox")
+            .navigationTitle(again == nil ? "Add Mailbox" : "Sign In Again")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -139,11 +157,19 @@ struct AddMailboxView: View {
             }
         }
         .sheet(item: $safari) { SafariView(url: $0).ignoresSafeArea() }
+        .task {
+            guard let again, case .provider = step else { return }
+            email = again.email
+            await discover(nil)
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         switch step {
+        case .provider where again != nil:
+            // Looking the address up; a problem shows below.
+            Section { Button("Try Again") { Task { await discover(nil) } }.disabled(busy) }
         case .provider:
             Section("Where does your mail live?") {
                 ForEach(AccountsProviderPick.allCases) { p in
@@ -189,9 +215,10 @@ struct AddMailboxView: View {
                     .autocorrectionDisabled()
             }
             Button("Connect") {
+                if let again { return signIn(again.id, token: token) }
                 connect(.jmap(email: d.email, displayName: displayName, sessionUrl: sessionUrl, token: token))
             }
-            .disabled(token.isEmpty || sessionUrl.isEmpty)
+            .disabled(token.isEmpty || (again == nil && sessionUrl.isEmpty))
         case .browser(let url):
             Section {
                 Text("Finish signing in on the provider’s page. The mailbox appears here as soon as it’s connected.")
@@ -213,7 +240,7 @@ struct AddMailboxView: View {
         case .done:
             Section {
                 Label("\(email) is connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                Text("Your mail is downloading. It appears on your other devices too.").foregroundStyle(.secondary)
+                Text(again == nil ? "Your mail is downloading. It appears on your other devices too." : "Mail picks up where it stopped.").foregroundStyle(.secondary)
                 Button("Done") { dismiss() }
             }
         }
@@ -248,9 +275,9 @@ struct AddMailboxView: View {
         }
         Section {
             SecureField(d.appPasswordUrl != nil ? "App password" : "Password", text: $password)
-            TextField("Your name on outgoing mail (optional)", text: $displayName)
+            if again == nil { TextField("Your name on outgoing mail (optional)", text: $displayName) }
         }
-        Section {
+        if again == nil { Section {
             DisclosureGroup("Server settings") {
                 TextField("Username", text: $username)
                     .textInputAutocapitalization(.never)
@@ -258,11 +285,12 @@ struct AddMailboxView: View {
                 server("IMAP", $imap)
                 server("SMTP", $smtp)
             }
-        }
+        } }
         Button("Connect") {
+            if let again { return signIn(again.id, password: password) }
             connect(.password(email: d.email, displayName: displayName, username: username, password: password, imap: imap, smtp: smtp))
         }
-        .disabled(password.isEmpty || !imap.isComplete || !smtp.isComplete)
+        .disabled(password.isEmpty || (again == nil && (!imap.isComplete || !smtp.isComplete)))
     }
 
     private func server(_ label: String, _ v: Binding<AccountsServerConfig>) -> some View {
@@ -284,7 +312,7 @@ struct AddMailboxView: View {
         }
     }
 
-    private func discover(_ pick: AccountsProviderPick) async {
+    private func discover(_ pick: AccountsProviderPick?) async {
         busy = true
         problem = nil
         defer { busy = false }
@@ -294,7 +322,7 @@ struct AddMailboxView: View {
             if let s = d.smtp { smtp = s }
             username = d.usernameHint ?? d.email
             sessionUrl = d.jmapSessionUrl ?? ""
-            if let m = pick.prefer.first(where: { d.authMethods.contains($0) }) {
+            if let m = pick?.prefer.first(where: { d.authMethods.contains($0) }) {
                 await choose(d, m)
             } else if d.authMethods.count == 1 {
                 await choose(d, d.authMethods[0])
@@ -314,7 +342,7 @@ struct AddMailboxView: View {
             case .token: step = .token(d)
             case .oauth:
                 let known = Set(try await store.api.mailboxesFull().map(\.id))
-                let start = try await store.api.mailboxOAuthStart(provider: d.provider, loginHint: d.email)
+                let start = try await store.api.mailboxOAuthStart(provider: d.provider, loginHint: d.email, mailboxId: again?.id)
                 guard let url = URL(string: start.authUrl), url.scheme == "https" else {
                     problem = "The Hub sent an address that can’t be opened."
                     return
@@ -323,7 +351,7 @@ struct AddMailboxView: View {
                 safari = url
                 waitForMailbox(known: known)
             case .oauthDevice:
-                let flow = try await store.api.mailboxDeviceStart(loginHint: d.email)
+                let flow = try await store.api.mailboxDeviceStart(loginHint: d.email, mailboxId: again?.id)
                 step = .device(flow)
                 waitForDevice(flow)
             case .unknown:
@@ -350,13 +378,30 @@ struct AddMailboxView: View {
         }
     }
 
+    private func signIn(_ id: ID, password newPassword: String? = nil, token newToken: String? = nil) {
+        busy = true
+        problem = nil
+        Task {
+            defer { busy = false }
+            do {
+                _ = try await store.api.updateMailboxCredentials(id, password: newPassword, token: newToken)
+                password = ""
+                token = ""
+                step = .done
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+
     /// The provider returns to the Hub; the mailbox shows up in the list when it is in.
     private func waitForMailbox(known: Set<ID>) {
         Task {
             for _ in 0..<150 {
                 try? await Task.sleep(for: .seconds(2))
                 guard case .browser = step else { return }
-                if let list = try? await store.api.mailboxesFull(), list.contains(where: { !known.contains($0.id) }) {
+                if let list = try? await store.api.mailboxesFull(),
+                   list.contains(where: { m in again.map { m.id == $0.id && m.status != .authError } ?? !known.contains(m.id) }) {
                     safari = nil
                     step = .done
                     return

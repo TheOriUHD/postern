@@ -14,7 +14,7 @@ struct InviteCard: View {
     private var when: String {
         if invite.allDay { return invite.start.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
         guard let end = invite.end else { return MailDate.long(invite.start) }
-        return "\(MailDate.long(invite.start)) – \(end.formatted(date: .omitted, time: .shortened))"
+        return "\(MailDate.long(invite.start)) – \(MailDate.time(end))"
     }
 
     var body: some View {

@@ -28,10 +28,24 @@ extension Color {
 }
 
 enum MailDate {
+    /// The account's clock: "system", "12h" or "24h".
+    @MainActor static var timeFormat = "system"
+
+    @MainActor static var locale: Locale {
+        guard timeFormat != "system" else { return .autoupdatingCurrent }
+        var parts = Locale.Components(locale: .autoupdatingCurrent)
+        parts.hourCycle = timeFormat == "12h" ? .oneToTwelve : .zeroToTwentyThree
+        return Locale(components: parts)
+    }
+
+    @MainActor static func time(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
+    }
+
     /// List dates: time today, "Yesterday", weekday this week, "Dec 3" this year, else numeric.
-    static func short(_ date: Date, now: Date = .now) -> String {
+    @MainActor static func short(_ date: Date, now: Date = .now) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        if cal.isDateInToday(date) { return time(date) }
         if cal.isDateInYesterday(date) { return String(localized: "Yesterday") }
         if let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: now)).day, days >= 0, days < 7 {
             return date.formatted(.dateTime.weekday(.wide))
@@ -42,8 +56,8 @@ enum MailDate {
         return date.formatted(date: .numeric, time: .omitted)
     }
 
-    static func long(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+    @MainActor static func long(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute().locale(locale))
     }
 }
 
