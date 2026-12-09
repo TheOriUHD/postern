@@ -43,12 +43,19 @@ def colors(dark):
                 sub="rgba(241, 242, 245, 0.68)" if dark else "rgba(255, 255, 255, 0.82)")
 
 
-def mac_page(shot, title, subtitle, dark):
+def mac_page(shot, title, subtitle, dark, raw_size=(2560, 1576)):
     edge = "rgba(255, 255, 255, 0.14)" if dark else "rgba(4, 10, 40, 0.14)"
+    w = 1960
+    h = round(w * raw_size[1] / raw_size[0])
+    k = w / raw_size[0]
+    # macOS draws a soft shadow at the top edge of the light window (above the toolbar's middle); the
+    # window's own background colour goes over it.
+    patch = "" if dark or "palette" in shot else (f'<div style="position:absolute;left:{300 + round(1440 * k)}px;top:318px;width:{round(720 * k)}px;'
+                             f'height:{round(24 * k)}px;background:#fff"></div>')
     return BASE.format(font=font, w=2560, h=1600, al=130, at=268, aw=2300, ar=1150, ht=66, hs=108, pt=202, ps=46,
                        title=title, subtitle=subtitle, **colors(dark)) + (
-        f'<img src="{shot}" style="position:absolute;left:300px;top:318px;width:1960px;height:1225px;border-radius:40px;'
-        f'box-shadow:0 0 0 1px {edge},0 50px 100px -30px rgba(4,10,40,.6),0 16px 40px -16px rgba(4,10,40,.45)">')
+        f'<img src="{shot}" style="position:absolute;left:300px;top:318px;width:{w}px;height:{h}px;border-radius:40px;'
+        f'box-shadow:0 0 0 1px {edge},0 50px 100px -30px rgba(4,10,40,.6),0 16px 40px -16px rgba(4,10,40,.45)">') + patch
 
 
 def ios_page(shot, title, subtitle, w, h, kind):

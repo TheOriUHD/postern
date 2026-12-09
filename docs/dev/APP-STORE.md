@@ -126,14 +126,16 @@ manifest and `ITSAppUsesNonExemptEncryption` = false, and has no updater code.
 
 The first build (0.9.3) was uploaded on 2026-12-08. The same day the macOS platform was added
 and filled in as **version 0.9.3**: texts, five screenshots, the build, review sign-in and notes,
-manual release. It is saved and **not submitted**.
+manual release. On 2026-12-09 it became **version 0.9.4** (the same number as the Hub and desktop
+release): build 0.9.4 (202612090725) with the Mac fixes since 0.9.3, new screenshots, and it was
+**submitted for review** at the owner's request. Screenshots lock while a version waits for review: to
+change them, "remove this version from review", swap them, and submit again.
 
 Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
 the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
 screen) and `apps/ios/store/raw/` (the built-in demo of the native app). Watch screenshots stay unframed. The framed iPhone and
 iPad shots are in App Store Connect's Asset Library, not placed and not submitted: a live
-version's screenshots are locked, so they go in with the next iOS version. The owner wants app
-changes on all platforms first, so submit nothing until told.
+version's screenshots are locked, so they go in with the next iOS version. 
 
 Review notes for the Mac version:
 

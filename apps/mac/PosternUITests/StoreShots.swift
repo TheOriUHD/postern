@@ -5,7 +5,7 @@ import XCTest
 /// inbox shows it above devmail's test corpus (which has odd mail on purpose).
 final class StoreShots: PosternUITestCase {
     private func look(_ appearance: String) -> [String: String] {
-        ["POSTERN_DEV_WINDOW": "1280x800", "POSTERN_DEV_APPEARANCE": appearance]
+        ["POSTERN_DEV_WINDOW": "1280x788", "POSTERN_DEV_APPEARANCE": appearance]
     }
     nonisolated(unsafe) private static var seeded = false
 
@@ -19,7 +19,7 @@ final class StoreShots: PosternUITestCase {
         app.typeKey("r", modifierFlags: .command)
         if element("compose.body").waitForExistence(timeout: 10) {
             settle(1)
-            app.typeText("Thursday works for me. I'll bring the numbers for the pricing page and a first draft of the announcement.")
+            app.typeText("Thursday works for me. I'll bring the numbers.")
             settle(1)
             shot("store-3-reply")
         }
@@ -67,11 +67,11 @@ final class StoreShots: PosternUITestCase {
     }
 
     private func thread() {
-        let first = deliver(subject: "Spring launch plan", from: "Mira Sol <mira@studio.example>", text: "Hi,\n\nhere is where we are for the spring launch:\n\n1. The new site goes live on 12 March\n2. Pricing page: copy is in review\n3. Announcement mail to existing customers the same morning\n\nCan you look at the pricing page this week?\n\nMira")
+        let first = deliver(subject: "Spring launch plan", from: "Mira Sol <mira@studio.example>", text: "Hi, the pricing page copy is in review. Can you look at it this week?")
         settle(1)
-        deliver(subject: "Re: Spring launch plan", from: "Ben Okafor <ben@studio.example>", text: "Looks good to me. I'd send the announcement a day later, once we know the site holds up.\n\nBen", replyingTo: first)
+        deliver(subject: "Re: Spring launch plan", from: "Ben Okafor <ben@studio.example>", text: "Looks good. I'd send the announcement a day later.", replyingTo: first)
         settle(1)
-        deliver(subject: "Re: Spring launch plan", from: "Mira Sol <mira@studio.example>", text: "Fair point. Let's decide on Thursday: 10:00 in Birch, 30 minutes. I'll bring the timeline and the open questions.\n\nMira", replyingTo: first)
+        deliver(subject: "Re: Spring launch plan", from: "Mira Sol <mira@studio.example>", text: "Fair point. Let's decide on Thursday, 10:00 in Birch.", replyingTo: first)
     }
 
     private func newsletter() {
@@ -83,7 +83,6 @@ final class StoreShots: PosternUITestCase {
         <div style="font-size:13px;letter-spacing:2px">THE SLOW GARDEN</div>
         <div style="font-size:32px;line-height:1.2;padding-top:10px">What to do while the beds are asleep</div></td></tr>
         <tr><td style="padding:32px 40px;font-size:17px;line-height:1.6">
-        <p>Winter is the best planning season. Nothing is urgent, the seed catalogues are out, and last summer's mistakes are still fresh enough to learn from.</p>
         <h3 style="font-size:20px;margin:28px 0 8px">Three small jobs for December</h3>
         <p>Oil the tools. Sort the seed tin and throw out what is older than three years. Draw the beds on paper and write down what grew where.</p>
         <p><a href="https://slowgarden.example/december" style="display:inline-block;background:#c2562f;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px">Read the December list</a></p>
