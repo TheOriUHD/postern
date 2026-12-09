@@ -44,22 +44,11 @@ messages each, a new one every 20 minutes); the container has no internet access
 sign-in is `appreview@example.com` with the password in the Worker secret `DEMO_PASSWORD`
 (the owner's copy: `~/.private_keys/postern-app-review.txt`, never in the repository).
 
-Review notes for App Store Connect (App Review Information → Notes):
-
-> Postern is a mail client for people who run their own Postern Hub, a small server that
-> connects to their mailboxes. We set up a demo Hub with made-up mail for the review.
->
-> To sign in: on the welcome screen tap "Enter Hub address", enter
-> demo.posternmail.app and tap Continue, then "Sign in with browser". Sign in on the
-> Hub's page with the user name and password above. The demo has two mailboxes with sample
-> mail; a new message arrives every 20 minutes. Sending works inside the demo only: mail to
-> any address stays in the demo server.
->
-> Without signing in, "Try the demo" on the welcome screen opens a built-in demo with sample
-> mail on the device.
->
-> Push notifications need the Hub's owner to turn on notifications in Settings →
-> Notifications; the demo Hub cannot send pushes.
+Review notes for App Store Connect (App Review Information → Notes) say, for 1.0.0: on the welcome
+screen enter `demo.posternmail.app` under "Hub address", tap "Sign In", sign in on the Hub's page
+with the user name and password above; "Try the Demo" opens the built-in demo without signing in.
+They also explain why there is no sign-up and what each permission is for. The page holds the full
+text.
 
 ## App Store Connect (checked 2026-12-06)
 
@@ -105,9 +94,11 @@ has placeholder demo mail and no unread counts in the demo). The built-in demo's
 of the native app are in `apps/ios/store/` (Duo: `duo-outer` 1398×2034, `duo-inner` 2853×2007; take
 them with `xcrun simctl io <Duo> screenshot --display=1` closed and `--display=3` open).
 
-The **1.0.0 version page** is filled in and saved (2026-12-09): the former 0.9.4 page with build 2,
-the new screenshots (iPhone medium and large, iPhone Duo, iPad), release notes, review notes and
-manual release. It is **not submitted**; submit only on the owner's word.
+**iOS 1.0.0 (build 2) was submitted for review on 2026-12-09** at the owner's request: new
+screenshots (iPhone medium and large, iPhone Duo, iPad), release notes and review notes, **manual
+release** (approval does not publish it). Checked before submitting, on a local Hub 0.9.3 set up
+like the review demo: sign-in, sync, open, reply and send, snooze. The closed Duo screen has nearly
+square corners on the hinge side; `store-frames.py` draws it that way.
 
 The welcome screen differs from the Expo app's, so the sign-in paragraph of the review notes becomes:
 
