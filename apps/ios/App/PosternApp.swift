@@ -3,7 +3,11 @@ import SwiftUI
 
 @main
 struct PosternApp: App {
-    @State private var session = AppSession(deviceName: DeviceName.current)
+    @State private var session = {
+        let s = AppSession(deviceName: DeviceName.current)
+        s.allowsHubFallback = true
+        return s
+    }()
     @State private var toasts = Toasts()
     /// A mailto: link that arrived before the mail was on screen.
     @State private var pendingMailto: MailtoLink?
@@ -23,8 +27,10 @@ struct PosternApp: App {
                 .task { await session.resume() }
                 .onChange(of: scenePhase) { _, phase in
                     // Back in front: bring in what arrived meanwhile.
-                    if phase == .active, let store = session.store {
-                        Task { await store.pull() }
+                    guard phase == .active else { return }
+                    Task {
+                        await session.reviveEngine()
+                        await session.store?.pull()
                     }
                 }
         }

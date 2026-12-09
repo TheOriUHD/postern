@@ -13,23 +13,25 @@ public final class LiveUpdates: Sendable {
 
     private let url: URL
     private let token: String
+    private let edgeHeaders: [String: String]
     private let handler: @Sendable (Event) async -> Void
     private let task = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
     private static let log = Logger(subsystem: "app.postern", category: "live")
 
-    public init(baseURL: URL, token: String, handler: @escaping @Sendable (Event) async -> Void) {
+    public init(baseURL: URL, token: String, edgeHeaders: [String: String] = [:], handler: @escaping @Sendable (Event) async -> Void) {
         var c = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         c.scheme = c.scheme == "https" ? "wss" : "ws"
         c.path = "/api/v1/ws"
         self.url = c.url!
         self.token = token
+        self.edgeHeaders = edgeHeaders
         self.handler = handler
     }
 
     public func start() {
         task.withLock { t in
             t?.cancel()
-            t = Task { [url, token, handler] in await Self.run(url: url, token: token, handler: handler) }
+            t = Task { [url, token, edgeHeaders, handler] in await Self.run(url: url, token: token, edgeHeaders: edgeHeaders, handler: handler) }
         }
     }
 
@@ -42,7 +44,7 @@ public final class LiveUpdates: Sendable {
 
     deinit { stop() }
 
-    private static func run(url: URL, token: String, handler: @escaping @Sendable (Event) async -> Void) async {
+    private static func run(url: URL, token: String, edgeHeaders: [String: String], handler: @escaping @Sendable (Event) async -> Void) async {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         let session = URLSession(configuration: config)
@@ -51,6 +53,7 @@ public final class LiveUpdates: Sendable {
         while !Task.isCancelled {
             var req = URLRequest(url: url)
             req.setValue(APIClient.clientKind, forHTTPHeaderField: "X-MC-Client")
+            for (k, v) in edgeHeaders { req.setValue(v, forHTTPHeaderField: k) }
             let ws = session.webSocketTask(with: req)
             ws.resume()
             var gotHello = false

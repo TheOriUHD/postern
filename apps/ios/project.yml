@@ -1,7 +1,7 @@
 # XcodeGen spec for the native iPhone, iPad and iPhone Duo app (docs/dev/IOS-NATIVE-PLAN.md).
 #   cd apps/ios && xcodegen && open Postern.xcodeproj
 # The generated project is not checked in. The mail logic is PosternKit, shared with the Mac app.
-# While the React Native app is the one in the App Store, this one installs beside it.
+# Same bundle id as the React Native app it replaces on iPhone and iPad.
 name: Postern
 options:
   bundleIdPrefix: app.postern
@@ -23,6 +23,7 @@ targets:
     sources:
       - path: App
       - path: Resources/Assets.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
     dependencies:
       - target: PosternKit
     info:
@@ -41,11 +42,19 @@ targets:
         NSLocalNetworkUsageDescription: Postern connects to your Hub, which may run on your local network.
         NSCameraUsageDescription: Postern uses the camera to scan the pairing QR code shown by your Hub or another signed-in device.
         NSFaceIDUsageDescription: Postern uses Face ID to unlock the app when App Lock is on.
+        NSContactsUsageDescription: Postern shows the photos of your contacts next to their mail. Your contacts stay on this device.
+        UIBackgroundModes: [remote-notification]
+        NSUserActivityTypes: [INSendMessageIntent, app.postern.conversation]
         CFBundleURLTypes:
-          - CFBundleURLSchemes: [mailto, posternnative]
+          - CFBundleURLSchemes: [postern, mailclient, mailto]
+    entitlements:
+      path: Resources/Postern.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.usernotifications.communication: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.postern.native
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern
         PRODUCT_NAME: Postern
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

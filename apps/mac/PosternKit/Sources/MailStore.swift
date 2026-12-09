@@ -105,7 +105,7 @@ public final class MailStore {
 
     private func startLive() {
         guard let token = api.token else { return }
-        let live = LiveUpdates(baseURL: api.baseURL, token: token) { [weak self] event in
+        let live = LiveUpdates(baseURL: api.baseURL, token: token, edgeHeaders: api.edgeHeaders) { [weak self] event in
             await self?.handle(event)
         }
         self.live = live

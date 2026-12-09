@@ -17,6 +17,12 @@ public final class AppSession {
     public private(set) var store: MailStore?
     public private(set) var saved: StoredSession?
     public private(set) var engineEndpoint: EngineEndpoint?
+    /// False while mail comes straight from the Hub because the engine couldn't start.
+    public private(set) var onDevice = true
+
+    /// iPhone and iPad keep working through the Hub when the engine can't start.
+    @ObservationIgnored public var allowsHubFallback = false
+    @ObservationIgnored private var reviving = false
 
     @ObservationIgnored private let keychain: SessionKeychain
     @ObservationIgnored private let deviceName: String
@@ -30,7 +36,10 @@ public final class AppSession {
     public init(keychain: SessionKeychain = .standard, deviceName: String) {
         self.keychain = keychain
         self.deviceName = deviceName
-        let s = keychain.load()
+        var s = keychain.load()
+        #if os(iOS)
+        if s == nil { s = LegacyMobile.takeSession(into: keychain) }
+        #endif
         saved = s
         phase = s.map { .starting(hub: $0.hubURL) } ?? .signedOut(notice: nil)
     }
@@ -44,6 +53,9 @@ public final class AppSession {
             phase = .signedOut(notice: nil)
             return
         }
+        #if os(iOS)
+        LegacyMobile.moveEngineData(for: s.hubURL)
+        #endif
         await connect(s, firstStart: !FileManager.default.fileExists(atPath: EngineHost.dataDir(for: s.hubURL).path))
     }
 
@@ -66,36 +78,76 @@ public final class AppSession {
         phase = .starting(hub: s.hubURL)
         store?.stop()
         store = nil
-        let config = EngineConfig(hubUrl: s.hubURL, hubToken: s.token, dataDir: EngineHost.dataDir(for: s.hubURL).path,
-                                  deviceName: deviceName, logLevel: nil, edgeHeaders: s.edgeHeaders)
+        let config = engineConfig(s)
         do {
             let endpoint = try await Self.withTimeout(firstStart ? Self.firstStartTimeout : Self.startTimeout) {
                 try await EngineHost.start(config)
             }
             Self.log.info("engine running at \(endpoint.url.absoluteString, privacy: .public)")
             engineEndpoint = endpoint
-            let api = APIClient(baseURL: endpoint.url, token: endpoint.token)
-            let store = MailStore(api: api)
-            store.onSessionRevoked = { [weak self] in
-                Task { await self?.handleRevoked() }
-            }
-            try await store.load()
-            self.store = store
-            phase = .ready
+            try await open(APIClient(baseURL: endpoint.url, token: endpoint.token))
+            onDevice = true
         } catch EngineError.signedOut {
             await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
         } catch let e as APIError where e.isUnauthorized {
             await handleRevoked()
         } catch {
             Self.log.error("engine start failed: \(error.localizedDescription, privacy: .public)")
+            if allowsHubFallback, let hub = URL(string: s.hubURL) {
+                do {
+                    try await open(APIClient(baseURL: hub, token: s.token, edgeHeaders: s.edgeHeaders ?? [:]))
+                    engineEndpoint = nil
+                    onDevice = false
+                    return
+                } catch let e as APIError where e.isUnauthorized {
+                    await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
+                    return
+                } catch {}
+            }
             phase = .failed(hub: s.hubURL, message: error.localizedDescription)
         }
+    }
+
+    private func engineConfig(_ s: StoredSession, listen: String? = nil) -> EngineConfig {
+        EngineConfig(hubUrl: s.hubURL, hubToken: s.token, dataDir: EngineHost.dataDir(for: s.hubURL).path,
+                     deviceName: deviceName, logLevel: nil, edgeHeaders: s.edgeHeaders, listen: listen)
+    }
+
+    private func open(_ api: APIClient) async throws {
+        let store = MailStore(api: api)
+        store.onSessionRevoked = { [weak self] in
+            Task { await self?.handleRevoked() }
+        }
+        try await store.load()
+        self.store = store
+        phase = .ready
+    }
+
+    /// Back from the background. iOS can take the engine's listening socket away while the app is
+    /// suspended, with the engine still reporting that it runs: start it again on the same address,
+    /// so everything holding that address carries on.
+    public func reviveEngine() async {
+        guard case .ready = phase, onDevice, !reviving, let s = saved, let endpoint = engineEndpoint else { return }
+        reviving = true
+        defer { reviving = false }
+        let probe = APIClient(baseURL: endpoint.url, token: endpoint.token)
+        if (try? await Self.withTimeout(.milliseconds(1500)) { try await probe.info() }) != nil { return }
+        Self.log.info("engine stopped answering; restarting it")
+        await EngineHost.stop()
+        let listen = endpoint.url.host().flatMap { host in endpoint.url.port.map { "\(host):\($0)" } }
+        let config = engineConfig(s, listen: listen)
+        if let again = try? await Self.withTimeout(Self.startTimeout, { try await EngineHost.start(config) }), again == endpoint {
+            return
+        }
+        // The port is taken: a new address, and everything is set up again.
+        await EngineHost.stop()
+        await connect(s, firstStart: false)
     }
 
     /// The engine or the Hub says this device is no longer signed in.
     private func handleRevoked() async {
         let status = EngineHost.status()
-        if status.signedOut || !status.running {
+        if !onDevice || status.signedOut || !status.running {
             await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
         } else if let s = saved {
             // A 401 can also mean the engine restarted with a new local token: start again.

@@ -67,14 +67,17 @@ public struct EngineConfig: Encodable, Sendable {
     public var deviceName: String
     public var logLevel: String?
     public var edgeHeaders: [String: String]?
+    /// "127.0.0.1:port" to come back on the address it had; nil picks a free one.
+    public var listen: String?
 
-    public init(hubUrl: String, hubToken: String, dataDir: String, deviceName: String, logLevel: String? = nil, edgeHeaders: [String: String]? = nil) {
+    public init(hubUrl: String, hubToken: String, dataDir: String, deviceName: String, logLevel: String? = nil, edgeHeaders: [String: String]? = nil, listen: String? = nil) {
         self.hubUrl = hubUrl
         self.hubToken = hubToken
         self.dataDir = dataDir
         self.deviceName = deviceName
         self.logLevel = logLevel
         self.edgeHeaders = edgeHeaders
+        self.listen = listen
     }
 }
 
