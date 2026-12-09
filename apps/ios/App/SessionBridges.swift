@@ -2,6 +2,14 @@ import PosternKit
 import SwiftUI
 import UserNotifications
 
+extension AppSession {
+    /// Whose unsent text this is; nil keeps none (the demo).
+    func draftOwner(_ store: MailStore) -> String? {
+        guard !isDemo, let hub = saved?.hubURL, let user = store.user?.id else { return nil }
+        return DraftSafe.owner(hub: hub, userId: user)
+    }
+}
+
 /// What a signed-in session does besides showing mail: notifications, the app icon's badge,
 /// news while the app is open, and other devices asking to connect.
 struct SessionBridges: ViewModifier {
@@ -64,6 +72,9 @@ struct SessionBridges: ViewModifier {
             } message: { r in
                 Text("Your Hub asks for your password before it lets “\(r.deviceName)” in.")
             }
+            // Text left unsent when the app was closed or the Hub was away.
+            .task(id: store.user?.id) { await recoverDrafts() }
+            .onChange(of: store.hubOnline) { if store.hubOnline { Task { await recoverDrafts() } } }
             .onChange(of: push.target, initial: true) { open() }
             .onChange(of: unread, initial: true) {
                 UNUserNotificationCenter.current().setBadgeCount(unread)
@@ -80,6 +91,22 @@ struct SessionBridges: ViewModifier {
                     await push.dismissStale(store, onDevice: session.onDevice)
                 }
             }
+    }
+
+    private func recoverDrafts() async {
+        guard let owner = session.draftOwner(store), let userId = store.user?.id, !store.identities.isEmpty else { return }
+        let safe = DraftSafe.standard
+        if !UserDefaults.standard.bool(forKey: "legacyDraftsRead") {
+            for found in LegacyDrafts.read(LegacyDrafts.database, userId: userId, owner: owner, signature: { (store.identity($0) ?? store.defaultIdentity)?.signatureHtml }) {
+                safe.write(found.copy, key: found.key)
+            }
+            UserDefaults.standard.set(true, forKey: "legacyDraftsRead")
+        }
+        let left = safe.all(owner: owner).filter { !ComposeModel.open.contains($0.key) }
+        let saved = await store.recover(left, from: safe)
+        guard let last = saved.last else { return }
+        model.toasts.show(saved.count == 1 ? "Unsent message saved to Drafts" : "\(saved.count) unsent messages saved to Drafts",
+                          action: "Open") { model.open(draft: last) }
     }
 
     private func answer(_ r: DevicesPairingRequest, password given: String?) {

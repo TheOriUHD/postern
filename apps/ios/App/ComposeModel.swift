@@ -76,15 +76,26 @@ final class ComposeModel {
     private var saveTask: Task<Void, Never>?
     private var loadingContent = true
 
-    init(store: MailStore, request: ComposeRequest) {
+    /// Who the copy on this device belongs to; nil keeps none (the demo).
+    private let owner: String?
+    private var copyKey = ""
+    private var copyTask: Task<Void, Never>?
+    /// Counts changes, so a save only drops the copy of what it actually saved.
+    private var revision = 0
+    /// Composers on screen: their copies are not for picking up yet.
+    static var open: Set<String> = []
+
+    init(store: MailStore, request: ComposeRequest, owner: String?) {
         self.store = store
         self.request = request
+        self.owner = owner
         if case .draft(let id) = request.kind {
             draftId = id
         } else {
             let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
             draftId = "drf_" + String((0..<26).map { _ in chars.randomElement()! })
         }
+        copyKey = draftId
     }
 
     var identity: Identity? { store.identity(identityId) }
@@ -147,7 +158,7 @@ final class ComposeModel {
                 }
                 created = true
                 baseUpdatedAt = d.updatedAtRaw
-                identityId = d.identityId
+                identityId = d.identityId ?? store.defaultIdentity?.id
                 (to, cc, bcc, subject) = (d.to, d.cc, d.bcc, d.subject)
                 replyMode = d.replyMode
                 inReplyToMessageId = d.inReplyToMessageId
@@ -236,8 +247,71 @@ final class ComposeModel {
                           inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
     }
 
-    private func changed() {
+    // MARK: Signature and templates
+
+    /// The sender's signature, when this message goes without it.
+    var removedSignature: String? { signatureRemoved ? nonEmpty(identity?.signatureHtml) : nil }
+
+    func removeSignature() {
+        signature = nil
+        signatureRemoved = true
+        changed()
+    }
+
+    func addSignature() {
+        signatureRemoved = false
+        signature = nonEmpty(identity?.signatureHtml)
+        changed()
+    }
+
+    /// Puts the signature into the text, to change it for this message only.
+    func editSignature() {
+        guard let signature else { return }
+        append(Self.plainText(signature))
+        removeSignature()
+    }
+
+    func insert(_ template: MailTemplate) {
+        append(Self.plainText(template.html))
+        if let s = template.subject, !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty { subject = s }
+    }
+
+    private func append(_ more: String) {
+        var base = text
+        while base.hasSuffix("\n") { base.removeLast() }
+        text = base.isEmpty ? more : base + "\n\n" + more
+    }
+
+    // MARK: The copy on this device
+
+    /// Written moments after each change, and at once when the app leaves the screen.
+    func keepCopy() {
+        copyTask?.cancel()
+        guard let owner, phase == .editing || phase == .sending, !nothingToKeep else { return }
+        var body = input
+        for (typed, list) in [(typedTo, \DraftInput.to), (typedCc, \DraftInput.cc), (typedBcc, \DraftInput.bcc)] {
+            body[keyPath: list] += Recipients.parse(typed)
+        }
+        DraftSafe.standard.write(UnsentDraft(owner: owner, draft: body, exists: created), key: copyKey)
+    }
+
+    private func dropCopy() {
+        copyTask?.cancel()
+        DraftSafe.standard.remove(key: copyKey)
+    }
+
+    func appeared() { Self.open.insert(copyKey) }
+    func disappeared() { Self.open.remove(copyKey) }
+
+    func changed() {
         guard !loadingContent, phase == .editing else { return }
+        revision += 1
+        copyTask?.cancel()
+        copyTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            self?.keepCopy()
+        }
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1200))
@@ -252,6 +326,7 @@ final class ComposeModel {
     private func save(force: Bool = false) async -> Bool {
         saveTask?.cancel()
         if !created && isEmpty && !force { return true }
+        let saving = revision
         do {
             var body = input
             let d: Draft
@@ -271,6 +346,7 @@ final class ComposeModel {
             baseUpdatedAt = d.updatedAtRaw
             store.noteDraft(d)
             saveError = nil
+            if revision == saving { dropCopy() }
             return true
         } catch {
             saveError = error.localizedDescription
@@ -345,6 +421,7 @@ final class ComposeModel {
             let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt))
             store.noteOutbox(item)
             store.forgetDraft(draftId)
+            dropCopy()
             phase = .done
             return item
         } catch {
@@ -357,6 +434,7 @@ final class ComposeModel {
 
     func discard() async {
         saveTask?.cancel()
+        dropCopy()
         phase = .done
         if created {
             try? await store.api.deleteDraft(draftId)
@@ -382,7 +460,9 @@ final class ComposeModel {
             return false
         }
         saveTask?.cancel()
+        keepCopy()
         let ok = await save(force: true)
+        copyTask?.cancel()
         phase = .done
         return ok
     }

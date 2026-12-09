@@ -6,6 +6,9 @@ struct ComposeSheet: View {
     @State private var model: ComposeModel
     private let mail: MailModel
 
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var editor = BodyEditor()
+    @State private var takingPhoto = false
     @Environment(\.dismiss) private var dismiss
     @Environment(Toasts.self) private var toasts
     @State private var showCc = false
@@ -16,15 +19,15 @@ struct ComposeSheet: View {
     @State private var asking: String?
     @State private var confirmDiscard = false
     @FocusState private var focus: Field?
-    /// The address fields are UIKit's own, which `FocusState` can't drive.
+    /// The address fields and the body are UIKit's own, which `FocusState` can't drive.
     @State private var addressFocus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
     enum Scheduling: String, Identifiable { case sendLater, followUp; var id: String { rawValue } }
 
-    init(mail: MailModel, request: ComposeRequest) {
+    init(mail: MailModel, request: ComposeRequest, owner: String?) {
         self.mail = mail
-        _model = State(initialValue: ComposeModel(store: mail.store, request: request))
+        _model = State(initialValue: ComposeModel(store: mail.store, request: request, owner: owner))
     }
 
     var body: some View {
@@ -46,28 +49,20 @@ struct ComposeSheet: View {
                         .padding(.vertical, 12)
                     Divider()
                     notices
-                    // Not a vertical TextField: Return on a hardware keyboard ends editing there.
-                    TextEditor(text: $model.text)
-                        .focused($focus, equals: .body)
-                        .scrollDisabled(true)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 180, alignment: .top)
-                        .accessibilityLabel("Message")
-                        .overlay(alignment: .topLeading) {
-                            if model.text.isEmpty {
-                                Text("Write your message")
-                                    .foregroundStyle(Color(uiColor: .placeholderText))
-                                    .padding(.horizontal, 5)
-                                    .padding(.top, 8)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .padding(.horizontal, -5)
-                        .padding(.vertical, 4)
-                    if let signature = model.signature {
-                        Text(ComposeModel.plainText(signature)).foregroundStyle(.secondary).padding(.bottom, 12)
+                    BodyInput(text: $model.text, editor: editor, wantsFocus: addressFocus == .body) { began in
+                        if began { addressFocus = .body } else if addressFocus == .body { addressFocus = nil }
                     }
+                    .overlay(alignment: .topLeading) {
+                        if model.text.isEmpty {
+                            Text("Write your message")
+                                .foregroundStyle(Color(uiColor: .placeholderText))
+                                .padding(.top, 8)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    signature
                     if !model.quote.isEmpty {
                         DisclosureGroup(model.replyMode == .forward ? "Forwarded message" : "Quoted text") {
                             Text(ComposeModel.plainText(DraftHTML.quoteInner(model.quote)))
@@ -90,17 +85,28 @@ struct ComposeSheet: View {
             .toolbar { toolbar }
         }
         .interactiveDismissDisabled()
+        .onAppear { model.appeared() }
+        .onDisappear { model.disappeared() }
+        .onChange(of: scenePhase) { if scenePhase != .active { model.keepCopy() } }
+        .onChange(of: [model.typedTo, model.typedCc, model.typedBcc]) { model.changed() }
+        .fullScreenCover(isPresented: $takingPhoto) {
+            CameraPicker { data in
+                takingPhoto = false
+                if let data { model.attach(data: data, filename: "Photo.jpg", contentType: "image/jpeg") }
+            }
+            .ignoresSafeArea()
+        }
         .task {
             await model.load()
             // The fields are disabled while loading and take focus only once that has drawn.
             try? await Task.sleep(for: .milliseconds(350))
             guard focus == nil, addressFocus == nil else { return }
-            if model.to.isEmpty { addressFocus = .to } else { focus = .body }
+            addressFocus = model.to.isEmpty ? .to : .body
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] { model.attach(url: url) }
         }
-        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .images)
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]))
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
             photos = []
@@ -108,7 +114,8 @@ struct ComposeSheet: View {
                 for (i, item) in items.enumerated() {
                     guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
                     let type = item.supportedContentTypes.first
-                    model.attach(data: data, filename: "Photo \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")", contentType: type?.preferredMIMEType)
+                    let kind = type?.conforms(to: .movie) == true ? "Video" : "Photo"
+                    model.attach(data: data, filename: "\(kind) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")", contentType: type?.preferredMIMEType)
                 }
             }
         }
@@ -142,6 +149,31 @@ struct ComposeSheet: View {
             Button("OK") { model.keepEditing() }
         } message: {
             if case .failed(let message) = model.phase { Text(message) }
+        }
+    }
+
+    @ViewBuilder
+    private var signature: some View {
+        if let signature = model.signature {
+            Menu {
+                Button("Edit for This Message", systemImage: "pencil") { model.editSignature() }
+                Button("Remove Signature", systemImage: "trash", role: .destructive) { model.removeSignature() }
+            } label: {
+                Text(ComposeModel.plainText(signature))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityHint("Edit or remove the signature")
+            .padding(.bottom, 12)
+        } else if model.removedSignature != nil {
+            HStack {
+                Text("No signature on this message").foregroundStyle(.secondary)
+                Spacer()
+                Button("Add Signature") { model.addSignature() }
+            }
+            .font(.subheadline)
+            .padding(.bottom, 12)
         }
     }
 
@@ -237,8 +269,19 @@ struct ComposeSheet: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Add", systemImage: "paperclip") {
                 Button("Photos", systemImage: "photo") { pickingPhotos = true }
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button("Take Photo", systemImage: "camera") { takingPhoto = true }
+                }
                 Button("Files", systemImage: "folder") { importing = true }
                 Divider()
+                Button("Bulleted List", systemImage: "list.bullet") { editor.toggleBullet() }
+                if !mail.store.templates.isEmpty {
+                    Menu("Insert Template", systemImage: "text.badge.plus") {
+                        ForEach(mail.store.templates) { t in
+                            Button(t.name) { model.insert(t) }
+                        }
+                    }
+                }
                 Button("Send Later…", systemImage: "clock") { scheduling = .sendLater }
                 Button("Remind Me If No Reply…", systemImage: "bell") { scheduling = .followUp }
             }
@@ -274,6 +317,33 @@ struct ComposeSheet: View {
             }
         }
     }
+}
+
+/// The system camera; hands back a JPEG, or nil when cancelled.
+private struct CameraPicker: UIViewControllerRepresentable {
+    let done: (Data?) -> Void
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (Data?) -> Void
+        init(done: @escaping (Data?) -> Void) { self.done = done }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.85))
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
 }
 
 /// Addresses as chips with a field that suggests contacts.

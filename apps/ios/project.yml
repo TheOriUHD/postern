@@ -42,7 +42,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Postern connects to your Hub, which may run on your local network.
-        NSCameraUsageDescription: Postern uses the camera to scan the pairing QR code shown by your Hub or another signed-in device.
+        NSCameraUsageDescription: Postern uses the camera to scan the pairing QR code shown by your Hub or another signed-in device, and to take photos you attach to a message.
         NSFaceIDUsageDescription: Postern uses Face ID to unlock the app when App Lock is on.
         NSContactsUsageDescription: Postern shows the photos of your contacts next to their mail. Your contacts stay on this device.
         UIBackgroundModes: [remote-notification]

@@ -55,8 +55,9 @@ Sign-in and security
 - [x] Demo without a Hub ("Try the demo", mentioned in the App Review notes).
 
 Mail
-- [ ] Rich text composing, inline pictures, templates, signature editing.
-- [ ] Unsent text survives a killed app.
+- [x] Composing: bulleted lists, templates, signature off or edited per message, camera and videos.
+      (The Expo app has no rich text, inline pictures or signature settings; the Mac does.)
+- [x] Unsent text survives a killed app, including what the Expo app left unsent.
 - [ ] Invitations (RSVP), unsubscribe, screener banner, VIP, block, remote pictures, trackers.
 - [ ] Search filters and recent searches.
 - [ ] Sender pictures (contacts, site icons).

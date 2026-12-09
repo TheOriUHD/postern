@@ -50,6 +50,7 @@ private struct MailColumns: View {
     @State private var columns = NavigationSplitViewVisibility.doubleColumn
     // Read outside the split view: its narrow columns report "compact" themselves.
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(AppSession.self) private var session
     @State private var relaying = false
     @State private var upright = false
 
@@ -118,7 +119,7 @@ private struct MailColumns: View {
         }
         .modifier(SessionBridges(model: model) { compactColumn = .detail })
         .sheet(item: $model.composing) { request in
-            ComposeSheet(mail: model, request: request)
+            ComposeSheet(mail: model, request: request, owner: session.draftOwner(model.store))
         }
         .sheet(item: $model.picker) { picker in
             PickerSheet(model: model, picker: picker)

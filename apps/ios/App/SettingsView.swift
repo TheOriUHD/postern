@@ -217,6 +217,7 @@ struct SettingsView: View {
                     .confirmationDialog("Sign out of Postern?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign Out", role: .destructive) {
                             dismiss()
+                            DraftSafe.standard.removeAll()
                             Task { await session.signOut() }
                         }
                     } message: {
