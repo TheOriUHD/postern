@@ -68,13 +68,37 @@ struct Avatar: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let pictures = SenderPictures.shared
+        let photo = pictures.photo(address.email)
+        let site = photo == nil ? pictures.site(address.email) : nil
+        Group {
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFill()
+            } else if let icon = site.flatMap({ pictures.icons[$0] }) {
+                Image(uiImage: icon)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(size * 0.2)
+                    .frame(width: size, height: size)
+                    .background(.white)
+                    .overlay { Circle().strokeBorder(Color(uiColor: .separator), lineWidth: 0.5) }
+            } else {
+                initialsCircle
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+        .task(id: site) { if let site { await pictures.loadIcon(site) } }
+    }
+
+    private var initialsCircle: some View {
         let hue = Self.hue(address.email)
-        Text(Self.initials(address))
+        return Text(Self.initials(address))
             .font(.system(size: size * 0.36, weight: .semibold))
             .foregroundStyle(Self.hsl(hue, scheme == .dark ? 0.70 : 0.55, scheme == .dark ? 0.86 : 0.32))
             .frame(width: size, height: size)
-            .background(Self.hsl(hue, scheme == .dark ? 0.45 : 0.60, scheme == .dark ? 0.32 : 0.88), in: Circle())
-            .accessibilityHidden(true)
+            .background(Self.hsl(hue, scheme == .dark ? 0.45 : 0.60, scheme == .dark ? 0.32 : 0.88))
     }
 
     static func initials(_ a: Address) -> String {

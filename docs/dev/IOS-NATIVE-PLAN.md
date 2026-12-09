@@ -58,10 +58,10 @@ Mail
 - [x] Composing: bulleted lists, templates, signature off or edited per message, camera and videos.
       (The Expo app has no rich text, inline pictures or signature settings; the Mac does.)
 - [x] Unsent text survives a killed app, including what the Expo app left unsent.
-- [ ] Invitations (RSVP), unsubscribe, screener banner, VIP, block, remote pictures, trackers.
-- [ ] Search filters and recent searches.
-- [ ] Sender pictures (contacts, site icons).
-- [ ] Settings: appearance, account name, security log, about, mailbox pause and sign in again.
+- [x] Invitations (RSVP), unsubscribe, screener banner, VIP, block, remote pictures, trackers.
+- [x] Search filters and recent searches.
+- [x] Sender pictures (contacts, site icons).
+- [x] Settings: appearance, account name, security log, about, mailbox pause and sign in again.
 
 Watch
 - [ ] Embed the watch app and widgets, phone side of WatchConnectivity, connect and disconnect,

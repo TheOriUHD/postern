@@ -72,6 +72,19 @@ struct SessionBridges: ViewModifier {
             } message: { r in
                 Text("Your Hub asks for your password before it lets “\(r.deviceName)” in.")
             }
+            // Sender pictures: contact photos if allowed, company icons outside the demo.
+            .task {
+                SenderPictures.shared.siteIcons = !session.isDemo
+                if !session.isDemo { await SenderPictures.shared.loadContacts() }
+            }
+            // The contacts question, once, well after the one about notifications.
+            .task(id: pushAsked) {
+                guard !session.isDemo else { return }
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled, !askingForPush, pushAsked || push.status != .notDetermined,
+                      !store.mailboxes.isEmpty, scenePhase == .active, !AppLock.shared.locked else { return }
+                await SenderPictures.shared.askForContacts()
+            }
             // Text left unsent when the app was closed or the Hub was away.
             .task(id: store.user?.id) { await recoverDrafts() }
             .onChange(of: store.hubOnline) { if store.hubOnline { Task { await recoverDrafts() } } }
@@ -89,6 +102,8 @@ struct SessionBridges: ViewModifier {
                 Task {
                     await push.refreshStatus()
                     await push.dismissStale(store, onDevice: session.onDevice)
+                    // A photo may have changed in Contacts meanwhile.
+                    if !session.isDemo { await SenderPictures.shared.loadContacts() }
                 }
             }
     }
