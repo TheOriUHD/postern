@@ -29,6 +29,7 @@ struct ThreadListView: View {
         // Left to itself the field lands in the empty conversation column when there is one.
         .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
         .searchToolbarBehavior(wide ? .automatic : .minimize)
+        .searchSuggestions { SearchSuggestionList(model: model) }
         .onSubmit(of: .search) { model.submitSearch() }
         .refreshable { await model.refresh() }
         .toolbar { toolbar }

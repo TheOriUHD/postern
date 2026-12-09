@@ -79,7 +79,8 @@ final class MailModel {
     /// The mailbox chips above the unified inbox.
     var mailboxFilter: ID? { didSet { if mailboxFilter != oldValue { rebuild() } } }
     var searchText = "" { didSet { if searchText.isEmpty, search != nil { search = nil; rebuild() } } }
-    private var search: String?
+    /// What the list shows the results of.
+    private(set) var search: String?
 
     private(set) var list: ThreadListStore
     var openThread: ID? { didSet { if openThread != oldValue { openChanged() } } }
@@ -130,6 +131,7 @@ final class MailModel {
     func submitSearch() {
         let s = searchText.trimmingCharacters(in: .whitespaces)
         search = s.isEmpty ? nil : s
+        if let search { SearchSuggestionList.remember(search) }
         rebuild()
     }
 

@@ -7,6 +7,10 @@ struct ConversationView: View {
     let detail: ThreadDetailStore
     @State private var preview: URL?
     @State private var opening: ID?
+    /// Whether the last sender is blocked; looked up when the conversation opens.
+    @State private var blocked = false
+    @State private var blocking: Address?
+    @State private var unsubscribing: Address?
 
     private var store: MailStore { model.store }
     private var thread: ThreadSummary? { detail.thread }
@@ -16,6 +20,9 @@ struct ConversationView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header
+                if let thread, thread.screened {
+                    ScreenerBanner(model: model, sender: thread.lastFrom)
+                }
                 Divider()
                 ForEach(detail.messages) { message in
                     MessageView(model: model, detail: detail, message: message, opening: opening) { open($0) }
@@ -41,6 +48,24 @@ struct ConversationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .quickLookPreview($preview)
+        .task(id: thread?.lastFrom.email) {
+            guard let email = thread?.lastFrom.email, let senders = try? await store.api.senders() else { return }
+            blocked = senders.contains { $0.blocked && $0.email.caseInsensitiveCompare(email) == .orderedSame }
+        }
+        .alert("Block \(blocking?.email ?? "")?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), presenting: blocking) { sender in
+            Button("Block Sender", role: .destructive) { setBlocked(sender, true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("New mail from this address will go straight to Spam. You can unblock it from any of its conversations.")
+        }
+        .alert("Unsubscribe from \(unsubscribing?.displayName ?? "")?", isPresented: Binding(get: { unsubscribing != nil }, set: { if !$0 { unsubscribing = nil } }), presenting: unsubscribing) { sender in
+            Button("Unsubscribe", role: .destructive) {
+                model.act([.unsubscribe(threadId: detail.threadId)], note: "Asked \(sender.displayName) to stop")
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The sender is asked to stop sending you these emails.")
+        }
         .onChange(of: detail.messages.isEmpty && !detail.isLoading) { _, gone in
             if gone, detail.error == nil { model.openThread = nil }
         }
@@ -75,6 +100,9 @@ struct ConversationView: View {
                 Button("Reply all", systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
             }
             Button("Forward", systemImage: "arrowshape.turn.up.right") { model.reply(.forward, to: message) }
+            if message.listUnsubscribe != nil {
+                Button("Unsubscribe", systemImage: "envelope.badge.shield.half.filled") { unsubscribing = message.from }
+            }
         }
         .padding(16)
     }
@@ -87,6 +115,20 @@ struct ConversationView: View {
             }
             Menu("More", systemImage: "ellipsis") {
                 ThreadMenu(model: model, ids: ids)
+                if let thread, !thread.lastFrom.email.isEmpty, store.identities.allSatisfy({ $0.email.caseInsensitiveCompare(thread.lastFrom.email) != .orderedSame }) {
+                    let sender = thread.lastFrom
+                    Section {
+                        Button(thread.isVip ? "Remove from VIPs" : "Add to VIPs", systemImage: thread.isVip ? "crown.fill" : "crown") {
+                            model.act([.senderVIP(email: sender.email, vip: !thread.isVip)],
+                                      note: thread.isVip ? "\(sender.displayName) is no longer a VIP" : "\(sender.displayName) is a VIP now")
+                        }
+                        if blocked {
+                            Button("Unblock \(sender.displayName)", systemImage: "hand.raised.slash") { setBlocked(sender, false) }
+                        } else {
+                            Button("Block \(sender.displayName)", systemImage: "hand.raised", role: .destructive) { blocking = sender }
+                        }
+                    }
+                }
                 if detail.messages.count > 1 {
                     Button("Expand All", systemImage: "arrow.up.and.down") { detail.expandAll() }
                 }
@@ -107,6 +149,11 @@ struct ConversationView: View {
                 }
             }
         }
+    }
+
+    private func setBlocked(_ sender: Address, _ value: Bool) {
+        blocked = value
+        model.act([.senderBlock(email: sender.email, blocked: value)], note: "\(value ? "Blocked" : "Unblocked") \(sender.email)")
     }
 
     /// Downloads an attachment and shows it in Quick Look.
@@ -166,7 +213,14 @@ private struct MessageView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
                 }
-                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin)
+                if let invite = message.invite {
+                    InviteCard(model: model, message: message, invite: invite)
+                }
+                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin) {
+                    let email = message.from.email
+                    model.act([.senderAllowImages(email: email, allow: true)], note: "Pictures from \(message.from.displayName) will load from now on")
+                    detail.loadRemoteImages(message.id)
+                }
                 attachments
             }
         }

@@ -7,6 +7,7 @@ struct MessageBodyView: View {
     let detail: ThreadDetailStore
     let message: Message
     let engineOrigin: String?
+    let alwaysLoad: () -> Void
     @State private var height: CGFloat = 40
 
     var body: some View {
@@ -15,10 +16,15 @@ struct MessageBodyView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if body.remoteContent == .blocked {
                     HStack {
-                        Label("Pictures aren’t loaded", systemImage: "photo")
+                        Label(body.trackersBlocked > 0 ? "Pictures aren’t loaded · \(body.trackersBlocked) tracker\(body.trackersBlocked == 1 ? "" : "s") removed" : "Pictures aren’t loaded", systemImage: "photo")
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("Load") { detail.loadRemoteImages(message.id) }
+                        Menu("Load") {
+                            Button("This Time") { detail.loadRemoteImages(message.id) }
+                            if !message.from.email.isEmpty {
+                                Button("Always from \(message.from.displayName)", action: alwaysLoad)
+                            }
+                        }
                     }
                     .font(.subheadline)
                 }

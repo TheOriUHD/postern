@@ -218,6 +218,7 @@ struct SettingsView: View {
                         Button("Sign Out", role: .destructive) {
                             dismiss()
                             DraftSafe.standard.removeAll()
+                            UserDefaults.standard.removeObject(forKey: SearchSuggestionList.recentKey)
                             Task { await session.signOut() }
                         }
                     } message: {
