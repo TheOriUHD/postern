@@ -17,6 +17,9 @@ public final class AppSession {
     public private(set) var store: MailStore?
     public private(set) var saved: StoredSession?
     public private(set) var engineEndpoint: EngineEndpoint?
+    /// Looking around without a Hub.
+    public private(set) var isDemo = false
+
     /// False while mail comes straight from the Hub because the engine couldn't start.
     public private(set) var onDevice = true
 
@@ -79,6 +82,29 @@ public final class AppSession {
         try keychain.save(s)
         saved = s
         await connect(s, firstStart: true)
+    }
+
+    public func startDemo(_ demo: DemoHub) async {
+        let store = MailStore(api: demo.client(), listens: false)
+        do {
+            try await store.load()
+        } catch {
+            Self.log.error("demo failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        isDemo = true
+        onDevice = false
+        engineEndpoint = nil
+        self.store = store
+        phase = .ready
+    }
+
+    public func leaveDemo() {
+        isDemo = false
+        onDevice = true
+        store?.stop()
+        store = nil
+        phase = .signedOut(notice: nil)
     }
 
     public func retry() async {
@@ -169,6 +195,7 @@ public final class AppSession {
     /// Signs this Mac out: revokes the device at the Hub (best effort), stops the engine and
     /// deletes its data and the saved sign-in.
     public func signOut() async {
+        if isDemo { return leaveDemo() }
         if let s = saved, let hub = URL(string: s.hubURL) {
             let api = APIClient(baseURL: hub, token: s.token, edgeHeaders: s.edgeHeaders ?? [:])
             _ = try? await Self.withTimeout(.seconds(5)) { try await api.logout() }

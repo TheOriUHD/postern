@@ -13,6 +13,10 @@ struct SessionBridges: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("pushAsked") private var pushAsked = false
     @State private var askingForPush = false
+    /// Another device waiting to be let in.
+    @State private var request: DevicesPairingRequest?
+    @State private var needsPassword: DevicesPairingRequest?
+    @State private var password = ""
 
     private var store: MailStore { model.store }
     private var push: PushCenter { .shared }
@@ -20,8 +24,14 @@ struct SessionBridges: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Only what the Hub said: the built-in default must never open the lock.
+            .onChange(of: store.deviceSettingsLoaded ? store.deviceSettings.appLock : nil, initial: true) { _, on in
+                if let on, !session.isDemo { AppLock.shared.follow(on) }
+            }
             .task {
+                guard !session.isDemo else { return }
                 store.onNotification = { announce($0) }
+                store.onPairingRequest = { request = $0 }
                 await push.refreshStatus()
                 if store.deviceSettings.notifications { await push.enable(store, prompt: false) }
                 // A calm moment: the mail is on screen.
@@ -39,6 +49,21 @@ struct SessionBridges: ViewModifier {
             } message: {
                 Text("Postern can tell you when new mail arrives. You choose which mail in Settings, under Notifications.")
             }
+            .alert("Connect a new device?", isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } }), presenting: request) { r in
+                Button("Approve") { answer(r, password: nil) }
+                Button("Don’t Allow", role: .cancel) {
+                    Task { try? await store.api.denyPairing(r.claimId) }
+                }
+            } message: { r in
+                Text("“\(r.deviceName)” wants to sign in to your account\(r.code.map { " with code \($0)" } ?? ""). Approve only if that is you.")
+            }
+            .alert("Enter your password", isPresented: Binding(get: { needsPassword != nil }, set: { if !$0 { needsPassword = nil } }), presenting: needsPassword) { r in
+                SecureField("Password", text: $password)
+                Button("Approve") { answer(r, password: password) }
+                Button("Cancel", role: .cancel) { password = "" }
+            } message: { r in
+                Text("Your Hub asks for your password before it lets “\(r.deviceName)” in.")
+            }
             .onChange(of: push.target, initial: true) { open() }
             .onChange(of: unread, initial: true) {
                 UNUserNotificationCenter.current().setBadgeCount(unread)
@@ -55,6 +80,24 @@ struct SessionBridges: ViewModifier {
                     await push.dismissStale(store, onDevice: session.onDevice)
                 }
             }
+    }
+
+    private func answer(_ r: DevicesPairingRequest, password given: String?) {
+        password = ""
+        if let expires = r.expiresAt, expires < Date() {
+            model.toasts.show("That request has expired.")
+            return
+        }
+        Task {
+            do {
+                try await store.api.approvePairing(r.claimId, password: given)
+                model.toasts.show("\(r.deviceName) can sign in now")
+            } catch APIError.server(_, "reauth_required", _) {
+                needsPassword = r
+            } catch {
+                model.toasts.show("Couldn’t approve it: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func open() {

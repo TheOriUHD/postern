@@ -145,6 +145,22 @@ struct SettingsView: View {
         }
     }
 
+    private var lockBinding: Binding<Bool> {
+        Binding(get: { AppLock.shared.enabled }, set: { on in
+            Task {
+                guard await AppLock.shared.change(to: on) else {
+                    toasts.show("App Lock needs a passcode on \(EngineHost.thisDevice).")
+                    return
+                }
+                do {
+                    mail.store.noteDeviceSettings(try await mail.store.api.updateSettings(.device("appLock", .bool(on))).device)
+                } catch {
+                    toasts.show("That couldn’t be saved: \(error.localizedDescription)")
+                }
+            }
+        })
+    }
+
     private func form(_ model: SettingsModel) -> some View {
         Form {
             Section {
@@ -179,11 +195,25 @@ struct SettingsView: View {
                     Label("Devices", systemImage: "laptopcomputer.and.iphone")
                 }
             }
+            if !session.isDemo {
+                Section {
+                    Toggle(isOn: lockBinding) { Label("App Lock", systemImage: "lock") }
+                } footer: {
+                    Text("Face ID, Touch ID or your passcode before Postern shows your mail.")
+                }
+            }
             Section {
                 LabeledContent("Signed in as", value: mail.store.user?.email ?? "")
-                LabeledContent("Hub", value: session.saved.flatMap { URL(string: $0.hubURL)?.host() } ?? "")
+                LabeledContent("Hub", value: session.isDemo ? "Demo (made-up mail)" : session.saved.flatMap { URL(string: $0.hubURL)?.host() } ?? "")
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                Button(session.isDemo ? "Leave Demo" : "Sign Out", role: .destructive) {
+                    if session.isDemo {
+                        dismiss()
+                        session.leaveDemo()
+                    } else {
+                        confirmSignOut = true
+                    }
+                }
                     .confirmationDialog("Sign out of Postern?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign Out", role: .destructive) {
                             dismiss()
@@ -270,6 +300,7 @@ private struct SwipeSettings: View {
 private struct DeviceSettingsList: View {
     let model: SettingsModel
     @State private var revoking: DevicesDevice?
+    @State private var showingCode = false
 
     var body: some View {
         List {
@@ -288,6 +319,14 @@ private struct DeviceSettingsList: View {
             }
         }
         .navigationTitle("Devices")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Connect a Device", systemImage: "plus") { showingCode = true }
+            }
+        }
+        .sheet(isPresented: $showingCode, onDismiss: { Task { await model.loadDevices() } }) {
+            ShowCodeSheet(store: model.store)
+        }
         .task { await model.loadDevices() }
         .refreshable { await model.loadDevices() }
         .confirmationDialog("Sign out \(revoking?.name ?? "this device")?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible) {

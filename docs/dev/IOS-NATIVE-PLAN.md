@@ -34,25 +34,25 @@ PosternKit already has the API calls and commands for most of this; the work is 
 iOS-only plumbing.
 
 Plumbing
-- [ ] Ship as `app.postern` (entitlements, usage texts, URL schemes `postern`, `mailclient`,
+- [x] Ship as `app.postern` (entitlements, usage texts, URL schemes `postern`, `mailclient`,
       `mailto`, privacy manifest, version above 0.9.4).
-- [ ] Take over the Expo app's sign-in on update: Keychain service `app:no-auth`, account
+- [x] Take over the Expo app's sign-in on update: Keychain service `app:no-auth`, account
       `mailclient.session.v1`; engine data `Documents/engine/<hubKey>` moves to
       `Application Support/Postern/engine`; unsent text in `Documents/SQLite/ExpoSQLiteStorage`
       (keys `mailclient.compose.v1/…`).
-- [ ] Engine: restart it when its local socket died in the background; fall back to talking to
+- [x] Engine: restart it when its local socket died in the background; fall back to talking to
       the Hub directly when it can't start.
 
 Push
-- [ ] Ask once, register the token (`POST /devices/current/push`), re-register on change.
-- [ ] Taps open the conversation (Message-ID lookup); Archive and Mark as Read actions.
-- [ ] Badge; clear notifications of mail read elsewhere; in-app note for new mail and failed send.
-- [ ] Notification service extension (sender picture; from `apps/mobile/plugins`).
+- [x] Ask once, register the token (`POST /devices/current/push`), re-register on change.
+- [x] Taps open the conversation (Message-ID lookup); Archive and Mark as Read actions.
+- [x] Badge; clear notifications of mail read elsewhere; in-app note for new mail and failed send.
+- [x] Notification service extension (sender picture; from `apps/mobile/plugins`).
 
 Sign-in and security
-- [ ] App Lock with privacy cover; never show pairing or watch questions over it.
-- [ ] Pairing: scan QR or type a code, `postern://pair` links, approve other devices, show a code.
-- [ ] Demo without a Hub ("Try the demo", mentioned in the App Review notes).
+- [x] App Lock with privacy cover; never show pairing or watch questions over it.
+- [x] Pairing: scan QR or type a code, `postern://pair` links, approve other devices, show a code.
+- [x] Demo without a Hub ("Try the demo", mentioned in the App Review notes).
 
 Mail
 - [ ] Rich text composing, inline pictures, templates, signature editing.

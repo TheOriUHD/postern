@@ -49,6 +49,8 @@ public final class MailStore {
     public var onPairingRequest: (@MainActor (DevicesPairingRequest) -> Void)?
     /// This Mac's own settings (notifications, sound): GET /settings `device`.
     public private(set) var deviceSettings: SettingsDevice = .defaults
+    /// False while `deviceSettings` is still the built-in default rather than the Hub's answer.
+    public private(set) var deviceSettingsLoaded = false
 
     @ObservationIgnored private var cursor: Int64 = 0
     @ObservationIgnored private var live: LiveUpdates?
@@ -62,8 +64,12 @@ public final class MailStore {
     @ObservationIgnored private var threadCache: [ID: ThreadSummary] = [:]
     private static let log = Logger(subsystem: "app.postern", category: "store")
 
-    public init(api: APIClient) {
+    /// False for the demo, which has no server to listen to.
+    @ObservationIgnored private let listens: Bool
+
+    public init(api: APIClient, listens: Bool = true) {
         self.api = api
+        self.listens = listens
     }
 
     // MARK: Lifecycle
@@ -72,9 +78,9 @@ public final class MailStore {
     public func load() async throws {
         try await bootstrap()
         loaded = true
-        if let doc = try? await api.settingsDocument() { deviceSettings = doc.device }
+        if let doc = try? await api.settingsDocument() { noteDeviceSettings(doc.device) }
         await refreshCounts()
-        startLive()
+        if listens { startLive() } else { connection = .online }
     }
 
     public func stop() {
@@ -351,7 +357,10 @@ public final class MailStore {
     }
 
     /// The Settings window changed this Mac's settings.
-    public func noteDeviceSettings(_ d: SettingsDevice) { deviceSettings = d }
+    public func noteDeviceSettings(_ d: SettingsDevice) {
+        deviceSettings = d
+        deviceSettingsLoaded = true
+    }
 
     /// The thread a notification should open on this device: the Message-ID lookup finds this
     /// engine's own thread, waiting up to `wait` for it to sync; the notification's threadId is

@@ -8,21 +8,36 @@ struct PosternApp: App {
     @State private var toasts = Toasts()
     /// A mailto: link that arrived before the mail was on screen.
     @State private var pendingMailto: MailtoLink?
+    /// A scanned or tapped pairing link, while signed out.
+    @State private var pendingPairing: PairingLink?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            RootView(pendingMailto: $pendingMailto)
+            RootView(pendingMailto: $pendingMailto, pendingPairing: $pendingPairing)
                 .environment(session)
                 .modifier(ToastOverlay())
                 .environment(toasts)
                 .onOpenURL { url in
                     if url.scheme?.lowercased() == "mailto", let link = MailtoLink.parse(url.absoluteString) {
                         pendingMailto = link
+                    } else if let link = PairingLink(url) {
+                        if case .signedOut = session.phase { pendingPairing = link }
+                        else if !session.isDemo { toasts.show("Sign out first to connect to another Hub.") }
+                        else { session.leaveDemo(); pendingPairing = link }
                     }
                 }
-                .task { await session.start() }
+                .task {
+                    AppLock.shared.show()
+                    AppLock.shared.unlock()
+                    if UserDefaults.standard.bool(forKey: "inDemo"), !session.hasSavedSession {
+                        await Demo.start(session)
+                    } else {
+                        await session.start()
+                    }
+                }
                 .onChange(of: scenePhase) { _, phase in
+                    AppLock.shared.phase(phase)
                     // Back in front: bring in what arrived meanwhile.
                     guard phase == .active else { return }
                     Task {
@@ -44,15 +59,31 @@ enum Shared {
     }()
 }
 
+/// "Try the demo": made-up mail from inside the app.
+@MainActor
+enum Demo {
+    static func start(_ session: AppSession) async {
+        guard let url = Bundle.main.url(forResource: "demo", withExtension: "json"), let data = try? Data(contentsOf: url),
+              let demo = DemoHub(snapshot: data) else { return }
+        UserDefaults.standard.set(true, forKey: "inDemo")
+        await session.startDemo(demo)
+    }
+}
+
 struct RootView: View {
     @Binding var pendingMailto: MailtoLink?
+    @Binding var pendingPairing: PairingLink?
     @Environment(AppSession.self) private var session
 
     var body: some View {
         switch session.phase {
         case .signedOut:
-            WelcomeView()
-                .onAppear { PushCenter.shared.forget() }
+            WelcomeView(pairing: $pendingPairing)
+                .onAppear {
+                    UserDefaults.standard.set(false, forKey: "inDemo")
+                    PushCenter.shared.forget()
+                    AppLock.shared.reset()
+                }
         case .starting(let hub):
             VStack(spacing: 16) {
                 ProgressView().controlSize(.large)

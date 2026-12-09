@@ -24,6 +24,7 @@ targets:
       - path: App
       - path: Resources/Assets.xcassets
       - path: Resources/PrivacyInfo.xcprivacy
+      - path: Resources/demo.json
     dependencies:
       - target: PosternKit
       - target: PosternNotificationService

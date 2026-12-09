@@ -5,6 +5,8 @@ import UIKit
 
 /// First run: the Hub's address, then the Hub's own sign-in page in a browser sheet.
 struct WelcomeView: View {
+    @Binding var pairing: PairingLink?
+    @State private var connecting: ConnectSheet.Start?
     @Environment(AppSession.self) private var session
     @Environment(\.webAuthenticationSession) private var webAuth
     @Environment(\.openURL) private var openURL
@@ -67,6 +69,13 @@ struct WelcomeView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(step != .idle || address.trimmingCharacters(in: .whitespaces).isEmpty)
 
+                HStack(spacing: 24) {
+                    Button("Scan QR Code", systemImage: "qrcode.viewfinder") { connecting = .scan }
+                    Button("Try the Demo", systemImage: "play.circle") { Task { await Demo.start(session) } }
+                }
+                .font(.subheadline.weight(.medium))
+                .disabled(step != .idle)
+
                 if let problem {
                     VStack(alignment: .leading, spacing: 4) {
                         Label(problem.title, systemImage: "exclamationmark.circle.fill")
@@ -93,6 +102,12 @@ struct WelcomeView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .sheet(item: $connecting) { ConnectSheet(start: $0) }
+        .onChange(of: pairing, initial: true) {
+            guard let link = pairing else { return }
+            pairing = nil
+            connecting = .link(link)
+        }
         .onAppear {
             if case .signedOut(let notice?) = session.phase {
                 problem = Problem(title: "Signed out", detail: notice)
