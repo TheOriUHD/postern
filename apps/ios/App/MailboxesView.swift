@@ -48,7 +48,7 @@ struct MailboxesView: View {
                         HStack(spacing: 12) {
                             Circle().fill(Color(hex: mailbox.color)).frame(width: 10, height: 10)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(mailbox.title).lineLimit(1)
+                                Text(mailbox.title).lineLimit(1).truncationMode(.middle)
                                 Text(subtitle(mailbox))
                                     .font(.footnote)
                                     .foregroundStyle(mailbox.status == .authError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
@@ -127,10 +127,11 @@ struct MailboxesView: View {
     private func link(_ place: Place, count: Int, @ViewBuilder label: () -> some View) -> some View {
         NavigationLink(value: place) {
             // Not .badge: it lands outside the chevron.
-            LabeledContent {
-                if count > 0 { Text(count, format: .number).monospacedDigit() }
-            } label: {
+            // Not LabeledContent either: with a long address in a side column it puts the count below.
+            HStack {
                 label()
+                Spacer(minLength: 8)
+                if count > 0 { Text(count, format: .number).monospacedDigit().foregroundStyle(.secondary).fixedSize() }
             }
             .contentShape(Rectangle())
             // The list says nothing when the current place is tapped again. Only that row

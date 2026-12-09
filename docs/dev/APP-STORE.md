@@ -9,7 +9,7 @@ Mac App Store build is the next one: [Mac](#mac) at the end.
 | What | Where |
 |---|---|
 | Version 0.9.3, build 1, the same in the app, the notification service and the watch app and its widgets | `apps/mobile/app.json` (`version`; the plugins pass it on; `apps/mobile/ios` is generated from it), `apps/watch/project.yml` |
-| iPhone screenshots, 6.9" (1320×2868) and 6.3" (1206×2622); iPad 13" (2064×2752) | `apps/mobile/store/ios/` |
+| iPhone screenshots, 6.9" (1320×2868) and 6.3" (1206×2622); iPad 13" (2064×2752) | `apps/ios/store/` |
 | Apple Watch screenshots, Ultra 3 49 mm (422×514) and 41 mm (352×430), made-up people only | `apps/mobile/store/watch/`, from `apps/watch/scripts/screenshots.sh` against `STORE=1 dev-hub.sh` (`SEARCH=Friday`) |
 | Privacy manifest: no tracking, no collected data, reasons for UserDefaults, file timestamps, boot time | `apps/mobile/ios/Postern/PrivacyInfo.xcprivacy` (generated) |
 | Usage texts: camera (pairing QR), photos (attachments), contacts (photos, stay on the device), Face ID (App Lock), local network (the Hub) | `apps/mobile/app.json` |
@@ -91,8 +91,23 @@ for iPhone and iPad, new promotional text, release notes, manual release and bui
 ## iOS 1.0.0: the native app
 
 `apps/ios` replaces the Expo app under the same bundle id ([IOS-NATIVE-PLAN.md](IOS-NATIVE-PLAN.md)).
-It needs iOS 26, so older phones stay on the last Expo version. Not archived or uploaded yet. Its
-welcome screen differs, so the sign-in paragraph of the review notes becomes:
+It needs iOS 26, so older phones stay on the last Expo version.
+
+```sh
+apps/ios/scripts/appstore.sh            # archive, nothing is uploaded
+apps/ios/scripts/appstore.sh --upload   # upload to App Store Connect; submits nothing
+```
+
+The version and build number are `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
+`apps/ios/project.yml`. Uploaded on 2026-12-09: build 1, and **build 2, the one to submit** (build 1
+has placeholder demo mail and no unread counts in the demo). The built-in demo's mail
+(`Resources/demo.json`) comes from `apps/ios/scripts/demo-data.sh`. New iPhone and iPad screenshots
+of the native app are in `apps/ios/store/`.
+
+Still to do in App Store Connect: make the version page 1.0.0 (the unsubmitted 0.9.4 page), pick
+build 2, replace the screenshots, set the review notes, save. Submit only on the owner's word.
+
+The welcome screen differs from the Expo app's, so the sign-in paragraph of the review notes becomes:
 
 > To sign in: on the welcome screen enter demo.posternmail.app under "Hub address" and tap
 > "Sign In". Sign in on the Hub's page with the user name and password above. The demo has two
@@ -122,7 +137,7 @@ manual release. It is saved and **not submitted**.
 
 Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
 the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
-screen) and `apps/mobile/store/ios/raw/`. Watch screenshots stay unframed. The framed iPhone and
+screen) and `apps/ios/store/raw/` (the built-in demo of the native app). Watch screenshots stay unframed. The framed iPhone and
 iPad shots are in App Store Connect's Asset Library, not placed and not submitted: a live
 version's screenshots are locked, so they go in with the next iOS version. The owner wants app
 changes on all platforms first, so submit nothing until told.

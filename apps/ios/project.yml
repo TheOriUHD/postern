@@ -15,7 +15,7 @@ settings:
     DEVELOPMENT_TEAM: WG7XM5NA8P
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   Postern:
     type: application
@@ -45,6 +45,7 @@ targets:
         NSLocalNetworkUsageDescription: Postern connects to your Hub, which may run on your local network.
         NSCameraUsageDescription: Postern uses the camera to scan the pairing QR code shown by your Hub or another signed-in device, and to take photos you attach to a message.
         NSFaceIDUsageDescription: Postern uses Face ID to unlock the app when App Lock is on.
+        NSPhotoLibraryAddUsageDescription: Postern saves a picture from an email to your photo library when you choose to.
         NSContactsUsageDescription: Postern shows the photos of your contacts next to their mail. Your contacts stay on this device.
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [INSendMessageIntent, app.postern.conversation]

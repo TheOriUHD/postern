@@ -248,7 +248,7 @@ public final class DemoHub: @unchecked Sendable {
         var perMailbox: Object = [:]
         for m in bootstrap["mailboxes"] as? [Object] ?? [] {
             guard let id = m["id"] as? String else { continue }
-            perMailbox[id] = inbox.filter { ($0["mailboxIds"] as? [String] ?? []).contains(id) && ($0["unreadCount"] as? Int ?? 0) > 0 }.count
+            perMailbox[id] = ["inboxUnread": pair(inbox.filter { ($0["mailboxIds"] as? [String] ?? []).contains(id) })["unread"]]
         }
         var tags: Object = [:]
         for tag in bootstrap["tags"] as? [Object] ?? [] {

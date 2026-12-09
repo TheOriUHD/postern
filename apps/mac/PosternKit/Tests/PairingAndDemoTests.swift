@@ -40,6 +40,7 @@ struct DemoHubTests {
         let store = MailStore(api: try demo().client(), listens: false)
         try await store.load()
         #expect(!store.mailboxes.isEmpty)
+        #expect(try await store.api.counts().unread(view: "inbox") > 0)
         let before = try await store.api.threads(ThreadQuery(view: "inbox")).threads
         let first = try #require(before.first)
         let detail = try await store.api.thread(first.id)
@@ -51,7 +52,7 @@ struct DemoHubTests {
         #expect(try await store.api.threads(ThreadQuery(view: "archive")).threads.contains { $0.id == first.id })
         let prefill = try await store.api.prefill(mode: .reply, messageId: detail.messages[0].id)
         #expect(!prefill.to.isEmpty)
-        let found = try await store.api.threads(ThreadQuery(view: "search", search: "family dinner")).threads
+        let found = try await store.api.threads(ThreadQuery(view: "search", search: "Sunday lunch")).threads
         #expect(!found.isEmpty)
         store.stop()
     }

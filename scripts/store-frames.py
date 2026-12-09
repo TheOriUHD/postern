@@ -2,7 +2,7 @@
 """App Store media: headlines around the raw screenshots.
 
     apps/mac/store/raw/*.png          -> apps/mac/store/*.png
-    apps/mobile/store/ios/raw/<set>/  -> apps/mobile/store/ios/<set>/
+    apps/ios/store/raw/<set>/         -> apps/ios/store/<set>/
 
 Output has the same pixel size as the Apple slot and no alpha. Needs Google Chrome and ffmpeg.
 Run it again after new screenshots or a change of wording. (Watch screenshots stay unframed.)"""
@@ -25,10 +25,6 @@ IOS = [
     ("03-mailboxes.jpg", "Work and life,<br>side by side", "One inbox, or one Space at a time"),
     ("04-search.jpg", "Find it<br>in seconds", "Search every mailbox at once"),
 ]
-# The demo build's "sample mail" line is painted out: (top, bottom) as a share of the height.
-DEMO_LINE = {("iphone", "01-inbox.jpg"): (0.1755, 0.1990), ("iphone-6.3", "01-inbox.jpg"): (0.1755, 0.1990),
-             ("ipad", "01-inbox.jpg"): (0.1005, 0.1170), ("ipad", "03-mailboxes.jpg"): (0.9150, 0.9380)}
-
 BASE = """<!doctype html><meta charset="utf-8"><style>
 @font-face {{ font-family: I; src: url(data:font/woff2;base64,{font}) format("woff2"); font-weight: 400 700; }}
 * {{ margin: 0; padding: 0; box-sizing: content-box; }}
@@ -55,7 +51,7 @@ def mac_page(shot, title, subtitle, dark):
         f'box-shadow:0 0 0 1px {edge},0 50px 100px -30px rgba(4,10,40,.6),0 16px 40px -16px rgba(4,10,40,.45)">')
 
 
-def ios_page(shot, title, subtitle, w, h, pad, patch):
+def ios_page(shot, title, subtitle, w, h, pad):
     sw = round(w * (0.80 if pad else 0.765))           # screen width
     sh = round(sw * h / w)
     bezel = round(w * (0.016 if pad else 0.018))
@@ -72,9 +68,6 @@ def ios_page(shot, title, subtitle, w, h, pad, patch):
              f'border-radius:{radius + bezel}px;box-shadow:0 0 0 2px rgba(255,255,255,.22),0 60px 120px -40px rgba(4,10,40,.65)">'
              f'<div style="position:relative;width:{sw}px;height:{sh}px;border-radius:{radius}px;overflow:hidden">'
              f'<img src="{shot}" style="display:block;width:100%;height:100%">')
-    if patch:
-        a, b, color = patch
-        html += f'<div style="position:absolute;left:0;width:100%;top:{a * 100}%;height:{(b - a) * 100}%;background:{color}"></div>'
     if not pad:  # the simulator's screenshot has no Dynamic Island
         iw = round(sw * 0.285)
         html += (f'<div style="position:absolute;left:{(sw - iw) // 2}px;top:{round(sw * 0.027)}px;width:{iw}px;'
@@ -98,16 +91,12 @@ with tempfile.TemporaryDirectory() as d:
     mac = root / "apps/mac/store"
     for name, title, subtitle in MAC:
         render(tmp, mac_page((mac / "raw" / name).as_uri(), title, subtitle, "dark" in name), (2560, 1600), mac / name)
-    ios = root / "apps/mobile/store/ios"
+    ios = root / "apps/ios/store"
     for kind, w, h in (("iphone", 1320, 2868), ("iphone-6.3", 1206, 2622), ("ipad", 2064, 2752)):
         for name, title, subtitle in IOS:
             raw = ios / "raw" / kind / name
             if not raw.exists():
                 continue
-            patch = None
-            if (kind, name) in DEMO_LINE:
-                bg = "#f2f2f7" if name.startswith("03") else "#ffffff"
-                patch = (*DEMO_LINE[(kind, name)], bg)
             if kind == "ipad":
                 title = title.replace("<br>", " ")
-            render(tmp, ios_page(raw.as_uri(), title, subtitle, w, h, kind == "ipad", patch), (w, h), ios / kind / name)
+            render(tmp, ios_page(raw.as_uri(), title, subtitle, w, h, kind == "ipad"), (w, h), ios / kind / name)
