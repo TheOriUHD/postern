@@ -57,7 +57,7 @@ def ios_page(shot, title, subtitle, w, h, kind):
     sw = round(w * (0.74 if wide else 0.80 if pad else 0.72 if duo else 0.765))   # screen width
     sh = round(sw * h / w)
     bezel = round(w * (0.010 if wide else 0.016 if pad else 0.018))
-    radius = round(sw * (0.030 if wide else 0.040 if pad else 0.080 if duo else 0.135))
+    radius = round(sw * (0.060 if wide else 0.040 if pad else 0.080 if duo else 0.135))
     left = (w - sw) // 2 - bezel
     top = h - sh - 2 * bezel - round(h * 0.016)
     hs = round(w * (0.045 if wide else 0.060 if pad else 0.098))
@@ -66,9 +66,14 @@ def ios_page(shot, title, subtitle, w, h, kind):
     ps = round(w * (0.020 if wide else 0.027 if pad else 0.040))
     html = BASE.format(font=font, w=w, h=h, al=-round(w * 0.12), at=round(h * 0.185), aw=round(w * 1.24), ar=round(w * 0.62),
                        ht=ht, hs=hs, pt=pt, ps=ps, title=title, subtitle=subtitle, **colors(False))
+    corners = (radius,) * 4  # top left, top right, bottom right, bottom left
+    if kind == "duo-outer":  # closed, the hinge side is nearly square (measured on the simulator's screen mask)
+        tight, wide_corner = (round(sw * v / 1398) for v in (32, 205))
+        corners = (tight, wide_corner, wide_corner, tight)
+    inner, outer = (" ".join(f"{r + extra}px" for r in corners) for extra in (0, bezel))
     html += (f'<div style="position:absolute;left:{left}px;top:{top}px;width:{sw}px;height:{sh}px;border:{bezel}px solid #0b0d12;'
-             f'border-radius:{radius + bezel}px;box-shadow:0 0 0 2px rgba(255,255,255,.22),0 60px 120px -40px rgba(4,10,40,.65)">'
-             f'<div style="position:relative;width:{sw}px;height:{sh}px;border-radius:{radius}px;overflow:hidden">'
+             f'border-radius:{outer};box-shadow:0 0 0 2px rgba(255,255,255,.22),0 60px 120px -40px rgba(4,10,40,.65)">'
+             f'<div style="position:relative;width:{sw}px;height:{sh}px;border-radius:{inner};overflow:hidden">'
              f'<img src="{shot}" style="display:block;width:100%;height:100%">')
     if not pad and not duo:  # the simulator's screenshot has no Dynamic Island
         iw = round(sw * 0.285)
