@@ -14,6 +14,20 @@ struct DevicesPane: View {
     var body: some View {
         Form {
             Section {
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Connect a device")
+                        Text("Sign in on your phone or another computer with a code or QR code, no password needed.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Button("Connect a Device…") { pairing = true }
+                }
+            }
+
+            Section {
                 switch devices {
                 case .loading: SettingsPaneLoading()
                 case .failed(let m): SettingsLoadFailed(message: m) { await load() }
@@ -29,14 +43,6 @@ struct DevicesPane: View {
                 Text("Signing a device out removes its access at once. It needs a new sign-in to come back.").foregroundStyle(.secondary)
             }
 
-            Section {
-                LabeledContent {
-                    Button("Connect a Device…") { pairing = true }
-                } label: {
-                    Text("Connect a device")
-                    Text("Sign in on your phone or another computer with a code or QR code, no password needed.")
-                }
-            }
         }
         .formStyle(.grouped)
         .task { await load() }

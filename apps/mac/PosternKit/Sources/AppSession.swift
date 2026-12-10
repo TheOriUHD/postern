@@ -85,7 +85,9 @@ public final class AppSession {
         await EngineHost.wipe()
         try keychain.save(s)
         saved = s
-        await connect(s, firstStart: true)
+        // Its own task: the screen that asked (the QR pairing, the welcome page) goes away as soon
+        // as the phase changes, and its cancellation must not stop the first start half way.
+        await Task { await self.connect(s, firstStart: true) }.value
     }
 
     public func startDemo(_ demo: DemoHub) async {

@@ -18,7 +18,8 @@ struct ConnectSheet: View {
 
     let start: Start
     @State private var link: PairingLink?
-    /// Typed by hand: the user knows which Hub that is.
+    /// Typed by hand or scanned here: the user is looking at their other device, so the code is
+    /// used at once and that device asks right away. A link opened from elsewhere asks first.
     @State private var typed = false
     @State private var mode: Start = .scan
     @State private var attempt = UUID()
@@ -41,7 +42,7 @@ struct ConnectSheet: View {
                     }
                 } else {
                     ScanView(type: { mode = .type }) { found in
-                        typed = false
+                        typed = true
                         attempt = UUID()
                         link = found
                     }
@@ -223,7 +224,12 @@ private struct PairingView: View {
                     Text("Contacting \(host)…").foregroundStyle(.secondary)
                 case .waiting:
                     Text("Approve on your other device").font(.title2.bold())
-                    Text("\(host) is asking there whether to let \(DeviceName.current) in.").foregroundStyle(.secondary)
+                    Text("It asks whether to let \(DeviceName.current) in. Approve if it shows this code:").foregroundStyle(.secondary)
+                    Text(link.code)
+                        .font(.system(.title, design: .monospaced).weight(.semibold))
+                        .textSelection(.enabled)
+                        .padding(.vertical, 4)
+                    Text(host).font(.footnote).foregroundStyle(.secondary)
                     ProgressView()
                 case .approved:
                     ProgressView()
