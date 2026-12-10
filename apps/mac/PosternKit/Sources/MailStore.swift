@@ -83,6 +83,12 @@ public final class MailStore {
         if listens { startLive() } else { connection = .online }
     }
 
+    /// Back in front: a live connection that dropped meanwhile tries again now, not after its backoff
+    /// (up to 30 s, grown while the engine was away).
+    public func reconnectIfNeeded() {
+        if connection != .online { live?.reconnectNow() }
+    }
+
     public func stop() {
         live?.stop()
         live = nil

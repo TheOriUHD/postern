@@ -46,6 +46,7 @@ struct PosternApp: App {
                     guard phase == .active else { return }
                     Task {
                         await session.reviveEngine()
+                        session.store?.reconnectIfNeeded()
                         await session.store?.pull()
                     }
                 }

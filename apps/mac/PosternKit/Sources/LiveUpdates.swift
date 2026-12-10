@@ -35,6 +35,12 @@ public final class LiveUpdates: Sendable {
         }
     }
 
+    /// Tries again at once instead of waiting out the backoff (back in front, the engine revived).
+    /// Starting over while a connection is up would drop it, so the caller checks it is down.
+    public func reconnectNow() {
+        start()
+    }
+
     public func stop() {
         task.withLock { t in
             t?.cancel()

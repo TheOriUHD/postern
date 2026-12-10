@@ -7,6 +7,7 @@ struct ThreadListView: View {
     var wide = false
     @State private var editMode = EditMode.inactive
     @State private var picked: Set<ID> = []
+    @State private var longOffline = false
     @State private var narrowed: (scope: String, counts: Counts)?
 
     private var store: MailStore { model.store }
@@ -34,6 +35,12 @@ struct ThreadListView: View {
         .refreshable { await model.refresh() }
         .toolbar { toolbar }
         .safeAreaInset(edge: .top, spacing: 0) { banner }
+        .task(id: store.connection == .online) {
+            longOffline = false
+            guard store.connection != .online else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { longOffline = true }
+        }
         .onChange(of: model.finished) { finishSelecting() }
         .onChange(of: model.shown) {
             editMode = .inactive
@@ -140,7 +147,9 @@ struct ThreadListView: View {
 
     @ViewBuilder
     private var banner: some View {
-        let offline = store.connection != .online
+        // A dropped connection usually comes back within a second or two (back from the
+        // background, the engine restarting): only a longer one is worth a banner.
+        let offline = longOffline && store.connection != .online
         if offline || !store.hubOnline {
             Label(offline ? "Reconnecting…" : "Your Hub is offline. Mail still works; changes sync when it’s back.",
                   systemImage: offline ? "arrow.triangle.2.circlepath" : "icloud.slash")
