@@ -51,7 +51,7 @@ struct SenderCard: View {
             .confirmationDialog("Block \(email)?", isPresented: $confirmBlock, titleVisibility: .visible) {
                 Button("Block", role: .destructive) { setBlocked(true) }
             } message: {
-                Text("Their mail goes straight to Trash, on every device.")
+                Text("Their mail goes to Junk from now on, on every device.")
             }
         }
         .task(id: email) {

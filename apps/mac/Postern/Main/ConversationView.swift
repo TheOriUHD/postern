@@ -330,13 +330,21 @@ struct MessageView: View {
 
     private var headerRow: some View {
         HStack(alignment: .top, spacing: 12) {
-            AvatarView(address: message.from, size: 36)
+            PersonButton(address: message.from, message: message, model: model) {
+                AvatarView(address: message.from, size: 36)
+            }
+            .disabled(message.isDraft)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(message.from.displayName)
-                        .font(.system(size: 13.5, weight: message.seen ? .semibold : .bold))
-                        .lineLimit(1)
+                    // Open, the name opens the card too; folded, a click anywhere unfolds.
+                    if expanded && !message.isDraft {
+                        PersonButton(address: message.from, message: message, model: model) {
+                            senderName
+                        }
                         .layoutPriority(1)
+                    } else {
+                        senderName.layoutPriority(1)
+                    }
                     if expanded, message.from.name != nil {
                         // In a narrow pane the hover buttons leave a few letters of the address;
                         // it steps aside for them instead.
@@ -386,6 +394,12 @@ struct MessageView: View {
         .accessibilityHint(expanded ? "Folds this message" : "Shows this message")
     }
 
+    private var senderName: some View {
+        Text(message.from.displayName)
+            .font(.system(size: 13.5, weight: message.seen ? .semibold : .bold))
+            .lineLimit(1)
+    }
+
     private var senderAddress: some View {
         Text(message.from.email)
             .font(.callout)
@@ -432,24 +446,31 @@ struct MessageView: View {
     }
 
     @ViewBuilder
+    /// To and Cc, each name opening its person's card.
     private var recipients: some View {
         let me = Set(store.mailboxes.map { $0.email.lowercased() })
-        let name: (Address) -> String = { me.contains($0.email.lowercased()) ? String(localized: "me") : $0.displayName }
-        let to = message.to.map(name).joined(separator: ", ")
-        let cc = message.cc.map(name).joined(separator: ", ")
-        VStack(alignment: .leading, spacing: 1) {
-            if !to.isEmpty {
-                (Text("to ").foregroundStyle(.tertiary) + Text(to))
-                    .lineLimit(2)
-            }
-            if !cc.isEmpty {
-                (Text("cc ").foregroundStyle(.tertiary) + Text(cc))
-                    .lineLimit(2)
-            }
+        return VStack(alignment: .leading, spacing: 1) {
+            recipientLine("to", message.to, me: me)
+            recipientLine("cc", message.cc, me: me)
         }
         .font(.callout)
         .foregroundStyle(.secondary)
-        .textSelection(.enabled)
+    }
+
+    @ViewBuilder
+    private func recipientLine(_ label: LocalizedStringKey, _ people: [Address], me: Set<String>) -> some View {
+        if !people.isEmpty {
+            Flow(spacing: 0) {
+                Text(label).foregroundStyle(.tertiary).padding(.trailing, 4)
+                ForEach(Array(people.enumerated()), id: \.offset) { i, a in
+                    PersonButton(address: a, message: message, model: model) {
+                        Text(me.contains(a.email.lowercased()) ? String(localized: "me") : a.displayName)
+                            .underline(false)
+                    }
+                    if i < people.count - 1 { Text(", ") }
+                }
+            }
+        }
     }
 
     private var isDesigned: Bool {
