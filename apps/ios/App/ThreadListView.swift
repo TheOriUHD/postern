@@ -34,7 +34,11 @@ struct ThreadListView: View {
         .onSubmit(of: .search) { model.submitSearch() }
         .refreshable { await model.refresh() }
         .toolbar { toolbar }
-        .safeAreaInset(edge: .top, spacing: 0) { banner }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ZStack { banner }
+                .frame(maxWidth: .infinity)
+                .animation(.snappy(duration: 0.25), value: [longOffline && store.connection != .online, store.hubOnline])
+        }
         .task(id: store.connection == .online) {
             longOffline = false
             guard store.connection != .online else { return }
@@ -151,14 +155,19 @@ struct ThreadListView: View {
         // background, the engine restarting): only a longer one is worth a banner.
         let offline = longOffline && store.connection != .online
         if offline || !store.hubOnline {
-            Label(offline ? "Reconnecting…" : "Your Hub is offline. Mail still works; changes sync when it’s back.",
+            // A small pill in its own short row: no bar background, which would reach up under
+            // the navigation bar and cover the title.
+            Label(offline ? "Reconnecting…" : "Hub offline · changes sync later",
                   systemImage: offline ? "arrow.triangle.2.circlepath" : "icloud.slash")
-                .font(.footnote)
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                .lineLimit(1)
                 .padding(.horizontal, 12)
-                .background(.bar)
+                .padding(.vertical, 6)
+                .glassEffect(.regular, in: Capsule())
+                .padding(.vertical, 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .accessibilityElement(children: .combine)
         }
     }
 
