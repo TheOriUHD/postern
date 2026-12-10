@@ -138,7 +138,7 @@ binding that port without it. We replied to App Review with that explanation (it
 notes) and resubmitted the same build. If this comes back, the alternative is a Unix socket in the app
 container instead of a loopback port, which needs no server entitlement.
 
-The same day **iOS 1.0.0 was approved** (Ready for Distribution, manual release: the owner releases it).
+The same day **iOS 1.0.0 was approved and released** by the owner: Ready for Distribution, live on the App Store. ("Pending Developer Release", yellow, is the approved-but-unreleased state.)
 
 Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
 the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
