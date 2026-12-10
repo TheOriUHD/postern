@@ -131,6 +131,15 @@ release): build 0.9.4 (202612090725) with the Mac fixes since 0.9.3, new screens
 **submitted for review** at the owner's request. Screenshots lock while a version waits for review: to
 change them, "remove this version from review", swap them, and submit again.
 
+2026-12-10: an automated check rejected 0.9.4 under 2.4.5 (Hardware Compatibility, macOS): it saw
+`com.apple.security.network.server` without matching functionality. The entitlement is needed: the
+in-app mail engine serves the app on 127.0.0.1 (a random port, a random token), and the sandbox blocks
+binding that port without it. We replied to App Review with that explanation (it is also in the review
+notes) and resubmitted the same build. If this comes back, the alternative is a Unix socket in the app
+container instead of a loopback port, which needs no server entitlement.
+
+The same day **iOS 1.0.0 was approved** (Ready for Distribution, manual release: the owner releases it).
+
 Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
 the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
 screen) and `apps/ios/store/raw/` (the built-in demo of the native app). Watch screenshots stay unframed. The framed iPhone and
