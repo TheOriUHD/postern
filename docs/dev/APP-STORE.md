@@ -140,6 +140,13 @@ container instead of a loopback port, which needs no server entitlement.
 
 The same day **iOS 1.0.0 was approved and released** by the owner: Ready for Distribution, live on the App Store. ("Pending Developer Release", yellow, is the approved-but-unreleased state.)
 
+**2026-12-10: iOS 1.0.1 (build 3) submitted**, set to release automatically, to all users at once: QR
+sign-in no longer ends in "Swift.CancellationError" (the first start ran in the pairing screen's
+task, cancelled when the screen went away), the phone shows the code while waiting, a scanned code
+asks the other device at once, the Reconnecting pill sits in the navigation bar. **Mac 0.9.5**
+(build 202612101352) is uploaded but not submitted: 0.9.4 is still Waiting for Review, and only
+one macOS version can be in flight. Submit 0.9.5 once 0.9.4 is through (or if it is rejected again).
+
 Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
 the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
 screen) and `apps/ios/store/raw/` (the built-in demo of the native app). Watch screenshots stay unframed. The framed iPhone and
