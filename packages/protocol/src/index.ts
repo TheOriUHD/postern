@@ -901,6 +901,33 @@ export interface ThreadPage {
 /** GET /api/v1/threads/{id} → ThreadDetail */
 /** GET /api/v1/messages/{id} → Message */
 /** GET /api/v1/messages/{id}/raw → message/rfc822 download */
+/** GET /api/v1/messages/{id}/headers → MessageHeaders: where it came from (the topmost
+ *  Authentication-Results, which the receiving provider adds; the hop into that provider) and
+ *  every header line, decoded, in order. */
+export interface MessageHeaders {
+  origin: MessageOrigin;
+  headers: HeaderLine[];
+}
+export interface MessageOrigin {
+  /** The sending domain (envelope sender), e.g. "bounces.example.com". */
+  mailedBy?: string;
+  /** The domain whose DKIM signature verified. */
+  signedBy?: string;
+  /** pass, fail, softfail, neutral, none, …; absent when the receiving server said nothing. */
+  spf?: string;
+  dkim?: string;
+  dmarc?: string;
+  /** Whether it reached the receiving provider over TLS; absent when the headers don't say. */
+  encrypted?: boolean;
+  returnPath?: string;
+  listId?: string;
+  /** X-Mailer or User-Agent. */
+  mailer?: string;
+}
+export interface HeaderLine {
+  name: string;
+  value: string;
+}
 /** GET /api/v1/attachments/{id}?download=1 → file (inline for images/PDF unless download=1).
  *  Links inside MessageBody.html carry ?exp=…&sig=… and work without a session.
  *  ?thumb=<px>: a thumbnail of a PNG, JPEG or GIF, longer side rounded up to 64, 128, 256, 512
@@ -2011,6 +2038,7 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "GET", path: "/api/v1/messages/{id}", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/messages/{id}/body", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/messages/{id}/raw", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/messages/{id}/headers", access: "authed", owner: "mail" },
   // Public routes guarded by signed, expiring, user-bound URLs (emitted inside sanitized HTML so
   // sandboxed iframes and native WebViews can load them without cookies); unsigned requests need a session.
   { method: "GET", path: "/api/v1/attachments/{id}", access: "public", owner: "mail" },

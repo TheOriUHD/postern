@@ -1074,6 +1074,39 @@ func (s *Service) hMessageRaw(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// MessageHeaders is protocol MessageHeaders: where a message came from, and
+// its header lines for "show original".
+type MessageHeaders struct {
+	Origin  phish.Origin `json:"origin"`
+	Headers []HeaderLine `json:"headers"`
+}
+
+// HeaderLine is protocol HeaderLine.
+type HeaderLine struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// hMessageHeaders answers from the stored source, whose header is always
+// whole (only large parts are left out of it).
+func (s *Service) hMessageHeaders(w http.ResponseWriter, r *http.Request) error {
+	p := httpx.MustPrincipal(r)
+	raw, _, err := s.rawMessage(r.Context(), p.UserID, r.PathValue("id"))
+	if err != nil {
+		return bodyErr(err)
+	}
+	lines, h, err := phish.Headers(raw)
+	if err != nil {
+		return bodyErr(errBodyUnavailable)
+	}
+	out := MessageHeaders{Origin: phish.MessageOrigin(h), Headers: make([]HeaderLine, 0, len(lines))}
+	for _, l := range lines {
+		out.Headers = append(out.Headers, HeaderLine{Name: l[0], Value: l[1]})
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	return httpx.OK(w, out)
+}
+
 // Signed URLs: bodies reference images and attachments with URLs that work
 // without a session (native WebViews can't add auth headers to <img>). They
 // are bound to the user and expire.

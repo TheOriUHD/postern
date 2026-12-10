@@ -25,7 +25,8 @@ struct ConversationView: View {
                 }
                 Divider()
                 ForEach(detail.messages) { message in
-                    MessageView(model: model, detail: detail, message: message, opening: opening) { open($0) }
+                    MessageView(model: model, detail: detail, message: message, opening: opening, open: { open($0) },
+                                person: { model.personCard = PersonCard(address: $0, message: message) })
                     Divider()
                 }
                 if let last = detail.messages.last(where: { !$0.isDraft }) {
@@ -184,18 +185,28 @@ private struct MessageView: View {
     let message: Message
     let opening: ID?
     let open: (PosternKit.Attachment) -> Void
+    /// Opens someone's card.
+    let person: (Address) -> Void
     @State private var showDetails = false
 
     private var expanded: Bool { detail.isExpanded(message.id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button {
-                if message.isDraft { model.open(draft: message.id) } else { detail.toggle(message.id) }
-            } label: {
-                head
+            // The picture and the rest are two buttons side by side: stacked, the one
+            // underneath kept taking the first tap.
+            HStack(alignment: .top, spacing: 12) {
+                Button { person(message.from) } label: { Avatar(address: message.from) }
+                    .buttonStyle(.plain)
+                    .disabled(message.isDraft)
+                    .accessibilityLabel("About \(message.from.displayName)")
+                Button {
+                    if message.isDraft { model.open(draft: message.id) } else { detail.toggle(message.id) }
+                } label: {
+                    head
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             if expanded && !message.isDraft {
                 Button {
@@ -230,7 +241,6 @@ private struct MessageView: View {
 
     private var head: some View {
         HStack(alignment: .top, spacing: 12) {
-            Avatar(address: message.from)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(message.isDraft ? "Draft" : message.from.displayName)
@@ -263,10 +273,20 @@ private struct MessageView: View {
         .textSelection(.enabled)
     }
 
+    /// One line of addresses; each opens its person's card.
     @ViewBuilder
     private func line(_ label: String, _ addresses: [Address]) -> some View {
         if !addresses.isEmpty {
-            Text("\(label): \(addresses.map { a in a.name.map { "\($0) <\(a.email)>" } ?? a.email }.joined(separator: ", "))")
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(label):")
+                Flow(spacing: 4) {
+                    ForEach(addresses, id: \.self) { a in
+                        Button(a.name.map { "\($0) <\(a.email)>" } ?? a.email) { person(a) }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.tint)
+                    }
+                }
+            }
         }
     }
 

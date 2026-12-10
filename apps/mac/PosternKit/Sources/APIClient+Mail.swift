@@ -130,6 +130,15 @@ extension APIClient {
         return try await send("GET", "/api/v1/contacts", query: [.init(name: "q", value: q), .init(name: "limit", value: String(limit))], as: R.self).contacts ?? []
     }
 
+    /// The contact behind one address, when the Hub knows it.
+    public func contact(email: String) async throws -> Contact? {
+        try await contacts(matching: email, limit: 5).first { $0.emails.contains { $0.caseInsensitiveCompare(email) == .orderedSame } }
+    }
+
+    public func messageHeaders(_ id: ID) async throws -> MessageHeaders {
+        try await send("GET", "/api/v1/messages/\(Self.escape(id))/headers")
+    }
+
     public func searchSuggestions(_ q: String) async throws -> [SearchSuggestion] {
         struct R: Decodable { var suggestions: [SearchSuggestion]? }
         return try await send("GET", "/api/v1/search/suggest", query: [.init(name: "q", value: q)], as: R.self).suggestions ?? []

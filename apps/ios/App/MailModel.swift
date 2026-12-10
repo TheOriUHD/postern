@@ -87,6 +87,9 @@ final class MailModel {
     private(set) var detail: ThreadDetailStore?
     var picker: PickerKind?
     var composing: ComposeRequest?
+    /// Whose card is open, and from which message. Held here, not in the conversation:
+    /// the conversation rebuilds as a message loads, which would close the card again.
+    var personCard: PersonCard?
     var showingSettings = false
     var confirmDelete: Set<ID>?
     /// Counts finished actions on mail, so a list can leave selection mode after one.
@@ -335,6 +338,13 @@ final class MailModel {
 
     func reply(_ mode: ReplyMode, to message: Message) {
         composing = ComposeRequest(kind: .reply(mode: mode, messageId: message.id, threadId: message.threadId))
+    }
+
+    /// Everything from one person: a search, back in the list.
+    func showMail(from email: String) {
+        openThread = nil
+        searchText = "from:\(email)"
+        submitSearch()
     }
 
     func open(draft: ID) {

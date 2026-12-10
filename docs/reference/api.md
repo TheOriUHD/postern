@@ -285,6 +285,7 @@ paths start with `/api/v1`.
 | `GET /threads/lookup` | user | Find a thread by `Message-ID` header. |
 | `GET /counts` | user | Unread and total counts. |
 | `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Message metadata, sanitized body, original source. |
+| `GET /messages/{id}/headers` | user | Where it came from (mailed-by, signed-by, SPF/DKIM/DMARC, TLS) and every header line. |
 | `GET /message-source` | user | Direct mode: the stored source of a message by `Message-ID`. |
 | `GET /attachments/{id}` | public with a signed link, else user | Download an attachment. |
 | `GET /proxy/image` | public with a signed link | Load a remote image through the Hub. |

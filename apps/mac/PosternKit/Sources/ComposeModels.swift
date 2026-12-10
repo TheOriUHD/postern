@@ -293,8 +293,9 @@ public struct Contact: Decodable, Sendable, Hashable, Identifiable {
     public var screening: String
     public var messageCount: Int
     public var sentCount: Int
+    public var lastContactedAt: Date?
 
-    enum CodingKeys: String, CodingKey { case id, name, emails, vip, blocked, allowImages, screening, messageCount, sentCount }
+    enum CodingKeys: String, CodingKey { case id, name, emails, vip, blocked, allowImages, screening, messageCount, sentCount, lastContactedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -307,6 +308,7 @@ public struct Contact: Decodable, Sendable, Hashable, Identifiable {
         screening = try c.string(.screening, default: "none")
         messageCount = try c.int(.messageCount)
         sentCount = try c.int(.sentCount)
+        lastContactedAt = try c.date(.lastContactedAt)
     }
 }
 
@@ -425,4 +427,28 @@ public struct MailNotification: Decodable, Sendable, Hashable {
     public var body: String
     /// The Message-ID header (without <>), to find this device's own thread for it.
     public var messageIdHeader: String?
+}
+
+/// GET /messages/{id}/headers: where a message came from and its header lines (protocol MessageHeaders).
+public struct MessageHeaders: Decodable, Sendable, Hashable {
+    public struct Origin: Decodable, Sendable, Hashable {
+        /// The sending domain (envelope sender) and the domain whose DKIM signature verified.
+        public var mailedBy: String?
+        public var signedBy: String?
+        /// pass, fail, softfail, neutral, none, …; nil when the receiving server said nothing.
+        public var spf: String?
+        public var dkim: String?
+        public var dmarc: String?
+        /// Whether it reached the receiving provider over TLS; nil when the headers don't say.
+        public var encrypted: Bool?
+        public var returnPath: String?
+        public var listId: String?
+        public var mailer: String?
+    }
+    public struct Line: Decodable, Sendable, Hashable {
+        public var name: String
+        public var value: String
+    }
+    public var origin: Origin
+    public var headers: [Line]
 }

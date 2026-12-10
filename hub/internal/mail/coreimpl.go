@@ -280,6 +280,7 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/messages/{id}", a, s.hMessage)
 	h("GET /api/v1/messages/{id}/body", a, s.hMessageBody)
 	h("GET /api/v1/messages/{id}/raw", a, s.hMessageRaw)
+	h("GET /api/v1/messages/{id}/headers", a, s.hMessageHeaders)
 	h("GET /api/v1/message-source", a, s.hMessageSource)
 	h("GET /api/v1/mailboxes/{id}/snapshot", a, s.hMailboxSnapshot)
 	h("GET /api/v1/attachments/{id}", pub, s.hAttachment) // signed links work without a session
