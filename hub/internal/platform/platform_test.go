@@ -1158,3 +1158,63 @@ func TestRelayPush(t *testing.T) {
 		t.Fatalf("capabilities: %v", info.Capabilities)
 	}
 }
+
+// A Mac is pushed to through the relay as an APNs device, but only while
+// Postern is quit: while it runs, its connection announces the mail.
+func TestRelayPushMac(t *testing.T) {
+	pushes := make(chan []relayMessage, 4)
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/healthz":
+			w.WriteHeader(200)
+		case "/v1/register":
+			json.NewEncoder(w).Encode(map[string]string{"hubId": "hub_1", "hubSecret": "relay-secret"})
+		case "/v1/push":
+			var body struct{ Messages []relayMessage }
+			json.NewDecoder(r.Body).Decode(&body)
+			results := []relayResult{}
+			for _, m := range body.Messages {
+				results = append(results, relayResult{Token: m.Token, OK: true})
+			}
+			json.NewEncoder(w).Encode(map[string]any{"results": results})
+			pushes <- body.Messages
+		}
+	}))
+	defer relay.Close()
+	h := newTestHub(t, func(c *config.Config) { c.RelayURL = relay.URL })
+	_, setup := h.setupAdmin()
+	mac, _ := h.login("ada@example.com", "desktop")
+	mac.call(204, "POST", "/api/v1/devices/current/push", map[string]any{"kind": "relay", "platform": "macos", "token": "mac-token"}, nil)
+	if r := mac.raw("POST", "/api/v1/devices/current/push", map[string]any{"kind": "relay", "platform": "windows", "token": "x"}, nil); r.StatusCode != 400 {
+		t.Fatalf("unknown platform: %d", r.StatusCode)
+	}
+	notify := func(thread string) {
+		h.p.Notify(context.Background(), core.Notification{UserID: setup.User.ID, Kind: core.NotifyMail, ThreadID: thread,
+			From: core.Address{Email: "grace@example.com"}, Subject: "Hi"})
+	}
+
+	// Quit: the push goes out, as an APNs ("ios") device.
+	notify("thr_1")
+	select {
+	case ms := <-pushes:
+		if len(ms) != 1 || ms[0].Platform != "ios" || ms[0].Token != "mac-token" || ms[0].Payload.ThreadID != "thr_1" {
+			t.Fatalf("relay messages: %+v", ms)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no relay push for the quit Mac")
+	}
+
+	// Running: the WebSocket gets it, the relay nothing.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws := dialWS(t, h, mac.cookieHeader())
+	defer ws.CloseNow()
+	readWSType(t, ctx, ws, "hello")
+	notify("thr_2")
+	readWSType(t, ctx, ws, "notification")
+	select {
+	case ms := <-pushes:
+		t.Fatalf("pushed while the Mac app runs: %+v", ms)
+	case <-time.After(500 * time.Millisecond):
+	}
+}

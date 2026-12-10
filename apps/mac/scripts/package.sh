@@ -26,6 +26,10 @@
 #   POSTERN_NOTARY_WAIT      seconds to wait for Apple per submission (default 2700; 0 asks once)
 #   POSTERN_BUILD_NUMBER     CFBundleVersion (default: UTC date and time, yyyymmddHHMM)
 #   POSTERN_DERIVED_DATA     derived data folder (default apps/mac/build/DerivedData-package)
+#   POSTERN_PUSH_PROFILE     Developer ID provisioning profile for app.postern with Push Notifications
+#                            (default ~/.postern-release/Postern_Direct_Push.provisionprofile). When it
+#                            is there the app gets new-mail pushes while quit; without it, it builds
+#                            as before, without push.
 #
 # Work files are kept in apps/mac/build/package/<version>/ (the state of the notarization is
 # there too, so --finish works after a restart of the Mac; signed-only and test builds use
@@ -179,6 +183,21 @@ build() {
   if [ "$TEST" = 1 ]; then
     extra+=(POSTERN_APP_ID=app.postern.updatetest 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) POSTERN_UPDATER POSTERN_UPDATE_TEST_HOOKS')
   fi
+  local push=0 pushprofile="${POSTERN_PUSH_PROFILE:-$HOME/.postern-release/Postern_Direct_Push.provisionprofile}"
+  if [ "$TEST" = 0 ] && [ -f "$pushprofile" ]; then
+    local decoded uuid
+    decoded=$(security cms -D -i "$pushprofile" 2>/dev/null) || fail "Can't read the push profile $pushprofile"
+    grep -q "aps-environment" <<<"$decoded" || fail "The profile $pushprofile has no Push Notifications."
+    grep -q "WG7XM5NA8P.app.postern<" <<<"$decoded" || fail "The profile $pushprofile isn't for app.postern."
+    uuid=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<<"$decoded")
+    mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+    cp "$pushprofile" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.provisionprofile"
+    extra+=(CODE_SIGN_ENTITLEMENTS=Postern/Resources/Postern-Direct-Push.entitlements PROVISIONING_PROFILE_SPECIFIER="$uuid")
+    push=1
+    say "With push (profile $uuid)"
+  else
+    say "Without push (no Developer ID push profile at $pushprofile)"
+  fi
   say "Building Postern $VERSION (Direct, arm64 + x86_64)"
   xcodebuild -project "$MAC_DIR/Postern.xcodeproj" -scheme Postern -configuration Direct \
     -destination 'generic/platform=macOS' -derivedDataPath "$DERIVED" \
@@ -198,6 +217,9 @@ build() {
   check "hardened runtime" sh -c "codesign -dv '$APP' 2>&1 | grep -q 'flags=.*runtime'"
   check "secure timestamp" sh -c "codesign -dvv '$APP' 2>&1 | grep -q '^Timestamp='"
   check "no App Sandbox, no get-task-allow" sh -c "! codesign -d --entitlements - '$APP' 2>/dev/null | grep -Eq 'app-sandbox|get-task-allow'"
+  if [ "$push" = 1 ]; then
+    check "push entitlement and its profile" sh -c "codesign -d --entitlements - '$APP' 2>/dev/null | grep -q aps-environment && [ -f '$APP/Contents/embedded.provisionprofile' ]"
+  fi
   check "universal app (arm64 x86_64)" sh -c "lipo -archs '$bin' | grep -q 'x86_64 arm64\|arm64 x86_64'"
   check "universal PosternKit (arm64 x86_64)" sh -c "lipo -archs '$kit' | grep -q 'x86_64 arm64\|arm64 x86_64'"
   check "version $VERSION" sh -c "[ \"\$(/usr/libexec/PlistBuddy -c 'Print PosternVersion' '$APP/Contents/Info.plist')\" = '$VERSION' ]"

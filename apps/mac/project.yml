@@ -56,6 +56,7 @@ targets:
     #   Postern.entitlements (Debug, Release/App Store): App Sandbox; network.client (the engine
     #   dials the Hub and the mail servers) and network.server (it listens on 127.0.0.1 for the
     #   app's own API calls); user-selected and Downloads read-write (attachments); print.
+    #   Postern-AppStore.entitlements (Release): the same plus aps-environment (push while quit).
     #   Postern-Direct.entitlements (Direct, Developer ID): none, no App Sandbox.
     info:
       path: Postern/Resources/Info.plist
@@ -100,6 +101,10 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Postern/Resources/Postern.entitlements
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
       configs:
+        # The App Store build: the same plus push (Debug has no push profile, and the relay only
+        # reaches production tokens anyway).
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Postern/Resources/Postern-AppStore.entitlements
         # Developer ID: no App Sandbox (an app in the sandbox can't replace its own bundle), so
         # none of the sandbox's entitlements either. Hardened runtime stays on.
         Direct:

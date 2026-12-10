@@ -13,7 +13,8 @@ the push relay is for, and what you set on the Hub to use one. To run a relay yo
 
 > [!IMPORTANT]
 > The official relay is **`https://relay.posternmail.app`**. It reaches the Postern
-> app from the App Store and TestFlight on iPhone, iPad and Apple Watch: set
+> app from the App Store and TestFlight on iPhone, iPad, Apple Watch and the Mac (a Mac gets
+> pushes only while Postern is quit; while it runs, it announces new mail itself): set
 > `POSTERN_RELAY_URL=https://relay.posternmail.app` on your Hub
 > ([how](#set-the-relay-url-on-your-hub)). It does not reach an app you built yourself, and
 > it does not reach Android yet (no Firebase project exists for it). For those, you run

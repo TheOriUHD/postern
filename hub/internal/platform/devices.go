@@ -265,8 +265,8 @@ func (p *Platform) handlePushRegister(w http.ResponseWriter, r *http.Request) er
 		if p.cfg.RelayURL == "" {
 			return httpx.E(http.StatusBadRequest, httpx.CodeNotConfigured, "Mobile push is not configured on this Hub (POSTERN_RELAY_URL)")
 		}
-		if req.Platform != "ios" && req.Platform != "android" {
-			return httpx.BadRequest("platform must be ios or android")
+		if req.Platform != "ios" && req.Platform != "macos" && req.Platform != "android" {
+			return httpx.BadRequest("platform must be ios, macos or android")
 		}
 		if req.Token == "" || len(req.Token) > 4096 {
 			return httpx.BadRequest("token is required")

@@ -153,6 +153,14 @@ runtime stays on, with no exceptions. The first start of a Developer ID copy on 
 development copy saved a sign-in asks once for keychain access (the item belongs to the other
 signature); "Always Allow" or signing in again settles it.
 
+**New mail while Postern is quit** comes as a push through the relay, like on iPhone (the
+Mac registers as `platform: "macos"`; the Hub hands it to the relay as an APNs device and
+skips it while the app's own connection is up). Push needs a provisioning profile: the
+Release build gets it from the App Store profile (`Postern-AppStore.entitlements`); the
+Direct build only when a Developer ID provisioning profile for `app.postern` with Push
+Notifications is at `~/.postern-release/Postern_Direct_Push.provisionprofile` (or
+`POSTERN_PUSH_PROFILE`), and builds without push otherwise. Debug has no push.
+
 ### Building the download
 
 ```sh

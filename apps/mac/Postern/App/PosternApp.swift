@@ -132,6 +132,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        RemotePush.shared.received(token: deviceToken)
+    }
+
+    func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        RemotePush.shared.failed(error)
+    }
+
     /// mailto: links (Postern as the default mail app). Implementing this keeps SwiftUI from
     /// opening a new viewer window for the URL.
     func application(_ application: NSApplication, open urls: [URL]) {

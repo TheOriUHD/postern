@@ -421,7 +421,7 @@ export type PushRegistration =
       endpoint: string;
       keys: { p256dh: string; auth: string };
     }
-  | { kind: "relay"; platform: "ios" | "android"; token: string } // APNs / FCM device token
+  | { kind: "relay"; platform: "ios" | "macos" | "android"; token: string } // APNs / FCM device token (a Mac gets pushes only while Postern is quit)
   | { kind: "unifiedpush"; endpoint: string };
 /** DELETE /api/v1/devices/current/push → 204 */
 

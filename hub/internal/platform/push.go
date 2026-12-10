@@ -193,7 +193,10 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			// gets the push as well: its connection often still looks alive
 			// after the system has suspended the app, and the app itself keeps
 			// the banner away while it is in front.
-			if t.Kind != "relay" && t.Kind != "unifiedpush" {
+			// The Mac app is different: its connection is its engine's, which
+			// lives exactly as long as the app, and it posts its own
+			// notification from this message.
+			if (t.Kind != "relay" && t.Kind != "unifiedpush") || t.Platform == "macos" {
 				continue
 			}
 		}
@@ -210,7 +213,7 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			if collapse == "" {
 				collapse = string(mn.Kind)
 			}
-			relayMsgs = append(relayMsgs, relayMessage{Platform: t.Platform, Token: t.Endpoint, Payload: mobile, CollapseKey: collapse, Priority: "high"})
+			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: mobile, CollapseKey: collapse, Priority: "high"})
 			relayDevice[t.Endpoint] = t.DeviceID
 		}
 	}
@@ -228,6 +231,16 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			}
 		}
 	}
+}
+
+// relayPlatform is the platform the relay knows a device by. A Mac is an APNs
+// device of the same app as the iPhone (one bundle id, one topic), so relays
+// that only know "ios" and "android" deliver to it unchanged.
+func relayPlatform(p string) string {
+	if p == "macos" {
+		return "ios"
+	}
+	return p
 }
 
 // dropRegistration deletes a dead push registration (410 / unregistered).

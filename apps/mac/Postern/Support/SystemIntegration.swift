@@ -95,10 +95,11 @@ final class SystemIntegration: NSObject {
             hookedStore = ObjectIdentifier(store)
             store.onNotification = { [weak self] n in self?.announce(n) }
             store.onPairingRequest = { r in PairingCenter.shared.add(r) }
-            askForPermission()
+            askForPermission(then: store)
             flushPending()
         }
         inboxUnread = store.counts.unread(view: "inbox")
+        if inboxUnread == 0 { clearReadNotifications() }
         applyBadge()
         refreshRecent()
     }
@@ -109,19 +110,37 @@ final class SystemIntegration: NSObject {
         QuickComposeHotKey.shared.apply()
     }
 
-    private func askForPermission() {
-        guard !asked else { return }
-        asked = true
+    /// Asks once per launch, then registers for pushes while Postern is quit (every new store:
+    /// a sign-in is a new device on the Hub).
+    private func askForPermission(then store: MailStore) {
         #if DEBUG
         // UI tests: the system's permission alert would sit over the window they drive.
         if ProcessInfo.processInfo.environment["POSTERN_DEV_NO_NOTIFICATION_PROMPT"] != nil { return }
         #endif
+        let ask = !asked
+        asked = true
         Task {
-            do {
-                _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-            } catch {
-                Self.log.info("notification permission: \(error.localizedDescription, privacy: .public)")
+            if ask {
+                do {
+                    _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                } catch {
+                    Self.log.info("notification permission: \(error.localizedDescription, privacy: .public)")
+                }
             }
+            await RemotePush.shared.attach(store)
+        }
+    }
+
+    /// Nothing unread in the Inbox: new-mail notifications left in Notification Center (pushes
+    /// from while Postern was quit, too) are old news. A minute's grace for mail this Mac may not
+    /// have yet.
+    private func clearReadNotifications() {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let stale = await center.deliveredNotifications()
+                .filter { $0.request.content.categoryIdentifier == Self.mailCategory && $0.date.timeIntervalSinceNow < -60 }
+                .map(\.request.identifier)
+            if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         }
     }
 
@@ -172,17 +191,18 @@ final class SystemIntegration: NSObject {
         let canOpen = n.threadId != nil || n.messageIdHeader != nil
         if !inFront, device.notifications {
             post(n, store: store, sound: device.sound)
-        } else {
-            // In front: a notice in the window (web "toast" channel). Away with notifications
-            // off: the notice waits there.
-            let text = n.body.isEmpty ? n.title : "\(n.title) — \(n.body)"
-            if canOpen, n.kind != "sendFailed" {
-                ToastCenter.shared.show(text, actionTitle: String(localized: "Open")) { [weak self] in
-                    self?.open(threadId: n.threadId, messageIdHeader: n.messageIdHeader)
-                }
-            } else {
-                ToastCenter.shared.show(text)
+        } else if ["mail", "followup", "snooze"].contains(n.kind) {
+            // In front: a banner at the top of the window, as on iPhone. Not for the
+            // conversation that is open: it shows the new message by itself.
+            if let id = n.threadId, inFront, WindowModel.active?.selection == [id] { return }
+            var open: (@MainActor () -> Void)?
+            if canOpen {
+                open = { [weak self] in self?.open(threadId: n.threadId, messageIdHeader: n.messageIdHeader) }
             }
+            MailBanners.shared.show(MailBanners.banner(for: n, store: store, open: open))
+        } else {
+            // A failed send and other notes: the status note at the bottom.
+            ToastCenter.shared.show(n.body.isEmpty ? n.title : "\(n.title) — \(n.body)")
         }
     }
 
@@ -312,6 +332,8 @@ final class SystemIntegration: NSObject {
             return
         }
         let threadId = info["threadId"], header = info["messageIdHeader"]
+        // A push from while Postern was quit started it just now: mail is still loading.
+        if action != UNNotificationDefaultActionIdentifier { await waitUntilReady() }
         switch action {
         case UNNotificationDefaultActionIdentifier:
             open(threadId: threadId, messageIdHeader: header)
@@ -328,6 +350,12 @@ final class SystemIntegration: NSObject {
             await quickReply(threadId: threadId, header: header, text: text)
         default:
             break
+        }
+    }
+
+    private func waitUntilReady() async {
+        for _ in 0..<120 where !(session?.phase == .ready && session?.store != nil) {
+            try? await Task.sleep(for: .milliseconds(250))
         }
     }
 

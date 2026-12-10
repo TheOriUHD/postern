@@ -140,6 +140,7 @@ struct MailWindow: View {
         .toolbar(id: "mail.v2") { MailToolbar(model: model) }
         .toolbarRole(.editor)
         .overlay { ToastOverlay() }
+        .overlay { MailBannerOverlay() }
         .sheet(item: $model.picker) { kind in PickerSheet(model: model, kind: kind) }
         .sheet(isPresented: $model.paletteShown) { CommandPalette(model: model) }
         .sheet(isPresented: $model.helpShown) { ShortcutsHelp(model: model) }
