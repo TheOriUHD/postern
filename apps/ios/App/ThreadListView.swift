@@ -104,9 +104,10 @@ struct ThreadListView: View {
                 }
             }
             if store.mailboxes.count > 1 {
+                let names = MailboxNames.short(store.mailboxes)
                 chipRow {
                     ForEach(store.mailboxes) { m in
-                        FilterChip(title: m.email.split(separator: "@").last.map(String.init) ?? m.email,
+                        FilterChip(title: names[m.id] ?? m.email,
                                    color: Color(hex: m.color), selected: model.mailboxFilter == m.id) {
                             model.mailboxFilter = model.mailboxFilter == m.id ? nil : m.id
                         }

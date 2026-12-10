@@ -107,3 +107,19 @@ struct MailtoTests {
         #expect(MailtoLink.textToHTML("<b>&") == "<p>&lt;b&gt;&amp;</p>")
     }
 }
+
+struct MailboxNamesTests {
+    @Test func domainWhenUniqueWholeAddressWhenShared() {
+        let names = MailboxNames.short([
+            ("a", "ada@gmail.com", "Gmail"),
+            ("b", "Ada.L@gmail.com", "Gmail"),
+            ("c", "ada@work.example", "IMAP"),
+        ])
+        #expect(names == ["a": "ada@gmail.com", "b": "Ada.L@gmail.com", "c": "work.example"])
+    }
+
+    @Test func sameAddressTwiceGetsItsProvider() {
+        let names = MailboxNames.short([("a", "ada@gmail.com", "Gmail"), ("b", "ada@gmail.com", "IMAP")])
+        #expect(names == ["a": "gmail.com · Gmail", "b": "gmail.com · IMAP"])
+    }
+}

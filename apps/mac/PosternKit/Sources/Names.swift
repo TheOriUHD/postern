@@ -75,3 +75,31 @@ public extension Address {
         return email.split(separator: "@").first.map(String.init) ?? email
     }
 }
+
+/// Short labels that still tell mailboxes apart (the filter pills, the new-mail banner).
+///
+/// The domain when no other mailbox shares it ("work.example", "gmail.com"); the whole address
+/// when one does, so two Gmail accounts read "ada@gmail.com" and "ada.l@gmail.com", not
+/// "gmail.com" twice. The same address connected twice also gets its provider.
+public enum MailboxNames {
+    public static func short(_ mailboxes: [Mailbox]) -> [ID: String] {
+        short(mailboxes.map { ($0.id, $0.email, $0.providerLabel) })
+    }
+
+    static func short(_ mailboxes: [(id: ID, email: String, provider: String)]) -> [ID: String] {
+        let emails = mailboxes.map { $0.email.lowercased() }
+        let domain = { (e: String) in e.split(separator: "@", maxSplits: 1).last.map(String.init) ?? e }
+        var perDomain: [String: Int] = [:]
+        for e in Set(emails) { perDomain[domain(e), default: 0] += 1 }
+        var perEmail: [String: Int] = [:]
+        for e in emails { perEmail[e, default: 0] += 1 }
+
+        var out: [ID: String] = [:]
+        for (m, e) in zip(mailboxes, emails) {
+            var name = perDomain[domain(e)] == 1 && e.contains("@") ? domain(m.email) : m.email
+            if perEmail[e, default: 0] > 1, !m.provider.isEmpty { name += " · \(m.provider)" }
+            out[m.id] = name
+        }
+        return out
+    }
+}

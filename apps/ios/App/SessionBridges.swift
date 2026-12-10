@@ -25,6 +25,7 @@ struct SessionBridges: ViewModifier {
     @State private var request: DevicesPairingRequest?
     @State private var needsPassword: DevicesPairingRequest?
     @State private var password = ""
+    @State private var banners = MailBanners()
 
     private var store: MailStore { model.store }
     private var push: PushCenter { .shared }
@@ -34,6 +35,7 @@ struct SessionBridges: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(MailBannerOverlay(banners: banners))
             // Only what the Hub said: the built-in default must never open the lock.
             .onChange(of: store.deviceSettingsLoaded ? store.deviceSettings.appLock : nil, initial: true) { _, on in
                 if let on, !session.isDemo { AppLock.shared.follow(on) }
@@ -175,21 +177,41 @@ struct SessionBridges: ViewModifier {
     }
 
     private func announce(_ n: MailNotification) {
-        guard scenePhase == .active else { return }
+        // The app's state now, not `scenePhase`: this runs in the copy of the view the
+        // handler was set up with, whose phase is the one at launch (inactive while a
+        // system prompt or App Lock was up), and it would drop every notice after that.
+        guard UIApplication.shared.applicationState == .active else { return }
         switch n.kind {
         case "sendFailed":
             model.toasts.show(n.title.isEmpty ? "A message couldn’t be sent." : n.title, action: "View") {
                 model.place = .scheduled
             }
         case "mail", "followup", "snooze":
-            let text = n.kind == "mail" ? "New mail from \(n.title)" : n.title
-            if let target = MailTarget(threadId: n.threadId, messageIdHeader: n.messageIdHeader) {
-                model.toasts.show(text, action: "Open") { push.target = target }
-            } else {
-                model.toasts.show(text)
-            }
+            // Already reading it: the conversation shows the new message by itself.
+            if let id = n.threadId, model.openThread == id { return }
+            banners.show(banner(for: n))
         default:
             break
         }
+    }
+
+    private func banner(for n: MailNotification) -> MailBanners.Banner {
+        let lines: [String] = n.body.split(separator: "\n", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+        let mail = n.kind == "mail"
+        var mailbox: String?
+        if store.mailboxes.count > 1, let id = n.mailboxId { mailbox = MailboxNames.short(store.mailboxes)[id] }
+        var open: (@MainActor () -> Void)?
+        if let target = MailTarget(threadId: n.threadId, messageIdHeader: n.messageIdHeader) {
+            open = { push.target = target }
+        }
+        let fallback = mail ? "New mail" : "Reminder"
+        return MailBanners.Banner(
+            sender: mail ? (n.from ?? Address(name: n.title, email: "")) : nil,
+            title: n.title.isEmpty ? fallback : n.title,
+            subject: lines.first ?? "",
+            preview: lines.count > 1 ? lines[1] : "",
+            mailbox: mailbox,
+            symbol: n.kind == "snooze" ? "clock.fill" : "bell.fill",
+            open: open)
     }
 }

@@ -419,6 +419,8 @@ public struct MailNotification: Decodable, Sendable, Hashable {
     public var threadId: ID?
     public var messageId: ID?
     public var mailboxId: ID?
+    /// Who sent it (new mail only).
+    public var from: Address?
     public var title: String
     public var body: String
     /// The Message-ID header (without <>), to find this device's own thread for it.
