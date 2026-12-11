@@ -190,9 +190,6 @@ build() {
     grep -q "aps-environment" <<<"$decoded" || fail "The profile $pushprofile has no Push Notifications."
     grep -q "WG7XM5NA8P.app.postern<" <<<"$decoded" || fail "The profile $pushprofile isn't for app.postern."
     uuid=$(/usr/libexec/PlistBuddy -c "Print :UUID" /dev/stdin <<<"$decoded")
-    mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-    cp "$pushprofile" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.provisionprofile"
-    extra+=(CODE_SIGN_ENTITLEMENTS=Postern/Resources/Postern-Direct-Push.entitlements PROVISIONING_PROFILE_SPECIFIER="$uuid")
     push=1
     say "With push (profile $uuid)"
   else
@@ -208,6 +205,14 @@ build() {
     ${extra[@]+"${extra[@]}"} \
     build > "$WORK/xcodebuild.log" 2>&1 || { tail -30 "$WORK/xcodebuild.log" >&2; fail "xcodebuild failed (full log: $WORK/xcodebuild.log)"; }
   ditto "$DERIVED/Build/Products/Direct/Postern.app" "$APP"
+  if [ "$push" = 1 ]; then
+    # Xcode won't hand its own (Xcode-managed) profile to a manually signed build, so the
+    # profile goes in here and the app itself (not its frameworks) is signed again with push.
+    cp "$pushprofile" "$APP/Contents/embedded.provisionprofile"
+    codesign --force --sign "$identity" --options runtime --timestamp \
+      --entitlements "$MAC_DIR/Postern/Resources/Postern-Direct-Push.entitlements" "$APP" ||
+      fail "Couldn't sign the app with push"
+  fi
 
   say "Checking the build"
   BAD=0

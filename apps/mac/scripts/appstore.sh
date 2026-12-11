@@ -35,7 +35,7 @@ fi
 echo "==> Archiving Postern $VERSION ($BUILD)"
 xcodebuild -project "$MAC_DIR/Postern.xcodeproj" -scheme Postern -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$MAC_DIR/build/DerivedData-appstore" \
-  -archivePath "$OUT/Postern.xcarchive" -allowProvisioningUpdates \
+  -archivePath "$OUT/Postern.xcarchive" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
   ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
   MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
   archive >"$OUT/archive.log" 2>&1 || { grep -E "error:|error " "$OUT/archive.log" | head -20; exit 1; }
