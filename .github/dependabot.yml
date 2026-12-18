@@ -13,6 +13,10 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 3
+    ignore:
+      # Must match the react-native-reanimated version; updated together with it
+      # (npx expo install --fix), never on its own.
+      - dependency-name: react-native-worklets
     groups:
       npm-minor:
         update-types: [minor, patch]
