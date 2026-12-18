@@ -1,6 +1,6 @@
 {
   "name": "@postern/web",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "private": true,
   "description": "Postern web app (also the desktop UI), served by the Hub.",
   "type": "module",
