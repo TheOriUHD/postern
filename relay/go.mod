@@ -1,6 +1,6 @@
 module postern/relay
 
-go 1.27
+go 1.27.5
 
 require modernc.org/sqlite v1.64.0
 
