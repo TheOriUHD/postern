@@ -31,6 +31,7 @@ token=$(post /api/v1/setup "$(jq -n --arg e "$DEMO_EMAIL" --arg p "$DEMO_PASSWOR
   '{hubName: "Postern Demo", name: "Pat Example", email: $e, password: $p, client: "ios", deviceName: "Demo setup"}')" | jq -r .token)
 
 for m in "work #2f5fe8" "personal #e8632f"; do
+  # shellcheck disable=SC2086 # split into the domain and the colour
   set -- $m
   post /api/v1/mailboxes "$(jq -n --arg d "$1" --arg c "$2" '{kind: "password", email: "you@\($d).test",
     displayName: "Pat Example", username: "you@\($d).test", password: "devpass", color: $c,
