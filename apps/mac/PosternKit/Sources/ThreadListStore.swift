@@ -76,11 +76,10 @@ public final class ThreadListStore {
     }
 
     /// A device check queues work. Read the list again as each mailbox finishes, even
-    /// when the live connection hasn't resumed. Empty checks advance lastSyncAt too.
+    /// when the live connection hasn't resumed. A check can span several sync pages.
     /// Returns false if a mailbox is still working when the wait ends.
     public func checkForNewMail(wait: Duration = .seconds(12)) async throws -> Bool {
         let api = store.api
-        let before = try await api.mailboxesFull()
         try Task.checkCancellation()
         var pending = Set(try await api.startMailCheck(mailbox: query.mailbox))
         let deadline = ContinuousClock.now + wait
@@ -91,11 +90,7 @@ public final class ThreadListStore {
             delay = min(delay * 2, .seconds(1))
             let now = try await api.mailboxesFull()
             let count = pending.count
-            pending = pending.filter { id in
-                guard let box = now.first(where: { $0.id == id }),
-                      box.status != .paused, box.status != .authError else { return false }
-                return box.lastSyncAt == before.first(where: { $0.id == id })?.lastSyncAt
-            }
+            pending.formIntersection(now.filter(\.checkPending).map(\.id))
             if pending.count < count && !pending.isEmpty {
                 await store.pull()
                 await refresh()

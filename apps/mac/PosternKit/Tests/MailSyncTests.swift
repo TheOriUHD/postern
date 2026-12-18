@@ -43,11 +43,11 @@ struct MailSyncTests {
         #expect(id == nil)
     }
 
-    @Test func refreshWaitsForCheckedMailboxesOnly() async throws {
-        let before = #"{"mailboxes":[{"id":"a"},{"id":"b"}]}"#
-        let after = #"{"mailboxes":[{"id":"a","lastSyncAt":"2026-01-01T00:00:00Z"},{"id":"b"}]}"#
+    @Test func refreshWaitsForTheLastPageOfCheckedMailboxesOnly() async throws {
+        let first = #"{"mailboxes":[{"id":"a","lastSyncAt":"2026-01-01T00:00:00Z","checkPending":true},{"id":"b","checkPending":true}]}"#
+        let last = #"{"mailboxes":[{"id":"a","lastSyncAt":"2026-01-01T00:00:01Z"},{"id":"b","checkPending":true}]}"#
         let store = store([
-            (200, before), (200, #"{"mailboxIds":["a"]}"#), (200, before), (200, after),
+            (200, #"{"mailboxIds":["a"]}"#), (200, first), (200, last),
             (200, #"{"cursor":1}"#), (200, #"{"threads":[{"id":"new"}]}"#),
         ])
         let list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))
@@ -59,7 +59,7 @@ struct MailSyncTests {
 
     @Test func refreshCanFinishWhileSyncContinues() async throws {
         let store = store([
-            (200, #"{"mailboxes":[{"id":"a"}]}"#), (200, #"{"mailboxIds":["a"]}"#),
+            (200, #"{"mailboxIds":["a"]}"#),
             (200, #"{"cursor":1}"#), (200, #"{"threads":[]}"#),
         ])
         let list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))
