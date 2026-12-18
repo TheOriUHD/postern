@@ -164,8 +164,22 @@ type persistingSource struct {
 	s                 *Service
 	userID, mailboxID string
 	base              oauth2.TokenSource
-	mu                sync.Mutex
-	last              string
+	// remake builds base afresh from a refresh token, without a cached
+	// access token (InvalidateToken).
+	remake  func(refreshToken string) oauth2.TokenSource
+	mu      sync.Mutex
+	last    string
+	refresh string
+}
+
+// InvalidateToken drops the cached access token: the provider rejected it
+// before it expired. The next Token refreshes.
+func (p *persistingSource) InvalidateToken() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.remake != nil && p.refresh != "" {
+		p.base = p.remake(p.refresh)
+	}
 }
 
 func (p *persistingSource) Token() (*oauth2.Token, error) {
@@ -179,6 +193,9 @@ func (p *persistingSource) Token() (*oauth2.Token, error) {
 		}
 		return nil, err
 	}
+	if t.RefreshToken != "" {
+		p.refresh = t.RefreshToken
+	}
 	if t.AccessToken != p.last {
 		p.last = t.AccessToken
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -191,7 +208,10 @@ func (p *persistingSource) Token() (*oauth2.Token, error) {
 }
 
 func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.Token) (oauth2.TokenSource, error) {
-	var base oauth2.TokenSource
+	var (
+		base   oauth2.TokenSource
+		remake func(string) oauth2.TokenSource
+	)
 	switch provider.Kind(m.Provider) {
 	case provider.KindMicrosoft:
 		oc, err := s.microsoftConfig(ctx)
@@ -202,18 +222,24 @@ func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.To
 		// Microsoft may return a token for the IMAP resource (same consent),
 		// which Graph rejects ("Invalid audience"). No cached access token:
 		// a stored one may be such a wrong-audience token (Hubs before 0.5.6).
-		base = oauth2.ReuseTokenSource(nil, microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
-			TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, RefreshToken: tok.RefreshToken,
-			HTTPClient: s.httpClient, Scopes: microsoftScopes,
-		}))
+		remake = func(rt string) oauth2.TokenSource {
+			return oauth2.ReuseTokenSource(nil, microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
+				TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, RefreshToken: rt,
+				HTTPClient: s.httpClient, Scopes: microsoftScopes,
+			}))
+		}
+		base = remake(tok.RefreshToken)
 	default:
 		oc, err := s.googleConfig(ctx, "")
 		if err != nil {
 			return nil, &provider.AuthError{Err: err}
 		}
-		base = oc.TokenSource(s.oauthCtx(context.Background()), tok)
+		octx := s.oauthCtx(context.Background())
+		remake = func(rt string) oauth2.TokenSource { return oc.TokenSource(octx, &oauth2.Token{RefreshToken: rt}) }
+		base = oc.TokenSource(octx, tok)
 	}
-	return &persistingSource{s: s, userID: m.UserID, mailboxID: m.ID, base: base, last: tok.AccessToken}, nil
+	return &persistingSource{s: s, userID: m.UserID, mailboxID: m.ID, base: base, remake: remake,
+		last: tok.AccessToken, refresh: tok.RefreshToken}, nil
 }
 
 // ─── flows ───

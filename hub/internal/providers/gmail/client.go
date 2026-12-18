@@ -80,11 +80,13 @@ func (a *Adapter) do(ctx context.Context, method, rawURL, label string, body io.
 		payload = b
 	}
 	return a.metered(ctx, unitCost(method, label), func() error {
-		var r io.Reader
-		if payload != nil {
-			r = bytes.NewReader(payload)
-		}
-		return a.doOnce(ctx, method, rawURL, label, r, ct, out, timeout)
+		return restutil.RetryUnauthorized(a.ts, func() error {
+			var r io.Reader
+			if payload != nil {
+				r = bytes.NewReader(payload)
+			}
+			return a.doOnce(ctx, method, rawURL, label, r, ct, out, timeout)
+		})
 	})
 }
 

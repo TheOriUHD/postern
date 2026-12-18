@@ -304,6 +304,7 @@ func (e *Engine) tokenSources(mailboxID string, ent vaultMailbox, refresh string
 	}
 	base := ids.Hash(ent.OAuth.RefreshToken)
 	octx := context.WithValue(e.ctx, oauth2.HTTPClient, e.oauthHTTPClient())
+	save := func(rt string) { e.saveRotated(mailboxID, base, rt) }
 	mk := func(scopes []string) oauth2.TokenSource {
 		conf := &oauth2.Config{
 			ClientID:     ent.OAuth.ClientID,
@@ -311,36 +312,39 @@ func (e *Engine) tokenSources(mailboxID string, ent vaultMailbox, refresh string
 			Endpoint:     oauth2.Endpoint{TokenURL: ent.OAuth.TokenURL},
 			Scopes:       scopes,
 		}
-		src := conf.TokenSource(octx, &oauth2.Token{RefreshToken: refresh})
-		return &persistingSource{src: src, last: refresh, save: func(rt string) { e.saveRotated(mailboxID, base, rt) }}
+		return newPersistingSource(refresh, save, func(rt string, _ func(string)) oauth2.TokenSource {
+			return conf.TokenSource(octx, &oauth2.Token{RefreshToken: rt})
+		})
+	}
+	// Microsoft's sources report rotated refresh tokens themselves.
+	msSource := func(scopes []string) oauth2.TokenSource {
+		return newPersistingSource(refresh, nil, func(rt string, rotated func(string)) oauth2.TokenSource {
+			return microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
+				TokenURL:     ent.OAuth.TokenURL,
+				ClientID:     ent.OAuth.ClientID,
+				ClientSecret: ent.OAuth.ClientSecret,
+				RefreshToken: rt,
+				HTTPClient:   e.oauthHTTPClient(),
+				Scopes:       scopes,
+				OnRefreshToken: func(rt string) {
+					rotated(rt)
+					go e.saveRotated(mailboxID, base, rt)
+				},
+			})
+		})
 	}
 	cc := &cachedCreds{version: ver, oauth: mk(ent.OAuth.Scopes)}
 	if provider.Kind(ent.Provider) == provider.KindMicrosoft && len(ent.OAuth.Scopes) > 0 {
 		// Graph too: a refresh without scope may come back as a token for
 		// the IMAP resource, which Graph rejects.
-		cc.oauth = &persistingSource{src: microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
-			TokenURL:       ent.OAuth.TokenURL,
-			ClientID:       ent.OAuth.ClientID,
-			ClientSecret:   ent.OAuth.ClientSecret,
-			RefreshToken:   refresh,
-			HTTPClient:     e.oauthHTTPClient(),
-			Scopes:         ent.OAuth.Scopes,
-			OnRefreshToken: func(rt string) { go e.saveRotated(mailboxID, base, rt) },
-		}), last: refresh}
+		cc.oauth = msSource(ent.OAuth.Scopes)
 	}
 	if provider.Kind(ent.Provider) == provider.KindMicrosoft {
 		// The IMAP doorbell needs a token for another resource; x/oauth2 sends
 		// no scope on refresh (it would return a Graph token), so use the
 		// adapter's IMAP token source (scopes microsoft.IMAPScopes, which the
 		// vault entry's imapScopes mirror).
-		cc.imapOAuth = &persistingSource{src: microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
-			TokenURL:       ent.OAuth.TokenURL,
-			ClientID:       ent.OAuth.ClientID,
-			ClientSecret:   ent.OAuth.ClientSecret,
-			RefreshToken:   refresh,
-			HTTPClient:     e.oauthHTTPClient(),
-			OnRefreshToken: func(rt string) { go e.saveRotated(mailboxID, base, rt) },
-		})}
+		cc.imapOAuth = msSource(nil)
 	}
 	e.sources[mailboxID] = cc
 	return cc
@@ -386,18 +390,45 @@ func (e *Engine) saveRotated(mailboxID, base, rt string) {
 }
 
 // persistingSource reports rotated refresh tokens so they survive restarts
-// (save nil = the wrapped source persists them itself) and turns rejected
-// refresh tokens into provider.AuthError (mailbox status auth_error).
+// (save nil = the wrapped source persists them itself), turns rejected
+// refresh tokens into provider.AuthError (mailbox status auth_error), and can
+// drop its cached access token (provider.TokenInvalidator).
 type persistingSource struct {
-	src  oauth2.TokenSource
 	save func(refreshToken string)
+	// make builds the wrapped source for a refresh token; rotated tells this
+	// source about a refresh token the wrapped one received.
+	make func(refreshToken string, rotated func(string)) oauth2.TokenSource
 
 	mu   sync.Mutex
-	last string
+	src  oauth2.TokenSource
+	last string // the newest refresh token
+}
+
+func newPersistingSource(refresh string, save func(string), make func(string, func(string)) oauth2.TokenSource) *persistingSource {
+	p := &persistingSource{save: save, make: make, last: refresh}
+	p.src = make(refresh, p.noteRefresh)
+	return p
+}
+
+func (p *persistingSource) noteRefresh(rt string) {
+	p.mu.Lock()
+	p.last = rt
+	p.mu.Unlock()
+}
+
+// InvalidateToken starts over from the newest refresh token: the next Token
+// gets a new access token.
+func (p *persistingSource) InvalidateToken() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.src = p.make(p.last, p.noteRefresh)
 }
 
 func (p *persistingSource) Token() (*oauth2.Token, error) {
-	t, err := p.src.Token()
+	p.mu.Lock()
+	src := p.src
+	p.mu.Unlock()
+	t, err := src.Token()
 	if err != nil {
 		var re *oauth2.RetrieveError
 		if errors.As(err, &re) && (re.ErrorCode == "invalid_grant" || re.Response != nil && re.Response.StatusCode == http.StatusUnauthorized) {

@@ -138,6 +138,16 @@ func isRateLimited(err error) bool {
 // batchGet sends one batch request with a messages.get call per id and
 // returns one result per id (same order).
 func (a *Adapter) batchGet(ctx context.Context, ids []string) ([]partResult, error) {
+	var out []partResult
+	err := restutil.RetryUnauthorized(a.ts, func() error {
+		var err error
+		out, err = a.batchGetOnce(ctx, ids)
+		return err
+	})
+	return out, err
+}
+
+func (a *Adapter) batchGetOnce(ctx context.Context, ids []string) ([]partResult, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	q := metadataQuery().Encode()

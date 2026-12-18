@@ -182,3 +182,25 @@ func IsStatus(err error, status int) bool {
 	var h *HTTPError
 	return errors.As(err, &h) && h.Status == status
 }
+
+// Unauthorized reports whether err is the provider's HTTP 401.
+func Unauthorized(err error) bool {
+	var h *HTTPError
+	return errors.As(err, &h) && h.Status == http.StatusUnauthorized
+}
+
+// RetryUnauthorized runs call, and once more after a 401 with a fresh access
+// token (when ts can drop its cached one). Only a second 401 means the
+// sign-in itself is no longer accepted.
+func RetryUnauthorized(ts oauth2.TokenSource, call func() error) error {
+	err := call()
+	if err == nil || !Unauthorized(err) {
+		return err
+	}
+	inv, ok := ts.(provider.TokenInvalidator)
+	if !ok {
+		return err
+	}
+	inv.InvalidateToken()
+	return call()
+}
