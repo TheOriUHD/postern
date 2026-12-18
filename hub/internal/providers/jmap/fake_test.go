@@ -452,6 +452,9 @@ func (f *fakeJMAP) dispatch(name string, args map[string]json.RawMessage, id str
 		_ = json.Unmarshal(args["ids"], &ids)
 		var props []string
 		_ = json.Unmarshal(args["properties"], &props)
+		if contains(props, "header:List-Unsubscribe:asText") {
+			return errResp("invalidArguments")
+		}
 		list, notFound := []any{}, []string{}
 		for _, eid := range ids {
 			e, ok := f.emails[eid]
@@ -721,7 +724,7 @@ func (f *fakeJMAP) emailJSON(e *fEmail, props []string) obj {
 		"to": []obj{{"name": nil, "email": e.To}}, "cc": nil, "bcc": nil, "replyTo": nil,
 		"subject": e.Subject, "sentAt": e.ReceivedAt.In(time.FixedZone("CET", 3600)).Format(time.RFC3339),
 		"hasAttachment": e.HasAttachment, "preview": e.Preview,
-		"header:List-Unsubscribe:asText":         lu,
+		"header:List-Unsubscribe:asRaw":          lu,
 		"header:List-Unsubscribe-Post:asText":    nil,
 		"header:List-Id:asText":                  nil,
 		"header:Authentication-Results:asText":   " mx.fastmail.test; dkim=pass header.d=example.test",

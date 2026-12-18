@@ -260,10 +260,11 @@ func TestRateLimit(t *testing.T) {
 func TestFirstSyncFoldersThenNewestFirstPaged(t *testing.T) {
 	f := newFakeJMAP(t)
 	emails := seed(f, 5)
+	const unsubscribe = "<https://news.example.test/unsub?u=1>, <mailto:unsub@example.test>"
 	f.updateEmail(emails[4].ID, func(e *fEmail) {
 		e.Keywords = map[string]bool{"$flagged": true, "$forwarded": true, "work": true}
 		e.MailboxIDs = map[string]bool{"P-inbox": true, "P-acme": true}
-		e.ListUnsubscribe = "<https://news.example.test/unsub?u=1>, <mailto:unsub@example.test>"
+		e.ListUnsubscribe = unsubscribe
 		e.InReplyTo = "root@example.test"
 		e.HasAttachment = true
 		e.ThreadID = "Tthread1"
@@ -318,7 +319,7 @@ func TestFirstSyncFoldersThenNewestFirstPaged(t *testing.T) {
 	if strings.Join(m.Keywords, ",") != "$forwarded,work" {
 		t.Fatalf("keywords %v", m.Keywords)
 	}
-	if got := m.Headers.Get("List-Unsubscribe"); !strings.HasPrefix(got, "<https://news.example.test/unsub") {
+	if got := m.Headers.Get("List-Unsubscribe"); got != unsubscribe {
 		t.Fatalf("List-Unsubscribe = %q", got)
 	}
 	if m.Headers.Get("Authentication-Results") == "" || m.Headers.Get("List-Id") != "" {
@@ -449,7 +450,7 @@ func TestIncrementalChanges(t *testing.T) {
 	if len(gets) != 2 || string(gets[1].Args["properties"]) != `["id","keywords","mailboxIds"]` {
 		t.Fatalf("gets %v", gets)
 	}
-	if !strings.Contains(string(gets[0].Args["properties"]), "header:List-Unsubscribe:asText") {
+	if !strings.Contains(string(gets[0].Args["properties"]), "header:List-Unsubscribe:asRaw") {
 		t.Fatalf("created get properties %s", gets[0].Args["properties"])
 	}
 }
