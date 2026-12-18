@@ -153,8 +153,14 @@ extension APIClient {
 
     /// Asks the engine to look for new mail now (all mailboxes, or one).
     public func checkMail(mailbox: ID? = nil) async throws {
+        _ = try await startMailCheck(mailbox: mailbox)
+    }
+
+    func startMailCheck(mailbox: ID?) async throws -> [ID] {
         struct Body: Encodable { var mailboxId: String? }
-        try await sendNoContentOrJSON("POST", "/api/v1/mailboxes/check", json: Body(mailboxId: mailbox))
+        struct Check: Decodable { var mailboxIds: [ID] }
+        let check: Check = try await send("POST", "/api/v1/mailboxes/check", json: Body(mailboxId: mailbox))
+        return check.mailboxIds
     }
 
     /// Runs commands and returns each result (thread.unsubscribe answers with data).
