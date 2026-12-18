@@ -8,6 +8,7 @@ package zakeys
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ecdh"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -144,4 +145,106 @@ func ParseRecoveryKey(s string) ([]byte, error) {
 		return nil, errors.New("that isn't a recovery key")
 	}
 	return k, nil
+}
+
+// ── Sealing to a device (push previews, pairing) ──
+//
+// Devices hold a P-256 key pair (built into CryptoKit, Android, .NET and
+// WebCrypto). Sealed box: 0x01 | ephemeral public key (65 bytes, uncompressed)
+// | AES-256-GCM(key, nonce || ciphertext || tag) where key =
+// HKDF-SHA256(ECDH(ephemeral, recipient), salt = eph || recipient, info).
+
+// Sealing purposes, used as HKDF info so a box for one use can't be replayed as another.
+const (
+	PurposePush    = "postern-push-v1"
+	PurposePairing = "postern-pairing-v1"
+)
+
+// ErrBadPublicKey is returned for a device key that isn't an uncompressed P-256 point.
+var ErrBadPublicKey = errors.New("zakeys: not a P-256 public key")
+
+// ParsePublicKey checks a device's public key (65-byte uncompressed P-256 point).
+func ParsePublicKey(raw []byte) (*ecdh.PublicKey, error) {
+	if len(raw) != 65 {
+		return nil, ErrBadPublicKey
+	}
+	k, err := ecdh.P256().NewPublicKey(raw)
+	if err != nil {
+		return nil, ErrBadPublicKey
+	}
+	return k, nil
+}
+
+// NewDeviceKey makes a P-256 key pair (tests and Go-based devices).
+func NewDeviceKey() *ecdh.PrivateKey {
+	k, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return k
+}
+
+func boxKey(shared, eph, recipient []byte, purpose string) []byte {
+	salt := append(append([]byte{}, eph...), recipient...)
+	out := make([]byte, 32)
+	if _, err := io.ReadFull(hkdf.New(sha256.New, shared, salt, []byte(purpose)), out); err != nil {
+		panic(err)
+	}
+	return out
+}
+
+// SealTo encrypts plaintext so only the holder of recipient's private key can open it.
+func SealTo(recipient *ecdh.PublicKey, plaintext []byte, purpose string) ([]byte, error) {
+	eph, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	shared, err := eph.ECDH(recipient)
+	if err != nil {
+		return nil, err
+	}
+	ephPub := eph.PublicKey().Bytes()
+	key := boxKey(shared, ephPub, recipient.Bytes(), purpose)
+	inner := Seal(key, plaintext, purpose) // 0x01 | nonce | ct
+	out := make([]byte, 0, 1+65+len(inner)-1)
+	out = append(out, 1)
+	out = append(out, ephPub...)
+	return append(out, inner[1:]...), nil
+}
+
+// OpenSealed reverses SealTo with the recipient's private key.
+func OpenSealed(priv *ecdh.PrivateKey, box []byte, purpose string) ([]byte, error) {
+	if len(box) < 1+65+12+16 || box[0] != 1 {
+		return nil, ErrDecrypt
+	}
+	eph, err := ecdh.P256().NewPublicKey(box[1:66])
+	if err != nil {
+		return nil, ErrDecrypt
+	}
+	shared, err := priv.ECDH(eph)
+	if err != nil {
+		return nil, err
+	}
+	key := boxKey(shared, box[1:66], priv.PublicKey().Bytes(), purpose)
+	return Open(key, append([]byte{1}, box[66:]...), purpose)
+}
+
+// Limits for Argon2id parameters a device accepts from a Hub (the Hub enforces
+// the same when they are set): a device never spends more than 1 GiB or 10
+// passes because a Hub said so.
+const (
+	MinT, MaxT = 2, 10
+	MinM, MaxM = 32 << 10, 1 << 20 // KiB
+	MinP, MaxP = 1, 4
+)
+
+// ErrBadParams is returned for key-derivation parameters outside the limits.
+var ErrBadParams = errors.New("zakeys: unsupported key derivation parameters")
+
+// CheckParams checks parameters received from a Hub before deriving with them.
+func CheckParams(p Params) error {
+	if len(p.Salt) != 16 || p.T < MinT || p.T > MaxT || p.M < MinM || p.M > MaxM || p.P < MinP || p.P > MaxP {
+		return ErrBadParams
+	}
+	return nil
 }

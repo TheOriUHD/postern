@@ -15,6 +15,7 @@ import (
 	"postern/hub/internal/ids"
 	"postern/hub/internal/store"
 	"postern/hub/internal/version"
+	"postern/hub/internal/zakeys"
 )
 
 const (
@@ -35,6 +36,10 @@ type appCodeFlow struct {
 	// AuthAt: the approving session's last credential proof, inherited by
 	// the app's session.
 	AuthAt string `json:"authAt,omitempty"`
+	// PublicKey: the app's P-256 device key (base64); SealedAccountKey: the
+	// account key the page sealed to it (zero-access, ZERO-ACCESS.md).
+	PublicKey        string `json:"publicKey,omitempty"`
+	SealedAccountKey string `json:"sealedAccountKey,omitempty"`
 }
 
 // appApproval is a confirmed "Allow and open the app": redeemed once by the
@@ -101,8 +106,13 @@ func (p *Platform) handleAppCode(w http.ResponseWriter, r *http.Request) error {
 		DeviceName          string `json:"deviceName"`
 		Password            string `json:"password"`
 		Code                string `json:"code"`
+		PublicKey           string `json:"publicKey"`
+		SealedAccountKey    string `json:"sealedAccountKey"`
 	}
 	if err := httpx.DecodeJSON(r, &req); err != nil {
+		return err
+	}
+	if err := checkDeviceKeys(req.PublicKey, req.SealedAccountKey); err != nil {
 		return err
 	}
 	if !p.allowedAppRedirect(req.RedirectURI) {
@@ -142,7 +152,7 @@ func (p *Platform) handleAppCode(w http.ResponseWriter, r *http.Request) error {
 	ticket := ids.Token(32)
 	ap := appApproval{
 		Flow: appCodeFlow{RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge, Client: req.Client,
-			DeviceName: req.DeviceName, AuthAt: store.FormatTime(pr.AuthAt)},
+			DeviceName: req.DeviceName, AuthAt: store.FormatTime(pr.AuthAt), PublicKey: req.PublicKey, SealedAccountKey: req.SealedAccountKey},
 		State:     req.State,
 		SessionID: pr.SessionID,
 	}
@@ -236,7 +246,46 @@ func (p *Platform) handleAppToken(w http.ResponseWriter, r *http.Request) error 
 	// The native app has no cookie jar shared with the browser: always return the token.
 	res := is.Result
 	res.Token, res.EdgeHeaders = is.Token, p.cfg.EdgeHeaders
+	if raw, err := base64.StdEncoding.DecodeString(flow.PublicKey); err == nil && len(raw) > 0 {
+		// The app's device key: its pushes are sealed from now on.
+		err := p.d.Store.Tx(ctx, func(tx *store.Tx) error {
+			_, err := tx.Exec(`UPDATE devices SET public_key = ? WHERE id = ?`, raw, res.Device.ID)
+			return err
+		})
+		if err != nil {
+			p.log.Warn("app sign-in: store device key", "err", err)
+		}
+		res.SealedAccountKey = flow.SealedAccountKey
+	}
 	return httpx.OK(w, res)
+}
+
+// checkDeviceKeys validates an optional device public key and an optional
+// account key sealed to it (both base64).
+func checkDeviceKeys(publicKey, sealedAccountKey string) error {
+	if publicKey == "" {
+		if sealedAccountKey != "" {
+			return httpx.BadRequest("sealedAccountKey needs publicKey")
+		}
+		return nil
+	}
+	raw, err := base64.StdEncoding.DecodeString(publicKey)
+	if err == nil {
+		_, err = zakeys.ParsePublicKey(raw)
+	}
+	if err != nil {
+		return httpx.BadRequest("publicKey must be an uncompressed P-256 public key (base64)")
+	}
+	if sealedAccountKey != "" && !validSealedAccountKey(sealedAccountKey) {
+		return httpx.BadRequest("sealedAccountKey is not a sealed account key")
+	}
+	return nil
+}
+
+// validSealedAccountKey: base64 of a sealed box holding a 32-byte key.
+func validSealedAccountKey(s string) bool {
+	raw, err := base64.StdEncoding.DecodeString(s)
+	return err == nil && len(raw) == 1+65+12+32+16 && raw[0] == 1
 }
 
 // justPairedByTrustedApp: a session created within reauthWindow by a pairing a

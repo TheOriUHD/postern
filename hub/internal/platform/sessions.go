@@ -246,6 +246,9 @@ type AuthResult struct {
 	// EdgeHeaders: gateway headers (Cloudflare Access service token) native
 	// apps send on every request to this Hub. Only with Token.
 	EdgeHeaders map[string]string `json:"edgeHeaders,omitempty"`
+	// SealedAccountKey (app sign-in with a device key, zero-access): the
+	// account key sealed to that key by the page that approved the sign-in.
+	SealedAccountKey string `json:"sealedAccountKey,omitempty"`
 }
 
 // signInReq describes a sign-in to complete.

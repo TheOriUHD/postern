@@ -44,6 +44,8 @@ export interface PairingRequest {
   expiresAt: string;
   /** The code the new device used, to compare with what it shows (Hubs from 0.6.3). */
   code?: string;
+  /** The new device's key (zero-access): the approving device seals the account key to it. */
+  publicKey?: string;
 }
 
 export interface SyncEvents {
@@ -680,7 +682,7 @@ export class SyncEngine {
         this.events.emit("notification", msg.notification);
         break;
       case "pairing.request":
-        this.events.emit("pairingRequest", { claimId: msg.claimId, deviceName: msg.deviceName, client: msg.client, expiresAt: msg.expiresAt, code: msg.code });
+        this.events.emit("pairingRequest", { claimId: msg.claimId, deviceName: msg.deviceName, client: msg.client, expiresAt: msg.expiresAt, code: msg.code, publicKey: msg.publicKey });
         break;
       case "session.revoked":
         void this.handleRevoked();

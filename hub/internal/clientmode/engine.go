@@ -65,6 +65,9 @@ type Options struct {
 	// EdgeHeaders are sent on every request to the Hub (a Cloudflare Access
 	// service token in front of it; see internal/edge). nil = none.
 	EdgeHeaders map[string]string
+	// AccountKey (zero-access): the user's account key from the app's secure
+	// storage; the engine unlocks the Hub with it after a Hub restart. nil = none.
+	AccountKey []byte
 
 	// Offline-first (tests): the clock for Hub-down durations, how often an
 	// unreachable Hub is probed (default 15 s), the Microsoft Graph /me URL
@@ -134,6 +137,9 @@ type Engine struct {
 	synced           chan struct{} // closed after the first successful Hub sync
 	syncedOnce       sync.Once
 
+	// Zero-access (unlock.go).
+	za unlocker
+
 	// Offline-first (offline.go, DIRECT-MODE.md §11).
 	statusMu      sync.Mutex
 	downSince     time.Time // when the Hub became unreachable
@@ -197,6 +203,11 @@ func Start(ctx context.Context, opts Options) (*Engine, error) {
 	}
 	e.hub = &hubClient{base: base, token: opts.HubToken, http: &http.Client{Transport: tr}, ua: ua}
 	e.hub.onUnauthorized = func() { e.verifySessionAsync() }
+	e.hub.onLocked = e.noteHubLocked
+	e.za.kick = make(chan struct{}, 1)
+	if len(opts.AccountKey) == 32 {
+		e.za.key = append([]byte(nil), opts.AccountKey...)
+	}
 
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	abort := func(err error) (*Engine, error) {
@@ -251,6 +262,7 @@ func Start(ctx context.Context, opts Options) (*Engine, error) {
 	e.kickPull()
 	e.runBG("hub-link", func(ctx context.Context) error { e.runLink(ctx); return nil })
 	e.runBG("replay", func(ctx context.Context) error { e.replayLoop(ctx); return nil })
+	e.runBG("unlock", func(ctx context.Context) error { e.unlockLoop(ctx); return nil })
 	if e.pendingN.Load() > 0 {
 		e.kickReplay()
 	}

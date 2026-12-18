@@ -183,7 +183,9 @@ func (e *Engine) handleWS(w http.ResponseWriter, r *http.Request) {
 		Cursor     int64  `json:"cursor"`
 		ServerTime string `json:"serverTime"`
 		DeviceID   string `json:"deviceId"`
-	}{"hello", head, store.Now(), pr.DeviceID}))
+		// Locked: the Hub is locked and the engine can't unlock it (no account key).
+		Locked bool `json:"locked,omitempty"`
+	}{"hello", head, store.Now(), pr.DeviceID, e.za.locked.Load() && e.accountKey() == nil}))
 	if err == nil {
 		err = c.Write(hctx, websocket.MessageText, e.statusMsg()) // engine.status (offline-first)
 	}

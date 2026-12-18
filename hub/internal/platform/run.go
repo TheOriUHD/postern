@@ -48,6 +48,11 @@ func (p *Platform) Run(ctx context.Context) error {
 			if ticks%60 == 0 {
 				p.maybeCompact(ctx)
 			}
+			// Zero-access users still locked after a restart: wake their phones so
+			// one unlocks (ZERO-ACCESS.md). Soon after start, then less and less often.
+			if ticks == 1 || ticks == 5 || ticks == 30 || ticks%360 == 0 {
+				p.wakeLockedUsers(ctx)
+			}
 			if !nextBackup.IsZero() && now.After(nextBackup) {
 				p.bg.Add(1)
 				go func() {

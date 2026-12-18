@@ -3,6 +3,7 @@ package platform
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"postern/hub/internal/core"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/store"
+	"postern/hub/internal/zakeys"
 )
 
 // MailNotification is the protocol MailNotification.
@@ -43,6 +45,38 @@ type RelayPushPayload struct {
 	// (GET /threads/lookup); sent even without previews.
 	MessageIDHeader string `json:"messageIdHeader,omitempty"`
 	Badge           *int   `json:"badge,omitempty"`
+	// Sealed (devices with a key, ZERO-ACCESS.md): base64 of the preview fields
+	// above sealed to the device; the readable fields then say only "New mail".
+	Sealed string `json:"sealed,omitempty"`
+	// Reason for a "wake" push: "unlock" asks the app to unlock its user's data.
+	Reason string `json:"reason,omitempty"`
+}
+
+// sealedPreview is what a sealed push holds (protocol SealedPushPreview).
+type sealedPreview struct {
+	Title           string `json:"title,omitempty"`
+	Subtitle        string `json:"subtitle,omitempty"`
+	Body            string `json:"body,omitempty"`
+	SenderEmail     string `json:"senderEmail,omitempty"`
+	MessageIDHeader string `json:"messageIdHeader,omitempty"`
+}
+
+// sealFor seals a mail push's preview to the device's key, so the relay and
+// Apple/Google carry only "New mail". Without a usable key it returns pl as is.
+func sealFor(pl RelayPushPayload, generic string, publicKey []byte) RelayPushPayload {
+	if len(publicKey) == 0 || pl.Type != "mail" {
+		return pl
+	}
+	pub, err := zakeys.ParsePublicKey(publicKey)
+	if err != nil {
+		return pl
+	}
+	inner, _ := json.Marshal(sealedPreview{Title: pl.Title, Subtitle: pl.Subtitle, Body: pl.Body, SenderEmail: pl.SenderEmail, MessageIDHeader: pl.MessageIDHeader})
+	box, err := zakeys.SealTo(pub, inner, zakeys.PurposePush)
+	if err != nil {
+		return pl
+	}
+	return RelayPushPayload{Type: pl.Type, Title: generic, ThreadID: pl.ThreadID, Badge: pl.Badge, Sealed: base64.StdEncoding.EncodeToString(box)}
 }
 
 func toMailNotification(n core.Notification) MailNotification {
@@ -132,6 +166,8 @@ type pushTarget struct {
 	Platform string
 	P256dh   string
 	Auth     string
+	// PublicKey is the device's P-256 key (pushes are sealed to it), nil when it has none.
+	PublicKey []byte
 }
 
 // Notify implements core.Notifier. Delivery is asynchronous: it never blocks
@@ -157,7 +193,7 @@ func (p *Platform) Notify(ctx context.Context, n core.Notification) {
 
 func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 	rows, err := p.d.Store.R.QueryContext(ctx, `SELECT d.id, d.settings, COALESCE(pr.kind, ''), COALESCE(pr.endpoint, ''),
-		COALESCE(pr.platform, ''), COALESCE(pr.p256dh, ''), COALESCE(pr.auth, '')
+		COALESCE(pr.platform, ''), COALESCE(pr.p256dh, ''), COALESCE(pr.auth, ''), d.public_key
 		FROM devices d LEFT JOIN push_registrations pr ON pr.device_id = d.id WHERE d.user_id = ?`, n.UserID)
 	if err != nil {
 		p.log.Warn("notify: load devices", "err", err)
@@ -166,7 +202,7 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 	var targets []pushTarget
 	for rows.Next() {
 		var t pushTarget
-		if err := rows.Scan(&t.DeviceID, &t.Settings, &t.Kind, &t.Endpoint, &t.Platform, &t.P256dh, &t.Auth); err == nil {
+		if err := rows.Scan(&t.DeviceID, &t.Settings, &t.Kind, &t.Endpoint, &t.Platform, &t.P256dh, &t.Auth, &t.PublicKey); err == nil {
 			targets = append(targets, t)
 		}
 	}
@@ -204,7 +240,7 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 		case "webpush":
 			p.sendWebPush(ctx, t, mn)
 		case "unifiedpush":
-			p.sendUnifiedPush(ctx, t, mobile)
+			p.sendUnifiedPush(ctx, t, sealFor(mobile, genericTitle(n.Kind), t.PublicKey))
 		case "relay":
 			if p.cfg.RelayURL == "" {
 				continue
@@ -213,7 +249,7 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			if collapse == "" {
 				collapse = string(mn.Kind)
 			}
-			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: mobile, CollapseKey: collapse, Priority: "high"})
+			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: sealFor(mobile, genericTitle(n.Kind), t.PublicKey), CollapseKey: collapse, Priority: "high"})
 			relayDevice[t.Endpoint] = t.DeviceID
 		}
 	}

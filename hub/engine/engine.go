@@ -13,6 +13,7 @@ package engine
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -36,6 +37,10 @@ type startConfig struct {
 	// EdgeHeaders is optional: headers for an access gateway in front of the
 	// Hub (Cloudflare Access service token), sent on every Hub request.
 	EdgeHeaders map[string]string `json:"edgeHeaders"`
+	// AccountKey is optional (zero-access): the account key from the app's
+	// secure storage, base64. Not part of the config identity: a new key goes
+	// to the running engine (SetAccountKey).
+	AccountKey string `json:"accountKey"`
 }
 
 var (
@@ -80,6 +85,9 @@ func Start(configJSON string) (string, error) {
 	defer mu.Unlock()
 	if current != nil && current.Running() {
 		if currentKey == key {
+			if k := decodeAccountKey(c.AccountKey); k != nil {
+				current.SetAccountKey(k)
+			}
 			return startResult(current), nil
 		}
 		old := current
@@ -102,6 +110,7 @@ func Start(configJSON string) (string, error) {
 		Listen:      c.Listen,
 		DeviceName:  c.DeviceName,
 		EdgeHeaders: c.EdgeHeaders,
+		AccountKey:  decodeAccountKey(c.AccountKey),
 		Log:         newLogger(c.LogLevel),
 	})
 	if errors.Is(err, clientmode.ErrSignedOut) {
@@ -115,6 +124,31 @@ func Start(configJSON string) (string, error) {
 	current, currentKey = e, key
 	go watch(e)
 	return startResult(e), nil
+}
+
+func decodeAccountKey(s string) []byte {
+	k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
+	if err != nil || len(k) != 32 {
+		return nil
+	}
+	return k
+}
+
+// SetAccountKey gives the running engine the account key (base64, 32 bytes;
+// "" forgets it), e.g. one the app just received at sign-in or pairing. If the
+// Hub is locked, the engine unlocks it. Returns false for an invalid key.
+func SetAccountKey(b64 string) bool {
+	k := decodeAccountKey(b64)
+	if k == nil && strings.TrimSpace(b64) != "" {
+		return false
+	}
+	mu.Lock()
+	e := current
+	mu.Unlock()
+	if e != nil {
+		e.SetAccountKey(k)
+	}
+	return true
 }
 
 // watch records how an engine ended (sign-out or failure).
@@ -143,7 +177,7 @@ func Stop() {
 }
 
 // Status returns a JSON status line:
-// {"running": bool, "url": "...", "signedOut": bool, "hubOnline": bool, "error": "..."}.
+// {"running": bool, "url": "...", "signedOut": bool, "hubOnline": bool, "locked": bool, "error": "..."}.
 func Status() string {
 	mu.Lock()
 	defer mu.Unlock()
@@ -153,10 +187,14 @@ func Status() string {
 		SignedOut bool   `json:"signedOut"`
 		HubOnline bool   `json:"hubOnline"`
 		Pending   int    `json:"pendingChanges"`
-		Error     string `json:"error,omitempty"`
+		// Locked (zero-access): the Hub is locked and the engine has no key
+		// that unlocks it; the app asks for the password (POST /api/v1/engine/unlock).
+		Locked bool   `json:"locked"`
+		Error  string `json:"error,omitempty"`
 	}{SignedOut: signedOut, Error: lastErr}
 	if current != nil && current.Running() {
 		st.Running, st.URL, st.HubOnline, st.Pending = true, current.URL(), current.HubOnline(), current.PendingChanges()
+		st.Locked = current.HubLocked()
 	}
 	b, _ := json.Marshal(st)
 	return string(b)

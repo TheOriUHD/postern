@@ -18,6 +18,7 @@ package clientmode
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -141,6 +142,20 @@ func runCLI(ctx context.Context, cfg *config.Config, args []string, stdout io.Wr
 			}
 		}
 	}
+	// Zero-access: the account key from the app's secure storage (base64),
+	// like the token never on the command line. Apps may also send it later
+	// (PUT /api/v1/engine/account-key).
+	var accountKey []byte
+	if v, ok := lookupEnv("POSTERN_ACCOUNT_KEY"); ok {
+		envx.Unset("POSTERN_ACCOUNT_KEY")
+		if v = strings.TrimSpace(v); v != "" {
+			k, err := base64.StdEncoding.DecodeString(v)
+			if err != nil || len(k) != 32 {
+				return 1, errors.New("POSTERN_ACCOUNT_KEY must be 32 bytes, base64")
+			}
+			accountKey = k
+		}
+	}
 	// The global --data-dir defaults to ./data (the Hub's); the engine wipes
 	// its directory on sign-out, so it must be given explicitly.
 	if _, ok := lookupEnv("POSTERN_DATA_DIR"); !ok {
@@ -170,6 +185,7 @@ func runCLI(ctx context.Context, cfg *config.Config, args []string, stdout io.Wr
 		Listen:      listen,
 		DeviceName:  f.deviceName,
 		EdgeHeaders: edgeHeaders,
+		AccountKey:  accountKey,
 		Config:      cfg,
 		Log:         log,
 	})

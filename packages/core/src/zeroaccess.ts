@@ -162,6 +162,67 @@ export function newKdf(): EncryptionKDF {
  * holds the account key K in memory and unlocks the Hub when it is locked.
  * (The web app keeps K for the tab only; native apps also keep it in secure storage.)
  */
+// ── Sealing to a device (push previews, pairing, app sign-in) ──
+//
+// Same format as hub/internal/zakeys SealTo: 0x01 | ephemeral P-256 public key (65) | nonce (12)
+// | AES-256-GCM, key = HKDF-SHA256(ECDH, salt = ephemeral ‖ recipient, info = purpose).
+
+export const PURPOSE_PUSH = "postern-push-v1";
+export const PURPOSE_PAIRING = "postern-pairing-v1";
+
+const ECDH_P256 = { name: "ECDH", namedCurve: "P-256" } as const;
+
+/** A device key pair; the public half is the 65-byte uncompressed point. */
+export interface DeviceKey {
+  privateKey: CryptoKey;
+  publicKey: Uint8Array;
+}
+
+export async function newDeviceKey(): Promise<DeviceKey> {
+  const pair = await crypto.subtle.generateKey(ECDH_P256, false, ["deriveBits"]);
+  return { privateKey: pair.privateKey, publicKey: new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)) };
+}
+
+async function boxKey(shared: ArrayBuffer, eph: Uint8Array, recipient: Uint8Array, purpose: string): Promise<Uint8Array> {
+  const salt = new Uint8Array(eph.length + recipient.length);
+  salt.set(eph);
+  salt.set(recipient, eph.length);
+  const key = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: te.encode(purpose) }, key, 256));
+}
+
+/** Encrypts plaintext so only the holder of the device's private key can open it. */
+export async function sealTo(recipientPublicKey: Uint8Array, plaintext: Uint8Array, purpose: string): Promise<Uint8Array> {
+  if (recipientPublicKey.length !== 65 || recipientPublicKey[0] !== 4) throw new Error("not a P-256 public key");
+  const recipient = await crypto.subtle.importKey("raw", recipientPublicKey as BufferSource, ECDH_P256, false, []);
+  const eph = await crypto.subtle.generateKey(ECDH_P256, true, ["deriveBits"]);
+  const ephPub = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+  const shared = await crypto.subtle.deriveBits({ name: "ECDH", public: recipient }, eph.privateKey, 256);
+  const inner = await seal(await boxKey(shared, ephPub, recipientPublicKey, purpose), plaintext, purpose);
+  const out = new Uint8Array(1 + 65 + inner.length - 1);
+  out[0] = 1;
+  out.set(ephPub, 1);
+  out.set(inner.subarray(1), 66);
+  return out;
+}
+
+/** Opens what sealTo (or the Hub's zakeys.SealTo) sealed to this device. */
+export async function openSealed(device: DeviceKey, box: Uint8Array, purpose: string): Promise<Uint8Array> {
+  if (box.length < 1 + 65 + 12 + 16 || box[0] !== 1) throw new WrongKeyError("not a sealed box");
+  const ephPub = box.slice(1, 66);
+  let eph: CryptoKey;
+  try {
+    eph = await crypto.subtle.importKey("raw", ephPub as BufferSource, ECDH_P256, false, []);
+  } catch {
+    throw new WrongKeyError("not a sealed box");
+  }
+  const shared = await crypto.subtle.deriveBits({ name: "ECDH", public: eph }, device.privateKey, 256);
+  const inner = new Uint8Array(box.length - 65);
+  inner[0] = 1;
+  inner.set(box.subarray(66), 1);
+  return open(await boxKey(shared, ephPub, device.publicKey, purpose), inner, purpose);
+}
+
 export class ZeroAccess {
   private kdfs = new Map<string, EncryptionKDF>();
   private derived = new Map<string, DerivedKeys>();
@@ -246,6 +307,32 @@ export class ZeroAccess {
     this.k = await accountKeyFrom(enc, u.id, keys.pwKey);
     if (enc.locked) await this.api.account.unlock(b64(await dataKeyFrom(enc, u.id, this.k)));
     return true;
+  }
+
+  /** The account key sealed to another device's public key (base64), or undefined without K. */
+  async sealAccountKeyFor(publicKeyB64: string): Promise<string | undefined> {
+    if (!this.k) return undefined;
+    return b64(await sealTo(unb64(publicKeyB64), this.k, PURPOSE_PAIRING));
+  }
+
+  /**
+   * For approving another device (pairing, app sign-in): the account key sealed to its key, when
+   * this account has an encryption password. Without K in memory, a password just typed for the
+   * approval gets it. Undefined when there is nothing to pass (the other device then asks for
+   * the password itself).
+   */
+  async accountKeyForDevice(publicKeyB64: string | undefined, password?: string): Promise<string | undefined> {
+    if (!publicKeyB64 || !this.user?.zeroAccess) return undefined;
+    if (!this.k && password) await this.unlockWithPassword(password).catch(() => false);
+    return this.sealAccountKeyFor(publicKeyB64).catch(() => undefined);
+  }
+
+  /** Takes the account key another device sealed to this one (pairing, app sign-in) and unlocks if needed. */
+  async acceptSealedAccountKey(device: DeviceKey, sealedB64: string): Promise<boolean> {
+    const k = await openSealed(device, unb64(sealedB64), PURPOSE_PAIRING);
+    if (k.length !== 32) throw new WrongKeyError("not an account key");
+    this.k = k;
+    return this.unlockWithAccountKey().catch(() => false);
   }
 
   /** Unlocks the Hub with the K this device holds. False if it holds none. */

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"postern/hub/internal/ids"
 	"postern/hub/internal/store"
 	"postern/hub/internal/version"
+	"postern/hub/internal/zakeys"
 )
 
 const (
@@ -43,6 +45,9 @@ type PairingClaim struct {
 type PairingClaimStatus struct {
 	Status string      `json:"status"`
 	Auth   *AuthResult `json:"auth,omitempty"`
+	// SealedAccountKey: the approving device sealed the account key to the
+	// public key this device claimed with (ZERO-ACCESS.md). Base64.
+	SealedAccountKey string `json:"sealedAccountKey,omitempty"`
 }
 
 // normalizePairingCode uppercases and re-inserts the dash: "k7qf2m9x" → "K7QF-2M9X".
@@ -100,12 +105,26 @@ func (p *Platform) handlePairingClaim(w http.ResponseWriter, r *http.Request) er
 		Code       string `json:"code"`
 		Client     string `json:"client"`
 		DeviceName string `json:"deviceName"`
+		// PublicKey: this device's P-256 key (base64), so the approving device can
+		// pass it the account key and its pushes can be sealed.
+		PublicKey string `json:"publicKey"`
 	}
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
 	if err := checkClient(req.Client); err != nil {
 		return err
+	}
+	var publicKey []byte
+	if req.PublicKey != "" {
+		raw, err := base64.StdEncoding.DecodeString(req.PublicKey)
+		if err == nil {
+			_, err = zakeys.ParsePublicKey(raw)
+		}
+		if err != nil {
+			return httpx.BadRequest("publicKey must be an uncompressed P-256 public key (base64)")
+		}
+		publicKey = raw
 	}
 	code := normalizePairingCode(req.Code)
 	if code == "" {
@@ -133,28 +152,34 @@ func (p *Platform) handlePairingClaim(w http.ResponseWriter, r *http.Request) er
 		if _, err := tx.Exec(`UPDATE pairing_codes SET used_at = ? WHERE code_hash = ?`, store.FormatTime(now), pairingCodeHash(code)); err != nil {
 			return err
 		}
-		_, err = tx.Exec(`INSERT INTO pairing_claims(id, user_id, poll_token_hash, client, device_name, user_agent, ip, status, created_at, expires_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`, claim.ClaimID, userID, ids.Hash(claim.PollToken), req.Client, devName,
-			truncate(r.UserAgent(), 400), p.clientIP(r), store.FormatTime(now), claim.ExpiresAt)
+		_, err = tx.Exec(`INSERT INTO pairing_claims(id, user_id, poll_token_hash, client, device_name, user_agent, ip, status, created_at, expires_at, public_key)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`, claim.ClaimID, userID, ids.Hash(claim.PollToken), req.Client, devName,
+			truncate(r.UserAgent(), 400), p.clientIP(r), store.FormatTime(now), claim.ExpiresAt, publicKey)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	p.ws.sendUser(userID, wsPairingRequest{Type: "pairing.request", ClaimID: claim.ClaimID, DeviceName: devName,
-		Client: req.Client, ExpiresAt: claim.ExpiresAt, Code: code}, nil)
+	req2 := wsPairingRequest{Type: "pairing.request", ClaimID: claim.ClaimID, DeviceName: devName,
+		Client: req.Client, ExpiresAt: claim.ExpiresAt, Code: code}
+	if publicKey != nil {
+		req2.PublicKey = base64.StdEncoding.EncodeToString(publicKey)
+	}
+	p.ws.sendUser(userID, req2, nil)
 	return httpx.OK(w, claim)
 }
 
 type claimRow struct {
 	UserID, PollHash, Client, DeviceName, UserAgent, IP, Status, Expires string
 	ApproverTrusted                                                      bool
+	PublicKey, SealedAccountKey                                          []byte
 }
 
 func getClaim(ctx context.Context, q queryer, id string) (*claimRow, error) {
 	var c claimRow
-	err := q.QueryRowContext(ctx, `SELECT user_id, poll_token_hash, client, device_name, user_agent, ip, status, expires_at, approver_trusted
-		FROM pairing_claims WHERE id = ?`, id).Scan(&c.UserID, &c.PollHash, &c.Client, &c.DeviceName, &c.UserAgent, &c.IP, &c.Status, &c.Expires, &c.ApproverTrusted)
+	err := q.QueryRowContext(ctx, `SELECT user_id, poll_token_hash, client, device_name, user_agent, ip, status, expires_at, approver_trusted, public_key, sealed_account_key
+		FROM pairing_claims WHERE id = ?`, id).Scan(&c.UserID, &c.PollHash, &c.Client, &c.DeviceName, &c.UserAgent, &c.IP, &c.Status, &c.Expires, &c.ApproverTrusted,
+		&c.PublicKey, &c.SealedAccountKey)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
@@ -209,12 +234,26 @@ func (p *Platform) handlePairingPoll(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	res := is.Result
+	status := PairingClaimStatus{Status: "approved", Auth: &res}
+	if c.PublicKey != nil {
+		// The new device's key: its pushes are sealed from now on.
+		err := p.d.Store.Tx(ctx, func(tx *store.Tx) error {
+			_, err := tx.Exec(`UPDATE devices SET public_key = ? WHERE id = ?`, c.PublicKey, res.Device.ID)
+			return err
+		})
+		if err != nil {
+			p.log.Warn("pairing: store device key", "err", err)
+		}
+		if c.SealedAccountKey != nil {
+			status.SealedAccountKey = base64.StdEncoding.EncodeToString(c.SealedAccountKey)
+		}
+	}
 	if usesCookie(c.Client) {
 		p.setSessionCookie(w, r, is.Token)
 	} else {
 		res.Token, res.EdgeHeaders = is.Token, p.cfg.EdgeHeaders
 	}
-	return httpx.OK(w, PairingClaimStatus{Status: "approved", Auth: &res})
+	return httpx.OK(w, status)
 }
 
 func (p *Platform) decideClaim(w http.ResponseWriter, r *http.Request, status string) error {
@@ -227,14 +266,24 @@ func (p *Platform) decideClaim(w http.ResponseWriter, r *http.Request, status st
 	// trusted like one signed in through the browser. Without this a stolen
 	// web session could pair its own "phone" and read the vault.
 	browserConfirmed := false
+	var in struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+		// SealedAccountKey: the account key sealed to the new device's public key
+		// (base64, ZERO-ACCESS.md). The Hub only passes it on.
+		SealedAccountKey string `json:"sealedAccountKey"`
+	}
+	if status == "approved" && r.ContentLength != 0 {
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in)
+	}
+	var sealedKey []byte
+	if in.SealedAccountKey != "" {
+		if !validSealedAccountKey(in.SealedAccountKey) {
+			return httpx.BadRequest("sealedAccountKey is not a sealed account key")
+		}
+		sealedKey, _ = base64.StdEncoding.DecodeString(in.SealedAccountKey)
+	}
 	if status == "approved" && pr.ViaCookie {
-		var in struct {
-			Password string `json:"password"`
-			Code     string `json:"code"`
-		}
-		if r.ContentLength != 0 {
-			_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in)
-		}
 		c, err := getClaim(ctx, p.d.Store.R, id)
 		if errors.Is(err, store.ErrNotFound) || (err == nil && c.UserID != pr.UserID) {
 			return httpx.NotFound("Pairing request")
@@ -267,8 +316,11 @@ func (p *Platform) decideClaim(w http.ResponseWriter, r *http.Request, status st
 		if c.expired() {
 			return httpx.E(http.StatusGone, httpx.CodeGone, "This pairing request has expired")
 		}
-		_, err = tx.Exec(`UPDATE pairing_claims SET status = ?, approver_trusted = ? WHERE id = ?`, status,
-			boolInt(status == "approved" && pr.Trusted && (!pr.ViaCookie || browserConfirmed)), id)
+		if sealedKey != nil && c.PublicKey == nil {
+			return httpx.BadRequest("This device didn't send a key to seal the account key to")
+		}
+		_, err = tx.Exec(`UPDATE pairing_claims SET status = ?, approver_trusted = ?, sealed_account_key = ? WHERE id = ?`, status,
+			boolInt(status == "approved" && pr.Trusted && (!pr.ViaCookie || browserConfirmed)), sealedKey, id)
 		return err
 	})
 	if err != nil {

@@ -77,6 +77,9 @@ export function buildPayload(hubId, m) {
   if (p.threadId) n.threadId = p.threadId;
   if (p.messageIdHeader) n.messageIdHeader = p.messageIdHeader;
   if (p.senderEmail) n.senderEmail = p.senderEmail;
+  // Zero-access (docs/dev/ZERO-ACCESS.md): the preview sealed to the device; only its app can read it.
+  if (p.sealed) n.sealed = p.sealed;
+  if (p.reason) n.reason = p.reason;
   const body = JSON.stringify(n);
   if (utf8(body).length > MAX_PAYLOAD_BYTES) return { error: ERR.tooLarge };
   return { body, pushType, priority };

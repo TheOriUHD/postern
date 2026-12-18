@@ -98,6 +98,57 @@ DEK (user data key, exists today)  stored: AES-GCM(K, DEK)  aad "dek:<user>"   (
 - The web app keeps `K` in memory for the tab; after a Hub restart it unlocks if the tab is open,
   else it asks for the password at the next visit.
 
+## Device keys, sealed pushes and pairing (phase 2)
+
+**Device key.** Every app makes a P-256 key pair once (Secure Enclave / Keystore where it can,
+else the platform's secure storage) and registers the public half: `PUT
+/api/v1/devices/current/key {publicKey}` (65-byte uncompressed point, base64). P-256 rather
+than X25519 because CryptoKit, Android, .NET and WebCrypto all have it built in.
+
+**Sealed box** (`zakeys.SealTo`, `sealTo` in `packages/core`): `0x01 | ephemeral public key (65)
+| nonce (12) | AES-256-GCM ciphertext and tag`, key = HKDF-SHA256(ECDH, salt = ephemeral ‖
+recipient public key, info = purpose). Purposes: `postern-push-v1`, `postern-pairing-v1`.
+
+**Push.** For a device with a key, the push the Hub hands to the relay carries no readable
+content: the title is "New mail" and `sealed` holds `{title, subtitle, body, senderEmail,
+messageIdHeader}` sealed to the device. The iOS notification service extension (and the Android
+and Mac handlers) open it and show the real preview. The relay and Apple/Google see only
+ciphertext. This applies to every user with previews on, not only zero-access accounts, and a
+relay that predates `sealed` still delivers the generic "New mail". Devices without a key get
+the old payload until they update.
+
+**Locked wake-up.** When a Hub starts with zero-access users locked, it sends each of their
+relay devices a background `wake` push with `reason: "unlock"` (at start, after 5 and 30
+minutes, then every 6 hours while still locked). An app that holds `K` unlocks without the
+user; otherwise it posts a local "Open Postern to unlock your mail" notification.
+
+**Pairing.** The new device sends its public key with the claim (`POST /api/v1/pairing/claim
+{…, publicKey}`). The approving device, if it holds `K`, seals `K` to that key and sends it with
+the approval (`sealedAccountKey`); the new device gets it back from the poll with its session
+and stores it. The Hub relays only the box. Limit: a Hub that is itself malicious could swap the
+public key in the claim; zero-access protects data at rest and from an operator reading disks
+and backups, not from a Hub that is running hostile code (see the threat table above).
+
+**App sign-in.** Native apps sign in through the Hub's browser page (PKCE) and never see the
+password. The app adds its public key to the page's URL (`device_key`, base64url); the page,
+which has the password or `K`, seals `K` to it and sends it with the code (`POST
+/api/v1/auth/app-code {…, publicKey, sealedAccountKey}`). The app gets the box back from
+`app-token` (`AuthResult.sealedAccountKey`), opens it with purpose `postern-pairing-v1` and keeps
+`K` in its secure storage.
+
+**The engine unlocks.** Every native app runs the mail engine (`hub/internal/clientmode`), so the
+unlock lives there once. The app gives the engine `K` (gomobile `Start` config `accountKey`,
+`engine.SetAccountKey`, `POSTERN_ACCOUNT_KEY` for the `hub engine` subprocess, or `PUT
+/api/v1/engine/account-key`). When the Hub says the user is locked (the `hello` flag or a 423),
+the engine fetches `wrappedDek`, opens it with `K` and posts the data key to `/account/unlock`.
+Without `K` it reports `locked` (Status, its own `hello`, and an `account.locked` event); the app
+asks for the password and posts it to `POST /api/v1/engine/unlock`, which derives the keys on the
+device, unlocks the Hub and returns `K` to keep. On password-checked routes (re-authentication,
+pairing approval, turning the feature on or off) the engine replaces a typed password with the
+derived sign-in key, so apps send what the user typed and the Hub never sees it. Devices refuse
+Argon2 parameters outside fixed limits (`zakeys.CheckParams`), so a Hub can't make a phone
+spend a gigabyte on a derivation.
+
 ## Phases
 
 1. **Hub core and web app.** KDF and wraps, prelogin, enable/change/disable/recovery,

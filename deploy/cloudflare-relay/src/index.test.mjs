@@ -372,3 +372,18 @@ test('payload and classify match the Go relay for edge cases', () => {
   assert.equal(classify(500, '').out.error, 'provider_unavailable');
   assert.equal(classify(400, 'PayloadEmpty').out.error, 'PayloadEmpty');
 });
+
+test('a sealed preview and a wake reason reach the device unchanged', async () => {
+  const { call, register, apple } = await setup();
+  const { hubId, hubSecret } = await register();
+  const sealed = 'AQ' + 'x'.repeat(300);
+  await call('POST', '/v1/push', {
+    body: { hubId, messages: [mail(TOKEN_A, { title: 'New mail', subtitle: undefined, body: undefined, sealed }), { platform: 'ios', token: TOKEN_B, payload: { type: 'wake', reason: 'unlock' } }] },
+    secret: hubSecret,
+  });
+  assert.equal(apple.calls.length, 2);
+  const byToken = Object.fromEntries(apple.calls.map((c) => [c.url.split('/').pop(), c.body]));
+  assert.equal(byToken[TOKEN_A].sealed, sealed);
+  assert.deepEqual(byToken[TOKEN_A].aps.alert, { title: 'New mail' });
+  assert.equal(byToken[TOKEN_B].reason, 'unlock');
+});

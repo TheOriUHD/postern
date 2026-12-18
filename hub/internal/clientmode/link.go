@@ -220,14 +220,18 @@ func (e *Engine) wsSession(ctx context.Context) error {
 			return err
 		}
 		var msg struct {
-			Type string `json:"type"`
-			Code string `json:"code"`
+			Type   string `json:"type"`
+			Code   string `json:"code"`
+			Locked bool   `json:"locked"`
 		}
 		if json.Unmarshal(data, &msg) != nil {
 			continue
 		}
 		switch msg.Type {
 		case "hello", "changes":
+			if msg.Type == "hello" && msg.Locked {
+				e.noteHubLocked()
+			}
 			e.kickPull()
 		case "notification", "pairing.request":
 			e.ws.broadcast(data)

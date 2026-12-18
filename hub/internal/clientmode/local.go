@@ -24,6 +24,9 @@ func (e *Engine) localRoutes(s *api.Server) {
 	s.Handle("GET /api/v1/auth/local", pub, e.handleAuthLocal)
 	s.Handle("GET /api/v1/sync/bootstrap", authed, e.handleBootstrap)
 	s.Handle("GET /api/v1/sync/changes", authed, e.handleChanges)
+	// Zero-access (unlock.go): the app's account key, or the password to get it.
+	s.Handle("PUT /api/v1/engine/account-key", authed, e.handleSetAccountKey)
+	s.Handle("POST /api/v1/engine/unlock", authed, e.handleUnlockWithPassword)
 	s.HandleHTTP("GET /api/v1/ws", pub, http.HandlerFunc(e.handleWS))
 	s.HandleHTTP("GET /healthz", pub, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

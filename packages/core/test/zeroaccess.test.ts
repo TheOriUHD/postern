@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { b64, deriveKeys, formatRecoveryKey, kcv, open, parseRecoveryKey, recoveryAuth, seal, unb64 } from "../src/zeroaccess";
+import { b64, deriveKeys, formatRecoveryKey, kcv, newDeviceKey, open, openSealed, parseRecoveryKey, PURPOSE_PAIRING, PURPOSE_PUSH, recoveryAuth, seal, sealTo, unb64 } from "../src/zeroaccess";
 
 // Vectors from hub/internal/zakeys (Go): both sides must agree byte for byte, or a device
 // can't open what another one (or the Hub) wrapped.
@@ -30,5 +30,24 @@ describe("zero-access keys match the Go side", () => {
     const again = await seal(key, pt, "x");
     expect(again[0]).toBe(1);
     expect(new TextDecoder().decode(await open(key, again, "x"))).toBe("hello");
+  });
+});
+
+describe("device sealing matches the Go side", () => {
+  it("opens a box Go sealed, and round-trips its own", async () => {
+    // P-256 private scalar 01 02 … 20 (hub/internal/zakeys, ecdh.P256().NewPrivateKey).
+    const d = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+    const pub = unb64("BFFcPW6545a5BNP+yn9U/c0MwemXvzddylFa0KbDtANfRTa+OlDzGPv5pUdZAqIhUCvvDVfgjFOyzApW8X2fk1Q=");
+    const url = (b: Uint8Array) => b64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const privateKey = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", d: url(d), x: url(pub.slice(1, 33)), y: url(pub.slice(33)) }, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+    const device = { privateKey, publicKey: pub };
+    const box = unb64("AQRRa2Tn/gp+MDQNsGDn19Di/5BzCwh6eeF8tO+IQCtqM5cgxwisCVXHFAHee0cSPTRHUIxdJ4ZJOm2BxGRqht2tPstVZhmWrme629SlweV5hp7Xgd/5OmmppAhTNvJSEhuYPx7wEqLabOp3P2M1nlC3THeg0A1HCSUWxbyJ");
+    expect(new TextDecoder().decode(await openSealed(device, box, PURPOSE_PAIRING))).toBe("account-key-0123456789abcdefghij");
+    await expect(openSealed(device, box, PURPOSE_PUSH)).rejects.toThrow();
+
+    const mine = await newDeviceKey();
+    const again = await sealTo(mine.publicKey, new TextEncoder().encode("hi"), PURPOSE_PUSH);
+    expect(again.length).toBe(1 + 65 + 12 + 2 + 16);
+    expect(new TextDecoder().decode(await openSealed(mine, again, PURPOSE_PUSH))).toBe("hi");
   });
 });

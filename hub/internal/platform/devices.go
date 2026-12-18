@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"postern/hub/internal/core"
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/store"
+	"postern/hub/internal/zakeys"
 )
 
 // Device is the protocol Device.
@@ -321,6 +323,33 @@ func (p *Platform) handlePushUnregister(w http.ResponseWriter, r *http.Request) 
 	})
 	if err != nil {
 		return internal(err)
+	}
+	return httpx.NoContent(w)
+}
+
+// handleDeviceKey stores this device's P-256 public key (ZERO-ACCESS.md):
+// pushes to it are sealed, and it can receive the account key when paired.
+func (p *Platform) handleDeviceKey(w http.ResponseWriter, r *http.Request) error {
+	pr := httpx.MustPrincipal(r)
+	var req struct {
+		PublicKey string `json:"publicKey"`
+	}
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		return err
+	}
+	raw, err := base64.StdEncoding.DecodeString(req.PublicKey)
+	if err != nil {
+		return httpx.BadRequest("publicKey must be base64")
+	}
+	if _, err := zakeys.ParsePublicKey(raw); err != nil {
+		return httpx.BadRequest("publicKey must be an uncompressed P-256 public key")
+	}
+	err = p.d.Store.Tx(r.Context(), func(tx *store.Tx) error {
+		_, err := tx.Exec(`UPDATE devices SET public_key = ? WHERE id = ? AND user_id = ?`, raw, pr.DeviceID, pr.UserID)
+		return err
+	})
+	if err != nil {
+		return err
 	}
 	return httpx.NoContent(w)
 }

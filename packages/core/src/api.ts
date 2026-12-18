@@ -624,7 +624,8 @@ export class ApiClient {
     claim: (req: PairingClaimRequest) => this.post<PairingClaim>("/pairing/claim", req),
     status: (claimId: ID, pollToken: string) => this.get<PairingClaimStatus>(`/pairing/claims/${enc(claimId)}`, { pollToken }, { retries: 0 }),
     /** `password`: asked for when the Hub answers `reauth_required` (a browser approving an app after a while). */
-    approve: (claimId: ID, password?: string) => this.post<void>(`/pairing/claims/${enc(claimId)}/approve`, password ? { password } : undefined),
+    approve: (claimId: ID, password?: string, sealedAccountKey?: string) =>
+      this.post<void>(`/pairing/claims/${enc(claimId)}/approve`, password || sealedAccountKey ? { ...(password ? { password } : {}), ...(sealedAccountKey ? { sealedAccountKey } : {}) } : undefined),
     deny: (claimId: ID) => this.post<void>(`/pairing/claims/${enc(claimId)}/deny`),
   };
 
@@ -658,6 +659,8 @@ export class ApiClient {
     rename: (id: ID, name: string) => this.patch<Device>(`/devices/${enc(id)}`, { name }),
     revoke: (id: ID) => this.del(`/devices/${enc(id)}`),
     registerPush: (reg: PushRegistration) => this.post<void>("/devices/current/push", reg),
+    /** This device's P-256 public key (base64): pushes are sealed to it (zero-access). */
+    setKey: (publicKey: string) => this.put<void>("/devices/current/key", { publicKey }),
     unregisterPush: () => this.del("/devices/current/push"),
     /** Signs in a companion (the user's Apple Watch) as a child of this device; bearer sessions only. */
     createCompanion: (req: CompanionRequest) => this.post<AuthResult>("/devices/current/companions", req),

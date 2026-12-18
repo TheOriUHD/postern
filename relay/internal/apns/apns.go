@@ -224,6 +224,8 @@ type notification struct {
 	// MessageIDHeader: for apps that keep their own copy of the mail.
 	MessageIDHeader string `json:"messageIdHeader,omitempty"`
 	SenderEmail     string `json:"senderEmail,omitempty"`
+	Sealed          string `json:"sealed,omitempty"`
+	Reason          string `json:"reason,omitempty"`
 }
 
 // BuildPayload returns the JSON body, the apns-push-type and the apns-priority
@@ -236,7 +238,8 @@ type notification struct {
 //     priority 5 for background pushes.
 func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority string, err error) {
 	p := m.Payload
-	n := notification{Type: p.Type, HubID: hubID, ThreadID: p.ThreadID, MessageIDHeader: p.MessageIDHeader, SenderEmail: p.SenderEmail}
+	n := notification{Type: p.Type, HubID: hubID, ThreadID: p.ThreadID, MessageIDHeader: p.MessageIDHeader, SenderEmail: p.SenderEmail,
+		Sealed: p.Sealed, Reason: p.Reason}
 	switch p.Type {
 	case push.TypeMail:
 		title := p.Title

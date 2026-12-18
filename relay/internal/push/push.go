@@ -42,6 +42,11 @@ type Payload struct {
 	// (its thread ids are its own).
 	MessageIDHeader string `json:"messageIdHeader,omitempty"`
 	Badge           *int   `json:"badge,omitempty"`
+	// Sealed: the preview sealed to the device's key (zero-access, see
+	// docs/dev/ZERO-ACCESS.md); passed on unread. Reason: why a "wake" push
+	// was sent ("unlock").
+	Sealed string `json:"sealed,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // Message is one entry of POST /v1/push "messages".

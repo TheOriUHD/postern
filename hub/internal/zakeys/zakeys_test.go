@@ -44,3 +44,27 @@ func TestVectors(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 }
+
+func TestSealTo(t *testing.T) {
+	dev := NewDeviceKey()
+	pub, err := ParsePublicKey(dev.PublicKey().Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := SealTo(pub, []byte(`{"title":"Ada"}`), PurposePush)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pt, err := OpenSealed(dev, box, PurposePush); err != nil || string(pt) != `{"title":"Ada"}` {
+		t.Fatalf("open: %q %v", pt, err)
+	}
+	if _, err := OpenSealed(dev, box, PurposePairing); err == nil {
+		t.Fatal("opened a push box as a pairing box")
+	}
+	if _, err := OpenSealed(NewDeviceKey(), box, PurposePush); err == nil {
+		t.Fatal("opened with another device's key")
+	}
+	if _, err := ParsePublicKey([]byte("short")); err == nil {
+		t.Fatal("accepted a bad key")
+	}
+}

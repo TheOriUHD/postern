@@ -59,6 +59,9 @@ type wsPairingRequest struct {
 	// Code is the pairing code the new device used ("K7QF-2M9X"), so the
 	// approving device can show it for comparison with the new device's screen.
 	Code string `json:"code,omitempty"`
+	// PublicKey: the new device's P-256 key (base64); an approving device that
+	// holds the account key seals it to this (ZERO-ACCESS.md).
+	PublicKey string `json:"publicKey,omitempty"`
 }
 
 type wsSimple struct {

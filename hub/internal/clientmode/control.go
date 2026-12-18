@@ -155,6 +155,10 @@ type fallbackKey struct{}
 
 // serveControl handles every request that isProxied.
 func (e *Engine) serveControl(w http.ResponseWriter, r *http.Request) {
+	if err := e.withPasswordProof(r); err != nil {
+		httpx.WriteError(w, r, e.log, err)
+		return
+	}
 	rt, ok := classify(r.Method, r.URL.Path)
 	if !ok {
 		e.proxy.ServeHTTP(w, r)

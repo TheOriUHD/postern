@@ -1,4 +1,4 @@
-import { ApiError } from "@postern/core";
+import { ApiError, b64, newDeviceKey, type DeviceKey } from "@postern/core";
 import type { AppCodeRequest, InviteInfo, PairingClaim } from "@postern/protocol";
 import { Fingerprint, KeyRound, Laptop, LogIn, ShieldCheck, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -471,6 +471,12 @@ function submitAppCodeForm(action: string, ticket: string) {
   form.submit();
 }
 
+/** base64url (URL parameter) → base64 (API). */
+function fromBase64Url(s: string): string {
+  const b = s.replace(/-/g, "+").replace(/_/g, "/");
+  return b + "=".repeat((4 - (b.length % 4)) % 4);
+}
+
 export function AppLoginPage() {
   const { mc, status, signOut } = useSession();
   const location = useLocation();
@@ -493,6 +499,8 @@ export function AppLoginPage() {
       codeChallengeMethod: "S256",
       client: (params.get("client") as AppCodeRequest["client"]) ?? "ios",
       deviceName: params.get("device_name") ?? t("Phone"),
+      // Apps that support the encryption password send their device key (base64url).
+      ...(params.get("device_key") ? { publicKey: fromBase64Url(params.get("device_key")!) } : {}),
     };
   }, [params]);
   if (status === "booting") return <AuthLayout title={t("One moment…")}><Spinner /></AuthLayout>;
@@ -506,7 +514,17 @@ export function AppLoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await mc.api.auth.appCode(reauth === "password" ? { ...req, password } : req);
+      const me = mc.store.getSingleton("user");
+      // Encryption password: the app gets the account key, sealed to its device key. Without the
+      // key in this tab, the password is needed once to get it.
+      if (me?.zeroAccess && req.publicKey && !mc.zeroAccess.hasAccountKey && !(reauth === "password" && password)) {
+        setReauth("password");
+        setBusy(false);
+        return;
+      }
+      const sealedAccountKey = await mc.zeroAccess.accountKeyForDevice(req.publicKey, reauth === "password" ? password : undefined);
+      const body = { ...req, ...(sealedAccountKey ? { sealedAccountKey } : {}) };
+      const r = await mc.api.auth.appCode(reauth === "password" ? { ...body, password } : body);
       submitAppCodeForm(r.action, r.ticket);
     } catch (err) {
       if (ApiError.is(err, "reauth_required")) {
@@ -553,7 +571,11 @@ export function AppLoginPage() {
             <div className="field">
               <label htmlFor="al-pass">{t("Your password")}</label>
               <input id="al-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus autoComplete="current-password" />
-              <span className="hint">{t("For your security, confirm it's you before allowing a new device.")}</span>
+              <span className="hint">
+                {user?.zeroAccess && req.publicKey
+                  ? t("Your password also unlocks your mail in the app on {device}.", { device: req.deviceName })
+                  : t("For your security, confirm it's you before allowing a new device.")}
+              </span>
             </div>
           )}
           <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
@@ -578,13 +600,18 @@ export function PairPage() {
   const [state, setState] = useState<"enter" | "waiting" | "denied" | "expired">("enter");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A key for this pairing only: an approving device with an encryption password seals the
+  // account key to it, so this browser can read the mail without asking for the password.
+  const deviceKey = useRef<DeviceKey | null>(null);
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const c = await mc.api.pairing.claim({ code: code.trim().toUpperCase(), client: clientKind, deviceName: deviceName() });
+      deviceKey.current ??= await newDeviceKey().catch(() => null);
+      const publicKey = deviceKey.current ? b64(deviceKey.current.publicKey) : undefined;
+      const c = await mc.api.pairing.claim({ code: code.trim().toUpperCase(), client: clientKind, deviceName: deviceName(), ...(publicKey ? { publicKey } : {}) });
       setClaim(c);
       setState("waiting");
     } catch (err) {
@@ -610,6 +637,7 @@ export function PairPage() {
         if (stop) return;
         if (s.status === "approved") {
           await signedIn(s.auth);
+          if (s.sealedAccountKey && deviceKey.current) await mc.zeroAccess.acceptSealedAccountKey(deviceKey.current, s.sealedAccountKey).catch(() => false);
           navigate("/mail/inbox", { replace: true });
           return;
         }

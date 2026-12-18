@@ -276,6 +276,13 @@ func BuildMessage(hubID string, m push.Message) ([]byte, error) {
 	if p.Body != "" {
 		data["body"] = p.Body
 	}
+	// Zero-access: a sealed preview only the app can open, and why a wake push came.
+	if p.Sealed != "" {
+		data["sealed"] = p.Sealed
+	}
+	if p.Reason != "" {
+		data["reason"] = p.Reason
+	}
 	msg := message{
 		Token: m.Token,
 		Data:  data,

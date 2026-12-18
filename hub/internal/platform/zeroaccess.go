@@ -14,6 +14,7 @@ import (
 	"postern/hub/internal/ids"
 	"postern/hub/internal/store"
 	"postern/hub/internal/vault"
+	"postern/hub/internal/zakeys"
 )
 
 // Zero-access encryption: the user's data key is wrapped by an account key
@@ -23,9 +24,9 @@ import (
 
 // KDF parameters the Hub accepts from devices (Argon2id).
 const (
-	kdfMinT, kdfMaxT = 2, 10
-	kdfMinM, kdfMaxM = 32 << 10, 1 << 20 // KiB
-	kdfMinP, kdfMaxP = 1, 4
+	kdfMinT, kdfMaxT = zakeys.MinT, zakeys.MaxT
+	kdfMinM, kdfMaxM = zakeys.MinM, zakeys.MaxM // KiB
+	kdfMinP, kdfMaxP = zakeys.MinP, zakeys.MaxP
 	recoveryTTL      = 10 * time.Minute
 )
 
@@ -630,4 +631,60 @@ func signedOutDetail(n int) string {
 		return "signed out 1 other device"
 	}
 	return fmt.Sprintf("signed out %d other devices", n)
+}
+
+// wakeLockedUsers sends a background "wake" push (reason "unlock") to the
+// relay devices of every zero-access user whose data is still locked, so an
+// app that holds the account key unlocks the Hub without being opened.
+// Devices with an open connection already heard "locked" in their hello.
+func (p *Platform) wakeLockedUsers(ctx context.Context) {
+	if p.cfg.RelayURL == "" {
+		return
+	}
+	rows, err := p.d.Store.R.QueryContext(ctx, `SELECT pr.user_id, pr.device_id, pr.platform, pr.endpoint
+		FROM push_registrations pr JOIN user_keys k ON k.user_id = pr.user_id
+		WHERE k.wrap = 'account' AND pr.kind = 'relay'`)
+	if err != nil {
+		p.log.Warn("wake locked users", "err", err)
+		return
+	}
+	type target struct{ user, device, platform, token string }
+	var targets []target
+	for rows.Next() {
+		var t target
+		if rows.Scan(&t.user, &t.device, &t.platform, &t.token) == nil {
+			targets = append(targets, t)
+		}
+	}
+	rows.Close()
+	var msgs []relayMessage
+	devices := map[string]string{}
+	locked := map[string]bool{}
+	for _, t := range targets {
+		l, seen := locked[t.user]
+		if !seen {
+			l = p.d.Vault.Locked(ctx, t.user)
+			locked[t.user] = l
+		}
+		if !l || p.ws.deviceConnected(t.device) {
+			continue
+		}
+		msgs = append(msgs, relayMessage{Platform: relayPlatform(t.platform), Token: t.token,
+			Payload: RelayPushPayload{Type: "wake", Reason: "unlock"}, CollapseKey: "unlock", Priority: "normal"})
+		devices[t.token] = t.device
+	}
+	if len(msgs) == 0 {
+		return
+	}
+	results, err := p.relayPush(ctx, msgs)
+	if err != nil {
+		p.log.Warn("wake locked users: relay", "err", err)
+		return
+	}
+	for _, res := range results {
+		if res.Unregistered {
+			p.dropRegistration(devices[res.Token], res.Token)
+		}
+	}
+	p.log.Info("asked devices to unlock locked accounts", "devices", len(msgs))
 }

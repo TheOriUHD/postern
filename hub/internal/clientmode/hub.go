@@ -48,6 +48,9 @@ type hubClient struct {
 	// onUnauthorized is called (asynchronously) whenever the Hub answers 401
 	// to an authenticated call; the engine then verifies the session.
 	onUnauthorized func()
+	// onLocked is called (asynchronously) when the Hub answers 423 "locked"
+	// (zero-access: the user's data waits for a device to unlock it).
+	onLocked func()
 }
 
 const hubCallTimeout = 30 * time.Second
@@ -128,6 +131,9 @@ func (h *hubClient) errorFrom(resp *http.Response, body []byte) *httpx.Error {
 		return e
 	}
 	e := &httpx.Error{Status: resp.StatusCode, Code: eb.Error.Code, Message: eb.Error.Message}
+	if eb.Error.Code == httpx.CodeLocked && h.onLocked != nil {
+		go h.onLocked()
+	}
 	if len(eb.Error.Details) > 0 && string(eb.Error.Details) != "null" {
 		e.Details = eb.Error.Details
 	}

@@ -306,7 +306,7 @@ export function PairingApprovals() {
     if (!req || busy) return;
     setBusy(true);
     try {
-      if (approve) await mc.api.pairing.approve(req.claimId, pw || undefined);
+      if (approve) await mc.api.pairing.approve(req.claimId, pw || undefined, await mc.zeroAccess.accountKeyForDevice(req.publicKey, pw || undefined));
       else await mc.api.pairing.deny(req.claimId);
       toast(approve ? t("{name} is signed in", { name: req.deviceName }) : t("Sign-in denied"));
     } catch (e) {

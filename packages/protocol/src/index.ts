@@ -191,6 +191,8 @@ export interface AuthResult {
    * the Hub, WebSockets included. Absent when the Hub has no gateway configured.
    */
   edgeHeaders?: EdgeHeaders;
+  /** Zero-access (app sign-in with `publicKey`): the account key sealed to that device key. */
+  sealedAccountKey?: string;
 }
 
 /**
@@ -321,6 +323,10 @@ export interface AppCodeRequest {
   deviceName: string;
   password?: string;
   code?: string;
+  /** The app's P-256 device key (base64, from the app-login URL's `device_key`). */
+  publicKey?: string;
+  /** Zero-access: the account key sealed to `publicKey` by this page (base64). */
+  sealedAccountKey?: string;
 }
 export interface AppCodeResponse {
   ticket: string;
@@ -363,6 +369,8 @@ export interface PairingClaimRequest {
   code: string;
   client: ClientKind;
   deviceName: string;
+  /** The new device's P-256 key (base64): pushes are sealed to it, and it can receive the account key. */
+  publicKey?: string;
 }
 export interface PairingClaim {
   claimId: ID;
@@ -372,6 +380,8 @@ export interface PairingClaim {
 export interface PairingClaimStatus {
   status: "pending" | "approved" | "denied" | "expired";
   auth?: AuthResult;
+  /** Zero-access: the account key the approving device sealed to this device's key (base64). */
+  sealedAccountKey?: string;
 }
 /** POST /api/v1/pairing/claims/{claimId}/approve | /deny (authed) → 204 */
 
@@ -1854,7 +1864,8 @@ export type ServerWsMessage =
   | { type: "hello"; cursor: number; serverTime: ISODate; deviceId: ID; locked?: boolean }
   | { type: "changes"; cursor: number }
   | { type: "notification"; notification: MailNotification }
-  | { type: "pairing.request"; claimId: ID; deviceName: string; client: ClientKind; expiresAt: ISODate; code?: string }
+  /** publicKey: the new device's key; an approving device that holds the account key seals it to this. */
+  | { type: "pairing.request"; claimId: ID; deviceName: string; client: ClientKind; expiresAt: ISODate; code?: string; publicKey?: string }
   | { type: "session.revoked" }
   | { type: "pong" }
   | { type: "engine.status"; hubOnline: boolean; pendingChanges: number; lastSyncAt?: ISODate } // engine mode only
@@ -1889,6 +1900,18 @@ export interface RelayPushPayload {
    *  (GET /threads/lookup). Not sensitive on its own; included even without previews. */
   messageIdHeader?: string;
   badge?: number;
+  /** Devices with a key: the preview (SealedPushPreview JSON) sealed to it; the readable fields then say only "New mail". */
+  sealed?: string;
+  /** "wake" pushes: "unlock" asks the app to unlock its user's data (zero-access). */
+  reason?: "unlock";
+}
+/** Inside RelayPushPayload.sealed (opened with the device key, purpose "postern-push-v1"). */
+export interface SealedPushPreview {
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  senderEmail?: string;
+  messageIdHeader?: string;
 }
 
 // ─────────────────────────────────────────────────── Desktop bridge ──
