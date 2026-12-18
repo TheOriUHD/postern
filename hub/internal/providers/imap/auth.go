@@ -71,6 +71,11 @@ func (a *Adapter) authenticate(c *imapclient.Client) error {
 	return mapAuthError(err)
 }
 
+// Gmail can report its per-account connection limit as an ALERT instead of LIMIT.
+func connectionLimit(text string) bool {
+	return strings.Contains(strings.ToLower(text), "too many simultaneous connections")
+}
+
 // mapAuthError treats a NO to LOGIN/AUTHENTICATE as bad credentials unless
 // the server says the failure is temporary.
 func mapAuthError(err error) error {
@@ -82,6 +87,10 @@ func mapAuthError(err error) error {
 		switch ie.Code {
 		case goimap.ResponseCodeUnavailable, goimap.ResponseCodeServerBug, goimap.ResponseCodeInUse, goimap.ResponseCodeLimit:
 			return fmt.Errorf("imap: login temporarily failed: %w", err)
+		case goimap.ResponseCodeAlert, "":
+			if connectionLimit(ie.Text) {
+				return fmt.Errorf("imap: login temporarily failed: %w", err)
+			}
 		}
 		if ie.Type == goimap.StatusResponseTypeNo || ie.Type == goimap.StatusResponseTypeBad {
 			// Keep the response code and a short server text (useful

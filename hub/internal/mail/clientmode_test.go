@@ -413,6 +413,47 @@ func TestClientModePrefill(t *testing.T) {
 	}
 }
 
+// Older engines persisted an IMAP connection limit as a rejected password.
+// A check should include that mailbox and leave real sign-in failures alone.
+func TestIMAPConnectionLimitRecovery(t *testing.T) {
+	limited, rejected := imapAccount("limited@example.com"), imapAccount("rejected@example.com")
+	c := newClientEnv(t, limited, rejected)
+	failLogin := func(id string, a *fakeprovider.Account, reason string) {
+		t.Helper()
+		c.mirrorMailbox(Mailbox{ID: id, Email: a.Email, Provider: "imap", Status: StatusLive})
+		c.sync(id)
+		a.SyncErrs = []error{&provider.AuthError{Err: errors.New(reason)}}
+		if err := c.s.syncNow(c.ctx, id); !provider.IsAuthError(err) {
+			t.Fatalf("expected a stored sign-in failure, got %v", err)
+		}
+	}
+	failLogin("mbx_limit", limited, "login rejected [ALERT]: Too many simultaneous connections. (Failure)")
+	failLogin("mbx_bad", rejected, "login rejected [AUTHENTICATIONFAILED]: Invalid credentials")
+	c.clock.advance(24 * time.Hour)
+	limited.Deliver("INBOX", msg("later@x", "Later", addr("Ann", "ann@example.com"), c.clock.now()))
+	r, body := c.do("POST", "/api/v1/mailboxes/check", userA, nil)
+	var check struct{ MailboxIDs []string }
+	if r.StatusCode != 200 || json.Unmarshal(body, &check) != nil || len(check.MailboxIDs) != 1 || check.MailboxIDs[0] != "mbx_limit" {
+		t.Fatalf("check returned %d %s", r.StatusCode, body)
+	}
+
+	attempts := rejected.Syncs
+	ctx, cancel := context.WithCancel(c.ctx)
+	done := make(chan error, 1)
+	go func() { done <- c.s.Run(ctx) }()
+	defer func() {
+		cancel()
+		<-done
+		if rejected.Syncs != attempts {
+			t.Error("retried a rejected password")
+		}
+	}()
+	waitFor(t, func() bool {
+		m, err := c.s.loadMailbox(c.ctx, c.d.Store.R, userA, "mbx_limit")
+		return err == nil && m.Status == StatusLive && c.msgByHeader(userA, "later@x") != nil
+	})
+}
+
 // With Run active, a mirrored mailbox starts its worker; deleting it stops
 // the worker and removes the local copy.
 func TestClientModeMirrorStartsWorkers(t *testing.T) {
