@@ -98,6 +98,8 @@ public sealed record AuthResult
     public string? Token { get; init; }
     /// <summary>Access-gateway (Cloudflare Access) headers to send on every request to the Hub.</summary>
     public Dictionary<string, string>? EdgeHeaders { get; init; }
+    /// <summary>Zero-access: the account key sealed to the device key the app sent as device_key (base64), or null.</summary>
+    public string? SealedAccountKey { get; init; }
 }
 
 // ─────────────────────────────────────────────────── Mailboxes ──

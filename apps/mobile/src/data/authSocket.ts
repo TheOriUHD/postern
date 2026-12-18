@@ -1,6 +1,8 @@
 import type { SocketFactory, SocketLike } from "@postern/core";
 import type { EdgeHeaders } from "@postern/protocol";
 
+import { noteEngineLockMessage } from "./accountLock";
+
 /** Close codes the Hub uses for ended sessions (4001 revoked, 4401 unauthorized). */
 export const AUTH_CLOSE_CODES = new Set([4001, 4401]);
 
@@ -28,7 +30,15 @@ export function authAwareSocketFactory(onAuthClose: (code: number) => void, edge
       onerror: null,
     };
     ws.onopen = (ev) => proxy.onopen?.(ev);
-    ws.onmessage = (ev) => proxy.onmessage?.({ data: ev.data });
+    ws.onmessage = (ev) => {
+      // Zero-access: the in-app engine says whether it could unlock the Hub. Core doesn't know
+      // these messages (it ignores them); the app's unlock screen does.
+      if (typeof ev.data === "string" && ev.data.includes('"account.')) {
+        if (/"type"\s*:\s*"account\.locked"/.test(ev.data)) noteEngineLockMessage(true);
+        else if (/"type"\s*:\s*"account\.unlocked"/.test(ev.data)) noteEngineLockMessage(false);
+      }
+      proxy.onmessage?.({ data: ev.data });
+    };
     ws.onerror = (ev) => proxy.onerror?.(ev);
     ws.onclose = (ev) => {
       if (AUTH_CLOSE_CODES.has(ev.code)) {

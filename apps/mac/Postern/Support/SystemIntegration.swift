@@ -331,7 +331,15 @@ final class SystemIntegration: NSObject {
             PairingCenter.shared.present()
             return
         }
-        let threadId = info["threadId"], header = info["messageIdHeader"]
+        if info["kind"] == "unlock" {
+            showMailWindow()
+            session?.store?.unlockPromptHidden = false
+            return
+        }
+        var header = info["messageIdHeader"]
+        // A push from while Postern was quit, still sealed: its Message-ID is inside.
+        if header == nil, let sealed = info["sealed"] { header = session?.openSealedPush(sealed)?.messageIdHeader }
+        let threadId = info["threadId"]
         // A push from while Postern was quit started it just now: mail is still loading.
         if action != UNNotificationDefaultActionIdentifier { await waitUntilReady() }
         switch action {
@@ -395,8 +403,15 @@ final class SystemIntegration: NSObject {
 
 extension SystemIntegration: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        // A sealed push (zero-access) while Postern runs: shown with its preview opened instead.
+        let request = notification.request
+        if let c = RemotePush.reveal(request.content) {
+            c.sound = .default
+            try? await center.add(UNNotificationRequest(identifier: request.identifier, content: c, trigger: nil))
+            return []
+        }
         // Only posted while Postern is not in front; a late one still shows.
-        [.banner, .list, .sound]
+        return [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

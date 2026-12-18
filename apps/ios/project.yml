@@ -51,11 +51,19 @@ targets:
         NSUserActivityTypes: [INSendMessageIntent, app.postern.conversation]
         CFBundleURLTypes:
           - CFBundleURLSchemes: [postern, mailclient, mailto]
+        # Zero-access: the device key sits in this group so the notification service extension
+        # can open sealed pushes (PosternKit ZeroAccessKeys).
+        PosternKeychainGroup: $(AppIdentifierPrefix)app.postern.shared
     entitlements:
       path: Resources/Postern.entitlements
       properties:
         aps-environment: development
         com.apple.developer.usernotifications.communication: true
+        # The app's own group first: it stays the default for everything else the app keeps
+        # (the sign-in, the account key); only the device key goes into the shared group.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.postern
+          - $(AppIdentifierPrefix)app.postern.shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.postern
@@ -78,6 +86,13 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+        PosternKeychainGroup: $(AppIdentifierPrefix)app.postern.shared
+    # Reads the app's device key to open sealed pushes (zero-access).
+    entitlements:
+      path: NotificationService/PosternNotificationService.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.postern.shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.postern.PosternNotificationService

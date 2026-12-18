@@ -38,7 +38,8 @@ public sealed class SignInWindow : Window
     private SignInWindow(Uri hub, string hubName)
     {
         _hub = hub;
-        _start = AppLogin.LoginUrl(hub, _pkce, AppLogin.DeviceName(Environment.MachineName));
+        // Zero-access: the page seals the account key to this computer's device key (docs/dev/ZERO-ACCESS.md).
+        _start = AppLogin.LoginUrl(hub, _pkce, AppLogin.DeviceName(Environment.MachineName), KeyStore.Device().PublicKeyBase64Url);
         Title = "Sign in to " + (string.IsNullOrEmpty(hubName) ? hub.Host : hubName);
         Content = new Grid { Children = { _web } };
         SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop();
@@ -186,6 +187,7 @@ public sealed class SignInWindow : Window
                 try
                 {
                     var auth = await new HubClient(HubHttp).ExchangeAppTokenAsync(_hub, ok.Code, _pkce.Verifier, ok.EdgeHeaders);
+                    KeepAccountKey(auth);
                     result = new SignInResult.Success(auth);
                 }
                 catch (PosternApiException e)
@@ -197,6 +199,25 @@ public sealed class SignInWindow : Window
                 _done.TrySetResult(result);
                 return;
         }
+    }
+
+    /// <summary>
+    /// Zero-access: the account key the page sealed to this computer, kept with DPAPI so the engine
+    /// unlocks the Hub by itself. Without one (no encryption password, passkey or SSO sign-in) a key
+    /// from an earlier account is dropped; the app asks for the password when the Hub is locked.
+    /// </summary>
+    private static void KeepAccountKey(AuthResult auth)
+    {
+        var k = KeyStore.Device().OpenAccountKey(auth.SealedAccountKey);
+        if (k is not null)
+        {
+            KeyStore.SetAccountKey(k);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
+            Log.Info("sign-in: received the account key");
+            return;
+        }
+        if (!string.IsNullOrEmpty(auth.SealedAccountKey)) Log.Info("sign-in: the sealed account key didn't open with this computer's key");
+        KeyStore.DeleteAccountKey();
     }
 
     /// <summary>The Hub's browser session was only needed for consent: sign it out and forget the profile's data.</summary>

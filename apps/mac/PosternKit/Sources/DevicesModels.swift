@@ -71,17 +71,20 @@ public struct DevicesPairingRequest: Decodable, Sendable, Hashable, Identifiable
     public var client: String
     public var expiresAt: Date?
     public var code: String?
+    /// The new device's P-256 key (base64): a device holding the account key seals it to this.
+    public var publicKey: String?
 
     public var id: ID { claimId }
 
-    enum CodingKeys: String, CodingKey { case type, claimId, deviceName, client, expiresAt, code }
+    enum CodingKeys: String, CodingKey { case type, claimId, deviceName, client, expiresAt, code, publicKey }
 
-    public init(claimId: ID, deviceName: String, client: String, expiresAt: Date?, code: String?) {
+    public init(claimId: ID, deviceName: String, client: String, expiresAt: Date?, code: String?, publicKey: String? = nil) {
         self.claimId = claimId
         self.deviceName = deviceName
         self.client = client
         self.expiresAt = expiresAt
         self.code = code
+        self.publicKey = publicKey
     }
 
     public init(from decoder: Decoder) throws {
@@ -91,6 +94,7 @@ public struct DevicesPairingRequest: Decodable, Sendable, Hashable, Identifiable
         client = try c.string(.client, default: "web")
         expiresAt = try c.date(.expiresAt)
         code = try c.decodeIfPresent(String.self, forKey: .code)
+        publicKey = try? c.decodeIfPresent(String.self, forKey: .publicKey)
     }
 
     /// Parses one WebSocket text frame; nil for any other message.

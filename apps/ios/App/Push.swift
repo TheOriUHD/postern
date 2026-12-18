@@ -19,7 +19,12 @@ struct MailTarget: Equatable, Sendable {
     init?(userInfo: [AnyHashable: Any]) {
         let body = userInfo["body"] as? [String: Any]
         func value(_ key: String) -> String? { userInfo[key] as? String ?? body?[key] as? String }
-        self.init(threadId: value("threadId"), messageIdHeader: value("messageIdHeader"))
+        var header = value("messageIdHeader")
+        // Zero-access: a preview the notification service extension couldn't open holds the Message-ID.
+        if header == nil, let sealed = userInfo["sealed"] as? String {
+            header = ZeroAccessKeys(for: .standard).openPush(sealed)?.messageIdHeader
+        }
+        self.init(threadId: value("threadId"), messageIdHeader: header)
     }
 
     /// This device's thread for it. Mail announced a second ago may take a moment to arrive.
@@ -134,6 +139,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         PushCenter.shared.received(token: deviceToken)
+    }
+
+    /// Zero-access: a Hub that restarted keeps the mail locked and wakes its devices. With the
+    /// account key the engine unlocks it now; without, the user is asked to open Postern.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard (userInfo["type"] as? String) == "wake" else { return .noData }
+        let session = Shared.session
+        guard session.saved != nil, !session.isDemo else { return .noData }
+        if await session.wakeToUnlock() { return .newData }
+        let c = UNMutableNotificationContent()
+        c.title = "Your mail is locked"
+        c.body = "Open Postern to unlock your mail."
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "unlock", content: c, trigger: nil))
+        return .noData
     }
 
     // The completion-handler forms, answered on the main thread: UIKit takes a new snapshot of

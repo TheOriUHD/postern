@@ -5,6 +5,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 
 import { clearAttachmentCache, pruneAttachmentCache } from "@/lib/attachmentCache";
 import { CLIENT_KIND } from "@/lib/device";
+import { acceptSealedAccountKey, forgetDeviceKeys, registerDeviceKey, saveUnlockConfig } from "@/lib/deviceKeys";
 import { clearLocalDrafts, dropForeignLocalDrafts } from "@/lib/localDrafts";
 import { clearSession, loadSession, saveSession, type StoredSession } from "@/lib/session";
 import { disconnectWatch, publishPhoneState } from "@/lib/watch";
@@ -19,6 +20,7 @@ import {
   engineData,
   engineHealth,
   FIRST_START_TIMEOUT_MS,
+  hubApi,
   hubFallback,
   hubTokenValid,
   isSignedOutRoute,
@@ -84,6 +86,15 @@ function persistence(mode: ClientRoute["mode"]): Persistence {
   return p;
 }
 const allModes = Object.keys(DB_NAMES) as ClientRoute["mode"][];
+
+/**
+ * Zero-access (docs/dev/ZERO-ACCESS.md): the push handler can unlock the Hub without the app, and
+ * the Hub learns this device's key (pushes are sealed to it). Best effort; done again at launch.
+ */
+function prepareDeviceKeys(session: HubSession): void {
+  void saveUnlockConfig(session);
+  void registerDeviceKey(session, hubApi(session));
+}
 
 /** Set by the provider: the server closed the WebSocket because the session ended. */
 let onSessionClosed: ((code: number) => void) | null = null;
@@ -181,6 +192,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     setStarting(false);
     setState({ status: "signedOut", notice: opts.notice });
     await clearSession().catch(() => undefined);
+    // Zero-access: the device key, the account key and what the push handler needed go too.
+    await forgetDeviceKeys();
     // The Apple Watch signs out with its phone: the watch forgets its token, and its device sign-in
     // is revoked when this one is left deliberately. (A Hub with companion devices also ends the
     // watch's session with the phone's; an older Hub keeps a paired watch until it is revoked.)
@@ -360,6 +373,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         await attach(session, null, createDemoClient());
         return;
       }
+      prepareDeviceKeys(session);
       // Whatever goes wrong here must not leave the app on the splash screen.
       const data = engineAvailable() ? await engineData(session.hubUrl).catch(() => null) : null;
       if (cancelled) return;
@@ -473,6 +487,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         ...(auth.edgeHeaders && Object.keys(auth.edgeHeaders).length ? { edgeHeaders: auth.edgeHeaders } : {}),
       };
       await saveSession(session);
+      // Zero-access: the account key the sign-in page or the approving device sealed to this
+      // device. Kept before the engine starts, so it can unlock a locked Hub at once.
+      await acceptSealedAccountKey(auth.sealedAccountKey);
       // Another person signing in never sees the previous person's unsent text.
       dropForeignLocalDrafts(auth.user.id);
       // A fresh device token: whatever an earlier engine left behind is stale.
@@ -491,6 +508,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       }
       lastRetry.current = Date.now();
       await attach(session, route, createClient(route));
+      prepareDeviceKeys(session);
     },
     [attach, signOut],
   );

@@ -1866,6 +1866,9 @@ export type ServerWsMessage =
   | { type: "notification"; notification: MailNotification }
   /** publicKey: the new device's key; an approving device that holds the account key seals it to this. */
   | { type: "pairing.request"; claimId: ID; deviceName: string; client: ClientKind; expiresAt: ISODate; code?: string; publicKey?: string }
+  /** Device engine only (zero-access): it can't unlock the Hub by itself (no account key), or it just did. */
+  | { type: "account.locked" }
+  | { type: "account.unlocked" }
   | { type: "session.revoked" }
   | { type: "pong" }
   | { type: "engine.status"; hubOnline: boolean; pendingChanges: number; lastSyncAt?: ISODate } // engine mode only
@@ -1952,6 +1955,13 @@ export interface DesktopBridge {
   openDesktopOptions?(): void;
   /** Replaces the Message / Go / View items the web app contributes to the native menu (at most 40). */
   setMenuCommands?(commands: DesktopMenuCommand[]): void;
+  /**
+   * Zero-access, desktop app with a device engine: unlock with the encryption password. The
+   * main process asks the engine, which unlocks the Hub, and keeps the account key.
+   */
+  unlockAccount?(password: string): Promise<{ ok: true } | { ok: false; code: string; message: string; status?: number }>;
+  /** Zero-access: the account key sealed to another device's key (pairing approval); null without one. */
+  sealAccountKeyFor?(publicKey: string): Promise<string | null>;
 }
 export type DesktopCommand =
   | "compose"

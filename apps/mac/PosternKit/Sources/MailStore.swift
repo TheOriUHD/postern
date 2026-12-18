@@ -40,6 +40,14 @@ public final class MailStore {
     public private(set) var hubOnline = true
     public private(set) var pendingChanges = 0
     public private(set) var loaded = false
+    /// Zero-access: the Hub keeps this account's data locked and this device can't open it by
+    /// itself. The app asks for the encryption password (AppSession.unlock).
+    public private(set) var locked = false
+    /// The user put the unlock prompt off ("Not Now"); the sidebar still says the mail is locked.
+    public var unlockPromptHidden = false
+    /// Whether this device holds the account key: then the engine unlocks a locked Hub by itself
+    /// and a 423 is no reason to ask.
+    @ObservationIgnored public var holdsAccountKey = false
 
     /// Called when the engine reports that this device's session was revoked.
     public var onSessionRevoked: (@MainActor () -> Void)?
@@ -67,9 +75,36 @@ public final class MailStore {
     /// False for the demo, which has no server to listen to.
     @ObservationIgnored private let listens: Bool
 
+    @ObservationIgnored private var lockObserver: (any NSObjectProtocol)?
+
     public init(api: APIClient, listens: Bool = true) {
         self.api = api
         self.listens = listens
+        lockObserver = NotificationCenter.default.addObserver(forName: .posternAccountLocked, object: api, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteLocked(fromHub: true) }
+        }
+    }
+
+    // MARK: Zero-access
+
+    /// The Hub (a 423) or the engine says the account is locked.
+    public func noteLocked(fromHub: Bool = false) {
+        // With the key the engine is unlocking already; it says so if it can't.
+        if fromHub, holdsAccountKey { return }
+        if !locked {
+            locked = true
+            unlockPromptHidden = false
+        }
+    }
+
+    /// Unlocked (by this device or another): everything that failed meanwhile loads again.
+    public func noteUnlocked() {
+        guard locked else { return }
+        locked = false
+        unlockPromptHidden = false
+        emit(.invalidate)
+        scheduleCounts()
+        Task { await pull() }
     }
 
     // MARK: Lifecycle
@@ -93,6 +128,8 @@ public final class MailStore {
         live?.stop()
         live = nil
         countsTask?.cancel()
+        if let lockObserver { NotificationCenter.default.removeObserver(lockObserver) }
+        lockObserver = nil
     }
 
     private func bootstrap() async throws {
@@ -134,8 +171,15 @@ public final class MailStore {
             connection = .offline
         case .message(let m):
             switch m {
-            case .hello(let c, _), .changes(let c):
+            case .hello(let c, _, let isLocked):
+                if isLocked { noteLocked() }
                 if c != cursor { await pull() }
+            case .changes(let c):
+                if c != cursor { await pull() }
+            case .accountLocked:
+                noteLocked()
+            case .accountUnlocked:
+                noteUnlocked()
             case .engineStatus(let online, let pending):
                 hubOnline = online
                 pendingChanges = pending

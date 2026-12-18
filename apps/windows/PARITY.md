@@ -928,5 +928,6 @@ How the markers were checked:
 - [~] "Open Postern when you sign in to Windows" (HKCU Run value, written only when the user turns it on; starts with --background) — built; switched off in test runs
 - [x] Jump list tasks New message (--compose) and Inbox (--inbox) via ICustomDestinationList (Windows.UI.StartScreen.JumpList needs package identity) — log "taskbar: jump list set"
 - [~] Pairing request from the engine opens the approval dialog over the main window — built; triggered by the WebSocket pairing request
+- [~] Zero-access (docs/dev/ZERO-ACCESS.md, phase 2): P-256 device key (DPAPI, Services/KeyStore.cs) registered with PUT /devices/current/key at every start; `device_key` on the app-login URL and the account key from `sealedAccountKey` kept with DPAPI; the key goes to the engine as POSTERN_ACCOUNT_KEY (and PUT /engine/account-key when the engine still reports locked); pairing approvals seal it to the new device's `publicKey`; "Unlock your mail" asks for the password on `account.locked` / a locked hello / 423 (POST /engine/unlock); sign-out deletes both keys — sealed-box vectors in ZeroAccessTests (shared with Go and TypeScript); dialogs not run on Windows yet
 - [~] Accent colour (setting `accent`, default #2f5fe8) recolours the app's accent brushes — seen in the log ("accent: … (n brushes)"); other accents not screenshot-checked
 

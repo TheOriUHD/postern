@@ -37,6 +37,8 @@ public abstract record ServerWsMessage
                 "pong" => new WsPong(),
                 "engine.status" => root.Deserialize(ctx.WsEngineStatus),
                 "error" => root.Deserialize(ctx.WsError),
+                "account.locked" => new WsAccountLocked(),
+                "account.unlocked" => new WsAccountUnlocked(),
                 var other => new WsUnknown { Type = other ?? "" },
             };
         }
@@ -52,6 +54,8 @@ public sealed record WsHello : ServerWsMessage
     public long Cursor { get; init; }
     public DateTimeOffset ServerTime { get; init; }
     public string DeviceId { get; init; } = "";
+    /// <summary>Zero-access: the Hub keeps this account's data locked and the engine holds no account key to unlock it.</summary>
+    public bool Locked { get; init; }
 }
 
 public sealed record WsChanges : ServerWsMessage
@@ -71,9 +75,17 @@ public sealed record WsPairingRequest : ServerWsMessage
     public string Client { get; init; } = "";
     public DateTimeOffset ExpiresAt { get; init; }
     public string? Code { get; init; }
+    /// <summary>The new device's P-256 public key (base64): seal the account key to it when approving.</summary>
+    public string? PublicKey { get; init; }
 }
 
 public sealed record WsSessionRevoked : ServerWsMessage;
+
+/// <summary>Zero-access: the Hub is locked and the engine can't unlock it (no account key, or a stale one). Ask for the password.</summary>
+public sealed record WsAccountLocked : ServerWsMessage;
+
+/// <summary>Zero-access: the engine unlocked the Hub (with the account key, or the password from another window).</summary>
+public sealed record WsAccountUnlocked : ServerWsMessage;
 
 public sealed record WsPong : ServerWsMessage;
 

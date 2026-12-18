@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.postern'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.devicekeys"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // PosternMessagingService extends expo-notifications' FCM service and hands every message on to it.
+  implementation project(':expo-notifications')
+  // Same version as expo-notifications (node_modules/expo-notifications/android/build.gradle).
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+
+  // SealedBox is plain JCA: its test runs on the JVM (the vector shared with hub/internal/zakeys).
+  testImplementation 'junit:junit:4.13.2'
+}

@@ -306,7 +306,11 @@ export function PairingApprovals() {
     if (!req || busy) return;
     setBusy(true);
     try {
-      if (approve) await mc.api.pairing.approve(req.claimId, pw || undefined, await mc.zeroAccess.accountKeyForDevice(req.publicKey, pw || undefined));
+      if (approve) {
+        // The desktop app keeps the account key in its main process; the page may not have it.
+        const fromApp = req.publicKey && desktop?.sealAccountKeyFor ? await desktop.sealAccountKeyFor(req.publicKey) : null;
+        await mc.api.pairing.approve(req.claimId, pw || undefined, fromApp ?? (await mc.zeroAccess.accountKeyForDevice(req.publicKey, pw || undefined)));
+      }
       else await mc.api.pairing.deny(req.claimId);
       toast(approve ? t("{name} is signed in", { name: req.deviceName }) : t("Sign-in denied"));
     } catch (e) {

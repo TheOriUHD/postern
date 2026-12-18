@@ -16,6 +16,8 @@ export interface EngineConfig {
   deviceName: string;
   /** Cloudflare Access service-token headers the engine sends on every Hub request. */
   edgeHeaders?: Record<string, string>;
+  /** Zero-access: the account key K (base64) from secure storage; the engine unlocks the Hub with it. */
+  accountKey?: string;
 }
 
 /** Where the local engine listens and the random local bearer token it accepts. */
@@ -29,6 +31,8 @@ export interface EngineStatus {
   error?: string;
   /** Set by the engine when the Hub revoked this device (it wiped its data). */
   signedOut?: boolean;
+  /** Zero-access: the Hub keeps this user's mail locked and the engine has no key that unlocks it. */
+  locked?: boolean;
   [key: string]: unknown;
 }
 
@@ -39,6 +43,8 @@ interface NativeMailEngine {
   stop(): Promise<void>;
   status(): string;
   removeData(path: string): Promise<void>;
+  /** Absent before zero-access (older native module). */
+  setAccountKey?(key: string): Promise<boolean>;
 }
 
 const native = requireOptionalNativeModule<NativeMailEngine>("MailEngine");
@@ -106,4 +112,18 @@ export function status(): EngineStatus {
 export async function removeData(path: string): Promise<void> {
   if (!native) return;
   await native.removeData(path);
+}
+
+/**
+ * Zero-access: gives the running engine the account key (base64, "" forgets it); it unlocks the
+ * Hub with it when the Hub is locked. False when there is no engine, it can't take a key, or the
+ * key is invalid.
+ */
+export async function setAccountKey(key: string): Promise<boolean> {
+  if (!native?.available || !native.setAccountKey) return false;
+  try {
+    return (await native.setAccountKey(key)) === true;
+  } catch {
+    return false;
+  }
 }

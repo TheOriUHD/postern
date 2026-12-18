@@ -8,12 +8,16 @@
  * Next to each token: the Hub's access-gateway headers (a Cloudflare Access
  * service token, AuthResult.edgeHeaders), encrypted the same way. They come and
  * go with the token: signed out means both are gone.
+ *
+ * Zero-access (docs/dev/ZERO-ACCESS.md): this sign-in's device key and the
+ * account key K live there too, and go with the token as well.
  */
 import { app, safeStorage } from "electron";
 import path from "node:path";
 import { usableEdgeHeaders, type EdgeHeaders } from "./direct-policy";
 import { originOf } from "./policy";
 import { TokenVault, type Cipher } from "./token-vault";
+import { parseDeviceKey, usableAccountKey, type DeviceKeyPair } from "./zero-access";
 
 const electronCipher: Cipher = {
   available() {
@@ -57,10 +61,46 @@ export function tokensPersist(): boolean {
   return vault.persists();
 }
 
-/** Saves this computer's token for a Hub, with the Hub's gateway headers (or none). */
-export function saveToken(hubUrl: string, token: string, edgeHeaders?: EdgeHeaders | null): void {
+/** Saves this computer's token for a Hub, with the Hub's gateway headers (or none) and the zero-access keys from the sign-in. */
+export function saveToken(
+  hubUrl: string,
+  token: string,
+  edgeHeaders?: EdgeHeaders | null,
+  keys: { deviceKey?: DeviceKeyPair | null; accountKey?: string | null } = {},
+): void {
   const edge = usableEdgeHeaders(edgeHeaders);
-  vault.save(key(hubUrl), token, edge ? JSON.stringify(edge) : null);
+  vault.save(key(hubUrl), token, edge ? JSON.stringify(edge) : null, {
+    deviceKey: keys.deviceKey ? JSON.stringify(keys.deviceKey) : null,
+    accountKey: usableAccountKey(keys.accountKey),
+  });
+}
+
+/** This sign-in's device key (null: none made yet, or not signed in). */
+export function loadDeviceKey(hubUrl: string): DeviceKeyPair | null {
+  const raw = vault.load(key(hubUrl))?.deviceKey;
+  if (!raw) return null;
+  try {
+    return parseDeviceKey(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a device key made after the sign-in. False when this computer isn't signed in to the Hub. */
+export function saveDeviceKey(hubUrl: string, deviceKey: DeviceKeyPair): boolean {
+  return vault.update(key(hubUrl), { deviceKey: JSON.stringify(deviceKey) });
+}
+
+/** The account key K (base64) this computer holds for the Hub's user, or null. */
+export function loadAccountKey(hubUrl: string): string | null {
+  return usableAccountKey(vault.load(key(hubUrl))?.accountKey);
+}
+
+/** Keeps (or with null forgets) the account key. False when this computer isn't signed in to the Hub. */
+export function saveAccountKey(hubUrl: string, accountKey: string | null): boolean {
+  const k = accountKey === null ? null : usableAccountKey(accountKey);
+  if (accountKey !== null && !k) return false;
+  return vault.update(key(hubUrl), { accountKey: k });
 }
 
 export function loadToken(hubUrl: string): string | null {

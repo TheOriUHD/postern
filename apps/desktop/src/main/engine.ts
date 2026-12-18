@@ -6,6 +6,8 @@
  *   env POSTERN_HUB_TOKEN=<device token>
  *       POSTERN_HUB_EDGE_HEADERS={"CF-Access-Client-Id":…} (only for a Hub behind Cloudflare Access;
  *       the engine sends them on all its Hub traffic and treats an Access block as "Hub unreachable")
+ *       POSTERN_ACCOUNT_KEY=<K, base64> (zero-access, only when this computer holds the account key;
+ *       the engine unlocks the Hub with it whenever the Hub is locked)
  *   stdout {"event":"ready","url":"http://127.0.0.1:PORT","token":"<local token>"}
  *          {"event":"signedOut"} + exit 3 (revoked / invalid Hub token; data wiped)
  *
@@ -93,10 +95,20 @@ export class EngineStartError extends Error {
   }
 }
 
-/** What the engine needs to talk to the Hub: the device token and, behind Cloudflare Access, the gateway headers. */
+/**
+ * What the engine needs to talk to the Hub: the device token and, behind Cloudflare Access, the gateway headers.
+ * Zero-access: the account key K (base64) when this computer holds it.
+ */
 export interface HubCredentials {
   token: string;
   edgeHeaders?: EdgeHeaders | null;
+  accountKey?: string | null;
+}
+
+/** An answer of the engine's local API (main process → engine). */
+export interface LocalResponse {
+  status: number;
+  body: unknown;
 }
 
 export interface EngineEndpoint {
@@ -233,6 +245,7 @@ export class EngineSupervisor {
   readonly hubUrl: string;
   private hubToken: string;
   private edgeHeaders: EdgeHeaders | null;
+  private accountKey: string | null;
   private handlers: EngineHandlers;
   private opts: Required<EngineOptions>;
   private child: ChildProcess | null = null;
@@ -255,6 +268,7 @@ export class EngineSupervisor {
     this.hubUrl = hubUrl;
     this.hubToken = credentials.token;
     this.edgeHeaders = usableEdgeHeaders(credentials.edgeHeaders);
+    this.accountKey = credentials.accountKey ?? null;
     this.handlers = handlers;
     this.opts = { ...defaults, ...opts };
   }
@@ -274,6 +288,72 @@ export class EngineSupervisor {
   /** Whether the engine got gateway headers (diagnostics, smoke test). */
   get hasEdgeHeaders(): boolean {
     return this.edgeHeaders !== null;
+  }
+
+  /** Whether the engine was given an account key (diagnostics, smoke test). */
+  get hasAccountKey(): boolean {
+    return this.accountKey !== null;
+  }
+
+  /**
+   * Zero-access: the account key for later starts (restarts read it from the environment) and,
+   * when `tellEngine`, for the running engine too (PUT /api/v1/engine/account-key; null forgets it).
+   */
+  async setAccountKey(k: string | null, tellEngine = true): Promise<void> {
+    this.accountKey = k;
+    if (!tellEngine || !this.endpoint) return;
+    const r = await this.localRequest("PUT", "/api/v1/engine/account-key", { key: k ?? "" });
+    if (r.status < 200 || r.status > 299) throw new Error(`the engine didn't take the account key (HTTP ${r.status})`);
+  }
+
+  /**
+   * A request to the running engine's local API, signed in with its local token
+   * (Authorization: Bearer). For the main process only; pages use their cookie.
+   */
+  localRequest(method: string, pathname: string, body?: unknown, timeoutMs = 60_000): Promise<LocalResponse> {
+    const ep = this.endpoint;
+    if (!ep) return Promise.reject(new Error("the engine isn't running"));
+    const url = new URL(pathname, ep.url);
+    const payload = body === undefined ? undefined : Buffer.from(JSON.stringify(body), "utf8");
+    return new Promise<LocalResponse>((resolve, reject) => {
+      const req = http.request(
+        {
+          host: url.hostname,
+          port: url.port,
+          path: url.pathname + url.search,
+          method,
+          timeout: timeoutMs,
+          headers: {
+            Authorization: `Bearer ${ep.token}`,
+            Accept: "application/json",
+            "X-MC-Client": "desktop",
+            ...(payload ? { "Content-Type": "application/json", "Content-Length": String(payload.length) } : {}),
+          },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          let size = 0;
+          res.on("data", (c: Buffer) => {
+            size += c.length;
+            if (size <= 1 << 20) chunks.push(c);
+          });
+          res.on("end", () => {
+            const text = Buffer.concat(chunks).toString("utf8");
+            let parsed: unknown = null;
+            try {
+              parsed = text ? JSON.parse(text) : null;
+            } catch {
+              parsed = null;
+            }
+            resolve({ status: res.statusCode ?? 0, body: parsed });
+          });
+          res.on("error", reject);
+        },
+      );
+      req.on("timeout", () => req.destroy(new Error("the engine didn't answer in time")));
+      req.on("error", reject);
+      req.end(payload);
+    });
   }
 
   /** First start. Rejects with EngineSignedOutError for a revoked token, or an Error with log details. */
@@ -344,7 +424,7 @@ export class EngineSupervisor {
     out.write(`\n--- ${new Date().toISOString()} starting engine for ${this.hubUrl} (${this.lastArgs.join(" ")})\n`);
     const proc = spawn(command.cmd, args, {
       // Secrets in the environment only, never on argv.
-      env: engineEnv(process.env, command.env, this.hubToken, this.edgeHeaders),
+      env: engineEnv(process.env, command.env, this.hubToken, this.edgeHeaders, this.accountKey),
       // stdin stays an open pipe for as long as the engine should run: closing it stops the engine.
       stdio: CHILD_STDIO,
       windowsHide: true,

@@ -99,6 +99,8 @@ public sealed class LiveConnection : IAsyncDisposable
     /// <summary>Someone used a code from "Connect a device": approve or deny on this device.</summary>
     public event Action<WsPairingRequest>? PairingRequest;
     public event Action<WsEngineStatus>? EngineStatus;
+    /// <summary>Zero-access: true when the data is locked and needs the password (account.locked, or a locked hello), false once unlocked.</summary>
+    public event Action<bool>? AccountLocked;
     /// <summary>Signed out (revoked or unauthorized): no more reconnects.</summary>
     public event Action<bool>? Unauthorized;
 
@@ -188,6 +190,13 @@ public sealed class LiveConnection : IAsyncDisposable
                         wasLive = true;
                         SetLive(true);
                         Hello?.Invoke(h);
+                        if (h.Locked) AccountLocked?.Invoke(true);
+                        break;
+                    case WsAccountLocked:
+                        AccountLocked?.Invoke(true);
+                        break;
+                    case WsAccountUnlocked:
+                        AccountLocked?.Invoke(false);
                         break;
                     case WsChanges c:
                         ChangesAvailable?.Invoke(c.Cursor);

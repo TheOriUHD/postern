@@ -13,13 +13,15 @@ namespace Postern.App.Views.Settings;
 /// a code from "Connect a device". Deny is the default button (Enter and Esc deny); a key press meant
 /// for something else must never approve a new device. When the Hub wants proof it's really you
 /// (reauth_required) the dialog stays and asks for the password. One prompt at a time, in order.
+/// Zero-access: when this computer holds the account key it seals it to the new device's public key
+/// and sends it with the approval, so the new device unlocks without asking (docs/dev/ZERO-ACCESS.md).
 /// </summary>
 public static class PairingApprovalDialog
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly HashSet<string> Queued = [];
 
-    public static async Task ShowAsync(SettingsContext ctx, string claimId, string deviceName, string client, DateTimeOffset expiresAt, string code)
+    public static async Task ShowAsync(SettingsContext ctx, string claimId, string deviceName, string client, DateTimeOffset expiresAt, string code, string? publicKey = null)
     {
         if (!Queued.Add(claimId)) return;
         await Gate.WaitAsync();
@@ -27,7 +29,7 @@ public static class PairingApprovalDialog
         {
             // The "Connect a device" dialog has done its job once its code was used: this prompt replaces it.
             await PairDeviceDialog.CloseAsync();
-            await RunAsync(ctx, claimId, deviceName, client, expiresAt, code);
+            await RunAsync(ctx, claimId, deviceName, client, expiresAt, code, publicKey);
         }
         finally
         {
@@ -36,7 +38,7 @@ public static class PairingApprovalDialog
         }
     }
 
-    private static async Task RunAsync(SettingsContext ctx, string claimId, string deviceName, string client, DateTimeOffset expiresAt, string code)
+    private static async Task RunAsync(SettingsContext ctx, string claimId, string deviceName, string client, DateTimeOffset expiresAt, string code, string? publicKey = null)
     {
         var path = $"/api/v1/pairing/claims/{Uri.EscapeDataString(claimId)}";
         var hasCode = !string.IsNullOrWhiteSpace(code);
@@ -116,8 +118,12 @@ public static class PairingApprovalDialog
             d.IsSecondaryButtonEnabled = false;
             try
             {
-                var body = pw.Password.Length > 0 ? new JsonObject { ["password"] = pw.Password } : null;
-                await ctx.Api.SendJsonAsync(HttpMethod.Post, path + "/approve", body);
+                // Zero-access: the account key, sealed to the new device's key, goes with the approval
+                // (the Hub passes on only the box); a typed password is turned into the sign-in key by the engine.
+                var body = new JsonObject();
+                if (pw.Password.Length > 0) body["password"] = pw.Password;
+                if (Postern.App.Services.AppSession.SealAccountKeyFor(publicKey) is { } sealedKey) body["sealedAccountKey"] = sealedKey;
+                await ctx.Api.SendJsonAsync(HttpMethod.Post, path + "/approve", body.Count > 0 ? body : null);
                 approved = true;
                 ctx.Toast($"{deviceName} is signed in");
             }

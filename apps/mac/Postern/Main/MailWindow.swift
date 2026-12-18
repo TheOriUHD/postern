@@ -145,6 +145,9 @@ struct MailWindow: View {
         .sheet(isPresented: $model.paletteShown) { CommandPalette(model: model) }
         .sheet(isPresented: $model.helpShown) { ShortcutsHelp(model: model) }
         .sheet(item: $model.sourceMessage) { m in SourceView(message: m, api: store.api) }
+        .sheet(isPresented: Binding(get: { store.locked && !store.unlockPromptHidden }, set: { if !$0 { store.unlockPromptHidden = true } })) {
+            UnlockSheet(store: store)
+        }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } }),
                             presenting: model.confirmation) { c in
             confirmActions(c)

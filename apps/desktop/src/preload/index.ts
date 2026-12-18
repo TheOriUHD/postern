@@ -33,6 +33,7 @@ import {
   type PageContext,
   type StartupState,
   type ThemeChoice,
+  type UnlockAccountResult,
   type WindowFrame,
 } from "../shared/ipc";
 import { Fanout, REPLAY, type ReplayPolicy } from "../shared/replay";
@@ -130,6 +131,9 @@ function exposeBridge(ctx: PageContext): void {
     setMenuCommands(list: MenuCommand[]) {
       ipcRenderer.send(Channels.setMenuCommands, Array.isArray(list) ? list : []);
     },
+    // Zero-access: the account key stays in the main process.
+    unlockAccount: (password) => ipcRenderer.invoke(Channels.unlockAccount, String(password ?? "")) as Promise<UnlockAccountResult>,
+    sealAccountKeyFor: (publicKey) => ipcRenderer.invoke(Channels.sealAccountKey, String(publicKey ?? "")) as Promise<string | null>,
   };
   contextBridge.exposeInMainWorld("mailclientDesktop", bridge);
 }

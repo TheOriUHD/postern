@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Opens sealed push previews and handles "unlock" wake-ups, then hands each message on to
+         expo-notifications. plugins/withDeviceKeys.js removes expo-notifications' own service. -->
+    <service
+      android:name="expo.modules.devicekeys.PosternMessagingService"
+      android:exported="false">
+      <intent-filter android:priority="1">
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

@@ -27,6 +27,9 @@ export const Channels = {
   openDesktopOptions: "bridge:open-desktop-options",
   setMenuCommands: "bridge:set-menu-commands",
   appStatusHandled: "bridge:app-status-handled",
+  // zero-access: the main process holds the account key; pages never see it
+  unlockAccount: "bridge:unlock-account",
+  sealAccountKey: "bridge:seal-account-key",
   // main → Hub page
   notificationClick: "bridge:notification-click",
   mailto: "bridge:mailto",
@@ -250,7 +253,29 @@ export interface DesktopShellBridge {
   openDesktopOptions(): void;
   /** Replaces the Message / Go / View items the web app contributes to the native menu. */
   setMenuCommands(commands: MenuCommand[]): void;
+  /**
+   * Zero-access (docs/dev/ZERO-ACCESS.md), direct mode: unlocks the Hub with the encryption
+   * password. The mail engine derives the keys and unlocks; the main process keeps the account
+   * key in the system's secure storage and hands it to the engine at every start. The account
+   * key never reaches the page. `unavailable`: not in direct mode (the page unlocks by itself).
+   */
+  unlockAccount(password: string): Promise<UnlockAccountResult>;
+  /**
+   * Zero-access, direct mode: the account key sealed to another device's public key (base64),
+   * for approving it (pairing). Null when this computer doesn't hold the key (or not direct mode).
+   */
+  sealAccountKeyFor(publicKey: string): Promise<string | null>;
 }
+
+export type UnlockAccountResult =
+  | { ok: true }
+  | {
+      ok: false;
+      /** `wrong_password`, `unavailable` (not direct mode / the engine isn't running), or the engine's error code. */
+      code: string;
+      message: string;
+      status?: number;
+    };
 
 /** What the options window shows and changes. */
 export interface DesktopOptions {

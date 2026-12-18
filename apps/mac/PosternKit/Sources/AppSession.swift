@@ -30,6 +30,8 @@ public final class AppSession {
     @ObservationIgnored private var starting: Task<Void, Never>?
 
     @ObservationIgnored private let keychain: SessionKeychain
+    /// This device's key and the account key K (zero-access, docs/dev/ZERO-ACCESS.md).
+    @ObservationIgnored public let keys: ZeroAccessKeys
     @ObservationIgnored private let deviceName: String
     private static let log = Logger(subsystem: "app.postern", category: "session")
 
@@ -40,6 +42,7 @@ public final class AppSession {
 
     public init(keychain: SessionKeychain = .standard, deviceName: String) {
         self.keychain = keychain
+        self.keys = ZeroAccessKeys(for: keychain)
         self.deviceName = deviceName
         var s = keychain.load()
         #if os(iOS)
@@ -77,12 +80,29 @@ public final class AppSession {
         await connect(s, firstStart: !FileManager.default.fileExists(atPath: EngineHost.dataDir(for: s.hubURL).path))
     }
 
-    /// Saves a fresh sign-in from the Hub and starts the engine with it.
-    public func signedIn(hub: URL, auth: AuthResult, edgeHeaders: [String: String]?, hubName: String?) async throws {
+    /// The device key a sign-in sends (the browser page and pairing seal the account key to it).
+    /// Signed out, every sign-in gets a fresh one; nil when this device can't make one.
+    public func deviceKeyForSignIn() -> DeviceKey? {
+        saved == nil ? keys.newDeviceKey() : keys.deviceKeyOrNew()
+    }
+
+    /// Saves a fresh sign-in from the Hub and starts the engine with it. `sealedAccountKey`: the
+    /// account key from pairing (the browser sign-in brings it in `auth`).
+    public func signedIn(hub: URL, auth: AuthResult, edgeHeaders: [String: String]?, hubName: String?, sealedAccountKey: String? = nil) async throws {
         guard let token = auth.token else { throw APIError.decoding("no token") }
         let s = StoredSession(hubURL: hub.absoluteString, token: token, edgeHeaders: edgeHeaders, hubName: hubName, userEmail: auth.user.email)
         // A new sign-in starts with a new engine database.
         await EngineHost.wipe()
+        keys.deleteAccountKey()
+        UserDefaults.standard.removeObject(forKey: Self.registeredKeyDefault)
+        if let sealed = sealedAccountKey ?? auth.sealedAccountKey {
+            do {
+                try keys.saveAccountKey(try keys.openAccountKey(sealed))
+            } catch {
+                // Not fatal: the app asks for the encryption password when the Hub is locked.
+                Self.log.error("couldn't open the account key: \(error.localizedDescription, privacy: .public)")
+            }
+        }
         try keychain.save(s)
         saved = s
         // Its own task: the screen that asked (the QR pairing, the welcome page) goes away as soon
@@ -130,6 +150,7 @@ public final class AppSession {
             engineEndpoint = endpoint
             try await open(APIClient(baseURL: endpoint.url, token: endpoint.token))
             onDevice = true
+            if EngineHost.status().locked, keys.accountKey() == nil { store?.noteLocked() }
         } catch EngineError.signedOut {
             await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
         } catch let e as APIError where e.isUnauthorized {
@@ -153,17 +174,81 @@ public final class AppSession {
 
     private func engineConfig(_ s: StoredSession, listen: String? = nil) -> EngineConfig {
         EngineConfig(hubUrl: s.hubURL, hubToken: s.token, dataDir: EngineHost.dataDir(for: s.hubURL).path,
-                     deviceName: deviceName, logLevel: nil, edgeHeaders: s.edgeHeaders, listen: listen)
+                     deviceName: deviceName, logLevel: nil, edgeHeaders: s.edgeHeaders, listen: listen,
+                     accountKey: keys.accountKey()?.base64EncodedString())
     }
 
     private func open(_ api: APIClient) async throws {
         let store = MailStore(api: api)
+        store.holdsAccountKey = keys.accountKey() != nil
         store.onSessionRevoked = { [weak self] in
             Task { await self?.handleRevoked() }
         }
         try await store.load()
         self.store = store
         phase = .ready
+        Task { await self.registerDeviceKey(api) }
+    }
+
+    // MARK: Zero-access
+
+    /// UserDefaults: "hub|public key" once the Hub has this device's key.
+    static let registeredKeyDefault = "deviceKeyRegistered"
+
+    /// Tells the Hub this device's public key (after every sign-in, and once for a sign-in that
+    /// predates device keys), so it seals pushes and pairing boxes to it.
+    private func registerDeviceKey(_ api: APIClient) async {
+        guard !isDemo, let s = saved, let key = keys.deviceKeyOrNew() else { return }
+        let marker = "\(s.hubURL)|\(key.publicKeyBase64)"
+        if UserDefaults.standard.string(forKey: Self.registeredKeyDefault) == marker { return }
+        do {
+            try await api.registerDeviceKey(key.publicKeyBase64)
+            UserDefaults.standard.set(marker, forKey: Self.registeredKeyDefault)
+        } catch {
+            // A Hub that predates device keys (404), or one that is away: tried again next start.
+            Self.log.info("device key registration: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// The encryption password unlocks the Hub (the engine derives the keys on this device; the
+    /// password never leaves it). K comes back and is kept, so this device unlocks by itself from now on.
+    public func unlock(password: String) async throws {
+        guard let store else { return }
+        do {
+            let k = try await store.api.unlockEngine(password: password)
+            try? keys.saveAccountKey(k)
+            store.holdsAccountKey = true
+            store.noteUnlocked()
+        } catch let e as APIError where e.status == 409 {
+            // The account has no encryption password (any more): nothing to unlock.
+            store.noteUnlocked()
+        }
+    }
+
+    /// A wake-up push from a Hub that is locked: start the engine with K so it unlocks. False when
+    /// this device has no K (the app then asks the user to open it).
+    public func wakeToUnlock() async -> Bool {
+        guard saved != nil, let k = keys.accountKey() else { return false }
+        if store == nil {
+            await start()
+        } else {
+            await EngineHost.setAccountKey(k)
+        }
+        // Give the engine a moment to unlock while the system lets the app run.
+        for _ in 0..<20 where EngineHost.status().locked {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return true
+    }
+
+    /// Opens a sealed new-mail push with this device's key.
+    public func openSealedPush(_ sealed: String) -> SealedPushContent? {
+        keys.openPush(sealed)
+    }
+
+    /// The account key sealed to a device asking to sign in, for the approval (nil without one).
+    public func sealedAccountKey(for request: DevicesPairingRequest) -> String? {
+        keys.sealAccountKey(to: request.publicKey)
     }
 
     /// Back from the background. iOS can take the engine's listening socket away while the app is
@@ -219,6 +304,8 @@ public final class AppSession {
         engineEndpoint = nil
         await EngineHost.wipe()
         keychain.delete()
+        keys.deleteAll()
+        UserDefaults.standard.removeObject(forKey: Self.registeredKeyDefault)
         saved = nil
         phase = .signedOut(notice: notice)
     }

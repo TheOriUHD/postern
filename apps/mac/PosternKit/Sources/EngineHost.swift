@@ -35,9 +35,11 @@ public struct EngineRunState: Decodable, Sendable, Hashable {
     public var signedOut: Bool
     public var hubOnline: Bool
     public var pendingChanges: Int
+    /// Zero-access: the Hub keeps the account locked and the engine has no key that opens it yet.
+    public var locked: Bool
     public var error: String?
 
-    enum CodingKeys: String, CodingKey { case running, url, signedOut, hubOnline, pendingChanges, error }
+    enum CodingKeys: String, CodingKey { case running, url, signedOut, hubOnline, pendingChanges, locked, error }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,6 +48,7 @@ public struct EngineRunState: Decodable, Sendable, Hashable {
         signedOut = try c.bool(.signedOut)
         hubOnline = try c.bool(.hubOnline)
         pendingChanges = try c.int(.pendingChanges)
+        locked = (try? c.decodeIfPresent(Bool.self, forKey: .locked)) ?? false
         error = try c.decodeIfPresent(String.self, forKey: .error)
     }
 
@@ -55,6 +58,7 @@ public struct EngineRunState: Decodable, Sendable, Hashable {
         self.signedOut = false
         self.hubOnline = false
         self.pendingChanges = 0
+        self.locked = false
         self.error = error
     }
 }
@@ -69,8 +73,11 @@ public struct EngineConfig: Encodable, Sendable {
     public var edgeHeaders: [String: String]?
     /// "127.0.0.1:port" to come back on the address it had; nil picks a free one.
     public var listen: String?
+    /// Zero-access: the account key K (base64), so the engine unlocks the Hub by itself.
+    public var accountKey: String?
 
-    public init(hubUrl: String, hubToken: String, dataDir: String, deviceName: String, logLevel: String? = nil, edgeHeaders: [String: String]? = nil, listen: String? = nil) {
+    public init(hubUrl: String, hubToken: String, dataDir: String, deviceName: String, logLevel: String? = nil, edgeHeaders: [String: String]? = nil,
+                listen: String? = nil, accountKey: String? = nil) {
         self.hubUrl = hubUrl
         self.hubToken = hubToken
         self.dataDir = dataDir
@@ -78,6 +85,7 @@ public struct EngineConfig: Encodable, Sendable {
         self.logLevel = logLevel
         self.edgeHeaders = edgeHeaders
         self.listen = listen
+        self.accountKey = accountKey
     }
 }
 
@@ -188,6 +196,20 @@ public enum EngineHost {
         return (try? JSONDecoder().decode(EngineRunState.self, from: Data(raw.utf8))) ?? EngineRunState(running: false, error: "unreadable status")
         #else
         return EngineRunState(running: false, error: "engine not linked")
+        #endif
+    }
+
+    /// Gives the running engine the account key (nil forgets it); it unlocks a locked Hub with it.
+    @discardableResult
+    public static func setAccountKey(_ key: Data?) async -> Bool {
+        #if canImport(Engine)
+        let b64 = key?.base64EncodedString() ?? ""
+        return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            // Not the start queue: a start that waits for the Hub mustn't hold the key back.
+            DispatchQueue.global(qos: .userInitiated).async { cont.resume(returning: EngineSetAccountKey(b64)) }
+        }
+        #else
+        return false
         #endif
     }
 

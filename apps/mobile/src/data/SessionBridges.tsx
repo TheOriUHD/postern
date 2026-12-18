@@ -6,6 +6,7 @@ import { Alert, AppState } from "react-native";
 
 import { useSnackbar } from "@/components/Snackbar";
 import { clientLabel, deviceNoun } from "@/lib/device";
+import { sealAccountKeyFor } from "@/lib/deviceKeys";
 import { useDraftOwner } from "@/lib/draftOwner";
 import { syncLocalDrafts } from "@/lib/draftSession";
 import { haptic } from "@/lib/haptics";
@@ -160,8 +161,9 @@ export function SessionBridges() {
             text: "Approve",
             style: "default",
             onPress: () =>
-              void client.api.pairing
-                .approve(req.claimId)
+              // Zero-access: the new device gets the account key sealed to its own key.
+              void sealAccountKeyFor(req.publicKey)
+                .then((sealed) => client.api.pairing.approve(req.claimId, undefined, sealed))
                 .then(() => snack.show({ message: `${req.deviceName} is connected` }))
                 .catch((err: unknown) => snack.show({ message: userMessage(err, "That didn't work. Start again on the new device."), tone: "error" })),
           },

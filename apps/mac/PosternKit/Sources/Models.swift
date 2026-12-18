@@ -102,6 +102,8 @@ public struct AuthResult: Decodable, Sendable {
     public var device: Device
     public var token: String?
     public var edgeHeaders: [String: String]?
+    /// Zero-access: the account key sealed to the device key this sign-in sent (base64).
+    public var sealedAccountKey: String?
 }
 
 // MARK: - Settings
@@ -697,13 +699,17 @@ public struct ChangesPage: Decodable, Sendable {
 
 /// Messages the engine sends on /api/v1/ws (protocol ServerWsMessage).
 public enum ServerMessage: Sendable, Equatable {
-    case hello(cursor: Int64, deviceId: ID)
+    /// `locked`: the Hub keeps the account's data locked and the engine has no key to open it.
+    case hello(cursor: Int64, deviceId: ID, locked: Bool = false)
     case changes(cursor: Int64)
     case engineStatus(hubOnline: Bool, pendingChanges: Int)
     case sessionRevoked
     case notification(MailNotification)
     /// Someone used a "Connect a device" code: approve or deny it (shown wherever the user is).
     case pairingRequest(DevicesPairingRequest)
+    /// Zero-access: the Hub is locked and the engine can't unlock it (it needs the password).
+    case accountLocked
+    case accountUnlocked
     case pong
     case error(code: String, message: String)
     case other(type: String)
@@ -717,8 +723,9 @@ public enum ServerMessage: Sendable, Equatable {
         var code: String?
         var message: String?
         var notification: MailNotification?
+        var locked: Bool?
 
-        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification }
+        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification, locked }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -730,6 +737,7 @@ public enum ServerMessage: Sendable, Equatable {
             code = try? c.decodeIfPresent(String.self, forKey: .code)
             message = try? c.decodeIfPresent(String.self, forKey: .message)
             notification = try? c.decodeIfPresent(MailNotification.self, forKey: .notification)
+            locked = try? c.decodeIfPresent(Bool.self, forKey: .locked)
         }
     }
 
@@ -738,7 +746,9 @@ public enum ServerMessage: Sendable, Equatable {
         switch r.type {
         case "pairing.request":
             return DevicesPairingRequest.parse(String(decoding: data, as: UTF8.self)).map(ServerMessage.pairingRequest) ?? .other(type: r.type)
-        case "hello": return .hello(cursor: r.cursor ?? 0, deviceId: r.deviceId ?? "")
+        case "hello": return .hello(cursor: r.cursor ?? 0, deviceId: r.deviceId ?? "", locked: r.locked ?? false)
+        case "account.locked": return .accountLocked
+        case "account.unlocked": return .accountUnlocked
         case "changes": return .changes(cursor: r.cursor ?? 0)
         case "engine.status": return .engineStatus(hubOnline: r.hubOnline ?? false, pendingChanges: r.pendingChanges ?? 0)
         case "session.revoked": return .sessionRevoked

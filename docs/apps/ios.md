@@ -228,7 +228,9 @@ iOS pauses apps soon after you leave them. While Postern is paused:
 
 - It doesn't fetch mail and keeps no connection to your providers or your Hub.
 - New-mail notifications come from your Hub through the push relay. Your Hub watches your
-  inboxes all the time, so these arrive within seconds.
+  inboxes all the time, so these arrive within seconds. The preview (sender, subject, first
+  lines) is encrypted for your phone: the relay and Apple see only "New mail", and the phone
+  opens it before it shows the notification.
 - Scheduled sends, snoozes, follow-ups and rules are run by your Hub, not by the phone.
 - Mail written while offline waits in the phone's outbox until you open the app again.
 

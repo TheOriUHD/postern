@@ -289,3 +289,22 @@ func TestNewValidates(t *testing.T) {
 		t.Error("project id override")
 	}
 }
+
+func TestSealedMailIsDataOnly(t *testing.T) {
+	b, err := fcm.BuildMessage("hub", push.Message{Token: fcmToken, Priority: "high",
+		Payload: push.Payload{Type: "mail", Title: "New mail", Sealed: "AQID", ThreadID: "t1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]map[string]any
+	_ = json.Unmarshal(b, &v)
+	if _, ok := v["message"]["notification"]; ok {
+		t.Error("a sealed mail push must not carry a notification")
+	}
+	if an := v["message"]["android"].(map[string]any); an["notification"] != nil || an["priority"] != "HIGH" {
+		t.Errorf("android block: %v", an)
+	}
+	if v["message"]["data"].(map[string]any)["sealed"] != "AQID" {
+		t.Error("sealed missing from data")
+	}
+}

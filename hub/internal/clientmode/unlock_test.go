@@ -138,6 +138,14 @@ func TestEngineUnlocksLockedHub(t *testing.T) {
 		t.Fatal("unlocked without the key")
 	}
 
+	// Another device unlocks the Hub (here: the data key directly): the engine notices.
+	hub.must("POST", "/api/v1/account/unlock", map[string]any{"key": enc(dek)}, nil)
+	e.kickUnlock()
+	waitFor("the engine to notice the unlock elsewhere", func() bool { return !e.HubLocked() })
+	stop()
+	stop = startHub()
+	waitFor("the engine to see the lock again", e.HubLocked)
+
 	// A wrong key does nothing; the right one unlocks.
 	e.SetAccountKey(zakeys.Random(32))
 	time.Sleep(300 * time.Millisecond)
@@ -178,6 +186,21 @@ func TestEngineUnlocksLockedHub(t *testing.T) {
 	}
 	if code, _ := eng.do("POST", "/api/v1/account/encryption/key", map[string]any{"password": "nope nope nope"}); code < 400 {
 		t.Fatalf("wrong password via the engine: %d", code)
+	}
+
+	// A client that derived the proof itself marks it: the engine passes it on as is.
+	req, _ := http.NewRequest("POST", e.URL()+"/api/v1/account/encryption/key", strings.NewReader(`{"password":"`+keys.AuthKey+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+e.Token())
+	req.Header.Set("X-MC-Client", "ios")
+	req.Header.Set("X-Postern-Password-Proof", "1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("pre-derived proof via the engine: %d", res.StatusCode)
 	}
 }
 

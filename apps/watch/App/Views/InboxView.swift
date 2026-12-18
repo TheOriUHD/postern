@@ -105,6 +105,14 @@ struct InboxView: View {
         if model.inbox.threads.isEmpty {
             if !model.hasLoaded {
                 ProgressView()
+            } else if model.locked {
+                ContentUnavailableView {
+                    Label(String(localized: "Mail Locked"), systemImage: "lock.fill")
+                } description: {
+                    Text(String(localized: "Open Postern on your iPhone to unlock your mail."))
+                } actions: {
+                    Button(String(localized: "Try Again")) { Task { await model.refresh() } }
+                }
             } else if model.connection == .offline {
                 ContentUnavailableView {
                     Label(String(localized: "Can't Reach Your Hub"), systemImage: "wifi.exclamationmark")

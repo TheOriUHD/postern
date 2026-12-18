@@ -36,6 +36,8 @@ public static partial class EngineProtocol
     public const string TokenEnv = "POSTERN_HUB_TOKEN";
     /// <summary>Environment variable for the access-gateway headers (a JSON object).</summary>
     public const string EdgeEnv = "POSTERN_HUB_EDGE_HEADERS";
+    /// <summary>Environment variable for the zero-access account key (32 bytes, base64); the engine unsets it after reading.</summary>
+    public const string AccountKeyEnv = "POSTERN_ACCOUNT_KEY";
     private static readonly string[] LegacyEnv = ["MC_HUB_EDGE_HEADERS", "MC_HUB_TOKEN"];
 
     /// <summary>Only the two protocol events count; the ready URL must be plain http on loopback with a port.</summary>
@@ -72,7 +74,7 @@ public static partial class EngineProtocol
     /// The engine's environment: the inherited one plus the token and JSON logs; stray gateway
     /// headers or legacy MC_* names from the app's own environment are never passed on.
     /// </summary>
-    public static Dictionary<string, string?> Environment(IReadOnlyDictionary<string, string?> inherited, string hubToken, IReadOnlyDictionary<string, string>? edgeHeaders)
+    public static Dictionary<string, string?> Environment(IReadOnlyDictionary<string, string?> inherited, string hubToken, IReadOnlyDictionary<string, string>? edgeHeaders, byte[]? accountKey = null)
     {
         var env = new Dictionary<string, string?>(inherited, StringComparer.OrdinalIgnoreCase)
         {
@@ -80,6 +82,8 @@ public static partial class EngineProtocol
             ["POSTERN_LOG_FORMAT"] = "json",
         };
         env.Remove(EdgeEnv);
+        env.Remove(AccountKeyEnv);
+        if (accountKey is { Length: 32 }) env[AccountKeyEnv] = Convert.ToBase64String(accountKey);
         foreach (var k in LegacyEnv) env.Remove(k);
         var edge = Auth.EdgeHeaders.Usable(edgeHeaders);
         if (edge is not null) env[EdgeEnv] = JsonSerializer.Serialize(edge, PosternJsonContext.Default.DictionaryStringString);

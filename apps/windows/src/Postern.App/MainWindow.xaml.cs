@@ -165,6 +165,7 @@ public sealed partial class MainWindow : Window
         s.StatusChanged += OnStatusChanged;
         s.Notified += n => { if (_session == s) OnNotified(s, n); };
         s.PairingRequested += p => { if (_session == s) OnPairingRequested(s, p); };
+        s.AccountLockChanged += locked => { if (_session == s) OnAccountLockChanged(s, locked); };
         s.InboxUnreadChanged += _ => { if (_session == s) UpdateBadge(); };
         s.SettingsChanged += () =>
         {
@@ -409,7 +410,34 @@ public sealed partial class MainWindow : Window
         {
             if (_mail is not null) _mail.ShowNotice(message, error, ms, label, action);
         });
-        _ = Views.Settings.PairingApprovalDialog.ShowAsync(ctx, p.ClaimId, p.DeviceName, p.Client, p.ExpiresAt, p.Code ?? "");
+        _ = Views.Settings.PairingApprovalDialog.ShowAsync(ctx, p.ClaimId, p.DeviceName, p.Client, p.ExpiresAt, p.Code ?? "", p.PublicKey);
+    }
+
+    private DateTimeOffset _unlockDeclinedAt = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// Zero-access: the Hub is locked and this computer holds no key that unlocks it: ask for the
+    /// password. After "Not now", ask again only after a while (the engine keeps reporting it).
+    /// </summary>
+    private void OnAccountLockChanged(AppSession s, bool locked)
+    {
+        if (!locked)
+        {
+            Views.Settings.UnlockDialog.Dismiss();
+            _unlockDeclinedAt = DateTimeOffset.MinValue;
+            return;
+        }
+        if (DateTimeOffset.UtcNow - _unlockDeclinedAt < TimeSpan.FromMinutes(15)) return;
+        var ctx = new Views.Settings.SettingsContext(s, this, (message, label, action, error, ms) =>
+        {
+            if (_mail is not null) _mail.ShowNotice(message, error, ms, label, action);
+        });
+        _ = ShowUnlockAsync(s, ctx);
+    }
+
+    private async Task ShowUnlockAsync(AppSession s, Views.Settings.SettingsContext ctx)
+    {
+        if (await Views.Settings.UnlockDialog.ShowAsync(ctx) && _session == s && s.AccountLocked) _unlockDeclinedAt = DateTimeOffset.UtcNow;
     }
 
     /// <summary>--open TARGET (Debug): settings[:section], compose, palette.</summary>

@@ -9,6 +9,7 @@ import { Button, Text } from "@/components/ui";
 import { useSession } from "@/data/ClientProvider";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { CLIENT_KIND, deviceName, deviceNoun } from "@/lib/device";
+import { devicePublicKey } from "@/lib/deviceKeys";
 import { haptic } from "@/lib/haptics";
 import { hubHost, isInsecurePublicHub, isPrivateHost, normalizeHubUrl, wasTypedPairing } from "@/lib/session";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -48,7 +49,9 @@ export default function Pairing() {
       void (async () => {
         let claim: PairingClaim;
         try {
-          claim = await api.pairing.claim({ code, client: CLIENT_KIND, deviceName: name });
+          // Zero-access: the approving device seals the account key to this device's key.
+          const publicKey = await devicePublicKey();
+          claim = await api.pairing.claim({ code, client: CLIENT_KIND, deviceName: name, ...(publicKey ? { publicKey } : {}) });
         } catch (err) {
           if (signal.aborted) return;
           haptic.error();
@@ -67,6 +70,7 @@ export default function Pairing() {
         setPhase({ kind: "waiting", claim });
         const deadline = Date.parse(claim.expiresAt) || Date.now() + 5 * 60_000;
         let auth: NonNullable<Awaited<ReturnType<typeof api.pairing.status>>["auth"]> | null = null;
+        let sealedAccountKey: string | undefined;
         while (!signal.aborted && !auth) {
           await new Promise((r) => setTimeout(r, POLL_MS));
           if (signal.aborted) return;
@@ -79,6 +83,7 @@ export default function Pairing() {
             if (signal.aborted) return;
             if (status.status === "approved" && status.auth) {
               auth = status.auth;
+              sealedAccountKey = status.sealedAccountKey ?? status.auth.sealedAccountKey;
             } else if (status.status === "denied") {
               haptic.error();
               setPhase({ kind: "failed", message: "The request was declined on your other device.", retry: false });
@@ -101,7 +106,7 @@ export default function Pairing() {
         setPhase({ kind: "approved" });
         haptic.success();
         try {
-          await signIn(hub, { ...auth, edgeHeaders: auth.edgeHeaders ?? edge ?? undefined });
+          await signIn(hub, { ...auth, edgeHeaders: auth.edgeHeaders ?? edge ?? undefined, ...(sealedAccountKey ? { sealedAccountKey } : {}) });
         } catch (err) {
           if (signal.aborted) return;
           haptic.error();

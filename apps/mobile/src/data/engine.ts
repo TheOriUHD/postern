@@ -3,6 +3,7 @@ import * as Crypto from "expo-crypto";
 import { Directory } from "expo-file-system";
 
 import { CLIENT_KIND, deviceName } from "@/lib/device";
+import { storedAccountKey } from "@/lib/deviceKeys";
 import type { StoredSession } from "@/lib/session";
 import type { EdgeHeaders } from "@postern/protocol";
 
@@ -122,6 +123,9 @@ function startRoute(session: HubSession, opts: { timeoutMs: number }): Promise<{
     // engine running with a token this JS context doesn't know: restart it.
     if (MailEngine.status().running) await MailEngine.stop().catch(() => undefined);
 
+    // Zero-access: the engine unlocks a locked Hub with the account key kept on this device.
+    const accountKey = await storedAccountKey();
+
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const started = MailEngine.start({
@@ -130,6 +134,7 @@ function startRoute(session: HubSession, opts: { timeoutMs: number }): Promise<{
       dataDir,
       deviceName: deviceName(),
       ...(session.edgeHeaders ? { edgeHeaders: session.edgeHeaders } : {}),
+      ...(accountKey ? { accountKey } : {}),
     });
     // If we give up waiting, stop the engine once its start settles.
     started.then(
@@ -181,6 +186,16 @@ export function wipeEngine(): Promise<void> {
 
 export type EngineHealth = "running" | "stopped" | "signedOut";
 
+/** Zero-access: the engine says the Hub keeps this user's mail locked and it has no key that unlocks it. */
+export function engineLocked(): boolean {
+  return MailEngine.status().locked === true;
+}
+
+/** Zero-access: hands the running engine the account key (it unlocks the Hub with it). */
+export function giveEngineAccountKey(key: string): Promise<boolean> {
+  return MailEngine.setAccountKey(key);
+}
+
 export function engineHealth(): EngineHealth {
   const s = MailEngine.status();
   if (s.signedOut === true || s.state === "signedOut" || s.event === "signedOut") return "signedOut";
@@ -206,7 +221,7 @@ export async function engineAnswers(baseUrl: string, timeoutMs = 1500): Promise<
 }
 
 /** The Hub's API with this device's token and Cloudflare Access key (bypassing the engine). */
-function hubApi(session: HubSession): ApiClient {
+export function hubApi(session: HubSession): ApiClient {
   return new ApiClient({
     baseUrl: session.hubUrl,
     client: CLIENT_KIND,

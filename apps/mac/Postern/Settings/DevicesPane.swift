@@ -152,6 +152,7 @@ struct DevicesPane: View {
 /// PairingApprovals). `approval` stays for a request handed in directly.
 struct PairDeviceSheet: View {
     @Environment(SettingsStore.self) private var store
+    @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var code: SettingsLoad<DevicesPairingCode> = .loading
     @State private var attempt = 0
@@ -274,7 +275,11 @@ struct PairDeviceSheet: View {
             decision.error = nil
             defer { decision.busy = false }
             do {
-                if approve { try await store.api.approvePairing(r.claimId, password: password.isEmpty ? nil : password) } else { try await store.api.denyPairing(r.claimId) }
+                if approve {
+                    try await store.api.approvePairing(r.claimId, password: password.isEmpty ? nil : password, sealedAccountKey: session.sealedAccountKey(for: r))
+                } else {
+                    try await store.api.denyPairing(r.claimId)
+                }
                 result = approve ? "\(r.deviceName) is signed in" : "Sign-in denied"
                 request = nil
             } catch {

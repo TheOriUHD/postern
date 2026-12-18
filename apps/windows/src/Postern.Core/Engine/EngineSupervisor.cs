@@ -36,6 +36,8 @@ public sealed record EngineOptions
     public required string DataDir { get; init; }
     public required string HubToken { get; init; }
     public IReadOnlyDictionary<string, string>? EdgeHeaders { get; init; }
+    /// <summary>Zero-access: the account key K at each (re)start (read every time, so a key that arrived later is passed on), or null.</summary>
+    public Func<byte[]?>? AccountKey { get; init; }
     /// <summary>Port of an earlier run (0: let the OS pick). Kept stable so the engine's address stays the same.</summary>
     public int RememberedPort { get; init; }
     public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -166,7 +168,7 @@ public sealed class EngineSupervisor : IAsyncDisposable
         var args = EngineProtocol.Arguments(_o.HubOrigin, _o.DataDir, _port);
         LastArguments = args;
         var inherited = _o.InheritedEnvironment ?? CurrentEnvironment();
-        var env = EngineProtocol.Environment(inherited, _o.HubToken, _o.EdgeHeaders);
+        var env = EngineProtocol.Environment(inherited, _o.HubToken, _o.EdgeHeaders, _o.AccountKey?.Invoke());
         _log($"\n--- {DateTimeOffset.Now:O} starting engine for {_o.HubOrigin} ({string.Join(' ', args)})");
 
         var proc = _factory.Create(new EngineStartInfo(_o.EnginePath, args, env));

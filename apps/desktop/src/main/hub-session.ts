@@ -52,7 +52,8 @@ import { normalizeHubUrl, sameOrigin } from "./policy";
 import { flushPendingMailto } from "./routing";
 import { hubDataDirIn, reattachAction, retarget } from "./shell-policy";
 import { state, transition } from "./state";
-import { clearToken, hasToken, loadEdgeHeaders, loadToken, saveToken, tokensPersist } from "./token-store";
+import { clearToken, hasToken, loadAccountKey, loadEdgeHeaders, loadToken, saveToken, tokensPersist } from "./token-store";
+import { registerDeviceKey } from "./account-key";
 import { setBadge } from "./tray";
 import {
   closeHubWindows,
@@ -409,7 +410,7 @@ async function reattach(sup: EngineSupervisor, ep: EngineEndpoint): Promise<void
 /** The device token (and the gateway headers with it) for a Hub, if this computer has one. */
 function savedCredentials(hubUrl: string): HubCredentials | null {
   const token = loadToken(hubUrl);
-  return token ? { token, edgeHeaders: loadEdgeHeaders(hubUrl) } : null;
+  return token ? { token, edgeHeaders: loadEdgeHeaders(hubUrl), accountKey: loadAccountKey(hubUrl) } : null;
 }
 
 /** This computer's session at the Hub ended: the user signed out, or the Hub ended it. */
@@ -495,6 +496,8 @@ function startDirect(hubUrl: string, name: string, creds: HubCredentials, route:
     }
     await leaveMode("direct", hubUrl);
     engine = sup;
+    // Zero-access: the Hub learns this computer's device key (one made at sign-in, or now).
+    void registerDeviceKey(sup).catch(() => undefined);
     const signedIn = await signInLocally(ep);
     if (engine !== sup) return failed("cancelled", { title: "Cancelled", detail: "" });
     activate("direct", hubUrl, name, ep.url, route);
@@ -590,7 +593,7 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
   });
   if (cancelled()) return CANCELLED;
   if (!signIn.ok) return fail(signIn.code, signIn.title, signIn.detail, signIn.raw);
-  saveToken(hubUrl, signIn.token, signIn.edgeHeaders);
+  saveToken(hubUrl, signIn.token, signIn.edgeHeaders, { deviceKey: signIn.deviceKey, accountKey: signIn.accountKey });
   let result: CheckOk = res;
   if (res.gateway) {
     // Behind Access the Hub's information was out of reach until now: check it (name, API version) with the new headers.
@@ -603,7 +606,7 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
     }
   }
   progress({ phase: "starting", ...CONNECT_PROGRESS.signedIn() });
-  const r = await startDirect(hubUrl, name, { token: signIn.token, edgeHeaders: signIn.edgeHeaders });
+  const r = await startDirect(hubUrl, name, { token: signIn.token, edgeHeaders: signIn.edgeHeaders, accountKey: signIn.accountKey });
   if (cancelled()) return CANCELLED;
   return r.ok ? result : r;
 }

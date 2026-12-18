@@ -64,7 +64,8 @@ public enum HubSignIn {
         return host == "localhost" || host == "127.0.0.1" || host == "::1" || host.hasSuffix(".localhost") || host.hasSuffix(".test") || host.hasSuffix(".local")
     }
 
-    public static func loginURL(hub: URL, pkce: PKCE, deviceName: String) -> URL {
+    /// `deviceKey`: this device's public key; the page seals the account key to it (zero-access).
+    public static func loginURL(hub: URL, pkce: PKCE, deviceName: String, deviceKey: DeviceKey? = nil) -> URL {
         var c = URLComponents(url: hub, resolvingAgainstBaseURL: false)!
         c.path = (c.path.hasSuffix("/") ? String(c.path.dropLast()) : c.path) + "/app-login"
         c.queryItems = [
@@ -75,6 +76,7 @@ public enum HubSignIn {
             .init(name: "client", value: APIClient.clientKind),
             .init(name: "device_name", value: deviceName),
         ]
+        if let deviceKey { c.queryItems?.append(.init(name: "device_key", value: deviceKey.publicKeyBase64URL)) }
         return c.url!
     }
 

@@ -13,6 +13,12 @@
  * {hub}/cdn-cgi/access/authorized; the navigation policy allows that detour.
  * The redirect and the exchange then hand the app the Access service-token
  * headers (`edge`, AuthResult.edgeHeaders) it needs for every later request.
+ *
+ * Zero-access (docs/dev/ZERO-ACCESS.md, "App sign-in"): each sign-in makes a
+ * device key; its public half goes in the page's URL (`device_key`). When the
+ * account has an encryption password and the page holds the account key K, it
+ * seals K to that key, and `app-token` hands the box back
+ * (AuthResult.sealedAccountKey). This window opens it; K never reaches a page.
  */
 import { app, BrowserWindow, session, type Session } from "electron";
 import os from "node:os";
@@ -33,13 +39,23 @@ import { registerSignInContents, signInContext } from "./navigation";
 import { originOf, sameOrigin } from "./policy";
 import { state } from "./state";
 import { background } from "./windows";
+import { newDeviceKey, openAccountKey, publicKeyParam, type DeviceKeyPair } from "./zero-access";
 
 /** In-memory session: the Hub's browser cookies don't outlive the sign-in. */
 export const SIGN_IN_PARTITION = "mailclient-hub-sign-in";
 const SIGN_IN_TIMEOUT_MS = 15 * 60 * 1000;
 
 export type SignInResult =
-  | { ok: true; token: string; auth: AuthResult; edgeHeaders: EdgeHeaders | null }
+  | {
+      ok: true;
+      token: string;
+      auth: AuthResult;
+      edgeHeaders: EdgeHeaders | null;
+      /** The device key registered with this sign-in. */
+      deviceKey: DeviceKeyPair;
+      /** The account key K (base64) when the sign-in page sealed it to this computer, else null. */
+      accountKey: string | null;
+    }
   | { ok: false; code: "sign_in_cancelled" | "sign_in_failed"; title: string; detail: string; raw?: string };
 
 export interface SignInHooks {
@@ -78,7 +94,7 @@ function fail(code: "sign_in_cancelled" | "sign_in_failed", title: string, detai
  * from the sign-in redirect (needed to get through Access at all); the ones in
  * the answer win when present.
  */
-async function exchange(hubUrl: string, code: string, codeVerifier: string, redirectEdge: EdgeHeaders | null): Promise<SignInResult> {
+async function exchange(hubUrl: string, code: string, codeVerifier: string, redirectEdge: EdgeHeaders | null, deviceKey: DeviceKeyPair): Promise<SignInResult> {
   let res: HubResponse;
   try {
     res = await hubRequest(`${hubUrl}/api/v1/auth/app-token`, {
@@ -111,7 +127,16 @@ async function exchange(hubUrl: string, code: string, codeVerifier: string, redi
   if (!auth || typeof auth.token !== "string" || !auth.token) {
     return fail("sign_in_failed", "Couldn't finish signing in", "Your Hub answered, but without a sign-in for this computer. Update your Hub and try again.");
   }
-  return { ok: true, token: auth.token, auth, edgeHeaders: usableEdgeHeaders(auth.edgeHeaders) ?? redirectEdge };
+  let accountKey: string | null = null;
+  if (typeof auth.sealedAccountKey === "string" && auth.sealedAccountKey) {
+    try {
+      accountKey = openAccountKey(deviceKey, auth.sealedAccountKey);
+    } catch (err) {
+      // Not fatal: the app asks for the password once when the Hub is locked.
+      console.warn("[direct] the account key from the sign-in can't be opened:", err instanceof Error ? err.message : err);
+    }
+  }
+  return { ok: true, token: auth.token, auth, edgeHeaders: usableEdgeHeaders(auth.edgeHeaders) ?? redirectEdge, deviceKey, accountKey };
 }
 
 /** Signs the Hub's browser session in the sign-in window out (it was only needed for consent). */
@@ -139,7 +164,13 @@ async function dropBrowserSession(win: BrowserWindow, hubUrl: string): Promise<v
 export function signInThroughHub(hubUrl: string, hubName: string, parent: BrowserWindow | null, hooks: SignInHooks = {}): Promise<SignInResult> {
   const hubOrigin = originOf(hubUrl) ?? hubUrl;
   const pkce = createPkce();
-  const startUrl = appLoginUrl(hubOrigin, { state: pkce.state, challenge: pkce.challenge, deviceName: desktopDeviceName(process.platform, os.hostname()) });
+  const deviceKey = newDeviceKey();
+  const startUrl = appLoginUrl(hubOrigin, {
+    state: pkce.state,
+    challenge: pkce.challenge,
+    deviceName: desktopDeviceName(process.platform, os.hostname()),
+    deviceKey: publicKeyParam(deviceKey),
+  });
   const isMac = process.platform === "darwin";
   const win = new BrowserWindow({
     width: 520,
@@ -201,7 +232,7 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
       if (!win.isDestroyed()) win.hide();
       hooks.onFinishing?.();
       void (async () => {
-        const r = await exchange(hubOrigin, parsed.code, pkce.verifier, parsed.edgeHeaders ?? null);
+        const r = await exchange(hubOrigin, parsed.code, pkce.verifier, parsed.edgeHeaders ?? null, deviceKey);
         await dropBrowserSession(win, hubOrigin);
         settle(r);
       })();

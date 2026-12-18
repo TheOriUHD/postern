@@ -17,9 +17,14 @@ extension APIClient {
         try await send("POST", "/api/v1/pairing")
     }
 
-    /// Approve a claim. `password`: needed when the Hub answers 403 `reauth_required`.
-    public func approvePairing(_ claimId: ID, password: String? = nil) async throws {
-        try await sendNoContent("POST", "/api/v1/pairing/claims/\(Self.escape(claimId))/approve", json: password.map { ["password": $0] })
+    /// Approve a claim. `password`: needed when the Hub answers 403 `reauth_required` (the engine
+    /// turns it into the derived sign-in key for an account with an encryption password).
+    /// `sealedAccountKey`: the account key sealed to the new device (ZeroAccessKeys.sealAccountKey).
+    public func approvePairing(_ claimId: ID, password: String? = nil, sealedAccountKey: String? = nil) async throws {
+        var body: [String: String] = [:]
+        if let password { body["password"] = password }
+        if let sealedAccountKey { body["sealedAccountKey"] = sealedAccountKey }
+        try await sendNoContent("POST", "/api/v1/pairing/claims/\(Self.escape(claimId))/approve", json: body.isEmpty ? nil : body)
     }
 
     public func denyPairing(_ claimId: ID) async throws {

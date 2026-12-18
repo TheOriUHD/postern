@@ -50,6 +50,8 @@ final class AppModel {
     private(set) var isRefreshing = false
     private(set) var isLoadingMore = false
     private(set) var hasLoaded = false
+    /// Zero-access: the Hub keeps the mail locked until the iPhone (or another device) unlocks it.
+    private(set) var locked = false
     private(set) var connection: Connection = .unknown
     private(set) var lastUpdated: Date?
 
@@ -152,6 +154,7 @@ final class AppModel {
     /// Any answer that says the session is gone ends the sign-in on the watch.
     private func handle(_ error: Error) -> Bool {
         guard let e = error as? APIError else { return false }
+        locked = e.isLocked
         if e.isUnauthorized {
             signOutLocally(notice: String(localized: "This watch was signed out. Connect it again from your iPhone."))
             return true
@@ -177,6 +180,7 @@ final class AppModel {
         do {
             let (page, route) = try await pageResult
             noteRoute(route)
+            locked = false
             inbox.replaceFirstPage(page)
             if let (counts, _) = await countsResult { inboxUnread = counts.unread(view: "inbox") }
             if let (list, _) = await mailboxesResult { mailboxes = list.sorted { $0.sortOrder < $1.sortOrder } }

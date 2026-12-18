@@ -50,6 +50,9 @@ test("app-login URL carries the PKCE request", () => {
   assert.equal(u.searchParams.get("code_challenge_method"), "S256");
   assert.equal(u.searchParams.get("client"), "desktop");
   assert.equal(u.searchParams.get("device_name"), "Postern on Ada's Mac");
+  assert.equal(u.searchParams.get("device_key"), null, "no device key, no parameter");
+  const withKey = new URL(appLoginUrl("https://hub.example.com", { state: "S", challenge: "C", deviceName: "x", deviceKey: "BAb-_x" }));
+  assert.equal(withKey.searchParams.get("device_key"), "BAb-_x");
 });
 
 test("auth redirect parsing checks the state", () => {
@@ -231,4 +234,13 @@ test("engine environment: token and gateway headers, never on argv", () => {
   // Legacy (pre-Postern) names from the app's environment are dropped too: the engine would read them as a fallback.
   const legacy = engineEnv({ MC_HUB_EDGE_HEADERS: '{"X-Stray":"1"}', MC_HUB_TOKEN: "stale" }, undefined, "t", null);
   assert.ok(!("MC_HUB_EDGE_HEADERS" in legacy) && !("MC_HUB_TOKEN" in legacy));
+});
+
+test("engine environment: the account key only when it is one, never a stray one", () => {
+  const k = Buffer.alloc(32, 9).toString("base64");
+  assert.equal(engineEnv({}, undefined, "t", null, k).POSTERN_ACCOUNT_KEY, k);
+  for (const bad of [null, undefined, "", "abc", Buffer.alloc(16).toString("base64"), k.slice(0, -1) + "!"]) {
+    const e = engineEnv({ POSTERN_ACCOUNT_KEY: "stray" }, undefined, "t", null, bad);
+    assert.ok(!("POSTERN_ACCOUNT_KEY" in e), String(bad));
+  }
 });

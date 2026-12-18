@@ -131,6 +131,20 @@ let threadJSON = #"""
         } catch { Issue.record("\(error)") }
     }
 
+    /// Zero-access: a locked Hub sends the user to the iPhone, which can unlock it.
+    @Test func lockedHub() async {
+        let t = FakeTransport()
+        t.answers["GET /api/v1/counts"] = (423, #"{"error":{"code":"locked","message":"Your data is locked."}}"#)
+        do {
+            _ = try await client(t).counts()
+            Issue.record("expected an error")
+        } catch let e as APIError {
+            #expect(e.isLocked)
+            #expect(!e.isUnauthorized)
+            #expect(e.errorDescription == "Open Postern on your iPhone to unlock your mail.")
+        } catch { Issue.record("\(error)") }
+    }
+
     @Test func commandBatchFailsOnFirstRefusal() async throws {
         let t = FakeTransport()
         t.answers["POST /api/v1/commands"] = (200, #"{"results":[{"id":"a","ok":true},{"id":"b","ok":false,"error":{"code":"not_found","message":"Gone"}}]}"#)

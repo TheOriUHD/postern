@@ -150,7 +150,22 @@ struct ThreadListView: View {
         // A dropped connection usually comes back within a second or two (back from the
         // background, the engine restarting): only a longer one is worth a banner.
         let offline = longOffline && store.connection != .online
-        if offline || !store.hubOnline {
+        if store.locked {
+            // Zero-access: the Hub keeps the mail locked. Tapping brings the unlock prompt back.
+            Button { store.unlockPromptHidden = false } label: {
+                Label("Mail locked · Unlock", systemImage: "lock.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.orange)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .transition(.opacity)
+        } else if offline || !store.hubOnline {
             // A small pill in the navigation bar, centred between its buttons: the list keeps its
             // place and the title stays where it is.
             Label(offline ? "Reconnecting…" : "Hub offline · changes sync later",
@@ -188,7 +203,7 @@ struct ThreadListView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             ZStack { banner }
-                .animation(.snappy(duration: 0.25), value: [longOffline && store.connection != .online, store.hubOnline])
+                .animation(.snappy(duration: 0.25), value: [longOffline && store.connection != .online, store.hubOnline, store.locked])
         }
         if selecting {
             ToolbarItem(placement: .confirmationAction) {

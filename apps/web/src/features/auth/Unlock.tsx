@@ -1,6 +1,7 @@
 import { ApiError } from "@postern/core";
 import { Lock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { desktop } from "../../app/client";
 import { useMC, useSession } from "../../app/session";
 import { Dialog, Spinner } from "../../components/ui";
 import { t } from "../../lib/i18n";
@@ -9,10 +10,15 @@ import { t } from "../../lib/i18n";
  * Zero-access encryption (docs/dev/ZERO-ACCESS.md): when the Hub restarted, the user's data is
  * locked until a device sends the key. This device does that by itself when it still holds the
  * account key; otherwise it asks for the password once.
+ *
+ * Served by a device engine (desktop and native apps), the engine holds the key and unlocks by
+ * itself: the page asks only when the engine says it can't (its hello, `account.locked`), and
+ * the password goes to the engine, which keeps the key for next time.
  */
 export function UnlockGate() {
   const mc = useMC();
-  const { status } = useSession();
+  const { status, engine } = useSession();
+  const viaEngine = engine !== null;
   const [ask, setAsk] = useState(false);
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +46,17 @@ export function UnlockGate() {
 
   useEffect(() => {
     if (status !== "signedIn") return;
+    if (viaEngine) {
+      const a = mc.sync.events.on("locked", () => setAsk(true));
+      const b = mc.sync.events.on("unlocked", () => {
+        setAsk(false);
+        setPw("");
+      });
+      return () => {
+        a();
+        b();
+      };
+    }
     void check();
     const a = mc.api.events.on("locked", () => void check());
     const b = mc.sync.events.on("locked", () => void check());
@@ -47,18 +64,28 @@ export function UnlockGate() {
       a();
       b();
     };
-  }, [mc, status, check]);
+  }, [mc, status, check, viaEngine]);
+
+  const unlockViaEngine = async () => {
+    if (desktop?.unlockAccount) {
+      const r = await desktop.unlockAccount(pw);
+      if (!r.ok) throw new Error(r.code === "wrong_password" || r.status === 403 ? t("That password doesn't unlock your data.") : r.message);
+      return;
+    }
+    await mc.api.request("POST", "/engine/unlock", { body: { password: pw } });
+  };
 
   const unlock = async () => {
     setBusy(true);
     setError(null);
     try {
-      await mc.zeroAccess.unlockWithPassword(pw);
+      if (viaEngine) await unlockViaEngine();
+      else await mc.zeroAccess.unlockWithPassword(pw);
       setAsk(false);
       setPw("");
       void mc.sync.pull();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("That password doesn't unlock your data."));
+      setError(e instanceof ApiError ? (e.status === 403 ? t("That password doesn't unlock your data.") : e.message) : e instanceof Error && e.message ? e.message : t("That password doesn't unlock your data."));
     } finally {
       setBusy(false);
     }

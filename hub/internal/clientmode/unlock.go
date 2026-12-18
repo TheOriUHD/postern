@@ -30,6 +30,9 @@ type unlocker struct {
 	key    []byte // the account key K, nil when the app has none
 	locked atomic.Bool
 	kick   chan struct{}
+	// announced: account.locked went out for this locked period (sent once; new
+	// connections see the lock in the engine's hello).
+	announced atomic.Bool
 }
 
 // SetAccountKey gives the engine the account key (32 bytes, nil to forget
@@ -84,7 +87,13 @@ func (e *Engine) unlockLoop(ctx context.Context) {
 		}
 		k := e.accountKey()
 		if k == nil {
-			e.ws.broadcast([]byte(`{"type":"account.locked"}`))
+			// Another device may unlock the Hub meanwhile: look again while locked.
+			if still, err := e.hubStillLocked(ctx); err == nil && !still {
+				e.unlockedElsewhere()
+				continue
+			}
+			e.announceLocked()
+			e.recheckUnlockIn(ctx, 30*time.Second)
 			continue
 		}
 		err := e.unlockHub(ctx, k)
@@ -92,7 +101,7 @@ func (e *Engine) unlockLoop(ctx context.Context) {
 		case err == nil:
 			e.za.locked.Store(false)
 			e.log.Info("unlocked the Hub with the account key")
-			e.ws.broadcast([]byte(`{"type":"account.unlocked"}`))
+			e.announceUnlocked()
 			e.kickPull()
 			e.scheduleVaultRefresh()
 		case ctx.Err() != nil:
@@ -101,16 +110,51 @@ func (e *Engine) unlockLoop(ctx context.Context) {
 			e.log.Warn("unlock the Hub", "err", err)
 			// The key is wrong (the password was changed elsewhere) or the Hub
 			// didn't answer: the app asks; try again in a minute or with a new key.
-			e.ws.broadcast([]byte(`{"type":"account.locked"}`))
-			go func() {
-				select {
-				case <-ctx.Done():
-				case <-time.After(time.Minute):
-					e.kickUnlock()
-				}
-			}()
+			e.announceLocked()
+			e.recheckUnlockIn(ctx, time.Minute)
 		}
 	}
+}
+
+func (e *Engine) announceLocked() {
+	if !e.za.announced.Swap(true) {
+		e.ws.broadcast([]byte(`{"type":"account.locked"}`))
+	}
+}
+
+func (e *Engine) announceUnlocked() {
+	e.za.announced.Store(false)
+	e.ws.broadcast([]byte(`{"type":"account.unlocked"}`))
+}
+
+// recheckUnlockIn runs the unlock loop again after d (one pending timer is enough: kicks merge).
+func (e *Engine) recheckUnlockIn(ctx context.Context, d time.Duration) {
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(d):
+			e.kickUnlock()
+		}
+	}()
+}
+
+// hubStillLocked asks the Hub whether this user's data is still locked.
+func (e *Engine) hubStillLocked(ctx context.Context) (bool, error) {
+	var enc struct {
+		Locked bool `json:"locked"`
+	}
+	if err := e.hub.doJSON(ctx, http.MethodGet, "/api/v1/account/encryption", nil, &enc); err != nil {
+		return true, err
+	}
+	return enc.Locked, nil
+}
+
+// unlockedElsewhere: another device unlocked the Hub.
+func (e *Engine) unlockedElsewhere() {
+	e.za.locked.Store(false)
+	e.announceUnlocked()
+	e.kickPull()
+	e.scheduleVaultRefresh()
 }
 
 // unlockHub sends the Hub the user's data key, unwrapped with K.
@@ -218,7 +262,7 @@ func (e *Engine) handleUnlockWithPassword(w http.ResponseWriter, r *http.Request
 	}
 	e.SetAccountKey(k)
 	e.za.locked.Store(false)
-	e.ws.broadcast([]byte(`{"type":"account.unlocked"}`))
+	e.announceUnlocked()
 	e.kickPull()
 	e.scheduleVaultRefresh()
 	return httpx.OK(w, map[string]string{"accountKey": base64.StdEncoding.EncodeToString(k)})
@@ -233,6 +277,10 @@ var passwordPath = regexp.MustCompile(`^/api/v1/(account|account/totp/disable|ac
 // never sees that password). Apps send what the user typed, as before.
 func (e *Engine) withPasswordProof(r *http.Request) error {
 	if r.Method == http.MethodGet || !passwordPath.MatchString(r.URL.Path) || r.Body == nil {
+		return nil
+	}
+	// The client (packages/core) already derived the proof itself.
+	if r.Header.Get("X-Postern-Password-Proof") != "" {
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))

@@ -297,6 +297,12 @@ func BuildMessage(hubID string, m push.Message) ([]byte, error) {
 	}
 	switch p.Type {
 	case push.TypeMail:
+		if p.Sealed != "" {
+			// Only the app can open the preview: a data-only message its
+			// handler turns into the notification (only apps that registered
+			// a device key get sealed pushes, so they all have that handler).
+			break
+		}
 		title := p.Title
 		if title == "" {
 			title = push.DefaultAlertTitle

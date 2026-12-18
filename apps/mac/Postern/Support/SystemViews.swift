@@ -29,6 +29,7 @@ struct PairingApprovalView: View {
     let request: DevicesPairingRequest
     let api: APIClient
     let done: () -> Void
+    @Environment(AppSession.self) private var session
     @State private var needPassword = false
     @State private var password = ""
     @State private var busy = false
@@ -112,7 +113,12 @@ struct PairingApprovalView: View {
             error = nil
             defer { busy = false }
             do {
-                if approve { try await api.approvePairing(request.claimId, password: password.isEmpty ? nil : password) } else { try await api.denyPairing(request.claimId) }
+                if approve {
+                    // The account key goes along, sealed to the new device: it opens the mail without the password.
+                    try await api.approvePairing(request.claimId, password: password.isEmpty ? nil : password, sealedAccountKey: session.sealedAccountKey(for: request))
+                } else {
+                    try await api.denyPairing(request.claimId)
+                }
                 result = approve ? String(localized: "\(request.deviceName) is signed in") : String(localized: "Sign-in denied")
                 if !approve { done() }
             } catch {

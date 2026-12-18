@@ -168,7 +168,7 @@ struct WelcomeView: View {
         step = .browser
         let pkce = HubSignIn.PKCE.make()
         do {
-            let url = HubSignIn.loginURL(hub: hub, pkce: pkce, deviceName: DeviceName.current)
+            let url = HubSignIn.loginURL(hub: hub, pkce: pkce, deviceName: DeviceName.current, deviceKey: session.deviceKeyForSignIn())
             let callback = try await webAuth.authenticate(using: url, callbackURLScheme: HubSignIn.callbackScheme, preferredBrowserSession: .ephemeral)
             switch HubSignIn.parseRedirect(callback, expectedState: pkce.state) {
             case .code(let code, let edgeHeaders):

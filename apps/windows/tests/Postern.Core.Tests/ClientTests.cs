@@ -186,6 +186,29 @@ public class LiveConnectionTests
     }
 
     [Fact]
+    public async Task ZeroAccess_LockedHelloAndEvents()
+    {
+        var sock = new FakeSocket();
+        sock.Incoming.Writer.TryWrite("""{"type":"hello","cursor":1,"serverTime":"2026-12-05T16:00:00Z","deviceId":"dev_1","locked":true}""");
+        sock.Incoming.Writer.TryWrite("""{"type":"account.locked"}""");
+        sock.Incoming.Writer.TryWrite("""{"type":"account.unlocked"}""");
+        await using var live = new LiveConnection(new Uri("ws://127.0.0.1:1/api/v1/ws"), "t", () => sock);
+        var seen = new List<bool>();
+        var done = new TaskCompletionSource();
+        live.AccountLocked += l =>
+        {
+            lock (seen)
+            {
+                seen.Add(l);
+                if (seen.Count == 3) done.TrySetResult();
+            }
+        };
+        live.Start();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        lock (seen) Assert.Equal([true, true, false], seen);
+    }
+
+    [Fact]
     public async Task Revoked_StopsForGood()
     {
         var made = 0;

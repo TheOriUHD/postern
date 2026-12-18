@@ -43,7 +43,7 @@ export function pkceChallenge(verifier: string): string {
   return base64url(createHash("sha256").update(verifier).digest());
 }
 
-export function appLoginUrl(hubUrl: string, p: { state: string; challenge: string; deviceName: string }): string {
+export function appLoginUrl(hubUrl: string, p: { state: string; challenge: string; deviceName: string; deviceKey?: string }): string {
   const q = new URLSearchParams({
     redirect_uri: AUTH_REDIRECT_URI,
     state: p.state,
@@ -52,6 +52,8 @@ export function appLoginUrl(hubUrl: string, p: { state: string; challenge: strin
     client: "desktop",
     device_name: p.deviceName,
   });
+  // Zero-access: the device key's public half (base64url); the page seals the account key to it.
+  if (p.deviceKey) q.set("device_key", p.deviceKey);
   return `${hubUrl.replace(/\/+$/, "")}/app-login?${q.toString()}`;
 }
 
@@ -97,6 +99,8 @@ export function parseAuthRedirect(url: string, expectedState: string): AuthRedir
 export const EDGE_PARAM = "edge";
 /** Environment variable the engine reads the gateway headers from (a JSON object, never on argv). */
 export const ENGINE_EDGE_ENV = "POSTERN_HUB_EDGE_HEADERS";
+/** Zero-access: the account key K for the engine (base64), docs/dev/ZERO-ACCESS.md. */
+export const ENGINE_ACCOUNT_KEY_ENV = "POSTERN_ACCOUNT_KEY";
 /** Names the engine still reads as a fallback (before the rename to Postern); never passed on from the app's own environment. */
 const LEGACY_ENGINE_ENV = ["MC_HUB_EDGE_HEADERS", "MC_HUB_TOKEN"];
 
@@ -219,18 +223,23 @@ export function edgeHeadersFor(requestUrl: string, hubUrl: string | null | undef
  * Environment of `hub engine`: the device token and the gateway headers go in
  * the environment (never on argv, where other users could read them). A stray
  * POSTERN_HUB_EDGE_HEADERS (or legacy MC_*) from the app's own environment is never passed on.
+ * Zero-access: the account key K (base64 of 32 bytes) the same way, as
+ * POSTERN_ACCOUNT_KEY; a stray one from the app's environment is dropped too.
  */
 export function engineEnv(
   base: Record<string, string | undefined>,
   extra: Record<string, string> | undefined,
   hubToken: string,
   edgeHeaders: EdgeHeaders | null | undefined,
+  accountKey?: string | null,
 ): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...base, ...extra, POSTERN_HUB_TOKEN: hubToken, POSTERN_LOG_FORMAT: "json" };
   delete env[ENGINE_EDGE_ENV];
+  delete env[ENGINE_ACCOUNT_KEY_ENV];
   for (const k of LEGACY_ENGINE_ENV) delete env[k];
   const edge = usableEdgeHeaders(edgeHeaders);
   if (edge) env[ENGINE_EDGE_ENV] = JSON.stringify(edge);
+  if (accountKey && /^[A-Za-z0-9+/]{43}=$/.test(accountKey)) env[ENGINE_ACCOUNT_KEY_ENV] = accountKey;
   return env;
 }
 

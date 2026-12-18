@@ -28,7 +28,7 @@ class MailEngineModule : Module() {
   // shared module queue.
   private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "mail-engine").apply { isDaemon = true } }
 
-  private class Binding(val start: Method, val stop: Method, val status: Method)
+  private class Binding(val start: Method, val stop: Method, val status: Method, val setAccountKey: Method?)
 
   private val binding: Binding? by lazy {
     try {
@@ -37,6 +37,12 @@ class MailEngineModule : Module() {
         cls.getMethod("start", String::class.java),
         cls.getMethod("stop"),
         cls.getMethod("status"),
+        // Zero-access (engines from phase 2 on): absent in an older AAR.
+        try {
+          cls.getMethod("setAccountKey", String::class.java)
+        } catch (_: NoSuchMethodException) {
+          null
+        },
       )
     } catch (_: Throwable) {
       null // ClassNotFoundException / UnsatisfiedLinkError: no engine in this build
@@ -90,6 +96,19 @@ class MailEngineModule : Module() {
           promise.resolve(null)
         } catch (e: Throwable) {
           promise.reject(CodedException("ERR_ENGINE_DATA", e.message ?: "delete failed", e))
+        }
+      }
+    }
+
+    // Zero-access: hands the running engine the account key (base64; "" forgets it). False for
+    // an invalid key, or when this engine can't take one.
+    AsyncFunction("setAccountKey") { key: String, promise: Promise ->
+      val m = binding?.setAccountKey ?: return@AsyncFunction promise.resolve(false)
+      executor.execute {
+        try {
+          promise.resolve(m.invoke(null, key) as? Boolean ?: false)
+        } catch (_: Throwable) {
+          promise.resolve(false)
         }
       }
     }

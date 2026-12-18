@@ -9,6 +9,7 @@ import { Appearance, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { AccountUnlock } from "@/components/AccountUnlock";
 import { AppLock } from "@/components/AppLock";
 import { ActionSheetHost } from "@/components/ActionSheetHost";
 import { SnackbarProvider } from "@/components/Snackbar";
@@ -69,6 +70,8 @@ function RootNavigator() {
       {signedIn ? (
         <>
           <SessionBridges />
+          {/* Zero-access: asks for the password only when this device can't unlock the Hub itself. */}
+          <AccountUnlock />
           {/* In the same first frame as the navigator: with App Lock on, no mail shows before the lock. */}
           <AppLock />
         </>

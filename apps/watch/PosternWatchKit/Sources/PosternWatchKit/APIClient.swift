@@ -12,6 +12,7 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
+        case .server(423, "locked", _): String(localized: "Open Postern on your iPhone to unlock your mail.")
         case .server(_, _, let message): message
         case .transport: "Can't reach your Hub."
         case .decoding: "Your Hub sent an answer this watch can't read."
@@ -22,6 +23,13 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
     public var status: Int? {
         if case .server(let s, _, _) = self { return s }
         return nil
+    }
+
+    /// Zero-access: the Hub keeps the mail locked until one of the user's devices unlocks it. The
+    /// watch never holds the key: the iPhone (or another device) has to.
+    public var isLocked: Bool {
+        if case .server(423, "locked", _) = self { return true }
+        return false
     }
 
     /// The session is gone (revoked on another device, expired): the watch must be set up again.

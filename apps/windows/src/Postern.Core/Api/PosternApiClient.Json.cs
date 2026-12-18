@@ -19,7 +19,7 @@ public sealed partial class PosternApiClient
     {
         using var req = NewRequest(method, path, body?.ToJsonString());
         using var res = await SendRawAsync(req, ct).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode) throw await ErrorFromAsync(res, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(text)) return null;
         try
@@ -96,7 +96,7 @@ public sealed partial class PosternApiClient
         req.Headers.Accept.Clear();
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
         using var res = await SendRawAsync(req, ct, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode) throw await ErrorFromAsync(res, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
         await res.Content.CopyToAsync(destination, ct).ConfigureAwait(false);
     }
 
@@ -111,7 +111,7 @@ public sealed partial class PosternApiClient
         if (inline) form.Add(new StringContent("1"), "inline");
         req.Content = form;
         using var res = await SendRawAsync(req, ct).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode) throw await ErrorFromAsync(res, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
         return JsonNode.Parse(await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
     }
 }

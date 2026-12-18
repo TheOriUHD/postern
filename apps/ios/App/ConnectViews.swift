@@ -252,7 +252,9 @@ private struct PairingView: View {
     private func pair() async {
         let api = APIClient(baseURL: link.hub, token: nil, edgeHeaders: link.edgeHeaders ?? [:])
         do {
-            let claim = try await api.claimPairing(code: link.code, deviceName: DeviceName.current)
+            // The approving device seals the account key to this key (zero-access).
+            let key = session.deviceKeyForSignIn()
+            let claim = try await api.claimPairing(code: link.code, deviceName: DeviceName.current, publicKey: key?.publicKeyBase64)
             phase = .waiting
             let deadline = claim.expiresAt ?? Date().addingTimeInterval(300)
             while !Task.isCancelled {
@@ -268,7 +270,8 @@ private struct PairingView: View {
                 case "approved":
                     guard let auth = status.auth else { continue }
                     phase = .approved
-                    try await session.signedIn(hub: link.hub, auth: auth, edgeHeaders: auth.edgeHeaders ?? link.edgeHeaders, hubName: nil)
+                    try await session.signedIn(hub: link.hub, auth: auth, edgeHeaders: auth.edgeHeaders ?? link.edgeHeaders, hubName: nil,
+                                               sealedAccountKey: status.sealedAccountKey)
                     return
                 case "denied":
                     phase = .failed("The request was declined on your other device.")

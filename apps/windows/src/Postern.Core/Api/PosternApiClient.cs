@@ -26,6 +26,9 @@ public sealed class PosternApiException : Exception
 
     public bool IsUnauthorized => Code == "unauthorized" || Status == HttpStatusCode.Unauthorized;
 
+    /// <summary>Zero-access: the Hub keeps this account's data locked (423 "locked") until a device unlocks it.</summary>
+    public bool IsLocked => Code == "locked" || (int?)Status == 423;
+
     /// <summary>The error's details as the server sent them (a 409 conflict on a draft carries {draft}).</summary>
     public System.Text.Json.JsonElement? Details { get; init; }
 }
@@ -144,7 +147,7 @@ public sealed partial class PosternApiClient
         using var req = NewRequest(HttpMethod.Get, "/api/v1/attachments/" + Uri.EscapeDataString(attachmentId) + "?download=1", null);
         req.Headers.Accept.Clear();
         using var res = await SendRawAsync(req, ct, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode) throw await ErrorFromAsync(res, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
         await using var body = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await body.CopyToAsync(destination, ct).ConfigureAwait(false);
     }
@@ -154,7 +157,7 @@ public sealed partial class PosternApiClient
     {
         using var req = NewRequest(HttpMethod.Post, "/api/v1/auth/logout", null);
         using var res = await SendRawAsync(req, ct).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode) throw await ErrorFromAsync(res, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
     }
 
     private HttpRequestMessage NewRequest(HttpMethod method, string path, string? jsonBody)
@@ -187,7 +190,7 @@ public sealed partial class PosternApiClient
     {
         using var req = NewRequest(method, path, jsonBody);
         using var res = await SendRawAsync(req, ct).ConfigureAwait(false);
-        if (!res.IsSuccessStatusCode) throw await ErrorFromAsync(res, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
         var bytes = await res.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         try
         {

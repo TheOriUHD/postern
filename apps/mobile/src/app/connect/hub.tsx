@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Field, Text } from "@/components/ui";
 import { useSession } from "@/data/ClientProvider";
 import { CLIENT_KIND, deviceName, deviceNoun } from "@/lib/device";
+import { devicePublicKey, toBase64Url } from "@/lib/deviceKeys";
 import { haptic } from "@/lib/haptics";
 import { keyboardScroll } from "@/lib/keyboardScroll";
 import { createPkce } from "@/lib/pkce";
@@ -118,6 +119,8 @@ export default function ConnectHub() {
       const pkce = await createPkce();
       // postern://auth in builds, exp://…/--/auth in Expo Go (the Hub accepts exp:// only in dev mode).
       const redirectUri = Linking.createURL("auth");
+      // Zero-access: the sign-in page seals the account key to this device's key.
+      const publicKey = await devicePublicKey();
       const q = [
         ["redirect_uri", redirectUri],
         ["state", pkce.state],
@@ -125,6 +128,7 @@ export default function ConnectHub() {
         ["code_challenge_method", "S256"],
         ["client", CLIENT_KIND],
         ["device_name", deviceName()],
+        ...(publicKey ? [["device_key", toBase64Url(publicKey)]] : []),
       ]
         .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
         .join("&");

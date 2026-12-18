@@ -13,7 +13,8 @@ import { embeddedHubAvailable, embeddedHubUrl } from "./embedded-hub";
 import { directModeAvailable } from "./engine";
 import { handleFind } from "./find";
 import { frameForSender } from "./frame";
-import { cancelConnect, checkForConnect, connectToEmbeddedHub, connectToHub, openLastHub, removeHub, retryApp, showSignInWindow } from "./hub-session";
+import { cancelConnect, checkForConnect, connectToEmbeddedHub, connectToHub, currentEngine, openLastHub, removeHub, retryApp, showSignInWindow } from "./hub-session";
+import { sealAccountKeyFor, unlockAccount } from "./account-key";
 import { openLogsFolder } from "./log";
 import { isDefaultMailApp, makeDefaultMailApp } from "./mail-handler";
 import { fixedAccelerators } from "./menu";
@@ -173,6 +174,10 @@ export function registerIpc(actions: BridgeActions): void {
   });
   // The page shows "restarting…" itself: the shell's own strip stays away.
   onHub(Channels.appStatusHandled, (e) => markStatusHandled(e.sender));
+  // Zero-access (direct mode only: in remote mode the Hub's page holds the account key itself).
+  const directEngine = () => (state.mode === "direct" ? currentEngine() : null);
+  handleHub(Channels.unlockAccount, (_e, password) => unlockAccount(directEngine(), password));
+  handleHub(Channels.sealAccountKey, (_e, publicKey) => sealAccountKeyFor(directEngine(), publicKey));
 
   // ── local pages (connect / starting / offline / options / find) ──
   handleLocal(Channels.state, () => localState());

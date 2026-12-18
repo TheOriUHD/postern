@@ -69,6 +69,15 @@ public sealed class AppSession : IAsyncDisposable
     public event Action<Postern.Core.Models.WsPairingRequest>? PairingRequested;
     /// <summary>The Inbox unread count changed (taskbar badge, tray, window title).</summary>
     public event Action<int>? InboxUnreadChanged;
+    /// <summary>
+    /// Zero-access: true when the Hub keeps the data locked and this computer can't unlock it
+    /// (no account key, or one that no longer fits): ask for the password. Raised again while it
+    /// stays locked; false once, when unlocked.
+    /// </summary>
+    public event Action<bool>? AccountLockChanged;
+    public bool AccountLocked { get; private set; }
+    private bool _keyOffered;
+    private bool _deviceKeyRegistered;
     public int InboxUnread { get; private set; }
 
     /// <summary>The profile was saved in Settings: the mail window shows the new name.</summary>
@@ -154,6 +163,8 @@ public sealed class AppSession : IAsyncDisposable
             DataDir = AppPaths.EngineData(hubId),
             HubToken = _account.Token,
             EdgeHeaders = _account.EdgeHeaders,
+            // Zero-access: read at every (re)start, so a key that arrived later is passed on too.
+            AccountKey = KeyStore.AccountKey,
             RememberedPort = _account.EnginePort,
         }, log: Log.Engine.Write);
         _engine.PortChosen += port =>
@@ -206,6 +217,7 @@ public sealed class AppSession : IAsyncDisposable
         }
 #endif
         Api = new PosternApiClient(EngineHttp, ep.Url, ep.Token);
+        Api.LockedAnswer += () => OnUi(() => OnLockedAnswer());
         try
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -224,6 +236,7 @@ public sealed class AppSession : IAsyncDisposable
         }
         HubOnline = State.Hub?.HubOnline ?? true;
         _ = LoadSettingsAsync();
+        _ = RegisterDeviceKeyAsync();
         if (!string.IsNullOrEmpty(State.Hub?.Name) && State.Hub!.Name != _account.HubName)
         {
             _account = _account with { HubName = State.Hub.Name };
@@ -254,6 +267,7 @@ public sealed class AppSession : IAsyncDisposable
             Log.Info($"pairing request: {p.ClaimId} ({p.Client})");
             PairingRequested?.Invoke(p);
         });
+        _live.AccountLocked += locked => OnUi(async () => await OnAccountLockAsync(locked));
         _live.Unauthorized += _ => OnUi(SignedOutByHub);
         _live.Start();
 
@@ -261,6 +275,126 @@ public sealed class AppSession : IAsyncDisposable
         SetStatus(SessionStatus.Ready);
         NavigationChanged?.Invoke();
         MailChanged?.Invoke(new ChangeSummary { Threads = true, Counts = true, Navigation = true });
+    }
+
+    // ───────────────────────────────────────── zero-access ──
+
+    /// <summary>
+    /// Registers this computer's public key with the Hub (PUT /devices/current/key, through the
+    /// engine) once per app session: after every sign-in and at every start (idempotent; an older Hub without the route answers 404).
+    /// </summary>
+    private async Task RegisterDeviceKeyAsync()
+    {
+        var api = Api;
+        if (api is null || _deviceKeyRegistered) return;
+        try
+        {
+            await api.RegisterDeviceKeyAsync(KeyStore.Device().PublicKeyBase64);
+            _deviceKeyRegistered = true;
+            Log.Info("device key registered");
+        }
+        catch (PosternApiException e)
+        {
+            // An older Hub (404) or offline: the next session start tries again.
+            Log.Info("device key: " + e.Message);
+        }
+    }
+
+    /// <summary>
+    /// The engine says the Hub is locked (account.locked, or a hello with locked) or unlocked. When
+    /// this computer holds K the engine should have it: give it once more (a PUT that failed, a key
+    /// stored after the engine started) before asking for the password.
+    /// </summary>
+    private async Task OnAccountLockAsync(bool locked)
+    {
+        if (!locked)
+        {
+            _keyOffered = false;
+            SetAccountLocked(false);
+            return;
+        }
+        if (!_keyOffered && KeyStore.AccountKey() is { } k && Api is { } api)
+        {
+            _keyOffered = true;
+            try
+            {
+                await api.SetEngineAccountKeyAsync(k);
+                Log.Info("locked: gave the engine the account key");
+                return; // account.unlocked follows, or account.locked again when the key no longer fits
+            }
+            catch (PosternApiException e)
+            {
+                Log.Info("locked: could not give the engine the account key: " + e.Message);
+            }
+            finally
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
+            }
+        }
+        SetAccountLocked(true);
+    }
+
+    /// <summary>
+    /// A 423 "locked" answer. The engine saw it too and is unlocking (it says account.locked when it
+    /// can't), so with K here only make sure the engine has it; without K ask now.
+    /// </summary>
+    private void OnLockedAnswer()
+    {
+        if (KeyStore.AccountKey() is { } k)
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
+            if (!_keyOffered) _ = OnAccountLockAsync(true);
+            return;
+        }
+        SetAccountLocked(true);
+    }
+
+    /// <summary>
+    /// The password from the unlock prompt: the engine derives the keys here, unlocks the Hub and
+    /// returns K, which is kept for next time. Throws <see cref="PosternApiException"/> (403: wrong password).
+    /// </summary>
+    public async Task UnlockWithPasswordAsync(string password)
+    {
+        var api = Api ?? throw new PosternApiException(null, "network", "Not connected yet.");
+        var k = await api.UnlockWithPasswordAsync(password);
+        KeyStore.SetAccountKey(k);
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
+        _keyOffered = false;
+        SetAccountLocked(false);
+        MailChanged?.Invoke(new ChangeSummary { Threads = true, Counts = true, Navigation = true });
+    }
+
+    /// <summary>A pairing approval: K sealed to the new device's public key, or null when this computer holds no K or the key is unusable.</summary>
+    public static string? SealAccountKeyFor(string? publicKeyBase64)
+    {
+        if (string.IsNullOrEmpty(publicKeyBase64)) return null;
+        byte[] pub;
+        try
+        {
+            pub = Convert.FromBase64String(publicKeyBase64);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+        if (!DeviceKey.IsValidPublicKey(pub) || KeyStore.AccountKey() is not { } k) return null;
+        try
+        {
+            return Convert.ToBase64String(DeviceKey.SealTo(pub, k, DeviceKey.PurposePairing));
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
+        }
+    }
+
+    /// <summary>Raises <see cref="AccountLockChanged"/> on every "still locked" too (the window decides whether to ask again), and once on unlock.</summary>
+    private void SetAccountLocked(bool locked)
+    {
+        if (AccountLocked == locked && !locked) return;
+        if (AccountLocked != locked) Log.Info(locked ? "zero-access: the Hub is locked and this computer can't unlock it" : "zero-access: unlocked");
+        AccountLocked = locked;
+        AccountLockChanged?.Invoke(locked);
     }
 
     /// <summary>Applies everything after our cursor (one pull at a time; a pull that finds nothing is cheap).</summary>
@@ -335,6 +469,7 @@ public sealed class AppSession : IAsyncDisposable
         }
         await DisposeAsync();
         AccountStore.Delete();
+        KeyStore.DeleteAll();
         DeleteEngineData();
         // Signed out on purpose: no unsaved message text stays behind (web resetCompose keepLocal false).
         new Postern.Core.Compose.LocalDrafts(new Postern.Core.Compose.FolderDraftCopyStore(AppPaths.ComposeDrafts)).Clear();
@@ -346,6 +481,7 @@ public sealed class AppSession : IAsyncDisposable
         if (Status == SessionStatus.SignedOut) return;
         Log.Info("signed out by the Hub");
         AccountStore.Delete();
+        KeyStore.DeleteAll();
         Problem = ("You were signed out", "This computer was removed from your Hub, or its sign-in expired. Sign in again to continue.");
         SetStatus(SessionStatus.SignedOut);
         _ = DisposeAsync().AsTask();

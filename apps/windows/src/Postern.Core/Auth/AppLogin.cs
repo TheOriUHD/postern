@@ -40,9 +40,11 @@ public static partial class AppLogin
 {
     public const string RedirectUri = "postern://auth";
 
-    public static Uri LoginUrl(Uri hub, Pkce pkce, string deviceName)
+    /// <param name="deviceKey">This computer's public key, base64url (<see cref="DeviceKey.PublicKeyBase64Url"/>):
+    /// the page seals the account key to it for a zero-access account (docs/dev/ZERO-ACCESS.md).</param>
+    public static Uri LoginUrl(Uri hub, Pkce pkce, string deviceName, string? deviceKey = null)
     {
-        var q = string.Join("&", new[]
+        var parts = new List<(string, string)>
         {
             ("redirect_uri", RedirectUri),
             ("state", pkce.State),
@@ -50,7 +52,9 @@ public static partial class AppLogin
             ("code_challenge_method", "S256"),
             ("client", "desktop"),
             ("device_name", deviceName),
-        }.Select(p => p.Item1 + "=" + Uri.EscapeDataString(p.Item2)));
+        };
+        if (!string.IsNullOrEmpty(deviceKey)) parts.Add(("device_key", deviceKey));
+        var q = string.Join("&", parts.Select(p => p.Item1 + "=" + Uri.EscapeDataString(p.Item2)));
         return new Uri(hub.GetLeftPart(UriPartial.Authority) + "/app-login?" + q);
     }
 

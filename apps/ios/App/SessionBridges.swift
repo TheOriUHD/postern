@@ -98,6 +98,11 @@ struct SessionBridges: ViewModifier {
                 watch.asked = false
                 connectingWatch = true
             }
+            // Zero-access: the Hub keeps the mail locked and this device has no key to open it.
+            .sheet(isPresented: Binding(get: { store.locked && !store.unlockPromptHidden && !session.isDemo },
+                                        set: { if !$0 { store.unlockPromptHidden = true } })) {
+                UnlockSheet(store: store)
+            }
             .alert("Connect your Apple Watch?", isPresented: $connectingWatch) {
                 Button("Connect") { Task { model.toasts.show(await watch.connect()) } }
                 Button("Not Now", role: .cancel) {}
@@ -151,7 +156,8 @@ struct SessionBridges: ViewModifier {
         }
         Task {
             do {
-                try await store.api.approvePairing(r.claimId, password: given)
+                // The account key goes along, sealed to the new device: it opens the mail without the password.
+                try await store.api.approvePairing(r.claimId, password: given, sealedAccountKey: session.sealedAccountKey(for: r))
                 model.toasts.show("\(r.deviceName) can sign in now")
             } catch APIError.server(_, "reauth_required", _) {
                 needsPassword = r

@@ -111,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let s = Self.session {
+            RemotePush.shared.session = s
             SystemIntegration.shared.start(session: s)
             if s.hasSavedSession { Task { await s.resume() } }
         }
@@ -138,6 +139,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
         RemotePush.shared.failed(error)
+    }
+
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        RemotePush.shared.received(push: userInfo)
     }
 
     /// mailto: links (Postern as the default mail app). Implementing this keeps SwiftUI from

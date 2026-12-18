@@ -63,6 +63,8 @@ export interface SyncEvents {
   hubUpdating: { version: string; updating: boolean };
   /** Zero-access: the Hub says this user's data is locked (it restarted); a device must unlock it. */
   locked: undefined;
+  /** Zero-access, device engine: it unlocked the Hub. */
+  unlocked: undefined;
   [k: string]: unknown;
 }
 
@@ -686,6 +688,13 @@ export class SyncEngine {
         break;
       case "session.revoked":
         void this.handleRevoked();
+        break;
+      case "account.locked":
+        this.events.emit("locked", undefined);
+        break;
+      case "account.unlocked":
+        this.events.emit("unlocked", undefined);
+        void this.pull();
         break;
       case "hub.updating": {
         const hub = this.store.getSingleton("hub");

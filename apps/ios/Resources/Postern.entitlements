@@ -6,5 +6,10 @@
 	<string>development</string>
 	<key>com.apple.developer.usernotifications.communication</key>
 	<true/>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)app.postern</string>
+		<string>$(AppIdentifierPrefix)app.postern.shared</string>
+	</array>
 </dict>
 </plist>

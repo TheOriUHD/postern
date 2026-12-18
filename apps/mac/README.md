@@ -76,6 +76,7 @@ PosternKit/Sources/
   AppSession.swift           signed out / starting / ready / failed; keychain; sign-out and revocation
   HubSignIn.swift            app-login with PKCE, redirect parsing, code exchange
   Keychain.swift             the stored sign-in
+  ZeroAccess.swift           the device key, sealed boxes (push previews, the account key), the account key
   EmailDocument.swift        the HTML document a message body is shown in (CSP, dark mode, sizing)
   UpdateFeed.swift           the update manifest, semver, the Ed25519 signature check (direct build only)
   Updater.swift              the self-updater: check, download, verify, stage, swap on quit or Restart (direct build only)
@@ -160,6 +161,18 @@ Release build gets it from the App Store profile (`Postern-AppStore.entitlements
 Direct build only when a Developer ID provisioning profile for `app.postern` with Push
 Notifications is at `~/.postern-release/Postern_Direct_Push.provisionprofile` (or
 `POSTERN_PUSH_PROFILE`), and builds without push otherwise. Debug has no push.
+
+**Zero-access** ([docs/dev/ZERO-ACCESS.md](../../docs/dev/ZERO-ACCESS.md)). At every sign-in the
+app makes a P-256 device key (Secure Enclave when the build may use the data-protection keychain,
+else a key in the login keychain), sends its public half with the sign-in (`device_key`) and
+registers it (`PUT /devices/current/key`). The Hub's page seals the account key to it; the app
+keeps that key in the keychain and gives it to the engine, which unlocks a locked Hub by itself.
+Without it (a passkey or single sign-on sign-in, or a sign-in from before device keys) the mail
+window asks for the password once (the engine derives the keys on the Mac; the Hub never sees it). Approving another device's
+sign-in sends the account key along, sealed to that device. Sign-out deletes both keys. Pushes
+to a device with a key carry only "New mail" and a sealed preview: macOS shows them as they
+come while Postern is quit (there is no notification service extension on the Mac yet), and
+the app replaces them with the real preview once it runs.
 
 ### Building the download
 

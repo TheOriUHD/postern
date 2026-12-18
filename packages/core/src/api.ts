@@ -190,7 +190,15 @@ export interface RequestOptions {
    * without the feature ignore the flag.
    */
   keepalive?: boolean;
+  /** Internal: the password fields were already turned into the sign-in proof (see PASSWORD_PROOF_HEADER). */
+  passwordProofApplied?: boolean;
 }
+
+/**
+ * Sent with a password-checked request whose password fields this client already turned into
+ * the sign-in proof (zero-access): a mail engine in between must not derive them again.
+ */
+export const PASSWORD_PROOF_HEADER = "X-Postern-Password-Proof";
 
 /** Options for writes that may have to finish while the page is going away. */
 export interface WriteOptions {
@@ -463,7 +471,9 @@ export class ApiClient {
   }
 
   async request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, opts: RequestOptions = {}): Promise<T> {
-    if (opts.body !== undefined && method !== "GET") opts = { ...opts, body: await this.withPasswordProof(path, opts.body) };
+    if (opts.body !== undefined && method !== "GET" && this.passwordProof && ApiClient.PASSWORD_PATHS.some((re) => re.test(path))) {
+      opts = { ...opts, body: await this.withPasswordProof(path, opts.body), passwordProofApplied: true };
+    }
     const res = await this.raw(method, path, opts);
     if (res.status === 204) return undefined as T;
     const type = res.headers.get("content-type") ?? "";
@@ -508,6 +518,7 @@ export class ApiClient {
     const target = this.target;
     const headers: Record<string, string> = { ...this.edgeHeaders, [CLIENT_HEADER]: this.client, Accept: "application/json" };
     if (this.authMode.kind === "bearer" && this.authMode.token) headers.Authorization = `Bearer ${this.authMode.token}`;
+    if (opts.passwordProofApplied) headers[PASSWORD_PROOF_HEADER] = "1";
     let body: string | FormData | Blob | undefined;
     if (opts.body !== undefined) {
       const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;

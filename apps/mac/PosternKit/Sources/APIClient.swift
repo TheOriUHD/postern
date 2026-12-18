@@ -118,6 +118,9 @@ public final class APIClient: Sendable {
         }
         guard (200...299).contains(http.statusCode) else {
             if let e = try? JSONDecoder().decode(APIErrorBody.self, from: data) {
+                if http.statusCode == 423, e.error.code == "locked" {
+                    NotificationCenter.default.post(name: .posternAccountLocked, object: self)
+                }
                 throw APIError.server(status: http.statusCode, code: e.error.code, message: e.error.message)
             }
             throw APIError.server(status: http.statusCode, code: "http_\(http.statusCode)", message: HTTPURLResponse.localizedString(forStatusCode: http.statusCode).capitalized)

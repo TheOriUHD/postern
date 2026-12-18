@@ -293,10 +293,17 @@ struct SyncStatusFooter: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
+            .contentShape(Rectangle())
+            // Locked: the line brings the unlock prompt back.
+            .onTapGesture { if store.locked { store.unlockPromptHidden = false } }
+            .accessibilityAddTraits(store.locked ? .isButton : [])
         }
     }
 
     private var status: (String, String, Color)? {
+        if store.locked {
+            return (String(localized: "Mail locked – click to unlock"), "lock.fill", .orange)
+        }
         if store.connection == .offline {
             return (String(localized: "Mail engine not connected"), "bolt.horizontal.circle", .orange)
         }

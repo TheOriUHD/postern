@@ -59,11 +59,16 @@ public struct PairingStatus: Decodable, Sendable {
     /// pending, approved, denied or expired.
     public var status: String
     public var auth: AuthResult?
+    /// Zero-access: the account key, sealed by the approving device to the key this device claimed with.
+    public var sealedAccountKey: String?
 }
 
 extension APIClient {
-    public func claimPairing(code: String, deviceName: String) async throws -> PairingClaim {
-        try await send("POST", "/api/v1/pairing/claim", json: ["code": code, "client": APIClient.clientKind, "deviceName": deviceName])
+    /// `publicKey`: this device's key (base64), so the approving device can seal the account key to it.
+    public func claimPairing(code: String, deviceName: String, publicKey: String? = nil) async throws -> PairingClaim {
+        var body = ["code": code, "client": APIClient.clientKind, "deviceName": deviceName]
+        if let publicKey { body["publicKey"] = publicKey }
+        return try await send("POST", "/api/v1/pairing/claim", json: body)
     }
 
     public func pairingStatus(_ claim: PairingClaim) async throws -> PairingStatus {
