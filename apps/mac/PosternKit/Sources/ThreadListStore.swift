@@ -75,6 +75,38 @@ public final class ThreadListStore {
         }
     }
 
+    /// A device check queues work. Read the list again as each mailbox finishes, even
+    /// when the live connection hasn't resumed. Empty checks advance lastSyncAt too.
+    /// Returns false if a mailbox is still working when the wait ends.
+    public func checkForNewMail(wait: Duration = .seconds(12)) async throws -> Bool {
+        let api = store.api
+        let before = try await api.mailboxesFull()
+        try Task.checkCancellation()
+        var pending = Set(try await api.startMailCheck(mailbox: query.mailbox))
+        let deadline = ContinuousClock.now + wait
+        var delay = Duration.milliseconds(250)
+        while !pending.isEmpty && ContinuousClock.now < deadline {
+            try await Task.sleep(until: min(deadline, .now + delay), clock: .continuous)
+            guard observer != nil else { throw CancellationError() }
+            delay = min(delay * 2, .seconds(1))
+            let now = try await api.mailboxesFull()
+            let count = pending.count
+            pending = pending.filter { id in
+                guard let box = now.first(where: { $0.id == id }),
+                      box.status != .paused, box.status != .authError else { return false }
+                return box.lastSyncAt == before.first(where: { $0.id == id })?.lastSyncAt
+            }
+            if pending.count < count && !pending.isEmpty {
+                await store.pull()
+                await refresh()
+            }
+        }
+        try Task.checkCancellation()
+        await store.pull()
+        await refresh()
+        return pending.isEmpty
+    }
+
     /// Re-reads as many threads as are loaded (up to 200), keeping the place in the list.
     public func refresh() async {
         let limit = min(200, max(Self.pageSize, threads.count))

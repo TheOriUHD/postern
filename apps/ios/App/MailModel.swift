@@ -145,9 +145,23 @@ final class MailModel {
     }
 
     func refresh() async {
-        try? await store.api.checkMail()
-        await store.pull()
-        await list.refresh()
+        guard engineOrigin != nil else {
+            try? await store.api.checkMail()
+            await store.pull()
+            await list.refresh()
+            return
+        }
+        let current = list
+        do {
+            let finished = try await current.checkForNewMail()
+            if !finished, list === current { toasts.show("Still checking for mail…") }
+        } catch is CancellationError {
+        } catch {
+            guard list === current else { return }
+            toasts.show("Couldn’t check for mail. Try again.")
+            await store.pull()
+            await current.refresh()
+        }
     }
 
     var title: String {
