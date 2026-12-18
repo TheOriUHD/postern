@@ -724,7 +724,7 @@ func (f *fakeJMAP) emailJSON(e *fEmail, props []string) obj {
 		"to": []obj{{"name": nil, "email": e.To}}, "cc": nil, "bcc": nil, "replyTo": nil,
 		"subject": e.Subject, "sentAt": e.ReceivedAt.In(time.FixedZone("CET", 3600)).Format(time.RFC3339),
 		"hasAttachment": e.HasAttachment, "preview": e.Preview,
-		"header:List-Unsubscribe:asRaw":          lu,
+		"header:List-Unsubscribe:asRaw":          rawHeader(lu),
 		"header:List-Unsubscribe-Post:asText":    nil,
 		"header:List-Id:asText":                  nil,
 		"header:Authentication-Results:asText":   " mx.fastmail.test; dkim=pass header.d=example.test",
@@ -891,4 +891,14 @@ func headerValue(raw []byte, name string) string {
 		}
 	}
 	return ""
+}
+
+// rawHeader is a header value as a server returns it asRaw: folded after
+// each comma.
+func rawHeader(v any) any {
+	s, ok := v.(string)
+	if !ok || s == "" {
+		return v
+	}
+	return strings.ReplaceAll(s, ", ", ",\r\n ")
 }

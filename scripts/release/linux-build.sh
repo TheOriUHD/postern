@@ -42,11 +42,12 @@ done
 if ! wait "$pnpm_pid" && ! grep -q '^Done in' "$install_log"; then fail_with "pnpm install" "$install_log"; fi
 
 # ── Hub and relay ────────────────────────────────────────────────────────────
-if [ "$MODE" = dry ]; then args=(release --snapshot --clean --skip=sign,sbom,docker,publish,announce,validate)
-else args=(release --clean --skip=sign,sbom,docker,publish,announce); fi
+if [ "$MODE" = dry ]; then args=(release --snapshot --clean "--skip=sign,sbom,docker,publish,announce,validate")
+else args=(release --clean "--skip=sign,sbom,docker,publish,announce"); fi
 POSTERN_VERSION="$VERSION" goreleaser "${args[@]}" >"$OUT/logs/hub-goreleaser.log" 2>&1 || fail_with GoReleaser "$OUT/logs/hub-goreleaser.log"
 BIN="$OUT/bin"
 mkdir -p "$BIN"
+# shellcheck disable=SC2016 # JavaScript, not shell
 node -e '
   const fs = require("fs"), path = require("path");
   const [out, bin] = process.argv.slice(1);
@@ -59,7 +60,7 @@ node -e '
   }' "$OUT/hub" "$BIN"
 rm -rf dist
 for b in hub-amd64 hub-arm64 relay-amd64 relay-arm64; do [ -x "$BIN/$b" ] || { echo "✗ GoReleaser made no $b binary" >&2; exit 1; }; done
-note "Hub: $(ls "$OUT/hub" | wc -l) files"
+note "Hub: $(find "$OUT/hub" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') files"
 
 # ── images and the Linux app, side by side ─────────────────────────────────
 images() {
@@ -100,5 +101,5 @@ app=$!
 wait $img || fail_with "the images" "$OUT/logs/images.log"
 note "images: $(tr '\n' ' ' <"$OUT/images.txt")"
 wait $app || fail_with "the Linux app" "$OUT/logs/linux-app.log"
-note "Linux app: $(ls "$OUT/linux" | tr '\n' ' ')"
+note "Linux app: $(cd "$OUT/linux" && printf '%s ' *)"
 rm -rf "$BIN"
