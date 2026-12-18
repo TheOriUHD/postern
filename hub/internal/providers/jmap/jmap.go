@@ -443,7 +443,9 @@ func (e *email) UnmarshalJSON(b []byte) error {
 		if json.Unmarshal(v, &s) != nil || s == nil {
 			continue
 		}
-		val := strings.TrimSpace(*s)
+		// The raw form (List-Unsubscribe) keeps the header's folding: unfold it
+		// (RFC 5322 §2.2.3), as the other forms already are.
+		val := strings.TrimSpace(strings.ReplaceAll(*s, "\r\n", ""))
 		if val == "" {
 			continue
 		}
