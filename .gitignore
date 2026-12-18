@@ -46,3 +46,6 @@ coverage/
 # Stray binaries from `go build` inside hub/ or relay/
 /hub/hub
 /relay/relay
+
+# Private notes, never in the repository
+docs/dev/private/
