@@ -38,6 +38,7 @@
         "POSTERN_DEV=1",
         "POSTERN_BACKUP_INTERVAL=0",
         "POSTERN_ZERO_ACCESS=1",
+        "POSTERN_WEB_DIR=./apps/web/dist",
         "./hub/bin/postern-hub",
         "serve",
         "--data-dir",

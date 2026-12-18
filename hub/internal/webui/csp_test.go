@@ -22,15 +22,15 @@ func TestCSPBlocksInlineScript(t *testing.T) {
 		}
 		dirs[f[0]] = strings.Join(f[1:], " ")
 	}
-	if got := dirs["script-src"]; got != "'self'" {
-		t.Errorf("script-src = %q, want exactly 'self'", got)
+	if got := dirs["script-src"]; got != "'self' 'wasm-unsafe-eval'" {
+		t.Errorf("script-src = %q, want exactly 'self' 'wasm-unsafe-eval' (WebAssembly for Argon2, nothing else)", got)
 	}
 	for _, d := range []string{"script-src-attr", "script-src-elem"} {
 		if v, ok := dirs[d]; ok && strings.Contains(v, "unsafe") {
 			t.Errorf("%s loosens script: %q", d, v)
 		}
 	}
-	if strings.Contains(CSP, "unsafe-eval") || strings.Contains(CSP, "strict-dynamic") || strings.Contains(CSP, "unsafe-hashes") {
+	if strings.Contains(strings.ReplaceAll(CSP, "'wasm-unsafe-eval'", ""), "unsafe-eval") || strings.Contains(CSP, "strict-dynamic") || strings.Contains(CSP, "unsafe-hashes") {
 		t.Errorf("CSP loosens script: %s", CSP)
 	}
 	want := map[string]string{"object-src": "'none'", "frame-ancestors": "'none'", "base-uri": "'self'", "form-action": "'self' postern: mailclient: exp:", "default-src": "'self'"}

@@ -36,7 +36,10 @@ var placeholder []byte
 // form-action also covers where a form post redirects to: the app sign-in
 // page posts to the Hub, which answers with a redirect to the app's
 // postern:// (legacy mailclient://, Expo Go exp:// in dev mode) URI.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+// 'wasm-unsafe-eval' lets the page compile WebAssembly (Argon2 for the
+// encryption password, docs/dev/ZERO-ACCESS.md); it does not allow eval() or
+// any script from elsewhere.
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
 	"font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; " +
 	"object-src 'none'; base-uri 'self'; form-action 'self' postern: mailclient: exp:; frame-ancestors 'none'"
 
