@@ -91,6 +91,10 @@ public struct AccountsSecurityEvent: Codable, Sendable, Hashable, Identifiable {
         case "mailbox_removed": "Mailbox removed"
         case "export": "Settings exported"
         case "vault_access": "Mailbox sign-ins sent to one of your devices"
+        case "encryption_enabled": "Encryption password turned on"
+        case "encryption_disabled": "Encryption password turned off"
+        case "password_recovered": "New password set with the recovery key"
+        case "recovery_failed": "Failed attempt with a recovery key"
         default: "Account activity"
         }
     }

@@ -51,7 +51,7 @@ func (p *Platform) checkTOTP(ctx context.Context, u *userRow, code string) (int6
 	if !u.totpEnabled() {
 		return 0, false, nil
 	}
-	secret, err := p.d.Vault.Open(ctx, u.ID, u.TOTPSecret, totpAAD(u.ID))
+	secret, err := p.d.Vault.OpenAuth(ctx, u.ID, u.TOTPSecret, totpAAD(u.ID))
 	if err != nil {
 		return 0, false, err
 	}
@@ -130,7 +130,7 @@ func (p *Platform) handleTOTPSetup(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return internal(err)
 	}
-	sealed, err := p.d.Vault.Seal(ctx, u.ID, []byte(key.Secret()), totpAAD(u.ID))
+	sealed, err := p.d.Vault.SealAuth(u.ID, []byte(key.Secret()), totpAAD(u.ID))
 	if err != nil {
 		return internal(err)
 	}
@@ -167,7 +167,7 @@ func (p *Platform) handleTOTPEnable(w http.ResponseWriter, r *http.Request) erro
 	if len(u.TOTPPending) == 0 {
 		return httpx.BadRequest("Start the authenticator setup first")
 	}
-	secret, err := p.d.Vault.Open(ctx, u.ID, u.TOTPPending, totpAAD(u.ID))
+	secret, err := p.d.Vault.OpenAuth(ctx, u.ID, u.TOTPPending, totpAAD(u.ID))
 	if err != nil {
 		return internal(err)
 	}

@@ -49,6 +49,9 @@ type Platform struct {
 	webSeen      map[string]time.Time // user id → last browser-session request (activity.go)
 	webPersisted map[string]time.Time // user id → last persisted web activity
 
+	recoveryMu sync.Mutex
+	recoveries map[string]recoveryGrant // zeroaccess.go: recovery token → grant
+
 	settingsMu    sync.Mutex
 	settingsCache map[string]AccountSettings
 
@@ -177,6 +180,9 @@ func (p *Platform) Routes(s *api.Server) {
 
 	// Sign-in.
 	s.Handle("POST /api/v1/auth/login", pub, p.handleLogin)
+	s.Handle("POST /api/v1/auth/prelogin", pub, p.handlePrelogin)
+	s.Handle("POST /api/v1/auth/recover/begin", pub, p.handleRecoverBegin)
+	s.Handle("POST /api/v1/auth/recover/finish", pub, p.handleRecoverFinish)
 	s.Handle("POST /api/v1/auth/logout", authed, p.handleLogout)
 	s.Handle("GET /api/v1/auth/session", authed, p.handleSession)
 	s.Handle("POST /api/v1/auth/passkeys/login/begin", pub, p.handlePasskeyLoginBegin)
@@ -201,6 +207,12 @@ func (p *Platform) Routes(s *api.Server) {
 	s.Handle("PATCH /api/v1/account", authed, p.handleUpdateAccount)
 	s.Handle("DELETE /api/v1/account", authed, p.handleDeleteAccount)
 	s.Handle("POST /api/v1/account/password", authed, p.handleChangePassword)
+	s.Handle("GET /api/v1/account/encryption", authed, p.handleGetEncryption)
+	s.Handle("POST /api/v1/account/encryption", authed, p.handleEnableEncryption)
+	s.Handle("POST /api/v1/account/encryption/key", authed, p.handleEncryptionKey)
+	s.Handle("POST /api/v1/account/encryption/password", authed, p.handleChangeEncryptionPassword)
+	s.Handle("DELETE /api/v1/account/encryption", authed, p.handleDisableEncryption)
+	s.Handle("POST /api/v1/account/unlock", authed, p.handleUnlock)
 	s.Handle("POST /api/v1/account/totp/setup", authed, p.handleTOTPSetup)
 	s.Handle("POST /api/v1/account/totp/enable", authed, p.handleTOTPEnable)
 	s.Handle("POST /api/v1/account/totp/disable", authed, p.handleTOTPDisable)

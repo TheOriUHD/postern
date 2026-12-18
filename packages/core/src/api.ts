@@ -16,6 +16,9 @@ import {
   type AppCodeResponse,
   type AppTokenRequest,
   type AuthResult,
+  type AccountEncryption,
+  type EnableEncryptionRequest,
+  type EncryptionKDF,
   type EdgeHeaders,
   type Bootstrap,
   type ChangePasswordRequest,
@@ -201,6 +204,8 @@ type Q = Record<string, string | number | boolean | undefined | null>;
 export interface ApiClientEvents {
   /** Session missing/expired (401 unauthorized on an authed call). */
   unauthorized: ApiError;
+  /** Zero-access: the user's data is locked on the Hub (423); a device must unlock it. */
+  locked: ApiError;
   /** The server answered a request (any status): it is reachable. */
   reachable: undefined;
   /** A request got no answer (network failure or timeout; not a canceled request). */
@@ -429,7 +434,36 @@ export class ApiClient {
     return base.replace(/^http/, "ws") + `${API_BASE}/ws`;
   }
 
+  /**
+   * Zero-access encryption: turns the password the user typed into what is sent instead
+   * (`authKey`, docs/dev/ZERO-ACCESS.md). Set by ZeroAccess; `email` is the address the
+   * password belongs to (the login form's, else the signed-in user's).
+   */
+  passwordProof: ((password: string, email?: string) => Promise<string>) | null = null;
+
+  /** Requests whose `password` / `currentPassword` is the user's password. */
+  private static readonly PASSWORD_PATHS = [
+    /^\/auth\/login$/,
+    /^\/auth\/app-code$/,
+    /^\/account$/,
+    /^\/account\/totp\/disable$/,
+    /^\/account\/encryption(\/key|\/password)?$/,
+    /^\/pairing\/claims\/[^/]+\/approve$/,
+  ];
+
+  private async withPasswordProof(path: string, body: unknown): Promise<unknown> {
+    const proof = this.passwordProof;
+    if (!proof || !body || typeof body !== "object" || !ApiClient.PASSWORD_PATHS.some((re) => re.test(path))) return body;
+    const b = { ...(body as Record<string, unknown>) };
+    const email = typeof b.email === "string" && path === "/auth/login" ? b.email : undefined;
+    for (const f of ["password", "currentPassword"] as const) {
+      if (typeof b[f] === "string" && b[f]) b[f] = await proof(b[f] as string, email);
+    }
+    return b;
+  }
+
   async request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, opts: RequestOptions = {}): Promise<T> {
+    if (opts.body !== undefined && method !== "GET") opts = { ...opts, body: await this.withPasswordProof(path, opts.body) };
     const res = await this.raw(method, path, opts);
     if (res.status === 204) return undefined as T;
     const type = res.headers.get("content-type") ?? "";
@@ -549,6 +583,7 @@ export class ApiClient {
     // A 401 for the token (or server) that was just replaced must not sign anyone out.
     if (!current) this.superseded.add(error);
     else if (code === "unauthorized") this.events.emit("unauthorized", error);
+    else if (code === "locked") this.events.emit("locked", error);
     throw error;
   }
 
@@ -578,6 +613,10 @@ export class ApiClient {
     appToken: (req: AppTokenRequest) => this.post<AuthResult>("/auth/app-token", req),
     invite: (code: string) => this.get<InviteInfo>(`/auth/invites/${enc(code)}`),
     register: (req: RegisterRequest) => this.post<AuthResult>("/auth/register", req),
+    prelogin: (email: string) => this.post<EncryptionKDF>("/auth/prelogin", { email }),
+    recoverBegin: (email: string, recoveryAuth: string) =>
+      this.post<{ token: string; userId: string; wrappedKRecovery: string }>("/auth/recover/begin", { email, recoveryAuth }),
+    recoverFinish: (req: { token: string; authKey: string; kdf: EncryptionKDF; wrappedK: string }) => this.post<void>("/auth/recover/finish", req),
   };
 
   readonly pairing = {
@@ -596,6 +635,14 @@ export class ApiClient {
     totpSetup: () => this.post<TotpSetup>("/account/totp/setup"),
     totpEnable: (code: string) => this.post<TotpEnableResponse>("/account/totp/enable", { code }),
     totpDisable: (password: string) => this.post<void>("/account/totp/disable", { password }),
+    encryption: () => this.get<AccountEncryption>("/account/encryption"),
+    /** The data key, for turning the encryption password on or off (`password`: the password as typed). */
+    encryptionKey: (password: string) => this.post<{ key: string }>("/account/encryption/key", { password }),
+    enableEncryption: (req: EnableEncryptionRequest) => this.post<AccountEncryption>("/account/encryption", req),
+    changeEncryptionPassword: (req: { password: string; authKey: string; kdf: EncryptionKDF; wrappedK: string }) =>
+      this.post<AccountEncryption>("/account/encryption/password", req),
+    disableEncryption: (password: string, newPassword: string) => this.del<AccountEncryption>("/account/encryption", { password, newPassword }),
+    unlock: (key: string) => this.post<void>("/account/unlock", { key }),
     passkeys: () => this.get<{ passkeys: Passkey[] }>("/account/passkeys"),
     passkeyRegisterBegin: () => this.post<PasskeyBeginResponse>("/account/passkeys/register/begin"),
     passkeyRegisterFinish: (req: PasskeyRegisterFinishRequest) => this.post<Passkey>("/account/passkeys/register/finish", req),

@@ -59,6 +59,8 @@ export interface SyncEvents {
   /** The Hub is about to restart into a new version (updating), or won't after all. Apps say
    *  "Your Hub is updating" instead of "offline" while it restarts. */
   hubUpdating: { version: string; updating: boolean };
+  /** Zero-access: the Hub says this user's data is locked (it restarted); a device must unlock it. */
+  locked: undefined;
   [k: string]: unknown;
 }
 
@@ -660,6 +662,7 @@ export class SyncEngine {
         // Reconnected to a device engine: engine.status messages may have been missed meanwhile.
         if (this.helloSeen && this.store.getSingleton("engineStatus")) void this.refreshEngineStatus();
         this.helloSeen = true;
+        if (msg.locked) this.events.emit("locked", undefined);
         break;
       case "engine.status": {
         const lastSyncAt = msg.lastSyncAt ?? this.store.getSingleton("engineStatus")?.lastSyncAt;

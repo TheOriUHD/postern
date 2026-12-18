@@ -11,6 +11,7 @@ import { deepEqual } from "./util/equal";
 import type { Unsubscribe } from "./util/emitter";
 import { sleep } from "./util/id";
 import { queryMailboxIds } from "./views";
+import { ZeroAccess } from "./zeroaccess";
 
 export interface MailClientOptions {
   baseUrl?: string;
@@ -139,6 +140,8 @@ function join<T>(f: Flight<T>, signal?: AbortSignal): Promise<T> {
  */
 export class MailClient {
   readonly api: ApiClient;
+  /** Zero-access encryption on this device (docs/dev/ZERO-ACCESS.md). */
+  readonly zeroAccess: ZeroAccess;
   readonly store: EntityStore;
   readonly cache: ThreadListCache;
   readonly outbox: Outbox;
@@ -181,6 +184,7 @@ export class MailClient {
 
   constructor(opts: MailClientOptions) {
     this.api = new ApiClient({ baseUrl: opts.baseUrl, client: opts.client, auth: opts.auth, transport: opts.transport, edgeHeaders: opts.edgeHeaders, held: opts.deferred });
+    this.zeroAccess = new ZeroAccess(this.api);
     this.store = new EntityStore();
     this.persistence = opts.persistence ?? new MemoryPersistence();
     this.cache = new ThreadListCache(this.api, this.store, opts.lists);

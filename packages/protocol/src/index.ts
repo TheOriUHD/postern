@@ -44,6 +44,7 @@ export type ErrorCode =
   | "not_configured" // e.g. Google OAuth client not configured on this Hub
   | "csrf"
   | "reauth_required" // confirm with the password (details.password) or sign in again first
+  | "locked" // 423: zero-access, the user's data is locked until a device unlocks it
   | "not_implemented" // the endpoint exists in the protocol but this Hub does not provide it yet (501)
   | "internal";
 
@@ -161,6 +162,8 @@ export interface User {
   totpEnabled: boolean;
   passkeyCount: number;
   createdAt: ISODate;
+  /** The account has an encryption password (docs/dev/ZERO-ACCESS.md). */
+  zeroAccess?: boolean;
 }
 
 export interface Device {
@@ -216,6 +219,43 @@ export interface LoginRequest {
 export interface SessionInfo {
   user: User;
   device: Device;
+  /** Zero-access: the user's data is locked until a device unlocks it (POST /account/unlock). */
+  locked?: boolean;
+}
+
+/**
+ * Zero-access encryption (docs/dev/ZERO-ACCESS.md).
+ * POST /api/v1/auth/prelogin {email} → EncryptionKDF ("none" for a normal password)
+ */
+export interface EncryptionKDF {
+  kdf: "argon2id" | "none";
+  salt?: string; // base64, 16 bytes
+  t?: number;
+  m?: number; // KiB
+  p?: number;
+}
+/** GET /api/v1/account/encryption (also returned by the calls that change it) */
+export interface AccountEncryption {
+  enabled: boolean;
+  /** This Hub lets users turn it on (POSTERN_ZERO_ACCESS). */
+  available: boolean;
+  locked: boolean;
+  kdf?: EncryptionKDF;
+  /** base64 AES-GCM values (version byte, 12-byte nonce, ciphertext and tag) */
+  wrappedK?: string;
+  wrappedKRecovery?: string;
+  wrappedDek?: string;
+}
+/** POST /api/v1/account/encryption */
+export interface EnableEncryptionRequest {
+  password: string;
+  authKey: string;
+  kdf: EncryptionKDF;
+  wrappedK: string;
+  wrappedKRecovery: string;
+  recoveryAuth: string;
+  wrappedDek: string;
+  kcv: string;
 }
 
 /**
@@ -399,7 +439,11 @@ export interface SecurityEvent {
     | "mailbox_added"
     | "mailbox_removed"
     | "export"
-    | "vault_access"; // a device fetched mailbox credentials (direct mode)
+    | "vault_access" // a device fetched mailbox credentials (direct mode)
+    | "encryption_enabled"
+    | "encryption_disabled"
+    | "password_recovered"
+    | "recovery_failed";
   at: ISODate;
   deviceName?: string;
   ip?: string;
@@ -1806,7 +1850,8 @@ export interface EntityPayloads {
  * Clients send "ping" every 30 s; the server answers "pong".
  */
 export type ServerWsMessage =
-  | { type: "hello"; cursor: number; serverTime: ISODate; deviceId: ID }
+  /** locked: zero-access, the user's data is locked on the Hub until a device unlocks it. */
+  | { type: "hello"; cursor: number; serverTime: ISODate; deviceId: ID; locked?: boolean }
   | { type: "changes"; cursor: number }
   | { type: "notification"; notification: MailNotification }
   | { type: "pairing.request"; claimId: ID; deviceName: string; client: ClientKind; expiresAt: ISODate; code?: string }

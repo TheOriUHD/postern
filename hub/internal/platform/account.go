@@ -109,6 +109,11 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		return internal(err)
 	}
+	if za, err := zeroAccessUser(ctx, p.d.Store.R, u.ID); err != nil {
+		return internal(err)
+	} else if za {
+		return errUseEncryptionPassword
+	}
 	// Changing a password needs the current one. Setting a first password
 	// (passkey- or SSO-only account) needs a TOTP code or a recent sign-in
 	// on this session (HS-02): it signs out every other device.

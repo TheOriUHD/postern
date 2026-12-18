@@ -49,8 +49,9 @@ type Vault struct {
 	st     *store.Store
 	master []byte
 
-	mu   sync.RWMutex
-	deks map[string][]byte
+	mu       sync.RWMutex
+	deks     map[string][]byte
+	onUnlock []func(userID string)
 }
 
 // Open loads (or, if missing, creates) the master key file and returns a Vault.
@@ -201,12 +202,16 @@ func (v *Vault) dek(ctx context.Context, userID string) ([]byte, error) {
 		return k, nil
 	}
 	var wrapped []byte
-	err := v.st.R.QueryRowContext(ctx, `SELECT wrapped_key FROM user_keys WHERE user_id = ?`, userID).Scan(&wrapped)
+	var mode string
+	err := v.st.R.QueryRowContext(ctx, `SELECT wrapped_key, wrap FROM user_keys WHERE user_id = ?`, userID).Scan(&wrapped, &mode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoUserKey
 	}
 	if err != nil {
 		return nil, err
+	}
+	if mode == WrapAccount {
+		return nil, ErrLocked
 	}
 	k, err = open(v.master, wrapped, "dek:"+userID)
 	if err != nil {
@@ -273,7 +278,8 @@ func (v *Vault) Rewrap(ctx context.Context, newMaster []byte) error {
 		user    string
 		wrapped []byte
 	}
-	rows, err := v.st.R.QueryContext(ctx, `SELECT user_id, wrapped_key FROM user_keys`)
+	// Keys wrapped by an account key don't involve the master key.
+	rows, err := v.st.R.QueryContext(ctx, `SELECT user_id, wrapped_key FROM user_keys WHERE wrap = 'hub'`)
 	if err != nil {
 		return err
 	}

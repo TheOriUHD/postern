@@ -100,7 +100,11 @@ export function SessionProvider({ boot, children }: { boot: Boot; children: Reac
         restore: () => mc.restore(),
         cachedHub: () => mc.store.getSingleton("hub"),
         knownEngine: readKnownEngine(),
-        session: () => mc.api.auth.session(),
+        session: () =>
+          mc.api.auth.session().then((s) => {
+            mc.zeroAccess.setUser(s.user);
+            return s;
+          }),
         start: () => void mc.start(),
         wipe: () => mc.wipe(),
         applyInfo: (info) => mc.sync.applyInfo(info),
@@ -152,6 +156,7 @@ export function SessionProvider({ boot, children }: { boot: Boot; children: Reac
   const signedIn = useCallback(
     async (result?: AuthResult) => {
       if (result?.token) mc.api.setToken(result.token);
+      if (result?.user) mc.zeroAccess.setUser(result.user);
       setHub((h) => (h ? { ...h, setupRequired: false } : h));
       setSignedOutReason(null);
       setStatus("signedIn");

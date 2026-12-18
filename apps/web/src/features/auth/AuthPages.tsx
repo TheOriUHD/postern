@@ -9,6 +9,7 @@ import { ui } from "../../app/ui";
 import { Logo, Spinner } from "../../components/ui";
 import { errorText, readable } from "../../lib/errors";
 import { t } from "../../lib/i18n";
+import { RecoverDialog } from "./Unlock";
 import { isAppLoginPath, safeReturnTo, withReturnTo } from "../../lib/returnTo";
 
 export function deviceName(): string {
@@ -192,6 +193,9 @@ export function LoginPage() {
   const [totp, setTotp] = useState("");
   const [needTotp, setNeedTotp] = useState(false);
   const [useRecovery, setUseRecovery] = useState(false);
+  const [recoverOpen, setRecoverOpen] = useState(false);
+  // Only accounts with an encryption password get the recovery key link, after a failed attempt.
+  const [canRecover, setCanRecover] = useState(false);
   const [busy, setBusy] = useState(false);
   // ?error= comes back from single sign-on: never show a raw code.
   const [error, setError] = useState<string | null>(() => (params.get("error") ? (readable(params.get("error")) ?? t("Signing in didn't work. Try again.")) : null));
@@ -216,13 +220,19 @@ export function LoginPage() {
         deviceName: deviceName(),
         ...(needTotp ? (useRecovery ? { recoveryCode: totp.trim() } : { totp: totp.replace(/\s/g, "") }) : {}),
       });
+      // Encryption password: the password just typed also unlocks the data (UnlockGate asks otherwise).
+      await mc.zeroAccess.afterPasswordSignIn(res.user, password).catch(() => false);
       await signedIn(res);
       navigate(returnTo, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_required") {
         if (needTotp) setError(useRecovery ? t("That recovery code didn't work. Check it and try again.") : t("That code didn't work. Enter the newest code from your app."));
         setNeedTotp(true);
-      } else setError(errMsg(err));
+      } else {
+        // A 401 here is a wrong email or password, not an ended session.
+        setError(err instanceof ApiError && err.status === 401 ? t("Incorrect email or password.") : errMsg(err));
+        if (err instanceof ApiError && err.status === 401 && !isDemo) void mc.zeroAccess.usesEncryptionPassword(email).then(setCanRecover);
+      }
     } finally {
       setBusy(false);
     }
@@ -326,7 +336,25 @@ export function LoginPage() {
       )}
       <p className="auth-foot">
         <Link to="/pair">{t("Sign in with a code from another device")}</Link>
+        {!needTotp && canRecover && (
+          <>
+            <br />
+            <button type="button" className="link-btn" onClick={() => setRecoverOpen(true)}>
+              {t("Forgot your encryption password?")}
+            </button>
+          </>
+        )}
       </p>
+      <RecoverDialog
+        open={recoverOpen}
+        onOpenChange={setRecoverOpen}
+        email={email}
+        onRecovered={(addr) => {
+          setEmail(addr);
+          setPassword("");
+          setError(null);
+        }}
+      />
     </AuthLayout>
   );
 }

@@ -348,6 +348,14 @@ func (p *Platform) resetPassword(ctx context.Context, userID, password, devName,
 	if err != nil {
 		return nil, err
 	}
+	if za, err := zeroAccessUser(ctx, p.d.Store.R, userID); err != nil {
+		return nil, err
+	} else if za {
+		// The password unlocks the user's data: a reset can't. They use their
+		// recovery key (docs/dev/ZERO-ACCESS.md).
+		return nil, httpx.E(http.StatusConflict, httpx.CodeConflict,
+			"This user has an encryption password, which an administrator can't reset. They can set a new one with their recovery key on the sign-in page.")
+	}
 	var sessions []string
 	err = p.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`, hash, store.Now(), userID); err != nil {

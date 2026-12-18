@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"postern/hub/internal/vault"
 	"strings"
 	"sync"
 	"time"
@@ -380,6 +381,16 @@ func (s *Service) runJob(ctx context.Context, j *jobRow) {
 		if j.Kind == jobWebhook {
 			s.noteJobActivity(wctx, j, mailapi.OutcomeDone, detail)
 		}
+		return
+	}
+	if errors.Is(err, vault.ErrLocked) {
+		// Zero-access: wait for a device to unlock the user's data, without
+		// using up an attempt.
+		_ = s.d.Store.Tx(wctx, func(tx *store.Tx) error {
+			_, err := tx.Exec(`UPDATE rule_jobs SET status = 'waiting', next_attempt_at = ?, updated_at = ? WHERE id = ?`,
+				store.FormatTime(s.now().Add(time.Minute)), store.FormatTime(s.now()), j.ID)
+			return err
+		})
 		return
 	}
 	attempt := j.Attempts + 1

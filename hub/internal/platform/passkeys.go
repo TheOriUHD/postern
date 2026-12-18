@@ -73,7 +73,7 @@ func (p *Platform) loadWAUser(ctx context.Context, u *userRow) (*waUser, error) 
 			return nil, err
 		}
 		var c webauthn.Credential
-		if err := p.d.Vault.OpenJSON(ctx, u.ID, sealed, passkeyAAD(id), &c); err != nil {
+		if err := p.d.Vault.OpenAuthJSON(ctx, u.ID, sealed, passkeyAAD(id), &c); err != nil {
 			p.log.Warn("unreadable passkey", "passkey", id, "err", err)
 			continue
 		}
@@ -197,7 +197,7 @@ func (p *Platform) handlePasskeyRegisterFinish(w http.ResponseWriter, r *http.Re
 	}
 	name = truncate(name, 80)
 	id := ids.New(ids.Passkey)
-	sealed, err := p.d.Vault.SealJSON(ctx, u.ID, cred, passkeyAAD(id))
+	sealed, err := p.d.Vault.SealAuthJSON(u.ID, cred, passkeyAAD(id))
 	if err != nil {
 		return internal(err)
 	}
@@ -359,7 +359,7 @@ func (p *Platform) handlePasskeyLoginFinish(w http.ResponseWriter, r *http.Reque
 		return errDisabled
 	}
 	pkID := found.rowID(cred.ID)
-	sealed, err := p.d.Vault.SealJSON(ctx, found.u.ID, cred, passkeyAAD(pkID))
+	sealed, err := p.d.Vault.SealAuthJSON(found.u.ID, cred, passkeyAAD(pkID))
 	if err != nil {
 		return internal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"postern/hub/internal/vault"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -427,7 +428,7 @@ func (w *worker) loop(ctx context.Context) {
 			}
 			continue
 		}
-		if m.Paused || m.Status == StatusAuthError && !w.s.authRetryDue(m) {
+		if m.Paused || m.Status == StatusAuthError && !w.s.authRetryDue(m) || w.s.locked(ctx, w.userID) {
 			// Wait for credentials / unpause (both wake the worker); no push connection meanwhile.
 			w.mu.Lock()
 			if w.watchCancel != nil {
@@ -507,6 +508,9 @@ func (s *Service) authRetryDue(m *mailboxRow) bool {
 // for auth errors, which wait for new credentials).
 func (w *worker) handleError(ctx context.Context, err error, backoff *time.Duration) time.Duration {
 	s := w.s
+	if errors.Is(err, vault.ErrLocked) {
+		return time.Minute // the next iteration waits for the unlock
+	}
 	if provider.IsAuthError(err) {
 		s.setStatus(ctx, w.userID, w.id, StatusAuthError, msgAuthFailed, err)
 		return -1
@@ -1024,4 +1028,11 @@ func (s *Service) syncNow(ctx context.Context, mailboxID string) error {
 		}
 	}
 	return fmt.Errorf("sync did not finish")
+}
+
+// locked reports whether the user's data is locked (zero-access encryption,
+// docs/dev/ZERO-ACCESS.md): their mailboxes wait for a device to unlock it,
+// which wakes them (Run registers that).
+func (s *Service) locked(ctx context.Context, userID string) bool {
+	return s.d.Vault != nil && s.d.Vault.Locked(ctx, userID)
 }

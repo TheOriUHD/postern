@@ -12,6 +12,7 @@ import { copyWithToast } from "../../lib/clipboard";
 import { withCompanionsBelow } from "../../lib/devices";
 import { inSentence, t } from "../../lib/i18n";
 import { QrCode } from "../mailboxes/PairDevice";
+import { EncryptionSection } from "./Encryption";
 import { deviceName } from "../auth/AuthPages";
 import { Empty, errorMessage, HubOffline, Loaded, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack } from "./common";
 
@@ -145,26 +146,32 @@ export function AccountSettings() {
           </div>
         </form>
       </Section>
-      <Section title={t("Password")} description={t("Changing it signs out your other devices.")}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void changePassword();
-          }}
-        >
-          <Row label={t("Current password")} htmlFor="pw-cur">
-            <input id="pw-cur" className="input input-sm" type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
-          </Row>
-          <Row label={t("New password")} htmlFor="pw-new" description={t("At least 10 characters.")}>
-            <input id="pw-new" className="input input-sm" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
-          </Row>
-          <div className="set-row set-row-end">
-            <button type="submit" className="btn btn-sm btn-primary" disabled={!canChangePassword || busy === "pw"}>
-              {busy === "pw" ? <Spinner size={12} /> : null} {t("Change password")}
-            </button>
-          </div>
-        </form>
-      </Section>
+      {user?.zeroAccess ? (
+        <Section title={t("Password")}>
+          <Row label={t("Your password is also your encryption password")} description={t("Change it under Security → Encryption password, so your data stays unlocked with it.")} />
+        </Section>
+      ) : (
+        <Section title={t("Password")} description={t("Changing it signs out your other devices.")}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void changePassword();
+            }}
+          >
+            <Row label={t("Current password")} htmlFor="pw-cur">
+              <input id="pw-cur" className="input input-sm" type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
+            </Row>
+            <Row label={t("New password")} htmlFor="pw-new" description={t("At least 10 characters.")}>
+              <input id="pw-new" className="input input-sm" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+            </Row>
+            <div className="set-row set-row-end">
+              <button type="submit" className="btn btn-sm btn-primary" disabled={!canChangePassword || busy === "pw"}>
+                {busy === "pw" ? <Spinner size={12} /> : null} {t("Change password")}
+              </button>
+            </div>
+          </form>
+        </Section>
+      )}
       <Section title={t("Your data")}>
         <Row label={t("Export settings")} description={t("A file with your mailboxes (without passwords), identities, rules, templates and settings.")}>
           <button type="button" className="btn btn-sm" onClick={() => void exportData()} disabled={busy === "export"}>
@@ -226,6 +233,10 @@ const EVENT_LABEL: Record<SecurityEvent["kind"], string> = {
   mailbox_removed: "Mailbox removed",
   export: "Settings exported",
   vault_access: "Mailbox sign-ins sent to one of your devices",
+  encryption_enabled: "Encryption password turned on",
+  encryption_disabled: "Encryption password turned off",
+  password_recovered: "New password set with the recovery key",
+  recovery_failed: "Failed attempt with a recovery key",
 };
 
 export function SecuritySettings() {
@@ -330,6 +341,7 @@ export function SecuritySettings() {
 
   return (
     <Page title={t("Security")} description={description}>
+      {!engine && <EncryptionSection onChange={events.reload} />}
       <Section title={t("Two-step verification")}>
         <Row label={user?.totpEnabled ? t("On, with an authenticator app") : t("Off")} description={user?.totpEnabled ? t("You enter a code from your app when you sign in with a password.") : t("Adds a code from an authenticator app when you sign in with a password.")}>
           {user?.totpEnabled ? (

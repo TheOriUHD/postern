@@ -226,6 +226,11 @@ func (s *Service) Run(ctx context.Context) error {
 	s.mu.Lock()
 	s.runCtx = ctx
 	s.mu.Unlock()
+	// A user whose data was locked (zero-access) syncs again once a device
+	// unlocks it.
+	if s.d.Vault != nil && !s.client() {
+		s.d.Vault.OnUnlock(func(userID string) { s.wakeUser(ctx, userID) })
+	}
 	if err := s.startAllWorkers(ctx); err != nil {
 		s.log.Error("start sync workers", "err", err)
 	}

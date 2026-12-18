@@ -96,6 +96,9 @@ type Config struct {
 	// private networks (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7).
 	// Loopback and link-local addresses stay blocked. Default off.
 	RulesAllowLAN bool
+	// POSTERN_ZERO_ACCESS: users may turn on an encryption password
+	// (docs/dev/ZERO-ACCESS.md). Off until every app can unlock.
+	ZeroAccess bool
 }
 
 // Load reads env vars, then consumes known global flags from args. It returns
@@ -133,6 +136,7 @@ func Load(args []string) (*Config, []string, error) {
 	c.Microsoft.Tenant = env("POSTERN_MICROSOFT_TENANT", "common")
 	c.Backup.Dir = env("POSTERN_BACKUP_DIR", "")
 	c.RulesAllowLAN = envBool("POSTERN_RULES_ALLOW_LAN")
+	c.ZeroAccess = envBool("POSTERN_ZERO_ACCESS")
 
 	var err error
 	if c.TrustedProxies, err = ParseProxies(env("POSTERN_TRUSTED_PROXIES", DefaultTrustedProxies)); err != nil {

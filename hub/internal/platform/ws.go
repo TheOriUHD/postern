@@ -36,6 +36,8 @@ type wsHello struct {
 	Cursor     int64  `json:"cursor"`
 	ServerTime string `json:"serverTime"`
 	DeviceID   string `json:"deviceId"`
+	// Zero-access: the user's data is locked until a device unlocks it (ZERO-ACCESS.md).
+	Locked bool `json:"locked,omitempty"`
 }
 
 type wsChanges struct {
@@ -271,7 +273,7 @@ func (p *Platform) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	// Written before the writer goroutine starts, so "hello" is always first.
 	hctx, hcancel := context.WithTimeout(ctx, wsWriteTimeout)
-	err = c.Write(hctx, websocket.MessageText, marshalWS(wsHello{Type: "hello", Cursor: head, ServerTime: store.Now(), DeviceID: pr.DeviceID}))
+	err = c.Write(hctx, websocket.MessageText, marshalWS(wsHello{Type: "hello", Cursor: head, ServerTime: store.Now(), DeviceID: pr.DeviceID, Locked: p.d.Vault.Locked(ctx, pr.UserID)}))
 	hcancel()
 	if err != nil {
 		return

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"postern/hub/internal/vault"
 	"sync"
 	"time"
 
@@ -417,6 +418,9 @@ func (s *Service) classify(err error, attempts int) (retry bool, after time.Dura
 	msg = truncate(err.Error(), 500)
 	var pe *permanentError
 	switch {
+	case errors.Is(err, vault.ErrLocked):
+		// Zero-access: waits until one of the user's devices unlocks the data.
+		return true, time.Minute, "Waiting for one of your devices to unlock your data."
 	case errors.As(err, &pe):
 		return false, 0, pe.msg
 	case provider.IsAuthError(err):

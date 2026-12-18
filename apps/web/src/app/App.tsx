@@ -17,6 +17,7 @@ import { useApplyAppearance } from "../lib/theme";
 import { desktop, type Boot } from "./client";
 import { useCollection, useConnection, usePendingCommands, useSettings, useSingleton } from "./hooks";
 import { SessionProvider, useMC, useSession } from "./session";
+import { UnlockGate } from "../features/auth/Unlock";
 import { isLocalView, lastMailPath, parkedMailLocation, parseMailPath, RECONNECT_KEY, rememberMailPath, setSidebarCollapsed, setSpace, ui, useMailRoute } from "./ui";
 
 function Splash({ children }: { children?: ReactNode }) {
@@ -501,6 +502,7 @@ export function App({ boot }: { boot: Boot }) {
         </BrowserRouter>
         <RestartingNotice />
         <ResumeRefresh />
+        <UnlockGate />
         <Toaster position="bottom-center" gap={8} offset={20} visibleToasts={4} style={{ zIndex: "var(--z-toast)" }} toastOptions={{ unstyled: true, classNames: { toast: "toast" } }} />
       </TooltipProvider>
     </SessionProvider>

@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "@postern/protocol": "workspace:*",
-    "chrono-node": "^2.10.3"
+    "chrono-node": "^2.10.3",
+    "hash-wasm": "4.13.0"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",

@@ -32,6 +32,22 @@
       "port": 8080
     },
     {
+      "name": "hub-za",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "POSTERN_DEV=1",
+        "POSTERN_BACKUP_INTERVAL=0",
+        "POSTERN_ZERO_ACCESS=1",
+        "./hub/bin/postern-hub",
+        "serve",
+        "--data-dir",
+        "./data/za",
+        "--listen",
+        "127.0.0.1:8080"
+      ],
+      "port": 8080
+    },
+    {
       "name": "devmail-big",
       "runtimeExecutable": "go",
       "runtimeArgs": [

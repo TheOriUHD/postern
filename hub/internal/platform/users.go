@@ -32,6 +32,8 @@ type User struct {
 	TOTPEnabled  bool   `json:"totpEnabled"`
 	PasskeyCount int    `json:"passkeyCount"`
 	CreatedAt    string `json:"createdAt"`
+	// ZeroAccess: the account has an encryption password (docs/dev/ZERO-ACCESS.md).
+	ZeroAccess bool `json:"zeroAccess,omitempty"`
 }
 
 // userRow is a users table row.
@@ -101,7 +103,12 @@ func userJSON(ctx context.Context, q queryer, u *userRow) (User, error) {
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM passkeys WHERE user_id = ?`, u.ID).Scan(&n); err != nil {
 		return User{}, err
 	}
+	za, err := zeroAccessUser(ctx, q, u.ID)
+	if err != nil {
+		return User{}, err
+	}
 	return User{
+		ZeroAccess:   za,
 		ID:           u.ID,
 		Email:        u.Email,
 		Name:         u.Name,

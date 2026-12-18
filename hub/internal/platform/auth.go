@@ -148,6 +148,8 @@ func (p *Platform) handleLogout(w http.ResponseWriter, r *http.Request) error {
 type SessionInfo struct {
 	User   User   `json:"user"`
 	Device Device `json:"device"`
+	// Locked: the user's data is locked (zero-access); a device must unlock it.
+	Locked bool `json:"locked,omitempty"`
 }
 
 func (p *Platform) sessionInfo(ctx context.Context, userID, deviceID string) (SessionInfo, error) {
@@ -163,7 +165,7 @@ func (p *Platform) sessionInfo(ctx context.Context, userID, deviceID string) (Se
 	if err != nil {
 		return SessionInfo{}, err
 	}
-	return SessionInfo{User: uj, Device: d.json(deviceID)}, nil
+	return SessionInfo{User: uj, Device: d.json(deviceID), Locked: p.d.Vault.Locked(ctx, userID)}, nil
 }
 
 func (p *Platform) handleSession(w http.ResponseWriter, r *http.Request) error {

@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"postern/hub/internal/vault"
 	"strings"
 
 	"postern/hub/internal/config"
@@ -64,6 +65,7 @@ const (
 	CodeReauthRequired = "reauth_required" // confirm with the password or sign in again first
 	CodeNotImplemented = "not_implemented" // endpoint reserved for a later version
 	CodeInternal       = "internal"
+	CodeLocked         = "locked" // zero-access: a device must unlock the user's data first
 )
 
 // E creates an Error.
@@ -171,7 +173,13 @@ type errorBody struct {
 // become 500s and are logged.
 func WriteError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	var e *Error
-	if !errors.As(err, &e) {
+	switch {
+	// First: handlers often wrap the cause in a provider error ("Couldn't download …"), but a
+	// locked vault is the reason, and the apps ask for the password on this code.
+	case errors.Is(err, vault.ErrLocked):
+		e = E(http.StatusLocked, CodeLocked, "Your data is locked. Unlock it with your password.")
+	case errors.As(err, &e):
+	default:
 		e = Internal(err)
 	}
 	if e.Status >= 500 && log != nil {

@@ -219,6 +219,10 @@ public static partial class SettingsText
         "mailbox_removed" => "Mailbox removed",
         "export" => "Settings exported",
         "vault_access" => "Mailbox sign-ins sent to one of your devices",
+        "encryption_enabled" => "Encryption password turned on",
+        "encryption_disabled" => "Encryption password turned off",
+        "password_recovered" => "New password set with the recovery key",
+        "recovery_failed" => "Failed attempt with a recovery key",
         _ => "Account activity",
     };
 

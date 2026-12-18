@@ -27,6 +27,8 @@ var securityEventKinds = map[string]bool{
 	"password_changed": true, "totp_enabled": true, "totp_disabled": true, "passkey_added": true,
 	"passkey_removed": true, "mailbox_added": true, "mailbox_removed": true, "export": true,
 	"vault_access": true, // a device fetched mailbox credentials (direct mode)
+	// Zero-access encryption (ZERO-ACCESS.md).
+	"encryption_enabled": true, "encryption_disabled": true, "password_recovered": true, "recovery_failed": true,
 }
 
 // recordEvent appends a security event inside tx.
