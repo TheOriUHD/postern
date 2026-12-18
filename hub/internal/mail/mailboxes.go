@@ -719,7 +719,7 @@ func (s *Service) hCheckMail(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		found = true
-		if m.Paused || m.Status == StatusAuthError {
+		if m.Paused || m.waitingForCredentials() {
 			continue // nothing to ask until it is resumed or reconnected
 		}
 		s.getWorker(m.ID, m.UserID).wake()

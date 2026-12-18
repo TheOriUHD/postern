@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -427,7 +428,7 @@ func (w *worker) loop(ctx context.Context) {
 			}
 			continue
 		}
-		if m.Paused || m.Status == StatusAuthError && !w.s.authRetryDue(m) {
+		if m.Paused || m.waitingForCredentials() && !w.s.authRetryDue(m) {
 			// Wait for credentials / unpause (both wake the worker); no push connection meanwhile.
 			w.mu.Lock()
 			if w.watchCancel != nil {
@@ -484,6 +485,20 @@ const (
 	failSurfaceCount = 3
 	failSurfaceAfter = 5 * time.Minute
 )
+
+// Older engines saved IMAP connection limits as auth_error. Let those
+// mailboxes run again with the existing credentials, even after a restart.
+func (m *mailboxRow) waitingForCredentials() bool {
+	if m.Status != StatusAuthError {
+		return false
+	}
+	if provider.Kind(m.Provider) != provider.KindIMAP {
+		return true
+	}
+	last := strings.ToLower(m.LastError)
+	return !strings.HasPrefix(last, "authentication failed: login rejected [alert]: too many simultaneous connections") &&
+		!strings.HasPrefix(last, "authentication failed: login rejected: too many simultaneous connections")
+}
 
 // authRetryEvery: a Google or Microsoft mailbox whose sign-in was rejected
 // is tried again this often. A rejection is not always final (a token the
