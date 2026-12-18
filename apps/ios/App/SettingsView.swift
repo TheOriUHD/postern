@@ -125,6 +125,8 @@ struct SettingsView: View {
     @Environment(Toasts.self) private var toasts
     @Environment(AppSession.self) private var session
     @State private var confirmSignOut = false
+    /// The Hub's update status, for admins: "Update available" next to Hub Updates.
+    @State private var hubUpdate: HubUpdateStatus?
 
     init(model: MailModel) {
         mail = model
@@ -153,6 +155,7 @@ struct SettingsView: View {
             let m = SettingsModel(store: mail.store, toasts: toasts)
             model = m
             await m.load()
+            if isAdmin { hubUpdate = try? await mail.store.api.adminUpdates() }
         }
     }
 
@@ -171,6 +174,8 @@ struct SettingsView: View {
             }
         })
     }
+
+    private var isAdmin: Bool { !session.isDemo && mail.store.user?.role == "admin" }
 
     private var hubURL: URL? {
         session.isDemo ? nil : session.saved.flatMap { URL(string: $0.hubURL) }
@@ -227,6 +232,23 @@ struct SettingsView: View {
                     Toggle(isOn: lockBinding) { Label("App Lock", systemImage: "lock") }
                 } footer: {
                     Text("Face ID, Touch ID or your passcode before Postern shows your mail.")
+                }
+            }
+            if isAdmin {
+                Section {
+                    NavigationLink {
+                        HubUpdatesScreen(model: model)
+                    } label: {
+                        LabeledContent {
+                            if let v = hubUpdate?.latest?.version, hubUpdate?.available == true {
+                                Text("\(v) available")
+                            }
+                        } label: {
+                            Label("Hub Updates", systemImage: "arrow.down.circle")
+                        }
+                    }
+                } footer: {
+                    Text("Only admins of your Hub see this.")
                 }
             }
             Section {

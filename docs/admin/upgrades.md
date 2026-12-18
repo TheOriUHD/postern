@@ -56,6 +56,18 @@ Hub doesn't answer, it puts the old one back:
 curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
 ```
 
+This also turns on self-updates for a Hub installed with an installer from before 0.9.7, which
+didn't set them up. From then on the Hub updates itself (see [Automatic updates](#automatic-updates)).
+
+**Installed as `mailclient-hub`** (before the rename): the same command moves it to Postern
+first. It stops the old service, keeps a copy of the database, key and settings in
+`/var/backups/postern-migration-<date>`, moves `/var/lib/mailclient` and
+`/var/lib/mailclient-key` to `/var/lib/postern` and `/var/lib/postern-key`, carries
+`/etc/mailclient/hub.env` over to `/etc/postern/hub.env` with the `MC_` names renamed to
+`POSTERN_`, and starts the newest Hub as `postern-hub`. How people reach the Hub (proxy, tunnel,
+port) stays as it was. If the new Hub doesn't answer, the old one is put back as it was. After
+that it updates itself like any other Hub.
+
 **Installed from a `.deb` or `.rpm`** (the program is `/usr/bin/postern-hub`): download the new
 package from the [releases page](https://github.com/TheOriUHD/postern/releases) and install it
 over the old one. It restarts a running Hub:
@@ -195,11 +207,12 @@ A Hub that can replace itself shows **Update automatically** (on by default) and
 
 | Installed with | Updates itself? |
 |---|---|
-| The installer, with its self-update units (`deploy/systemd/README.md`) | Yes. The Hub downloads the new binary and checks its signature; a small root service swaps it in and restarts the Hub. |
+| The installer (0.9.7 or later, or any earlier install after one run of `--update`) | Yes. The Hub downloads the new binary and checks its signature; a small root service swaps it in and restarts the Hub. |
 | Docker, with the `updater` service of `compose.yaml` and the image tag `latest` | Yes. The updater pulls the new image and recreates the Hub. |
 | Docker without the updater, or with `POSTERN_VERSION` pinned | No. The page shows `docker compose pull && docker compose up -d`. |
 | The `.deb` or `.rpm` package | No. Install the new package with your package manager. |
-| Built from source, or a Hub installed as `mailclient-hub` | No. The page shows the newest version; update as described above. |
+| A Hub installed as `mailclient-hub` | Not yet. The page says to run the installer once, which moves it to Postern; then yes. |
+| Built from source | No. The page shows the newest version; update as described above. |
 
 An automatic update waits until your Hub is quiet: no message is being sent, no change is being
 written to a mail provider and no backup is running. Open apps show that the Hub is updating

@@ -7,6 +7,7 @@ struct HubSummaryPane: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.openWindow) private var openWindow
     @State private var status: SettingsLoad<AdminStatus> = .loading
+    @State private var update: HubUpdateStatus?
 
     var body: some View {
         Form {
@@ -30,12 +31,13 @@ struct HubSummaryPane: View {
             switch status {
             case .loading: Section { SettingsPaneLoading() }
             case .failed(let m): Section { SettingsFieldError(message: m) }
-            case .loaded(let st): AdminStatusSections(status: st)
+            case .loaded(let st): AdminStatusSections(status: st, update: update)
             }
         }
         .formStyle(.grouped)
         .task {
             do { status = .loaded(try await store.api.adminStatus()) } catch { status = .failed(SettingsErrorText.describe(error)) }
+            update = try? await store.api.adminUpdates()
         }
     }
 }
@@ -43,6 +45,8 @@ struct HubSummaryPane: View {
 /// Status warnings and figures, shared by the summary and the admin window.
 struct AdminStatusSections: View {
     var status: AdminStatus
+    /// The Hub's update status, when it could be read.
+    var update: HubUpdateStatus?
 
     var body: some View {
         if !status.warnings.isEmpty {
@@ -53,7 +57,14 @@ struct AdminStatusSections: View {
             }
         }
         Section("Status") {
-            LabeledContent("Version") { Text(status.version).font(.body.monospaced()) }
+            LabeledContent("Version") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(status.version).font(.body.monospaced())
+                    if let u = update, u.available, let latest = u.latest?.version {
+                        Text("Version \(latest) is available. See Updates in Hub Administration.").font(.callout).foregroundStyle(.orange)
+                    }
+                }
+            }
             LabeledContent("Running for", value: status.uptimeText)
             LabeledContent("People", value: "\(status.users)")
             LabeledContent("Database", value: SettingsBytes.of(status.dbSizeBytes))
@@ -70,11 +81,12 @@ struct AdminStatusSections: View {
 // MARK: - The administration window
 
 enum AdminPane: String, CaseIterable, Identifiable {
-    case status, hub, people, invites, signIn, mailboxes
+    case status, updates, hub, people, invites, signIn, mailboxes
     var id: String { rawValue }
     var title: String {
         switch self {
         case .status: "Status"
+        case .updates: "Updates"
         case .hub: "Your Hub"
         case .people: "People"
         case .invites: "Invites"
@@ -85,6 +97,7 @@ enum AdminPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .status: "gauge.with.dots.needle.67percent"
+        case .updates: "arrow.down.circle"
         case .hub: "server.rack"
         case .people: "person.2.fill"
         case .invites: "envelope.badge.person.crop"
@@ -123,6 +136,7 @@ private struct AdminContent: View {
             Group {
                 switch pane ?? .status {
                 case .status: AdminStatusPane()
+                case .updates: AdminUpdatesPane()
                 case .hub: AdminHubPane()
                 case .people: AdminPeoplePane()
                 case .invites: AdminInvitesPane()
@@ -140,13 +154,14 @@ private struct AdminContent: View {
 private struct AdminStatusPane: View {
     @Environment(SettingsStore.self) private var store
     @State private var status: SettingsLoad<AdminStatus> = .loading
+    @State private var update: HubUpdateStatus?
 
     var body: some View {
         Group {
             switch status {
             case .loading: SettingsPaneLoading()
             case .failed(let m): SettingsLoadFailed(message: m) { await load() }
-            case .loaded(let st): Form { AdminStatusSections(status: st) }.formStyle(.grouped)
+            case .loaded(let st): Form { AdminStatusSections(status: st, update: update) }.formStyle(.grouped)
             }
         }
         .task { await load() }
@@ -155,6 +170,7 @@ private struct AdminStatusPane: View {
 
     private func load() async {
         do { status = .loaded(try await store.api.adminStatus()) } catch { status = .failed(SettingsErrorText.describe(error)) }
+        update = try? await store.api.adminUpdates()
     }
 }
 

@@ -72,7 +72,8 @@ func HelperFromFlags(args []string, current string, log *slog.Logger) (*Helper, 
 		case "--unit":
 			h.Unit = val
 		case "--timeout":
-			d, err := time.ParseDuration(val)
+			// systemd's spelling ("2min") too: the shipped unit used it.
+			d, err := time.ParseDuration(strings.Replace(val, "min", "m", 1))
 			if err != nil || d <= 0 {
 				return nil, fmt.Errorf("--timeout: %q isn't a duration", val)
 			}

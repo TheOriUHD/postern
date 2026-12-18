@@ -20,7 +20,7 @@ Documentation=https://github.com/TheOriUHD/postern/blob/main/docs/admin/upgrades
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/postern-hub update-apply --state-dir /var/lib/postern/update --unit postern-hub.service --timeout 2min
+ExecStart=/usr/bin/postern-hub update-apply --state-dir /var/lib/postern/update --unit postern-hub.service --timeout 2m
 TimeoutStartSec=10min
 # /var/lib/postern-update: the previous binary and result.json, readable by the Hub.
 StateDirectory=postern-update

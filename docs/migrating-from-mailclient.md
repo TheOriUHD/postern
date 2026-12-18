@@ -75,7 +75,21 @@ Before anything else, make a backup of the data directory and a copy of the key 
 ## The Hub
 
 ::: os debian fedora raspi
-### Keep everything as it is (simplest)
+### Let the installer move it (easiest)
+
+The installer recognizes a `mailclient-hub` service and moves it to Postern for you: data, key,
+settings (`MC_*` renamed to `POSTERN_*`) and how the Hub is reached all carry over, and from then
+on the Hub updates itself. It keeps a copy of the old database, key and settings, and puts the
+old Hub back if the new one doesn't start. See [Upgrades](admin/upgrades.md) for what it does in
+detail.
+
+```sh
+curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
+```
+
+The two sections below do the same by hand.
+
+### Keep everything as it is
 
 Build Postern and put the binary where the old one was. Unit, env file, paths and user stay, and
 the Hub reads the `MC_*` names from `/etc/mailclient/hub.env` as before. Build as in

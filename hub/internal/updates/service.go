@@ -110,6 +110,16 @@ type Options struct {
 	Every time.Duration
 	// Off: no checks at all (POSTERN_UPDATE_FEED=off).
 	Off bool
+	// HowTo overrides HowTo(Method) (HowToFor).
+	HowTo string
+}
+
+// howTo is how this Hub is updated by hand.
+func (s *Service) howTo() string {
+	if s.o.HowTo != "" {
+		return s.o.HowTo
+	}
+	return HowTo(s.o.Method)
 }
 
 // Service runs the checks and installs.
@@ -265,7 +275,7 @@ func (s *Service) Status(ctx context.Context) Status {
 		CanInstall: s.CanInstall(),
 	}
 	if !st.CanInstall || s.o.Method == MethodDocker {
-		st.HowTo = HowTo(s.o.Method)
+		st.HowTo = s.howTo()
 	}
 	s.mu.Lock()
 	m, checked, checkErr, state, busy, lastErr := s.latest, s.checkedAt, s.checkErr, s.state, s.busy, s.lastErr
@@ -281,7 +291,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	if s.o.Off {
 		st.CheckError = "Update checks are turned off (POSTERN_UPDATE_FEED=off)."
 		st.CanInstall = false
-		st.HowTo = HowTo(s.o.Method)
+		st.HowTo = s.howTo()
 	}
 	st.State = state
 	if state == "waiting" {

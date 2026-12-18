@@ -49,7 +49,8 @@ func newUpdates(cfg *config.Config, log *slog.Logger, st *store.Store, plat *pla
 	case "off", "none", "false", "0":
 		off, feed = true, updates.DefaultFeed
 	}
-	method := updates.DetectMethod(updates.HostFromOS(envx.Get))
+	host := updates.HostFromOS(envx.Get)
+	method := updates.DetectMethod(host)
 	var inst updates.Installer
 	switch method {
 	case updates.MethodSystemd:
@@ -70,5 +71,6 @@ func newUpdates(cfg *config.Config, log *slog.Logger, st *store.Store, plat *pla
 		Announce:  plat.AnnounceUpdating,
 		Every:     every,
 		Off:       off,
+		HowTo:     updates.HowToFor(host, method),
 	})
 }

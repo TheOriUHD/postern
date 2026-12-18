@@ -269,4 +269,31 @@ func TestHelperFlags(t *testing.T) {
 	if _, err := HelperFromFlags([]string{"--bogus", "1"}, "1.0.0", nil); err == nil {
 		t.Fatal("unknown flag accepted")
 	}
+	// systemd's spelling, as units installed before the fix have it.
+	if h, err := HelperFromFlags([]string{"--timeout", "2min"}, "1.0.0", nil); err != nil || h.Timeout != 2*time.Minute {
+		t.Fatalf("2min: %v %v", h, err)
+	}
+}
+
+// The helper unit we ship must start the helper: its ExecStart flags have to parse.
+func TestShippedHelperUnitParses(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/systemd/postern-hub-update.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		args, ok := strings.CutPrefix(line, "ExecStart=")
+		if !ok {
+			continue
+		}
+		f := strings.Fields(args)
+		if len(f) < 2 || f[1] != "update-apply" {
+			t.Fatalf("ExecStart doesn't run update-apply: %q", line)
+		}
+		if _, err := HelperFromFlags(f[2:], "1.0.0", nil); err != nil {
+			t.Fatalf("shipped unit: %v", err)
+		}
+		return
+	}
+	t.Fatal("no ExecStart in the helper unit")
 }

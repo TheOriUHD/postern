@@ -101,6 +101,21 @@ func DetectMethod(h Host) Method {
 	return MethodManual
 }
 
+// installerHowTo: a Hub the installer can bring to the layout that updates
+// itself (an install from before the rename, or one from an installer that
+// didn't yet turn self-updates on).
+const installerHowTo = "Run the installer once on the Hub's machine: curl -fsSL https://updates.posternmail.app/install | sudo sh. " +
+	"It keeps your data and settings, and from then on your Hub updates itself."
+
+// HowToFor is HowTo for this host: an install the installer can move to the
+// self-updating layout is told to run it.
+func HowToFor(h Host, m Method) string {
+	if m == MethodManual && h.GOOS == "linux" && (h.LegacyInstall() || h.Exists("/etc/postern/install.conf")) {
+		return installerHowTo
+	}
+	return HowTo(m)
+}
+
 // HowTo is how an admin updates a Hub of method m by hand ("" when the Hub
 // does it).
 func HowTo(m Method) string {

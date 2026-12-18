@@ -80,6 +80,9 @@ FANCY=0
 TMP=""
 EXISTING=""      # docker | native | "" (an installed Hub)
 EXISTING_VERSION=""
+LEGACY_UNIT=""   # the unit of a Hub from before the rename (mailclient-hub.service)
+LEGACY_ENV=""
+LEGACY_VERSION=""
 
 # What the download step found.
 NEW_VERSION=""
@@ -325,6 +328,11 @@ detect() {
   detect_docker
   detect_tailscale
   detect_existing
+  # An old unit wins over files of an unfinished move (no state file yet).
+  if [ ! -f "$STATE_FILE" ]; then
+    detect_legacy
+    [ -z "$LEGACY_UNIT" ] || EXISTING=""
+  fi
 }
 
 detect_docker() {
@@ -379,6 +387,37 @@ detect_existing() {
   elif [ -x "$BIN" ]; then
     EXISTING_VERSION=$("$BIN" version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*' | head -n 1 || true)
   fi
+}
+
+# detect_legacy finds a Hub installed before the rename: mailclient-hub.service, its binary,
+# /etc/mailclient/hub.env with MC_* names. do_migrate moves it to the current layout.
+detect_legacy() {
+  local f bin
+  for f in "$UNIT_DIR/mailclient-hub.service" /lib/systemd/system/mailclient-hub.service /usr/lib/systemd/system/mailclient-hub.service; do
+    if [ -f "$f" ]; then LEGACY_UNIT=$f; break; fi
+  done
+  [ -n "$LEGACY_UNIT" ] || return 0
+  LEGACY_ENV=$(sed -n 's/^EnvironmentFile=-\{0,1\}//p' "$LEGACY_UNIT" | tail -n 1)
+  LEGACY_ENV=${LEGACY_ENV:-/etc/mailclient/hub.env}
+  bin=$(legacy_bin)
+  [ -x "$bin" ] && LEGACY_VERSION=$("$bin" version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*' | head -n 1 || true)
+  return 0
+}
+
+legacy_bin() { sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "$LEGACY_UNIT" | head -n 1; }
+legacy_name() { local n=${LEGACY_UNIT##*/}; printf '%s' "${n%.service}"; }
+
+# legacy_setting NAME DEFAULT: the old Hub's setting NAME (DATA_DIR, KEY_FILE, LISTEN), as the
+# Hub read it: POSTERN_ before MC_, the env file before the unit's Environment= lines.
+legacy_setting() {
+  local v="" k
+  for k in "POSTERN_$1" "MC_$1"; do
+    [ -n "$v" ] || v=$(get_env "$LEGACY_ENV" "$k")
+  done
+  for k in "POSTERN_$1" "MC_$1"; do
+    [ -n "$v" ] || v=$(sed -n "s/^Environment=\"\{0,1\}$k=\([^\"]*\)\"\{0,1\}\$/\1/p" "$LEGACY_UNIT" | tail -n 1)
+  done
+  printf '%s' "${v:-$2}"
 }
 
 mem_mb() { awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || echo 0; }
@@ -886,9 +925,18 @@ install_units() {
   for f in "$src"/*.service "$src"/*.path "$src"/*.timer "$src"/*.socket; do
     [ -f "$f" ] || continue
     n=${f##*/}
-    sed "s|/usr/bin/postern-hub|$BIN|g" "$f" >"$TMP/$n"
+    # Releases up to 0.9.6 ship "--timeout 2min", which their helper can't read.
+    sed -e "s|/usr/bin/postern-hub|$BIN|g" -e 's/--timeout 2min$/--timeout 2m/' "$f" >"$TMP/$n"
     install -m 0644 "$TMP/$n" "$UNIT_DIR/$n"
     units="$units $n"
+  done
+  # Drop-ins (postern-hub.service.d/self-update.conf turns self-updates on).
+  for f in "$src"/*.service.d/*.conf; do
+    [ -f "$f" ] || continue
+    n=${f%/*}
+    n=${n##*/}
+    install -d -m 0755 "$UNIT_DIR/$n"
+    install -m 0644 "$f" "$UNIT_DIR/$n/${f##*/}"
   done
   printf '%s' "${units# }" >"$TMP/units"
 }
@@ -937,8 +985,15 @@ configure_native() {
 }
 
 start_native_hub() {
+  enable_self_update
   systemctl enable postern-hub
   systemctl restart postern-hub
+}
+
+# The watcher that hands a downloaded update to the root helper (deploy/systemd/README.md).
+enable_self_update() {
+  [ -f "$UNIT_DIR/postern-hub-update.path" ] || return 0
+  systemctl enable --now postern-hub-update.path
 }
 
 # ─────────────────────────────────────────────────────────────── access
@@ -1199,6 +1254,7 @@ do_update() {
     step "Wait for the Hub to answer" wait_healthy
   else
     step "Install Postern Hub $NEW_VERSION" install_native_files
+    step "Turn on self-updates" enable_self_update
     step "Restart postern-hub" systemctl restart postern-hub
     if ! wait_healthy; then
       warn "the new Hub did not answer: going back to ${EXISTING_VERSION:-the previous version}"
@@ -1220,6 +1276,175 @@ update_compose() {
     install -m 0644 "$src" "$DIR/compose.yaml"
   fi
   set_env "$DIR/.env" POSTERN_VERSION "$(env_tag)"
+}
+
+# ─────────────────────────────────────────────────────────────── from MailClient
+
+# What the migration moves (set by do_migrate).
+OLD_DATA=""
+OLD_KEY=""
+NEW_KEY=""
+BACKUP=""
+
+# new_path PATH: PATH moved along with the data and key folders.
+new_path() {
+  case "$1" in
+    "$OLD_DATA" | "$OLD_DATA"/*) printf '%s' "$DATA_DIR${1#"$OLD_DATA"}" ;;
+    "${OLD_KEY%/*}" | "${OLD_KEY%/*}"/*) printf '%s' "${KEY_FILE%/*}${1#"${OLD_KEY%/*}"}" ;;
+    /etc/mailclient | /etc/mailclient/*) printf '%s' "$CONF_DIR${1#/etc/mailclient}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+key_inside_data() { case "$OLD_KEY" in "$OLD_DATA"/*) return 0 ;; esac; return 1; }
+
+# Everything the old Hub needs to run again, in case the new one doesn't come up: its database,
+# key, settings, unit and binary. Mail files (blobs) don't change, so they aren't copied.
+migrate_backup() {
+  install -d -m 0700 "$BACKUP"
+  cp -p "$OLD_DATA"/hub.db* "$BACKUP"/ 2>/dev/null || true
+  cp -p "$OLD_KEY" "$BACKUP"/
+  [ -f "$LEGACY_ENV" ] && cp -p "$LEGACY_ENV" "$BACKUP"/
+  cp -p "$LEGACY_UNIT" "$BACKUP"/
+  [ -x "$(legacy_bin)" ] && cp -p "$(legacy_bin)" "$BACKUP"/
+  return 0
+}
+
+# move_dir FROM TO: FROM becomes TO (an empty TO is replaced).
+move_dir() {
+  if [ -d "$2" ]; then rmdir "$2" || { echo "$2 already exists and is not empty"; return 1; }; fi
+  install -d -m 0755 "${2%/*}"
+  mv "$1" "$2"
+}
+
+migrate_move() {
+  ensure_user
+  move_dir "$OLD_DATA" "$DATA_DIR"
+  if ! key_inside_data; then move_dir "${OLD_KEY%/*}" "${KEY_FILE%/*}"; fi
+  chown -R "$USER_NAME:$USER_NAME" "$DATA_DIR" "${NEW_KEY%/*}"
+  chmod 0700 "$DATA_DIR" "${NEW_KEY%/*}"
+}
+
+# The old settings with the new names (MC_ -> POSTERN_) and paths, plus what the old unit set.
+migrate_env() {
+  local line k v
+  install -d -m 0750 -o root -g "$USER_NAME" "$CONF_DIR"
+  [ -f "$ENV_FILE" ] && mv -f "$ENV_FILE" "$ENV_FILE.before-migration"
+  : >"$ENV_FILE.tmp"
+  if [ -f "$LEGACY_ENV" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        MC_*=* | \#MC_*=* | "# MC_"*=*)
+          k=${line%%=*} v=${line#*=}
+          k=$(printf '%s' "$k" | sed 's/MC_/POSTERN_/')
+          case "$k" in \#*) printf '%s=%s\n' "$k" "$v" ;; *) printf '%s=%s\n' "$k" "$(new_path "$v")" ;; esac
+          ;;
+        POSTERN_*=*) printf '%s=%s\n' "${line%%=*}" "$(new_path "${line#*=}")" ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done <"$LEGACY_ENV" >>"$ENV_FILE.tmp"
+  fi
+  # Settings that were only in the old unit (Environment=MC_LISTEN=...).
+  sed -n 's/^Environment="\{0,1\}\(MC_[A-Z0-9_]*\)=\([^"]*\)"\{0,1\}$/\1 \2/p' "$LEGACY_UNIT" |
+    while read -r k v; do
+      k=POSTERN_${k#MC_}
+      grep -q "^$k=" "$ENV_FILE.tmp" || printf '%s=%s\n' "$k" "$(new_path "$v")" >>"$ENV_FILE.tmp"
+    done
+  mv -f "$ENV_FILE.tmp" "$ENV_FILE"
+  set_env "$ENV_FILE" POSTERN_DATA_DIR "$DATA_DIR"
+  set_env "$ENV_FILE" POSTERN_KEY_FILE "$NEW_KEY"
+  chown root:"$USER_NAME" "$ENV_FILE"
+  chmod 0640 "$ENV_FILE"
+}
+
+# migrate_rollback: the old Hub as it was, with the database from before.
+migrate_rollback() {
+  local old_user
+  old_user=$(sed -n 's/^User=//p' "$LEGACY_UNIT" | tail -n 1)
+  systemctl disable --now postern-hub >/dev/null 2>&1 || true
+  systemctl disable --now postern-hub-update.path >/dev/null 2>&1 || true
+  if [ -d "$DATA_DIR" ] && [ ! -e "$OLD_DATA" ]; then
+    mv "$DATA_DIR" "$OLD_DATA"
+    cp -p "$BACKUP"/hub.db* "$OLD_DATA"/ 2>/dev/null || true
+    rm -f "$OLD_DATA/hub.db-wal" "$OLD_DATA/hub.db-shm"
+    cp -p "$BACKUP"/hub.db-wal "$BACKUP"/hub.db-shm "$OLD_DATA"/ 2>/dev/null || true
+  fi
+  if ! key_inside_data && [ -d "${KEY_FILE%/*}" ] && [ ! -e "${OLD_KEY%/*}" ]; then mv "${KEY_FILE%/*}" "${OLD_KEY%/*}"; fi
+  [ -n "$old_user" ] && chown -R "$old_user:" "$OLD_DATA" "${OLD_KEY%/*}"
+  rm -f "$ENV_FILE" "$STATE_FILE"
+  rmdir "$CONF_DIR" 2>/dev/null || true
+  # The new service and binary go too, so a next run sees the old install again.
+  for u in $(cat "$TMP/units" 2>/dev/null) postern-hub.service; do rm -f "${UNIT_DIR:?}/$u"; done
+  rm -rf "${UNIT_DIR:?}/postern-hub.service.d" /usr/local/share/postern-hub
+  rm -f "$BIN" "$BIN.old" "$BIN.new"
+  systemctl daemon-reload
+  systemctl enable --now "$(legacy_name)"
+}
+
+migrate_cleanup() {
+  rm -f "$LEGACY_UNIT" "$(legacy_bin)"
+  systemctl daemon-reload
+}
+
+do_migrate() {
+  local listen url name
+  [ "$HAVE_SYSTEMD" -eq 1 ] || die "systemd is not running here, and the old Hub is a systemd service"
+  name=$(legacy_name)
+  OLD_DATA=$(legacy_setting DATA_DIR /var/lib/mailclient)
+  OLD_KEY=$(legacy_setting KEY_FILE /var/lib/mailclient-key/hub.key)
+  listen=$(legacy_setting LISTEN 127.0.0.1:8080)
+  url=$(legacy_setting PUBLIC_URL "")
+  [ -d "$OLD_DATA" ] || die "the old Hub's data folder $OLD_DATA is missing"
+  [ -f "$OLD_KEY" ] || die "the old Hub's key $OLD_KEY is missing"
+  case "$OLD_DATA" in /var/lib/*) ;; *) die "the old Hub keeps its data in $OLD_DATA, outside /var/lib: move it by hand, see $DOCS/migrating-from-mailclient/" ;; esac
+  if key_inside_data; then NEW_KEY=$(new_path "$OLD_KEY"); else NEW_KEY=${KEY_FILE%/*}/${OLD_KEY##*/}; fi
+  if [ -n "$(ls -A "$DATA_DIR" 2>/dev/null)" ]; then die "$DATA_DIR already has data in it: nothing was changed"; fi
+  if ! key_inside_data && [ -n "$(ls -A "${KEY_FILE%/*}" 2>/dev/null)" ]; then die "${KEY_FILE%/*} already has a key in it: nothing was changed"; fi
+  METHOD=native
+  PORT=${listen##*:}
+  CHANNEL=${CHANNEL:-stable}
+  DOMAIN=$(strip_url "$url")
+  ACCESS=proxy PROXY_WHERE=here
+  case "$listen" in 127.0.0.1:* | localhost:* | "[::1]":*) ;; *) PROXY_WHERE=elsewhere ;; esac
+  BACKUP=/var/backups/postern-migration-$(date +%Y%m%d-%H%M%S)
+
+  say ""
+  say "${C_B}Move the Hub to Postern${C_0}   ${C_D}installed: ${LEGACY_VERSION:-unknown} as $name${C_0}"
+  say ""
+  say "This Hub was installed before MailClient became Postern, so it can't update itself."
+  say "This switches it to the current setup and the newest version:"
+  say "  $OLD_DATA  ->  $DATA_DIR"
+  key_inside_data || say "  ${OLD_KEY%/*}  ->  ${KEY_FILE%/*}"
+  say "  $LEGACY_ENV  ->  $ENV_FILE (MC_ settings renamed to POSTERN_)"
+  say "  $name.service  ->  postern-hub.service, which updates itself from now on"
+  say "Mail, people, devices and how the Hub is reached stay as they are. The Hub is offline"
+  say "for a minute. If the new one doesn't come up, the old one is put back."
+  say ""
+  if [ "$INTERACTIVE" -eq 1 ] && [ "$YES" -eq 0 ]; then
+    confirm "Go ahead?" y || exit 0
+  fi
+  TMP=$(mktemp -d)
+  download
+  step "Stop $name" systemctl disable --now "$name"
+  step "Keep a copy of the database, key and settings in $BACKUP" migrate_backup
+  step "Move the data to $DATA_DIR" migrate_move
+  step "Carry the settings over to $ENV_FILE" migrate_env
+  step "Install Postern Hub $NEW_VERSION and its service" install_native_files
+  step "Start postern-hub" start_native_hub
+  if ! wait_healthy; then
+    warn "the new Hub did not answer: putting the old one back"
+    migrate_rollback >>"$LOG" 2>&1 || true
+    die "the move did not work; the old Hub runs again as before. See: journalctl -u postern-hub, and $LOG"
+  fi
+  printf '  %s%s%s The Hub answers\n' "$C_G" "$OK_MARK" "$C_0"
+  save_state
+  step "Remove $name.service and its binary" migrate_cleanup
+  say ""
+  say "${C_G}Postern Hub $NEW_VERSION is running, and from now on it updates itself.${C_0}"
+  say "Settings > Hub Administration > Updates shows it, with \"Update automatically\" and \"Update now\"."
+  say ""
+  say "Kept, in case you want them: $BACKUP (old database, key, settings, binary),"
+  say "$LEGACY_ENV, and the system user $(sed -n 's/^User=//p' "$BACKUP/${LEGACY_UNIT##*/}" | tail -n 1)."
 }
 
 do_uninstall() {
@@ -1247,6 +1472,8 @@ do_uninstall() {
     for u in $units; do systemctl disable --now "$u" >/dev/null 2>&1 || true; done
     systemctl disable --now postern-hub >/dev/null 2>&1 || true
     for u in $units postern-hub.service; do rm -f "${UNIT_DIR:?}/$u"; done
+    rm -f "${UNIT_DIR:?}/postern-hub.service.d/self-update.conf"
+    rmdir "${UNIT_DIR:?}/postern-hub.service.d" 2>/dev/null || true
     rm -f "$BIN" "$BIN.old" "$BIN.new"
     rm -rf /usr/local/share/postern-hub
     systemctl daemon-reload
@@ -1310,7 +1537,8 @@ Options
   -y, --yes             no questions: use the options and the defaults
 
 Other commands
-  --update              update an installed Hub to the newest version
+  --update              update an installed Hub to the newest version (a Hub from before
+                        the rename, mailclient-hub, is moved to Postern first)
   --uninstall           remove the Hub; your data and settings stay
   -h, --help            this text
 
@@ -1371,6 +1599,25 @@ main() {
   detect
   : >>"$LOG" && chmod 0600 "$LOG"
   printf '\n==== %s: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ACTION" >>"$LOG"
+
+  if [ -n "$LEGACY_UNIT" ]; then
+    case "$ACTION" in
+      uninstall) die "this Hub was installed before the rename ($(legacy_name).service): remove it by hand, see $DOCS/migrating-from-mailclient/" ;;
+      update) do_migrate; return ;;
+    esac
+    if [ "$INTERACTIVE" -eq 1 ]; then
+      local what
+      header 1
+      say "A Hub from before the rename is installed here (${LEGACY_VERSION:-unknown version}, $(legacy_name).service)."
+      say ""
+      choose what migrate \
+        "migrate|Move it to Postern and update|Keeps mail, settings and how it is reached. From then on it updates itself." \
+        "quit|Quit|Change nothing."
+      [ "$what" = migrate ] && do_migrate
+      return
+    fi
+    die "a Hub from before the rename is installed here ($(legacy_name).service). Run again with --update to move it to Postern; data and settings stay."
+  fi
 
   case "$ACTION" in
     update) do_update; return ;;

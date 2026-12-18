@@ -70,5 +70,6 @@ the package manager then sees a changed binary until the next package upgrade.)
 
 A Hub installed as `mailclient-hub` (`/usr/bin/mailclient-hub`, `mailclient-hub.service`,
 `/etc/mailclient`) is never updated from the admin page, with or without these files: the Hub
-and the helper both refuse a binary named `mailclient-hub`. It shows the newest version and how
-to update by hand. Move it to the new names first (docs/migrating-from-mailclient.md).
+and the helper both refuse a binary named `mailclient-hub`. Its admin page says to run the
+installer once: `install.sh --update` (or the menu) moves it to the layout above, data and
+settings included, and from then on it updates itself (docs/admin/upgrades.md).

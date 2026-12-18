@@ -310,3 +310,30 @@ func TestHealthy(t *testing.T) {
 		}
 	}
 }
+
+func TestHowToFor(t *testing.T) {
+	host := func(exe string, files ...string) Host {
+		return Host{Getenv: func(string) string { return "" }, Exe: exe, GOOS: "linux",
+			Exists: func(p string) bool {
+				for _, f := range files {
+					if f == p {
+						return true
+					}
+				}
+				return false
+			}}
+	}
+	legacy := host("/usr/bin/mailclient-hub")
+	if m := DetectMethod(legacy); m != MethodManual || HowToFor(legacy, m) != installerHowTo {
+		t.Fatalf("legacy install: %s %q", m, HowToFor(legacy, m))
+	}
+	// Installed by an installer that didn't turn self-updates on yet.
+	old := host("/usr/local/bin/postern-hub", "/etc/postern/install.conf")
+	if m := DetectMethod(old); HowToFor(old, m) != installerHowTo {
+		t.Fatalf("installer install without self-update: %q", HowToFor(old, m))
+	}
+	src := host("/home/me/postern/hub/bin/postern-hub")
+	if m := DetectMethod(src); HowToFor(src, m) != HowTo(MethodManual) {
+		t.Fatalf("built from source: %q", HowToFor(src, m))
+	}
+}

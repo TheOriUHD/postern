@@ -45,7 +45,7 @@ func (s *Service) fullStatus(ctx context.Context) Status {
 		if msg := p.Problem(ctx); msg != "" {
 			st.CanInstall = false
 			st.Problem = msg
-			st.HowTo = HowTo(s.o.Method)
+			st.HowTo = s.howTo()
 		}
 	}
 	return st
