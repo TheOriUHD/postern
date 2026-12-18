@@ -56,8 +56,8 @@
 // as the server reports them, including other "$" keywords such as
 // $forwarded, $junk, $notjunk — the engine should not show "$"-prefixed
 // keywords as user tags). ProviderThreadID = threadId, Snippet = preview,
-// MessageID = first messageId. Selected headers are requested as
-// header:<Name>:asText. Message.Raw is never filled; use FetchRaw.
+// MessageID = first messageId. List-Unsubscribe is fetched asRaw and the
+// other selected headers asText. Message.Raw is never filled; use FetchRaw.
 //
 // # Apply
 //
@@ -364,9 +364,7 @@ func (a *Adapter) folders() []provider.Folder {
 
 // --- Emails ------------------------------------------------------------------
 
-// headerProps are fetched with every full Email/get (asText form).
-var headerProps = []string{
-	"List-Unsubscribe",
+var textHeaders = []string{
 	"List-Unsubscribe-Post",
 	"List-Id",
 	"Authentication-Results",
@@ -381,8 +379,10 @@ var emailProps = func() []string {
 		"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 		"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc",
 		"replyTo", "subject", "sentAt", "hasAttachment", "preview",
+		// RFC 8621 §4.1.2.2 excludes RFC 2369 headers from asText.
+		"header:List-Unsubscribe:asRaw",
 	}
-	for _, h := range headerProps {
+	for _, h := range textHeaders {
 		p = append(p, "header:"+h+":asText")
 	}
 	return p
