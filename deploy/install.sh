@@ -32,7 +32,11 @@ set -eu
 FEED="${POSTERN_UPDATE_FEED:-https://updates.posternmail.app}"
 DOCS="https://docs.posternmail.app"
 DOWNLOADS="https://posternmail.app/download/"
-INSTALL_CMD="curl -fsSL https://updates.posternmail.app/install | sudo sh"
+# Commands the installer prints say sudo only where there is one: a Proxmox or LXC container
+# logged in as root usually has none, and "sudo sh" fails there.
+SUDO="sudo "
+command -v sudo >/dev/null 2>&1 || SUDO=""
+INSTALL_CMD="curl -fsSL https://updates.posternmail.app/install | ${SUDO}sh"
 
 # The update signing key (docs/dev/UPDATES.md, deploy/updates/update-signing.pub), as the
 # SubjectPublicKeyInfo openssl reads: the raw key B1UalMWy...NVpM= behind the Ed25519 prefix.
@@ -1038,9 +1042,9 @@ tailscale_up() {
   elif [ "$INTERACTIVE" -eq 1 ]; then
     say ""
     say "  Sign in to Tailscale: open the link below in a browser. The install goes on afterwards."
-    tailscale up </dev/tty || die "Tailscale sign-in did not finish. Run 'sudo tailscale up', then the installer again."
+    tailscale up </dev/tty || die "Tailscale sign-in did not finish. Run '${SUDO}tailscale up', then the installer again."
   else
-    die "Tailscale is not signed in. Run 'sudo tailscale up' (or set TS_AUTHKEY), then the installer again."
+    die "Tailscale is not signed in. Run '${SUDO}tailscale up' (or set TS_AUTHKEY), then the installer again."
   fi
   detect_tailscale
   [ "$TS_STATE" = ok ] || die "Tailscale is still not signed in"
@@ -1195,17 +1199,17 @@ finish() {
       say ""
       note "Plain HTTP on your network: no passkeys, no Google sign-in. Phones: $DOCS/reach/lan/"
       if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then
-        note "ufw is active: allow the port with  sudo ufw allow $PORT/tcp"
+        note "ufw is active: allow the port with  ${SUDO}ufw allow $PORT/tcp"
       elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
-        note "firewalld is active: sudo firewall-cmd --permanent --add-port=$PORT/tcp && sudo firewall-cmd --reload"
+        note "firewalld is active: ${SUDO}firewall-cmd --permanent --add-port=$PORT/tcp && ${SUDO}firewall-cmd --reload"
       fi
       ;;
   esac
   if [ "$METHOD" = docker ]; then
-    key_cmd="cd $DIR && sudo docker compose cp hub:/key/hub.key ~/hub.key"
-    logs="cd $DIR && sudo docker compose logs -f hub"
+    key_cmd="cd $DIR && ${SUDO}docker compose cp hub:/key/hub.key ~/hub.key"
+    logs="cd $DIR && ${SUDO}docker compose logs -f hub"
   else
-    key_cmd="sudo install -m 0600 -o \"\$USER\" $KEY_FILE ~/hub.key"
+    key_cmd="${SUDO}install -m 0600 -o \"\$USER\" $KEY_FILE ~/hub.key"
     logs="journalctl -u postern-hub -f"
   fi
   say ""
@@ -1465,7 +1469,7 @@ do_uninstall() {
     say "  Docker volumes postern_postern-data (mail, database, backups) and postern_postern-key (master key)"
     say ""
     say "To delete the data for good, which cannot be undone:"
-    say "  sudo docker volume rm postern_postern-data postern_postern-key"
+    say "  ${SUDO}docker volume rm postern_postern-data postern_postern-key"
   else
     units=$(get_env "$STATE_FILE" UNITS)
     [ -n "$units" ] || units=postern-hub.service
@@ -1491,11 +1495,11 @@ do_uninstall() {
     say "  the system user $USER_NAME"
     say ""
     say "To delete the data for good, which cannot be undone:"
-    say "  sudo rm -rf $DATA_DIR $(dirname "$KEY_FILE") $CONF_DIR && sudo userdel $USER_NAME"
+    say "  ${SUDO}rm -rf $DATA_DIR $(dirname "$KEY_FILE") $CONF_DIR && ${SUDO}userdel $USER_NAME"
   fi
   if [ "$(get_env "$STATE_FILE" ACCESS 2>/dev/null)" = tailscale ] || { command -v tailscale >/dev/null 2>&1 && tailscale serve status 2>/dev/null | grep -q "127.0.0.1:${PORT:-8080}"; }; then
     say ""
-    say "Tailscale still serves the old port. Stop that with: sudo tailscale serve --https=443 off"
+    say "Tailscale still serves the old port. Stop that with: ${SUDO}tailscale serve --https=443 off"
   fi
 }
 

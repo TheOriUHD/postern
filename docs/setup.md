@@ -63,7 +63,7 @@ ssh pi@raspberrypi.local
 curl -fsSL https://updates.posternmail.app/install | sudo sh
 ```
 
-`sudo` asks for your password. The installer then looks at the machine and asks a few
+`sudo` asks for your password (logged in as root, for example in a Proxmox container that has no `sudo`, leave it out). The installer then looks at the machine and asks a few
 questions, one screen each: **Machine**, **Access**, **Options** and **Review**. Nothing
 changes until you confirm on the **Review** screen. Press **Enter** to take the suggested
 answer.
@@ -279,6 +279,8 @@ To update right now, run the installer with `--update`:
 ```sh
 curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
 ```
+
+Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
 
 To change how the Hub is reached, its port or the update channel, run the installer again
 without options and choose **Change how it is set up**. Your data stays.

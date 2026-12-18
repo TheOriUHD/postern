@@ -87,6 +87,8 @@ detail.
 curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
 ```
 
+Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
+
 The two sections below do the same by hand.
 
 ### Keep everything as it is

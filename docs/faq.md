@@ -66,9 +66,10 @@ See [Requirements](requirements.md).
 ### Can I run the Hub on Windows or macOS?
 
 Not as a supported server. Each release also has Hub archives for macOS
-(`postern-hub_<version>_darwin_<arch>.tar.gz`), but they are not tested as servers, the
-installer does not support Macs, and there is no Windows build of the Hub. For a Hub that your
-phone can use, use a Linux machine. To try Postern on one computer without a server, the Linux
+(`postern-hub_<version>_darwin_<arch>.tar.gz`) and Windows x64
+(`postern-hub_<version>_windows_amd64.zip`). They start and serve the web app, but they are not
+tested as servers: the installer is for Linux only, the Windows build doesn't run as a Windows
+service, and neither updates itself. For a Hub that your phone can use, use a Linux machine. To try Postern on one computer without a server, the Linux
 app can run a Hub of its own. See [Requirements](requirements.md).
 
 ### How much does it need? Is a Raspberry Pi enough?

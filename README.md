@@ -214,6 +214,8 @@ You need a Linux machine (amd64 or arm64) that stays on. Pick one way. Every way
 curl -fsSL https://updates.posternmail.app/install | sudo sh
 ```
 
+Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
+
 A short wizard asks whether the Hub runs in Docker or as a systemd service and how your devices reach it, then installs it, checks its signature and starts it. The Hub keeps itself up to date. To read the script first, download it with `curl -fsSLo install.sh https://updates.posternmail.app/install`.
 
 ### Docker Compose

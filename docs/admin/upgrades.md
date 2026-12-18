@@ -34,6 +34,8 @@ the image, and restarts the Hub:
 curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
 ```
 
+Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
+
 **Docker Compose by hand:** with `POSTERN_VERSION` set to `latest` (or not set), or to a line
 such as `0.9`, pull the new image and recreate the container:
 
@@ -55,6 +57,8 @@ Hub doesn't answer, it puts the old one back:
 ```sh
 curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update
 ```
+
+Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
 
 This also turns on self-updates for a Hub installed with an installer from before 0.9.7, which
 didn't set them up. From then on the Hub updates itself (see [Automatic updates](#automatic-updates)).

@@ -104,7 +104,7 @@ func DetectMethod(h Host) Method {
 // installerHowTo: a Hub the installer can bring to the layout that updates
 // itself (an install from before the rename, or one from an installer that
 // didn't yet turn self-updates on).
-const installerHowTo = "Run the installer once on the Hub's machine: curl -fsSL https://updates.posternmail.app/install | sudo sh. " +
+const installerHowTo = "Run the installer once on the Hub's machine: curl -fsSL https://updates.posternmail.app/install | sudo sh (logged in as root, leave out sudo). " +
 	"It keeps your data and settings, and from then on your Hub updates itself."
 
 // HowToFor is HowTo for this host: an install the installer can move to the

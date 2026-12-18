@@ -20,6 +20,8 @@ Fedora or RHEL, in Docker or as a systemd service:
 curl -fsSL https://updates.posternmail.app/install | sudo sh
 ```
 
+Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
+
 The installer is [deploy/install.sh](../deploy/install.sh). Building from source is in
 [Build from source and development](development.md).
 
