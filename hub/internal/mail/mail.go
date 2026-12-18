@@ -72,7 +72,7 @@ type Service struct {
 	// when the service stops (guarded by mu), bgWG waits for it.
 	bgCtx    context.Context
 	bgCancel context.CancelFunc
-	bgWG     sync.WaitGroup
+	bgWG     bgGroup
 	// Body downloads in progress by user+message (bodies.go).
 	flightMu sync.Mutex
 	flights  map[string]*bodyFlight
