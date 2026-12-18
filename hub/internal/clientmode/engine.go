@@ -125,7 +125,10 @@ type Engine struct {
 	vaultKick chan struct{}
 
 	hubOnline atomic.Bool
-	ready     atomic.Bool
+	// hubInfoGen counts writes of the mirrored HubInfo from the feed and the
+	// bootstrap: an /info answer older than one of them is not stored.
+	hubInfoGen atomic.Int64
+	ready      atomic.Bool
 
 	notSupportedOnce sync.Once
 	synced           chan struct{} // closed after the first successful Hub sync

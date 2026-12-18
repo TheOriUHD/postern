@@ -97,11 +97,17 @@ func (e *Engine) pullErr(ctx context.Context, err error) {
 
 // refreshHubInfo updates the mirrored HubInfo (public GET /api/v1/info).
 func (e *Engine) refreshHubInfo(ctx context.Context) {
+	gen := e.hubInfoGen.Load()
 	raw, err := e.hub.info(ctx)
 	if err != nil || len(raw) == 0 || raw[0] != '{' {
 		return
 	}
-	_ = e.st.Tx(ctx, func(tx *store.Tx) error { return setState(tx, stHubInfo, string(compactJSON(raw))) })
+	_ = e.st.Tx(ctx, func(tx *store.Tx) error {
+		if e.hubInfoGen.Load() != gen {
+			return nil // the feed brought newer info while this was on its way
+		}
+		return setState(tx, stHubInfo, string(compactJSON(raw)))
+	})
 }
 
 func (e *Engine) wsLoop(ctx context.Context) {
