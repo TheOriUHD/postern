@@ -17,6 +17,11 @@ updates:
       # Must match the react-native-reanimated version; updated together with it
       # (npx expo install --fix), never on its own.
       - dependency-name: react-native-worklets
+      # Pinned by the Expo SDK: moves with an SDK upgrade, never on its own.
+      - dependency-name: react-native
+      # Types follow the Node that Electron bundles, not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
         update-types: [minor, patch]

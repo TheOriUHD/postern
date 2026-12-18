@@ -232,6 +232,16 @@ func (s *Service) isBare(userID, msgID string) bool {
 	return ok
 }
 
+// takeBare forgets the message, reporting whether noteBare had seen it.
+func (s *Service) takeBare(userID, msgID string) bool {
+	s.bareMu.Lock()
+	defer s.bareMu.Unlock()
+	key := userID + "\x00" + msgID
+	_, ok := s.bare[key]
+	delete(s.bare, key)
+	return ok
+}
+
 // forgetBare forgets the message once its body is stored.
 func (s *Service) forgetBare(userID, msgID string) {
 	s.bareMu.Lock()
@@ -327,6 +337,11 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 	// A client was handed the message before its body was stored, so without
 	// its attachments (noteBare).
 	bare := s.isBare(userID, msgID)
+	if bare && emit == bodySilent {
+		// Stored quietly (history), but a client holds the message without
+		// its attachments: it must learn them.
+		emit = bodyBackground
+	}
 	return s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		existing := map[int]string{}
 		oldAtts, newAtts := map[string]bool{}, map[string]bool{}
@@ -385,13 +400,24 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		if err := s.indexMessage(tx, m, text); err != nil {
 			return err
 		}
-		tx.OnCommit(func() {
-			s.bodyCache.dropMessage(userID, msgID)
-			s.forgetBare(userID, msgID)
-		})
 		// Fetched ahead of time for a message a client holds without its
 		// attachments: it learns them like when the message is opened.
 		announce := emit == bodyOpened || emit == bodyBackground && bare && !maps.Equal(oldAtts, newAtts)
+		late := !announce && !maps.Equal(oldAtts, newAtts)
+		tx.OnCommit(func() {
+			s.bodyCache.dropMessage(userID, msgID)
+			if s.takeBare(userID, msgID) && late {
+				// A client was handed the message without its attachments
+				// while this body was being stored: announce it after all.
+				s.bgWG.Add(1)
+				go func() {
+					defer s.bgWG.Done()
+					if err := s.announceMessage(s.background(context.Background()), userID, msgID); err != nil {
+						s.log.Warn("announce message", "msg", msgID, "err", err)
+					}
+				}()
+			}
+		})
 		if !announce && !summaryInputs {
 			return nil // the thread's aggregate cannot have changed
 		}
@@ -468,6 +494,15 @@ func (s *Service) ensureBodyFor(ctx context.Context, userID, msgID string, emit 
 	if m.BodyState == "available" {
 		// An empty blob is what a power loss leaves of an unsynced write.
 		if fi, err := os.Stat(s.blobPath(userID, msgID, "json")); err == nil && fi.Size() > 0 {
+			if emit == bodyOpened && s.isBare(userID, msgID) {
+				// A client was handed the message without its attachments
+				// while a download ahead of time stored the body: opening
+				// it must still bring them.
+				s.forgetBare(userID, msgID)
+				if err := s.announceMessage(ctx, userID, msgID); err != nil {
+					s.log.Warn("announce opened message", "msg", msgID, "err", err)
+				}
+			}
 			return m, nil
 		}
 	}

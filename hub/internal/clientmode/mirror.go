@@ -274,6 +274,7 @@ func (e *Engine) bootstrapHub(ctx context.Context) error {
 	p := e.principal.Load()
 	err = e.st.Tx(ctx, func(tx *store.Tx) error {
 		if raw, ok := snap["hub"]; ok && len(raw) > 0 && string(raw) != "null" {
+			e.hubInfoGen.Add(1)
 			if err := setState(tx, stHubInfo, string(compactJSON(raw))); err != nil {
 				return err
 			}
@@ -445,6 +446,7 @@ func (e *Engine) applyHubChanges(ctx context.Context, changes []hubChange) error
 				if c.Op != changelog.OpUpsert || len(c.Data) == 0 || c.Data[0] != '{' {
 					continue
 				}
+				e.hubInfoGen.Add(1)
 				if err := setState(tx, stHubInfo, string(compactJSON(c.Data))); err != nil {
 					return err
 				}

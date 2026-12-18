@@ -10,8 +10,8 @@
     "preview": "vite preview --port 4173 --strictPort"
   },
   "devDependencies": {
-    "highlight.js": "^11.12.0",
-    "markdown-it": "^15.0.3",
+    "highlight.js": "^11.13.0",
+    "markdown-it": "^15.1.0",
     "vite": "^8.4.1"
   }
 }
