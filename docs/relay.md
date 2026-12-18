@@ -1,7 +1,7 @@
 ---
 description: How new-mail notifications reach phones, why Postern needs a push relay for that, and how to point your Hub at one.
 sidebar: How push works
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # How push works
@@ -112,6 +112,19 @@ POSTERN_RELAY_URL=https://relay.example.com
 sudo systemctl restart postern-hub
 ```
 :::
+::: os windows
+Add the line to `C:\ProgramData\Postern\Hub\hub.env`, then restart the Hub, in PowerShell as
+administrator:
+
+```ini
+POSTERN_RELAY_URL=https://relay.example.com
+```
+
+```powershell
+notepad C:\ProgramData\Postern\Hub\hub.env
+Restart-Service PosternHub
+```
+:::
 ::: os desktop
 Not available. The desktop app's built-in Hub is only reachable from that computer, so
 phones cannot sign in to it and there is nothing to push to. Run the Hub with Docker or as a
@@ -128,6 +141,13 @@ cd ~/postern && docker compose exec hub postern-hub doctor
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
 ```
 :::
 ::: os desktop

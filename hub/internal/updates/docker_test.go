@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -351,7 +352,7 @@ func TestUpdaterAuth(t *testing.T) {
 		}
 	}
 	b, _ := os.ReadFile(tok)
-	if fi, _ := os.Stat(tok); fi.Mode().Perm() != 0o644 || len(strings.TrimSpace(string(b))) != 64 {
+	if fi, _ := os.Stat(tok); (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o644) || len(strings.TrimSpace(string(b))) != 64 {
 		t.Fatalf("token file %v %q", fi.Mode(), b)
 	}
 	// Bad versions are refused before anything happens.

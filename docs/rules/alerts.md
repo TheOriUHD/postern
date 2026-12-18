@@ -1,7 +1,7 @@
 ---
 description: What raises a rule alert, where you see it, and how to send alerts to ntfy, Discord or Gotify, including servers in your own network.
 sidebar: Alerts
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Alerts
@@ -182,6 +182,26 @@ sudo systemctl restart postern-hub
 
 > **If it did not work:** check the file with `sudo cat /etc/postern/hub.env` (one variable per
 > line, no spaces around `=`), and the log with `sudo journalctl -u postern-hub -n 50`.
+:::
+::: os windows
+Add the line `POSTERN_RULES_ALLOW_LAN=1` to `C:\ProgramData\Postern\Hub\hub.env`. In PowerShell as
+administrator:
+
+```powershell
+notepad C:\ProgramData\Postern\Hub\hub.env
+```
+
+Then restart the Hub:
+
+```powershell
+Restart-Service PosternHub
+```
+
+> **Check:** **Send test** on the channel reaches your server.
+
+> **If it did not work:** check the file with `Get-Content C:\ProgramData\Postern\Hub\hub.env`
+> (one variable per line, no spaces around `=`), and the log with
+> `Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Tail 50`.
 :::
 ::: os desktop
 The built-in Hub inherits the environment of the desktop app. To allow private networks, quit

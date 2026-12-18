@@ -1,7 +1,7 @@
 ---
 description: Make the Hub reachable on your home network over plain HTTP, what stops working without HTTPS, and how to keep it safe.
 sidebar: LAN only
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Reach your Hub on your home network only
@@ -50,6 +50,10 @@ machine as described in [Set up Postern](../setup.md), then pick that method abo
 The steps below change the Hub to listen on your network, give it a fixed address, open the
 firewall and tell it its URL.
 :::
+::: os windows
+The steps below change the Hub to listen on your network, give it a fixed address, open
+Windows Firewall and tell it its URL. Run the commands in PowerShell as administrator.
+:::
 
 ## 1. Give the Hub a fixed address
 
@@ -97,6 +101,17 @@ POSTERN_LISTEN=0.0.0.0:8080
 `0.0.0.0` means every IPv4 address of the machine. To listen on one network card only, use its
 address: `POSTERN_LISTEN=192.168.1.20:8080`. For IPv4 and IPv6, use `:8080`.
 :::
+::: os windows
+Change `POSTERN_LISTEN` in `C:\ProgramData\Postern\Hub\hub.env`
+(`notepad C:\ProgramData\Postern\Hub\hub.env`):
+
+```ini
+POSTERN_LISTEN=0.0.0.0:8080
+```
+
+`0.0.0.0` means every IPv4 address of the machine. To listen on one network card only, use its
+address: `POSTERN_LISTEN=192.168.1.20:8080`. For IPv4 and IPv6, use `:8080`.
+:::
 ::: os desktop
 Not available for the built-in Hub.
 :::
@@ -131,6 +146,19 @@ Remove any `POSTERN_TRUST_PROXY=true` line. Apply:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add to `C:\ProgramData\Postern\Hub\hub.env`:
+
+```ini
+POSTERN_PUBLIC_URL=http://192.168.1.20:8080
+```
+
+Remove any `POSTERN_TRUST_PROXY=true` line. Apply:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop
@@ -169,6 +197,23 @@ sudo firewall-cmd --reload
 ```
 
 Fedora Workstation's default zone already allows ports above 1024, so it may work without this.
+:::
+::: os windows
+Windows Firewall blocks port 8080. Allow it from your local network, for private and domain
+networks only:
+
+```powershell
+New-NetFirewallRule -DisplayName "Postern Hub" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Domain,Private -RemoteAddress LocalSubnet
+```
+
+The installer's **This machine's address on your network** adds a rule like this itself. If
+Windows treats your network as public, the rule does not apply. Check with
+`Get-NetConnectionProfile`, and if it shows `Public` for your home network, change it (use the
+`InterfaceAlias` it shows):
+
+```powershell
+Set-NetConnectionProfile -InterfaceAlias "Ethernet" -NetworkCategory Private
+```
 :::
 ::: os desktop
 Not available for the built-in Hub.

@@ -1,7 +1,7 @@
 [
   {
     "label": "Start here",
-    "pages": ["index.md", "how-it-works.md", "requirements.md", "setup.md", "setup-with-ai.md"]
+    "pages": ["index.md", "how-it-works.md", "requirements.md", "setup.md", "setup-windows.md", "setup-with-ai.md"]
   },
   {
     "label": "Reaching your Hub",

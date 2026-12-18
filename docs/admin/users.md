@@ -1,7 +1,7 @@
 ---
 description: Add people to your Hub with invites or from the command line, manage roles, reset passwords and two-step verification, and delete accounts.
 sidebar: Users and invites
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Users and invites
@@ -106,6 +106,13 @@ docker compose exec hub postern-hub admin invite --email alex@example.com --role
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin invite --email alex@example.com --role member'
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin invite --email alex@example.com --role member
+```
+:::
 ::: os desktop
 The desktop app's built-in Hub has no command line. Use **Settings → Admin → Invite someone**
 in the app. Keep in mind that the built-in Hub only listens on `127.0.0.1`, so other people
@@ -158,6 +165,13 @@ docker compose exec hub postern-hub admin create-user --email alex@example.com -
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin create-user --email alex@example.com --name "Alex Smith"'
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin create-user --email alex@example.com --name "Alex Smith"
+```
+:::
 ::: os desktop
 Not available: the built-in Hub has no command line. Create the first account in the app's
 setup screen and invite everyone else from **Settings → Admin**.
@@ -195,6 +209,13 @@ docker compose exec hub postern-hub admin list-users
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin list-users'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin list-users
 ```
 :::
 ::: os desktop
@@ -242,6 +263,13 @@ docker compose exec hub postern-hub admin reset-password --email alex@example.co
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin reset-password --email alex@example.com'
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin reset-password --email alex@example.com
+```
+:::
 ::: os desktop
 Not available on the command line. Another admin can use **Reset password…** in
 **Settings → Admin**. If you are the only person on the built-in Hub and forgot your password,
@@ -272,6 +300,13 @@ docker compose exec hub postern-hub admin disable-2fa --email alex@example.com
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin disable-2fa --email alex@example.com'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin disable-2fa --email alex@example.com
 ```
 :::
 ::: os desktop
@@ -316,6 +351,13 @@ docker compose exec hub postern-hub admin delete-user --email alex@example.com
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin delete-user --email alex@example.com'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin delete-user --email alex@example.com
 ```
 :::
 ::: os desktop

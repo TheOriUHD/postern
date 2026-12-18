@@ -52,6 +52,8 @@ private. Only packages signed with our key are ever installed.
     "hub-linux-arm64":      { "file": "…" },
     "hub-darwin-arm64":     { "file": "…" },
     "hub-darwin-amd64":     { "file": "…" },
+    "hub-windows-amd64":    { "file": "0.9.8/postern-hub_0.9.8_windows_amd64.zip", "size": 0, "sha512": "…", "sig": "…" },
+    "hub-windows-arm64":    { "file": "…" },
     "hub-image":            { "image": "ghcr.io/theoriuhd/postern-hub", "tag": "0.9.0", "digest": "sha256:<64 hex>" }
   }
 }
@@ -101,6 +103,7 @@ release. Clients ignore unknown targets and fields; `schema` changes only on a b
 | **Windows app** | Per-user installer (no admin rights). Downloads `windows-<arch>-setup` in the background, verifies it, and runs it silently when the app quits or on **Restart**. | `apps/windows` |
 | **Linux app** (Electron, `apps/desktop`) | AppImage replaced in place; `.deb` downloaded, installed with `pkexec`. Uses the same manifest and signature check (not GitHub). | `apps/desktop` |
 | **Hub, installed with the installer** (systemd) | Downloads `hub-linux-<arch>`, verifies it, swaps the binary through a small root helper (the Hub itself runs unprivileged), restarts, and rolls back if the new Hub doesn't come up healthy. Waits until it is quiet (no send or sync step in flight). | `hub/` |
+| **Hub on Windows, installed with install.ps1** (Windows service) | Downloads `hub-windows-<arch>` (a .zip), verifies it, and starts the on-demand PosternHubUpdate service (LocalSystem), which checks it again, moves the running `.exe` aside, writes the new one, restarts the PosternHub service and rolls back if the new Hub doesn't come up healthy. Same quiet-time rule. See [WINDOWS-HUB-PLAN.md](WINDOWS-HUB-PLAN.md). | `hub/`, `deploy/install.ps1` |
 | **Hub in Docker** | An `updater` service in the compose file pulls `hub-image:<version>` and recreates the Hub, as Atelier's. Without it: `docker compose pull && docker compose up -d`. | `hub/`, `deploy/docker` |
 | **iPhone, iPad, Watch** | App Store only. | — |
 

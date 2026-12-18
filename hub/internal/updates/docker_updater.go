@@ -110,7 +110,7 @@ func (u *Updater) ensureToken() error {
 	if _, err := rand.Read(b[:]); err != nil {
 		return err
 	}
-	return writeFileAtomic(u.TokenFile, []byte(hex.EncodeToString(b[:])+"\n"), 0o644)
+	return writeFileAtomic(u.TokenFile, []byte(hex.EncodeToString(b[:])+"\n"), 0o644, false)
 }
 
 func (u *Updater) authorized(r *http.Request) bool {

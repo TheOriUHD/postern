@@ -30,9 +30,19 @@ const ManifestSchema = 1
 // maxManifestBytes caps what is read of latest.json.
 const maxManifestBytes = 1 << 20
 
+// testPublicKey replaces the release key in a test build only (an
+// end-to-end update test against a feed signed with a throwaway key):
+// -ldflags "-X postern/hub/internal/updates.testPublicKey=<base64>".
+// Release builds never set it.
+var testPublicKey string
+
 // PublicKey is the built-in release key.
 func PublicKey() ed25519.PublicKey {
-	b, err := base64.StdEncoding.DecodeString(PublicKeyBase64)
+	key := PublicKeyBase64
+	if testPublicKey != "" {
+		key = testPublicKey
+	}
+	b, err := base64.StdEncoding.DecodeString(key)
 	if err != nil || len(b) != ed25519.PublicKeySize {
 		panic("updates: bad built-in public key")
 	}
@@ -127,7 +137,19 @@ const ImageTarget = "hub-image"
 // ArchiveName is the file name of the Hub archive for version (GoReleaser's
 // name_template in .goreleaser.yaml).
 func ArchiveName(version, goos, goarch string) string {
-	return "postern-hub_" + version + "_" + goos + "_" + goarch + ".tar.gz"
+	ext := ".tar.gz"
+	if goos == "windows" {
+		ext = ".zip"
+	}
+	return "postern-hub_" + version + "_" + goos + "_" + goarch + ext
+}
+
+// BinaryName is the Hub's executable in an archive for goos.
+func BinaryName(goos string) string {
+	if goos == "windows" {
+		return "postern-hub.exe"
+	}
+	return "postern-hub"
 }
 
 // BaseName is the entry's file name without its folder.

@@ -1,7 +1,7 @@
 ---
 description: Publish your Hub at your own domain through Cloudflare Tunnel without opening ports, and lock it with Cloudflare Access and a service token for the apps.
 sidebar: Cloudflare Tunnel
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Reach your Hub with Cloudflare Tunnel
@@ -35,6 +35,11 @@ The simple path is `cloudflared` installed on the **host**, pointing at `127.0.0
 `cloudflared` runs on the same machine as the Hub and forwards to `127.0.0.1:8080`, where the
 Hub listens by default.
 :::
+::: os windows
+`cloudflared` runs as a Windows service on the same machine as the Hub and forwards to
+`127.0.0.1:8080`, where the Hub listens by default. Run the commands on this page in PowerShell
+as administrator.
+:::
 ::: os desktop
 This does not work with the desktop app's built-in Hub: it only accepts connections from your
 own computer, and its address is fixed to `http://localhost:<port>`. To reach a Hub from other
@@ -67,6 +72,12 @@ On a Docker host running Fedora, follow the Fedora instructions below instead.
 ::: os fedora
 Fedora has no section of its own on that page. Use **RHEL Generic**: it adds Cloudflare's
 repository for dnf and installs the `cloudflared` package.
+:::
+::: os windows
+Windows has no package repository for it. On Windows, create the tunnel in the dashboard
+instead of steps 2 and 3's commands and files: under **Zero Trust → Networks → Tunnels**, create
+a tunnel, choose **Windows** as the environment, download `cloudflared` from the link shown
+there and install it. Then go on with step 3 below.
 :::
 ::: os desktop
 Not applicable to the built-in Hub.
@@ -133,6 +144,18 @@ Replace `<tunnel-id>` with the ID from step 2. The last line answers every other
 sudo cloudflared service install
 sudo systemctl enable --now cloudflared
 ```
+:::
+::: os windows
+In the dashboard's tunnel, add a public hostname `mail.example.com` with the service
+`http://localhost:8080`. Then install the service with the tunnel's token (the dashboard shows
+the command with it):
+
+```powershell
+cloudflared service install <token>
+```
+
+This creates and starts the `Cloudflared` Windows service. Check it with
+`Get-Service Cloudflared`.
 :::
 ::: os desktop
 Not applicable to the built-in Hub.
@@ -206,6 +229,23 @@ Apply:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add to `C:\ProgramData\Postern\Hub\hub.env` (`notepad C:\ProgramData\Postern\Hub\hub.env`):
+
+```ini
+POSTERN_LISTEN=127.0.0.1:8080
+POSTERN_PUBLIC_URL=https://mail.example.com
+POSTERN_TRUST_PROXY=true
+POSTERN_TRUSTED_PROXIES=127.0.0.1,::1
+POSTERN_CLIENT_IP_HEADER=CF-Connecting-IP
+```
+
+Apply:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop
@@ -292,6 +332,21 @@ Apply:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add to `C:\ProgramData\Postern\Hub\hub.env` (only SYSTEM, Administrators and the Hub's
+account can read it, so other users cannot read the secret):
+
+```ini
+POSTERN_ACCESS_CLIENT_ID=<client id>.access
+POSTERN_ACCESS_CLIENT_SECRET=<client secret>
+```
+
+Apply:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop

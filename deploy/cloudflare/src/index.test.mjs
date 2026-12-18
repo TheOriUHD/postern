@@ -57,6 +57,7 @@ const objects = {
   'stable/0.9.0/Postern-0.9.0-x86_64.AppImage': '0123456789',
   'stable/0.9.0/Postern-0.9.0-x86_64.AppImage.sig': 'c2ln\n',
   'install.sh': '#!/usr/bin/env bash\necho install\n',
+  'install.ps1': 'Write-Host install\n',
 };
 
 const env = () => ({ RELEASES: bucket(objects) });
@@ -162,6 +163,15 @@ test('/install serves the install script', async () => {
   assert.equal((await get('/install', {}, { RELEASES: bucket({}) })).status, 404);
 });
 
+test('/install.ps1 serves the Windows install script as text', async () => {
+  const res = await get('/install.ps1');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /^text\/plain/);
+  assert.equal(await res.text(), 'Write-Host install\n');
+  assert.equal((await get('/install.ps1', {}, { RELEASES: bucket({}) })).status, 404);
+  assert.equal((await get('/install.ps1/x')).status, 404);
+});
+
 test('the page lists the current files, the install command and a newer beta', async () => {
   const res = await get('/');
   assert.equal(res.status, 200);
@@ -172,6 +182,7 @@ test('the page lists the current files, the install command and a newer beta', a
   assert.match(html, /href="\/stable\/0\.9\.0\/Postern-0\.9\.0\.dmg"/);
   assert.match(html, /2\.4 MB/);
   assert.match(html, /curl -fsSL https:\/\/postern-updates\.example\.org\/install \| sudo sh/);
+  assert.match(html, /irm https:\/\/postern-updates\.example\.org\/install\.ps1 \| iex/);
   assert.match(html, /ghcr\.io\/theoriuhd\/postern-hub:0\.9\.0/);
   assert.match(html, /future\.bin/);
   assert.doesNotMatch(html, /\.\.\/\.\.\/install/);

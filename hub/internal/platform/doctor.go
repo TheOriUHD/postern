@@ -21,6 +21,7 @@ import (
 	"postern/hub/internal/config"
 	"postern/hub/internal/edge"
 	"postern/hub/internal/envx"
+	"postern/hub/internal/fsperm"
 	"postern/hub/internal/store"
 	"postern/hub/internal/vault"
 	"postern/hub/internal/version"
@@ -80,10 +81,12 @@ func (d *doctor) checkDataDir(cfg *config.Config) {
 		d.fail("%s is not a directory", cfg.DataDir)
 		return
 	}
-	if perm := fi.Mode().Perm(); perm&0o077 != 0 {
-		d.warn("%s is accessible by other users (mode %04o); run: chmod 700 %s", cfg.DataDir, perm, cfg.DataDir)
+	if private, desc, err := fsperm.Check(cfg.DataDir); err != nil {
+		d.warn("can't read the permissions of %s: %v", cfg.DataDir, err)
+	} else if !private {
+		d.warn("%s is accessible by other users (%s); %s", cfg.DataDir, desc, fsperm.Fix(cfg.DataDir, true))
 	} else {
-		d.ok("%s (mode %04o)", cfg.DataDir, perm)
+		d.ok("%s (%s)", cfg.DataDir, desc)
 	}
 	probe := filepath.Join(cfg.DataDir, ".doctor-write-test")
 	if err := os.WriteFile(probe, []byte("ok"), 0o600); err != nil {
@@ -119,8 +122,8 @@ func (d *doctor) checkDatabase(ctx context.Context, cfg *config.Config) *sql.DB 
 		d.warn("no database at %s yet (created on first start)", path)
 		return nil
 	}
-	if fi.Mode().Perm()&0o077 != 0 {
-		d.warn("%s is readable by other users; run: chmod 600 %s", path, path)
+	if private, desc, err := fsperm.Check(path); err == nil && !private {
+		d.warn("%s is readable by other users (%s); %s", path, desc, fsperm.Fix(path, false))
 	}
 	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
@@ -192,7 +195,7 @@ func pendingMigrations(ctx context.Context, db *sql.DB, size int64, applied []st
 
 func (d *doctor) checkKeyFile(ctx context.Context, cfg *config.Config, db *sql.DB) {
 	d.section("Master key")
-	fi, err := os.Stat(cfg.KeyFile)
+	_, err := os.Stat(cfg.KeyFile)
 	if err != nil {
 		if db != nil {
 			d.fail("key file %s is missing but a database exists: restore the key file from your backup", cfg.KeyFile)
@@ -201,8 +204,8 @@ func (d *doctor) checkKeyFile(ctx context.Context, cfg *config.Config, db *sql.D
 		}
 		return
 	}
-	if perm := fi.Mode().Perm(); perm&0o077 != 0 {
-		d.fail("%s is readable by other users (mode %04o); run: chmod 600 %s", cfg.KeyFile, perm, cfg.KeyFile)
+	if private, desc, err := fsperm.Check(cfg.KeyFile); err == nil && !private {
+		d.fail("%s is readable by other users (%s); %s", cfg.KeyFile, desc, fsperm.Fix(cfg.KeyFile, false))
 	}
 	sealed := isSealedKeyFile(cfg.KeyFile)
 	if sealed && cfg.KeyPassphrase == "" {

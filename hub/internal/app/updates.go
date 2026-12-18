@@ -55,6 +55,8 @@ func newUpdates(cfg *config.Config, log *slog.Logger, st *store.Store, plat *pla
 	switch method {
 	case updates.MethodSystemd:
 		inst = updates.NewSystemdInstaller(cfg.DataDir, feed, version.Version, log)
+	case updates.MethodWindows:
+		inst = updates.NewWindowsInstaller(cfg.DataDir, feed, version.Version, log)
 	case updates.MethodDocker:
 		inst = updates.NewDockerInstaller(envx.Get(updates.EnvUpdaterURL), envx.Get(updates.EnvUpdaterTokenFile))
 	}

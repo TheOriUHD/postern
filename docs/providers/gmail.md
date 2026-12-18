@@ -1,7 +1,7 @@
 ---
 description: Connect a personal Gmail account with an app password, or with Google sign-in through your own Google OAuth client.
 sidebar: Gmail
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Connect a Gmail account
@@ -231,6 +231,24 @@ Apply it:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add the two variables to `C:\ProgramData\Postern\Hub\hub.env`. In PowerShell as administrator:
+
+```powershell
+notepad C:\ProgramData\Postern\Hub\hub.env
+```
+
+```ini
+POSTERN_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+POSTERN_GOOGLE_CLIENT_SECRET=GOCSPX-your-secret
+```
+
+Apply it:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop

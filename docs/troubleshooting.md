@@ -1,6 +1,6 @@
 ---
 description: Find your symptom or error message, learn the cause and fix it, with commands for each install method, and collect doctor output and logs for a bug report.
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Troubleshooting
@@ -25,6 +25,13 @@ cd ~/postern && docker compose logs -f hub
 sudo journalctl -u postern-hub -f
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Wait -Tail 50
+```
+:::
 ::: os desktop
 The Linux app's built-in Hub writes to `~/.config/Postern/logs/hub.log`.
 **Help → Open Log Folder** in the app opens that folder.
@@ -45,6 +52,13 @@ The container must be running. If it is not, use
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
 ```
 :::
 ::: os desktop
@@ -100,6 +114,29 @@ and `.rpm` packages install `/usr/bin/postern-hub`; the installer and a Hub buil
 `/usr/local/bin/postern-hub`. Check with `systemctl cat postern-hub` and fix the path with
 `sudo systemctl edit --full postern-hub`, then `sudo systemctl daemon-reload` and
 `sudo systemctl restart postern-hub`.
+:::
+::: os windows
+Windows restarts the service up to 3 times, 10 seconds apart, then gives up. In PowerShell as
+administrator:
+
+```powershell
+Get-Service PosternHub
+Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Tail 50
+Get-Content C:\ProgramData\Postern\Hub\logs\hub-crash.log -Tail 50
+```
+
+`hub-crash.log` holds what the Hub printed before its log was open, such as a crash at start.
+For a wrong setting, `doctor` prints the same `error:` line:
+`& "C:\Program Files\Postern Hub\postern-hub.exe" doctor`. Fix `C:\ProgramData\Postern\Hub\hub.env`, then `Start-Service PosternHub`.
+
+For `address already in use`, this names the program on the port:
+
+```powershell
+Get-Process -Id (Get-NetTCPConnection -LocalPort 8080 -State Listen).OwningProcess
+```
+
+If the service is gone or its program is missing, run the installer again with `-Update`
+([Setup on Windows](setup-windows.md#updates)).
 :::
 ::: os desktop
 When the built-in Hub stops several times in a row, the app shows "Your Hub on this computer
@@ -159,6 +196,13 @@ cd ~/postern && docker compose exec hub postern-hub setup-code
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub setup-code'
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" setup-code
+```
+:::
 ::: os desktop
 The built-in Hub runs on `localhost` and does not ask for a code.
 :::
@@ -182,6 +226,14 @@ The Hub listens on `127.0.0.1:8080` only, on purpose. Choose how other devices s
 [Reaching your Hub](reach.md). For your home network only, set `POSTERN_LISTEN=0.0.0.0:8080` in
 `/etc/postern/hub.env` and open the firewall ([LAN only](reach/lan.md)). On Fedora, firewalld
 blocks port 8080 until you open it.
+:::
+::: os windows
+Unless you chose **This machine's address on your network** (or a proxy on another machine) in
+the installer, the Hub listens on `127.0.0.1:8080` only, on purpose. Choose how other devices should reach it:
+[Reaching your Hub](reach.md). For your home network only, set `POSTERN_LISTEN=0.0.0.0:8080` in
+`C:\ProgramData\Postern\Hub\hub.env`, restart the Hub and allow the port in Windows Firewall
+([LAN only](reach/lan.md)). The installer's rule covers private and domain networks only: if
+`Get-NetConnectionProfile` shows the network as `Public`, Windows still blocks the port.
 :::
 ::: os desktop
 The built-in Hub only accepts connections from the same computer, and that cannot be changed.
@@ -313,6 +365,13 @@ cd ~/postern && docker compose exec hub postern-hub admin reset-password
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub admin reset-password'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" admin reset-password
 ```
 :::
 ::: os desktop
@@ -453,7 +512,7 @@ Nothing is lost. Fix the connection to the Hub as above. See [Offline and direct
 app shows "Your Hub on this computer stopped", the end of `logs/hub.log` in the app data folder
 says why. Other devices cannot connect to this Hub; see [Reaching your Hub](reach.md).
 :::
-::: os docker debian fedora raspi
+::: os docker debian fedora raspi windows
 This applies only to the desktop app's built-in Hub. Choose **Desktop app (built-in Hub)** at
 the top of the page to see it.
 :::
@@ -504,11 +563,11 @@ Every action of every rule is in **Settings → Rules → Rule activity** ([Acti
 
 | Message | Cause and fix |
 |---|---|
-| `read key file: open ...: permission denied` | The key file belongs to another user. It must be readable by the Hub's user only (`chmod 600`). Docker: uid 10001. systemd: `sudo chown postern:postern /var/lib/postern-key/hub.key`. |
+| `read key file: open ...: permission denied` | The key file belongs to another user. It must be readable by the Hub's user only (`chmod 600`). Docker: uid 10001. systemd: `sudo chown postern:postern /var/lib/postern-key/hub.key`. Windows: run the installer again, or the `icacls` command `doctor` prints. |
 | doctor: `key file ... is missing but a database exists: restore the key file from your backup` | The key is not where `POSTERN_KEY_FILE` points. Put your backup copy back **before** you start the Hub: a Hub that finds no key file creates a new one, which cannot open the existing data. |
 | doctor: `... does not match this database (cannot decrypt ...): wrong key file?` | The key belongs to another Hub or another install. Restore the matching key. |
 | `vault: malformed key file` or `vault: unrecognized key file format` | The file was damaged or edited. Restore it from your backup. |
-| doctor: `... is readable by other users (mode ...); run: chmod 600 ...` | Fix the permissions as shown. |
+| doctor: `... is readable by other users (mode ...); run: chmod 600 ...` | Fix the permissions as shown. On Windows doctor prints an `icacls` command instead: run it in PowerShell as administrator, or run the installer again. |
 
 If the key is truly lost, the encrypted data cannot be recovered. Your mail is still at your
 providers: start with a fresh data directory and connect your mailboxes again. See
@@ -521,7 +580,7 @@ doctor says `scheduled backups are disabled (POSTERN_BACKUP_INTERVAL=0)` or
 older than expected. Check the Hub logs and the backup directory." Look for backup errors in
 the log, check free disk space (doctor reports it) and that `POSTERN_BACKUP_DIR` is writable by
 the Hub. A backup directory outside the data directory needs `ReadWritePaths=` in the systemd
-unit. See [Backups](admin/backups.md).
+unit; on Windows, `NT SERVICE\PosternHub` needs the right to modify it. See [Backups](admin/backups.md).
 
 ## Collect details for a bug report
 
@@ -540,6 +599,11 @@ cd ~/postern && docker compose exec hub postern-hub version
 postern-hub version
 ```
 :::
+::: os windows
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" version
+```
+:::
 ::: os desktop
 The version of the app, shown by the **About** item at the end of the **Help** menu.
 :::
@@ -555,6 +619,11 @@ cd ~/postern && docker compose logs --since 30m hub > hub-log.txt
 ::: os debian fedora raspi
 ```sh
 sudo journalctl -u postern-hub --since "30 min ago" --no-pager > hub-log.txt
+```
+:::
+::: os windows
+```powershell
+Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Tail 500 | Set-Content $HOME\Desktop\hub-log.txt
 ```
 :::
 ::: os desktop

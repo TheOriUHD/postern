@@ -1530,6 +1530,7 @@ export interface Invite {
 export type HubUpdateMethod =
   | "systemd" // deploy/install.sh with the self-update units: the Hub updates itself
   | "docker" // Docker Compose with the updater service: the Hub updates itself
+  | "windows" // deploy/install.ps1, the Windows service: the Hub updates itself
   | "docker-manual" // Docker without the updater
   | "package" // .deb / .rpm
   | "desktop" // the Hub inside the desktop app

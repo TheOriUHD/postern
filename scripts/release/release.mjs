@@ -20,7 +20,7 @@
  * Order: checks → tests → version (real: commit + tag, local) → builds, side by side on three machines: the Linux
  * build machine (atelier-linux: Hub, relay, images, Linux app; scripts/release/linux-build.sh), this Mac (Mac app) and
  * the Windows machine (atelier-win: installers) → sign + latest.json → verify against deploy/updates/update-signing.pub → the question →
- * Hub image (pushed from the Linux build machine) → packages → install script → latest.json (last) → git push → GitHub release.
+ * Hub image (pushed from the Linux build machine) → packages → install scripts → latest.json (last) → git push → GitHub release.
  *
  * Everything a step prints goes to ~/.postern-release/logs/<version>-<time>/ (one file per step); the signing key is
  * never printed or logged. Built files: ~/.postern-release/builds/<version>[-dry-run]/ (feed/ is the bucket's layout).
@@ -345,8 +345,10 @@ async function feed(key) {
   });
   if (!packages.length) fail('nothing was built');
   const install = join(ROOT, 'deploy/install.sh');
-  const manifest = await writeFeed({ feedDir: FEED_DIR, channel, version, notes, packages, key, image: skip.has('images') || skipped.has('images') ? null : IMAGES.hub.repo, installScript: existsSync(install) ? install : undefined });
+  const installWin = join(ROOT, 'deploy/install.ps1');
+  const manifest = await writeFeed({ feedDir: FEED_DIR, channel, version, notes, packages, key, image: skip.has('images') || skipped.has('images') ? null : IMAGES.hub.repo, installScript: existsSync(install) ? install : undefined, windowsInstallScript: existsSync(installWin) ? installWin : undefined });
   if (!existsSync(install)) warn('deploy/install.sh is missing: no install script in this release');
+  if (!existsSync(installWin)) warn('deploy/install.ps1 is missing: no Windows install script in this release');
   note(`${packages.length} packages signed; ${channel}/latest.json written; not in the feed: ${ignored.join(', ') || 'nothing'}`);
 
   step('Verify every signature, size and sha512 against deploy/updates/update-signing.pub');
@@ -465,7 +467,7 @@ try {
   if (dryRun) {
     step('Dry run: nothing pushed or published');
     note(`a release would now: push ${images.length ? images.map((i) => i.tag).join(', ') + ' and the version tags' : 'no images'};`);
-    note(`upload ${FEED_DIR}/${channel}/${version}/* then install.sh then ${channel}/latest.json to the bucket postern-releases;`);
+    note(`upload ${FEED_DIR}/${channel}/${version}/* then install.sh and install.ps1 then ${channel}/latest.json to the bucket postern-releases;`);
     note(`push main and v${version}; create the GitHub release on ${REPO}.`);
     note(`feed folder: ${FEED_DIR}`);
     note(`try it: node scripts/release/publish-feed.mjs ${FEED_DIR} --version ${version} --channel ${channel} --local --persist-to <dir>`);
@@ -476,7 +478,7 @@ try {
       process.exit(1);
     }
     await pushImages(images);
-    step('Update feed: packages, install script, latest.json last');
+    step('Update feed: packages, install scripts, latest.json last');
     await publishFeed({ feedDir: FEED_DIR, channel, version, where: ['--remote'], log: note });
     step('git push');
     await run('git', ['push', 'origin', 'HEAD:main'], { log: 'git' });

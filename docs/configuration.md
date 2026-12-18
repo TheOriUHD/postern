@@ -1,7 +1,7 @@
 ---
 description: Every environment variable the Postern Hub reads, with its default, format, validation errors and where to set it for each install method.
 sidebar: Configuration
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Configuration reference
@@ -110,6 +110,33 @@ template has them) so the commands find the same data as the service.
 For settings that are better kept out of a file (like `POSTERN_KEY_PASSPHRASE`), use a drop-in
 with `sudo systemctl edit postern-hub`.
 :::
+::: os windows
+On Windows, the variables live in **`C:\ProgramData\Postern\Hub\hub.env`**. The installer
+writes it with the basics (`POSTERN_DATA_DIR`, `POSTERN_KEY_FILE`, `POSTERN_LISTEN`,
+`POSTERN_PUBLIC_URL` and the ones for your access choice). Only SYSTEM, Administrators and the
+Hub's account `NT SERVICE\PosternHub` can open the folder, and the Hub's account can only read
+the file. See [Setup on Windows](setup-windows.md#where-things-are).
+
+Rules for the file:
+
+- One `KEY=value` per line. Lines starting with `#` are comments.
+- No comments at the end of a line: they would become part of the value.
+- Quotes are optional. Use them for values with spaces (`POSTERN_OIDC_NAME="Single sign-on"`).
+- A variable that is already set in the environment (for example a system-wide one) wins over
+  the line in the file.
+
+Edit the file, restart the Hub, then check it, in PowerShell as administrator:
+
+```powershell
+notepad C:\ProgramData\Postern\Hub\hub.env
+Restart-Service PosternHub
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
+```
+
+The Hub's commands (`doctor`, `setup-code`, `backup` and the others) read `hub.env` by
+themselves, so they see the same settings as the service. Leave `POSTERN_SELF_UPDATE=windows`
+as the installer wrote it: it lets the Hub update itself.
+:::
 ::: os desktop
 Not applicable. The Linux app starts its built-in Hub itself (the Mac and Windows apps have
 none) and passes everything it needs on the command line: `--data-dir`, `--key-file`,
@@ -180,7 +207,9 @@ with `error:`, and exits with code 1. These are all the configuration errors:
 | `POSTERN_KEY_FILE` | `<data dir>/hub.key` | set by the image (`/key/hub.key`) | The master key file. Created with mode `0600` on first start if missing. Keep it outside the data directory and back it up separately: backups never contain it. See [Encryption](security/encryption.md). Flag: `--key-file`. |
 | `POSTERN_KEY_PASSPHRASE` | empty | override | Unlocks a sealed key file (`postern-hub keygen --sealed`). Ignored for a plain key file. If it is set when the Hub creates a new key file on first start, that file is sealed with it. |
 | `POSTERN_LOG_LEVEL` | `info` | override | `debug`, `info`, `warn` (or `warning`), `error`. Any other value means `info`. Flag: `--log-level`. |
-| `POSTERN_LOG_FORMAT` | `text` | `.env` | `text` or `json`. Any other value means `text`. Logs go to standard error. See [Logs](admin/logs.md). |
+| `POSTERN_LOG_FORMAT` | `text` | `.env` | `text` or `json`. Any other value means `text`. Logs go to standard error, or to `POSTERN_LOG_FILE`. See [Logs](admin/logs.md). |
+| `POSTERN_LOG_FILE` | empty (standard error) | not useful | Write the log of `serve` (and of the update helper, `update-apply`) to this file instead of standard error. The file is rotated at 20 MB and 3 old ones are kept (`hub.log.1` is the newest of them). When it is not set, the Windows services write to `hub.log` and `update.log` in `C:\ProgramData\Postern\Hub\logs`. |
+| `POSTERN_ENV_FILE` | empty; on Windows `C:\ProgramData\Postern\Hub\hub.env` when it exists | not useful | Read this settings file (one `KEY=value` per line, `#` comments) before anything else. A variable already set in the environment wins over the file. The Windows default applies to `serve`, `update-apply` and the admin commands (`doctor`, `backup` and the others), never to `engine`, the desktop apps' mail engine. Flag: `--env-file`. |
 | `POSTERN_TRUST_PROXY` | off | `.env` | Honor `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy. Turn it on only when the Hub is reachable solely through your proxy. See [Client IP behind a proxy](#client-ip-behind-a-proxy). |
 | `POSTERN_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7` | override | IP addresses and CIDR prefixes of the proxies allowed to tell the Hub the client IP. Only used with `POSTERN_TRUST_PROXY`. Narrow it to your proxy's address when you can. |
 | `POSTERN_CLIENT_IP_HEADER` | empty | override | A header your proxy sets to the client IP, which then wins over `X-Forwarded-For`. Behind Cloudflare (a proxied DNS record or `cloudflared`): `CF-Connecting-IP`. Only honored from a trusted proxy. |
@@ -508,6 +537,45 @@ POSTERN_PUBLIC_URL=https://mail.example.com
 POSTERN_TLS_DOMAIN=mail.example.com
 POSTERN_TLS_EMAIL=you@example.com
 ```
+:::
+::: os windows
+**Behind your own reverse proxy on the same machine**
+(`C:\ProgramData\Postern\Hub\hub.env`):
+
+```ini
+POSTERN_DATA_DIR=C:\ProgramData\Postern\Hub\data
+POSTERN_KEY_FILE=C:\ProgramData\Postern\Hub\key\hub.key
+POSTERN_LISTEN=127.0.0.1:8080
+POSTERN_PUBLIC_URL=https://mail.example.com
+POSTERN_TRUST_PROXY=true
+POSTERN_TRUSTED_PROXIES=127.0.0.1,::1
+POSTERN_SELF_UPDATE=windows
+```
+
+**At home over Tailscale** (`tailscale serve --bg 8080`):
+
+```ini
+POSTERN_DATA_DIR=C:\ProgramData\Postern\Hub\data
+POSTERN_KEY_FILE=C:\ProgramData\Postern\Hub\key\hub.key
+POSTERN_LISTEN=127.0.0.1:8080
+POSTERN_PUBLIC_URL=https://hub.tailnet-1234.ts.net
+POSTERN_TRUST_PROXY=true
+POSTERN_TRUSTED_PROXIES=127.0.0.1,::1
+POSTERN_SELF_UPDATE=windows
+```
+
+**LAN only, no HTTPS** (with a Windows Firewall rule for the port, which the installer's
+**This machine's address on your network** choice makes):
+
+```ini
+POSTERN_DATA_DIR=C:\ProgramData\Postern\Hub\data
+POSTERN_KEY_FILE=C:\ProgramData\Postern\Hub\key\hub.key
+POSTERN_LISTEN=0.0.0.0:8080
+POSTERN_PUBLIC_URL=http://192.168.1.20:8080
+POSTERN_SELF_UPDATE=windows
+```
+
+After a change: `Restart-Service PosternHub`.
 :::
 ::: os desktop
 There is nothing to configure. The built-in Hub listens on `127.0.0.1:<port>` and is reachable

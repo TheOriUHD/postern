@@ -41,6 +41,8 @@ export const GROUPS = [
       ['hub-linux-arm64-rpm', 'Linux, ARM64 (.rpm)'],
       ['hub-darwin-arm64', 'macOS, Apple silicon (.tar.gz)'],
       ['hub-darwin-amd64', 'macOS, Intel (.tar.gz)'],
+      ['hub-windows-amd64', 'Windows, x64 (.zip)'],
+      ['hub-windows-arm64', 'Windows, ARM64 (.zip)'],
     ],
   },
 ];
@@ -158,7 +160,8 @@ export function renderPage({ stable, beta, origin }) {
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:44rem;margin:3rem auto;padding:0 1.25rem;color:#1f1e1d}h1{font-size:1.6rem;margin:0}h2{margin-top:2rem}h3{font-size:1rem;margin:1.25rem 0 .25rem}ul{list-style:none;padding:0;margin:0}li{padding:.35rem 0;border-top:1px solid #e5e2dc}.muted{color:#6b6862;font-size:.9rem}code{background:#f3f1ed;padding:.1rem .3rem;border-radius:4px;font-size:.9rem}a{color:#2b5fab}</style>
 <h1>Postern</h1><p>Self-hosted mail: the Hub and its apps. Installed apps and Hubs update themselves from here, and only install packages signed with Postern's key.</p>
 <h2>${version}</h2>${notes}
-<p>Install the Hub on Linux: <code>curl -fsSL ${escape(origin)}/install | sudo sh</code></p>${imageLine}
+<p>Install the Hub on Linux: <code>curl -fsSL ${escape(origin)}/install | sudo sh</code></p>
+<p>On Windows, in PowerShell as administrator: <code>irm ${escape(origin)}/install.ps1 | iex</code></p>${imageLine}
 ${section(stable, 'stable')}
 ${betaPart}
 <p class="muted">Every file has a signature beside it (<code>.sig</code>) and is listed with its size and SHA-512 in <a href="/stable/latest.json">latest.json</a>.</p></html>`;

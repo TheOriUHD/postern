@@ -1,7 +1,7 @@
 ---
 description: How the Hub encrypts data at rest with a master key and per-user keys, what is and is not encrypted, sealed key files, key rotation, and what the apps store on devices.
 sidebar: Encryption at rest
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Encryption at rest
@@ -38,6 +38,11 @@ the separate volume `postern_postern-data` (`/data`).
 ::: os debian fedora raspi
 `/var/lib/postern-key/hub.key`, next to (not inside) the data folder `/var/lib/postern`.
 Both folders have mode 0700 and belong to the `postern` user; the file has mode 0600.
+:::
+::: os windows
+`C:\ProgramData\Postern\Hub\key\hub.key`, next to (not inside) the data folder
+`C:\ProgramData\Postern\Hub\data`. Only SYSTEM, Administrators and the Hub's service account
+`NT SERVICE\PosternHub` can open either folder.
 :::
 ::: os desktop
 `hub-key/hub.key` in the Linux app's data folder, `~/.config/Postern`, next to `hub-data/`. The app creates and
@@ -217,6 +222,12 @@ sudo systemctl unset-environment POSTERN_KEY_PASSPHRASE
 The trade-off: after a reboot, or a restart once the variable is removed, the Hub cannot start
 until you do this again. `Restart=on-failure` restarts also fail while it is unset.
 :::
+::: os windows
+Not useful with the Windows service. A service gets its environment from `hub.env` or from its
+settings in the registry, both on the same disk as the key, so the passphrase would sit next to
+the key it protects. Keep the plain key file, which only SYSTEM, Administrators and the Hub can
+read, and turn on BitLocker for the disk.
+:::
 ::: os desktop
 Not available. The desktop app's built-in Hub always uses a plain key file in its data
 folder. Protect it with your computer's disk encryption and user account.
@@ -250,6 +261,17 @@ sudo systemctl start postern-hub
 ```
 
 Add `--sealed` after `rotate-key` to seal the new key.
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+Stop-Service PosternHub
+& "C:\Program Files\Postern Hub\postern-hub.exe" rotate-key
+Start-Service PosternHub
+```
+
+The new key file is readable only by SYSTEM, Administrators and the Hub's account.
 :::
 ::: os desktop
 Not available from the desktop app.

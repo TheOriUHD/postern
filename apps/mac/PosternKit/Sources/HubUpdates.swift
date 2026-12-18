@@ -17,7 +17,7 @@ public struct HubUpdateStatus: Decodable, Sendable, Hashable {
     public var channel: String
     /// "Update automatically".
     public var auto: Bool
-    /// systemd | docker | docker-manual | package | desktop | manual
+    /// systemd | docker | windows | docker-manual | package | desktop | manual
     public var method: String
     /// The Hub installs updates itself ("Update now").
     public var canInstall: Bool
@@ -85,7 +85,7 @@ public struct HubUpdateView: Sendable, Equatable {
     public init(_ st: HubUpdateStatus, future: (Date) -> String) {
         let latest = st.latest?.version
         canUpdateNow = st.canInstall && st.available && !st.working
-        showAuto = st.canInstall || st.method == "systemd" || st.method == "docker"
+        showAuto = st.canInstall || st.method == "systemd" || st.method == "docker" || st.method == "windows"
         howTo = st.canInstall ? nil : st.howTo
         poll = st.working
         detail = st.problem

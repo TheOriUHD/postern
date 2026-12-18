@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"postern/hub/internal/core"
+	"postern/hub/internal/fsperm"
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/store"
 	"postern/hub/internal/version"
@@ -142,8 +143,9 @@ func (p *Platform) statusWarnings(st AdminStatus, lastBackup time.Time, haveBack
 	if st.Relay.Configured && !st.Relay.OK {
 		w = append(w, "The push relay is unreachable: mobile notifications are delayed.")
 	}
-	if fi, err := os.Stat(p.cfg.KeyFile); err == nil && fi.Mode().Perm()&0o077 != 0 {
-		w = append(w, "The master key file is readable by other users. Run: chmod 600 "+p.cfg.KeyFile)
+	if private, _, err := fsperm.Check(p.cfg.KeyFile); err == nil && !private {
+		fix := fsperm.Fix(p.cfg.KeyFile, false)
+		w = append(w, "The master key file is readable by other users. To fix it, "+fix)
 	}
 	if p.cfg.Dev {
 		w = append(w, "Development mode is on (POSTERN_DEV): security checks are relaxed.")

@@ -596,6 +596,7 @@ html:has(.os-picker:not([hidden])) {
 :root[data-os="debian"] .os-variant:not([data-os~="debian"]),
 :root[data-os="fedora"] .os-variant:not([data-os~="fedora"]),
 :root[data-os="raspi"] .os-variant:not([data-os~="raspi"]),
+:root[data-os="windows"] .os-variant:not([data-os~="windows"]),
 :root[data-os="desktop"] .os-variant:not([data-os~="desktop"]) {
   display: none;
 }

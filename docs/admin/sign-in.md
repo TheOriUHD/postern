@@ -1,7 +1,7 @@
 ---
 description: How people sign in to a Postern Hub - passwords, two-step verification, passkeys and single sign-on with Authelia, Authentik or Keycloak - plus sessions, re-authentication and rate limits.
 sidebar: Sign-in methods
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Sign-in methods
@@ -213,6 +213,23 @@ Then restart:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add the lines to `C:\ProgramData\Postern\Hub\hub.env` (one `KEY=value` per line, no inline
+comments):
+
+```ini
+POSTERN_OIDC_ISSUER=https://auth.example.com
+POSTERN_OIDC_CLIENT_ID=postern
+POSTERN_OIDC_CLIENT_SECRET=paste-the-secret-here
+POSTERN_OIDC_NAME=Authelia
+```
+
+Then restart, in PowerShell as administrator:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop

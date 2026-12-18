@@ -15,6 +15,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"postern/hub/internal/winsvc"
 )
 
 // The systemd install (deploy/systemd/README.md):
@@ -77,6 +79,11 @@ type SystemdInstaller struct {
 	HTTP      *http.Client
 	Log       *slog.Logger
 	GOARCH    string
+	// GOOS is the target's system: linux, or windows for deploy/install.ps1.
+	GOOS string
+	// Trigger hands request.json to the helper (Windows: starts the
+	// PosternHubUpdate service). Nil: a path unit watches the folder.
+	Trigger func() error
 	// PickupTimeout: how long request.json may wait for the helper;
 	// InstallTimeout: how long this process may keep running after it.
 	PickupTimeout, InstallTimeout time.Duration
@@ -98,18 +105,42 @@ func NewSystemdInstaller(dataDir, feed, current string, log *slog.Logger) *Syste
 		HTTP:           &http.Client{Timeout: 15 * time.Minute},
 		Log:            log,
 		GOARCH:         runtime.GOARCH,
+		GOOS:           "linux",
 		PickupTimeout:  time.Minute,
 		InstallTimeout: 5 * time.Minute,
 	}
 }
 
+// NewWindowsInstaller is the installer of the Windows service install
+// (docs/dev/WINDOWS-HUB-PLAN.md): the same files, handed to the
+// PosternHubUpdate service.
+func NewWindowsInstaller(dataDir, feed, current string, log *slog.Logger) *SystemdInstaller {
+	si := NewSystemdInstaller(dataDir, feed, current, log)
+	si.GOOS = "windows"
+	if os.Getenv(EnvHelperDir) == "" {
+		si.HelperDir = WindowsHelperDir()
+	}
+	si.Trigger = func() error { return winsvc.Start(winsvc.UpdateService) }
+	return si
+}
+
+// WindowsHelperDir is %ProgramData%\Postern\Hub\update-helper.
+func WindowsHelperDir() string { return filepath.Join(winsvc.BaseDir(), "update-helper") }
+
+func (si *SystemdInstaller) goos() string {
+	if si.GOOS == "" {
+		return "linux"
+	}
+	return si.GOOS
+}
+
 func (si *SystemdInstaller) entry(m *Manifest) (FileEntry, error) {
-	target := HubTarget("linux", si.GOARCH)
+	target := HubTarget(si.goos(), si.GOARCH)
 	e, ok := m.Files[target]
 	if !ok {
-		return FileEntry{}, fmt.Errorf("version %s has no Hub for linux/%s", m.Version, si.GOARCH)
+		return FileEntry{}, fmt.Errorf("version %s has no Hub for %s/%s", m.Version, si.goos(), si.GOARCH)
 	}
-	if err := e.CheckHubArchive(m.Version, "linux", si.GOARCH); err != nil {
+	if err := e.CheckHubArchive(m.Version, si.goos(), si.GOARCH); err != nil {
 		return FileEntry{}, err
 	}
 	return e, nil
@@ -207,7 +238,17 @@ func (si *SystemdInstaller) Install(ctx context.Context, m *Manifest, _ string) 
 	si.removeArchives(e.BaseName())
 	si.requestID = randomID()
 	r := Request{ID: si.requestID, Version: m.Version, Entry: e, At: time.Now().UTC()}
-	return writeJSONAtomic(filepath.Join(si.Dir, RequestFile), r, 0o600)
+	req := filepath.Join(si.Dir, RequestFile)
+	if err := writeJSONAtomic(req, r, 0o600); err != nil {
+		return err
+	}
+	if si.Trigger != nil {
+		if err := si.Trigger(); err != nil {
+			_ = os.Remove(req)
+			return fmt.Errorf("the update helper can't be started (%v). Run the Windows installer again to repair it: %s", err, WindowsUpdateCommand)
+		}
+	}
+	return nil
 }
 
 // Wait returns an error once the helper reported a failure, didn't pick the
@@ -221,6 +262,9 @@ func (si *SystemdInstaller) Wait(ctx context.Context, version string) error {
 		}
 		if _, err := os.Stat(req); err == nil && time.Since(start) > si.PickupTimeout {
 			_ = os.Remove(req)
+			if si.goos() == "windows" {
+				return errors.New("the update helper didn't pick up the update. Is the PosternHubUpdate service there? Run the Windows installer again to repair it: " + WindowsUpdateCommand)
+			}
 			return errors.New("the update helper didn't pick up the update. Is postern-hub-update.path enabled? (systemctl enable --now postern-hub-update.path)")
 		}
 		if time.Since(start) > si.InstallTimeout {
@@ -304,6 +348,9 @@ func writeJSONAtomic(path string, v any, mode os.FileMode) error {
 
 // readSmall reads a small file without following a symlink.
 func readSmall(path string) ([]byte, error) {
+	if err := refuseLink(path); err != nil {
+		return nil, err
+	}
 	f, err := os.OpenFile(path, os.O_RDONLY|noFollow, 0)
 	if err != nil {
 		return nil, err

@@ -1,7 +1,7 @@
 ---
 description: Import your MailManager rules into Postern with postern-hub import-mailmanager, for Docker, systemd and the desktop app's built-in Hub, and what is and is not carried over.
 sidebar: Import from MailManager
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Import from MailManager
@@ -172,6 +172,45 @@ The Hub runs as the `postern` user, which must be able to read the file.
 > tables)" means the file is not MailManager's database. "the data directory is in use by a
 > running Hub" means the Hub still runs: check with `systemctl status postern-hub`. A
 > "permission denied" means the `postern` user cannot read the file: repeat step 1.
+:::
+::: os windows
+Run these in PowerShell as administrator, from the folder that holds `mailmanager.db`. The copy
+goes into the data folder, where the Hub's account can read it.
+
+1. Stop the Hub and copy the file into the data folder:
+
+   ```powershell
+   Stop-Service PosternHub
+   Copy-Item mailmanager.db C:\ProgramData\Postern\Hub\data\mailmanager.db
+   ```
+
+2. Run a dry run and read the report:
+
+   ```powershell
+   & "C:\Program Files\Postern Hub\postern-hub.exe" import-mailmanager C:\ProgramData\Postern\Hub\data\mailmanager.db --dry-run
+   ```
+
+   Add `--user you@example.com` if the Hub has several users.
+
+3. Run the import:
+
+   ```powershell
+   & "C:\Program Files\Postern Hub\postern-hub.exe" import-mailmanager C:\ProgramData\Postern\Hub\data\mailmanager.db
+   ```
+
+4. Remove the copy and start the Hub:
+
+   ```powershell
+   Remove-Item C:\ProgramData\Postern\Hub\data\mailmanager.db
+   Start-Service PosternHub
+   ```
+
+> **Check:** the report ends with a line like "12 imported, 0 already there, 2 skipped.", and
+> **Settings → Rules** lists the imported rules with the **Test** label.
+
+> **If it did not work:** "does not look like a MailManager database (no rules and accounts
+> tables)" means the file is not MailManager's database. "the data directory is in use by a
+> running Hub" means the Hub still runs: check with `Get-Service PosternHub` and stop it.
 :::
 ::: os desktop
 The desktop app has no menu item for the import, but you can run the built-in Hub's program

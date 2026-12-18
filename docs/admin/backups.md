@@ -1,7 +1,7 @@
 ---
 description: What to back up on a Postern Hub, how scheduled and manual backups work, how to restore (also onto a new machine or from the desktop app to a server), off-site copies and what backups mean for deleted accounts.
 sidebar: Backups and restore
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Backups and restore
@@ -21,6 +21,7 @@ mail copy downloads the mail again from the providers.
 |---|---|---|
 | Docker Compose | volume `postern_postern-data`, `/data` in the container | volume `postern_postern-key`, `/key/hub.key` in the container |
 | Debian, Fedora, Raspberry Pi OS | `/var/lib/postern` | `/var/lib/postern-key/hub.key` |
+| Windows (service) | `C:\ProgramData\Postern\Hub\data` | `C:\ProgramData\Postern\Hub\key\hub.key` |
 | Desktop app (built-in Hub) | `hub-data/` in the app's data folder | `hub-key/hub.key` in the app's data folder |
 
 The app's data folder is `~/Library/Application Support/Postern` on macOS, `%APPDATA%\Postern`
@@ -120,6 +121,27 @@ sudo systemctl restart postern-hub
 
 Blobs are copied, not hard-linked, into a folder on another file system.
 :::
+::: os windows
+Add the variables to `C:\ProgramData\Postern\Hub\hub.env`:
+
+```ini
+POSTERN_BACKUP_INTERVAL=12h
+POSTERN_BACKUP_KEEP=14
+POSTERN_BACKUP_DIR=D:\PosternBackups
+```
+
+The Hub's account (`NT SERVICE\PosternHub`) can only write where an access list lets it. For a
+backup folder elsewhere, create it and give it the same access list as the data folder, in PowerShell as
+administrator:
+
+```powershell
+New-Item -ItemType Directory D:\PosternBackups
+icacls D:\PosternBackups /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\PosternHub:(OI)(CI)M"
+Restart-Service PosternHub
+```
+
+Blobs are copied, not hard-linked, into a folder on another drive.
+:::
 ::: os desktop
 The built-in Hub uses the defaults: a backup every 24 hours in `hub-data/backups/`, the newest 7
 kept. They are only made while the app is open. They cannot be changed from the app. Your
@@ -156,6 +178,13 @@ docker compose exec hub postern-hub backup --out /data/backups/manual
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub backup --out /var/lib/postern/backups/manual'
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" backup --out C:\ProgramData\Postern\Hub\data\backups\manual
+```
+:::
 ::: os desktop
 The desktop app has no command for this. Use the newest folder in `hub-data/backups/`, or quit
 the app and copy `hub-data/` as a whole.
@@ -187,6 +216,16 @@ sudo install -m 0600 -o "$USER" /var/lib/postern-key/hub.key ~/hub.key
 
 Move `~/hub.key` to your password manager or another safe place, then delete it here.
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+Copy-Item C:\ProgramData\Postern\Hub\key\hub.key $HOME\Desktop\hub.key
+```
+
+Move the copy on your desktop to your password manager or another safe place, then delete it
+from the desktop.
+:::
 ::: os desktop
 Copy `hub-key/hub.key` from the app's data folder, for example on macOS:
 
@@ -213,6 +252,14 @@ sudo cp -a /var/lib/postern/backups/backup-20261205-033000 ~/
 sudo chown -R "$USER": ~/backup-20261205-033000
 ```
 :::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+Get-ChildItem C:\ProgramData\Postern\Hub\data\backups
+Copy-Item -Recurse C:\ProgramData\Postern\Hub\data\backups\backup-20261205-033000 $HOME\Desktop\
+```
+:::
 ::: os desktop
 The folders are in `hub-data/backups/` in the app's data folder. Copy one with your file manager.
 :::
@@ -237,6 +284,14 @@ sudo restic -r sftp:backup@nas.example.com:/srv/restic/postern init
 sudo restic -r sftp:backup@nas.example.com:/srv/restic/postern backup /var/lib/postern/backups
 ```
 :::
+::: os windows
+In PowerShell as administrator, with [restic for Windows](https://restic.net):
+
+```powershell
+restic -r sftp:backup@nas.example.com:/srv/restic/postern init
+restic -r sftp:backup@nas.example.com:/srv/restic/postern backup C:\ProgramData\Postern\Hub\data\backups
+```
+:::
 ::: os desktop
 Use your computer's backup tool for the app's data folder. If you want the Hub's backups on a
 NAS, copy `hub-data/backups/` there with the tool you already use.
@@ -253,6 +308,17 @@ sudo rsync -aH --delete /var/lib/docker/volumes/postern_postern-data/_data/backu
 ```sh
 sudo rsync -aH --delete /var/lib/postern/backups/ backup@nas.example.com:/srv/postern-backups/
 ```
+:::
+::: os windows
+rsync is not part of Windows. Copy to a network share with `robocopy` instead, in PowerShell as
+administrator:
+
+```powershell
+robocopy C:\ProgramData\Postern\Hub\data\backups \\nas.example.com\postern-backups /MIR
+```
+
+robocopy doesn't keep hard links, so each backup takes the full size of the mail store on the
+share. Run it daily from Task Scheduler, some time after the Hub's own backup.
 :::
 ::: os desktop
 Not needed for most people: see above.
@@ -291,6 +357,15 @@ is `postern-hub`, so `restore ...` are its arguments.
 sudo systemctl stop postern-hub
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub restore --from /var/lib/postern/backups/backup-20261205-033000'
 sudo systemctl start postern-hub
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+Stop-Service PosternHub
+& "C:\Program Files\Postern Hub\postern-hub.exe" restore --from C:\ProgramData\Postern\Hub\data\backups\backup-20261205-033000
+Start-Service PosternHub
 ```
 :::
 ::: os desktop
@@ -373,6 +448,21 @@ sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub restore 
 sudo systemctl start postern-hub
 ```
 :::
+::: os windows
+Install with the [Windows installer](../setup-windows.md), then in PowerShell as administrator,
+in the folder that holds `hub.key` and the backup folder:
+
+```powershell
+Stop-Service PosternHub
+Copy-Item .\hub.key C:\ProgramData\Postern\Hub\key\hub.key -Force
+Copy-Item -Recurse .\backup-20261205-033000 C:\ProgramData\Postern\Hub\data\backups\
+& "C:\Program Files\Postern Hub\postern-hub.exe" restore --from C:\ProgramData\Postern\Hub\data\backups\backup-20261205-033000 --yes
+Start-Service PosternHub
+```
+
+The installer started the Hub once, which created a new, empty database and a new key; the steps
+above replace both.
+:::
 ::: os desktop
 To move the built-in Hub to another computer, install Postern there, start it once with **Run a
 Hub on this computer** without setting it up, quit it, copy `hub-key/hub.key` over the new one
@@ -414,6 +504,16 @@ docker compose exec hub rm -rf /data/restore-test
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub restore --from /var/lib/postern/backups/backup-20261205-033000 --data-dir /var/lib/postern/restore-test --yes'
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor --data-dir /var/lib/postern/restore-test'
 sudo rm -rf /var/lib/postern/restore-test
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+$hub = "C:\Program Files\Postern Hub\postern-hub.exe"
+& $hub restore --from C:\ProgramData\Postern\Hub\data\backups\backup-20261205-033000 --data-dir C:\ProgramData\Postern\Hub\data\restore-test --yes
+& $hub doctor --data-dir C:\ProgramData\Postern\Hub\data\restore-test
+Remove-Item -Recurse -Force C:\ProgramData\Postern\Hub\data\restore-test
 ```
 :::
 ::: os desktop

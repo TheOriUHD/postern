@@ -22,7 +22,15 @@ curl -fsSL https://updates.posternmail.app/install | sudo sh
 
 Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
 
-The installer is [deploy/install.sh](../deploy/install.sh). Building from source is in
+On Windows Server or Windows 10 and 11, in PowerShell as administrator
+([Setup on Windows](setup-windows.md)):
+
+```powershell
+irm https://updates.posternmail.app/install.ps1 | iex
+```
+
+The installers are [deploy/install.sh](../deploy/install.sh) and
+[deploy/install.ps1](../deploy/install.ps1). Building from source is in
 [Build from source and development](development.md).
 
 ## First run

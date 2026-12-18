@@ -1,7 +1,7 @@
 ---
 description: Run postern-hub doctor for each install method, what every check means and how to fix each warning and problem, exit codes, and the setup-code command.
 sidebar: Doctor
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Doctor
@@ -32,6 +32,17 @@ sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor'
 
 Running it as the `postern` user matters: as root or as yourself, the file permission and write
 checks would test the wrong user.
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
+```
+
+It reads `hub.env` by itself, so it checks the installed Hub. Running it as administrator is
+right here: on Windows the permission checks read the folders' access lists, which are the same
+whoever looks.
 :::
 ::: os desktop
 Not available from the app. The app reports problems with its built-in Hub itself, and
@@ -103,6 +114,13 @@ So `postern-hub doctor` works in a monitoring script or a health check that shou
 real problems.
 
 ## Every check
+
+> [!NOTE]
+> **On Windows** the permission checks read the access lists instead of modes. A good line ends
+> in `(readable only by the Hub, SYSTEM and Administrators)`; a warning names who else can read
+> (for example `also readable by BUILTIN\Users`) and suggests running the Windows installer again
+> or an `icacls` command, which you run in PowerShell as administrator. For the clock warning,
+> run `w32tm /resync` as administrator.
 
 ### Before the sections
 
@@ -239,6 +257,13 @@ docker compose exec hub postern-hub setup-code
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub setup-code'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" setup-code
 ```
 :::
 ::: os desktop

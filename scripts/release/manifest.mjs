@@ -3,6 +3,7 @@
  * folder layout that mirrors the bucket, `<channel>/latest.json`, and the check of all of it against the public key.
  *
  *   <feed>/install.sh
+ *   <feed>/install.ps1
  *   <feed>/<channel>/latest.json
  *   <feed>/<channel>/<version>/<file>
  *   <feed>/<channel>/<version>/<file>.sig
@@ -56,7 +57,7 @@ export function channelProblem(version, channel) {
 
 /**
  * The manifest target of a package, from the part that built it and its file name, or null when it isn't one
- * the feed carries (checksums, SBOMs, the relay, a Windows Hub).
+ * the feed carries (checksums, SBOMs, the relay).
  */
 export function targetOf(part, name) {
   const n = name.toLowerCase();
@@ -81,6 +82,8 @@ export function targetOf(part, name) {
       if (!n.startsWith('postern-hub')) return null;
       let m = /^postern-hub_[^_]+_(linux|darwin)_(amd64|arm64)\.tar\.gz$/.exec(n);
       if (m) return `hub-${m[1]}-${m[2]}`;
+      m = /^postern-hub_[^_]+_windows_(amd64|arm64)\.zip$/.exec(n);
+      if (m) return `hub-windows-${m[1]}`;
       m = /^postern-hub_[^_]+_(amd64|arm64)\.deb$/.exec(n);
       if (m) return `hub-linux-${m[1]}-deb`;
       m = /^postern-hub-[^-].*\.(x86_64|aarch64)\.rpm$/.exec(n);
@@ -106,6 +109,8 @@ export const REQUIRED_TARGETS = [
   'hub-linux-arm64',
   'hub-darwin-arm64',
   'hub-darwin-amd64',
+  'hub-windows-amd64',
+  'hub-windows-arm64',
 ];
 
 /**
@@ -136,7 +141,7 @@ export function collectPackages(parts) {
  * Lays out the feed for one release: copies each package into `<feed>/<channel>/<version>/`, signs it (`<file>.sig`)
  * and writes `<channel>/latest.json`. `image` adds the `hub-image` entry. Returns the manifest.
  */
-export async function writeFeed({ feedDir, channel, version, date = new Date(), notes, packages, key, image = HUB_IMAGE, installScript }) {
+export async function writeFeed({ feedDir, channel, version, date = new Date(), notes, packages, key, image = HUB_IMAGE, installScript, windowsInstallScript }) {
   const problem = channelProblem(version, channel);
   if (problem) throw new Error(problem);
   const dir = join(feedDir, channel, version);
@@ -160,6 +165,7 @@ export async function writeFeed({ feedDir, channel, version, date = new Date(), 
   };
   writeFileSync(join(feedDir, channel, 'latest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   if (installScript) copyFileSync(installScript, join(feedDir, 'install.sh'));
+  if (windowsInstallScript) copyFileSync(windowsInstallScript, join(feedDir, 'install.ps1'));
   return manifest;
 }
 

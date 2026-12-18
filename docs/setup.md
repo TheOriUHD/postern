@@ -10,7 +10,8 @@ keeps your mailboxes in sync and holds your settings, rules and sign-ins. This g
 from an empty machine to your first mailbox. It takes about 15 minutes.
 
 If you would rather have an AI coding agent do this for you, see
-[Set up with an AI agent](setup-with-ai.md).
+[Set up with an AI agent](setup-with-ai.md). For a Windows machine, see
+[Setup on Windows](setup-windows.md): one PowerShell command instead of steps 1 to 3.
 
 ## What you need
 
@@ -394,5 +395,7 @@ Every setting the Hub reads is in [Configuration](configuration.md).
 - **Build from source:** see [Build from source and development](development.md).
 - **Inside the desktop app:** the desktop app can run a Hub of its own while it is open, for
   trying Postern on one computer. See [Desktop app](apps/desktop.md).
+- **Windows:** [Setup on Windows](setup-windows.md) installs the Hub as a Windows service with
+  one PowerShell command.
 - **macOS:** the installer does not support Macs as servers. A Mac sleeps, and Docker Desktop
   needs a signed-in user. Use a Linux machine for a Hub that other devices rely on.

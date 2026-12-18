@@ -59,17 +59,21 @@ was called MailClient before; existing installs keep working, see
 
 ### What does the Hub run on?
 
-Linux on amd64 or arm64 is the supported server platform: a home server, a NAS that runs Docker,
-a Raspberry Pi 4 or 5 with 64-bit Raspberry Pi OS, or a VPS. 32-bit systems are not supported.
-See [Requirements](requirements.md).
+Linux on amd64 or arm64: a home server, a NAS that runs Docker, a Raspberry Pi 4 or 5 with
+64-bit Raspberry Pi OS, or a VPS. Or Windows Server 2019 or newer, or Windows 10 or 11, as a
+Windows service. 32-bit systems are not supported. See [Requirements](requirements.md).
 
 ### Can I run the Hub on Windows or macOS?
 
-Not as a supported server. Each release also has Hub archives for macOS
-(`postern-hub_<version>_darwin_<arch>.tar.gz`) and Windows x64
-(`postern-hub_<version>_windows_amd64.zip`). They start and serve the web app, but they are not
-tested as servers: the installer is for Linux only, the Windows build doesn't run as a Windows
-service, and neither updates itself. For a Hub that your phone can use, use a Linux machine. To try Postern on one computer without a server, the Linux
+**Windows, yes.** In PowerShell as administrator,
+`irm https://updates.posternmail.app/install.ps1 | iex` installs the Hub as a Windows service
+on Windows Server 2019, 2022 or 2025, or Windows 10 or 11. It starts with the machine, runs
+without anyone signed in and updates itself. See [Setup on Windows](setup-windows.md).
+
+**macOS, not as a supported server.** Each release also has Hub archives for macOS
+(`postern-hub_<version>_darwin_<arch>.tar.gz`), but they are not tested as servers, the
+installers don't support Macs, and a Mac sleeps. For a Hub that your phone can use, use a Linux
+or Windows machine. To try Postern on one computer without a server, the Linux
 app can run a Hub of its own. See [Requirements](requirements.md).
 
 ### How much does it need? Is a Raspberry Pi enough?
@@ -96,7 +100,9 @@ Cloudflare Tunnel need no open ports, a reverse proxy needs 80 and 443. See
 ### Where are the installers and Docker images?
 
 - **The Hub:** `curl -fsSL https://updates.posternmail.app/install | sudo sh` installs it with
-  Docker or as a systemd service (see the [setup guide](setup.md)). The image is
+  Docker or as a systemd service (see the [setup guide](setup.md)); on Windows,
+  `irm https://updates.posternmail.app/install.ps1 | iex` installs it as a Windows service (see
+  [Setup on Windows](setup-windows.md)). The image is
   `ghcr.io/theoriuhd/postern-hub`. `.deb` and `.rpm` packages and archives are attached to each
   [release on GitHub](https://github.com/TheOriUHD/postern/releases).
 - **The Mac, Windows and Linux apps:** on the [download page](https://posternmail.app/download/).

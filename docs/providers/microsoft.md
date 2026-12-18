@@ -1,7 +1,7 @@
 ---
 description: Connect Outlook.com and Microsoft 365 mailboxes through Microsoft Graph, with your own Microsoft Entra app, browser sign-in or a sign-in code.
 sidebar: Microsoft 365 and Outlook
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Connect Microsoft 365 and Outlook.com
@@ -159,6 +159,24 @@ Apply it:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add the variables to `C:\ProgramData\Postern\Hub\hub.env`. In PowerShell as administrator:
+
+```powershell
+notepad C:\ProgramData\Postern\Hub\hub.env
+```
+
+```ini
+POSTERN_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000
+POSTERN_MICROSOFT_TENANT=common
+```
+
+Apply it:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop

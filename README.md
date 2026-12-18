@@ -206,7 +206,7 @@ Design details: [docs/dev/DIRECT-MODE.md](docs/dev/DIRECT-MODE.md).
 
 ## Install
 
-You need a Linux machine (amd64 or arm64) that stays on. Pick one way. Every way installs a published release; the [setup guide](docs/setup.md) has the details.
+You need a Linux or Windows machine (amd64 or arm64) that stays on. Pick one way. Every way installs a published release; the [setup guide](docs/setup.md) has the details.
 
 ### The installer (recommended)
 
@@ -217,6 +217,16 @@ curl -fsSL https://updates.posternmail.app/install | sudo sh
 Logged in as root, for example in a Proxmox container that has no `sudo`? Leave out `sudo`.
 
 A short wizard asks whether the Hub runs in Docker or as a systemd service and how your devices reach it, then installs it, checks its signature and starts it. The Hub keeps itself up to date. To read the script first, download it with `curl -fsSLo install.sh https://updates.posternmail.app/install`.
+
+### Windows
+
+On Windows Server 2019 or newer, or Windows 10 and 11, in PowerShell as administrator:
+
+```powershell
+irm https://updates.posternmail.app/install.ps1 | iex
+```
+
+The same wizard installs the Hub as a Windows service that starts with the machine and updates itself. See [Setup on Windows](docs/setup-windows.md).
 
 ### Docker Compose
 

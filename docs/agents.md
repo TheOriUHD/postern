@@ -1,7 +1,7 @@
 ---
 description: Instructions for AI agents that install, configure or troubleshoot a Postern Hub - the facts, paths, commands, checks and rules to follow, and where the Markdown docs are.
 sidebar: For AI agents
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # For AI agents
@@ -29,10 +29,10 @@ agent](setup-with-ai.md).
 | | |
 |---|---|
 | What Postern is | A self-hosted mail client: the Hub (one Go binary, `postern-hub`) plus web, Mac, Windows, Linux, iOS and Android apps. Not a mail server: it connects to existing mailboxes over IMAP/SMTP, the Gmail API, Microsoft Graph or JMAP. |
-| Status | Beta (0.9.x). Releases are published: the installer `https://updates.posternmail.app/install` (Docker or systemd, checks the Ed25519 signature), the image `ghcr.io/theoriuhd/postern-hub`, `.deb`/`.rpm` and archives on [GitHub releases](https://github.com/TheOriUHD/postern/releases). The Hub updates itself when installed with the installer or with the compose `updater` service. Desktop apps: [download page](https://posternmail.app/download/). iPhone, iPad, Apple Watch: App Store. Android: build from source. |
+| Status | Beta (0.9.x). Releases are published: the installer `https://updates.posternmail.app/install` (Docker or systemd, checks the Ed25519 signature) and `https://updates.posternmail.app/install.ps1` for a Windows service, the image `ghcr.io/theoriuhd/postern-hub`, `.deb`/`.rpm` and archives on [GitHub releases](https://github.com/TheOriUHD/postern/releases). The Hub updates itself when installed with the installer or with the compose `updater` service. Desktop apps: [download page](https://posternmail.app/download/). iPhone, iPad, Apple Watch: App Store. Android: build from source. |
 | Install | `curl -fsSLo install.sh https://updates.posternmail.app/install`, read it, then `sudo sh install.sh` (wizard) or `sudo sh install.sh --docker\|--native --access lan\|domain\|proxy\|tailscale\|cloudflare [--domain NAME] --yes`. Log: `/var/log/postern-install.log`; answers: `/etc/postern/install.conf`. `--update`, `--uninstall` (keeps data). |
 | Push relay | Official: `POSTERN_RELAY_URL=https://relay.posternmail.app` (App Store apps only, no Android). |
-| Server platform | Linux, amd64 or arm64. systemd for the binary install; Docker Engine 23+ with Compose for the container. |
+| Server platform | Linux, amd64 or arm64. systemd for the binary install; Docker Engine 23+ with Compose for the container. Windows Server 2019 or newer, or Windows 10 (1809+) or 11, x64 or ARM64, as a Windows service ([Setup on Windows](setup-windows.md)). |
 | Build tools | Only to build from source: Go 1.27+ (`hub/go.mod`), Node.js 24+, pnpm 11 via `corepack enable` (`package.json`). The installer needs none of these. |
 | Default listen address | `127.0.0.1:8080`. Never expose plain HTTP publicly. |
 | Health check | `curl -fsS http://127.0.0.1:8080/api/v1/info` returns JSON; `"setupRequired":true` until the admin account exists. |
@@ -65,6 +65,19 @@ agent](setup-with-ai.md).
 | Apply changes | `sudo systemctl restart postern-hub` |
 | Logs | `sudo journalctl -u postern-hub -f` |
 | Upgrade | automatic (Settings › Admin › Updates); by hand: `curl -fsSL https://updates.posternmail.app/install \| sudo sh -s -- --update`. A `.deb`/`.rpm` install: install the new package. |
+:::
+::: os windows
+| | |
+|---|---|
+| Install | In PowerShell as administrator: `irm https://updates.posternmail.app/install.ps1 -OutFile install.ps1`, read it, then `.\install.ps1` (wizard) or `.\install.ps1 -Yes -Access lan\|domain\|proxy\|tailscale\|cloudflare [-Domain NAME]`. Parameters: [Setup on Windows](setup-windows.md#installing-without-questions) |
+| Binary | `C:\Program Files\Postern Hub\postern-hub.exe` |
+| Services | `PosternHub` (the Hub, account `NT SERVICE\PosternHub`) and `PosternHubUpdate` (the update helper, LocalSystem, starts only to install an update) |
+| Variables | `C:\ProgramData\Postern\Hub\hub.env`, one `KEY=value` per line, no inline comments; only SYSTEM, Administrators and the Hub's account can open the folder |
+| Data, key | `C:\ProgramData\Postern\Hub\data`, `C:\ProgramData\Postern\Hub\key\hub.key` |
+| Run a command | In PowerShell as administrator: `& "C:\Program Files\Postern Hub\postern-hub.exe" <command>` (it reads `hub.env` by itself) |
+| Apply changes | `Restart-Service PosternHub` |
+| Logs | `Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Wait -Tail 50` (rotated at 20 MB; the update helper writes `update.log`, a crash at start `hub-crash.log`) |
+| Upgrade | automatic (Settings › Admin › Updates); by hand: `& ([scriptblock]::Create((irm https://updates.posternmail.app/install.ps1))) -Update` |
 :::
 ::: os desktop
 | | |
@@ -103,8 +116,8 @@ Always:
 - keep the master key file outside the data folder, and tell the person to back it up
   separately;
 - use `sudo` only for the steps that need root (installing files, managing the service);
-- show the person what you are about to change in `/etc/postern/hub.env`, `.env` or
-  `compose.override.yaml` before you change it.
+- show the person what you are about to change in `/etc/postern/hub.env`, `.env`,
+  `compose.override.yaml` or, on Windows, `C:\ProgramData\Postern\Hub\hub.env` before you change it.
 
 Never:
 
@@ -134,6 +147,13 @@ sudo docker compose exec hub postern-hub doctor
 systemctl is-active postern-hub
 curl -fsS http://127.0.0.1:8080/api/v1/info
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec /usr/local/bin/postern-hub doctor'
+```
+:::
+::: os windows
+```powershell
+Get-Service PosternHub
+curl.exe -fsS http://127.0.0.1:8080/api/v1/info
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
 ```
 :::
 ::: os desktop

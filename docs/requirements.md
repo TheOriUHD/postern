@@ -4,23 +4,24 @@ description: What you need to run a Postern Hub and the apps: the machine, its s
 
 # Requirements
 
-What you need before the [setup guide](setup.md). The short version: a 64-bit Linux machine
-that stays on, and a way for your devices to reach it.
+What you need before the [setup guide](setup.md). The short version: a 64-bit Linux or Windows
+machine that stays on, and a way for your devices to reach it.
 
 ## The Hub's machine
 
 | | |
 |---|---|
-| **System** | 64-bit Linux on amd64 (x86-64) or arm64 (aarch64). The installer supports Debian 12 or newer, Ubuntu 22.04 or newer, Raspberry Pi OS (64-bit), Fedora 40 or newer, and RHEL, Rocky Linux and AlmaLinux 9 or newer. Other Linux systems work with Docker. 32-bit systems are not supported. |
-| **Docker or systemd** | The installer runs the Hub in Docker (it installs Docker if needed) or as a systemd service. Docker needs Docker Engine 23 or newer with the Compose plugin. |
+| **System** | 64-bit Linux on amd64 (x86-64) or arm64 (aarch64). The installer supports Debian 12 or newer, Ubuntu 22.04 or newer, Raspberry Pi OS (64-bit), Fedora 40 or newer, and RHEL, Rocky Linux and AlmaLinux 9 or newer. Other Linux systems work with Docker. Or Windows: Windows Server 2019, 2022 or 2025, or Windows 10 (1809 or newer) or 11, on x64 or ARM64, with [its own installer](setup-windows.md). 32-bit systems are not supported. |
+| **Docker or a service** | On Linux the installer runs the Hub in Docker (it installs Docker if needed) or as a systemd service. Docker needs Docker Engine 23 or newer with the Compose plugin. On Windows the Hub runs as a Windows service. |
 | **Memory** | 1 GB is enough for a household. On machines with less, choose the native service instead of Docker. The design target is about 5 people and 20 mailboxes in roughly 150 MB for the Hub itself; that is a goal, not a measurement. |
 | **Disk** | A few GB for most people. The Hub keeps a copy of your mail (bodies of the last 30 days are fetched ahead, older ones on demand) and its daily backups. Prefer an SSD over an SD card: the Hub writes its database often. |
 | **Network** | Outbound connections to your mail providers (IMAP, SMTP, HTTPS) and to Postern's download server for updates. No inbound port is needed for mail, so the Hub works behind a home router and CGNAT. |
 | **Clock** | Accurate time (NTP, on by default on every supported system). Two-step codes, certificates and schedules depend on it. |
 | **Always on** | Rules, snoozes, follow-ups, scheduled sends and push notifications only happen while the Hub runs. |
 
-Good machines: a Raspberry Pi 4 or 5, an old PC or laptop, a NAS that runs Docker, or a small
-VPS. A Mac is not supported as a server: it sleeps, and Docker Desktop needs a signed-in user.
+Good machines: a Raspberry Pi 4 or 5, an old PC or laptop, a NAS that runs Docker, a small
+VPS, or a Windows server you already run. A Mac is not supported as a server: it sleeps, and
+Docker Desktop needs a signed-in user.
 
 ## Reaching the Hub
 

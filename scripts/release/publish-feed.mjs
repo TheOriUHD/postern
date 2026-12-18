@@ -66,7 +66,7 @@ export function planUploads(feedDir, channel, version) {
       };
     })
     .sort((a, b) => b.size - a.size);
-  const script = existsSync(join(feedDir, 'install.sh')) ? [{ key: 'install.sh', path: join(feedDir, 'install.sh') }] : [];
+  const script = ['install.sh', 'install.ps1'].filter((n) => existsSync(join(feedDir, n))).map((n) => ({ key: n, path: join(feedDir, n) }));
   const manifest = join(feedDir, channel, 'latest.json');
   if (!existsSync(manifest)) throw new Error(`${manifest} does not exist`);
   const parsed = JSON.parse(readFileSync(manifest, 'utf8'));

@@ -1,7 +1,7 @@
 ---
 description: Upgrade a Postern Hub (automatically, with the installer, Docker, a package or from source), what happens on the first start of a new version, going back, version compatibility with the apps, and how to uninstall.
 sidebar: Upgrades
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Upgrades
@@ -81,6 +81,20 @@ sudo apt install ./postern-hub_*.deb      # Debian, Ubuntu, Raspberry Pi OS
 sudo dnf install ./postern-hub-*.rpm      # Fedora, RHEL
 ```
 :::
+::: os windows
+**Installed with the Windows installer:** run it with `-Update`, in PowerShell as administrator.
+It downloads the newest release, checks its signature, stops the Hub, replaces
+`C:\Program Files\Postern Hub\postern-hub.exe` and starts it again. If the new Hub doesn't answer,
+it puts the old one back:
+
+```powershell
+& ([scriptblock]::Create((irm https://updates.posternmail.app/install.ps1))) -Update
+```
+
+**Unpacked from the `.zip` by hand:** stop the Hub, replace `postern-hub.exe` with the one from
+the new release's `.zip` and start it again. Such a Hub doesn't update itself; the
+[Windows installer](../setup-windows.md) sets one up that does.
+:::
 ::: os desktop
 The built-in Hub is part of the Linux app and is updated with it: the `.deb` and the AppImage
 from the download page update themselves (see [Desktop apps](../apps/desktop.md#updates)).
@@ -125,6 +139,10 @@ sudo systemctl restart postern-hub
 check whether the Go or Node version the project needs has changed (see
 [Build from source](../development.md)).
 :::
+::: os windows
+The Windows installer installs released versions only. To run a Hub you built yourself, see
+[Build from source](../development.md).
+:::
 ::: os desktop
 For a Linux app you built yourself, pull the source, build it again as in
 [Build from source](../development.md#desktop-app) and install the new package. Your data
@@ -168,6 +186,7 @@ an older version, go back to the database from before the upgrade too:
 1. Stop the Hub.
 2. Install the older version: with the installer,
    `curl -fsSL https://updates.posternmail.app/install | sudo sh -s -- --update --version X.Y.Z`;
+   with the Windows installer, `-Update -Version X.Y.Z`;
    with Docker by hand, `POSTERN_VERSION=X.Y.Z` in `.env` and `docker compose up -d`; with a
    package, the older package from the releases page; from source, check out the old commit
    and build it. Turn off **Update automatically** first, or the Hub updates itself again.
@@ -212,6 +231,7 @@ A Hub that can replace itself shows **Update automatically** (on by default) and
 | Installed with | Updates itself? |
 |---|---|
 | The installer (0.9.7 or later, or any earlier install after one run of `--update`) | Yes. The Hub downloads the new binary and checks its signature; a small root service swaps it in and restarts the Hub. |
+| The Windows installer | Yes. The Hub downloads the new program and checks its signature; the **Postern Hub updates** service swaps it in and restarts the Hub. See [Setup on Windows](../setup-windows.md#updates). |
 | Docker, with the `updater` service of `compose.yaml` and the image tag `latest` | Yes. The updater pulls the new image and recreates the Hub. |
 | Docker without the updater, or with `POSTERN_VERSION` pinned | No. The page shows `docker compose pull && docker compose up -d`. |
 | The `.deb` or `.rpm` package | No. Install the new package with your package manager. |
@@ -282,6 +302,21 @@ remove everything for good:
 sudo rm -rf /var/lib/postern /var/lib/postern-key /etc/postern
 sudo userdel postern
 rm -rf ~/postern
+```
+:::
+::: os windows
+**Installed with the Windows installer**, in PowerShell as administrator:
+
+```powershell
+& ([scriptblock]::Create((irm https://updates.posternmail.app/install.ps1))) -Uninstall
+```
+
+It removes both services, the firewall rules the installer made and the program, and keeps
+`C:\ProgramData\Postern\Hub` (data and backups, master key, `hub.env` and logs). To remove
+everything for good:
+
+```powershell
+Remove-Item -Recurse -Force C:\ProgramData\Postern\Hub
 ```
 :::
 ::: os desktop

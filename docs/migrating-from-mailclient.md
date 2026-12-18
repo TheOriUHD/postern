@@ -1,7 +1,7 @@
 ---
 description: For Hubs installed before the rename from MailClient to Postern - what changed, what still works unchanged, and how to move to the new names if you want to.
 sidebar: Migrating from MailClient
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Migrating from MailClient
@@ -227,6 +227,12 @@ existing `compose.yaml` keeps working with only the image changed. Moving to the
    `doctor` must show `matches the database` under **Master key**.
 
 Once it runs, `~/mailclient` can go. Keep the volumes: they now hold the Postern Hub's data.
+:::
+::: os windows
+Doesn't apply: MailClient had no Windows install, so there is no service to move. A Hub you
+built and run by hand on Windows keeps working with its `MC_*` variables. To make it a Windows
+service, install with [Setup on Windows](setup-windows.md), then bring its data and key over as
+[Backups and restore](admin/backups.md) describes.
 :::
 ::: os desktop
 The Linux app's built-in Hub needs nothing: install the renamed app and your data, key and

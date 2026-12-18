@@ -164,7 +164,7 @@
     <div class="wrap install">
       <div class="install-text">
         <h2 id="hub-title">Run your own Hub</h2>
-        <p>The Hub is the small server the apps connect to. It fetches your mail, runs your rules and keeps your settings. It needs a Linux machine that stays on: a home server, a NAS, a Raspberry Pi or a small VPS.</p>
+        <p>The Hub is the small server the apps connect to. It fetches your mail, runs your rules and keeps your settings. It needs a Linux or Windows machine that stays on: a home server, a NAS, a Raspberry Pi, a small VPS or a Windows server.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://docs.posternmail.app/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
@@ -173,6 +173,8 @@
         <div class="code"><pre><code>curl -fsSL https://updates.posternmail.app/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
         <p class="fine">A short wizard asks whether to run the Hub in Docker or as a system service, and how your devices will reach it. Then it starts the Hub, which keeps itself up to date.</p>
         <p class="fine">Prefer Docker Compose? The <a href="https://docs.posternmail.app/setup/">setup guide</a> has the compose file and the commands.</p>
+        <p class="fine">On Windows Server or Windows 10 and 11, in PowerShell as administrator. It installs the Hub as a Windows service that updates itself (<a href="https://docs.posternmail.app/setup-windows/">Setup on Windows</a>):</p>
+        <div class="code"><pre><code>irm https://updates.posternmail.app/install.ps1 | iex</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
       </div>
     </div>
   </section>

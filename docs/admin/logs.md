@@ -1,7 +1,7 @@
 ---
 description: Where the Postern Hub writes its log for each install method, log levels and formats, what is and is not logged, the per-account security log, useful filters and what to include in a bug report.
 sidebar: Logs
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Logs
@@ -32,6 +32,20 @@ sudo journalctl -u postern-hub -f
 
 `-f` follows new lines. `-b` limits to the current boot, `--since "1 hour ago"` to a time
 range, `-n 200` to the last 200 lines.
+:::
+::: os windows
+The Windows service writes the log to a file:
+`C:\ProgramData\Postern\Hub\logs\hub.log`. To follow it, in PowerShell as administrator:
+
+```powershell
+Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Wait -Tail 50
+```
+
+`-Wait` follows new lines; leave it out to print the last 50 lines and stop.
+
+The same folder holds `update.log` (the **Postern Hub updates** service), and `hub-crash.log` and
+`update-crash.log`, which catch output from a crash. The Hub does not write to the Windows Event
+Log. `POSTERN_LOG_FILE` in `hub.env` moves the log to another file.
 :::
 ::: os desktop
 The desktop app writes the built-in Hub's output to `logs/hub.log` in the app's data folder
@@ -99,6 +113,18 @@ POSTERN_LOG_FORMAT=text
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Set them in `C:\ProgramData\Postern\Hub\hub.env`:
+
+```ini
+POSTERN_LOG_LEVEL=debug
+POSTERN_LOG_FORMAT=text
+```
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop
@@ -189,6 +215,21 @@ The Hub writes everything to standard error, so journald gives every line the sa
 sudo journalctl -u postern-hub --since today | grep -E 'level=(WARN|ERROR)'
 ```
 :::
+::: os windows
+In PowerShell as administrator. `hub.log*` also searches the older, rotated files:
+
+```powershell
+Select-String -Path C:\ProgramData\Postern\Hub\logs\hub.log* -Pattern 'level=(WARN|ERROR)'
+Select-String -Path C:\ProgramData\Postern\Hub\logs\hub.log* -Pattern 'mailbox sync failed'
+Select-String -Path C:\ProgramData\Postern\Hub\logs\hub.log* -Pattern 'backup (written|failed)'
+```
+
+With `POSTERN_LOG_FORMAT=json`, filter by field:
+
+```powershell
+Get-Content C:\ProgramData\Postern\Hub\logs\hub.log | ConvertFrom-Json | Where-Object level -eq 'ERROR'
+```
+:::
 ::: os desktop
 On macOS or Linux, in a terminal:
 
@@ -240,6 +281,10 @@ Or set the same defaults for every container in `/etc/docker/daemon.json`.
 journald rotates on its own, within the limits in `/etc/systemd/journald.conf` (`SystemMaxUse=`,
 `MaxRetentionSec=`). `journalctl --disk-usage` shows how much space the journal uses. Nothing to
 set up for the Hub.
+:::
+::: os windows
+The Hub rotates `hub.log` itself: at 20 MB it renames it to `hub.log.1` (the newest older one),
+keeps 3 old files and starts a new one. Nothing to set up.
 :::
 ::: os desktop
 When the app starts the Hub and `hub.log` is larger than 10 MB, the app renames it to

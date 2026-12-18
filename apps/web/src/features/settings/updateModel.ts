@@ -42,7 +42,7 @@ export function updateView(st: HubUpdateStatus, future: (iso: string) => string)
     text: "",
     tone: "muted",
     canUpdateNow: st.canInstall && st.available && !working,
-    showAuto: st.canInstall || st.method === "systemd" || st.method === "docker",
+    showAuto: st.canInstall || st.method === "systemd" || st.method === "docker" || st.method === "windows",
     howTo: st.canInstall ? undefined : st.howTo,
     poll: working,
   };

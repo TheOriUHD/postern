@@ -274,7 +274,7 @@
     <div class="wrap install">
       <div class="install-text">
         <h2 id="install-title">Set it up on a machine you own</h2>
-        <p>You need a Linux machine that stays on. One command installs the Hub, and the setup guide walks you through every step, from the first command to your first mailbox.</p>
+        <p>You need a Linux or Windows machine that stays on. One command installs the Hub, and the setup guide walks you through every step, from the first command to your first mailbox.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://docs.posternmail.app/setup/">Open the setup guide<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           <a class="btn btn-quiet" href="https://docs.posternmail.app/setup-with-ai/">Let an AI agent set it up</a>
@@ -283,6 +283,8 @@
       <div class="install-code">
         <div class="code"><pre><code>curl -fsSL https://updates.posternmail.app/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
         <p class="fine">A short wizard sets the Hub up in Docker or as a system service. Then open its address, create your account and <a href="/download/">download the apps</a>.</p>
+        <p class="fine">On Windows Server or Windows 10 and 11, in PowerShell as administrator (<a href="https://docs.posternmail.app/setup-windows/">Setup on Windows</a>):</p>
+        <div class="code"><pre><code>irm https://updates.posternmail.app/install.ps1 | iex</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>
       </div>
     </div>
   </section>

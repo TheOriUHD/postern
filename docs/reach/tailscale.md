@@ -1,7 +1,7 @@
 ---
 description: Reach your Hub from your own devices over Tailscale, with a real HTTPS certificate and nothing exposed to the internet.
 sidebar: Tailscale
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Reach your Hub with Tailscale
@@ -38,6 +38,11 @@ forwards to `127.0.0.1:8080`, which `compose.yaml` publishes by default.
 ::: os debian fedora raspi
 You need Tailscale on the machine that runs the Hub. `tailscale serve` forwards to
 `127.0.0.1:8080`, where the Hub listens by default.
+:::
+::: os windows
+You need Tailscale for Windows on the machine that runs the Hub. `tailscale serve` forwards to
+`127.0.0.1:8080`, where the Hub listens by default. Run the commands on this page in PowerShell
+as administrator.
 :::
 ::: os desktop
 This does not work with the desktop app's built-in Hub: it only accepts connections from your
@@ -106,6 +111,11 @@ curl -fsSL https://tailscale.com/install.sh | sh
 You can read the script first (<https://tailscale.com/install.sh>), or add the dnf repository
 by hand following the Fedora instructions linked from <https://tailscale.com/download/linux>.
 :::
+::: os windows
+Download Tailscale for Windows from <https://tailscale.com/download/windows> and install it. It
+runs as a Windows service and puts the `tailscale` command on the path, so open a new
+PowerShell window afterwards.
+:::
 ::: os desktop
 Not applicable to the built-in Hub.
 :::
@@ -118,6 +128,15 @@ with your Tailscale account:
 sudo systemctl enable --now tailscaled
 sudo tailscale up
 ```
+:::
+::: os windows
+```powershell
+tailscale up --unattended
+```
+
+`--unattended` keeps Tailscale connected when nobody is signed in to Windows, which a server
+needs. You can also sign in from the Tailscale icon in the taskbar and turn on **Run
+unattended** in its menu.
 :::
 ::: os desktop
 Not applicable to the built-in Hub.
@@ -156,6 +175,13 @@ In `/etc/postern/hub.env`, `POSTERN_LISTEN` should be `127.0.0.1:8080`:
 sudo grep POSTERN_LISTEN /etc/postern/hub.env
 ```
 :::
+::: os windows
+In `C:\ProgramData\Postern\Hub\hub.env`, `POSTERN_LISTEN` should be `127.0.0.1:8080`:
+
+```powershell
+Select-String POSTERN_LISTEN C:\ProgramData\Postern\Hub\hub.env
+```
+:::
 ::: os desktop
 Not applicable to the built-in Hub.
 :::
@@ -177,6 +203,11 @@ On the Hub machine:
 ::: os docker debian fedora raspi
 ```sh
 sudo tailscale serve --bg 8080
+```
+:::
+::: os windows
+```powershell
+tailscale serve --bg 8080
 ```
 :::
 ::: os desktop
@@ -246,6 +277,21 @@ POSTERN_TRUSTED_PROXIES=127.0.0.1,::1
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Add to `C:\ProgramData\Postern\Hub\hub.env` (`notepad C:\ProgramData\Postern\Hub\hub.env`):
+
+```ini
+POSTERN_PUBLIC_URL=https://hub.tailnet-1234.ts.net
+POSTERN_TRUST_PROXY=true
+POSTERN_TRUSTED_PROXIES=127.0.0.1,::1
+```
+
+`tailscale serve` connects from the same machine, so only loopback has to be trusted. Apply:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop

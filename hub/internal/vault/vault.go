@@ -28,6 +28,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
+	"postern/hub/internal/fsperm"
 	"postern/hub/internal/store"
 )
 
@@ -139,6 +140,11 @@ func WriteKeyFile(path string, key []byte, passphrase string) error {
 	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(content+"\n"), 0o600); err != nil {
+		return err
+	}
+	// On Windows 0600 means nothing: set the access list.
+	if err := fsperm.MakePrivate(tmp); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, path)

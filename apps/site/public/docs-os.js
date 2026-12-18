@@ -3,7 +3,7 @@
  * Without scripts every method is shown under its name. */
 (function () {
   var root = document.documentElement;
-  var methods = ["docker", "debian", "fedora", "raspi", "desktop"];
+  var methods = ["docker", "debian", "fedora", "raspi", "windows", "desktop"];
   var saved = null;
   try {
     saved = localStorage.getItem("postern-docs-os");

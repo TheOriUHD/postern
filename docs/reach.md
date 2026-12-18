@@ -1,7 +1,7 @@
 ---
 description: How your devices reach the Hub, why it only listens on 127.0.0.1 by default, and how to choose between Tailscale, a reverse proxy, Cloudflare Tunnel, LAN only and the Hub's own TLS.
 sidebar: Overview
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Reaching your Hub
@@ -38,6 +38,11 @@ forwards connections that arrive on the host's loopback address.
 ::: os debian fedora raspi
 The systemd unit and `/etc/postern/hub.env` set `POSTERN_LISTEN=127.0.0.1:8080`. Only programs
 on the same machine can connect.
+:::
+::: os windows
+The installer writes `POSTERN_LISTEN=127.0.0.1:8080` into `C:\ProgramData\Postern\Hub\hub.env`
+unless you choose **This machine's address on your network** or a proxy on another machine.
+Only programs on the same machine can connect.
 :::
 ::: os desktop
 The desktop app starts its built-in Hub on `127.0.0.1` with a port it picks itself, and sets the
@@ -175,6 +180,24 @@ the value). Apply with:
 sudo systemctl restart postern-hub
 ```
 :::
+::: os windows
+Edit `C:\ProgramData\Postern\Hub\hub.env` in PowerShell as administrator:
+
+```powershell
+notepad C:\ProgramData\Postern\Hub\hub.env
+```
+
+```ini
+POSTERN_PUBLIC_URL=https://mail.example.com
+POSTERN_TRUST_PROXY=true
+```
+
+One `KEY=value` per line, and no comments after a value. Apply with:
+
+```powershell
+Restart-Service PosternHub
+```
+:::
 ::: os desktop
 The desktop app sets these itself and you cannot change them. Its Hub is only for this
 computer.
@@ -220,6 +243,13 @@ cd ~/postern && docker compose exec hub postern-hub doctor
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
 ```
 :::
 ::: os desktop

@@ -1,7 +1,7 @@
 ---
 description: Every postern-hub command, subcommand and flag, with usage, prompts, output, exit codes and an example, and how to run them for each install method.
 sidebar: Command line
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Command-line reference
@@ -52,6 +52,26 @@ sudo systemctl start postern-hub
 
 Running a command as `root` instead creates files owned by `root` in the data directory, which
 the service then cannot read. Always use `sudo -u postern`.
+:::
+::: os windows
+Run commands in PowerShell as administrator. The program reads
+`C:\ProgramData\Postern\Hub\hub.env` by itself, so it sees the same Hub as the service:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
+```
+
+For a command that needs the Hub stopped:
+
+```powershell
+Stop-Service PosternHub
+& "C:\Program Files\Postern Hub\postern-hub.exe" restore --from C:\ProgramData\Postern\Hub\data\backups\backup-20261205-030000
+Start-Service PosternHub
+```
+
+Files the commands create in the data folder inherit its permissions, so the service can use
+them. A new key file from `keygen` or `rotate-key` is readable only by SYSTEM, Administrators and
+the Hub's account.
 :::
 ::: os desktop
 The desktop app has no command line for its built-in Hub. Setup, users and settings work in
@@ -116,8 +136,15 @@ These work with every command except `version` and `help`. Each one has an envir
 | `--key-file PATH` | `POSTERN_KEY_FILE` | `<data dir>/hub.key` | Master key file. |
 | `--log-level LEVEL` | `POSTERN_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `--dev` | `POSTERN_DEV` | off | Development mode. `--dev=false` (or anything but `true`/`1`) turns it off. |
+| `--env-file PATH` | `POSTERN_ENV_FILE` | none; on Windows `%ProgramData%\Postern\Hub\hub.env` when it exists | Read the variables from a `hub.env` file (`NAME=value` lines) before anything else. Variables already set in the environment win. |
 
 A global flag at the end without a value fails with `error: flag --listen needs a value`.
+
+`--env-file` also works with every other command. On Windows, `engine` never reads the default
+`hub.env`, and neither does the desktop app's built-in Hub. `POSTERN_LOG_FILE` (no flag) sends
+the log of `serve` to that file instead of standard error, rotated at 20 MB with 3 old files
+kept. The Windows service writes to `C:\ProgramData\Postern\Hub\logs\hub.log` this way by
+default.
 
 ## Commands at a glance
 
@@ -166,6 +193,11 @@ time=2026-12-05T16:35:16.730+01:00 level=INFO msg=listening addr=127.0.0.1:8080
 
 The setup-code line appears only while the Hub has no users. On shutdown it logs
 `shutting down` and stops within the stop timeout (30 s in the unit and in `compose.yaml`).
+
+As the Windows service (`PosternHub`), it runs until Windows stops the service, and logs to
+`C:\ProgramData\Postern\Hub\logs\hub.log`. The update helper, `postern-hub update-apply`, runs
+as the **Postern Hub updates** service (`PosternHubUpdate`) there, and as
+`postern-hub-update.service` on Linux. It is not meant to be started by hand.
 
 If another Hub already uses the data directory, it exits with
 `error: the data directory is in use by a running Hub (/var/lib/postern/hub.lock)`.

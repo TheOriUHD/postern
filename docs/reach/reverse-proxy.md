@@ -1,7 +1,7 @@
 ---
 description: Put Caddy, nginx or Traefik in front of the Hub to reach it at your own domain over HTTPS, with the full configuration files, firewall commands and checks.
 sidebar: Reverse proxy
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Reach your Hub through a reverse proxy
@@ -41,6 +41,12 @@ With Docker Compose the simplest path is the `caddy` profile that is already in
 ::: os debian fedora raspi
 Pick one proxy. **Caddy** is the least work: it gets and renews certificates by itself. Take
 nginx if you already run it, or Traefik if you already run it.
+:::
+::: os windows
+On Windows, **Caddy** through the installer is the least work: its **A domain with HTTPS**
+choice installs Caddy as a Windows service, opens ports 80 and 443 and sets the Hub's address.
+If IIS already serves sites on this machine, put the Hub behind IIS instead (the nginx section
+below has the IIS steps). Run the commands on this page in PowerShell as administrator.
 :::
 ::: os desktop
 This does not work with the desktop app's built-in Hub: it only accepts connections from your
@@ -147,6 +153,14 @@ sudo firewall-cmd --permanent --add-service=http --add-service=https
 sudo firewall-cmd --reload
 ```
 :::
+::: os windows
+Windows Firewall blocks both ports. The installer's **A domain with HTTPS** opens them itself.
+For IIS or another proxy, open them:
+
+```powershell
+New-NetFirewallRule -DisplayName "HTTP and HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow
+```
+:::
 ::: os desktop
 Not applicable to the built-in Hub.
 :::
@@ -222,6 +236,17 @@ sudo systemctl enable --now caddy
 
 On RHEL and its relatives, follow <https://caddyserver.com/docs/install>.
 :::
+::: os windows
+Let the installer set up Caddy. It installs Caddy as a Windows service, writes its
+configuration for your domain and sets the Hub's address (`-Email` is optional, for Let's
+Encrypt notices):
+
+```powershell
+& ([scriptblock]::Create((irm https://updates.posternmail.app/install.ps1))) -Access domain -Domain mail.example.com -Email you@example.com
+```
+
+Setting up Caddy on Windows by hand is not covered here.
+:::
 ::: os desktop
 Not applicable to the built-in Hub.
 :::
@@ -283,6 +308,10 @@ Then set the Hub's settings in [step 4](#4-tell-the-hub-its-address).
 ::: os docker
 The `caddy` profile needs no Caddyfile. Continue with the check below.
 :::
+::: os windows
+The installer writes Caddy's configuration and sets the Hub's address, so steps 2 and 4 are
+done too. Continue with the check below.
+:::
 ::: os desktop
 Not applicable to the built-in Hub.
 :::
@@ -342,6 +371,18 @@ sudo setsebool -P httpd_can_network_connect 1
 
 Without this, every request ends in `502 Bad Gateway` and nginx's error log says
 "connect() to 127.0.0.1:8080 failed (13: Permission denied)".
+:::
+::: os windows
+nginx's Windows version is not meant for servers. Use IIS instead, with two free Microsoft
+add-ons: **URL Rewrite** and **Application Request Routing** (ARR), both from
+<https://www.iis.net/downloads>. On Windows Server, install IIS and its WebSocket support with:
+
+```powershell
+Install-WindowsFeature Web-Server, Web-WebSockets -IncludeManagementTools
+```
+
+On Windows 10 and 11, turn on **Internet Information Services** and its **WebSocket Protocol**
+in **Turn Windows features on or off**. Then install URL Rewrite and ARR.
 :::
 ::: os desktop
 Not applicable to the built-in Hub.
@@ -449,6 +490,50 @@ sudo systemctl reload nginx
 
 With Docker Compose this works unchanged: `compose.yaml` publishes the Hub on
 `127.0.0.1:8080` of the host, which is where the `upstream` points.
+:::
+::: os windows
+Create a site in IIS Manager for `mail.example.com` with a binding on port 443, and get a
+certificate for it with a Let's Encrypt client for Windows, such as
+[win-acme](https://www.win-acme.com), which also renews it.
+
+Turn on ARR's proxy, keep the original `Host` header, stream responses and keep WebSockets
+open for an hour, and let the rewrite rule set `X-Forwarded-Proto`:
+
+```powershell
+$appcmd = "$env:windir\system32\inetsrv\appcmd.exe"
+& $appcmd set config -section:system.webServer/proxy /enabled:"True" /preserveHostHeader:"True" /responseBufferLimit:"0" /timeout:"01:00:00" /commit:apphost
+& $appcmd set config -section:system.webServer/rewrite/allowedServerVariables /+"[name='HTTP_X_FORWARDED_PROTO']" /commit:apphost
+```
+
+Put this `web.config` in the site's folder:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <system.webServer>
+    <rewrite>
+      <rules>
+        <rule name="Postern Hub" stopProcessing="true">
+          <match url="(.*)" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:8080/{R:1}" />
+        </rule>
+      </rules>
+    </rewrite>
+    <security>
+      <requestFiltering>
+        <!-- Attachments up to POSTERN_MAX_UPLOAD_MB (default 25 MB) plus MIME overhead. -->
+        <requestLimits maxAllowedContentLength="31457280" />
+      </requestFiltering>
+    </security>
+  </system.webServer>
+</configuration>
+```
+
+ARR adds `X-Forwarded-For` by itself and passes WebSockets when the WebSocket Protocol feature
+is on. Add a second site, or a rule, that redirects port 80 to HTTPS if you want one.
 :::
 ::: os desktop
 Not applicable to the built-in Hub.
@@ -590,6 +675,31 @@ http:
 Then set the Hub's settings in [step 4](#4-tell-the-hub-its-address). If you do not run
 Traefik yet, use Caddy instead: it is less to set up.
 :::
+::: os windows
+The repository has no ready-made Traefik configuration for Windows. If Traefik already runs on
+this machine, add a router and a service to its file provider (a dynamic configuration file),
+with your entrypoint and certificate resolver names:
+
+```yaml
+http:
+  routers:
+    postern:
+      rule: Host(`mail.example.com`)
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+      service: postern
+  services:
+    postern:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:8080
+```
+
+Then set the Hub's settings in [step 4](#4-tell-the-hub-its-address). If you do not run
+Traefik yet, use Caddy through the installer instead.
+:::
 ::: os desktop
 Not applicable to the built-in Hub.
 :::
@@ -639,6 +749,32 @@ and apply:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+With Caddy from the installer this is already set. Otherwise add to
+`C:\ProgramData\Postern\Hub\hub.env` (`notepad C:\ProgramData\Postern\Hub\hub.env`):
+
+```ini
+POSTERN_LISTEN=127.0.0.1:8080
+POSTERN_PUBLIC_URL=https://mail.example.com
+POSTERN_TRUST_PROXY=true
+POSTERN_TRUSTED_PROXIES=127.0.0.1,::1
+```
+
+and apply:
+
+```powershell
+Restart-Service PosternHub
+```
+
+If the proxy runs on another machine, the installer's **Behind your own reverse proxy** with
+`-ProxyElsewhere` sets this up. By hand: use `POSTERN_LISTEN=0.0.0.0:8080`, put the proxy's
+address in `POSTERN_TRUSTED_PROXIES` (for example `192.168.1.5`), and let only that machine
+through Windows Firewall:
+
+```powershell
+New-NetFirewallRule -DisplayName "Postern Hub" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress 192.168.1.5 -Action Allow
 ```
 :::
 ::: os desktop

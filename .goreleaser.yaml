@@ -6,7 +6,7 @@
 #     pushes the images itself, signs everything for the update feed and publishes in order (docs/dev/RELEASING.md).
 #   - .github/workflows/release.yml, started by hand, as the fallback when the release machine isn't available.
 # Produces:
-#   - postern-hub archives (linux/darwin amd64+arm64, windows amd64) + .deb/.rpm
+#   - postern-hub archives (linux/darwin/windows amd64+arm64) + .deb/.rpm
 #   - postern-relay archives (linux amd64+arm64)
 #   - multi-arch images ghcr.io/theoriuhd/postern-hub and ghcr.io/theoriuhd/postern-relay
 #   - checksums.txt signed with cosign (keyless), SBOMs (syft), signed images
@@ -43,9 +43,6 @@ builds:
     mod_timestamp: "{{ .CommitTimestamp }}"
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
-    ignore:
-      - goos: windows
-        goarch: arm64
 
   - id: relay
     dir: relay

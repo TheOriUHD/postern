@@ -8,8 +8,9 @@
  *   GET /<channel>/<version>/<file>        a package or its .sig, with byte ranges (downloads resume)
  *   GET /download/<target>[?channel=beta]  302 to the current file for that target (the website's buttons)
  *   GET /install                           the Hub install script (deploy/install.sh, uploaded with each release)
+ *   GET /install.ps1                       the Windows Hub install script (deploy/install.ps1, likewise)
  *
- * The bucket holds `stable/` and `beta/` and `install.sh`, put there by scripts/release (publish-feed.mjs). A stable
+ * The bucket holds `stable/` and `beta/` and `install.sh` and `install.ps1`, put there by scripts/release (publish-feed.mjs). A stable
  * release writes `beta/latest.json` too when beta's is older, but its packages only into `stable/`: a file that isn't
  * under `beta/` is served from the same place under `stable/`.
  */
@@ -107,6 +108,11 @@ async function route(request, env) {
   // `curl -fsSL https://updates.posternmail.app/install | sudo sh`
   if ((first === 'install' || first === 'install.sh') && rest.length === 0) {
     return (await serve(request, env, 'install.sh', { cache: SCRIPT_CACHE, type: 'text/x-shellscript; charset=utf-8' })) ?? text('Not found', 404);
+  }
+
+  // `irm https://updates.posternmail.app/install.ps1 | iex` (PowerShell as administrator)
+  if (first === 'install.ps1' && rest.length === 0) {
+    return (await serve(request, env, 'install.ps1', { cache: SCRIPT_CACHE, type: 'text/plain; charset=utf-8' })) ?? text('Not found', 404);
   }
 
   if (first === 'download' && rest.length === 1) {

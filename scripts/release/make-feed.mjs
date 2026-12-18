@@ -44,5 +44,6 @@ try {
 }
 const out = resolve(val('--out') ?? 'feed');
 const install = join(ROOT, 'deploy', 'install.sh');
-const manifest = await writeFeed({ feedDir: out, channel: val('--channel') ?? 'stable', version, packages, key, image: argv.includes('--no-image') ? null : undefined, installScript: existsSync(install) ? install : undefined });
+const installWin = join(ROOT, 'deploy', 'install.ps1');
+const manifest = await writeFeed({ feedDir: out, channel: val('--channel') ?? 'stable', version, packages, key, image: argv.includes('--no-image') ? null : undefined, installScript: existsSync(install) ? install : undefined, windowsInstallScript: existsSync(installWin) ? installWin : undefined });
 console.log(`${Object.keys(manifest.files).length} entries in ${out}; ignored: ${ignored.join(', ') || 'nothing'}`);

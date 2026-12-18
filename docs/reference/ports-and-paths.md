@@ -1,7 +1,7 @@
 ---
 description: Every port the Hub and its tools use, and every file and folder they create for each install method, with owners and modes.
 sidebar: Ports and paths
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Ports and paths
@@ -19,7 +19,8 @@ for a file.
 | `80/tcp` | With `POSTERN_TLS_DOMAIN` | ACME HTTP challenges and the redirect to HTTPS. If the Hub cannot bind it, it logs `http->https redirect listener failed` and keeps running. |
 | `POSTERN_LISTEN` with TLS | With `POSTERN_TLS_CERT` and `POSTERN_TLS_KEY` | HTTPS on the listen address; nothing on port 80. |
 
-Ports below 1024 need root or the `CAP_NET_BIND_SERVICE` capability. See
+On Linux, ports below 1024 need root or the `CAP_NET_BIND_SERVICE` capability; Windows has no
+such limit. See
 [Configuration](../configuration.md#built-in-https).
 
 ::: os docker
@@ -40,6 +41,18 @@ with firewalld:
 ```sh
 sudo firewall-cmd --permanent --add-port=8080/tcp
 sudo firewall-cmd --reload
+```
+:::
+::: os windows
+The installer writes `POSTERN_LISTEN` to `hub.env`: `127.0.0.1:8080` when only programs on the
+same machine (a reverse proxy, Caddy, `tailscale serve`, `cloudflared`) reach the Hub, or the
+network address when you chose **This machine's address on your network**. For that choice it
+opens the port in Windows Firewall for private and domain networks; for **A domain with HTTPS**
+it opens 80 and 443 for Caddy. The installer's `-Port` changes the port. To open a port by hand,
+in PowerShell as administrator:
+
+```powershell
+New-NetFirewallRule -DisplayName "Postern Hub" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Domain,Private
 ```
 :::
 ::: os desktop
@@ -111,6 +124,20 @@ The unit runs with `UMask=0077`, so every file the Hub creates is readable by `p
 It uses `ProtectSystem=strict`: the Hub can write only to its state directories (and to paths
 you add with `ReadWritePaths=`).
 :::
+::: os windows
+| What | Path | Access |
+|---|---|---|
+| Program | `C:\Program Files\Postern Hub\postern-hub.exe` | Administrators can change it |
+| Settings folder | `C:\ProgramData\Postern\Hub` (inheritance off) | SYSTEM and Administrators full; `NT SERVICE\PosternHub` read |
+| Configuration | `C:\ProgramData\Postern\Hub\hub.env` | as the folder |
+| Installer's answers | `C:\ProgramData\Postern\Hub\install.json` | as the folder |
+| Update helper | `C:\ProgramData\Postern\Hub\update-helper` (`result.json`, `postern-hub.prev.exe`) | SYSTEM and Administrators full; `NT SERVICE\PosternHub` read |
+| Hub service | **Postern Hub** (`PosternHub`): `postern-hub.exe serve` as `NT SERVICE\PosternHub`, automatic (delayed) start, restarted by Windows after a crash | |
+| Update service | **Postern Hub updates** (`PosternHubUpdate`): `postern-hub.exe update-apply` as LocalSystem, started only to install an update | |
+
+`NT SERVICE\PosternHub` is a virtual service account: it has no password and no rights beyond
+the folder permissions here. The commands read `hub.env` by themselves (`--env-file`).
+:::
 ::: os desktop
 Only the Linux app has a built-in Hub. Its binary is `resources/hub/hub` in the installed app,
 `/opt/Postern/resources/hub/hub` for the `.deb`. Builds without a bundled Hub do not offer
@@ -126,6 +153,11 @@ The data directory is `/data` in the container, stored in the volume `postern_po
 ::: os debian fedora raspi
 The data directory is `/var/lib/postern`, created by systemd (`StateDirectory=`) with owner
 `postern:postern` and mode `0700`.
+:::
+::: os windows
+The data directory is `C:\ProgramData\Postern\Hub\data`. SYSTEM and Administrators have full
+access, `NT SERVICE\PosternHub` can modify it, and nobody else can open it. Files in it inherit
+these permissions; Windows has no file modes, so the modes below don't apply.
 :::
 ::: os desktop
 The data directory is `hub-data/` in the app's data folder (see
@@ -176,6 +208,14 @@ cd ~/postern && docker compose cp hub:/data/backups/backup-20261205-030000 ./bac
 Backups are in `/var/lib/postern/backups`. A `POSTERN_BACKUP_DIR` outside `/var/lib/postern`
 must be writable by `postern` and listed in the unit with `ReadWritePaths=`.
 :::
+::: os windows
+Backups are in `C:\ProgramData\Postern\Hub\data\backups`. A `POSTERN_BACKUP_DIR` elsewhere
+must be writable by `NT SERVICE\PosternHub`:
+
+```powershell
+icacls D:\PosternBackups /grant "NT SERVICE\PosternHub:(OI)(CI)M"
+```
+:::
 ::: os desktop
 Backups are in `hub-data/backups/` in the app's data folder.
 :::
@@ -196,6 +236,15 @@ cd ~/postern && docker compose cp hub:/key/hub.key ./hub.key
 ::: os debian fedora raspi
 `/var/lib/postern-key/hub.key`, in a separate directory (`postern:postern`, `0700`) created by
 systemd, so a copy of the data directory alone cannot decrypt anything. File mode `0600`.
+:::
+::: os windows
+`C:\ProgramData\Postern\Hub\key\hub.key`, in a separate folder that only SYSTEM,
+Administrators and `NT SERVICE\PosternHub` can open, so a copy of the data folder alone cannot
+decrypt anything. To copy it, in PowerShell as administrator:
+
+```powershell
+Copy-Item C:\ProgramData\Postern\Hub\key\hub.key $HOME\Desktop\hub.key
+```
 :::
 ::: os desktop
 `hub-key/hub.key` in the app's data folder, mode `0600`, in its own folder (mode `0700`).
@@ -220,6 +269,13 @@ The Hub logs to standard error, which Docker collects: `docker compose logs -f h
 :::
 ::: os debian fedora raspi
 The Hub logs to standard error, which the journal collects: `sudo journalctl -u postern-hub -f`.
+:::
+::: os windows
+The service logs to `C:\ProgramData\Postern\Hub\logs\hub.log` (`POSTERN_LOG_FILE`). When the
+file passes 20 MB it moves to `hub.log.1` (the newest; 3 are kept). The update service logs to
+`update.log`, and anything a crash prints goes to `hub-crash.log` or `update-crash.log` in the
+same folder. Follow the log with
+`Get-Content C:\ProgramData\Postern\Hub\logs\hub.log -Wait -Tail 50`.
 :::
 ::: os desktop
 The built-in Hub logs to `logs/hub.log` in the app's data folder.

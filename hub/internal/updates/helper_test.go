@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -133,7 +134,7 @@ func TestHelperInstallsAndKeepsHealthyVersion(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.stateDir, RequestFile)); !os.IsNotExist(err) {
 		t.Fatal("request.json left behind (the path unit would start the helper again)")
 	}
-	if fi, _ := os.Stat(f.binary); fi.Mode().Perm() != 0o755 {
+	if fi, _ := os.Stat(f.binary); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o755 {
 		t.Fatalf("mode %v", fi.Mode())
 	}
 	if strings.Join(f.calls, ",") != "restart postern-hub.service" {

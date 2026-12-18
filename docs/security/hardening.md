@@ -1,7 +1,7 @@
 ---
 description: A checklist for people who run a Postern Hub - network exposure, proxies, accounts, keys, systemd and container hardening, firewall, updates and backups.
 sidebar: Hardening checklist
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # Hardening checklist
@@ -35,7 +35,7 @@ The short list:
 > (FileVault, BitLocker, LUKS) and a screen lock, because the built-in Hub keeps a plain key
 > file next to its data.
 :::
-::: os docker debian fedora raspi
+::: os docker debian fedora raspi windows
 The commands below are for your install method. Run CLI commands as shown in the setup guide.
 :::
 
@@ -79,6 +79,22 @@ LISTEN 0  4096  127.0.0.1:8080  0.0.0.0:*  users:(("postern-hub",pid=812,fd=7))
 
 If you see `0.0.0.0:8080` or `*:8080`, `POSTERN_LISTEN` in `/etc/postern/hub.env` opens it to
 the network. Only do that for LAN use, and see [LAN](../reach/lan.md).
+:::
+::: os windows
+In PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object LocalAddress, LocalPort
+```
+
+```text
+LocalAddress LocalPort
+------------ ---------
+127.0.0.1         8080
+```
+
+If you see `0.0.0.0` or `::`, `POSTERN_LISTEN` in `C:\ProgramData\Postern\Hub\hub.env` opens it
+to the network. Only do that for LAN use, and see [LAN](../reach/lan.md).
 :::
 ::: os desktop
 Nothing to do: the built-in Hub always listens on `127.0.0.1`.
@@ -143,6 +159,22 @@ Then restart:
 sudo systemctl restart postern-hub
 ```
 :::
+::: os windows
+With the proxy on the same machine, trust only loopback. In
+`C:\ProgramData\Postern\Hub\hub.env`:
+
+```ini
+POSTERN_TRUST_PROXY=true
+POSTERN_TRUSTED_PROXIES=127.0.0.1/32,::1/128
+```
+
+With the proxy on another machine, put its address instead (for example `192.168.1.10`).
+Then restart, in PowerShell as administrator:
+
+```powershell
+Restart-Service PosternHub
+```
+:::
 ::: os desktop
 Not applicable. The app sets `POSTERN_TRUST_PROXY=false` for the built-in Hub.
 :::
@@ -197,7 +229,7 @@ address.
 - **Backed up separately.** Postern's backups never include it. Keep a copy somewhere else,
   for example in a password manager.
 - **Readable only by the Hub.** `postern-hub doctor` fails if other users can read it and
-  tells you the `chmod` to run.
+  tells you the `chmod` to run (on Windows, the installer or `icacls` command).
 - **Sealed, if you can type a passphrase on every start.** A sealed key file needs
   `POSTERN_KEY_PASSPHRASE` to start, which protects a stolen copy of the key. See
   [Seal the key file with a passphrase](encryption.md#seal-the-key-file-with-a-passphrase).
@@ -261,6 +293,32 @@ see how systemd rates the result:
 systemd-analyze security postern-hub
 ```
 :::
+::: os windows
+The installer sets the Windows service up locked down. Keep it that way when you change
+things by hand:
+
+| Setting | Effect |
+|---|---|
+| Account `NT SERVICE\PosternHub` | A virtual service account: no password, and no rights beyond what the folder permissions below give it. |
+| `C:\ProgramData\Postern\Hub` with inheritance off | Only SYSTEM, Administrators and the Hub's account can open it. The Hub can read `hub.env`, and change only `data`, `key` and `logs`. |
+| Updates through **Postern Hub updates** (`PosternHubUpdate`) | The Hub can't replace its own program. A separate service, which the Hub can start but not change, checks the update's signature and swaps the program. |
+
+Windows has no equivalent of systemd's sandboxing (`ProtectSystem` and the like), so the folder
+permissions are what keep the Hub and its data apart from everything else. Two changes are
+expected and safe:
+
+- Built-in TLS (`POSTERN_TLS_DOMAIN`) binds ports 443 and 80. Windows lets any account do that;
+  open the ports in Windows Firewall (below).
+- A backup folder outside `C:\ProgramData\Postern\Hub\data` (`POSTERN_BACKUP_DIR`) needs write
+  access for the Hub's account. In PowerShell as administrator:
+
+  ```powershell
+  icacls D:\PosternBackups /grant "NT SERVICE\PosternHub:(OI)(CI)M"
+  ```
+
+`postern-hub doctor` warns when the data folder, the database or the key can be read by
+anyone else. Running the installer again with `-Update` puts the permissions back.
+:::
 ::: os desktop
 Not applicable. The built-in Hub runs as your user, with the app.
 :::
@@ -308,6 +366,18 @@ sudo firewall-cmd --list-services
 ```
 
 Leave out `http` and `https` if you use Tailscale or Cloudflare Tunnel.
+:::
+::: os windows
+With Windows Firewall (on by default), for a Hub behind a reverse proxy or Caddy on the same
+machine. In PowerShell as administrator:
+
+```powershell
+New-NetFirewallRule -DisplayName "HTTPS" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow
+New-NetFirewallRule -DisplayName "HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow
+```
+
+The installer's **A domain with HTTPS** choice opens both for you. Leave them closed if you use
+Tailscale or Cloudflare Tunnel.
 :::
 ::: os desktop
 Nothing to open. Do not forward any port to the built-in Hub.
@@ -376,6 +446,13 @@ cd ~/postern && docker compose exec hub postern-hub doctor
 ::: os debian fedora raspi
 ```sh
 sudo -u postern sh -c 'set -a; . /etc/postern/hub.env; exec postern-hub doctor'
+```
+:::
+::: os windows
+In PowerShell as administrator:
+
+```powershell
+& "C:\Program Files\Postern Hub\postern-hub.exe" doctor
 ```
 :::
 ::: os desktop

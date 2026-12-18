@@ -23,6 +23,7 @@ import (
 	"postern/hub/internal/deps"
 	"postern/hub/internal/envx"
 	"postern/hub/internal/lifecycle"
+	"postern/hub/internal/logfile"
 	"postern/hub/internal/mail"
 	"postern/hub/internal/platform"
 	"postern/hub/internal/providers"
@@ -47,9 +48,9 @@ func NewLogger(cfg *config.Config) *slog.Logger {
 	}
 	opts := &slog.HandlerOptions{Level: level}
 	if strings.ToLower(cfg.LogFormat) == "json" {
-		return slog.New(slog.NewJSONHandler(os.Stderr, opts))
+		return slog.New(slog.NewJSONHandler(logfile.Output, opts))
 	}
-	return slog.New(slog.NewTextHandler(os.Stderr, opts))
+	return slog.New(slog.NewTextHandler(logfile.Output, opts))
 }
 
 // Hub is a fully wired Hub instance (used by Run and by integration tests).

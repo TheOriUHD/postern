@@ -1,7 +1,7 @@
 ---
 description: Let the Hub serve HTTPS itself with Let's Encrypt or your own certificate, how passkeys are bound to your domain, changing the domain later, and why self-signed certificates do not work.
 sidebar: HTTPS and passkeys
-os: [docker, debian, fedora, raspi, desktop]
+os: [docker, debian, fedora, raspi, windows, desktop]
 ---
 
 # HTTPS and passkeys
@@ -35,6 +35,10 @@ cannot reach it at all. For HTTPS that your phone can use, run the Hub on a serv
 ::: os docker debian fedora raspi
 With built-in TLS nothing sits in front of the Hub, so `POSTERN_TRUST_PROXY` stays off (the
 default).
+:::
+::: os windows
+With built-in TLS nothing sits in front of the Hub, so `POSTERN_TRUST_PROXY` stays off (the
+default). Run the commands below in PowerShell as administrator.
 :::
 
 ## Built-in TLS with Let's Encrypt
@@ -146,6 +150,30 @@ sudo systemctl restart postern-hub
 
 Certificates are kept in `/var/lib/postern/acme`.
 :::
+::: os windows
+Windows lets the Hub's service account open ports 80 and 443 without extra rights. Set the
+Hub's variables in `C:\ProgramData\Postern\Hub\hub.env`
+(`notepad C:\ProgramData\Postern\Hub\hub.env`). The installer already set `POSTERN_LISTEN`;
+change it to `:443`, because the Hub only switches to 443 by itself when the value is `:8080`:
+
+```ini
+POSTERN_LISTEN=:443
+POSTERN_PUBLIC_URL=https://mail.example.com
+POSTERN_TLS_DOMAIN=mail.example.com
+POSTERN_TLS_EMAIL=you@example.com
+```
+
+Remove `POSTERN_TRUST_PROXY=true` if it is there. Open both ports in Windows Firewall and
+apply:
+
+```powershell
+New-NetFirewallRule -DisplayName "Postern Hub HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow
+Restart-Service PosternHub
+```
+
+Certificates are kept in `C:\ProgramData\Postern\Hub\data\acme`. If IIS runs on the machine,
+it holds ports 80 and 443; stop it or use a [reverse proxy](reverse-proxy.md) instead.
+:::
 ::: os desktop
 Not available for the built-in Hub.
 :::
@@ -253,6 +281,31 @@ you do not need it. Apply:
 
 ```sh
 sudo systemctl restart postern-hub
+```
+:::
+::: os windows
+Put the files in `C:\ProgramData\Postern\Hub\tls`. A folder there takes over the Hub folder's
+access list, so SYSTEM, Administrators and the Hub's account can read the files, and nobody else:
+
+```powershell
+New-Item -ItemType Directory C:\ProgramData\Postern\Hub\tls
+Copy-Item fullchain.pem, privkey.pem C:\ProgramData\Postern\Hub\tls
+```
+
+In `C:\ProgramData\Postern\Hub\hub.env`:
+
+```ini
+POSTERN_LISTEN=:443
+POSTERN_PUBLIC_URL=https://mail.example.com
+POSTERN_TLS_CERT=C:\ProgramData\Postern\Hub\tls\fullchain.pem
+POSTERN_TLS_KEY=C:\ProgramData\Postern\Hub\tls\privkey.pem
+```
+
+Open the port in Windows Firewall (`New-NetFirewallRule -DisplayName "Postern Hub HTTPS"
+-Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow`) and apply:
+
+```powershell
+Restart-Service PosternHub
 ```
 :::
 ::: os desktop
