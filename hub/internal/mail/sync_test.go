@@ -2,6 +2,7 @@ package mail
 
 import (
 	"errors"
+	"postern/hub/internal/store"
 	"testing"
 	"time"
 
@@ -276,5 +277,42 @@ func TestSyncLoopRunsWorkers(t *testing.T) {
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run did not stop")
+	}
+}
+
+// A Google or Microsoft mailbox whose sign-in was rejected is tried again
+// after a while; one whose next sync works is live again and would be
+// reported again if it fails later. A rejected password waits for new
+// credentials.
+func TestAuthErrorRetry(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	mbx := e.addMailbox(userA, acct)
+
+	acct.SyncErrs = []error{&provider.AuthError{Err: errors.New("http 401")}}
+	_ = e.s.syncNow(e.ctx, mbx.ID)
+	m, _ := e.s.loadMailbox(e.ctx, e.d.Store.R, userA, mbx.ID)
+	if m.Status != StatusAuthError || !m.AuthNotified {
+		t.Fatalf("status %s notified %v", m.Status, m.AuthNotified)
+	}
+	if e.s.authRetryDue(m) {
+		t.Fatal("a rejected password must not be retried")
+	}
+	for _, kind := range []provider.Kind{provider.KindGmail, provider.KindMicrosoft} {
+		g := *m
+		g.Provider = string(kind)
+		if e.s.authRetryDue(&g) {
+			t.Fatalf("%s: retried right after the error", kind)
+		}
+		g.LastErrorAt = store.FormatTime(e.s.nowUTC().Add(-authRetryEvery - time.Minute))
+		if !e.s.authRetryDue(&g) {
+			t.Fatalf("%s: not retried after %v", kind, authRetryEvery)
+		}
+	}
+
+	e.sync(mbx.ID)
+	m, _ = e.s.loadMailbox(e.ctx, e.d.Store.R, userA, mbx.ID)
+	if m.Status != StatusLive || m.StatusMessage != "" || m.AuthNotified {
+		t.Fatalf("after a working sync: status %s %q notified %v", m.Status, m.StatusMessage, m.AuthNotified)
 	}
 }

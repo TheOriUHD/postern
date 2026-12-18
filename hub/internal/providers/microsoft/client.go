@@ -50,6 +50,19 @@ func (a *Adapter) resolve(p string) (string, error) {
 // request performs one API call and returns the (size-limited) response
 // body. Non-2xx responses are mapped to provider error types.
 func (a *Adapter) request(ctx context.Context, method, p string, body []byte, contentType string, limit int64, prefer ...string) ([]byte, http.Header, error) {
+	var (
+		data []byte
+		hdr  http.Header
+	)
+	err := restutil.RetryUnauthorized(a.cfg.Creds.OAuth, func() error {
+		var err error
+		data, hdr, err = a.requestOnce(ctx, method, p, body, contentType, limit, prefer...)
+		return err
+	})
+	return data, hdr, err
+}
+
+func (a *Adapter) requestOnce(ctx context.Context, method, p string, body []byte, contentType string, limit int64, prefer ...string) ([]byte, http.Header, error) {
 	u, err := a.resolve(p)
 	if err != nil {
 		return nil, nil, err

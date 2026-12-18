@@ -554,8 +554,15 @@ var ErrNotSupported = errors.New("provider: not supported")
 // operation's messages exist any more at the provider.
 var ErrGone = errors.New("provider: message no longer exists")
 
+// TokenInvalidator is an OAuth token source that can drop its cached access
+// token: the next Token() gets a new one with the refresh token. Adapters
+// use it when the provider rejects an access token before it expires (after
+// a sleep, a clock jump, or a token the provider revoked on its side).
+type TokenInvalidator interface{ InvalidateToken() }
+
 // AuthError means the provider rejected the credentials. The engine marks the
-// mailbox auth_error and stops retrying until credentials are updated.
+// mailbox auth_error; OAuth mailboxes are tried again now and then (a sign-in
+// that works again recovers by itself), others wait for new credentials.
 type AuthError struct{ Err error }
 
 func (e *AuthError) Error() string { return "authentication failed: " + e.Err.Error() }

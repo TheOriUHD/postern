@@ -336,7 +336,10 @@ func TestCredentialUpsyncOnRotation(t *testing.T) {
 	var body map[string]any
 	_ = json.Unmarshal(w.Body, &body)
 	oauth, _ := body["oauth"].(map[string]any)
-	if w.Method != "PUT" || w.Path != "/api/v1/vault/mailboxes/mbx_ms" || oauth["refreshToken"] != "rt-rotated-1" || body["obtainedAt"] == nil {
+	// The engine's own sync may refresh again (the fake Graph rejects the
+	// token, so it gets a fresh one): the newest rotated token is upsynced.
+	rt, _ := oauth["refreshToken"].(string)
+	if w.Method != "PUT" || w.Path != "/api/v1/vault/mailboxes/mbx_ms" || !strings.HasPrefix(rt, "rt-rotated-") || body["obtainedAt"] == nil {
 		t.Fatalf("upsync: %s %s %s", w.Method, w.Path, w.Body)
 	}
 }

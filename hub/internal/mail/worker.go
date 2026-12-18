@@ -427,7 +427,7 @@ func (w *worker) loop(ctx context.Context) {
 			}
 			continue
 		}
-		if m.Paused || m.Status == StatusAuthError {
+		if m.Paused || m.Status == StatusAuthError && !w.s.authRetryDue(m) {
 			// Wait for credentials / unpause (both wake the worker); no push connection meanwhile.
 			w.mu.Lock()
 			if w.watchCancel != nil {
@@ -484,6 +484,24 @@ const (
 	failSurfaceCount = 3
 	failSurfaceAfter = 5 * time.Minute
 )
+
+// authRetryEvery: a Google or Microsoft mailbox whose sign-in was rejected
+// is tried again this often. A rejection is not always final (a token the
+// provider turned down for a while, a clock that was off, a device that
+// slept through the token's lifetime), and nobody should have to sign in
+// again for a sign-in that works. A retry costs one token request.
+const authRetryEvery = 30 * time.Minute
+
+// authRetryDue reports whether an auth_error mailbox is due for a retry.
+func (s *Service) authRetryDue(m *mailboxRow) bool {
+	switch provider.Kind(m.Provider) {
+	case provider.KindGmail, provider.KindMicrosoft:
+	default:
+		return false // a password the server rejected stays wrong
+	}
+	at, err := store.ParseTime(m.LastErrorAt)
+	return err != nil || s.nowUTC().Sub(at) >= authRetryEvery
+}
 
 // handleError records a sync error; returns the delay before retrying (-1
 // for auth errors, which wait for new credentials).
@@ -587,6 +605,12 @@ func (s *Service) setStatus(ctx context.Context, userID, mailboxID, status, mess
 		if status == StatusAuthError && !m.AuthNotified {
 			notify = true
 			if _, err := tx.Exec(`UPDATE mail_mailboxes SET auth_notified = 1 WHERE id = ?`, mailboxID); err != nil {
+				return err
+			}
+		}
+		if m.Status == StatusAuthError && status != StatusAuthError && m.AuthNotified {
+			// The sign-in works again: a later rejection is reported again.
+			if _, err := tx.Exec(`UPDATE mail_mailboxes SET auth_notified = 0 WHERE id = ?`, mailboxID); err != nil {
 				return err
 			}
 		}
@@ -837,7 +861,9 @@ func (w *worker) finishStep(ctx context.Context, m *mailboxRow, res provider.Syn
 			emit = true
 		}
 		if status != cur.Status || cur.StatusMessage != "" && status == StatusLive {
-			if _, err := tx.Exec(`UPDATE mail_mailboxes SET status = ?, status_message = '' WHERE id = ?`, status, w.id); err != nil {
+			// A sign-in that works again can be reported again when it fails.
+			if _, err := tx.Exec(`UPDATE mail_mailboxes SET status = ?, status_message = '',
+				auth_notified = CASE WHEN ? = 'auth_error' THEN 0 ELSE auth_notified END WHERE id = ?`, status, cur.Status, w.id); err != nil {
 				return err
 			}
 			emit = true
