@@ -3,6 +3,7 @@
  * launcher count (Linux), taskbar overlay (Windows), plus a tray / menu bar
  * icon with quick actions. The icon is the user's choice (Desktop App Options).
  */
+import { tr } from "./i18n";
 import { app, Menu, Tray, type NativeImage } from "electron";
 import { image } from "./assets";
 import { badgeLabel } from "./policy";
@@ -63,19 +64,19 @@ function updateTray(): void {
   const n = state.unread;
   if (isMac) tray.setTitle(n > 0 ? badgeLabel(n) : "", { fontType: "monospacedDigit" });
   else tray.setImage(trayImage(n > 0));
-  tray.setToolTip(n > 0 ? `Postern: ${n} unread` : "Postern");
+  tray.setToolTip(n > 0 ? tr("Postern: {n} unread", { n }) : "Postern");
   const a = actions;
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: !appOpen() ? "Not connected" : n > 0 ? `${n} unread` : "No unread mail", enabled: false },
+      { label: !appOpen() ? tr("Not connected") : n > 0 ? tr("{n} unread", { n }) : tr("No unread mail"), enabled: false },
       { type: "separator" },
-      { label: "New Message", click: a.compose, enabled: a.canCompose() },
-      { label: "Show Postern", click: a.show },
+      { label: tr("New Message"), click: a.compose, enabled: a.canCompose() },
+      { label: tr("Show Postern"), click: a.show },
       { type: "separator" },
-      { label: "Desktop App Options…", click: a.options },
-      { label: "Use a Different Hub…", click: a.changeHub },
+      { label: tr("Desktop App Options…"), click: a.options },
+      { label: tr("Use a Different Hub…"), click: a.changeHub },
       { type: "separator" },
-      { label: "Quit Postern", click: a.quit },
+      { label: tr("Quit Postern"), click: a.quit },
     ]),
   );
 }
