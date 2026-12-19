@@ -725,6 +725,51 @@ select.select:focus-visible,
   background: var(--press);
 }
 
+.menu-chips {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--hit);
+  padding: 0 4px 0 9px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.menu-chips > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  flex: none;
+  margin-right: 9px;
+}
+
+.menu-chips-label {
+  flex: 1;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.menu-chip {
+  min-width: 32px;
+  height: 26px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  cursor: default;
+  user-select: none;
+  outline: none;
+}
+
+.menu-chip[data-highlighted],
+.menu-chip:hover {
+  background: var(--hover);
+}
+
+.menu-chip:active {
+  background: var(--press);
+}
+
 .menu-item[data-disabled] {
   opacity: 0.45;
 }

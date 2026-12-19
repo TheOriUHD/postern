@@ -1,13 +1,13 @@
 import { shallowEqual, type ListState } from "@postern/core";
 import type { Counts, ID, Mailbox, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlarmClock, Archive, CircleAlert, FolderInput, Inbox, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ShieldAlert, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { AlarmClock, Archive, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { useCollection, useConnection, useDateFormat, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { clearSelection, setSidebarCollapsed, ui, useMailRoute, type AnyView } from "../../app/ui";
-import { cx, IconButton, Keys, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
+import { cx, IconButton, Keys, Menu, MenuChips, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
 import { useConfirm } from "../../components/confirm";
 import { errorText } from "../../lib/errors";
 import { formatCount, plural, t } from "../../lib/i18n";
@@ -40,6 +40,9 @@ export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollectio
   };
   return names[view] ?? view;
 }
+
+/** "Select all" loads at most this many more pages before it selects (a page is ~100 conversations). */
+const SELECT_ALL_MAX_PAGES = 100;
 
 /** What the list screen needs to know about its list, besides the rows. Re-renders only when one of these changes. */
 interface ListMeta {
@@ -241,18 +244,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
   const all = ids.length >= loaded.length;
   return (
     <div className="bulk-bar" role="toolbar" aria-label={t("Selected conversations")}>
-      <IconButton label={t("Clear selection")} keys="esc" onClick={clearSelection}>
-        <X />
-      </IconButton>
-      <span className="bulk-count tabular" aria-live="polite">
-        {plural(ids.length, "{n} selected", "{n} selected")}
-      </span>
-      {!all && (
-        <button type="button" className="link-btn bulk-all" onClick={() => ui.set({ selection: new Set(loaded) })}>
-          {complete ? t("Select all {n}", { n: formatCount(loaded.length) }) : t("Select all {n} loaded", { n: formatCount(loaded.length) })}
-        </button>
-      )}
-      <span className="grow" />
+      {/* Actions on the left; the count and the X on the right, where the select button was. */}
       {inTrashOrSpam ? (
         <IconButton label={t("Move to Inbox")} onClick={() => actions.moveToInbox(ids)}>
           <Inbox />
@@ -315,6 +307,23 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
           )}
         </MenuContent>
       </Menu>
+      <span className="grow" />
+      {!all && (
+        <button
+          type="button"
+          className="link-btn bulk-all"
+          aria-label={complete ? t("Select all {n}", { n: formatCount(loaded.length) }) : t("Select all {n} loaded", { n: formatCount(loaded.length) })}
+          onClick={() => ui.set({ selection: new Set(loaded) })}
+        >
+          {t("All {n}", { n: formatCount(loaded.length) })}
+        </button>
+      )}
+      <span className="bulk-count tabular" aria-live="polite">
+        {plural(ids.length, "{n} selected", "{n} selected")}
+      </span>
+      <IconButton label={t("Clear selection")} keys="esc" onClick={clearSelection}>
+        <X />
+      </IconButton>
       {confirmDialog}
     </div>
   );
@@ -604,6 +613,39 @@ export function ThreadList() {
   const lockedUi = ui.useStore((u) => u.locked);
   const locked = lockedUi || meta.error?.code === "locked";
   const vItems = virtualizer.getVirtualItems();
+
+  // ── the select menu ──
+  const selectFirst = (n: number) => ui.set({ selection: new Set(ids.slice(0, n)) });
+  /** The rows fully on screen right now. */
+  const selectVisible = () => {
+    const el = parentRef.current;
+    if (!el) return;
+    const top = el.scrollTop;
+    const bottom = top + el.clientHeight;
+    const out: ID[] = [];
+    for (const v of virtualizer.getVirtualItems()) {
+      const it = items[v.index];
+      if (it?.kind === "row" && v.start >= top - 1 && v.end <= bottom + 1) out.push(it.id);
+    }
+    if (out.length) ui.set({ selection: new Set(out) });
+  };
+  const [selectingAll, setSelectingAll] = useState(false);
+  /** Every conversation of the view: loads the pages not loaded yet first (up to a sane limit). */
+  const selectAll = async () => {
+    setSelectingAll(true);
+    try {
+      for (let page = 0; page < SELECT_ALL_MAX_PAGES; page++) {
+        const s = mc.cache.getState(query);
+        if (!s.nextCursor || s.loadMoreError) break;
+        await mc.cache.loadMore(query);
+      }
+      const s = mc.cache.getState(query);
+      ui.set({ selection: new Set(s.ids) });
+      if (s.nextCursor) toast(t("Selected the first {n}. Select again for more.", { n: formatCount(s.ids.length) }));
+    } finally {
+      setSelectingAll(false);
+    }
+  };
   const activeDescendant = cursor && itemIndexOf(items, cursor) >= 0 ? `row-${cursor}` : undefined;
 
   return (
@@ -630,9 +672,27 @@ export function ThreadList() {
               <RefreshCw />
             </IconButton>
             {ids.length > 0 && (
-              <label className="select-all">
-                <input type="checkbox" className="checkbox" checked={false} onChange={() => ui.set({ selection: new Set(ids) })} aria-label={t("Select all")} />
-              </label>
+              <Menu>
+                <MenuTrigger asChild>
+                  <button type="button" className="select-all" aria-label={t("Select…")} aria-busy={selectingAll} disabled={selectingAll}>
+                    {selectingAll ? <Spinner size={14} /> : <Square aria-hidden />}
+                    <ChevronDown aria-hidden className="select-all-chev" />
+                  </button>
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuChips
+                    icon={<ListChecks aria-hidden />}
+                    label={t("Select")}
+                    options={[10, 25, 50, 100].map((n) => ({ label: formatCount(n), ariaLabel: t("Select the first {n}", { n: formatCount(n) }), onSelect: () => selectFirst(n) }))}
+                  />
+                  <MenuItem icon={<ScanLine />} onSelect={selectVisible}>
+                    {t("Select visible")}
+                  </MenuItem>
+                  <MenuItem icon={<CheckCheck />} onSelect={() => void selectAll()}>
+                    {meta.complete ? t("Select all {n}", { n: formatCount(ids.length) }) : t("Select all")}
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
             )}
           </div>
         )}

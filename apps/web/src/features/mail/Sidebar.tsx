@@ -28,7 +28,7 @@ import {
   UserCheck,
   WifiOff,
 } from "lucide-react";
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, memo, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useCollection, useConnection, useEngineStatus, useShortcutKeys, useSingleton, useSorted } from "../../app/hooks";
 import { useSession } from "../../app/session";
@@ -279,7 +279,7 @@ function FooterStatusLine() {
   }
   return (
     <span className={cx("me-status", `is-${s.tone}`)} role="status">
-      {text}
+      {wrapText(text)}
     </span>
   );
 }
@@ -445,4 +445,14 @@ export function Sidebar() {
       </div>
     </nav>
   );
+}
+
+/** The status's words in their own box, so a long one ends in "…" (ellipsis needs an element, not bare text in a flex row). */
+function wrapText(node: ReactNode): ReactNode {
+  if (typeof node === "string") return <span className="me-status-text">{node}</span>;
+  if (isValidElement<{ children?: ReactNode }>(node) && node.type === Fragment) {
+    const kids = Children.toArray(node.props.children);
+    return kids.map((k, i) => (typeof k === "string" ? <span key={i} className="me-status-text">{k.trim()}</span> : k));
+  }
+  return node;
 }

@@ -439,6 +439,12 @@
   text-overflow: ellipsis;
 }
 
+.me-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .me-status svg {
   width: 12px;
   height: 12px;
@@ -635,11 +641,24 @@
 }
 
 .select-all {
-  display: grid;
-  place-items: center;
-  width: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
   height: 30px;
+  padding: 0 4px 0 6px;
   border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.select-all svg {
+  width: 16px;
+  height: 16px;
+}
+
+.select-all .select-all-chev {
+  width: 12px;
+  height: 12px;
 }
 
 .select-all:hover {
@@ -829,11 +848,17 @@
 
 .bulk-count {
   font-weight: 650;
-  margin: 0 6px 0 4px;
+  margin: 0 4px 0 10px;
+  white-space: nowrap;
 }
 
 .bulk-all {
   font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .list-scroll {

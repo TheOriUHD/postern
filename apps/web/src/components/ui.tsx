@@ -122,6 +122,21 @@ export function MenuSubContent({ children }: { children: ReactNode }) {
   );
 }
 
+/** One menu row of small choices side by side ("Select 10 · 25 · 50 · 100"); each is its own menu item for the keyboard. */
+export function MenuChips({ icon, label, options }: { icon?: ReactNode; label: string; options: ReadonlyArray<{ label: string; ariaLabel?: string; onSelect: () => void }> }) {
+  return (
+    <div className="menu-chips" role="group" aria-label={label}>
+      {icon}
+      <span className="menu-chips-label">{label}</span>
+      {options.map((o) => (
+        <DropdownMenu.Item key={o.label} className="menu-chip tabular" aria-label={o.ariaLabel} onSelect={o.onSelect}>
+          {o.label}
+        </DropdownMenu.Item>
+      ))}
+    </div>
+  );
+}
+
 export function MenuLabel({ children }: { children: ReactNode }) {
   return <DropdownMenu.Label className="menu-label">{children}</DropdownMenu.Label>;
 }
