@@ -235,6 +235,9 @@ public sealed partial class ComposeWindow
             ["threadId"] = _threadId,
             ["fields"] = fields,
             ["body"] = body,
+            [DraftFields.PlainText] = _editor.IsPlain,
+            [DraftFields.Text] = _editor.IsPlain ? _editor.PlainText : null,
+            ["plainSuffix"] = _plainSuffix,
             ["signature"] = _signature,
             ["signatureRemoved"] = _signatureRemoved,
             ["quote"] = _quote,
@@ -283,6 +286,14 @@ public sealed partial class ComposeWindow
         var prefill = c["prefill"] as JsonObject;
         var refetchQuote = (bool?)c["quoteDropped"] == true && prefill is not null;
         _quoteState = refetchQuote ? "loading" : _quote.Length > 0 ? "ready" : "none";
+        if ((bool?)c[DraftFields.PlainText] == true)
+        {
+            // Plain text kept on this computer: signature and quote are in the text (and taken off again when unchanged).
+            _editor.ShowPlain((string?)c[DraftFields.Text] ?? "");
+            _plainSuffix = (string?)c["plainSuffix"] ?? "";
+            SetFormatEnabled(false);
+            refetchQuote = false;
+        }
         _showQuote = _replyMode == "forward";
         _touched.Clear();
         _touched.UnionWith((c["touched"] as JsonArray ?? []).Select(x => (string?)x).OfType<string>());

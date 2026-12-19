@@ -215,8 +215,6 @@ public sealed partial class ComposeWindow
     private Border? _subjectDivider;
     private readonly Button _send, _sendLater;
     private readonly DropDownButton _remind;
-    private readonly Dictionary<string, ToggleButton> _format = [];
-    private bool _syncingFormat;
 
     private ComposeWindow(AppSession session, ComposeRequest req, Panel? inlineHost, Func<nint>? ownerHwnd)
     {
@@ -568,70 +566,6 @@ public sealed partial class ComposeWindow
         return b;
     }
 
-    private UIElement FormatBar()
-    {
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Padding = new Thickness(10, 4, 10, 4) };
-        Id(bar, "ComposeFormatBar", Loc.Get("Compose_Formatting"));
-        ToggleButton Toggle(string key, string glyph, string label, string keys, Action act)
-        {
-            // Segoe Fluent Icons has no numbered-list glyph that renders everywhere: "1." in text instead.
-            object content = glyph.Length > 0 ? Icon(glyph, 14) : new TextBlock { Text = "1.", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(1, -1, 1, 0) };
-            var b = new ToggleButton { Content = content, Padding = new Thickness(8, 5, 8, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0), IsTabStop = true };
-            Id(b, "ComposeFormat" + key, label);
-            ToolTipService.SetToolTip(b, keys.Length > 0 ? Loc.Format("Compose_TipWithKeys", label, keys) : label);
-            b.Click += (_, _) =>
-            {
-                if (_syncingFormat) return;
-                act();
-            };
-            _format[key] = b;
-            bar.Children.Add(b);
-            return b;
-        }
-        Button Plain(string key, string glyph, string label, string keys, Action act)
-        {
-            var b = new Button { Content = Icon(glyph, 14), Padding = new Thickness(8, 5, 8, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0) };
-            Id(b, "ComposeFormat" + key, label);
-            ToolTipService.SetToolTip(b, keys.Length > 0 ? Loc.Format("Compose_TipWithKeys", label, keys) : label);
-            b.Click += (_, _) => act();
-            bar.Children.Add(b);
-            return b;
-        }
-        void Sep()
-        {
-            var s = new Border { Width = 1, Margin = new Thickness(4, 6, 4, 6) };
-            _brushes.Set(s, Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
-            bar.Children.Add(s);
-        }
-        Toggle("Bold", "", Loc.Get("Compose_FmtBold"), Ctrl("B"), () => _editor.Exec("bold"));
-        Toggle("Italic", "", Loc.Get("Compose_FmtItalic"), Ctrl("I"), () => _editor.Exec("italic"));
-        Toggle("Underline", "", Loc.Get("Compose_FmtUnderline"), Ctrl("U"), () => _editor.Exec("underline"));
-        Toggle("Strike", "", Loc.Get("Compose_FmtStrike"), "", () => _editor.Exec("strikeThrough"));
-        Sep();
-        Toggle("Bullets", "", Loc.Get("Compose_FmtBullets"), "", () => _editor.Exec("insertUnorderedList"));
-        Toggle("Numbers", "", Loc.Get("Compose_FmtNumbers"), "", () => _editor.Exec("insertOrderedList"));
-        Toggle("Quote", "", Loc.Get("Compose_FmtQuote"), "", _editor.ToggleQuoteBlock);
-        Sep();
-        Toggle("Link", "", Loc.Get("Compose_FmtLink"), Ctrl("K"), () => _ = AddLinkAsync());
-        Plain("Clear", "", Loc.Get("Compose_FmtClear"), "", _editor.ClearFormatting);
-        _editor.StateChanged += s =>
-        {
-            _syncingFormat = true;
-            _format["Bold"].IsChecked = s.Bold;
-            _format["Italic"].IsChecked = s.Italic;
-            _format["Underline"].IsChecked = s.Underline;
-            _format["Strike"].IsChecked = s.Strike;
-            _format["Bullets"].IsChecked = s.Bullets;
-            _format["Numbers"].IsChecked = s.Numbers;
-            _format["Quote"].IsChecked = s.Quote;
-            _format["Link"].IsChecked = s.Link;
-            _syncingFormat = false;
-        };
-        var border = new Border { Child = bar, BorderThickness = new Thickness(0, 0, 0, 1) };
-        _brushes.Set(border, Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
-        return border;
-    }
-
     private void ShowCc(bool on, bool focus = false)
     {
         _ccRow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
@@ -695,7 +629,7 @@ public sealed partial class ComposeWindow
     {
         var ctrl = Down(VirtualKey.Control);
         var shift = Down(VirtualKey.Shift);
-        if (ctrl && e.Key == VirtualKey.Enter)
+        if (ctrl && e.Key == VirtualKey.Enter && !_editor.IsPlainBox(e.OriginalSource))
         {
             e.Handled = true;
             _ = SendAsync(null);
@@ -826,7 +760,7 @@ public sealed partial class ComposeWindow
             Item(Loc.Get("Compose_CloseKeep"), "\uE711", "ComposeCloseKeep", () => _ = CloseAndKeepAsync());
             f.Items.Add(new MenuFlyoutSeparator());
         }
-        var canRestore = _signatureRemoved && !string.IsNullOrEmpty(_signature ?? CurrentIdentity?.SignatureHtml);
+        var canRestore = _signatureRemoved && !_editor.IsPlain && !string.IsNullOrEmpty(_signature ?? CurrentIdentity?.SignatureHtml);
         Item(Loc.Get("Compose_AddSignature"), "", "ComposeAddSignature", RestoreSignature, canRestore);
         Item(Loc.Get(_ccRow.Visibility == Visibility.Visible ? "Compose_HideCc" : "Compose_ShowCc"), "", "ComposeToggleCc", () => ShowCc(_ccRow.Visibility != Visibility.Visible, focus: true));
         Item(Loc.Get(_bccRow.Visibility == Visibility.Visible ? "Compose_HideBcc" : "Compose_ShowBcc"), "", "ComposeToggleBcc", () => ShowBcc(_bccRow.Visibility != Visibility.Visible, focus: true));

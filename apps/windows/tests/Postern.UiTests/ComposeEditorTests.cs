@@ -114,7 +114,7 @@ public partial class ComposeTests
     [Theory]
     [InlineData("light")]
     [InlineData("dark")]
-    public void Editor_MarkdownAndLinksWhileTyping_WriteTheWebComposersHtml(string theme)
+    public void Editor_MarkdownAndLinksWhileTyping_WriteTheSharedHtmlSubset(string theme)
     {
         Skip();
         using var app = new App(theme);
@@ -139,26 +139,168 @@ public partial class ComposeTests
             App.Wait(600);
             app.Shot("compose-markdown", w);
             WaitUntil(() => ((string?)DraftBySubject(subject)?["html"] ?? "").Contains("quoted", StringComparison.Ordinal), 40, "the draft with all the text on the Hub");
-            // Chromium keeps some typed spaces as &nbsp;; TipTap writes plain spaces.
+            // Chromium keeps some typed spaces as &nbsp;; the subset writes them as typed (docs/dev/COMPOSE-HTML.md).
             var html = ((string?)DraftBySubject(subject)?["html"] ?? "").Replace("&nbsp;", " ", StringComparison.Ordinal);
             void Has(string part) => Assert.True(html.Contains(part, StringComparison.Ordinal), $"expected {part} in the saved HTML: {html}");
             Has("<h2>Heading two</h2>");
             Has("<h3>Heading three</h3>");
-            Has("<p>Some <strong>bold</strong> and <em>it</em> and <s>gone</s> and <code>x</code> here</p>");
-            Has("<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">example.com</a>");
-            Has("<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"mailto:pat@example.org\">pat@example.org</a> today");
-            Has("<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com/path\">https://example.com/path</a>");
+            Has("<p>Some <b>bold</b> and <i>it</i> and <s>gone</s> and <code>x</code> here</p>");
+            Has("<a href=\"https://example.com\">example.com</a>");
+            Has("<a href=\"mailto:pat@example.org\">pat@example.org</a> today");
+            Has("<a href=\"https://example.com/path\">https://example.com/path</a>");
             Has("<hr>");
-            Has("<ul><li><p>bullet</p></li></ul>");
-            Has("<ol start=\"3\"><li><p>third</p></li></ol>");
+            Has("<ul><li>bullet</li></ul>");
+            Has("<ol start=\"3\"><li>third</li></ol>");
             Has("<blockquote><p>quoted</p></blockquote>");
             Assert.DoesNotContain("**", html, StringComparison.Ordinal);
             Assert.DoesNotContain("## ", html, StringComparison.Ordinal);
-            Assert.DoesNotContain("<b>", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("<strong>", html, StringComparison.Ordinal);
         }
         finally
         {
             DeleteDraft(subject);
+        }
+    }
+
+    // ───────────────────────────── rich text: the shared subset (docs/dev/COMPOSE-HTML.md) ──
+
+    private static void Select(int chars)
+    {
+        for (var k = 0; k < chars; k++) App.Keys(VirtualKeyShort.SHIFT, VirtualKeyShort.LEFT);
+        App.Wait(200);
+    }
+
+    private static void Ctrl(VirtualKeyShort key, bool shift = false)
+    {
+        if (shift) App.Keys(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, key);
+        else App.Keys(VirtualKeyShort.CONTROL, key);
+        App.Wait(250);
+    }
+
+    /// <summary>Opens a drop-down of the format bar and clicks one of its items (or swatches).</summary>
+    private static void FormatMenu(App app, Window w, string button, string item)
+    {
+        app.Find("ComposeFormat" + button, root: w).Click();
+        App.Wait(400);
+        var found = app.TryFind(item, root: w, seconds: 4) ?? app.Find(item, seconds: 6);
+        found.Click();
+        App.Wait(400);
+    }
+
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public void Editor_FontsColoursListsTablesAndPlainText_WriteTheSubset(string theme)
+    {
+        Skip();
+        using var app = new App(theme);
+        var w = NewMessage(app);
+        var subject = $"Rich text UI test {theme} {DateTime.Now:HHmmss}";
+        TypeInto(app.Find("ComposeTo", root: w, seconds: 30), Recipient);
+        App.Keys(VirtualKeyShort.RETURN);
+        TypeInto(app.Find("ComposeSubject", root: w), subject);
+        app.Find("ComposeBody", root: w).Click();
+        App.Wait(400);
+        try
+        {
+            // Typed plain first (a style carries on into the next line, as everywhere), then styled line by line.
+            TypeText("Red words"); Enter(); TypeText("Georgia line"); Enter(); TypeText("Large line"); Enter(); TypeText("Marked"); Enter();
+            void Line(int index)
+            {
+                Ctrl(VirtualKeyShort.HOME);
+                for (var k = 0; k < index; k++) App.Keys(VirtualKeyShort.DOWN);
+                App.Keys(VirtualKeyShort.HOME);
+                App.Keys(VirtualKeyShort.SHIFT, VirtualKeyShort.END);
+                App.Wait(250);
+            }
+            Line(0); FormatMenu(app, w, "TextColor", "ComposeTextColor-c00000");
+            Line(1); FormatMenu(app, w, "Font", "ComposeFont-georgia");
+            Line(2); FormatMenu(app, w, "Size", "ComposeSize-18");
+            Line(3); FormatMenu(app, w, "Highlight", "ComposeHighlight-ffff00");
+            Ctrl(VirtualKeyShort.END);
+            TypeText("Centred"); Ctrl(VirtualKeyShort.KEY_E); Enter(); Ctrl(VirtualKeyShort.KEY_L);
+            TypeText("Indented"); Ctrl(VirtualKeyShort.KEY_M); Enter(); Ctrl(VirtualKeyShort.KEY_M, shift: true);
+            TypeText("- one"); Enter(); App.Keys(VirtualKeyShort.TAB); App.Wait(250); TypeText("nested"); Enter();
+            App.Keys(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB); App.Wait(250); TypeText("two"); Enter(); Enter();
+            TypeText("x2"); Select(1); Ctrl(VirtualKeyShort.OEM_PERIOD); App.Keys(VirtualKeyShort.END); Enter();
+            app.Shot("compose-formatted", w);
+            app.Find("ComposeFormatMore", root: w).Click();
+            App.Wait(400);
+            (app.TryFind("ComposeFormatTable", root: w, seconds: 4) ?? app.Find("ComposeFormatTable")).Click();
+            app.Find("Insert", byName: true, root: w, seconds: 10).Click();
+            App.Wait(600);
+            TypeText("A1"); App.Keys(VirtualKeyShort.RIGHT); TypeText("B1");
+            App.Wait(800);
+            app.Shot("compose-richtext", w);
+            WaitUntil(() => ((string?)DraftBySubject(subject)?["html"] ?? "").Contains("B1", StringComparison.Ordinal), 40, "the draft with the table on the Hub");
+            var html = ((string?)DraftBySubject(subject)?["html"] ?? "").Replace("&nbsp;", " ", StringComparison.Ordinal);
+            void Has(string part) => Assert.True(html.Contains(part, StringComparison.Ordinal), $"expected {part} in the saved HTML: {html}");
+            Has("<p><span style=\"color:#c00000\">Red words</span></p>");
+            Has("<p><span style=\"font-family:Georgia, serif\">Georgia line</span></p>");
+            Has("<p><span style=\"font-size:18px\">Large line</span></p>");
+            Has("<p><span style=\"background-color:#ffff00\">Marked</span></p>");
+            Has("<p style=\"text-align:center\">Centred</p>");
+            Has("<p style=\"margin-left:40px\">Indented</p>");
+            Has("<ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul>");
+            Has("<p>x<sup>2</sup></p>");
+            Has("<table><tbody><tr><td>A1</td><td>B1</td></tr>");
+            Assert.DoesNotContain("<font", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("rgb(", html, StringComparison.Ordinal);
+
+            // Plain text: warned once, the draft is saved as text.
+            app.Find("ComposeFormatMore", root: w).Click();
+            App.Wait(400);
+            var plainItem = app.TryFind("ComposePlainText", root: w, seconds: 4) ?? app.Find("ComposePlainText");
+            plainItem.Patterns.Toggle.Pattern.Toggle();
+            App.Wait(1000);
+            app.Find("Switch to plain text", byName: true, root: w, seconds: 10).Click();
+            App.Wait(800);
+            app.Find("ComposePlainBody", root: w, seconds: 10);
+            app.Shot("compose-plaintext", w);
+            WaitUntil(() => DraftBySubject(subject)?["plainText"] is JsonValue v && v.GetValue<bool>(), 40, "the draft saved as plain text");
+            var text = (string?)DraftBySubject(subject)?["text"] ?? "";
+            Assert.Contains("• one", text, StringComparison.Ordinal);
+            Assert.Contains("    • nested", text, StringComparison.Ordinal);
+            Assert.Equal("", (string?)DraftBySubject(subject)?["html"] ?? "");
+        }
+        finally
+        {
+            DeleteDraft(subject);
+        }
+    }
+
+    /// <summary>The address's compose font shows in the editor but is not written into the HTML (§5).</summary>
+    [Fact]
+    public void Editor_IdentityComposeFont_ShownNotWritten()
+    {
+        Skip();
+        var identities = (App.HubRequest(HttpMethod.Get, "/api/v1/identities")?["identities"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        var id = (string)identities.First(o => (string?)o["email"] == "you@work.test")["id"]!;
+        HubJson(HttpMethod.Patch, "/api/v1/identities/" + id, new JsonObject { ["composeFont"] = "georgia", ["composeFontSize"] = 18 });
+        using var app = new App("light");
+        var w = NewMessage(app);
+        var subject = $"Compose font UI test {DateTime.Now:HHmmss}";
+        TypeInto(app.Find("ComposeTo", root: w, seconds: 30), Recipient);
+        App.Keys(VirtualKeyShort.RETURN);
+        TypeInto(app.Find("ComposeSubject", root: w), subject);
+        app.Find("ComposeBody", root: w).Click();
+        App.Wait(400);
+        try
+        {
+            TypeText("Written in the address's font");
+            App.Wait(800);
+            app.Shot("compose-identity-font", w);
+            // The font is the editor's, not a mark: Bold stays off.
+            Assert.Equal(FlaUI.Core.Definitions.ToggleState.Off, app.Find("ComposeFormatBold", root: w).Patterns.Toggle.Pattern.ToggleState.Value);
+            WaitUntil(() => ((string?)DraftBySubject(subject)?["html"] ?? "").Contains("font", StringComparison.Ordinal), 40, "the draft on the Hub");
+            var html = (string?)DraftBySubject(subject)?["html"] ?? "";
+            Assert.DoesNotContain("font-family", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("font-size", html, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteDraft(subject);
+            HubJson(HttpMethod.Patch, "/api/v1/identities/" + id, new JsonObject { ["composeFont"] = "", ["composeFontSize"] = 0 });
         }
     }
 
