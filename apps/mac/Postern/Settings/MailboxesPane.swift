@@ -78,6 +78,11 @@ struct MailboxesPane: View {
                     .background((Color(hex: mb.color) ?? .brand).gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(mb.email).font(.headline)
+                    if let via = mb.sharedVia {
+                        Text("Shared · via \(store.mailboxes.first { $0.id == via }?.email ?? via)")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                     HStack(spacing: 4) {
                         Circle().fill(toneColor(st.tone)).frame(width: 7, height: 7)
                         Text(statusLine(mb, st)).foregroundStyle(.secondary)
@@ -96,7 +101,7 @@ struct MailboxesPane: View {
                     }
                 }
                 Spacer()
-                if mb.status == .authError {
+                if mb.status == .authError, mb.sharedVia == nil {
                     Button("Reconnect…") { reconnecting = mb }.buttonStyle(.borderedProminent)
                 }
             }
@@ -124,11 +129,17 @@ struct MailboxesPane: View {
                     }
                 } label: { Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill") }
                 Button { resyncing = mb } label: { Label("Download Again…", systemImage: "arrow.clockwise") }
-                Button("Update Sign-in…") { reconnecting = mb }
+                // A shared mailbox signs in with the mailbox it is shared through.
+                if mb.sharedVia == nil {
+                    Button("Update Sign-in…") { reconnecting = mb }
+                }
                 Spacer()
                 Button("Remove…", role: .destructive) { removing = mb }
             }
             .controlSize(.small)
+            if !mb.extras.available.isEmpty, mb.isOAuth, mb.sharedVia == nil {
+                MailboxMoreAccess(mailbox: mb)
+            }
         } footer: {
             EmptyView()
         }
