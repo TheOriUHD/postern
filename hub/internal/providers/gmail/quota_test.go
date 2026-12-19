@@ -124,6 +124,11 @@ func TestGmailBackfillQuota(t *testing.T) {
 		// Other engines take 9,000 units/min (more than their share): Google
 		// throttles now and then; each time costs seconds, never a failed step.
 		{"hub with greedy neighbours", 0.6, 9000, 15, 9900},
+		// The Hub's share (internal/mail hubQuotaShare): faster than 60 % both
+		// alone and with a device backfilling at its 30 % (a few throttles that cost
+		// seconds, never a failed step); 85 % was slower with a device.
+		{"hub at 75 % alone", 0.75, 0, 0, 14000},
+		{"hub at 75 % with a device backfilling", 0.75, 4500, 15, 14000},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

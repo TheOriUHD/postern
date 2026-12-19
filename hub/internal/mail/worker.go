@@ -316,11 +316,13 @@ func defaultCaps(k provider.Kind) provider.Caps {
 
 // Shares of a provider's per-user API quota (provider.Config.QuotaShare):
 // the Hub and the device engines of a user sync the same accounts with the
-// same API project, so their budgets add up. The Hub takes the larger part
-// (it backfills for everyone); a device engine leaves room for the Hub and
-// one more device. POSTERN_GMAIL_QUOTA_SHARE overrides both (providers/gmail).
+// same API project, so their budgets add up. The Hub takes most of it (it
+// backfills for everyone, and a first download of a large Gmail account is
+// bounded by this budget alone); when a device engine syncs too and Google
+// answers rateLimitExceeded, both back off and recover (providers/gmail).
+// POSTERN_GMAIL_QUOTA_SHARE overrides both.
 const (
-	hubQuotaShare    = 0.6
+	hubQuotaShare    = 0.75
 	deviceQuotaShare = 0.3
 )
 
