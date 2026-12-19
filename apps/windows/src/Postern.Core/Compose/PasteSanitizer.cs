@@ -135,11 +135,11 @@ public static partial class PasteSanitizer
             || v.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) || v.StartsWith("tel:", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Pictures from the web, or pasted ones inline (data:image/…, never data:text/html).</summary>
+    /// <summary>Pictures from the web, pasted ones inline (data:image/…, never data:text/html), or a signature picture (/api/v1/uploads/upl_…).</summary>
     public static bool IsSafeImage(string src)
     {
         var v = src.Trim();
-        return v.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || v.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        return SignaturePictures.IsUploadSrc(v) || v.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || v.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             || (v.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && !v.StartsWith("data:image/svg", StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -403,6 +403,18 @@ public sealed record ThreadLookup
     public string MessageId { get; init; } = "";
 }
 
+/// <summary>An upload (POST /api/v1/uploads). Width and height: the display size in CSS px of a signature picture.</summary>
+public sealed record UploadResult
+{
+    public string Id { get; init; } = "";
+    public string Filename { get; init; } = "";
+    public string ContentType { get; init; } = "";
+    public long Size { get; init; }
+    public string? ContentId { get; init; }
+    public int Width { get; init; }
+    public int Height { get; init; }
+}
+
 // ─────────────────────────────────────────────── Request bodies ──
 
 public sealed record AppTokenRequest(string Code, string CodeVerifier);
