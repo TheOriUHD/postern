@@ -28,7 +28,7 @@ struct MessageBodyView: View {
                     }
                     .font(.subheadline)
                 } else if body.trackersBlocked > 0 {
-                    Label(body.trackersBlocked == 1 ? "1 tracker removed" : "\(body.trackersBlocked) trackers removed", systemImage: "shield.lefthalf.filled")
+                    Label(String(localized: "\(body.trackersBlocked) trackers removed"), systemImage: "shield.lefthalf.filled")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
