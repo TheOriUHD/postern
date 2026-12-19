@@ -1,9 +1,10 @@
-import type { Command, CommandResult, Contact, Folder, FolderRole, ID, ISODate, Message, ThreadSummary } from "@postern/protocol";
+import type { Command, CommandResult, Contact, Folder, FolderRole, ID, ISODate, Message, ThreadListQuery, ThreadSummary } from "@postern/protocol";
 import { ApiError, type ApiClient } from "./api";
 import { PERSIST_KEYS, type Persistence } from "./persistence";
 import type { EntityStore, Overlay } from "./store";
 import { Emitter, Observable } from "./util/emitter";
 import { uuid } from "./util/id";
+import { matchesQuery } from "./views";
 
 /** A command without its id (the outbox assigns one). */
 export type CommandInput = Command extends infer C ? (C extends Command ? Omit<C, "id"> : never) : never;
@@ -189,6 +190,12 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
     }
     case "folder.markAllRead": {
       const ids = [...store.values("thread")].filter((t) => t.folderIds.includes(cmd.folderId) && t.unreadCount > 0).map((t) => t.id);
+      return T(ids, (t) => ({ ...t, unreadCount: 0 }), (m) => (m.seen ? m : { ...m, seen: true }));
+    }
+    case "view.markAllRead": {
+      const ctx = { folders: store.all("folder"), spaces: store.all("space"), now: Date.now() };
+      const q = { view: cmd.view, split: cmd.split, space: cmd.space, mailbox: cmd.mailbox } as ThreadListQuery;
+      const ids = [...store.values("thread")].filter((t) => t.unreadCount > 0 && matchesQuery(t, q, ctx) === true).map((t) => t.id);
       return T(ids, (t) => ({ ...t, unreadCount: 0 }), (m) => (m.seen ? m : { ...m, seen: true }));
     }
     case "sender.vip": {
@@ -716,6 +723,8 @@ export class Commands {
   flagMessages = (messageIds: ID[], flagged = true) => this.outbox.enqueue({ type: "message.flag", messageIds, flagged });
   trashMessages = (messageIds: ID[]) => this.outbox.enqueue({ type: "message.trash", messageIds });
   markFolderRead = (folderId: ID) => this.outbox.enqueue({ type: "folder.markAllRead", folderId });
+  /** Everything in a list read (capability "viewMarkAllRead"): the unified Inbox, a split, a tag… */
+  markViewRead = (q: { view: string; split?: string; space?: ID; mailbox?: string }) => this.outbox.enqueue({ type: "view.markAllRead", ...q });
   vip = (email: string, vip = true) => this.outbox.enqueue({ type: "sender.vip", email, vip });
   block = (email: string, blocked = true) => this.outbox.enqueue({ type: "sender.block", email, blocked });
   allowImages = (email: string, allow = true) => this.outbox.enqueue({ type: "sender.allowImages", email, allow });

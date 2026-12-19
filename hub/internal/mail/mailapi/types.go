@@ -311,6 +311,12 @@ type Command struct {
 	At         *string  `json:"at,omitempty"`    // follow-up; nil = clear
 	Decision   string   `json:"decision,omitempty"`
 	Response   string   `json:"response,omitempty"`
+	// view.markAllRead: the list the user looks at, as in a thread list
+	// query (view, split, space, mailbox).
+	View    string `json:"view,omitempty"`
+	Split   string `json:"split,omitempty"`
+	Space   string `json:"space,omitempty"`
+	Mailbox string `json:"mailbox,omitempty"`
 }
 
 // CommandError is protocol CommandResult.error.
