@@ -774,3 +774,42 @@ describe("composer session: save and send in one request (D-031)", () => {
     expect(hub.outbox).toHaveLength(1);
   });
 });
+
+describe("composer session: signature pictures in the text", () => {
+  const pic = '<img src="/api/v1/uploads/upl_sig" width="300" height="100" alt="Handwritten signature">';
+  const draft = (): Draft => ({
+    id: "drf_sig",
+    identityId: "idn_1",
+    to: [{ email: "ada@example.com" }],
+    cc: [],
+    bcc: [],
+    subject: "Signed",
+    html: `<p>Thanks</p><p>${pic}</p>`,
+    attachments: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  it("shows them from the fetched file where the page can't load their address, and saves the address", async () => {
+    const d = draft();
+    hub.server.set(d.id, d);
+    hub.mc.store.upsert("draft", d);
+    const { s } = open({ draftId: d.id });
+    await settle();
+    expect(s.body).toMatch(/<img src="blob:[^"]+" width="300" height="100"/);
+    expect(s.isDirty()).toBe(false);
+    s.setSubject("Signed again");
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    expect(hub.calls.update[0]!.req.html).toContain(pic);
+  });
+
+  it("leaves their address alone where the page loads it itself", async () => {
+    (hub.mc.api as unknown as { pathsLoadInPage: boolean }).pathsLoadInPage = true;
+    const d = draft();
+    hub.server.set(d.id, d);
+    hub.mc.store.upsert("draft", d);
+    const { s } = open({ draftId: d.id });
+    await settle();
+    expect(s.body).toContain(pic);
+  });
+});

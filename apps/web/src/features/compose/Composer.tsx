@@ -14,6 +14,7 @@ import { cancelQueuedSend, closeAndKeep, discardCompose, sendCompose, sendProble
 import { quoteInner } from "./draftHtml";
 import { FormatBar, MailEditor, type EditorHandle } from "./Editor";
 import { RecipientField, type RecipientHandle } from "./Recipients";
+import { useShownSignature } from "./signaturePictures";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
 import { dropCompose, sessionFor, setComposeNotifier, updateCompose, type ComposeWindow } from "./store";
 import { WhenPicker } from "./WhenPicker";
@@ -300,7 +301,10 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const discard = () => discardCompose(session, mc);
 
   // ── signature, quote
-  const signatureHtml = useMemo(() => (v.signature && !v.signatureRemoved ? sanitizeHtml(v.signature) : ""), [v.signature, v.signatureRemoved]);
+  const signatureHtml = useShownSignature(
+    mc,
+    useMemo(() => (v.signature && !v.signatureRemoved ? sanitizeHtml(v.signature) : ""), [v.signature, v.signatureRemoved]),
+  );
   const quoteText = useMemo(() => (v.showQuote && v.quote ? htmlToText(quoteInner(v.quote)) : ""), [v.showQuote, v.quote]);
 
   const removeSignature = () => {

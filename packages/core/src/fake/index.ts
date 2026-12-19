@@ -2206,10 +2206,19 @@ export class FakeHub {
 
     // compose
     if (path === "/uploads" && method === "POST") {
-      const { file, inline } = readUpload(body);
+      const { file, inline, signature } = readUpload(body);
       if (!file) throw new HttpError(400, "invalid_request", "No file");
       const upload: Upload = { id: this.nid("upl"), filename: file.name || "file", contentType: file.type || "application/octet-stream", size: file.size ?? 0 };
-      if (inline) upload.contentId = `${upload.id}@postern`;
+      if (inline || signature) upload.contentId = `${upload.id}@postern`;
+      if (signature) {
+        if (signature !== "picture" && signature !== "handwriting") throw new HttpError(400, "invalid_request", '"signature" must be "picture" or "handwriting"');
+        if (!/^image\/(png|jpeg|gif)$/.test(upload.contentType)) throw new HttpError(400, "invalid_request", "Signature pictures must be PNG, JPEG or GIF files");
+        const size = await signatureDisplaySize(file.blob, signature);
+        if (size) {
+          upload.width = size.width;
+          upload.height = size.height;
+        }
+      }
       this.uploads.set(upload.id, { upload, blob: file.blob ?? makeBlob("", upload.contentType) });
       return ok(upload);
     }
@@ -2383,19 +2392,50 @@ function makeBlob(content: string, type: string): Blob {
  * Read the "file" and "inline" fields of an upload body. Browsers/Node have
  * FormData.get; React Native's FormData only exposes getParts().
  */
-function readUpload(body: unknown): { file: { name?: string; type?: string; size?: number; blob?: Blob } | null; inline: boolean } {
+function readUpload(body: unknown): { file: { name?: string; type?: string; size?: number; blob?: Blob } | null; inline: boolean; signature?: string } {
   const form = body as { get?: (k: string) => unknown; getParts?: () => Array<{ fieldName: string; string?: string; name?: string; type?: string; uri?: string }> };
   if (form && typeof form.get === "function") {
     const f = form.get("file") as (Blob & { name?: string }) | null;
-    return { file: f ? { name: f.name, type: f.type, size: f.size, blob: f } : null, inline: form.get("inline") === "1" };
+    const sig = form.get("signature");
+    return { file: f ? { name: f.name, type: f.type, size: f.size, blob: f } : null, inline: form.get("inline") === "1", signature: typeof sig === "string" ? sig : undefined };
   }
   if (form && typeof form.getParts === "function") {
     const parts = form.getParts();
     const f = parts.find((p) => p.fieldName === "file");
     const inline = parts.find((p) => p.fieldName === "inline")?.string === "1";
-    return { file: f ? { name: f.name, type: f.type, size: 0 } : null, inline };
+    const signature = parts.find((p) => p.fieldName === "signature")?.string;
+    return { file: f ? { name: f.name, type: f.type, size: 0 } : null, inline, signature };
   }
   return { file: null, inline: false };
+}
+
+/**
+ * The size the Hub shows a signature picture at (sigimage.Prepare): it keeps at most twice the
+ * display box (400 × 300 CSS pixels, a handwritten one 300 × 150) and shows that bitmap as large
+ * as it is, at most the box. Exported for tests.
+ */
+export function signatureDisplaySizeFor(width: number, height: number, kind: string): { width: number; height: number } {
+  const [maxW, maxH] = kind === "handwriting" ? [300, 150] : [400, 300];
+  // What the Hub keeps: scaled down to fit 2× the display box.
+  const keep = Math.min(1, (2 * maxW) / width, (2 * maxH) / height);
+  const w = Math.max(1, Math.round(width * keep));
+  const h = Math.max(1, Math.round(height * keep));
+  const scale = Math.min(1, maxW / w, maxH / h);
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+}
+
+/** Where the runtime can decode pictures (a browser), the size to show a signature picture at. */
+async function signatureDisplaySize(blob: Blob | undefined, kind: string): Promise<{ width: number; height: number } | null> {
+  const decode = (globalThis as { createImageBitmap?: (b: Blob) => Promise<{ width: number; height: number; close?: () => void }> }).createImageBitmap;
+  if (!blob || typeof decode !== "function") return null;
+  try {
+    const bmp = await decode(blob);
+    const size = signatureDisplaySizeFor(bmp.width, bmp.height, kind);
+    bmp.close?.();
+    return size;
+  } catch {
+    throw new HttpError(400, "invalid_request", "Signature pictures must be PNG, JPEG or GIF files");
+  }
 }
 
 function minimalPdf(title: string): string {

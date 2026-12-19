@@ -5,6 +5,7 @@ import { t } from "../../lib/i18n";
 import { joinDraftHtml, mapImageSources, quoteForEditing, splitDraftHtml } from "./draftHtml";
 import type { DraftFields, LocalDraftCopy, LocalDrafts } from "./localDrafts";
 import { localPrefill, type PrefillAnswer } from "./prefill";
+import { resolveSignaturePictures, signaturePictureIds } from "./signaturePictures";
 
 /**
  * Everything one composer window knows, kept outside React.
@@ -667,6 +668,8 @@ export class ComposeSession {
     const html = this.v.signatureRemoved ? "" : (this.v.signature ?? "");
     this.patch({ signatureRemoved: true });
     this.bump();
+    // Its pictures, once the editor has the text.
+    if (signaturePictureIds(html).length) setTimeout(() => void this.resolveSignaturePictures(), 0);
     return html;
   }
 
@@ -743,6 +746,24 @@ export class ComposeSession {
       } catch {
         /* the picture stays a placeholder; the reference is kept and still sent */
       }
+    }
+    await this.resolveSignaturePictures();
+  }
+
+  /**
+   * Pictures of a signature that became part of the text (/api/v1/uploads/{id}): where the page
+   * can't load that address itself, show them from the fetched file. The address is what is saved.
+   */
+  private async resolveSignaturePictures(): Promise<void> {
+    if (!signaturePictureIds(this._body).length) return;
+    const shown = await resolveSignaturePictures(this.mc, this._body);
+    if (this.disposed) return;
+    for (const [url, path] of shown) {
+      this.inlineMap.set(url, path);
+      if (!this._body.includes(`src="${path}"`)) continue;
+      this._body = this._body.split(`src="${path}"`).join(`src="${url}"`);
+      if (this.editor) this.editor.replaceImageSrc(path, url);
+      else this.patch({ bodyEpoch: this.v.bodyEpoch + 1 });
     }
   }
 

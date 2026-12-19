@@ -1542,6 +1542,11 @@
   align-items: center;
 }
 
+/* The composer's signature buttons (compose.css) only show on hover; Save signature always does. */
+.sig-editor .sig-actions {
+  opacity: 1;
+}
+
 /* Sign-in page: why the app asked to sign in again. */
 .auth-notice {
   margin: 0;
@@ -2313,4 +2318,80 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Signature editor: formatting on the left, pictures on the right. */
+.sig-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.sig-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.sig-editor .editor-content img {
+  height: auto;
+}
+
+/* "Draw signature": white paper in every theme, so dark ink always shows while signing. */
+.sig-pad {
+  display: grid;
+  gap: 10px;
+}
+
+.sig-pad-paper {
+  display: block;
+  width: 100%;
+  height: 200px;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  touch-action: none;
+  cursor: crosshair;
+  grid-area: 1 / 1;
+}
+
+.sig-pad-paper:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The line to sign on. */
+.sig-pad-line {
+  grid-area: 1 / 1;
+  align-self: end;
+  margin: 0 28px 44px;
+  border-bottom: 1px dashed #c4c8d0;
+  pointer-events: none;
+}
+
+.sig-pad-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.sig-pad-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.sig-pad-spacer {
+  flex: 1;
+}
+
+@media (max-width: 560px) {
+  .sig-pad-paper {
+    height: 160px;
+  }
+
+  .dialog-footer .sig-pad-upload {
+    flex-basis: 100%;
+  }
 }
