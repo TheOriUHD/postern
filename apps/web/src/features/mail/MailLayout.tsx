@@ -60,6 +60,7 @@ export function MailLayout() {
   const params = useParams();
   const sidebarOpen = ui.useStore((s) => s.sidebarOpen);
   const collapsed = ui.useStore((s) => s.sidebarCollapsed);
+  const locked = ui.useStore((s) => s.locked);
   const mailboxes = useCollection("mailbox");
   const conn = useConnection();
 
@@ -114,7 +115,7 @@ export function MailLayout() {
         )}
         {!local && !welcome && (
           <ErrorBoundary variant="pane" resetKey={route.threadId}>
-            <ReadingPane threadId={route.threadId} />
+            <ReadingPane threadId={locked ? null : route.threadId} />
           </ErrorBoundary>
         )}
       </main>

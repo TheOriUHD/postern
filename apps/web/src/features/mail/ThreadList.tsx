@@ -672,7 +672,7 @@ export function ThreadList() {
         }}
       >
         {showSkeleton && !locked && <ListSkeleton compact={compact} />}
-        {locked && !ids.length && <LockedList />}
+        {locked && <LockedList />}
         {meta.error && !locked && (
           <div className="list-error" role="alert">
             <p>{meta.error.isNetwork ? t("You're offline and nothing from this list is saved on this device yet.") : t("Couldn't load these conversations. {reason}", { reason: errorText(meta.error) })}</p>
@@ -681,8 +681,9 @@ export function ThreadList() {
             </button>
           </div>
         )}
-        {meta.loaded && !ids.length && !meta.error && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
-        {ids.length > 0 && (
+        {meta.loaded && !ids.length && !meta.error && !locked && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
+        {/* Locked: nothing of the mail shows, not even what this device has saved. */}
+        {ids.length > 0 && !locked && (
           <div className="vlist" role="presentation" style={{ height: virtualizer.getTotalSize() }}>
             {vItems.map((v) => {
               const it = items[v.index];
