@@ -273,6 +273,7 @@ public sealed partial class ComposeWindow
             return;
         if (_subject.Text.Trim().Length == 0 && !await ConfirmAsync(Loc.Get("Compose_NoSubjectTitle"), Loc.Get("Compose_NoSubjectText"), Loc.Get("Compose_SendAnyway")))
             return;
+        if (!await ConfirmRecipientsAsync()) return;
         if (_sending) return;
         _sending = true;
         _saveTimer?.Stop();
