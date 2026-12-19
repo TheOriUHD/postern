@@ -1,16 +1,15 @@
-import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor, type UseEditorOptions } from "@tiptap/react";
-import { StarterKit } from "@tiptap/starter-kit";
-import { templateAtCaret } from "@postern/core";
+import { composeFontByKey, templateAtCaret } from "@postern/core";
 import type { Template } from "@postern/protocol";
-import { Bold, Italic, Link2, List, ListOrdered, Quote, Strikethrough, Underline, X } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { cx, IconButton } from "../../components/ui";
 import { t } from "../../lib/i18n";
-import { MailImage } from "./editorImage";
-import { normalizeLink } from "./links";
+import { composeExtensions } from "./composeExtensions";
+import { normalizeComposeHtml, toComposeHtml } from "./composeHtml";
+import { requestLink } from "./FormatBar";
 import { pasteTakesFiles } from "./paste";
 import { placeCaretAtMark } from "./templateInsert";
+
+export { FormatBar } from "./FormatBar";
 
 export interface EditorSelection {
   from: number;
@@ -57,10 +56,15 @@ interface Props {
   onSelection?: (sel: EditorSelection) => void;
   /** The editor is ready (again: React may set it up twice); `getHTML` works from here on. */
   onReady?: () => void;
+  /** The sender's default compose font (a COMPOSE_FONTS key) and size in px: shown, never written. */
+  composeFont?: string;
+  composeFontSize?: number;
+  /** The sender's default compose font (a COMPOSE_FONTS key) and size in px: shown, never written. */
+  composeFont?: string;
 }
 
 /** Rich text editor (TipTap) with markdown shortcuts, pasted images, and ;shortcut templates. */
-export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ initialHTML, placeholder, onChange, onSend, onFiles, templates, onTemplate, fillTemplate, sendOnEnter, autoFocus, initialSelection, onSelection, onReady }, ref) {
+export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ initialHTML, placeholder, onChange, onSend, onFiles, templates, onTemplate, fillTemplate, sendOnEnter, autoFocus, initialSelection, onSelection, onReady, composeFont, composeFontSize }, ref) {
   const [templateHit, setTemplateHit] = useState<Template | null>(null);
   const hitRef = useRef<Template | null>(null);
   hitRef.current = templateHit;
@@ -68,14 +72,7 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
   handlers.current = { onSend, onFiles, onChange, onTemplate, fillTemplate, templates, sendOnEnter, onSelection, onReady };
   const applyRef = useRef<(tpl: Template) => void>(() => undefined);
 
-  const extensions = useMemo(
-    () => [
-      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true, defaultProtocol: "https", HTMLAttributes: { rel: "noopener noreferrer" } } }),
-      MailImage,
-      Placeholder.configure({ placeholder: placeholder ?? t("Write your message…") }),
-    ],
-    [placeholder],
-  );
+  const extensions = useMemo(() => composeExtensions({ placeholder: placeholder ?? t("Write your message…") }), [placeholder]);
 
   // Built once: the handlers only read refs, and a stable object spares the editor a
   // re-configuration every time the composer around it draws again.
@@ -89,6 +86,10 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
           handlers.current.onSend({ shift: event.shiftKey });
           return true;
         }
+        if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
+          requestLink(_view.dom);
+          return true;
+        }
         if (handlers.current.sendOnEnter && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
           handlers.current.onSend();
           return true;
@@ -100,6 +101,8 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
         }
         return false;
       },
+      // Pasted HTML is read with the same rules as a draft (font tags, Gmail indents, Word colours…).
+      transformPastedHTML: (html) => normalizeComposeHtml(html),
       handlePaste: (_view, event) => {
         const take = handlers.current.onFiles;
         const data = event.clipboardData;
@@ -123,13 +126,13 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
 
   const editor = useEditor({
     extensions,
-    content: initialHTML,
+    content: normalizeComposeHtml(initialHTML),
     autofocus: false,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
     editorProps,
     onUpdate: ({ editor: ed }) => {
-      handlers.current.onChange(ed.getHTML());
+      handlers.current.onChange(toComposeHtml(ed.getJSON()));
       const { from, to } = ed.state.selection;
       handlers.current.onSelection?.({ from, to });
       // ;shortcut detection right before the caret
@@ -147,7 +150,7 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
     if (!editor) return;
     const { from } = editor.state.selection;
     const len = (tpl.shortcut?.length ?? 0) + 1;
-    editor.chain().focus().deleteRange({ from: from - len, to: from }).insertContent(handlers.current.fillTemplate?.(tpl) ?? tpl.html).run();
+    editor.chain().focus().deleteRange({ from: from - len, to: from }).insertContent(handlers.current.fillTemplate?.(tpl) ?? normalizeComposeHtml(tpl.html)).run();
     placeCaretAtMark(editor);
     setTemplateHit(null);
     handlers.current.onTemplate(tpl);
@@ -174,12 +177,12 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
       focus: () => editor?.commands.focus(),
       focusEnd: () => editor?.commands.focus("end"),
       hasFocus: () => !!editor && !editor.isDestroyed && editor.isFocused,
-      getHTML: () => editor?.getHTML() ?? "",
-      setHTML: (html: string) => editor?.commands.setContent(html, { emitUpdate: false }),
-      insertHTML: (html: string) => editor?.chain().focus().insertContent(html).run(),
+      getHTML: () => (editor ? toComposeHtml(editor.getJSON()) : ""),
+      setHTML: (html: string) => editor?.commands.setContent(normalizeComposeHtml(html), { emitUpdate: false }),
+      insertHTML: (html: string) => editor?.chain().focus().insertContent(normalizeComposeHtml(html)).run(),
       appendHTML: (html: string) => {
         if (!editor) return;
-        editor.commands.insertContentAt(editor.state.doc.content.size, html);
+        editor.commands.insertContentAt(editor.state.doc.content.size, normalizeComposeHtml(html));
       },
       insertImage: (src: string, alt?: string) => editor?.chain().focus().setImage({ src, alt }).run(),
       replaceImageSrc: (from: string, to: string) => {
@@ -200,8 +203,11 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
     [editor],
   );
 
+  const font = composeFontByKey(composeFont);
+  const style = font || composeFontSize ? { fontFamily: font?.stack, fontSize: composeFontSize ? `${composeFontSize}px` : undefined } : undefined;
+
   return (
-    <div className="editor">
+    <div className="editor" style={style}>
       <EditorContent editor={editor} />
       {templateHit && (
         <div className="template-hint" role="status">
@@ -214,142 +220,3 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
     </div>
   );
 });
-
-export function FormatBar({ editor }: { editor: Editor | null }) {
-  const [, force] = useState(0);
-  /** null: the buttons. A string: the link field, with what is typed in it. */
-  const [link, setLink] = useState<string | null>(null);
-  const [linkError, setLinkError] = useState(false);
-  const linkInput = useRef<HTMLInputElement>(null);
-  const editing = link !== null;
-
-  useEffect(() => {
-    if (!editor) return;
-    const update = () => force((n) => n + 1);
-    editor.on("selectionUpdate", update);
-    editor.on("transaction", update);
-    return () => {
-      editor.off("selectionUpdate", update);
-      editor.off("transaction", update);
-    };
-  }, [editor]);
-
-  const closeLink = (refocus = true) => {
-    setLink(null);
-    setLinkError(false);
-    if (refocus) editor?.commands.focus();
-  };
-
-  // Esc in the link field closes the field and nothing else — not the composer, and not a
-  // dialog the editor sits in (which listens on the document, before any handler on the field).
-  useEffect(() => {
-    if (!editing) return;
-    linkInput.current?.focus();
-    linkInput.current?.select();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.target !== linkInput.current) return;
-      e.stopPropagation();
-      e.preventDefault();
-      setLink(null);
-      setLinkError(false);
-      editor?.commands.focus();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [editing, editor]);
-
-  if (!editor) return null;
-
-  const btn = (label: string, keys: string | undefined, active: boolean, run: () => void, icon: React.ReactNode) => (
-    <IconButton size="sm" label={label} keys={keys} active={active} aria-pressed={active} onMouseDown={(e) => e.preventDefault()} onClick={run} tipSide="top">
-      {icon}
-    </IconButton>
-  );
-
-  const hasLink = editor.isActive("link");
-
-  const applyLink = () => {
-    const typed = (link ?? "").trim();
-    if (!typed) {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      closeLink(false);
-      return;
-    }
-    const href = normalizeLink(typed);
-    if (!href) {
-      setLinkError(true);
-      return;
-    }
-    if (editor.state.selection.empty && !hasLink) {
-      // Nothing selected: the link itself becomes the text.
-      editor.chain().focus().insertContent({ type: "text", text: typed, marks: [{ type: "link", attrs: { href } }] }).run();
-    } else editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
-    closeLink(false);
-  };
-
-  if (editing) {
-    return (
-      <div className="format-bar format-link" role="group" aria-label={t("Link")}>
-        <input
-          ref={linkInput}
-          className="input input-sm format-link-input"
-          value={link}
-          onChange={(e) => {
-            setLink(e.target.value);
-            setLinkError(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              e.stopPropagation();
-              applyLink();
-            }
-          }}
-          placeholder={t("Paste or type a link")}
-          aria-label={t("Link address")}
-          aria-invalid={linkError ? true : undefined}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-        />
-        <button type="button" className="btn btn-sm btn-primary" onClick={applyLink}>
-          {t("Apply")}
-        </button>
-        {hasLink && (
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              editor.chain().focus().extendMarkRange("link").unsetLink().run();
-              closeLink(false);
-            }}
-          >
-            {t("Remove link")}
-          </button>
-        )}
-        <IconButton size="sm" label={t("Cancel")} onClick={() => closeLink()} tipSide="top">
-          <X />
-        </IconButton>
-        {linkError && (
-          <span className="format-link-error" role="alert">
-            {t("That is not a link.")}
-          </span>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className={cx("format-bar")} role="toolbar" aria-label={t("Formatting")}>
-      {btn(t("Bold"), "mod+b", editor.isActive("bold"), () => editor.chain().focus().toggleBold().run(), <Bold />)}
-      {btn(t("Italic"), "mod+i", editor.isActive("italic"), () => editor.chain().focus().toggleItalic().run(), <Italic />)}
-      {btn(t("Underline"), "mod+u", editor.isActive("underline"), () => editor.chain().focus().toggleUnderline().run(), <Underline />)}
-      {btn(t("Strikethrough"), undefined, editor.isActive("strike"), () => editor.chain().focus().toggleStrike().run(), <Strikethrough />)}
-      <span className="format-sep" />
-      {btn(t("Bulleted list"), undefined, editor.isActive("bulletList"), () => editor.chain().focus().toggleBulletList().run(), <List />)}
-      {btn(t("Numbered list"), undefined, editor.isActive("orderedList"), () => editor.chain().focus().toggleOrderedList().run(), <ListOrdered />)}
-      {btn(t("Quote"), undefined, editor.isActive("blockquote"), () => editor.chain().focus().toggleBlockquote().run(), <Quote />)}
-      {btn(t("Link"), undefined, hasLink, () => setLink((editor.getAttributes("link").href as string | undefined) ?? ""), <Link2 />)}
-    </div>
-  );
-}

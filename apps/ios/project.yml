@@ -280,7 +280,7 @@ targets:
     platform: iOS
     sources:
       - path: ../mac/PosternKit/Sources
-        excludes: [Updater.swift, UpdateFeed.swift, RichTextHTML.swift]
+        excludes: [Updater.swift, UpdateFeed.swift]
     dependencies:
       - target: PosternShared
         embed: false

@@ -21,6 +21,7 @@ import (
 type prefillRequest struct {
 	Mode      string `json:"mode"`
 	MessageID string `json:"messageId"`
+	PlainText bool   `json:"plainText"`
 }
 
 func (s *Service) handlePrefill(w http.ResponseWriter, r *http.Request) error {
@@ -29,7 +30,7 @@ func (s *Service) handlePrefill(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
-	in, err := s.prefill(r.Context(), p.UserID, req.Mode, req.MessageID, i18n.FromRequest(r))
+	in, err := s.prefill(r.Context(), p.UserID, req.Mode, req.MessageID, i18n.FromRequest(r), req.PlainText)
 	if err != nil {
 		return err
 	}
@@ -69,8 +70,9 @@ func ForwardSubject(subject string) string {
 
 // prefill builds a reply or forward. dev is the asking device: the
 // attribution line and forward header are written in the user's language and
-// the date in the device's time zone.
-func (s *Service) prefill(ctx context.Context, userID, mode, messageID string, dev i18n.Device) (*mailapi.DraftInput, error) {
+// the date in the device's time zone. plain answers a plain-text draft
+// (COMPOSE-HTML.md §7).
+func (s *Service) prefill(ctx context.Context, userID, mode, messageID string, dev i18n.Device, plain bool) (*mailapi.DraftInput, error) {
 	switch mode {
 	case "reply", "replyAll", "forward":
 	default:
@@ -148,9 +150,14 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string, d
 		below = ident.SignaturePlacement == mailapi.SignatureBelow
 	}
 
-	quoted := originalHTML(content)
 	date := originalDate(content)
 	loc, zone := i18n.ForUser(ctx, s.d.Settings, s.d.Store.R, userID, dev)
+	if plain {
+		in.PlainText = true
+		in.Text = plainQuoteBlock(mode, loc, zone, sig, below, &msg, date, originalText(content))
+		return in, nil
+	}
+	quoted := originalHTML(content)
 	in.HTML = quoteBlock(mode, loc, zone, sig, below, &msg, date, quoted)
 	return in, nil
 }

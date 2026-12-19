@@ -335,6 +335,12 @@ public sealed partial class ComposeWindow
         _signatureBelow = parts.SignatureBelow;
         _quote = parts.Quote;
         _quoteState = parts.Quote.Length > 0 ? "ready" : "none";
+        if ((bool?)d[DraftFields.PlainText] == true) OpenPlain((string?)d[DraftFields.Text] ?? "");
+        else if (_editor.IsPlain)
+        {
+            _editor.ShowRich(DraftHtml.MapImageSources(parts.Body, CidToDisplay()));
+            SetFormatEnabled(true);
+        }
         _showQuote = _replyMode == "forward";
         _conflict = null;
         _applying = false;
@@ -436,6 +442,14 @@ public sealed partial class ComposeWindow
     {
         _editor.SetSignature(!_signatureRemoved && _signature is { Length: > 0 } s ? PasteSanitizer.Sanitize(s) : null);
         _editor.SetSignatureBelow(_signatureBelow);
+        PushComposeFont();
+    }
+
+    /// <summary>The sender's default font and size shown in the text (COMPOSE-HTML.md §5); never written into it.</summary>
+    private void PushComposeFont()
+    {
+        var id = CurrentIdentity;
+        _editor.SetComposeFont(ComposeFonts.ByKey(id?.ComposeFont)?.Stack, id is { ComposeFontSize: 12 or 18 or 24 } ? id.ComposeFontSize : 0);
     }
 
     /// <summary>The signature this message would get from its sender (new mail or reply), or null.</summary>
@@ -637,8 +651,18 @@ public sealed partial class ComposeWindow
 
     private async Task<JsonObject> BuildInputAsync()
     {
-        var mapped = DraftBody(await _editor.GetBodyAsync());
-        var html = DraftHtml.Join(new DraftParts(mapped, _signature, _quote, _signatureRemoved, _signatureBelow));
+        string html, mapped;
+        if (_editor.IsPlain)
+        {
+            // Plain text (§7): the whole message is the text, signature and quote included; no inline pictures.
+            html = "";
+            mapped = "";
+        }
+        else
+        {
+            mapped = DraftBody(await _editor.GetBodyAsync());
+            html = DraftHtml.Join(new DraftParts(mapped, _signature, _quote, _signatureRemoved, _signatureBelow));
+        }
         // Inline pictures the person deleted from the text are not sent along.
         var ids = _attachments.Where(a => a.ContentId is not { Length: > 0 } cid || mapped.Contains("cid:" + cid, StringComparison.Ordinal)).Select(a => (JsonNode)a.Id).ToArray();
         var o = new JsonObject
@@ -648,9 +672,14 @@ public sealed partial class ComposeWindow
             ["cc"] = AddressesJson(_cc.Value),
             ["bcc"] = AddressesJson(_bcc.Value),
             ["subject"] = _subject.Text,
-            ["html"] = html,
+            [DraftFields.Html] = html,
             ["attachmentIds"] = new JsonArray(ids),
         };
+        if (_editor.IsPlain)
+        {
+            o[DraftFields.PlainText] = true;
+            o[DraftFields.Text] = _editor.PlainText;
+        }
         if (_replyMode is not null) o["replyMode"] = _replyMode;
         if (_inReplyToMessageId is not null) o["inReplyToMessageId"] = _inReplyToMessageId;
         if (_forwardOfMessageId is not null) o["forwardOfMessageId"] = _forwardOfMessageId;
@@ -665,7 +694,7 @@ public sealed partial class ComposeWindow
     private async Task<bool> HasUserContentAsync()
     {
         if (_req.Mode == "draft") return true;
-        if (ComposeRules.BodyHasContent(await _editor.GetBodyAsync())) return true;
+        if (_editor.IsPlain ? PlainBody().Trim().Length > 0 : ComposeRules.BodyHasContent(await _editor.GetBodyAsync())) return true;
         if (_attachments.Any(a => a.ContentId is null) && _touched.Contains("attachments")) return true;
         if (_touched.Contains("subject") && _subject.Text.Trim().Length > 0) return true;
         if (_touched.Overlaps(["to", "cc", "bcc"]) && (_to.Value.Count + _cc.Value.Count + _bcc.Value.Count) > 0) return true;
@@ -799,6 +828,8 @@ public sealed partial class ComposeWindow
 
     private static bool SameContent(JsonObject theirs, JsonObject input) =>
         (string?)theirs["html"] == (string?)input["html"] && (string?)theirs["subject"] == (string?)input["subject"]
+        && ((bool?)theirs[DraftFields.PlainText] == true) == ((bool?)input[DraftFields.PlainText] == true)
+        && ((bool?)input[DraftFields.PlainText] != true || (string?)theirs[DraftFields.Text] == (string?)input[DraftFields.Text])
         && string.Join(",", AddressesOf(theirs["to"]).Select(a => a.Email)) == string.Join(",", AddressesOf(input["to"]).Select(a => a.Email));
 
     private void ConfirmSaved(int rev)

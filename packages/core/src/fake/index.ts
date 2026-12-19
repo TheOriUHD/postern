@@ -93,6 +93,7 @@ import { linkHost, linkMismatch } from "../util/links";
 import { textQuoteLine } from "../util/quote";
 import { uniqueNames, zipStore } from "./zip";
 import { htmlToText } from "../util/mailto";
+import { COMPOSE_FONTS, plainSignature, quotePlainLines } from "../util/composeFonts";
 import { normalizeMessageIdHeader } from "../notifications";
 import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
 import { attachmentKind } from "../util/queryEdit";
@@ -2019,7 +2020,8 @@ export class FakeHub {
       if (up) this.attachmentData.set(u.id, { contentType: u.contentType, kind: u.contentType.startsWith("image/") ? "image" : "text", seed: 1, filename: u.filename });
     }
     this.messages.set(mid, msg);
-    this.bodies.set(mid, { html: draft.html, text, remoteImages: 0, trackers: 0 });
+    const sentHtml = draft.plainText ? `<pre style="white-space:pre-wrap;font:inherit">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>` : draft.html;
+    this.bodies.set(mid, { html: sentHtml, text, remoteImages: 0, trackers: 0 });
     if (!this.meta.has(tid)) this.meta.set(tid, { id: tid, pinned: false, muted: false, category: "people", screened: false });
     this.drafts.delete(draft.id);
     this.emit("draft", "delete", draft.id);
@@ -2040,7 +2042,7 @@ export class FakeHub {
     if (item.archive && refThread) this.applyCommand({ id: this.nid("cmd"), type: "thread.archive", threadIds: [refThread] });
   }
 
-  private prefill(mode: "reply" | "replyAll" | "forward", messageId: ID): DraftInput {
+  private prefill(mode: "reply" | "replyAll" | "forward", messageId: ID, plainText = false): DraftInput {
     const m = this.messages.get(messageId);
     if (!m) throw new HttpError(404, "not_found", "Message not found");
     const me = this.myEmails();
@@ -2073,13 +2075,21 @@ export class FakeHub {
     const signatureBlock = !identity ? "" : replySig.trim() ? `<div class="mc-signature" data-mc-signature="${esc(identity.id)}">${replySig}</div>\n` : `<span data-mc-signature="none"></span>\n`;
     const below = identity?.signaturePlacement === "below";
     const subjectBase = m.subject.replace(/^(re|fwd?):\s*/i, "");
+    // Plain text (COMPOSE-HTML.md §7), in the Hub's layout: empty line, "-- " signature, quote.
+    const plainSig = plainSignature(identity?.signatureHtml);
+    const original = body?.text || htmlToText(quoted);
+    const plainQuote =
+      mode === "forward"
+        ? `---------- Forwarded message ---------\nFrom: ${person(m.from)}\nDate: ${date}\nSubject: ${m.subject}\n${m.to.length ? `To: ${people(m.to)}\n` : ""}${m.cc.length ? `Cc: ${people(m.cc)}\n` : ""}\n${original}\n`
+        : `On ${date}, ${person(m.from)} wrote:\n${quotePlainLines(original)}\n`;
     return {
       identityId: identity?.id ?? null,
       to,
       cc,
       bcc: [],
       subject: mode === "forward" ? `Fwd: ${subjectBase}` : `Re: ${subjectBase}`,
-      html: below ? `<p><br></p>\n${quoteBlock}\n${signatureBlock.trim()}` : `<p><br></p>\n${signatureBlock}${quoteBlock}`,
+      html: plainText ? "" : below ? `<p><br></p>\n${quoteBlock}\n${signatureBlock.trim()}` : `<p><br></p>\n${signatureBlock}${quoteBlock}`,
+      ...(plainText ? { plainText: true, text: `\n\n${plainSig ? `${plainSig}\n\n` : ""}${plainQuote}` } : {}),
       attachmentIds: [],
       replyMode: mode,
       inReplyToMessageId: mode === "forward" ? undefined : m.id,
@@ -3211,6 +3221,11 @@ export class FakeHub {
     }
 
     // organization
+    if (seg[0] === "identities" && (method === "POST" || method === "PATCH")) {
+      const b = (B ?? {}) as { composeFont?: unknown; composeFontSize?: unknown };
+      if (b.composeFont !== undefined && b.composeFont !== "" && !COMPOSE_FONTS.some((f) => f.key === b.composeFont)) throw new HttpError(400, "invalid_request", "Unknown compose font");
+      if (b.composeFontSize !== undefined && ![0, 12, 18, 24].includes(Number(b.composeFontSize))) throw new HttpError(400, "invalid_request", "Unknown compose size");
+    }
     if (seg[0] === "identities" && method === "PATCH" && seg[1]) return this.patchIdentity(seg[1], (B ?? {}) as Partial<Identity>);
     if (seg[0] === "identities") return this.crud(this.identities, "identity", method, seg[1], B, "idn", "identities");
     if (seg[0] === "spaces") return this.crud(this.spaces, "space", method, seg[1], B, "spc", "spaces");
@@ -3561,7 +3576,7 @@ export class FakeHub {
       this.uploads.set(upload.id, { upload, blob: file.blob ?? makeBlob("", upload.contentType) });
       return ok(upload);
     }
-    if (path === "/compose/prefill" && method === "POST") return ok(this.prefill(B.mode as "reply", String(B.messageId)));
+    if (path === "/compose/prefill" && method === "POST") return ok(this.prefill(B.mode as "reply", String(B.messageId), !!B.plainText));
     if (path === "/compose/identity" && method === "POST") {
       const to = (B.to as Array<{ email: string }>) ?? [];
       const domains = new Set(to.map((a) => domainOf(a.email)));

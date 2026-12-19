@@ -987,6 +987,11 @@ export interface Identity {
    *  `email` alone; "onBehalf" — From is `email` and Sender is the signed-in mailbox's own address
    *  ("Ana on behalf of Sales"). Absent = an ordinary address of your own. */
   delegation?: "sendAs" | "onBehalf";
+  /** Default compose font: a key from COMPOSE_FONTS (docs/dev/COMPOSE-HTML.md §4); "" or absent
+   *  = the app's default. The Hub wraps the user's text in it at send. */
+  composeFont?: string;
+  /** Default compose size in px (12, 18 or 24); 0 or absent = normal. */
+  composeFontSize?: number;
 }
 export type SignaturePlacement = "above" | "below";
 /** One named signature. ids are [a-z0-9_]{1,40} (client-generated, e.g. "sig_" + random; the Hub
@@ -1720,6 +1725,9 @@ export interface DraftInput {
   subject: string;
   html: string;
   text?: string; // derived from html when absent
+  /** Plain-text draft (COMPOSE-HTML.md §7): `text` is the body, `html` is "", and the Hub sends
+   *  text/plain only (format=flowed). */
+  plainText?: boolean;
   attachmentIds: ID[]; // Upload ids
   replyMode?: "reply" | "replyAll" | "forward";
   inReplyToMessageId?: ID;
@@ -1748,6 +1756,9 @@ export interface Draft extends Omit<DraftInput, "attachmentIds"> {
 export interface ComposePrefillRequest {
   mode: "reply" | "replyAll" | "forward";
   messageId: ID;
+  /** Answer a plain-text draft: `text` holds the attribution line, the `> ` quoted original and
+   *  the `-- ` signature; `html` is "". */
+  plainText?: boolean;
 }
 /** POST /api/v1/compose/identity {to: Address[], mailboxId?} → {identityId} — Smart From suggestion for new mail */
 

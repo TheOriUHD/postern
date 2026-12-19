@@ -60,8 +60,8 @@ struct Oversized: Identifiable {
 }
 
 /// One message being written, saved as a draft shortly after the last change and sent from
-/// there. The text is edited as plain text; formatting written on another device is kept as
-/// long as the text isn't changed here.
+/// there. The text is edited rich (BodyEditor, the HTML every Postern editor shares), or as
+/// plain text for a plain-text message.
 @MainActor
 @Observable
 final class ComposeModel {
@@ -79,7 +79,12 @@ final class ComposeModel {
     private var baseUpdatedAt: String?
 
     var identityId: PosternKit.ID? { didSet { if identityId != oldValue { identityChanged(from: oldValue) } } }
-    var to: [Address] = [] { didSet { changed() } }
+    /// The user picked the sender: Smart From only suggests from then on.
+    private(set) var identityTouched = false
+    /// Smart From's sender for these recipients, when the user picked another one.
+    private(set) var smartFromHint: Identity?
+    private var smartFromTask: Task<Void, Never>?
+    var to: [Address] = [] { didSet { changed(); if to != oldValue { scheduleSmartFrom() } } }
     var cc: [Address] = [] { didSet { changed() } }
     var bcc: [Address] = [] { didSet { changed() } }
     /// Typed in To, Cc or Bcc and not yet made into an address.
@@ -87,7 +92,10 @@ final class ComposeModel {
     var typedCc = ""
     var typedBcc = ""
     var subject = "" { didSet { changed() } }
-    var text = "" { didSet { if text != oldValue { changed() } } }
+    /// The message text and its formatting.
+    let editor = BodyEditor()
+    /// The text without formatting.
+    var text: String { editor.plainString }
     /// The signature's HTML under the text; nil for none.
     private(set) var signature: String?
     /// No signature: an empty marker is written so the Hub adds none either.
@@ -116,14 +124,17 @@ final class ComposeModel {
     private var originalVisible: [Address]?
     private var inReplyToMessageId: PosternKit.ID?
     private var forwardOfMessageId: PosternKit.ID?
-    private var includeOriginalAttachments = false
+    /// Forwarding: the original message's files go along (the Hub adds them at send).
+    var includeOriginalAttachments = false { didSet { if includeOriginalAttachments != oldValue { changed() } } }
+    /// The forwarded message had files, so they can be put back after "Leave Out".
+    private(set) var forwardHasAttachments = false
     private var inReplyToHeader: String?
     private var referencesHeader: [String]?
 
     /// The body as it was loaded, so unchanged text goes back exactly as it came.
     private var loadedHTML = ""
-    private var loadedText = ""
-    private var inlineIds: [PosternKit.ID] = []
+    /// The draft's inline pictures (uploads with a Content-ID).
+    private var inlineUploads: [Upload] = []
     private var saveTask: Task<Void, Never>?
     private var loadingContent = true
 
@@ -147,6 +158,21 @@ final class ComposeModel {
             draftId = "drf_" + String((0..<26).map { _ in chars.randomElement()! })
         }
         copyKey = draftId
+        connectEditor()
+    }
+
+    /// Connects the editor to this message.
+    private func connectEditor() {
+        let store = store
+        editor.templates = { store.templates }
+        editor.onTemplate = { [weak self] in self?.templateInserted($0) }
+        editor.fillTemplate = { [weak self] html in
+            guard let self else { return html }
+            return TemplateFill.fill(html, self.fillContext(), html: true)
+        }
+        editor.onChange = { [weak self] in self?.changed() }
+        editor.onUploadInline = { [weak self] att, data in self?.uploadInline(att, data: data) }
+        editor.loadUpload = { id in try? await store.api.uploadData(id) }
     }
 
     var identity: Identity? { store.identity(identityId) }
@@ -161,7 +187,7 @@ final class ComposeModel {
         }
     }
 
-    var hasFormatting: Bool { loadedHTML.contains(/<(b|strong|i|em|u|a|ul|ol|img|table|h[1-6]|blockquote)[\s>\/]/) }
+    var isPlain: Bool { editor.isPlain }
 
     // MARK: Loading
 
@@ -177,6 +203,9 @@ final class ComposeModel {
         case .new(let identity):
             requestReadReceipt = wantsReceipt
             identityId = identity ?? store.defaultIdentity?.id
+            identityTouched = identity != nil
+            applyComposeFont()
+            editor.setHTML("")
             signature = defaultSignature
         case .mailto(let link):
             requestReadReceipt = wantsReceipt
@@ -185,7 +214,8 @@ final class ComposeModel {
             cc = link.cc
             bcc = link.bcc
             subject = link.subject
-            text = link.body
+            applyComposeFont()
+            editor.setHTML(MailtoLink.textToHTML(link.body))
             signature = defaultSignature
         case .reply(let mode, let messageId, let thread):
             replyMode = mode
@@ -193,11 +223,13 @@ final class ComposeModel {
             do {
                 let p = try await store.api.prefill(mode: mode, messageId: messageId)
                 identityId = p.identityId ?? store.defaultIdentity?.id
+                applyComposeFont()
                 (to, cc, bcc, subject) = (p.to, p.cc, p.bcc, p.subject)
                 replyMode = p.replyMode ?? mode
                 inReplyToMessageId = p.inReplyToMessageId
                 forwardOfMessageId = p.forwardOfMessageId
                 includeOriginalAttachments = p.includeOriginalAttachments ?? false
+                forwardHasAttachments = includeOriginalAttachments
                 inReplyToHeader = p.inReplyToHeader
                 referencesHeader = p.referencesHeader
                 requestReadReceipt = p.requestReadReceipt ?? wantsReceipt
@@ -243,13 +275,25 @@ final class ComposeModel {
         inReplyToMessageId = d.inReplyToMessageId
         forwardOfMessageId = d.forwardOfMessageId
         includeOriginalAttachments = d.includeOriginalAttachments
+        forwardHasAttachments = forwardHasAttachments || d.includeOriginalAttachments
+        identityTouched = d.identityId != nil
         inReplyToHeader = d.inReplyToHeader
         referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
         requestReadReceipt = d.requestReadReceipt
         threadId = d.threadId
-        take(html: d.html, reply: d.replyMode != nil)
+        applyComposeFont()
+        inlineUploads = d.attachments.filter { $0.contentId != nil }
+        if d.plainText {
+            // A plain-text draft: signature and quote are part of its text (COMPOSE-HTML.md §7).
+            signature = nil
+            signatureRemoved = true
+            quote = ""
+            loadedHTML = ""
+            editor.setPlain(d.text)
+        } else {
+            take(html: d.html, reply: d.replyMode != nil)
+        }
         attachments = d.attachments.filter { $0.contentId == nil }.map { ComposeAttachment(filename: $0.filename, size: $0.size, state: .done($0)) }
-        inlineIds = d.attachments.filter { $0.contentId != nil }.map(\.id)
     }
 
     private func take(html: String, reply: Bool) {
@@ -259,8 +303,7 @@ final class ComposeModel {
         signatureBelow = parts.signatureBelow
         quote = parts.quote
         loadedHTML = parts.body
-        loadedText = Self.plainText(parts.body)
-        text = loadedText
+        editor.setHTML(parts.body, uploads: inlineUploads)
     }
 
     private func nonEmpty(_ s: String?) -> String? {
@@ -268,7 +311,53 @@ final class ComposeModel {
         return s
     }
 
+    /// The From menu: your addresses under their mailboxes.
+    var identitiesByMailbox: [(mailbox: Mailbox?, identities: [Identity])] {
+        var out: [(Mailbox?, [Identity])] = []
+        for mb in store.mailboxes {
+            let ids = store.identities.filter { $0.mailboxId == mb.id }
+            if !ids.isEmpty { out.append((mb, ids)) }
+        }
+        let known = Set(store.mailboxes.map(\.id))
+        let orphans = store.identities.filter { !known.contains($0.mailboxId) }
+        if !orphans.isEmpty { out.append((nil, orphans)) }
+        return out
+    }
+
+    /// The sender picked by hand: Smart From leaves it alone from now on.
+    func chooseIdentity(_ id: PosternKit.ID) {
+        identityTouched = true
+        smartFromHint = nil
+        identityId = id
+    }
+
+    /// Smart From: new mail goes from the address you usually use with these people (as on the
+    /// web and the Mac). Once you picked one yourself, it is only suggested.
+    private func scheduleSmartFrom() {
+        guard !loadingContent, replyMode == nil else { return }
+        smartFromTask?.cancel()
+        guard !to.isEmpty else { smartFromHint = nil; return }
+        let recipients = to
+        smartFromTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, !Task.isCancelled else { return }
+            guard let id = try? await self.store.api.suggestIdentity(to: recipients), !Task.isCancelled,
+                  id != self.identityId, let suggested = self.store.identity(id) else {
+                if !Task.isCancelled { self.smartFromHint = nil }
+                return
+            }
+            if self.identityTouched { self.smartFromHint = suggested } else { self.identityId = id }
+        }
+    }
+
+    /// The editor shows the sender's compose font and size (the Hub applies them at send).
+    private func applyComposeFont() {
+        let system = RichTextHTML.defaultBaseFont
+        editor.setBaseFont(identity?.composeBaseFont(system: system) ?? system)
+    }
+
     private func identityChanged(from old: PosternKit.ID?) {
+        applyComposeFont()
         guard !loadingContent else { return }
         // Swap the signature only while it is still the previous sender's (for new mail or replies).
         let before = nonEmpty(store.identity(old)?.signatureHTML(for: replyMode))
@@ -295,11 +384,21 @@ final class ComposeModel {
 
     // MARK: Saving
 
+    /// The body as written; a draft nobody changed here goes back exactly as it came.
     private var bodyHTML: String {
         let shared = links.compactMap(\.link).map(\.html).joined()
-        if !loadedHTML.isEmpty && text == loadedText { return loadedHTML + shared }
-        if text.isEmpty && !shared.isEmpty { return shared }
-        return (text.isEmpty ? DraftHTML.emptyBody : MailtoLink.textToHTML(text)) + shared
+        if !loadedHTML.isEmpty && !editor.edited { return loadedHTML + shared }
+        return editor.html() + shared
+    }
+
+    /// Inline pictures the body shows: new ones from the editor, and the draft's own that are
+    /// still in the text.
+    private func inlineIds(in html: String) -> [PosternKit.ID] {
+        var ids = editor.inlineUploadIds()
+        for u in inlineUploads where !ids.contains(u.id) {
+            if let cid = u.contentId, html.contains("cid:\(cid)") { ids.append(u.id) }
+        }
+        return ids
     }
 
     func commit(_ typed: ReferenceWritableKeyPath<ComposeModel, String>, into list: ReferenceWritableKeyPath<ComposeModel, [Address]>) {
@@ -319,14 +418,26 @@ final class ComposeModel {
 
     private var isEmpty: Bool {
         to.isEmpty && cc.isEmpty && bcc.isEmpty && subject.trimmingCharacters(in: .whitespaces).isEmpty
-            && attachments.isEmpty && links.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && replyMode == nil
+            && attachments.isEmpty && editor.isEmpty && replyMode == nil
     }
 
     private var input: DraftInput {
-        let html = DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote,
+        if editor.isPlain {
+            // Plain text: the text holds everything, signature and quote included (COMPOSE-HTML.md §7).
+            var plain = DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: "",
+                              attachmentIds: attachments.compactMap { $0.upload?.id },
+                              replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
+                              includeOriginalAttachments: replyMode == .forward ? includeOriginalAttachments : nil,
+                              inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil,
+                              text: editor.plainString, plainText: true)
+            plain.requestReadReceipt = requestReadReceipt ? true : nil
+            return plain
+        }
+        let body = bodyHTML
+        let html = DraftHTML.join(.init(body: body, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote,
                                         signatureBelow: signatureBelow))
         var d = DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
-                          attachmentIds: attachments.compactMap { $0.upload?.id } + inlineIds,
+                          attachmentIds: attachments.compactMap { $0.upload?.id } + inlineIds(in: body),
                           replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
                           includeOriginalAttachments: replyMode == .forward ? includeOriginalAttachments : nil,
                           inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
@@ -363,33 +474,10 @@ final class ComposeModel {
         changed()
     }
 
-    /// Fills the template's placeholders for the first recipient and this sender, adds its
-    /// text after what is written, and returns where the caret goes ({cursor}, else the end).
-    func insert(_ template: MailTemplate) async -> Int {
-        let fill = await templateContext()
-        let marker = "\u{E000}"
-        let body = Self.plainText(TemplateFill.fill(template.html, fill, html: true, cursorMarker: marker))
-        if let s = template.subject, !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty {
-            subject = TemplateFill.fill(s, fill, html: false)
-        }
-        var base = text
-        while base.hasSuffix("\n") { base.removeLast() }
-        let combined = base.isEmpty ? body : base + "\n\n" + body
-        let caret = combined.range(of: marker).map { combined.distance(from: combined.startIndex, to: $0.lowerBound) } ?? combined.count
-        text = combined.replacingOccurrences(of: marker, with: "")
-        if !template.attachments.isEmpty, store.can(MailCapability.templateAttachments) { await addFiles(of: template) }
-        return min(caret, text.count)
-    }
-
-    private func templateContext() async -> TemplateFill.Context {
-        var recipient = to.first
-        // The address book knows the name better than an address typed by hand.
-        if let r = recipient, (r.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
-           let c = try? await store.api.contact(email: r.email), let name = c.name, !name.isEmpty {
-            recipient = Address(name: name, email: r.email)
-        }
+    /// Fills a template's placeholders for the first recipient and this sender.
+    private func fillContext() -> TemplateFill.Context {
         let language = Bundle.main.preferredLocalizations.first ?? "en"
-        return TemplateFill.Context(recipient: recipient, identityName: identity?.name ?? "", identityEmail: identity?.email ?? "", language: language)
+        return TemplateFill.Context(recipient: to.first, identityName: identity?.name ?? "", identityEmail: identity?.email ?? "", language: language)
     }
 
     /// The template's files, copied for this draft by the Hub.
@@ -404,10 +492,133 @@ final class ComposeModel {
         }
     }
 
-    private func append(_ more: String) {
-        var base = text
-        while base.hasSuffix("\n") { base.removeLast() }
-        text = base.isEmpty ? more : base + "\n\n" + more
+    /// Puts the signature into the text, to change it for this message only.
+    func editSignature() {
+        guard let signature else { return }
+        editor.appendHTML(signature)
+        removeSignature()
+    }
+
+    /// A template went into the text: its subject (placeholders filled) is used when the message
+    /// has none yet, and its files are added.
+    func templateInserted(_ template: MailTemplate) {
+        if let s = template.subject?.trimmingCharacters(in: .whitespaces), !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty {
+            subject = TemplateFill.fill(s, fillContext(), html: false)
+        }
+        if !template.attachments.isEmpty, store.can(MailCapability.templateAttachments) { Task { await addFiles(of: template) } }
+    }
+
+    // MARK: Plain text
+
+    /// What Make Plain Text would take away: formatting, pictures and links of the text, the
+    /// signature or the quote.
+    var plainTextLosesFormatting: Bool {
+        if editor.hasFormatting || !quote.isEmpty { return true }
+        guard !signatureRemoved, let signature else { return false }
+        return signature.contains(/(?i)<(img|a|b|strong|i|em|u|s|table|ul|ol|span|font|h[1-6]|blockquote)[\s>\/]/)
+    }
+
+    /// Format ▸ Make Plain Text: the text, the signature (after "-- ") and the quote (lines
+    /// starting with "> ") become one plain text, sent as text/plain only (COMPOSE-HTML.md §7).
+    func makePlainText() {
+        guard !editor.isPlain else { return }
+        // Lists keep "- " and "1. ", quotes "> " (COMPOSE-HTML.md §7).
+        var text = RichTextHTML.plainText(from: editor.textView.attributedText ?? NSAttributedString()).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !signatureRemoved, let signature, case let sig = RichTextHTML.plainText(signature).trimmingCharacters(in: .whitespacesAndNewlines), !sig.isEmpty {
+            text += "\n\n-- \n" + sig
+        }
+        if !quote.isEmpty { text += "\n\n" + Self.quotedPlainText(quote) }
+        signature = nil
+        signatureRemoved = true
+        quote = ""
+        editor.setPlain(text, edited: true)
+        changed()
+    }
+
+    /// Format ▸ Make Rich Text: each line becomes a paragraph.
+    func makeRichText() {
+        guard editor.isPlain else { return }
+        editor.setHTML(RichTextHTML.html(fromPlainText: editor.plainString), edited: true)
+        changed()
+    }
+
+    /// A quoted original as plain text: its attribution line, then its lines with "> " for each
+    /// quote level.
+    static func quotedPlainText(_ html: String) -> String {
+        var lines: [String] = []
+        var current = ""
+        var depth = 0
+        var lineDepth = 0
+        func flush() {
+            let prefix = String(repeating: ">", count: lineDepth)
+            let line = current.trimmingCharacters(in: .whitespaces)
+            lines.append(prefix.isEmpty ? line : (line.isEmpty ? prefix : prefix + " " + line))
+            current = ""
+            lineDepth = depth
+        }
+        for m in html.matches(of: /<[^>]*>|[^<]+/) {
+            let token = String(m.output)
+            if token.hasPrefix("<") {
+                let closing = token.hasPrefix("</")
+                let name = token.dropFirst(closing ? 2 : 1).prefix { $0.isLetter || $0.isNumber }.lowercased()
+                switch name {
+                case "blockquote":
+                    if !current.isEmpty { flush() }
+                    depth = max(0, depth + (closing ? -1 : 1))
+                    lineDepth = depth
+                case "br": flush()
+                case "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "ul", "ol", "table":
+                    if !current.isEmpty { flush() }
+                default: break
+                }
+            } else {
+                if current.isEmpty { lineDepth = depth }
+                current += plainText(token.replacingOccurrences(of: "\n", with: " "))
+            }
+        }
+        if !current.isEmpty { flush() }
+        // No runs of empty lines, none at the ends.
+        var out: [String] = []
+        for l in lines where !(l.isEmpty && (out.last?.isEmpty ?? true)) { out.append(l) }
+        while out.last?.isEmpty == true { out.removeLast() }
+        return out.joined(separator: "\n")
+    }
+
+    // MARK: Pictures in the text
+
+    /// Uploads a picture put into the text (sent inline, as `cid:`). It goes up no larger than
+    /// twice the width it is sent at, and as JPEG or PNG (mail readers can't show HEIC).
+    private func uploadInline(_ att: InlineImageAttachment, data: Data) {
+        att.isUploading = true
+        let shown = att.width ?? 1024
+        Task {
+            do {
+                var body = data
+                var name = att.filename
+                var type = UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType ?? "image/png"
+                let sendable = data.starts(with: [0xFF, 0xD8, 0xFF]) || data.starts(with: [0x89, 0x50, 0x4E, 0x47]) || data.starts(with: [0x47, 0x49, 0x46])
+                if !sendable, let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.85) {
+                    body = jpeg
+                    type = "image/jpeg"
+                    name = (name as NSString).deletingPathExtension + ".jpg"
+                }
+                if let small = RichTextHTML.scaledForMail(body, maxPixelWidth: shown * 2) {
+                    body = small.data
+                    type = small.contentType
+                    if type == "image/png", !name.lowercased().hasSuffix(".png") { name = (name as NSString).deletingPathExtension + ".png" }
+                }
+                let u = try await store.api.upload(data: body, filename: name, contentType: type, inline: true)
+                att.contentId = u.contentId
+                att.uploadId = u.id
+                att.src = nil
+                att.isUploading = false
+                editor.uploaded(att)
+            } catch {
+                att.isUploading = false
+                editor.remove(att)
+                saveError = String(localized: "Couldn’t add the picture: \(error.localizedDescription)")
+            }
+        }
     }
 
     // MARK: The copy on this device
@@ -621,7 +832,7 @@ final class ComposeModel {
 
     var canSend: Bool {
         phase == .editing && (!(to + cc + bcc).isEmpty || [typedTo, typedCc, typedBcc].contains { $0.contains("@") })
-            && !attachments.contains { $0.state == .uploading } && !links.contains { $0.state == .uploading }
+            && !attachments.contains { $0.state == .uploading } && !links.contains { $0.state == .uploading } && !editor.inlineUploadsPending
     }
 
     /// Replies and forwards can archive their conversation once sent (Hub capability).
@@ -668,7 +879,7 @@ final class ComposeModel {
         var out: [String] = []
         if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { out.append(String(localized: "A file couldn’t be uploaded and won’t be sent.")) }
         if links.contains(where: { if case .failed = $0.state { true } else { false } }) { out.append(String(localized: "A file couldn’t be shared as a link and won’t be sent.")) }
-        if attachments.isEmpty && links.isEmpty && !includeOriginalAttachments && ComposeText.textMentionsAttachment(text) {
+        if attachments.isEmpty && links.isEmpty && !includeOriginalAttachments && ComposeText.textMentionsAttachment(editor.plainString) {
             out.append(String(localized: "You mention an attachment, but none is added."))
         }
         if subject.trimmingCharacters(in: .whitespaces).isEmpty { out.append(String(localized: "This message has no subject.")) }
@@ -711,7 +922,6 @@ final class ComposeModel {
 
     /// Nothing written yet, or a reply nobody has touched: closing needn't ask.
     var nothingToKeep: Bool {
-        isEmpty || (!created && replyMode != nil && text == loadedText && attachments.isEmpty && links.isEmpty)
     }
 
     /// Closing keeps the draft; an empty new one is dropped. Returns true when one was kept.
@@ -722,7 +932,7 @@ final class ComposeModel {
             return false
         }
         // An untouched reply leaves nothing behind.
-        if !created && replyMode != nil && text == loadedText && attachments.isEmpty && links.isEmpty {
+        if !created && replyMode != nil && !editor.edited && attachments.isEmpty && links.isEmpty {
             phase = .done
             return false
         }

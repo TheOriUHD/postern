@@ -51,7 +51,7 @@ func slugify(name string) string {
 // ─── identities ───
 
 const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order,
-	signatures, signature_new, signature_reply, signature_placement, delegation`
+	signatures, signature_new, signature_reply, signature_placement, delegation, compose_font, compose_font_size`
 
 func scanIdentities(ctx context.Context, q querier, where string, args ...any) ([]mailapi.Identity, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+identityCols+` FROM mail_identities WHERE `+where+` ORDER BY sort_order, created_at`, args...)
@@ -64,7 +64,7 @@ func scanIdentities(ctx context.Context, q querier, where string, args ...any) (
 		var i mailapi.Identity
 		var sigs string
 		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder,
-			&sigs, &i.SignatureNewID, &i.SignatureReplyID, &i.SignaturePlacement, &i.Delegation); err != nil {
+			&sigs, &i.SignatureNewID, &i.SignatureReplyID, &i.SignaturePlacement, &i.Delegation, &i.ComposeFont, &i.ComposeFontSize); err != nil {
 			return nil, err
 		}
 		legacy := sigs == ""
@@ -128,6 +128,9 @@ func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID strin
 		in.SignaturePlacement, in.Delegation); err != nil {
 		return in, err
 	}
+	if err := setIdentityComposeFont(tx, userID, in); err != nil {
+		return in, err
+	}
 	return in, s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
 }
 
@@ -164,6 +167,9 @@ type identityInput struct {
 	SignatureReplyID   *string              `json:"signatureReplyId"`
 	SignaturePlacement *string              `json:"signaturePlacement"`
 	Delegation         *string              `json:"delegation"`
+
+	ComposeFont     *string `json:"composeFont"`
+	ComposeFontSize *int    `json:"composeFontSize"`
 }
 
 const (
@@ -273,7 +279,7 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 			return httpx.BadRequest(`delegation must be "sendAs" or "onBehalf"`)
 		}
 	}
-	return nil
+	return in.applyComposeFont(i)
 }
 
 const (
@@ -385,6 +391,9 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 			signatures = ?, signature_new = ?, signature_reply = ?, signature_placement = ?, delegation = ?
 			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder,
 			signaturesJSON(id.Signatures), id.SignatureNewID, id.SignatureReplyID, id.SignaturePlacement, id.Delegation, id.ID); err != nil {
+			return err
+		}
+		if err := setIdentityComposeFont(tx, p.UserID, id); err != nil {
 			return err
 		}
 		out = id

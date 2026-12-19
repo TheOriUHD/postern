@@ -21,7 +21,8 @@ public final class DemoHub: @unchecked Sendable {
     var importJobs: [String: Object] = [:]
     private let contacts: Any
     private var drafts: [Object] = []
-    private var uploads: [String: Object] = [:]
+    /// Files added to drafts in the demo: kept in memory only.
+    private var uploads: [String: (meta: Object, data: Data)] = [:]
     private var cursor: Int64
     private var dismissedNudges: Set<String> = []
 
@@ -152,8 +153,8 @@ public final class DemoHub: @unchecked Sendable {
         let query = Dictionary((parts.queryItems ?? []).compactMap { q in q.value.map { (q.name, $0) } }, uniquingKeysWith: { a, _ in a })
         let method = request.httpMethod ?? "GET"
         if let r = answerReading(method: method, path: path, query: query, request: request) { return r }
-        let raw = Self.data(request)
-        let body = raw.flatMap { try? JSONSerialization.jsonObject(with: $0) as? Object } ?? [:]
+        let raw = Self.rawBody(request)
+        let body = (try? JSONSerialization.jsonObject(with: raw) as? Object) ?? [:]
 
         switch (method, path.first ?? "", path.count) {
         case ("GET", "info", 1): return ok(hubInfo)
@@ -222,6 +223,16 @@ public final class DemoHub: @unchecked Sendable {
                 q.isEmpty || "\(c["name"] ?? "") \((c["emails"] as? [String] ?? []).joined(separator: " "))".lowercased().contains(q)
             }])
         case ("GET", "mailboxes", 1): return ok(["mailboxes": bootstrap["mailboxes"] ?? []])
+        case ("GET", "identities", 1): return ok(["identities": bootstrap["identities"] ?? []])
+        case ("PATCH", "identities", 2):
+            var all = bootstrap["identities"] as? [Object] ?? []
+            guard let i = all.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "This address is gone.") }
+            if let key = body["composeFont"] as? String, !key.isEmpty, ComposeFonts.family(key: key) == nil { return fail(400, "invalid", "Unknown font.") }
+            if let size = body["composeFontSize"] as? Int, ![0, 12, 18, 24].contains(size) { return fail(400, "invalid", "Unknown size.") }
+            for key in ["name", "replyTo", "signatureHtml", "isDefault", "composeFont", "composeFontSize"] { if let v = body[key] { all[i][key] = v } }
+            bootstrap["identities"] = all
+            cursor += 1
+            return ok(all[i])
         case ("GET", "devices", 1): return ok(["devices": [bootstrap["device"] ?? [:]]])
         case ("GET", "drafts", 1): return ok(["drafts": drafts])
         case ("POST", "drafts", 1), ("PUT", "drafts", 2), ("PATCH", "drafts", 2):
@@ -236,6 +247,7 @@ public final class DemoHub: @unchecked Sendable {
             let now = APIJSON.formatDate(Date())
             return ok(["id": "out_demo", "draftId": path[1], "identityId": d["identityId"] ?? "", "subject": d["subject"] ?? "", "to": d["to"] ?? [], "status": "sent", "sendAt": now, "isUndoWindow": false, "createdAt": now])
         case ("GET", "outbox", 1): return ok(["outbox": []])
+        case ("POST", "compose", 2) where path[1] == "identity": return ok(["identityId": smartFrom(body).map { $0 as Any } ?? NSNull()])
         case ("POST", "compose", 2): return ok(prefill(body))
         case ("GET", "search", 2) where path[1] == "suggest": return ok(["suggestions": suggest(query["q"] ?? "")])
         case ("GET", "search", 2) where path[1] == "top":
@@ -279,7 +291,6 @@ public final class DemoHub: @unchecked Sendable {
         case ("GET", "attachments", 1): return ok(attachmentPage(query))
         case ("GET", "attachments", 2):
             return file(path[1]).map { (200, $0) } ?? fail(404, "not_found", "This attachment is gone.")
-        case ("POST", "uploads", 1): return ok(upload(raw ?? Data()))
         case ("GET", "nudges", 1): return ok(["nudges": nudges()])
         case ("POST", "nudges", 3) where path[2] == "dismiss":
             dismissedNudges.insert(path[1])
@@ -304,12 +315,23 @@ public final class DemoHub: @unchecked Sendable {
             }.prefix(10)
             return ok(["contact": c, "recentThreads": Array(recent), "recentFiles": [Any]()])
         case ("POST", "templates", 3) where path[2] == "use": return ok(["attachments": [Any]()])
+        case ("POST", "uploads", 1): return ok(upload(raw))
+        case ("GET", "uploads", 2):
+            guard let u = uploads[path[1]] else { return fail(404, "not_found", "This file is gone.") }
+            return (200, u.data)
+        case ("GET", "templates", 1): return ok(["templates": bootstrap["templates"] ?? []])
+        case ("POST", "templates", 1), ("PATCH", "templates", 2):
+            return ok(save(template: body, id: path.count > 1 ? path[1] : body["id"] as? String))
+        case ("DELETE", "templates", 2):
+            bootstrap["templates"] = (bootstrap["templates"] as? [Object] ?? []).filter { $0["id"] as? String != path[1] }
+            cursor += 1
+            return (204, Data())
         default:
             return fail(409, "demo", "This isn’t part of the demo. Connect your own Hub to use it.")
         }
     }
 
-    private static func data(_ request: URLRequest) -> Data? {
+    private static func rawBody(_ request: URLRequest) -> Data {
         var data = request.httpBody
         if data == nil, let stream = request.httpBodyStream {
             // URLSession hands a protocol the body as a stream.
@@ -324,7 +346,7 @@ public final class DemoHub: @unchecked Sendable {
             }
             data = all
         }
-        return data
+        return data ?? Data()
     }
 
     private func ok(_ value: Any) -> (Int, Data) { (200, (try? JSONSerialization.data(withJSONObject: value)) ?? Data()) }
@@ -889,7 +911,7 @@ public final class DemoHub: @unchecked Sendable {
 
     /// Made-up file contents: a picture for images, a one-page PDF for PDFs, a line of text otherwise.
     private func file(_ id: String) -> Data? {
-        let a = uploads[id] ?? threads.lazy.flatMap { self.attachments(of: $0) }.first { $0.1["id"] as? String == id }?.1
+        let a = uploads[id]?.meta ?? threads.lazy.flatMap { self.attachments(of: $0) }.first { $0.1["id"] as? String == id }?.1
         guard let a else { return nil }
         let seed = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
         switch Self.kind(a) {
@@ -938,30 +960,13 @@ public final class DemoHub: @unchecked Sendable {
         return out as Data
     }
 
-    /// POST /uploads: remembers the file's name and type (multipart, field "file").
-    private func upload(_ body: Data) -> Object {
-        let text = String(decoding: body.prefix(4096), as: UTF8.self)
-        func capture(_ pattern: String) -> String? {
-            guard let re = try? NSRegularExpression(pattern: pattern),
-                  let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-                  let r = Range(m.range(at: 1), in: text) else { return nil }
-            return String(text[r])
-        }
-        let id = "upl_demo\(uploads.count + 1)"
-        let u: Object = ["id": id, "filename": capture(#"filename="([^"]*)""#) ?? "file",
-                         "contentType": capture(#"name="file"[^\r\n]*\r\nContent-Type: ([^\r\n]+)"#) ?? "application/octet-stream",
-                         "size": max(0, body.count - 300)]
-        uploads[id] = u
-        return u
-    }
-
     private func save(draft input: Object, id: String?) -> Object {
         let id = id ?? "drf_demo\(drafts.count + 1)"
         let now = APIJSON.formatDate(Date())
         let old = drafts.first { $0["id"] as? String == id }
         var d = input
         d["id"] = id
-        d["attachments"] = (input["attachmentIds"] as? [String] ?? []).compactMap { uploads[$0] }
+        d["attachments"] = (input["attachmentIds"] as? [String] ?? []).compactMap { uploads[$0]?.meta }
         d["createdAt"] = old?["createdAt"] ?? now
         d["updatedAt"] = now
         drafts.removeAll { $0["id"] as? String == id }
@@ -969,10 +974,56 @@ public final class DemoHub: @unchecked Sendable {
         return d
     }
 
+    /// Smart From, roughly as the Hub does it: the address of the mailbox where you last wrote
+    /// with the first of these people.
+    private func smartFrom(_ input: Object) -> String? {
+        let wanted = Set((input["to"] as? [Object] ?? []).compactMap { ($0["email"] as? String)?.lowercased() })
+        let identities = bootstrap["identities"] as? [Object] ?? []
+        for m in messages.values.joined() {
+            let people = ([m["from"]] + (m["to"] as? [Any] ?? []) + (m["cc"] as? [Any] ?? [])).compactMap { ($0 as? Object)?["email"] as? String }
+            guard people.contains(where: { wanted.contains($0.lowercased()) }), let mailbox = m["mailboxId"] as? String else { continue }
+            let mine = identities.filter { $0["mailboxId"] as? String == mailbox }
+            return (mine.first { $0["isDefault"] as? Bool == true } ?? mine.first)?["id"] as? String
+        }
+        return nil
+    }
+
+    private func save(template input: Object, id: String?) -> Object {
+        var list = bootstrap["templates"] as? [Object] ?? []
+        let id = id ?? "tpl_demo\(list.count + 1)"
+        var t = list.first { $0["id"] as? String == id } ?? ["sortOrder": list.count]
+        t.merge(input) { _, new in new }
+        t["id"] = id
+        for key in ["shortcut", "subject"] where (t[key] as? String)?.isEmpty == true { t.removeValue(forKey: key) }
+        if let i = list.firstIndex(where: { $0["id"] as? String == id }) { list[i] = t } else { list.append(t) }
+        bootstrap["templates"] = list
+        cursor += 1
+        return t
+    }
+
+    /// A multipart upload (APIClient.upload): the file is kept for this session.
+    private func upload(_ raw: Data) -> Object {
+        let text = String(decoding: raw.prefix(2048), as: UTF8.self)
+        let filename = text.firstMatch(of: /filename="([^"]*)"/).map { String($0.output.1) } ?? "file"
+        let type = text.firstMatch(of: /Content-Type: ([^\r\n]+)/).map { String($0.output.1) } ?? "application/octet-stream"
+        // The file's bytes: between the blank line after its headers and the closing boundary.
+        var data = Data()
+        if let start = raw.range(of: Data("filename=".utf8)).flatMap({ raw.range(of: Data("\r\n\r\n".utf8), in: $0.upperBound..<raw.endIndex) }),
+           let end = raw.range(of: Data("\r\n--postern-".utf8), options: .backwards, in: start.upperBound..<raw.endIndex) {
+            data = raw.subdata(in: start.upperBound..<end.lowerBound)
+        }
+        let id = "upl_demo\(uploads.count + 1)"
+        var meta: Object = ["id": id, "filename": filename, "contentType": type, "size": data.count]
+        if text.contains("name=\"inline\"") { meta["contentId"] = "\(id)@demo.postern.invalid" }
+        uploads[id] = (meta, data)
+        return meta
+    }
+
     private func prefill(_ input: Object) -> Object {
         let mode = input["mode"] as? String ?? "reply"
         let id = input["messageId"] as? String
-        guard let m = messages.values.joined().first(where: { $0["id"] as? String == id }) else { return ["to": [], "cc": [], "bcc": [], "subject": "", "html": "<p></p>"] }
+        let plain = input["plainText"] as? Bool ?? false
+        guard let m = messages.values.joined().first(where: { $0["id"] as? String == id }) else { return ["to": [], "cc": [], "bcc": [], "subject": "", "html": plain ? "" : "<p></p>"] }
         let subject = m["subject"] as? String ?? ""
         let mailbox = m["mailboxId"] as? String
         let identity = (bootstrap["identities"] as? [Object])?.first { $0["mailboxId"] as? String == mailbox }
@@ -984,9 +1035,14 @@ public final class DemoHub: @unchecked Sendable {
             "cc": mode == "replyAll" ? ((m["to"] as? [Object] ?? []) + (m["cc"] as? [Object] ?? [])).filter { !mine.contains($0["email"] as? String ?? "") } : [],
             "bcc": [Object](),
             "subject": subject.lowercased().hasPrefix(prefix.lowercased()) ? subject : prefix + subject,
-            "html": "<p></p>",
+            "html": plain ? "" : "<p></p>",
             "replyMode": mode,
         ]
+        if plain {
+            draft["plainText"] = true
+            let quoted = (m["snippet"] as? String ?? "").split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n")
+            draft["text"] = "\n\n" + "On \((m["from"] as? Object)?["email"] as? String ?? "") wrote:\n" + quoted
+        }
         draft[mode == "forward" ? "forwardOfMessageId" : "inReplyToMessageId"] = id
         return draft
     }

@@ -37,6 +37,11 @@ public sealed partial class ComposeWindow
 
     private async Task PickPictureAsync()
     {
+        if (_editor.IsPlain)
+        {
+            ShowInfo(Loc.Get("Compose_PlainNoPictures"), InfoBarSeverity.Informational);
+            return;
+        }
         var paths = await PickAsync(multiple: false, [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"], pictures: true);
         if (paths.Count == 0) return;
         var file = (await FilesAsync(paths)).FirstOrDefault();
@@ -278,7 +283,7 @@ public sealed partial class ComposeWindow
         var body = await _editor.GetBodyAsync();
         // Pictures in the text (inline, Content-ID) are not the file the words promise.
         var files = _attachments.Count(a => a.ContentId is null) + _pendingFiles;
-        if (ComposeRules.MentionsAttachment(body) && files == 0 && !_includeOriginalAttachments
+        if (ComposeRules.MentionsAttachment(_editor.IsPlain ? ComposeHtml.FromPlainText(PlainBody()) : body) && files == 0 && !_includeOriginalAttachments
             && !await ConfirmAsync(Loc.Get("Compose_ForgotAttachmentTitle"), Loc.Get("Compose_ForgotAttachmentText"), Loc.Get("Compose_SendAnyway")))
             return;
         if (_subject.Text.Trim().Length == 0 && !await ConfirmAsync(Loc.Get("Compose_NoSubjectTitle"), Loc.Get("Compose_NoSubjectText"), Loc.Get("Compose_SendAnyway")))

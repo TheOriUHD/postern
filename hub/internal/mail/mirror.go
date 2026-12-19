@@ -397,6 +397,9 @@ func (s *Service) mirrorIdentity(tx *store.Tx, userID string, in mailapi.Identit
 		signaturesJSON(in.Signatures), in.SignatureNewID, in.SignatureReplyID, in.SignaturePlacement, in.Delegation); err != nil {
 		return err
 	}
+	if err := setIdentityComposeFont(tx, userID, in); err != nil {
+		return err
+	}
 	return s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
 }
 

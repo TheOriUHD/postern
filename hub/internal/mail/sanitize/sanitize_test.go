@@ -2,12 +2,16 @@ package sanitize
 
 import (
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 func testOpts(remote bool) Options {
@@ -362,5 +366,171 @@ func TestLocalImages(t *testing.T) {
 	// Without the option relative images lose their src (mail from outside).
 	if res := HTML(in, Options{}); strings.Contains(res.HTML, "/api/v1/uploads") {
 		t.Errorf("local image kept without LocalImage: %s", res.HTML)
+	}
+}
+
+// TestComposeSubsetSurvives: the reading sanitizer keeps every element and
+// style of the compose subset (docs/dev/COMPOSE-HTML.md §6.4), so a sent
+// message reads back as written. Both sides are canonicalized as §8
+// describes; what the sanitizer legitimately adds or rewrites is taken out
+// first: the <div> it renders <body> as, target/rel on links, and picture
+// URLs (cid: and remote ones map back to themselves here).
+func TestComposeSubsetSurvives(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "tests", "compose-html", "*.out.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no fixtures in tests/compose-html")
+	}
+	opt := Options{
+		Remote:   true,
+		ProxyURL: func(u string) string { return "/proxy?" + u },
+		CIDURL:   func(cid string) (string, bool) { return "/cid/" + cid, true },
+	}
+	for _, f := range files {
+		name := strings.TrimSuffix(filepath.Base(f), ".out.html")
+		t.Run(name, func(t *testing.T) {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := string(b)
+			out := HTML(in, opt).HTML
+			got, want := canonicalSanitized(t, out), canonicalCompose(t, in)
+			if got != want {
+				t.Errorf("sanitizer changed the compose subset\n got %s\nwant %s\n raw %s", got, want, out)
+			}
+		})
+	}
+}
+
+// canonicalSanitized undoes the sanitizer's own additions, then canonicalizes.
+func canonicalSanitized(t *testing.T, h string) string {
+	nodes := parseFragment(t, h)
+	if len(nodes) == 1 && nodes[0].DataAtom == atom.Div && len(nodes[0].Attr) == 0 {
+		var kids []*html.Node
+		for c := nodes[0].FirstChild; c != nil; c = c.NextSibling {
+			kids = append(kids, c)
+		}
+		nodes = kids
+	}
+	var undo func(n *html.Node)
+	undo = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			var keep []html.Attribute
+			for _, a := range n.Attr {
+				switch {
+				case n.DataAtom == atom.A && (a.Key == "target" || a.Key == "rel" || a.Key == "data-host" || a.Key == "data-mismatch"):
+					continue
+				case n.DataAtom == atom.Img && a.Key == "src":
+					a.Val = strings.TrimPrefix(a.Val, "/proxy?")
+					if rest, ok := strings.CutPrefix(a.Val, "/cid/"); ok {
+						a.Val = "cid:" + rest
+					}
+				}
+				keep = append(keep, a)
+			}
+			n.Attr = keep
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			undo(c)
+		}
+	}
+	for _, n := range nodes {
+		undo(n)
+	}
+	return renderCanonical(nodes)
+}
+
+func canonicalCompose(t *testing.T, h string) string {
+	return renderCanonical(parseFragment(t, h))
+}
+
+func parseFragment(t *testing.T, h string) []*html.Node {
+	t.Helper()
+	ctx := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
+	nodes, err := html.ParseFragment(strings.NewReader(h), ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return nodes
+}
+
+// renderCanonical writes nodes in the §8 canonical form: attributes sorted,
+// styles normalized, <strong>/<em> as <b>/<i>, empty <p> as <p><br></p>,
+// U+00A0 as &nbsp;, quotes in text unescaped, whitespace containing a line
+// break between tags removed outside <pre>.
+func renderCanonical(nodes []*html.Node) string {
+	var b strings.Builder
+	var walk func(n *html.Node, inPre bool)
+	walk = func(n *html.Node, inPre bool) {
+		switch n.Type {
+		case html.TextNode:
+			if !inPre && strings.TrimSpace(n.Data) == "" && strings.ContainsAny(n.Data, "\r\n") {
+				return
+			}
+			s := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\u00a0", "&nbsp;").Replace(n.Data)
+			b.WriteString(s)
+		case html.ElementNode:
+			tag := n.Data
+			switch tag {
+			case "strong":
+				tag = "b"
+			case "em":
+				tag = "i"
+			}
+			attrs := append([]html.Attribute(nil), n.Attr...)
+			sort.Slice(attrs, func(i, j int) bool { return attrs[i].Key < attrs[j].Key })
+			b.WriteString("<" + tag)
+			for _, a := range attrs {
+				v := a.Val
+				if a.Key == "style" {
+					v = canonicalStyle(v)
+				}
+				b.WriteString(" " + a.Key + `="` + strings.NewReplacer("&", "&amp;", `"`, "&quot;").Replace(v) + `"`)
+			}
+			b.WriteString(">")
+			if voidElements[tag] {
+				return
+			}
+			if tag == "p" && n.FirstChild == nil {
+				b.WriteString("<br>")
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, inPre || tag == "pre")
+			}
+			b.WriteString("</" + tag + ">")
+		}
+	}
+	for _, n := range nodes {
+		walk(n, false)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+var voidElements = map[string]bool{"br": true, "hr": true, "img": true, "wbr": true, "col": true}
+
+func canonicalStyle(s string) string {
+	var out []string
+	for _, d := range strings.Split(s, ";") {
+		k, v, ok := strings.Cut(d, ":")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		v = strings.Join(strings.Fields(strings.ReplaceAll(v, ", ", ",")), " ")
+		out = append(out, strings.ToLower(strings.TrimSpace(k))+":"+v)
+	}
+	return strings.Join(out, ";")
+}
+
+// What the Hub adds at send (§5 wrapper, §6 table styles) reads back too.
+func TestComposeSendAdditionsSurvive(t *testing.T) {
+	in := `<div style="font-family:'Trebuchet MS', sans-serif;font-size:18px"><p>Hi</p>` +
+		`<table style="border-collapse:collapse"><tbody><tr><td style="text-align:right;border:1px solid #d0d0d0;padding:4px 8px;vertical-align:top">1</td></tr></tbody></table></div>`
+	got := canonicalSanitized(t, HTML(in, Options{}).HTML)
+	if want := canonicalCompose(t, in); got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
 	}
 }

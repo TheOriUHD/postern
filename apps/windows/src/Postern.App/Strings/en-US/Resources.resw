@@ -1267,6 +1267,18 @@
   <data name="Compose_ArchiveAfterSending" xml:space="preserve">
     <value>Archive after sending</value>
   </data>
+  <data name="Compose_AlignCenter" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="Compose_AlignJustify" xml:space="preserve">
+    <value>Justify</value>
+  </data>
+  <data name="Compose_AlignLeft" xml:space="preserve">
+    <value>Align left</value>
+  </data>
+  <data name="Compose_AlignRight" xml:space="preserve">
+    <value>Align right</value>
+  </data>
   <data name="Compose_Attach" xml:space="preserve">
     <value>Attach</value>
     <comment>Short button label next to the paperclip; also the drop caption</comment>
@@ -1311,6 +1323,57 @@
   </data>
   <data name="Compose_CloseKeep" xml:space="preserve">
     <value>Close and keep as draft</value>
+  </data>
+  <data name="Compose_ColorAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Compose_ColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Compose_ColorBrightGreen" xml:space="preserve">
+    <value>Bright green</value>
+  </data>
+  <data name="Compose_ColorDarkBlue" xml:space="preserve">
+    <value>Dark blue</value>
+  </data>
+  <data name="Compose_ColorDarkGray" xml:space="preserve">
+    <value>Dark grey</value>
+  </data>
+  <data name="Compose_ColorDarkRed" xml:space="preserve">
+    <value>Dark red</value>
+  </data>
+  <data name="Compose_ColorGray" xml:space="preserve">
+    <value>Grey</value>
+  </data>
+  <data name="Compose_ColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Compose_ColorLightBlue" xml:space="preserve">
+    <value>Light blue</value>
+  </data>
+  <data name="Compose_ColorLightGray" xml:space="preserve">
+    <value>Light grey</value>
+  </data>
+  <data name="Compose_ColorLightGreen" xml:space="preserve">
+    <value>Light green</value>
+  </data>
+  <data name="Compose_ColorOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="Compose_ColorPink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="Compose_ColorPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="Compose_ColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Compose_ColorTurquoise" xml:space="preserve">
+    <value>Turquoise</value>
+  </data>
+  <data name="Compose_ColorYellow" xml:space="preserve">
+    <value>Yellow</value>
   </data>
   <data name="Compose_ConflictQuestion" xml:space="preserve">
     <value>Which version do you want to keep?</value>
@@ -1383,6 +1446,9 @@
     <value>{0} is too large to attach here ({1} at most).</value>
     <comment>{0} = file name, {1} = the largest size the Hub takes</comment>
   </data>
+  <data name="Compose_FmtAlign" xml:space="preserve">
+    <value>Alignment</value>
+  </data>
   <data name="Compose_FmtBold" xml:space="preserve">
     <value>Bold</value>
   </data>
@@ -1392,21 +1458,66 @@
   <data name="Compose_FmtClear" xml:space="preserve">
     <value>Clear formatting</value>
   </data>
+  <data name="Compose_FmtCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Compose_FmtCodeBlock" xml:space="preserve">
+    <value>Code block</value>
+  </data>
+  <data name="Compose_FmtFont" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="Compose_FmtFontDefault" xml:space="preserve">
+    <value>Default font</value>
+  </data>
+  <data name="Compose_FmtHighlight" xml:space="preserve">
+    <value>Highlight</value>
+  </data>
+  <data name="Compose_FmtIndent" xml:space="preserve">
+    <value>Indent</value>
+  </data>
   <data name="Compose_FmtItalic" xml:space="preserve">
     <value>Italic</value>
   </data>
   <data name="Compose_FmtLink" xml:space="preserve">
     <value>Link</value>
   </data>
+  <data name="Compose_FmtMore" xml:space="preserve">
+    <value>More formatting</value>
+  </data>
   <data name="Compose_FmtNumbers" xml:space="preserve">
     <value>Numbered list</value>
+  </data>
+  <data name="Compose_FmtOutdent" xml:space="preserve">
+    <value>Outdent</value>
   </data>
   <data name="Compose_FmtQuote" xml:space="preserve">
     <value>Quote</value>
     <comment>Format a paragraph as quotation</comment>
   </data>
+  <data name="Compose_FmtRule" xml:space="preserve">
+    <value>Horizontal line</value>
+  </data>
+  <data name="Compose_FmtSize" xml:space="preserve">
+    <value>Text size</value>
+  </data>
+  <data name="Compose_FmtSizeOther" xml:space="preserve">
+    <value>Other size</value>
+  </data>
   <data name="Compose_FmtStrike" xml:space="preserve">
     <value>Strikethrough</value>
+  </data>
+  <data name="Compose_FmtSubscript" xml:space="preserve">
+    <value>Subscript</value>
+  </data>
+  <data name="Compose_FmtSuperscript" xml:space="preserve">
+    <value>Superscript</value>
+  </data>
+  <data name="Compose_FmtTable" xml:space="preserve">
+    <value>Insert table…</value>
+  </data>
+  <data name="Compose_FmtTextColor" xml:space="preserve">
+    <value>Text colour</value>
   </data>
   <data name="Compose_FmtUnderline" xml:space="preserve">
     <value>Underline</value>
@@ -1434,6 +1545,24 @@
   </data>
   <data name="Compose_HideCc" xml:space="preserve">
     <value>Hide Cc</value>
+  </data>
+  <data name="Compose_HighlightNone" xml:space="preserve">
+    <value>No highlight</value>
+  </data>
+  <data name="Compose_ImageActual" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="Compose_ImageLarge" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="Compose_ImageMedium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Compose_ImageSize" xml:space="preserve">
+    <value>Image size</value>
+  </data>
+  <data name="Compose_ImageSmall" xml:space="preserve">
+    <value>Small</value>
   </data>
   <data name="Compose_InlineReply" xml:space="preserve">
     <value>Reply</value>
@@ -1556,6 +1685,21 @@
   </data>
   <data name="Compose_PickFuture" xml:space="preserve">
     <value>Pick a time in the future.</value>
+  </data>
+  <data name="Compose_PlainNoPictures" xml:space="preserve">
+    <value>Plain text has no pictures. Attach the file instead, or switch to rich text.</value>
+  </data>
+  <data name="Compose_PlainSwitch" xml:space="preserve">
+    <value>Switch to plain text</value>
+  </data>
+  <data name="Compose_PlainText" xml:space="preserve">
+    <value>Plain text</value>
+  </data>
+  <data name="Compose_PlainWarnText" xml:space="preserve">
+    <value>Formatting, pictures and links will be removed.</value>
+  </data>
+  <data name="Compose_PlainWarnTitle" xml:space="preserve">
+    <value>Switch to plain text?</value>
   </data>
   <data name="Compose_QuoteEdit" xml:space="preserve">
     <value>Edit quoted text</value>
@@ -1745,6 +1889,42 @@
   <data name="Compose_Suggested" xml:space="preserve">
     <value>suggested</value>
     <comment>Small hint beside a suggested sender in the From list</comment>
+  </data>
+  <data name="Compose_TableColLeft" xml:space="preserve">
+    <value>Insert column left</value>
+  </data>
+  <data name="Compose_TableColRight" xml:space="preserve">
+    <value>Insert column right</value>
+  </data>
+  <data name="Compose_TableColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="Compose_TableDelCol" xml:space="preserve">
+    <value>Delete column</value>
+  </data>
+  <data name="Compose_TableDelRow" xml:space="preserve">
+    <value>Delete row</value>
+  </data>
+  <data name="Compose_TableDelTable" xml:space="preserve">
+    <value>Delete table</value>
+  </data>
+  <data name="Compose_TableInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="Compose_TableMenu" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="Compose_TableRowAbove" xml:space="preserve">
+    <value>Insert row above</value>
+  </data>
+  <data name="Compose_TableRowBelow" xml:space="preserve">
+    <value>Insert row below</value>
+  </data>
+  <data name="Compose_TableRows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="Compose_TableTitle" xml:space="preserve">
+    <value>Insert table</value>
   </data>
   <data name="Compose_TakeBackFailed" xml:space="preserve">
     <value>Couldn't take the message back: {0}</value>
@@ -2711,6 +2891,21 @@
   </data>
   <data name="Identities_FoundUnverified" xml:space="preserve">
     <value>Not verified with the provider yet</value>
+  </data>
+  <data name="Identities_Font" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="Identities_FontDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Identities_FontHelp" xml:space="preserve">
+    <value>Messages are sent in this font, whatever device you write them on.</value>
+  </data>
+  <data name="Identities_FontPreview" xml:space="preserve">
+    <value>This is how new messages from this address start.</value>
+  </data>
+  <data name="Identities_FontSize" xml:space="preserve">
+    <value>Size</value>
   </data>
   <data name="Identities_GoToMailboxes" xml:space="preserve">
     <value>Go to Mailboxes</value>

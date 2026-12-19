@@ -221,6 +221,7 @@ public sealed partial class IdentitiesPage : SettingsPage
             ("head", $"{email}|{isDefault}", () => Header(id, email, isDefault)),
             ("name", S(i, "name"), () => NameRow(id, S(i, "name"))),
             ("reply", S(i, "replyTo"), () => ReplyRow(id, S(i, "replyTo"))),
+            ("font", $"{S(i, "composeFont")}|{I(i, "composeFontSize")}", () => FontRow(id, S(i, "composeFont"), I(i, "composeFontSize"))),
             ("signature", "", () => SignatureRow(id, S(i, "signatureHtml"))),
             .. DelegationRows(i),
         ]);
@@ -262,6 +263,54 @@ public sealed partial class IdentitiesPage : SettingsPage
         }, Loc.Get("Identities_ReplyTo"), id: "identities-reply-to-" + id);
         box.InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } };
         return SettingsUi.Card(Loc.Get("Identities_ReplyTo"), Loc.Get("Identities_ReplyToDescription"), box, Glyphs.Reply);
+    }
+
+    /// <summary>The default compose font and size (COMPOSE-HTML.md §5), with a preview line.</summary>
+    private FrameworkElement FontRow(string id, string font, int size)
+    {
+        var fonts = new List<(string Value, string Label)> { ("", Loc.Get("Identities_FontDefault")) };
+        fonts.AddRange(Postern.Core.Compose.ComposeFonts.All.Select(f => (f.Key, ComposeWindow.FontName(f))));
+        var sizes = Postern.Core.Compose.ComposeFonts.Sizes.Select(z => (z.Px.ToString(System.Globalization.CultureInfo.InvariantCulture), ComposeWindow.SizeName(z))).ToList();
+        var preview = new TextBlock { Text = Loc.Get("Identities_FontPreview"), TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(preview, "identities-font-preview-" + id);
+        void Show(string f, int px)
+        {
+            preview.FontFamily = Postern.Core.Compose.ComposeFonts.ByKey(f) is { } cf
+                ? new Microsoft.UI.Xaml.Media.FontFamily(string.Join(", ", cf.Stack.Split(',').Select(x => x.Trim().Trim('\''))))
+                : new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
+            preview.FontSize = px > 0 ? px : 14;
+        }
+        var current = (Font: Postern.Core.Compose.ComposeFonts.ByKey(font) is null ? "" : font, Size: Postern.Core.Compose.ComposeFonts.IsKnownSize(size) ? size : 0);
+        Show(current.Font, current.Size);
+        async Task Save(string f, int px)
+        {
+            var before = current;
+            current = (f, px);
+            Show(f, px);
+            try
+            {
+                var saved = await Ctx.Api.SetIdentityComposeFontAsync(id, f, px);
+                if (Find(id) is { } o)
+                {
+                    var next = o.DeepClone().AsObject();
+                    next["composeFont"] = saved.ComposeFont;
+                    next["composeFontSize"] = saved.ComposeFontSize;
+                    Replace(next);
+                }
+                Ctx.Saved();
+            }
+            catch (Exception e) when (e is Postern.Core.Api.PosternApiException or ArgumentException)
+            {
+                current = before;
+                Show(before.Font, before.Size);
+                Ctx.Toast(SettingsText.ErrorText(e), error: true);
+            }
+        }
+        var fontBox = SettingsUi.Choice(fonts, current.Font, v => _ = Save(v, current.Size), Loc.Get("Identities_Font"), "identities-font-" + id, 180);
+        var sizeBox = SettingsUi.Choice(sizes, current.Size.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            v => _ = Save(current.Font, int.Parse(v, System.Globalization.CultureInfo.InvariantCulture)), Loc.Get("Identities_FontSize"), "identities-font-size-" + id, 120);
+        var content = SettingsUi.VStack(8, SettingsUi.HStack(8, fontBox, sizeBox), preview);
+        return SettingsUi.Card(Loc.Get("Identities_Font"), Loc.Get("Identities_FontHelp"), content, Glyphs.Of(0xE8D2), stack: true);
     }
 
     private FrameworkElement SignatureRow(string id, string html)

@@ -30,6 +30,15 @@ public sealed record ApiError
     public JsonElement? Details { get; init; }
 }
 
+/// <summary>JSON names of DraftInput / Draft / prefill fields the composer sets by hand.</summary>
+public static class DraftFields
+{
+    /// <summary>DraftInput.plainText: the body is <see cref="Text"/> (signature and quote included as text), html is "" (§7).</summary>
+    public const string PlainText = "plainText";
+    public const string Text = "text";
+    public const string Html = "html";
+}
+
 // ─────────────────────────────────────────────── Hub info, auth ──
 
 public sealed record HubInfo
@@ -741,6 +750,24 @@ public sealed record Identity
     public string? SignaturePlacement { get; init; }
     /// <summary>"sendAs" or "onBehalf" for an address of someone else's (shared) mailbox; null = your own.</summary>
     public string? Delegation { get; init; }
+    /// <summary>The default compose font (a key of <see cref="Compose.ComposeFonts"/>, "" = the app's default; COMPOSE-HTML.md §5) and px 12/18/24 (0 = normal).</summary>
+    public string ComposeFont { get; init; } = "";
+    public int ComposeFontSize { get; init; }
+
+    public static Identity FromJson(System.Text.Json.Nodes.JsonObject o) => new()
+    {
+        Id = (string?)o["id"] ?? "",
+        MailboxId = (string?)o["mailboxId"] ?? "",
+        Email = (string?)o["email"] ?? "",
+        Name = (string?)o["name"] ?? "",
+        SignatureHtml = (string?)o["signatureHtml"] ?? "",
+        Delegation = (string?)o["delegation"],
+        ReplyTo = (string?)o["replyTo"],
+        IsDefault = o["isDefault"] is System.Text.Json.Nodes.JsonValue d && d.TryGetValue<bool>(out var b) && b,
+        SortOrder = o["sortOrder"] is System.Text.Json.Nodes.JsonValue so && so.TryGetValue<int>(out var n) ? n : 0,
+        ComposeFont = (string?)o["composeFont"] ?? "",
+        ComposeFontSize = o["composeFontSize"] is System.Text.Json.Nodes.JsonValue fs && fs.TryGetValue<int>(out var px) ? px : 0,
+    };
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Postern.Core.Compose.FeatureRules.FromLabel(string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>", Delegation);

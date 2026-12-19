@@ -386,9 +386,14 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
     /// "sendAs" / "onBehalf" (shared mailboxes); nil = an address of your own.
     public var delegation: String?
 
+    /// Default compose font key (ComposeFonts), nil = app default.
+    public var composeFont: String?
+    /// Default compose size in px, nil = normal.
+    public var composeFontSize: Int?
+
     enum CodingKeys: String, CodingKey {
         case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder
-        case signatures, signatureNewId, signatureReplyId, signaturePlacement, delegation
+        case signatures, signatureNewId, signatureReplyId, signaturePlacement, delegation, composeFont, composeFontSize
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -405,6 +410,8 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
         try c.encode(signatureSet.newId, forKey: .signatureNewId)
         try c.encode(signatureSet.replyId, forKey: .signatureReplyId)
         try c.encode(signatureSet.placement, forKey: .signaturePlacement)
+        try c.encodeIfPresent(composeFont, forKey: .composeFont)
+        try c.encodeIfPresent(composeFontSize, forKey: .composeFontSize)
     }
 
     public init(from decoder: Decoder) throws {
@@ -421,6 +428,8 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
                                     newId: try c.string(.signatureNewId), replyId: try c.string(.signatureReplyId),
                                     placement: try c.string(.signaturePlacement), legacyHTML: signatureHtml)
         delegation = try c.decodeIfPresent(String.self, forKey: .delegation).flatMap { $0.isEmpty ? nil : $0 }
+        composeFont = try? c.decodeIfPresent(String.self, forKey: .composeFont).flatMap { $0.isEmpty ? nil : $0 }
+        composeFontSize = (try? c.decodeIfPresent(Int.self, forKey: .composeFontSize)).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

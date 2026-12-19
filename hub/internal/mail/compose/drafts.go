@@ -27,6 +27,8 @@ type draftData struct {
 	InReplyToMessageID         string            `json:"inReplyToMessageId,omitempty"`
 	ForwardOfMessageID         string            `json:"forwardOfMessageId,omitempty"`
 	IncludeOriginalAttachments bool              `json:"includeOriginalAttachments,omitempty"`
+	// PlainText: Text is the body and HTML is "" (COMPOSE-HTML.md §7).
+	PlainText bool `json:"plainText,omitempty"`
 	// Reply headers from the engine that created the reply (direct mode).
 	InReplyToHeader  string   `json:"inReplyToHeader,omitempty"`
 	ReferencesHeader []string `json:"referencesHeader,omitempty"`
@@ -67,6 +69,7 @@ func (r *draftRow) toAPI() mailapi.Draft {
 		InReplyToMessageID:         r.Data.InReplyToMessageID,
 		ForwardOfMessageID:         r.Data.ForwardOfMessageID,
 		IncludeOriginalAttachments: r.Data.IncludeOriginalAttachments,
+		PlainText:                  r.Data.PlainText,
 		InReplyToHeader:            r.Data.InReplyToHeader,
 		ReferencesHeader:           r.Data.ReferencesHeader,
 		RequestReadReceipt:         r.Data.RequestReadReceipt,
@@ -234,6 +237,11 @@ func (s *Service) validateDraftInput(ctx context.Context, userID string, in *mai
 		Text:    in.Text,
 
 		RequestReadReceipt: in.RequestReadReceipt,
+	}
+	if in.PlainText {
+		// A plain-text draft has no HTML: what an editor may still send
+		// along is dropped, so it can't go out as rich text by mistake.
+		d.PlainText, d.HTML = true, ""
 	}
 	if len(d.To)+len(d.Cc)+len(d.Bcc) > maxRecipients {
 		return nil, httpx.BadRequest("Too many recipients (at most %d)", maxRecipients)

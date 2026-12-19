@@ -51,7 +51,7 @@ type ctlEntity struct {
 
 var ctlEntities = map[string]ctlEntity{
 	"identity": {prefix: ids.Identity, listKey: "identities", mail: true, required: []string{"mailboxId", "email"},
-		keys: []string{"mailboxId", "email", "name", "signatureHtml", "replyTo", "isDefault", "sortOrder"}},
+		keys: []string{"mailboxId", "email", "name", "signatureHtml", "replyTo", "isDefault", "sortOrder", "composeFont", "composeFontSize"}},
 	"space": {prefix: ids.Space, listKey: "spaces", mail: true, required: []string{"name"},
 		keys: []string{"name", "color", "icon", "mailboxIds", "sortOrder"}},
 	"tag":   {prefix: ids.Tag, listKey: "tags", mail: true, required: []string{"name"}, keys: []string{"name", "color", "sortOrder"}},
@@ -458,6 +458,9 @@ func (e *Engine) localCreate(w http.ResponseWriter, r *http.Request, rt ctlRoute
 	if err != nil {
 		return err
 	}
+	if err := checkIdentityFont(rt.entity, in); err != nil {
+		return err
+	}
 	var id string
 	if raw, ok := in["id"]; ok && string(raw) != "null" {
 		if err := json.Unmarshal(raw, &id); err != nil || !ids.Valid(id, spec.prefix) {
@@ -564,12 +567,15 @@ func (e *Engine) draftEntity(ctx context.Context, p *core.Principal, id string, 
 	out := mailapi.Draft{
 		ID: id, IdentityID: d.IdentityID, To: nonNil(d.To), Cc: nonNil(d.Cc), Bcc: nonNil(d.Bcc), Subject: d.Subject, HTML: d.HTML,
 		Text: d.Text, Attachments: []mailapi.Upload{}, ReplyMode: d.ReplyMode, InReplyToMessageID: d.InReplyToMessageID,
-		ForwardOfMessageID: d.ForwardOfMessageID, IncludeOriginalAttachments: d.IncludeOriginalAttachments,
+		ForwardOfMessageID: d.ForwardOfMessageID, IncludeOriginalAttachments: d.IncludeOriginalAttachments, PlainText: d.PlainText,
 		InReplyToHeader: strings.Trim(d.InReplyToHeader, "<> "), ReferencesHeader: d.ReferencesHeader,
 		CreatedAt: store.FormatTime(now), UpdatedAt: store.FormatTime(now), LastDeviceID: p.DeviceID,
 	}
 	if out.IdentityID != nil && *out.IdentityID == "" {
 		out.IdentityID = nil
+	}
+	if out.PlainText {
+		out.HTML = "" // as the Hub stores it (COMPOSE-HTML.md §7)
 	}
 	if d.InReplyToMessageID != "" {
 		if m, err := e.mail.Message(ctx, p.UserID, d.InReplyToMessageID); err == nil {
@@ -607,6 +613,9 @@ func (e *Engine) localUpdate(w http.ResponseWriter, r *http.Request, rt ctlRoute
 		return e.localMailboxPatch(w, r, rt, in, body)
 	case "folderPref":
 		return e.localFolderPatch(w, r, rt, in, body)
+	}
+	if err := checkIdentityFont(rt.entity, in); err != nil {
+		return err
 	}
 	spec := ctlEntities[rt.entity]
 	cur, ok, err := e.localFind(ctx, p, rt.entity, rt.id)

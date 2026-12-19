@@ -46,6 +46,11 @@ type Identity struct {
 	SignaturePlacement string `json:"signaturePlacement"`
 	// Delegation: "sendAs" | "onBehalf" (Microsoft shared mailboxes); "" = own address.
 	Delegation string `json:"delegation,omitempty"`
+
+	// Default compose font (COMPOSE-HTML.md §4/§5): a font key ("" = the
+	// app's default) and a size in px (0 = normal).
+	ComposeFont     string `json:"composeFont,omitempty"`
+	ComposeFontSize int    `json:"composeFontSize,omitempty"`
 }
 
 // Signature is one named signature of an identity.
@@ -285,6 +290,9 @@ type DraftInput struct {
 	InReplyToMessageID         string    `json:"inReplyToMessageId,omitempty"`
 	ForwardOfMessageID         string    `json:"forwardOfMessageId,omitempty"`
 	IncludeOriginalAttachments bool      `json:"includeOriginalAttachments,omitempty"`
+	// PlainText: a plain-text draft (COMPOSE-HTML.md §7); Text is the body,
+	// HTML is "", and it is sent as text/plain (format=flowed) only.
+	PlainText bool `json:"plainText,omitempty"`
 	// Reply headers captured by the engine that created the reply, so the Hub
 	// can build it without having the original (direct mode).
 	InReplyToHeader  string   `json:"inReplyToHeader,omitempty"`
@@ -310,6 +318,7 @@ type Draft struct {
 	InReplyToMessageID         string    `json:"inReplyToMessageId,omitempty"`
 	ForwardOfMessageID         string    `json:"forwardOfMessageId,omitempty"`
 	IncludeOriginalAttachments bool      `json:"includeOriginalAttachments,omitempty"`
+	PlainText                  bool      `json:"plainText,omitempty"`
 	InReplyToHeader            string    `json:"inReplyToHeader,omitempty"`
 	ReferencesHeader           []string  `json:"referencesHeader,omitempty"`
 	RequestReadReceipt         bool      `json:"requestReadReceipt,omitempty"`

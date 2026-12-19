@@ -89,7 +89,7 @@ export function DraftsList() {
                   </span>
                   <span className="row-subject">{d.subject || t("(no subject)")}</span>
                   <span className="row-line3">
-                    <span className="row-snippet">{d.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140)}</span>
+                    <span className="row-snippet">{(d.plainText ? (d.text ?? "") : d.html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ")).replace(/\s+/g, " ").trim().slice(0, 140)}</span>
                   </span>
                 </button>
                 <div className="row-actions-static">

@@ -63,9 +63,13 @@ extension APIClient {
         return try await send("POST", "/api/v1/identities", json: Body(id: SettingsID.new("idn"), mailboxId: mailboxId, email: email, name: name))
     }
 
-    /// PATCH /identities/{id}. `replyTo: ""` clears it.
-    public func updateIdentity(_ id: ID, name: String? = nil, replyTo: String? = nil, signatureHtml: String? = nil, isDefault: Bool? = nil) async throws -> SettingsIdentity {
+    /// PATCH /identities/{id}. `replyTo: ""` clears it; `composeFont: ""` and `composeFontSize: 0`
+    /// go back to the app's default font and size (COMPOSE-HTML.md §5).
+    public func updateIdentity(_ id: ID, name: String? = nil, replyTo: String? = nil, signatureHtml: String? = nil, isDefault: Bool? = nil,
+                               composeFont: String? = nil, composeFontSize: Int? = nil) async throws -> SettingsIdentity {
         var body: [String: JSONValue] = [:]
+        if let composeFont { body["composeFont"] = .string(composeFont) }
+        if let composeFontSize { body["composeFontSize"] = .number(Double(composeFontSize)) }
         if let name { body["name"] = .string(name) }
         if let replyTo { body["replyTo"] = .string(replyTo) } // the Hub: "" clears, null leaves it
         if let signatureHtml { body["signatureHtml"] = .string(signatureHtml) }

@@ -1,8 +1,8 @@
-import { ApiError, canSendWithDraft, conflictDraft, htmlToText, newId, type MailClient } from "@postern/core";
+import { ApiError, canSendWithDraft, conflictDraft, htmlToText, joinPlainDraft, newId, plainSignature, plainTextToHtml, quotePlainLines, splitPlainDraft, type MailClient } from "@postern/core";
 import { signatureFor, type CloudLink, type ComposePrefillRequest, type Draft, type DraftInput, type ID, type Identity, type OutboxItem, type SendRequest, type Upload } from "@postern/protocol";
 import { errorText } from "../../lib/errors";
 import { t } from "../../lib/i18n";
-import { joinDraftHtml, mapImageSources, quoteForEditing, splitDraftHtml } from "./draftHtml";
+import { joinDraftHtml, mapImageSources, quoteForEditing, quoteInner, splitDraftHtml } from "./draftHtml";
 import type { DraftFields, LocalDraftCopy, LocalDrafts } from "./localDrafts";
 import { localPrefill, type PrefillAnswer } from "./prefill";
 import { resolveSignaturePictures, signaturePictureIds } from "./signaturePictures";
@@ -72,6 +72,8 @@ export interface SessionView {
   sendQueued: boolean;
   /** Goes up when the body was replaced from outside the editor (another device, a restored copy). */
   bodyEpoch: number;
+  /** Plain-text message (COMPOSE-HTML.md §7): the text area instead of the editor, `quote` is plain text. */
+  plainText: boolean;
 }
 
 export interface SessionSeed {
@@ -149,6 +151,7 @@ export class ComposeSession {
   private listeners = new Set<() => void>();
 
   private _body = "<p></p>";
+  private _plain = "";
   /** The body with pictures as cid: references: what "changed" is judged by. */
   private mappedBody = "<p></p>";
   /** Display address of an inline picture → its cid: reference. */
@@ -226,6 +229,7 @@ export class ComposeSession {
       sendError: null,
       sendQueued: false,
       bodyEpoch: 0,
+      plainText: false,
     };
     this.unsubscribe.push(this.mc.store.subscribe("draft", () => this.onStoreDraft()));
     this.init(restored);
@@ -251,9 +255,14 @@ export class ComposeSession {
     };
   };
 
-  /** Editor HTML as it is right now. */
+  /** Editor HTML as it is right now (for a plain-text message: its lines as paragraphs). */
   get body(): string {
     return this._body;
+  }
+
+  /** The user's text of a plain-text message. */
+  get plainBody(): string {
+    return this._plain;
   }
 
   get threadId(): ID | undefined {
@@ -380,11 +389,12 @@ export class ComposeSession {
   }
 
   private applyInitial(input: Partial<DraftInput>): void {
-    const parts = splitDraftHtml(input.html ?? "", { reply: !!input.replyMode });
+    const plain = !!input.plainText;
+    const parts = plain ? { body: "", ...this.plainParts(input.text ?? "", !!input.replyMode) } : splitDraftHtml(input.html ?? "", { reply: !!input.replyMode });
     const identities = this.identities();
     const identityId = input.identityId ?? identities.find((i) => i.isDefault)?.id ?? identities[0]?.id ?? null;
     const identity = identities.find((i) => i.id === identityId);
-    this.setBodyQuietly(parts.body);
+    if (!plain) this.setBodyQuietly(parts.body);
     this.patch({
       status: "ready",
       fields: {
@@ -404,23 +414,23 @@ export class ComposeSession {
       },
       // A new message gets the sender's signature.
       ...(parts.signature || parts.signatureRemoved
-        ? { signature: parts.signature, signatureRemoved: !!parts.signatureRemoved, signatureBelow: !!parts.signatureBelow }
+        ? { signature: parts.signature, signatureRemoved: !!parts.signatureRemoved && !plain, signatureBelow: !!parts.signatureBelow }
         : autoSignature(identity, input.replyMode)),
       quote: parts.quote,
       quoteState: parts.quote ? "ready" : "none",
       showCc: !!(input.cc?.length || input.bcc?.length),
       // "New message from {address}" is a choice; Smart From must not undo it.
       userPickedFrom: !!input.identityId,
+      plainText: plain,
     });
   }
 
   private applyDraft(draft: Draft): void {
-    const parts = splitDraftHtml(draft.html, { reply: !!draft.replyMode });
+    const parts = this.partsOf(draft);
     this.lastServer = draft;
     this.base = draft.updatedAt;
     this.touched = new Set(ALL_TOUCHED);
     this.pristine = false;
-    this.setBodyQuietly(parts.body);
     this.patch({
       status: "ready",
       loadError: null,
@@ -435,9 +445,19 @@ export class ComposeSession {
       draftId: draft.id,
       save: "saved",
       userPickedFrom: true,
+      plainText: !!draft.plainText,
     });
     this.lastSavedPayload = JSON.stringify(this.buildInput());
     void this.resolveInlineImages();
+  }
+
+  /** A stored draft's parts; the text is set in the session as a side effect. */
+  private partsOf(draft: Draft): { signature: string | null; signatureRemoved?: boolean; quote: string } {
+    if (draft.plainText) return this.plainParts(draft.text ?? "", !!draft.replyMode);
+    const parts = splitDraftHtml(draft.html, { reply: !!draft.replyMode });
+    this._plain = "";
+    this.setBodyQuietly(parts.body);
+    return parts;
   }
 
   private fieldsOf(draft: Draft): DraftFields {
@@ -465,7 +485,8 @@ export class ComposeSession {
     this.pristine = false;
     this.base = copy.base;
     this.copyAt = copy.at;
-    this.setBodyQuietly(copy.body);
+    if (copy.plainText) this.setPlainQuietly(copy.body);
+    else this.setBodyQuietly(copy.body);
     const refetchQuote = !!copy.quoteDropped && !!this.seed.prefill;
     this.patch({
       status: "ready",
@@ -483,6 +504,7 @@ export class ComposeSession {
       userPickedFrom: true,
       restored: true,
       save: "dirty",
+      plainText: !!copy.plainText,
     });
     // Unsaved by definition: get it to the server right away.
     this.rev = 1;
@@ -548,7 +570,10 @@ export class ComposeSession {
 
   /** The Hub's answer: take the quote, and everything the user has not changed in the meantime. */
   private mergePrefill(answer: PrefillAnswer): void {
-    const parts = splitDraftHtml(answer.html ?? "", { reply: true });
+    const plainAnswer = !!this.seed.prefill?.plainText;
+    const prev = this._plain;
+    const parts = plainAnswer ? { body: "", ...this.plainParts(answer.text ?? "", true) } : splitDraftHtml(answer.html ?? "", { reply: true });
+    if (plainAnswer) this.setPlainQuietly(prev);
     const f = this.v.fields;
     const fresh = this.v.status !== "ready";
     const keep = (k: string) => !fresh && this.touched.has(k);
@@ -592,14 +617,19 @@ export class ComposeSession {
       if (hubWrote && (answer.identityId ?? identityId) === identityId) sig = { signature: parts.signature, signatureRemoved: !!parts.signatureRemoved, signatureBelow: !!parts.signatureBelow };
       else if (fresh || identityId !== f.identityId || !hubWrote) sig = autoSignature(this.identities().find((i) => i.id === identityId), fields.replyMode);
     }
-    if (fresh) this.setBodyQuietly(parts.body);
+    if (fresh && !plainAnswer) this.setBodyQuietly(parts.body);
+    // A plain answer for a window already switched back to rich text (or the other way round).
+    let quote = parts.quote;
+    if (plainAnswer && !this.v.plainText && this.v.status === "ready") quote = plainQuoteToRich(quote);
+    else if (!plainAnswer && this.v.plainText) quote = richQuoteToPlain(quote);
     this.patch({
       status: "ready",
       loadError: null,
       fields,
       ...sig,
-      quote: parts.quote,
-      quoteState: parts.quote ? "ready" : "none",
+      ...(fresh && plainAnswer ? { plainText: true } : {}),
+      quote,
+      quoteState: quote ? "ready" : "none",
       quoteError: null,
       showCc: this.v.showCc || fields.cc.length > 0 || fields.bcc.length > 0,
       showQuote: this.v.showQuote || fields.replyMode === "forward",
@@ -609,6 +639,46 @@ export class ComposeSession {
   }
 
   // ───────────────────────────── editing ──
+
+  /** A plain-text draft's text, opened: the user's text, signature (kept as HTML) and plain quote. */
+  private plainParts(text: string, reply: boolean): { signature: string | null; signatureRemoved: boolean; quote: string } {
+    const parts = splitPlainDraft(text, { reply });
+    this.setPlainQuietly(parts.body);
+    const sig = parts.signature.replace(/^-- \n?/, "");
+    return { signature: sig ? plainTextToHtml(sig) : null, signatureRemoved: !sig, quote: parts.quote };
+  }
+
+  private setPlainQuietly(text: string): void {
+    this._plain = text;
+    this._body = plainTextToHtml(text);
+    this.mappedBody = this._body;
+  }
+
+  /** From the plain-text area, on every change. */
+  setPlainBody(text: string): void {
+    if (text === this._plain) return;
+    this.setPlainQuietly(text);
+    this.touched.add("body");
+    this.bump();
+  }
+
+  /**
+   * Switch between rich and plain text. `text` is the editor's text converted to plain text
+   * (switching on); switching off turns each line into a paragraph.
+   */
+  setPlainText(on: boolean, text = ""): void {
+    if (on === this.v.plainText) return;
+    if (on) {
+      this.setPlainQuietly(text);
+      this.patch({ plainText: true, quote: richQuoteToPlain(this.v.quote), quoteState: this.v.quote ? "ready" : this.v.quoteState });
+    } else {
+      this.setBodyQuietly(plainTextToHtml(this._plain));
+      this._plain = "";
+      this.patch({ plainText: false, quote: plainQuoteToRich(this.v.quote), bodyEpoch: this.v.bodyEpoch + 1 });
+    }
+    this.touched.add("body");
+    this.bump();
+  }
 
   private setBodyQuietly(html: string): void {
     this._body = html || "<p></p>";
@@ -935,6 +1005,26 @@ export class ComposeSession {
 
   private buildInput(): DraftInput {
     const f = this.v.fields;
+    if (this.v.plainText) {
+      const text = joinPlainDraft({ body: this._plain, signature: this.v.signatureRemoved ? "" : plainSignature(this.v.signature), quote: this.v.quote });
+      return {
+        identityId: f.identityId,
+        to: f.to,
+        cc: f.cc,
+        bcc: f.bcc,
+        subject: f.subject,
+        html: "",
+        text,
+        plainText: true,
+        attachmentIds: f.attachments.map((a) => a.id),
+        replyMode: f.replyMode,
+        inReplyToMessageId: f.inReplyToMessageId,
+        forwardOfMessageId: f.forwardOfMessageId,
+        includeOriginalAttachments: f.includeOriginalAttachments,
+        inReplyToHeader: f.inReplyToHeader,
+        referencesHeader: f.referencesHeader,
+      };
+    }
     const html = joinDraftHtml({ body: mapImageSources(this._body, this.inlineMap), signature: this.v.signature, signatureRemoved: this.v.signatureRemoved, signatureBelow: this.v.signatureBelow, quote: this.v.quote });
     // No `text`: the Hub derives a better plain-text part than we could, and saves stay half the size.
     return {
@@ -1182,7 +1272,8 @@ export class ComposeSession {
       threadId: this.seed.threadId,
       prefill: this.seed.prefill,
       fields: this.v.fields,
-      body: mapImageSources(this._body, this.inlineMap),
+      body: this.v.plainText ? this._plain : mapImageSources(this._body, this.inlineMap),
+      ...(this.v.plainText ? { plainText: true } : {}),
       signature: this.v.signature,
       signatureRemoved: this.v.signatureRemoved,
       ...(this.v.signatureBelow ? { signatureBelow: true } : {}),
@@ -1211,10 +1302,9 @@ export class ComposeSession {
 
   /** Replace what is here with a version from the server. */
   private adopt(draft: Draft): void {
-    const parts = splitDraftHtml(draft.html, { reply: !!draft.replyMode });
+    const parts = this.partsOf(draft);
     this.lastServer = draft;
     this.base = draft.updatedAt;
-    this.setBodyQuietly(parts.body);
     this.clearTimers();
     this.savedRev = this.rev;
     this.local.remove(this._id);
@@ -1229,6 +1319,7 @@ export class ComposeSession {
       save: "saved",
       saveError: null,
       bodyEpoch: this.v.bodyEpoch + 1,
+      plainText: !!draft.plainText,
     });
     this.lastSavedPayload = JSON.stringify(this.buildInput());
     void this.resolveInlineImages();
@@ -1411,4 +1502,27 @@ export class ComposeSession {
   get isDisposed(): boolean {
     return this.disposed;
   }
+}
+
+const QUOTE_STYLE = "margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex";
+const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The quoted original as plain text: the attribution line, then the original with "> " (a forward as it is). */
+export function richQuoteToPlain(quote: string): string {
+  if (!quote) return "";
+  const forward = /class\s*=\s*["'][^"']*\bmc-forward\b/i.test(quote);
+  const attribution = /<div class="mc-attribution">([\s\S]*?)<\/div>/i.exec(quote)?.[1];
+  if (forward || attribution === undefined) return htmlToText(quoteInner(quote));
+  const rest = quoteInner(quote).replace(/<div class="mc-attribution">[\s\S]*?<\/div>/i, "");
+  return `${htmlToText(attribution)}\n${quotePlainLines(htmlToText(rest))}`;
+}
+
+/** A plain quote back as HTML in the Hub's wrappers (switching back to rich text). */
+export function plainQuoteToRich(quote: string): string {
+  if (!quote) return "";
+  const lines = quote.split("\n");
+  if (/^-{5,}/.test(lines[0] ?? "")) return `<div class="mc-forward">${lines.map(escapeHtml).join("<br>")}</div>`;
+  const [first, ...rest] = lines;
+  const body = rest.map((l) => escapeHtml(l.replace(/^> ?/, ""))).join("<br>");
+  return `<div class="mc-quote">\n<div class="mc-attribution">${escapeHtml(first ?? "")}</div>\n<blockquote type="cite" style="${QUOTE_STYLE}">\n${body}\n</blockquote>\n</div>`;
 }

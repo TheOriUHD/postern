@@ -2722,3 +2722,24 @@
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* Identity settings: a line in the address's compose font. */
+.compose-font-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.compose-font-controls .select {
+  width: auto;
+  min-width: 0;
+}
+
+.compose-font-preview {
+  margin: -6px 15px 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 14.5px;
+}

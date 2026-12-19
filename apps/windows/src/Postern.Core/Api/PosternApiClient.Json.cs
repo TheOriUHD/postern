@@ -35,6 +35,20 @@ public sealed partial class PosternApiClient
 
     public Task<JsonNode?> GetJsonAsync(string path, CancellationToken ct = default) => SendJsonAsync(HttpMethod.Get, path, null, ct);
 
+    /// <summary>
+    /// PATCH /identities/{id} with the default compose font (COMPOSE-HTML.md §5): a font key of
+    /// <see cref="Compose.ComposeFonts"/> or "" for the app's default, and 12/18/24 px or 0 for
+    /// normal. Returns the identity as the Hub stored it.
+    /// </summary>
+    public async Task<Identity> SetIdentityComposeFontAsync(string identityId, string font, int sizePx, CancellationToken ct = default)
+    {
+        if (font.Length > 0 && Compose.ComposeFonts.ByKey(font) is null) throw new ArgumentException("unknown compose font: " + font, nameof(font));
+        if (!Compose.ComposeFonts.IsKnownSize(sizePx)) throw new ArgumentException("unknown compose size: " + sizePx, nameof(sizePx));
+        var answer = await SendJsonAsync(HttpMethod.Patch, "/api/v1/identities/" + Uri.EscapeDataString(identityId),
+            new JsonObject { ["composeFont"] = font, ["composeFontSize"] = sizePx }, ct).ConfigureAwait(false);
+        return answer is JsonObject o ? Identity.FromJson(o) : new Identity { Id = identityId, ComposeFont = font, ComposeFontSize = sizePx };
+    }
+
     /// <summary>GET /search/suggest?q=: contacts, folders, tags and operators for what is typed.</summary>
     public async Task<List<Search.SearchSuggestion>> SuggestAsync(string q, CancellationToken ct = default)
     {
