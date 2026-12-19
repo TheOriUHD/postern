@@ -102,6 +102,7 @@ public sealed partial class MailPage
     {
         string Key(string id, string with, string without) => KeyHint(id) is { Length: > 0 } k ? Loc.Format(with, k) : Loc.Get(without);
         var view = q.View;
+        if (Postern.Core.Search.SearchResults.SavedId(view) is not null) { SetEmpty("\uE721", Loc.Get("MailEmpty_SavedTitle"), Loc.Get("MailEmpty_SavedBody")); return; }
         if (view.StartsWith("folder:", StringComparison.Ordinal)) { SetEmpty("\uE8B7", Loc.Get("MailEmpty_FolderTitle"), Loc.Get("MailEmpty_FolderBody")); return; }
         if (view.StartsWith("tag:", StringComparison.Ordinal)) { SetEmpty("\uE8EC", Loc.Get("MailEmpty_TagTitle"), Key("thread.tag", "MailEmpty_TagBodyKey", "MailEmpty_TagBody")); return; }
         switch (view)
