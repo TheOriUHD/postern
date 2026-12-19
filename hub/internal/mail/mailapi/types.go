@@ -202,6 +202,7 @@ type ThreadSummary struct {
 	InInbox        bool      `json:"inInbox"`
 	Pinned         bool      `json:"pinned"`
 	Muted          bool      `json:"muted"`
+	NotifyReplies  bool      `json:"notifyReplies,omitempty"`
 	SnoozedUntil   string    `json:"snoozedUntil,omitempty"`
 	FollowUpAt     string    `json:"followUpAt,omitempty"`
 	Category       string    `json:"category"` // people | notifications | newsletters
@@ -386,13 +387,15 @@ type Command struct {
 	Add        *bool    `json:"add,omitempty"`
 	Pinned     *bool    `json:"pinned,omitempty"`
 	Muted      *bool    `json:"muted,omitempty"`
-	VIP        *bool    `json:"vip,omitempty"`
-	Blocked    *bool    `json:"blocked,omitempty"`
-	Allow      *bool    `json:"allow,omitempty"`
-	Until      *string  `json:"until,omitempty"` // snooze; nil/absent/null = clear
-	At         *string  `json:"at,omitempty"`    // follow-up; nil = clear
-	Decision   string   `json:"decision,omitempty"`
-	Response   string   `json:"response,omitempty"`
+	// NotifyReplies: thread.notifyReplies.
+	NotifyReplies *bool   `json:"notifyReplies,omitempty"`
+	VIP           *bool   `json:"vip,omitempty"`
+	Blocked       *bool   `json:"blocked,omitempty"`
+	Allow         *bool   `json:"allow,omitempty"`
+	Until         *string `json:"until,omitempty"` // snooze; nil/absent/null = clear
+	At            *string `json:"at,omitempty"`    // follow-up; nil = clear
+	Decision      string  `json:"decision,omitempty"`
+	Response      string  `json:"response,omitempty"`
 	// view.markAllRead: the list the user looks at, as in a thread list
 	// query (view, split, space, mailbox).
 	View    string `json:"view,omitempty"`

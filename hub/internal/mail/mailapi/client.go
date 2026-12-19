@@ -42,6 +42,7 @@ type Mark struct {
 	Pinned          bool   `json:"pinned"`
 	Muted           bool   `json:"muted"`
 	Screened        bool   `json:"screened"`
+	NotifyReplies   bool   `json:"notifyReplies,omitempty"`
 	SnoozedUntil    string `json:"snoozedUntil,omitempty"`
 	FollowUpAt      string `json:"followUpAt,omitempty"`
 	FollowUpSetAt   string `json:"followUpSetAt,omitempty"`
@@ -55,6 +56,7 @@ type MarkUpdate struct {
 	Pinned           *bool    `json:"pinned,omitempty"`
 	Muted            *bool    `json:"muted,omitempty"`
 	Screened         *bool    `json:"screened,omitempty"`
+	NotifyReplies    *bool    `json:"notifyReplies,omitempty"`
 	SnoozedUntil     *string  `json:"snoozedUntil,omitempty"`
 	FollowUpAt       *string  `json:"followUpAt,omitempty"`
 }
@@ -87,6 +89,7 @@ type FolderPref struct {
 	Hidden    bool   `json:"hidden"`
 	SortOrder int    `json:"sortOrder"`
 	Color     string `json:"color,omitempty"`
+	Notify    bool   `json:"notify,omitempty"`
 }
 
 // ControlPlane is implemented by clientmode (it talks to the Hub). mail-core

@@ -26,27 +26,31 @@ const entMark = "mark"
 type markRow struct {
 	Key                                     string
 	Pinned, Muted, Screened                 bool
+	NotifyReplies                           bool
 	SnoozedUntil, FollowUpAt, FollowUpSetAt string
 	UpdatedAt                               string
 }
 
 func (m *markRow) empty() bool {
-	return !m.Pinned && !m.Muted && !m.Screened && m.SnoozedUntil == "" && m.FollowUpAt == ""
+	return !m.Pinned && !m.Muted && !m.Screened && !m.NotifyReplies && m.SnoozedUntil == "" && m.FollowUpAt == ""
 }
 
 func (m *markRow) same(o *markRow) bool {
-	return m.Pinned == o.Pinned && m.Muted == o.Muted && m.Screened == o.Screened && m.SnoozedUntil == o.SnoozedUntil &&
+	return m.Pinned == o.Pinned && m.Muted == o.Muted && m.Screened == o.Screened && m.NotifyReplies == o.NotifyReplies &&
+		m.SnoozedUntil == o.SnoozedUntil &&
 		m.FollowUpAt == o.FollowUpAt && m.FollowUpSetAt == o.FollowUpSetAt
 }
 
 func (m *markRow) api() mailapi.Mark {
 	return mailapi.Mark{ID: MarkID(m.Key), MessageIDHeader: m.Key, Pinned: m.Pinned, Muted: m.Muted, Screened: m.Screened,
-		SnoozedUntil: m.SnoozedUntil, FollowUpAt: m.FollowUpAt, FollowUpSetAt: m.FollowUpSetAt, UpdatedAt: m.UpdatedAt}
+		NotifyReplies: m.NotifyReplies,
+		SnoozedUntil:  m.SnoozedUntil, FollowUpAt: m.FollowUpAt, FollowUpSetAt: m.FollowUpSetAt, UpdatedAt: m.UpdatedAt}
 }
 
 func markFromAPI(mk mailapi.Mark) *markRow {
 	r := &markRow{Key: normMsgID(mk.MessageIDHeader), Pinned: mk.Pinned, Muted: mk.Muted, Screened: mk.Screened,
-		SnoozedUntil: normTime(mk.SnoozedUntil), FollowUpAt: normTime(mk.FollowUpAt), FollowUpSetAt: normTime(mk.FollowUpSetAt),
+		NotifyReplies: mk.NotifyReplies,
+		SnoozedUntil:  normTime(mk.SnoozedUntil), FollowUpAt: normTime(mk.FollowUpAt), FollowUpSetAt: normTime(mk.FollowUpSetAt),
 		UpdatedAt: mk.UpdatedAt}
 	if r.FollowUpAt == "" {
 		r.FollowUpSetAt = ""
@@ -66,12 +70,12 @@ func normTime(v string) string {
 	return store.FormatTime(t)
 }
 
-const markCols = `message_id_header, pinned, muted, screened, snoozed_until, follow_up_at, follow_up_set_at, updated_at`
+const markCols = `message_id_header, pinned, muted, screened, snoozed_until, follow_up_at, follow_up_set_at, updated_at, notify_replies`
 
 func scanMark(sc scanner) (*markRow, error) {
 	var m markRow
 	var snoozed, follow, followSet sql.NullString
-	if err := sc.Scan(&m.Key, &m.Pinned, &m.Muted, &m.Screened, &snoozed, &follow, &followSet, &m.UpdatedAt); err != nil {
+	if err := sc.Scan(&m.Key, &m.Pinned, &m.Muted, &m.Screened, &snoozed, &follow, &followSet, &m.UpdatedAt, &m.NotifyReplies); err != nil {
 		return nil, err
 	}
 	m.SnoozedUntil, m.FollowUpAt, m.FollowUpSetAt = strOrEmpty(snoozed), strOrEmpty(follow), strOrEmpty(followSet)
@@ -145,12 +149,12 @@ func (s *Service) writeMark(ctx context.Context, tx *store.Tx, userID string, m 
 		return nil
 	}
 	if _, err := tx.Exec(`INSERT INTO mail_marks(user_id, message_id_header, id, pinned, muted, screened, snoozed_until, follow_up_at,
-		follow_up_set_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+		follow_up_set_at, updated_at, notify_replies) VALUES (?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(user_id, message_id_header) DO UPDATE SET pinned = excluded.pinned, muted = excluded.muted,
 		screened = excluded.screened, snoozed_until = excluded.snoozed_until, follow_up_at = excluded.follow_up_at,
-		follow_up_set_at = excluded.follow_up_set_at, updated_at = excluded.updated_at`,
+		follow_up_set_at = excluded.follow_up_set_at, updated_at = excluded.updated_at, notify_replies = excluded.notify_replies`,
 		userID, m.Key, MarkID(m.Key), b2i(m.Pinned), b2i(m.Muted), b2i(m.Screened), nullStr(m.SnoozedUntil),
-		nullStr(m.FollowUpAt), nullStr(m.FollowUpSetAt), m.UpdatedAt); err != nil {
+		nullStr(m.FollowUpAt), nullStr(m.FollowUpSetAt), m.UpdatedAt, b2i(m.NotifyReplies)); err != nil {
 		return err
 	}
 	if !s.client() {
@@ -173,11 +177,12 @@ func (s *Service) scheduleMark(userID, snoozed, follow string) {
 type markUpdate struct {
 	keys                    []string
 	pinned, muted, screened *bool
+	notifyReplies           *bool
 	snoozed, follow         *string // "" clears
 }
 
 func validateMarkUpdate(u mailapi.MarkUpdate) (markUpdate, error) {
-	out := markUpdate{pinned: u.Pinned, muted: u.Muted, screened: u.Screened}
+	out := markUpdate{pinned: u.Pinned, muted: u.Muted, screened: u.Screened, notifyReplies: u.NotifyReplies}
 	for _, h := range u.MessageIDHeaders {
 		if k := normMsgID(h); k != "" {
 			if len(k) > 998 {
@@ -241,6 +246,9 @@ func (s *Service) applyMarkUpdates(ctx context.Context, tx *store.Tx, userID str
 			}
 			if u.screened != nil {
 				m.Screened = *u.screened
+			}
+			if u.notifyReplies != nil {
+				m.NotifyReplies = *u.notifyReplies
 			}
 			if u.snoozed != nil {
 				m.SnoozedUntil = *u.snoozed
@@ -348,6 +356,7 @@ func refKeys(m *msgRow) []string {
 // markAgg is the thread-level aggregate of its messages' marks.
 type markAgg struct {
 	pinned, muted, screened bool
+	notifyReplies           bool
 	snoozed, follow, setAt  string
 }
 
@@ -361,6 +370,7 @@ func aggregateMarks(msgs []*msgRow, marks map[string]*markRow) markAgg {
 		a.pinned = a.pinned || m.Pinned
 		a.muted = a.muted || m.Muted
 		a.screened = a.screened || m.Screened
+		a.notifyReplies = a.notifyReplies || m.NotifyReplies
 		if m.SnoozedUntil > a.snoozed {
 			a.snoozed = m.SnoozedUntil
 		}
@@ -388,6 +398,7 @@ type rawMarkUpdate struct {
 	Pinned           *bool           `json:"pinned"`
 	Muted            *bool           `json:"muted"`
 	Screened         *bool           `json:"screened"`
+	NotifyReplies    *bool           `json:"notifyReplies"`
 	SnoozedUntil     json.RawMessage `json:"snoozedUntil"`
 	FollowUpAt       json.RawMessage `json:"followUpAt"`
 }
@@ -423,7 +434,8 @@ func (s *Service) hPostMarks(w http.ResponseWriter, r *http.Request) error {
 	}
 	var ups []markUpdate
 	for _, ru := range req.Updates {
-		mu := mailapi.MarkUpdate{MessageIDHeaders: ru.MessageIDHeaders, Pinned: ru.Pinned, Muted: ru.Muted, Screened: ru.Screened}
+		mu := mailapi.MarkUpdate{MessageIDHeaders: ru.MessageIDHeaders, Pinned: ru.Pinned, Muted: ru.Muted, Screened: ru.Screened,
+			NotifyReplies: ru.NotifyReplies}
 		var err error
 		if mu.SnoozedUntil, err = optTimeField(ru.SnoozedUntil, "snoozedUntil"); err != nil {
 			return err
@@ -578,6 +590,26 @@ func (s *Service) mutedByMarks(ctx context.Context, q querier, userID string, m 
 		}
 	}
 	return false, nil
+}
+
+// notifyRepliesByMarks reports whether a new message replies to a message
+// the user asked to be notified about (the Hub may not hold the rest of the
+// thread in watch mode).
+func (s *Service) notifyRepliesByMarks(ctx context.Context, q querier, userID string, m *msgRow) bool {
+	keys := refKeys(m)
+	if len(keys) == 0 {
+		return false
+	}
+	marks, err := s.loadMarks(ctx, q, userID, keys)
+	if err != nil {
+		return false
+	}
+	for _, mk := range marks {
+		if mk.NotifyReplies {
+			return true
+		}
+	}
+	return false
 }
 
 // setScreenedMark holds a new message from an unknown sender in the Screener.

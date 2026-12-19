@@ -443,7 +443,8 @@ func normalize(m *push.Message) (code string, unregistered bool) {
 	if p.Type != push.TypeMail && p.Type != push.TypeWake {
 		return push.ErrInvalid, false
 	}
-	if len(m.CollapseKey) > MaxCollapseKeyBytes || len(p.ThreadID) > MaxThreadIDBytes {
+	if len(m.CollapseKey) > MaxCollapseKeyBytes || len(p.ThreadID) > MaxThreadIDBytes ||
+		len(p.MailboxID) > MaxThreadIDBytes || len(p.MessageID) > MaxThreadIDBytes || len(p.Sound) > 32 || p.Count < 0 {
 		return push.ErrInvalid, false
 	}
 	if p.Badge != nil && (*p.Badge < 0 || *p.Badge > 99_999) {

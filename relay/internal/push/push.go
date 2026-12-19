@@ -47,6 +47,15 @@ type Payload struct {
 	// was sent ("unlock").
 	Sealed string `json:"sealed,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	// MailboxID and MessageID (opaque ids) are passed on for the app: Focus
+	// filters and notification actions.
+	MailboxID string `json:"mailboxId,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
+	// Sound: "" or "default" plays the default sound, "none" none, a short
+	// file name ("chime.wav") a sound bundled with the app.
+	Sound string `json:"sound,omitempty"`
+	// Count marks a summary push of that many new messages.
+	Count int `json:"count,omitempty"`
 }
 
 // Message is one entry of POST /v1/push "messages".

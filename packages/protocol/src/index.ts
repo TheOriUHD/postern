@@ -2143,7 +2143,8 @@ export interface RelayPushPayload {
   /** Mailbox the mail arrived in (opaque id): Focus filters (iOS/macOS filterCriteria) and
    *  per-mailbox sounds. */
   mailboxId?: ID;
-  /** Sound file name for the alert ("chime.wav"), "default", or absent when silent. */
+  /** Sound for the alert: a bundled file ("chime.wav"), "default", or "none" (silent: the device's
+   *  Sound is off or the mailbox is silent). Absent (older Hubs) = default. */
   sound?: string;
   /** A summary push for mail that got no notification of its own: how many. */
   count?: number;

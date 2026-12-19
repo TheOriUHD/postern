@@ -25,6 +25,7 @@ type Mailbox struct {
 	CheckPending  bool          `json:"checkPending,omitempty"`
 	Backfill      Backfill      `json:"backfill"`
 	Notify        string        `json:"notify"`
+	Sound         string        `json:"sound,omitempty"`
 	SortOrder     int           `json:"sortOrder"`
 	CreatedAt     string        `json:"createdAt"`
 	IMAP          *ServerConfig `json:"imap,omitempty"`
@@ -82,6 +83,7 @@ type UpdateMailboxRequest struct {
 	DisplayName *string `json:"displayName"`
 	Color       *string `json:"color"`
 	Notify      *string `json:"notify"`
+	Sound       *string `json:"sound"`
 	SortOrder   *int    `json:"sortOrder"`
 	Paused      *bool   `json:"paused"`
 }
@@ -141,6 +143,7 @@ type Folder struct {
 	Hidden      bool   `json:"hidden"`
 	SortOrder   int    `json:"sortOrder"`
 	Color       string `json:"color,omitempty"`
+	Notify      bool   `json:"notify,omitempty"`
 }
 
 // Space is protocol Space.

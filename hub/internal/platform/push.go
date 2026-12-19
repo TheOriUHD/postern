@@ -30,6 +30,10 @@ type MailNotification struct {
 	Title           string        `json:"title"`
 	Body            string        `json:"body"`
 	At              string        `json:"at"`
+	// Sound is the mailbox's notification sound (omitted for "default").
+	Sound string `json:"sound,omitempty"`
+	// Count marks a summary of that many new messages.
+	Count int `json:"count,omitempty"`
 }
 
 // RelayPushPayload is the protocol RelayPushPayload.
@@ -46,6 +50,14 @@ type RelayPushPayload struct {
 	// (GET /threads/lookup); sent even without previews.
 	MessageIDHeader string `json:"messageIdHeader,omitempty"`
 	Badge           *int   `json:"badge,omitempty"`
+	// MailboxID lets the phone filter by Focus and pick the mailbox's sound.
+	MailboxID string `json:"mailboxId,omitempty"`
+	// MessageID is the message's id, for notification actions.
+	MessageID string `json:"messageId,omitempty"`
+	// Sound: "default", a bundled file ("chime.wav") or "none" (silent).
+	Sound string `json:"sound,omitempty"`
+	// Count marks a summary of that many new messages.
+	Count int `json:"count,omitempty"`
 	// Sealed (devices with a key, ZERO-ACCESS.md): base64 of the preview fields
 	// above sealed to the device; the readable fields then say only "New mail".
 	Sealed string `json:"sealed,omitempty"`
@@ -77,7 +89,8 @@ func sealFor(pl RelayPushPayload, generic string, publicKey []byte) RelayPushPay
 	if err != nil {
 		return pl
 	}
-	return RelayPushPayload{Type: pl.Type, Title: generic, ThreadID: pl.ThreadID, Badge: pl.Badge, Sealed: base64.StdEncoding.EncodeToString(box)}
+	return RelayPushPayload{Type: pl.Type, Title: generic, ThreadID: pl.ThreadID, Badge: pl.Badge, MailboxID: pl.MailboxID,
+		MessageID: pl.MessageID, Sound: pl.Sound, Count: pl.Count, Sealed: base64.StdEncoding.EncodeToString(box)}
 }
 
 func toMailNotification(n core.Notification) MailNotification {
@@ -90,6 +103,10 @@ func toMailNotification(n core.Notification) MailNotification {
 		MailboxID:       n.MailboxID,
 		Title:           n.Title,
 		At:              store.FormatTime(n.At),
+		Count:           n.Count,
+	}
+	if n.Sound != "" && n.Sound != "default" {
+		mn.Sound = n.Sound
 	}
 	if mn.ID == "" {
 		mn.ID = ids.New("ntf")
@@ -144,7 +161,13 @@ func genericTitle(k core.NotificationKind) string {
 // mobilePayload builds the APNs/FCM (or UnifiedPush) payload, honoring
 // notifyPreviewOnMobile: without it no sender or subject leaves the Hub.
 func mobilePayload(n core.Notification, mn MailNotification, preview bool) RelayPushPayload {
-	pl := RelayPushPayload{Type: "mail", ThreadID: n.ThreadID, MessageIDHeader: n.MessageIDHeader, Badge: n.Badge}
+	pl := RelayPushPayload{Type: "mail", ThreadID: n.ThreadID, MessageIDHeader: n.MessageIDHeader, Badge: n.Badge, MailboxID: n.MailboxID,
+		MessageID: n.MessageID, Count: n.Count}
+	if n.Count > 0 {
+		// A summary has no sender or subject; its title says how many.
+		pl.Title = mn.Title
+		return pl
+	}
 	if preview {
 		// Like other mail apps: sender, then subject, then the first words.
 		pl.Title, pl.Subtitle = mn.Title, truncate(strings.TrimSpace(n.Subject), 200)
@@ -212,7 +235,12 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 	lang := p.userLocale(ctx, n.UserID).Lang
 	n = localizeNotification(lang, n)
 	mn := toMailNotification(n)
-	mn.Title = i18n.T(lang, mn.Title)
+	if n.Count > 0 && n.Subject != "" {
+		// A summary: "12 more new messages" is what it says.
+		mn.Title, mn.Body = i18n.Translate(lang, n.Subject), ""
+	} else {
+		mn.Title = i18n.T(lang, mn.Title)
+	}
 	preview := false
 	if _, err := p.AccountSetting(ctx, n.UserID, "notifyPreviewOnMobile", &preview); err != nil {
 		preview = false
@@ -254,8 +282,9 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			// One notification per message: a second message in the same
 			// conversation must not replace the first (the thread id still
 			// groups them on the phone).
-			collapse := collapseKey(n, mn)
-			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: sealFor(mobile, generic, t.PublicKey), CollapseKey: collapse, Priority: "high"})
+			pl := mobile
+			pl.Sound = pushSound(ds.Sound, n.Sound)
+			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: sealFor(pl, generic, t.PublicKey), CollapseKey: collapseKey(n, mn), Priority: "high"})
 			relayDevice[t.Endpoint] = t.DeviceID
 		}
 	}

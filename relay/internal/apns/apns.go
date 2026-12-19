@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -226,6 +227,10 @@ type notification struct {
 	SenderEmail     string `json:"senderEmail,omitempty"`
 	Sealed          string `json:"sealed,omitempty"`
 	Reason          string `json:"reason,omitempty"`
+	MailboxID       string `json:"mailboxId,omitempty"`
+	MessageID       string `json:"messageId,omitempty"`
+	Sound           string `json:"sound,omitempty"`
+	Count           int    `json:"count,omitempty"`
 }
 
 // BuildPayload returns the JSON body, the apns-push-type and the apns-priority
@@ -239,7 +244,7 @@ type notification struct {
 func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority string, err error) {
 	p := m.Payload
 	n := notification{Type: p.Type, HubID: hubID, ThreadID: p.ThreadID, MessageIDHeader: p.MessageIDHeader, SenderEmail: p.SenderEmail,
-		Sealed: p.Sealed, Reason: p.Reason}
+		Sealed: p.Sealed, Reason: p.Reason, MailboxID: p.MailboxID, MessageID: p.MessageID, Sound: p.Sound, Count: p.Count}
 	switch p.Type {
 	case push.TypeMail:
 		title := p.Title
@@ -249,7 +254,7 @@ func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority
 		n.APS = aps{
 			Alert:          &alert{Title: title, Subtitle: p.Subtitle, Body: p.Body},
 			Badge:          p.Badge,
-			Sound:          "default",
+			Sound:          apnsSound(p.Sound),
 			ThreadID:       p.ThreadID,
 			Category:       "mail", // the app's Archive / Mark as Read buttons
 			MutableContent: 1,
@@ -376,4 +381,31 @@ func classify(status int, reason string) (push.Outcome, bool) {
 		}
 	}
 	return out, false
+}
+
+// apnsSound is aps.sound for a payload's sound: "" (silent) for "none", a
+// bundled file name as is, the default sound otherwise.
+func apnsSound(s string) string {
+	switch {
+	case s == "none":
+		return ""
+	case s == "" || s == "default":
+		return "default"
+	case validSoundFile(s):
+		return s
+	}
+	return "default"
+}
+
+// validSoundFile accepts short plain file names like "chime.wav".
+func validSoundFile(s string) bool {
+	if len(s) > 32 || !strings.HasSuffix(s, ".wav") && !strings.HasSuffix(s, ".caf") && !strings.HasSuffix(s, ".aiff") {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+			return false
+		}
+	}
+	return true
 }

@@ -283,6 +283,14 @@ func BuildMessage(hubID string, m push.Message) ([]byte, error) {
 	if p.Reason != "" {
 		data["reason"] = p.Reason
 	}
+	for k, v := range map[string]string{"mailboxId": p.MailboxID, "messageId": p.MessageID, "sound": p.Sound} {
+		if v != "" {
+			data[k] = v
+		}
+	}
+	if p.Count > 0 {
+		data["count"] = strconv.Itoa(p.Count)
+	}
 	msg := message{
 		Token: m.Token,
 		Data:  data,

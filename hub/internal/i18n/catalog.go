@@ -8,6 +8,8 @@ var catalogs = map[Lang]map[string]string{
 		// ── notifications (platform/push.go, mail/scheduler.go, compose/scheduler.go,
 		//    mail/worker.go, mail/ops.go, automation/alerts.go) ──
 		"New mail":                                      "Neue E-Mail",
+		"1 more new message":                            "1 weitere neue E-Mail",
+		"%s more new messages":                          "%s weitere neue E-Mails",
 		"Follow-up reminder":                            "Erinnerung zum Nachfassen",
 		"A snoozed conversation is back":                "Eine zurückgestellte Konversation ist wieder da",
 		"A message could not be sent":                   "Eine Nachricht konnte nicht gesendet werden",

@@ -284,6 +284,9 @@ func markUpdateJSON(u mailapi.MarkUpdate) map[string]any {
 	if u.Screened != nil {
 		m["screened"] = *u.Screened
 	}
+	if u.NotifyReplies != nil {
+		m["notifyReplies"] = *u.NotifyReplies
+	}
 	for k, v := range map[string]*string{"snoozedUntil": u.SnoozedUntil, "followUpAt": u.FollowUpAt} {
 		if v == nil {
 			continue

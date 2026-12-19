@@ -741,7 +741,7 @@ func parseMarkUpdates(raw json.RawMessage) ([]mailapi.MarkUpdate, error) {
 		if err := json.Unmarshal(m["messageIdHeaders"], &u.MessageIDHeaders); err != nil {
 			return nil, httpx.BadRequest("messageIdHeaders is required")
 		}
-		for k, dst := range map[string]**bool{"pinned": &u.Pinned, "muted": &u.Muted, "screened": &u.Screened} {
+		for k, dst := range map[string]**bool{"pinned": &u.Pinned, "muted": &u.Muted, "screened": &u.Screened, "notifyReplies": &u.NotifyReplies} {
 			if v, ok := m[k]; ok && string(v) != "null" {
 				var b bool
 				if json.Unmarshal(v, &b) != nil {
@@ -802,7 +802,7 @@ func (e *Engine) localSenders(w http.ResponseWriter, r *http.Request, _ ctlRoute
 	return httpx.OK(w, snd)
 }
 
-// localMailboxPatch: displayName, color, notify, sortOrder, paused.
+// localMailboxPatch: displayName, color, notify, sound, sortOrder, paused.
 func (e *Engine) localMailboxPatch(w http.ResponseWriter, r *http.Request, rt ctlRoute, in map[string]json.RawMessage, body []byte) error {
 	p := httpx.MustPrincipal(r)
 	ctx := r.Context()
@@ -814,7 +814,7 @@ func (e *Engine) localMailboxPatch(w http.ResponseWriter, r *http.Request, rt ct
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return httpx.Internal(err)
 	}
-	for _, k := range []string{"displayName", "color", "notify", "sortOrder"} {
+	for _, k := range []string{"displayName", "color", "notify", "sound", "sortOrder"} {
 		if v, ok := in[k]; ok && string(v) != "null" {
 			m[k] = v
 		}
