@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { formatAddress, initials, parseAddress, parseAddressList } from "../src/util/address";
 import { formatBytes, formatFutureDate, formatListDate, formatRelative, formatTime } from "../src/util/dates";
-import { mentionsAttachment, parseMailto } from "../src/util/mailto";
+import { parseMailto } from "../src/util/mailto";
+import { mentionsAttachment } from "../src/util/compose";
 import { buildQuery, currentToken, replaceCurrentToken, tokenizeQuery } from "../src/util/query";
 import { parseSnooze, snoozePresets } from "../src/util/snooze";
 

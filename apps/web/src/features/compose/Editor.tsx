@@ -2,12 +2,14 @@ import { Image } from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor, type UseEditorOptions } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
+import { templateAtCaret } from "@postern/core";
 import type { Template } from "@postern/protocol";
 import { Bold, Italic, Link2, List, ListOrdered, Quote, Strikethrough, Underline, X } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { cx, IconButton } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import { normalizeLink } from "./links";
+import { pasteTakesFiles } from "./paste";
 
 export interface EditorSelection {
   from: number;
@@ -94,8 +96,9 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
       },
       handlePaste: (_view, event) => {
         const take = handlers.current.onFiles;
-        const files = [...(event.clipboardData?.files ?? [])];
-        if (!take || !files.length) return false;
+        const data = event.clipboardData;
+        const files = [...(data?.files ?? [])];
+        if (!take || !pasteTakesFiles(files, data?.getData("text/html") ?? "", data?.getData("text/plain") ?? "")) return false;
         event.preventDefault();
         take(files, files.every((f) => f.type.startsWith("image/")));
         return true;
@@ -124,10 +127,8 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
       const { from, to } = ed.state.selection;
       handlers.current.onSelection?.({ from, to });
       // ;shortcut detection right before the caret
-      const before = ed.state.doc.textBetween(Math.max(0, from - 24), from, "\n", "\n");
-      const m = /(?:^|\s);([\w-]{2,})$/.exec(before);
-      const tpl = m ? handlers.current.templates.find((x) => x.shortcut?.toLowerCase() === m[1]!.toLowerCase()) : undefined;
-      setTemplateHit(tpl ?? null);
+      const before = ed.state.doc.textBetween(Math.max(0, from - 40), from, "\n", "\n");
+      setTemplateHit(templateAtCaret(before, handlers.current.templates) ?? null);
     },
     onSelectionUpdate: ({ editor: ed }) => {
       setTemplateHit(null);
