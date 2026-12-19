@@ -109,7 +109,7 @@ const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /
 /** The demo has no List-Id: a subscription is its sender, as on the Hub for lists without one. */
 const subscriptionKey = (m: Message) => "from:" + m.from.email.toLowerCase();
 
-const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
+const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.notifyReplies", "thread.followUp", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
 
 class HttpError extends Error {
   constructor(
@@ -690,6 +690,7 @@ export class FakeHub {
       inInbox: folderIds.some((f) => this.folders.get(f)?.role === "inbox"),
       pinned: meta.pinned,
       muted: meta.muted,
+      ...(meta.notifyReplies ? { notifyReplies: true } : {}),
       category: meta.category,
       isVip,
       screened: meta.screened,
@@ -795,7 +796,7 @@ export class FakeHub {
   }
 
   /** Deliver a new message (demo live mail). Returns the thread id. */
-  deliver(opts: { mailboxId?: ID; from: { name?: string; email: string }; subject: string; text: string; category?: ThreadSummary["category"]; threadId?: ID }): ID {
+  deliver(opts: { mailboxId?: ID; from: { name?: string; email: string }; subject: string; text: string; category?: ThreadSummary["category"]; threadId?: ID; notify?: boolean }): ID {
     const mbId = opts.mailboxId ?? [...this.mailboxes.keys()][0]!;
     const mb = this.mailboxes.get(mbId)!;
     const tid = opts.threadId ?? this.nid("thr");
@@ -833,7 +834,7 @@ export class FakeHub {
     this.recountFolders();
     this.emitThread(tid);
     const meta = this.meta.get(tid)!;
-    if (!meta.muted && this.settings.notifyMode !== "none") {
+    if (opts.notify !== false && this.wantsNotification(mb, meta, opts.from.email, opts.category ?? "people")) {
       this.notify({
         kind: "mail",
         threadId: tid,
@@ -843,12 +844,39 @@ export class FakeHub {
         from: opts.from,
         title: opts.from.name ?? opts.from.email,
         body: opts.subject,
+        sound: mb.sound ?? "default",
       });
     }
     return tid;
   }
 
-  deliverRandom(): ID {
+  /** Like the Hub: muted stays silent; "Notify me about replies" always notifies; then the mailbox's (or the account's) mode. */
+  private wantsNotification(mb: Mailbox, meta: ThreadMeta, from: string, category: ThreadSummary["category"]): boolean {
+    if (meta.muted) return false;
+    if (meta.notifyReplies) return true;
+    const mode = !mb.notify || mb.notify === "default" ? this.settings.notifyMode : mb.notify;
+    const vip = !!this.contactFor(from)?.vip;
+    if (mode === "all") return true;
+    if (mode === "vip") return vip;
+    if (mode === "people") return vip || category === "people";
+    return false;
+  }
+
+  /**
+   * Demo: a burst of new mail. Like the Hub, more than 10 at once get 10 notifications of their
+   * own and one summary ("12 more new messages") that replaces an older summary.
+   */
+  deliverBurst(count = 14): void {
+    const ids: ID[] = [];
+    for (let i = 0; i < count; i++) ids.push(this.deliverRandom(i < 10));
+    if (count > 10) {
+      const n = count - 10;
+      this.notify({ kind: "mail", title: n === 1 ? "1 more new message" : `${n} more new messages`, body: "Open your Inbox to see them.", count: n });
+    }
+    void ids;
+  }
+
+  deliverRandom(notify = true): ID {
     const pool = [
       { mb: "mbx_work", from: { name: "Priya Raman", email: "priya@northwind.studio" }, subject: "Quick sync before Thursday?", text: "Do you have ten minutes this afternoon to go over your Q4 bet? I want to make sure we frame it well." },
       { mb: "mbx_personal", from: { name: "Sam Ellis", email: "sam.ellis@gmail.com" }, subject: "Found the cabin booking link", text: "Booked it for the same weekend next year. You owe me one canoe ride." },
@@ -857,7 +885,7 @@ export class FakeHub {
       { mb: "mbx_personal", from: { name: "Parcel Post", email: "tracking@parcelpost.delivery" }, subject: "Your parcel is out for delivery", text: "Estimated delivery today between 12:00 and 16:00.", category: "notifications" as const },
     ];
     const p = pool[Math.floor(this.r() * pool.length)]!;
-    return this.deliver({ mailboxId: p.mb, from: p.from, subject: p.subject, text: p.text, category: p.category });
+    return this.deliver({ mailboxId: p.mb, from: p.from, subject: p.subject, text: p.text, category: p.category, notify });
   }
 
   // ───────────────────────────── search ──
@@ -1126,6 +1154,35 @@ export class FakeHub {
         });
         touched = cmd.threadIds;
         break;
+      case "thread.notifyReplies":
+        metaPatch(cmd.threadIds, (m) => {
+          if (cmd.notifyReplies) m.notifyReplies = true;
+          else delete m.notifyReplies;
+        });
+        touched = cmd.threadIds;
+        break;
+      case "thread.reportPhishing": {
+        // Like the Hub: Microsoft mailboxes report to Microsoft; elsewhere the newest message is
+        // forwarded to the report address when one is set. Either way it moves to Spam.
+        let reported = 0;
+        let forwarded = 0;
+        for (const tid of cmd.threadIds) {
+          const msgs = this.threadMessages(tid);
+          if (!msgs.length) continue;
+          if (this.mailboxes.get(msgs.at(-1)!.mailboxId)?.provider === "microsoft") reported++;
+          else if (this.settings.phishingReportAddress) forwarded++;
+        }
+        forThreads(cmd.threadIds, (m) => {
+          const spam = this.folderByRole(m.mailboxId, "spam");
+          return { ...m, folderIds: spam ? [spam.id] : [] };
+        });
+        metaPatch(cmd.threadIds, (m) => {
+          m.pinned = false;
+        });
+        this.recountFolders();
+        for (const tid of cmd.threadIds) this.emitThread(tid);
+        return { id: cmd.id, ok: true, data: { reported, forwarded } };
+      }
       case "thread.followUp":
         metaPatch(cmd.threadIds, (m) => {
           if (cmd.at) m.followUpAt = cmd.at;
@@ -1401,6 +1458,8 @@ export class FakeHub {
       text: rec.text,
       remoteContent: rec.remoteImages === 0 ? "none" : allow ? "loaded" : "blocked",
       trackersBlocked: rec.trackers,
+      ...(rec.trackerNames?.length ? { trackers: rec.trackerNames } : {}),
+      ...(rec.linksCleaned && this.settings.stripLinkTracking !== false ? { linksCleaned: rec.linksCleaned } : {}),
     };
   }
 
@@ -1537,6 +1596,7 @@ export class FakeHub {
       status: "backfilling",
       backfill: { done: false, progress: 0.04 },
       notify: "default",
+      sound: "default",
       sortOrder: this.mailboxes.size,
       createdAt: iso(this.now()),
       folderDelete: provider === "gmail" ? "keep" : "trash",
@@ -1826,7 +1886,7 @@ export class FakeHub {
   // ───────────────────────────── direct mode (control plane) ──
 
   private folderPref(f: Folder): FolderPref {
-    return { id: f.id, mailboxId: f.mailboxId, favorite: f.favorite, hidden: f.hidden, sortOrder: f.sortOrder };
+    return { id: f.id, mailboxId: f.mailboxId, favorite: f.favorite, hidden: f.hidden, sortOrder: f.sortOrder, ...(f.notify !== undefined ? { notify: f.notify } : {}) };
   }
 
   /** Demo ids: deterministic, prefix + 26 base32-ish chars (the Hub uses sha256). */
@@ -1854,6 +1914,10 @@ export class FakeHub {
         const next: Mark = { ...prev, updatedAt: iso(this.now()) };
         if (u.pinned !== undefined) next.pinned = u.pinned;
         if (u.muted !== undefined) next.muted = u.muted;
+        if (u.notifyReplies !== undefined) {
+          if (u.notifyReplies) next.notifyReplies = true;
+          else delete next.notifyReplies;
+        }
         if (u.screened !== undefined) next.screened = u.screened;
         if (u.snoozedUntil !== undefined) {
           if (u.snoozedUntil === null) delete next.snoozedUntil;
@@ -1868,7 +1932,7 @@ export class FakeHub {
             next.followUpSetAt = iso(this.now());
           }
         }
-        const empty = !next.pinned && !next.muted && !next.screened && !next.snoozedUntil && !next.followUpAt;
+        const empty = !next.pinned && !next.muted && !next.notifyReplies && !next.screened && !next.snoozedUntil && !next.followUpAt;
         if (empty) {
           if (this.marks.delete(id)) this.emit("mark", "delete", id);
         } else {
@@ -1883,6 +1947,7 @@ export class FakeHub {
           if (!meta) continue;
           if (u.pinned !== undefined) meta.pinned = u.pinned;
           if (u.muted !== undefined) meta.muted = u.muted;
+          if (u.notifyReplies !== undefined) meta.notifyReplies = u.notifyReplies || undefined;
           if (u.screened !== undefined) meta.screened = u.screened;
           if (u.snoozedUntil !== undefined) meta.snoozedUntil = u.snoozedUntil ?? undefined;
           if (u.followUpAt !== undefined) meta.followUpAt = u.followUpAt ?? undefined;

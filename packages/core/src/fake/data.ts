@@ -44,6 +44,10 @@ export interface BodyRecord {
   /** Remote image URLs referenced by the HTML (blocked unless loaded). */
   remoteImages: number;
   trackers: number;
+  /** Companies behind the trackers (fewer than `trackers` when some are only recognised by shape). */
+  trackerNames?: string[];
+  /** Links whose tracking parameters the Hub removed. */
+  linksCleaned?: number;
 }
 
 export interface AttachmentData {
@@ -57,6 +61,8 @@ export interface ThreadMeta {
   id: ID;
   pinned: boolean;
   muted: boolean;
+  /** "Notify me about replies". */
+  notifyReplies?: boolean;
   snoozedUntil?: string;
   followUpAt?: string;
   /** When a snooze brought the thread back: it sorts as if its newest mail had arrived then. */
@@ -125,6 +131,7 @@ const P = {
   slowfood: { name: "Slow Kitchen Club", email: "recipes@slowkitchen.club" },
   city: { name: "Cityscape Events", email: "weekend@cityscape.events" },
   phish: { name: "Harbor Bank Security", email: "security@harb0r-bank-alerts.com" },
+  impostor: { name: "Priya Raman", email: "priya.raman.office@gmail.com" },
   newsender1: { name: "Leo Brandt", email: "leo@brandt-consulting.de", firstTime: true },
   newsender2: { name: "Marisol Vega", email: "marisol@vegaphoto.studio", firstTime: true },
   newsender3: { name: "Growth Partners", email: "outreach@growthpartners.biz", firstTime: true },
@@ -639,6 +646,18 @@ function newsletterHtml(name: string, accent: string, kicker: string, items: Arr
 </div>`;
 }
 
+const TRACKER_COMPANIES = ["Mailchimp", "HubSpot", "Litmus", "Google"];
+
+/** Demo brand logos (BIMI): a square SVG mark, as a data URL (the Hub serves its proxied copy). */
+function brandLogo(bg: string, letter: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><text x="32" y="43" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">${letter}</text></svg>`;
+  return `data:image/svg+xml;base64,${toBase64(svg)}`;
+}
+const BRANDS: Record<string, { logo: string; verified: boolean }> = {
+  "alerts@harborbank.com": { logo: brandLogo("#0b4f6c", "H"), verified: true },
+  "booking@nordicair.travel": { logo: brandLogo("#c8102e", "N"), verified: false },
+};
+
 const BLURBS = [
   "A thoughtful look at something you probably walk past every day, and why it matters more than it seems.",
   "We spent a month with the people who keep it running. Here's what they taught us.",
@@ -682,6 +701,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     lastSyncAt: iso(new Date(now.getTime() - 40_000)),
     backfill: { done: true, progress: 1 },
     notify: "default",
+    sound: "default",
     sortOrder: i,
     createdAt: iso(new Date(created.getTime() + i * 86400_000)),
     // Gmail deletes only the label; the other providers move a deleted folder's mail to the trash.
@@ -876,16 +896,22 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
       let html: string;
       let remoteImages = 0;
       let trackers = 0;
+      let trackerNames: string[] | undefined;
+      let linksCleaned: number | undefined;
       if (extra.newsletter) {
         html = newsletterHtml(from.name ?? "", extra.newsletter.accent, extra.newsletter.kicker, extra.newsletter.items, extra.newsletter.images);
         remoteImages = extra.newsletter.images + 1;
         trackers = 1 + Math.floor(r() * 3);
+        // Named like the Hub names them; a 1-px image of nobody known stays unnamed.
+        const n = trackers - (idn % 3 === 0 ? 1 : 0);
+        trackerNames = TRACKER_COMPANIES.slice(idn % TRACKER_COMPANIES.length).concat(TRACKER_COMPANIES).slice(0, n);
+        linksCleaned = 1 + (idn % 4);
       } else {
         const sig = fromMe ? `<p style="color:#666">${SIGS[tpl.mb]}</p>` : "";
         html = `<div>${paragraphsHtml(m.body)}${sig}</div>`;
       }
       const text = m.body;
-      bodies.set(mid, { html, text, remoteImages, trackers });
+      bodies.set(mid, { html, text, remoteImages, trackers, ...(trackerNames ? { trackerNames } : {}), ...(linksCleaned ? { linksCleaned } : {}) });
       const to = (m.to ?? (fromMe ? [] : ["me"])).map((k) => personAddr(k, me));
       const cc = (m.cc ?? []).map((k) => personAddr(k, me));
       const msg: Message = {
@@ -919,7 +945,9 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
             : { url: `https://${from.email.split("@")[1]}/unsubscribe?u=8812`, oneClick: true },
         warnings: isLast ? (tpl.warnings ?? []) : [],
         bodyState: "available",
+        ...(BRANDS[from.email] ? { brand: BRANDS[from.email] } : {}),
       };
+      if (m.from === "impostor") msg.replyTo = [{ email: "payments@quick-settle.biz" }];
       if (P[m.from as PKey] && (P[m.from as PKey] as Person).firstTime) {
         msg.warnings = [...msg.warnings, { kind: "first_time_sender", message: `First message from ${from.email}.` }];
       }
@@ -1074,6 +1102,20 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
       msgs: r() > 0.5 ? [{ from, body }, { from: "me", to: [from], body: "Thanks — sounds good to me." }] : [{ from, body }],
     });
   }
+  // Someone using a colleague's name from an address she never used, replies going elsewhere.
+  buildThread({
+    mb: "work",
+    subject: "Urgent: wire transfer before 5pm",
+    category: "people",
+    daysAgo: 0,
+    hour: 7,
+    unread: true,
+    warnings: [
+      { kind: "impersonation", message: "Priya Raman is in your contacts, but she has never written from priya.raman.office@gmail.com." },
+      { kind: "reply_to_mismatch", message: "Replies go to payments@quick-settle.biz, not to the sender." },
+    ],
+    msgs: [{ from: "impostor", to: ["me"], body: "Jordan, I need you to send a payment to a new supplier today. I'm in meetings all afternoon, so reply here and I'll send the details." }],
+  });
   // Spam
   for (const [i, s] of ["You have (1) unclaimed reward", "Last chance: 90% off designer watches", "Invoice overdue — action required"].entries()) {
     buildThread({ mb: i === 1 ? "work" : "personal", subject: s, category: "notifications", daysAgo: i * 2, loc: "spam", msgs: [{ from: "newsender3", body: "Click here to claim now." }] });

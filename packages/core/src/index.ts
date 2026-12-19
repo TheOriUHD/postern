@@ -21,6 +21,8 @@ export * from "./util/compose";
 export * from "./util/edge";
 export * from "./util/images";
 export * from "./util/version";
+export * from "./util/linkTracking";
+export * from "./util/recipientChecks";
 export * from "./engine";
 export * from "./attachments";
 export * from "./zeroaccess";
