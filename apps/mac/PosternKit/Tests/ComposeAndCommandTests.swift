@@ -145,6 +145,16 @@ struct DraftHTMLTests {
         #expect(DraftHTML.quoteInner(p.quote).hasPrefix(#"<div class="mc-attribution">"#))
     }
 
+    /// The German attribution line the Hub writes for German users (FEATURE-DEPTH bug 41).
+    @Test func findsTheGermanAttributionLine() {
+        let bare = "<p>Gerne.</p><p>Am Mo., 2. Nov. 2026 um 11:04 schrieb Bob &lt;bob@b.test&gt;:</p><blockquote><p>Hallo</p></blockquote>"
+        let p = DraftHTML.split(bare, reply: true)
+        #expect(p.body == "<p>Gerne.</p>")
+        #expect(p.quote.contains("schrieb Bob"))
+        // "schrieb" in a sentence is the user's own text.
+        #expect(DraftHTML.split("<p>Er schrieb mir gestern das hier</p><blockquote><p>Zitat</p></blockquote>", reply: true).quote.isEmpty)
+    }
+
     @Test func joinRoundTrips() {
         let parts = DraftHTML.Parts(body: "<p>Hello <b>there</b></p>", signature: "<p>Pat</p>", quote: #"<div class="mc-quote"><blockquote>x</blockquote></div>"#)
         let html = DraftHTML.join(parts)
