@@ -186,7 +186,7 @@ export function TemplateEditor({ tpl, onClose }: { tpl: Template | null; onClose
           <span className="label">{t("Text")}</span>
           <Menu>
             <MenuTrigger asChild>
-              <button type="button" className="btn btn-sm btn-ghost" onMouseDown={(e) => e.preventDefault()}>
+              <button type="button" className="btn btn-sm btn-ghost">
                 <Braces aria-hidden /> {t("Insert placeholder")}
               </button>
             </MenuTrigger>
