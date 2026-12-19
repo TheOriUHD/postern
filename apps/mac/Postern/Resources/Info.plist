@@ -30,6 +30,16 @@
 				<string>mailto</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>Postern Link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>postern</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
@@ -46,6 +56,28 @@
 	</dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>Postern</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>New Postern Message With Selection</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>newMessageWithSelection</string>
+			<key>NSPortName</key>
+			<string>Postern</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+				<string>public.plain-text</string>
+				<string>public.file-url</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>
@@ -53,7 +85,10 @@
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>app.postern.conversation</string>
+		<string>app.postern.draft</string>
 	</array>
+	<key>PosternAppGroup</key>
+	<string>$(DEVELOPMENT_TEAM).app.postern.shared</string>
 	<key>PosternVersion</key>
 	<string>$(POSTERN_VERSION)</string>
 </dict>

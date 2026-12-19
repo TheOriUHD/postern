@@ -109,8 +109,15 @@ struct PosternApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var session: AppSession?
+    private let services = ServicesProvider()
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AppleIntegration.becameActive()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = services
+        NSUpdateDynamicServices()
         if let s = Self.session {
             RemotePush.shared.session = s
             SystemIntegration.shared.start(session: s)
@@ -162,14 +169,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// Handoff: a conversation open on another Mac.
+    /// Handoff (a conversation or a draft open on the iPhone, iPad or another Mac) and Spotlight results.
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
                      restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
-        guard userActivity.activityType == SystemIntegration.conversationActivity else { return false }
-        let info = userActivity.userInfo as? [String: Any] ?? [:]
-        // Thread ids belong to each device's engine: the Message-ID finds this Mac's own thread.
-        SystemIntegration.shared.open(threadId: nil, messageIdHeader: info["messageIdHeader"] as? String)
-        return true
+        AppleIntegration.continue(userActivity, session: Self.session)
     }
 }
 

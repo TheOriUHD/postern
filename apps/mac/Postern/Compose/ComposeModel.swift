@@ -2,6 +2,7 @@ import AppKit
 import Observation
 import OSLog
 import PosternKit
+import PosternShared
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -13,6 +14,8 @@ struct ComposeRequest: Codable, Hashable, Sendable {
         case draft(id: ID)
         /// A mailto: link (recipients, subject, text).
         case mailto(MailtoLink)
+        /// What another app shared (Share menu, Services): text and files kept in the App Group.
+        case share(id: String)
     }
 
     var id = UUID()
@@ -51,6 +54,8 @@ final class ComposeModel: Identifiable {
 
     private(set) var draftId: PosternKit.ID
     private var created = false
+    /// The draft as saved on the Hub, for Handoff to another device (nil until it is saved).
+    var handoffDraftId: ID? { created ? draftId : nil }
     private var baseUpdatedAt: String?
 
     var identityId: ID? { didSet { if identityId != oldValue { identityChanged(from: oldValue) } } }
@@ -163,6 +168,18 @@ final class ComposeModel: Identifiable {
             editor.setHTML(link.body.isEmpty ? DraftHTML.emptyBody : link.bodyHTML, images: [:])
             // The link's content is worth keeping as a draft even before the first keystroke.
             if !link.to.isEmpty || !link.subject.isEmpty || !link.body.isEmpty { changedAfterLoad = true }
+        case .share(let id):
+            identityId = store.defaultIdentity?.id
+            signature = nonEmpty(identity?.signatureHtml)
+            if let (share, files) = PendingShares.load(id) {
+                subject = share.subject
+                editor.setHTML(share.text.isEmpty ? DraftHTML.emptyBody : MailtoLink.textToHTML(share.text), images: [:])
+                attach(urls: files)
+                PendingShares.remove(id)
+                changedAfterLoad = true
+            } else {
+                editor.setHTML(DraftHTML.emptyBody, images: [:])
+            }
         case .reply(let mode, let messageId, let threadId):
             self.threadId = threadId
             replyMode = mode

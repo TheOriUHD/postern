@@ -1,5 +1,6 @@
 import AppKit
 import PosternKit
+import PosternShared
 import QuickLookUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -22,6 +23,7 @@ struct ComposeWindowRoot: View {
 
 private struct ComposeWindowContent: View {
     @State private var model: ComposeModel
+    @Environment(AppSession.self) private var session
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.dismiss) private var dismiss
 
@@ -48,6 +50,15 @@ private struct ComposeWindowContent: View {
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(windowSubtitle)
         .task { await model.load() }
+        // Handoff: the draft, once saved, can be finished on the iPhone, iPad or another Mac.
+        .userActivity(PosternActivity.draft, isActive: model.handoffDraftId != nil && !session.isDemo) { activity in
+            activity.title = model.windowTitle
+            activity.isEligibleForHandoff = true
+            activity.isEligibleForSearch = false
+            activity.isEligibleForPublicIndexing = false
+            activity.userInfo = ["draftId": model.handoffDraftId ?? "", "hubUrl": session.saved?.hubURL ?? ""]
+            activity.requiredUserInfoKeys = ["draftId"]
+        }
         .onDisappear {
             // Closing the window keeps the draft.
             Task { await model.closeAndKeep() }
