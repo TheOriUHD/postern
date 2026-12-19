@@ -788,10 +788,23 @@ final class BodyEditor: NSObject, UITextViewDelegate {
         }
         let text: NSAttributedString = isPlain
             ? NSAttributedString(string: RichTextHTML.plainText(t.html).trimmingCharacters(in: .newlines), attributes: textView.typingAttributes)
-            : trimmedTrailingNewline(editorText(t.html, uploads: []))
+            : fragment(editorText(t.html, uploads: []), replacing: range)
         trigger = nil
         replace(range, with: text)
         onTemplate(t)
+    }
+
+    /// Formatted text going in at `range`: several paragraphs (a list, say) end their own line,
+    /// so the text after the caret stays a paragraph of its own instead of joining the last one.
+    private func fragment(_ s: NSMutableAttributedString, replacing range: NSRange) -> NSMutableAttributedString {
+        let text = trimmedTrailingNewline(s)
+        let end = NSMaxRange(range)
+        let ns = storage.string as NSString
+        if text.string.contains("\n"), end < ns.length, ns.character(at: end) != 0x0A,
+           let last = text.length > 0 ? text.attributes(at: text.length - 1, effectiveRange: nil) : nil {
+            text.append(NSAttributedString(string: "\n", attributes: last))
+        }
+        return text
     }
 
     private func trimmedTrailingNewline(_ s: NSMutableAttributedString) -> NSMutableAttributedString {
@@ -818,7 +831,7 @@ final class BodyEditor: NSObject, UITextViewDelegate {
     fileprivate func paste(html: String) {
         let text = editorText(html, uploads: [])
         guard text.length > 0 else { return }
-        replace(textView.selectedRange, with: trimmedTrailingNewline(text))
+        replace(textView.selectedRange, with: fragment(text, replacing: textView.selectedRange))
         adoptAttachments()
     }
 
