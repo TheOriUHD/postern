@@ -18,7 +18,7 @@ struct ComposeSheet: View {
     @State private var pickingPhotos = false
     @State private var scheduling: Scheduling?
     /// The questions still to ask before sending, one alert each.
-    @State private var asking: [String] = []
+    @State private var asking: [ComposeModel.SendQuestion] = []
     /// Why it can't be sent yet (an address the Hub would refuse).
     @State private var blocked: String?
     @State private var confirmDiscard = false
@@ -41,15 +41,16 @@ struct ComposeSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipientField(label: "To", store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $addressFocus, field: .to) {
+                    RecipientField(label: "To", store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $addressFocus, field: .to, external: external) {
                         if !showCc && model.cc.isEmpty && model.bcc.isEmpty {
                             Button("Cc/Bcc") { showCc = true }.font(.subheadline)
                         }
                     }
                     if showCc || !model.cc.isEmpty || !model.bcc.isEmpty {
-                        RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, text: $model.typedCc, commit: { model.commit(\.typedCc, into: \.cc) }, focus: $addressFocus, field: .cc) { EmptyView() }
-                        RecipientField(label: String(localized: "Bcc"), store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $addressFocus, field: .bcc) { EmptyView() }
+                        RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, text: $model.typedCc, commit: { model.commit(\.typedCc, into: \.cc) }, focus: $addressFocus, field: .cc, external: external) { EmptyView() }
+                        RecipientField(label: String(localized: "Bcc"), store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $addressFocus, field: .bcc, external: external) { EmptyView() }
                     }
+                    recipientHints
                     from
                     TextField("Subject", text: $model.subject)
                         .focused($focus, equals: .subject)
@@ -157,11 +158,11 @@ struct ComposeSheet: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .alert("Send anyway?", isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } })) {
+        .alert(asking.first?.title ?? "", isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } })) {
             Button("Send") { answered() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(asking.first ?? "")
+            Text(asking.first?.message ?? "")
         }
         .alert("Can’t send yet", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
             Button("OK", role: .cancel) {}
@@ -239,6 +240,27 @@ struct ComposeSheet: View {
         guard model.signature != nil else { return String(localized: "No Signature") }
         if let id = model.signatureID, let s = model.signatures.first(where: { $0.id == id }) { return s.name }
         return String(localized: "Edited for This Message")
+    }
+
+    /// Recipients outside the sending identity's organisation (amber chips).
+    private var external: Set<String> { model.recipientChecks.external }
+
+    /// "2 recipients are outside example.com", "You’re replying to 14 people", Bcc hints.
+    @ViewBuilder
+    private var recipientHints: some View {
+        let hints = model.recipientChecks.hints
+        if !hints.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(hints, id: \.self) { h in
+                    Label(h, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange.mix(with: .primary, by: 0.3))
+                }
+            }
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+        }
     }
 
     private var from: some View {
@@ -369,7 +391,9 @@ struct ComposeSheet: View {
             Button("Send", systemImage: "arrow.up") {
                 model.commitRecipients()
                 if let b = model.blocker { blocked = b; return }
-                let w = model.warnings
+                // Each question in turn: a missing subject, a forgotten attachment, then the
+                // recipients ("Send this message?").
+                let w = model.sendQuestions
                 if w.isEmpty { send() } else { asking = w }
             }
             .disabled(!model.canSend)
@@ -449,6 +473,8 @@ private struct RecipientField<Accessory: View>: View {
     let commit: () -> Void
     @Binding var focus: ComposeSheet.Field?
     let field: ComposeSheet.Field
+    /// Lower-cased addresses outside the organisation: an amber chip.
+    var external: Set<String> = []
     @ViewBuilder let accessory: () -> Accessory
 
     @State private var suggestions: [Address] = []
@@ -461,7 +487,9 @@ private struct RecipientField<Accessory: View>: View {
                     ForEach(addresses, id: \.email) { a in
                         // Tap to edit; hold for the rest.
                         Button { edit(a) } label: {
-                            Chip(text: a.displayName, color: Recipients.isAddress(a.email) ? .accentColor : .red)
+                            let outside = external.contains(a.email.trimmingCharacters(in: .whitespaces).lowercased())
+                            Chip(text: a.displayName, color: !Recipients.isAddress(a.email) ? .red : outside ? .orange : .accentColor,
+                                 symbol: outside ? "building.2" : nil)
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
@@ -470,7 +498,8 @@ private struct RecipientField<Accessory: View>: View {
                             Button("Copy Address", systemImage: "doc.on.doc") { UIPasteboard.general.string = a.email }
                             Button("Remove", systemImage: "trash", role: .destructive) { remove(a) }
                         }
-                        .accessibilityLabel("\(a.displayName), \(a.email)")
+                        .accessibilityLabel(external.contains(a.email.trimmingCharacters(in: .whitespaces).lowercased())
+                            ? String(localized: "\(a.displayName), \(a.email), outside your organisation") : "\(a.displayName), \(a.email)")
                         .accessibilityHint("Edits this address")
                     }
                     AddressInput(label: label, text: $text, wantsFocus: focus == field,

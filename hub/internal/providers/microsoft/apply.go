@@ -44,6 +44,10 @@ func (a *Adapter) Apply(ctx context.Context, op provider.Operation) (provider.Op
 	case provider.OpTrash:
 		return a.moveAll(ctx, op.Refs, "deleteditems")
 	case provider.OpSpam:
+		if op.Value {
+			// "Report phishing": Microsoft learns of it and moves it to Junk.
+			return a.reportPhishing(ctx, op.Refs)
+		}
 		return a.moveAll(ctx, op.Refs, "junkemail")
 	case provider.OpMove:
 		if op.TargetFolderRemoteID == "" {
@@ -387,4 +391,35 @@ func (a *Adapter) CreateFolder(ctx context.Context, name, parentRemoteID string)
 	a.folders[f.RemoteID] = folderInfo{Folder: f}
 	a.mu.Unlock()
 	return f, nil
+}
+
+// reportPhishing reports messages to Microsoft as phishing (Graph
+// reportMessage, which also moves them to Junk Email). Messages the report
+// fails for (an account or Graph version without it) are moved to Junk
+// Email like spam.
+func (a *Adapter) reportPhishing(ctx context.Context, refs []provider.MessageRef) (provider.OperationResult, error) {
+	reqs := make([]batchRequest, len(refs))
+	for i, r := range refs {
+		reqs[i] = newBatchRequest(http.MethodPost, msgPath(r)+"/reportMessage",
+			map[string]any{"IsMessageMoveRequested": true, "ReportAction": "phish"})
+	}
+	res, err := a.batch(ctx, reqs)
+	if err != nil {
+		return provider.OperationResult{}, err
+	}
+	var rest []provider.MessageRef
+	for i, r := range res {
+		if r.Err == nil {
+			continue
+		}
+		if provider.IsAuthError(r.Err) {
+			return provider.OperationResult{}, r.Err
+		}
+		rest = append(rest, refs[i])
+	}
+	if len(rest) == 0 {
+		// Reported messages got new ids in Junk Email; the next sync finds them.
+		return provider.OperationResult{}, nil
+	}
+	return a.moveAll(ctx, rest, "junkemail")
 }

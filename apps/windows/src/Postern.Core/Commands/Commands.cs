@@ -43,6 +43,10 @@ public sealed record MailCommand
     public static MailCommand Snooze(IReadOnlyList<string> t, DateTimeOffset? until) => new() { Type = "thread.snooze", ThreadIds = t, When = until };
     public static MailCommand Pin(IReadOnlyList<string> t, bool pinned) => new() { Type = "thread.pin", ThreadIds = t, Value = pinned };
     public static MailCommand Mute(IReadOnlyList<string> t, bool muted) => new() { Type = "thread.mute", ThreadIds = t, Value = muted };
+    /// <summary>"Notify me about replies" on or off (a control command like mute).</summary>
+    public static MailCommand NotifyReplies(IReadOnlyList<string> t, bool on) => new() { Type = "thread.notifyReplies", ThreadIds = t, Value = on };
+    /// <summary>Moves to spam and reports (Microsoft: Graph reportMessage; elsewhere forwarded to phishingReportAddress when set).</summary>
+    public static MailCommand ReportPhishing(IReadOnlyList<string> t) => new() { Type = "thread.reportPhishing", ThreadIds = t };
     public static MailCommand FollowUp(IReadOnlyList<string> t, DateTimeOffset? at) => new() { Type = "thread.followUp", ThreadIds = t, When = at };
     public static MailCommand Unsubscribe(string threadId) => new() { Type = "thread.unsubscribe", ThreadId = threadId };
     public static MailCommand MarkMessagesRead(IReadOnlyList<string> m, bool read) => new() { Type = "message.markRead", MessageIds = m, Value = read };
@@ -94,6 +98,8 @@ public sealed record MailCommand
             case "thread.snooze": o["threadIds"] = Arr(ThreadIds); o["until"] = Date(When); break;
             case "thread.pin": o["threadIds"] = Arr(ThreadIds); o["pinned"] = Value ?? true; break;
             case "thread.mute": o["threadIds"] = Arr(ThreadIds); o["muted"] = Value ?? true; break;
+            case "thread.notifyReplies": o["threadIds"] = Arr(ThreadIds); o["notifyReplies"] = Value ?? true; break;
+            case "thread.reportPhishing": o["threadIds"] = Arr(ThreadIds); break;
             case "thread.followUp": o["threadIds"] = Arr(ThreadIds); o["at"] = Date(When); break;
             case "thread.unsubscribe": o["threadId"] = ThreadId; break;
             case "message.markRead": o["messageIds"] = Arr(MessageIds); o["read"] = Value ?? true; break;
@@ -153,6 +159,7 @@ public static class CommandLogic
             "thread.spam" => cmd.Value == true
                 ? t with { InInbox = false, Pinned = false, FolderIds = FoldersByRole(c, t.MailboxIds, FolderRoles.Spam) }
                 : t with { InInbox = true, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Spam).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Inbox))) },
+            "thread.reportPhishing" => t with { InInbox = false, Pinned = false, FolderIds = FoldersByRole(c, t.MailboxIds, FolderRoles.Spam) },
             "thread.delete" => null,
             "thread.move" => c.Folder(cmd.FolderId!) is { } target
                 ? t with { InInbox = target.Role == FolderRoles.Inbox, FolderIds = Uniq(t.FolderIds.Where(id => c.Folder(id) is not { } f || f.MailboxId != target.MailboxId).Append(target.Id)) }
@@ -161,6 +168,7 @@ public static class CommandLogic
             "thread.snooze" => cmd.When is { } u ? t with { SnoozedUntil = u } : t with { SnoozedUntil = null, InInbox = true },
             "thread.pin" => t with { Pinned = cmd.Value == true },
             "thread.mute" => t with { Muted = cmd.Value == true },
+            "thread.notifyReplies" => t with { NotifyReplies = cmd.Value == true },
             "thread.followUp" => t with { FollowUpAt = cmd.When },
             // ThreadIds here are only the loaded rows to show read at once (not sent).
             "view.markAllRead" or "folder.markAllRead" => t with { UnreadCount = 0 },
@@ -198,6 +206,11 @@ public static class CommandLogic
                 return RestoreLocation(Threads(), FolderRoles.Trash);
             case "thread.spam":
                 return read ? RestoreLocation(Threads(), FolderRoles.Spam) : NonEmpty(MailCommand.Spam(cmd.ThreadIds, true));
+            case "thread.reportPhishing":
+                // The report itself can't be taken back; the conversation comes back out of Spam.
+                return RestoreLocation(Threads(), FolderRoles.Spam);
+            case "thread.notifyReplies":
+                return NonEmpty(MailCommand.NotifyReplies(Ids(Threads().Where(t => (t.NotifyReplies == true) != read)), !read));
             case "thread.move":
                 return RestoreLocation(Threads());
             case "thread.tag":

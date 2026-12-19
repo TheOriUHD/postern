@@ -1,6 +1,8 @@
 import PosternKit
 import SwiftUI
 import UIKit
+import AVFoundation
+import AudioToolbox
 
 extension AccountsMailbox.Notify {
     var choiceLabel: String {
@@ -8,6 +10,7 @@ extension AccountsMailbox.Notify {
         case .default: String(localized: "Use global setting")
         case .all: String(localized: "All new mail")
         case .vip: String(localized: "VIPs only")
+        case .people: String(localized: "People only")
         case .none: String(localized: "Off")
         }
     }
@@ -17,7 +20,41 @@ extension AccountsMailbox.Notify {
         case .default: String(localized: "Global")
         case .all: String(localized: "All")
         case .vip: "VIPs"
+        case .people: String(localized: "People")
         case .none: String(localized: "Off")
+        }
+    }
+}
+
+extension AccountsMailbox.Sound {
+    var choiceLabel: String {
+        switch self {
+        case .default: String(localized: "Default")
+        case .chime: String(localized: "Chime")
+        case .bell: String(localized: "Bell")
+        case .ping: String(localized: "Ping")
+        case .none: String(localized: "None (no sound)")
+        }
+    }
+}
+
+/// Plays a mailbox sound once, so it can be heard while picking it.
+@MainActor
+enum MailboxSoundPreview {
+    private static var player: AVAudioPlayer?
+
+    static func play(_ sound: AccountsMailbox.Sound) {
+        player?.stop()
+        player = nil
+        switch sound {
+        case .none: return
+        case .default:
+            AudioServicesPlaySystemSound(1007) // the system's notification sound
+        default:
+            guard let name = sound.fileName, let url = Bundle.main.url(forResource: name, withExtension: nil) else { return }
+            try? AVAudioSession.sharedInstance().setCategory(.ambient)
+            player = try? AVAudioPlayer(contentsOf: url)
+            player?.play()
         }
     }
 }
@@ -40,13 +77,18 @@ struct NotificationSettings: View {
             }
             .selectionDisabled()
 
-            Section("New mail") {
+            Section {
                 Picker("Notify me about", selection: model.binding(\.notifyMode, .notifyMode) { .string($0.rawValue) }) {
                     Text("All new mail").tag(SettingsAccount.NotifyMode.all)
                     Text("VIPs only").tag(SettingsAccount.NotifyMode.vip)
+                    Text("People only").tag(SettingsAccount.NotifyMode.people)
                     Text("Off").tag(SettingsAccount.NotifyMode.none)
                 }
                 Toggle("Show sender and subject", isOn: model.binding(\.notifyPreviewOnMobile, .notifyPreviewOnMobile) { .bool($0) })
+            } header: {
+                Text("New mail")
+            } footer: {
+                if model.account.notifyMode == .people { Text("Not newsletters or automated mail") }
             }
             .selectionDisabled()
 

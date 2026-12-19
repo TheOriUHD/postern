@@ -103,8 +103,8 @@ public sealed class NotificationsPage : SettingsPage
         _page.Body.Children.Clear();
 
         var what = SettingsUi.Section(_page.Body, Loc.Get("Notif_SectionWhat"), id: "notifications-section-what");
-        what.Children.Add(SettingsUi.Card(Loc.Get("Notif_NotifyAbout"), null,
-            _live.Choice([("all", Loc.Get("Notif_ModeAll")), ("vip", Loc.Get("Notif_ModeVip")), ("none", Loc.Get("Notif_ModeNone"))], () => Ctx.A("notifyMode", "all"), v => _ = Ctx.SetAccountAsync("notifyMode", v), Loc.Get("Notif_NotifyAbout"), "notifications-mode"),
+        what.Children.Add(SettingsUi.Card(Loc.Get("Notif_NotifyAbout"), _live.Visible(SettingsUi.Caption(Loc.Get("Notif_ModePeopleDesc")), () => Ctx.A("notifyMode", "all") == "people"),
+            _live.Choice([("all", Loc.Get("Notif_ModeAll")), ("people", Loc.Get("Notif_ModePeople")), ("vip", Loc.Get("Notif_ModeVip")), ("none", Loc.Get("Notif_ModeNone"))], () => Ctx.A("notifyMode", "all"), v => _ = Ctx.SetAccountAsync("notifyMode", v), Loc.Get("Notif_NotifyAbout"), "notifications-mode"),
             Glyphs.Bell, "notifications-mode-card"));
 
         var times = SettingsUi.HStack(8,

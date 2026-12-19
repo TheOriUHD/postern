@@ -127,7 +127,7 @@ func (s *Service) ApplyControl(ctx context.Context, userID, entity, op, id strin
 				return err
 			}
 			return s.writeFolderPref(ctx, tx, userID, &folderPrefRow{FolderID: id, MailboxID: fp.MailboxID, Favorite: fp.Favorite,
-				Hidden: fp.Hidden, SortOrder: fp.SortOrder, Color: fp.Color})
+				Hidden: fp.Hidden, SortOrder: fp.SortOrder, Color: fp.Color, Notify: fp.Notify})
 		case entMark:
 			var m *markRow
 			if del {
@@ -291,7 +291,7 @@ func (s *Service) ReplaceControl(ctx context.Context, userID string, snapshot ma
 			for _, fp := range list {
 				keep[fp.ID] = true
 				if err := s.writeFolderPref(ctx, tx, userID, &folderPrefRow{FolderID: fp.ID, MailboxID: fp.MailboxID,
-					Favorite: fp.Favorite, Hidden: fp.Hidden, SortOrder: fp.SortOrder, Color: fp.Color}); err != nil {
+					Favorite: fp.Favorite, Hidden: fp.Hidden, SortOrder: fp.SortOrder, Color: fp.Color, Notify: fp.Notify}); err != nil {
 					return err
 				}
 			}
@@ -477,6 +477,10 @@ func (s *Service) mirrorMailbox(ctx context.Context, userID string, in Mailbox) 
 	if color == "" {
 		color = mailboxPalette[0]
 	}
+	sound := in.Sound
+	if !validSound(sound) {
+		sound = "default"
+	}
 	created := in.CreatedAt
 	if created == "" {
 		created = store.Now()
@@ -500,6 +504,9 @@ func (s *Service) mirrorMailbox(ctx context.Context, userID string, in Mailbox) 
 				store.FormatTime(s.nowUTC())); err != nil {
 				return err
 			}
+			if _, err := tx.Exec(`UPDATE mail_mailboxes SET sound = ? WHERE id = ?`, sound, in.ID); err != nil {
+				return err
+			}
 			return s.emitMailbox(ctx, tx, userID, in.ID)
 		}
 		if err != nil {
@@ -513,8 +520,8 @@ func (s *Service) mirrorMailbox(ctx context.Context, userID string, in Mailbox) 
 		bump := fingerprint(cur) != fingerprint(&next) || cur.Status == StatusAuthError || in.Status == StatusConnecting
 		wake = bump || cur.Paused != paused
 		if _, err := tx.Exec(`UPDATE mail_mailboxes SET email = ?, display_name = ?, provider = ?, provider_label = ?, color = ?,
-			notify = ?, sort_order = ?, paused = ?, config = ?, updated_at = ? WHERE id = ?`,
-			in.Email, in.DisplayName, in.Provider, in.ProviderLabel, color, notify, in.SortOrder, b2i(paused), jsonString(cfg),
+			notify = ?, sound = ?, sort_order = ?, paused = ?, config = ?, updated_at = ? WHERE id = ?`,
+			in.Email, in.DisplayName, in.Provider, in.ProviderLabel, color, notify, sound, in.SortOrder, b2i(paused), jsonString(cfg),
 			store.Now(), in.ID); err != nil {
 			return err
 		}

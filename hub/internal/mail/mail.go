@@ -15,6 +15,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"postern/hub/internal/mail/bimi"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -75,6 +76,10 @@ type Service struct {
 	bgCtx    context.Context
 	bgCancel context.CancelFunc
 	bgWG     bgGroup
+	// BIMI lookups in progress by domain (brand.go).
+	brandMu      sync.Mutex
+	brandFlights map[string]bool
+	brandLookup  *bimi.Lookup // tests replace the network side
 	// Body downloads in progress by user+message (bodies.go).
 	flightMu sync.Mutex
 	flights  map[string]*bodyFlight

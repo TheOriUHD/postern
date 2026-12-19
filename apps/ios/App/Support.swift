@@ -65,14 +65,23 @@ enum MailDate {
 struct Avatar: View {
     let address: Address
     var size: CGFloat = 40
+    /// The sender's BIMI logo: it wins over photos and site icons, with a check mark when verified.
+    var brand: BrandLogo?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let pictures = SenderPictures.shared
-        let photo = pictures.photo(address.email)
-        let site = photo == nil ? pictures.site(address.email) : nil
+        let logo = brand.flatMap { pictures.brand($0.logo) }
+        let photo = logo == nil ? pictures.photo(address.email) : nil
+        let site = photo == nil && logo == nil ? pictures.site(address.email) : nil
         Group {
-            if let photo {
+            if let logo {
+                Image(uiImage: logo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .background(.white)
+            } else if let photo {
                 Image(uiImage: photo).resizable().scaledToFill()
             } else if let icon = site.flatMap({ pictures.icons[$0] }) {
                 Image(uiImage: icon)
@@ -88,8 +97,25 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .overlay(alignment: .bottomTrailing) {
+            if logo != nil, brand?.verified == true {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: size * 0.34))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .blue)
+                    .offset(x: size * 0.06, y: size * 0.06)
+            }
+        }
         .accessibilityHidden(true)
         .task(id: site) { if let site { await pictures.loadIcon(site) } }
+        .task(id: brand?.logo) { if let logo = brand?.logo { await pictures.loadBrand(logo) } }
+    }
+
+    /// "Verified sender: example.com" when a verified brand logo stands for the sender.
+    static func verifiedLabel(_ address: Address, brand: BrandLogo?) -> String? {
+        guard brand?.verified == true, SenderPictures.shared.brand(brand!.logo) != nil else { return nil }
+        let domain = address.email.split(separator: "@").last.map(String.init) ?? address.email
+        return String(localized: "Verified sender: \(domain)")
     }
 
     private var initialsCircle: some View {

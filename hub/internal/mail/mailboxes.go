@@ -437,11 +437,17 @@ func (s *Service) hPatchMailbox(w http.ResponseWriter, r *http.Request) error {
 		}
 		if req.Notify != nil {
 			switch *req.Notify {
-			case "default", "all", "vip", "none":
+			case "default", "all", "vip", "people", "none":
 				m.Notify = *req.Notify
 			default:
 				return httpx.BadRequest("Invalid notify value")
 			}
+		}
+		if req.Sound != nil {
+			if !validSound(*req.Sound) {
+				return httpx.BadRequest("Invalid sound")
+			}
+			m.Sound = *req.Sound
 		}
 		if req.SortOrder != nil {
 			m.SortOrder = *req.SortOrder
@@ -450,8 +456,8 @@ func (s *Service) hPatchMailbox(w http.ResponseWriter, r *http.Request) error {
 			m.Paused = *req.Paused
 			wake = true
 		}
-		if _, err := tx.Exec(`UPDATE mail_mailboxes SET display_name = ?, color = ?, notify = ?, sort_order = ?, paused = ?, updated_at = ? WHERE id = ?`,
-			m.DisplayName, m.Color, m.Notify, m.SortOrder, b2i(m.Paused), store.Now(), id); err != nil {
+		if _, err := tx.Exec(`UPDATE mail_mailboxes SET display_name = ?, color = ?, notify = ?, sound = ?, sort_order = ?, paused = ?, updated_at = ? WHERE id = ?`,
+			m.DisplayName, m.Color, m.Notify, m.Sound, m.SortOrder, b2i(m.Paused), store.Now(), id); err != nil {
 			return err
 		}
 		out = m.api()
@@ -810,4 +816,13 @@ func (s *Service) addOAuthMailboxFromDevice(w http.ResponseWriter, r *http.Reque
 		return err
 	}
 	return httpx.OK(w, m.api())
+}
+
+// validSound reports a protocol MailboxSound.
+func validSound(s string) bool {
+	switch s {
+	case "default", "chime", "bell", "ping", "none":
+		return true
+	}
+	return false
 }

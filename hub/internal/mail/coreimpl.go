@@ -288,6 +288,8 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/messages/{id}/attachments.zip", a, s.hAttachmentsZip)
 	srv.HandleHTTP("GET /api/v1/proxy/image", pub, http.HandlerFunc(s.hProxy))
 	h("GET /api/v1/proxy/site-icon", a, s.hSiteIcon)
+	srv.HandleHTTP("GET /api/v1/proxy/remote", a, http.HandlerFunc(s.hProxyRemote))
+	srv.HandleHTTP("GET "+brandPath, pub, http.HandlerFunc(s.hBrandLogo))
 	h("GET /api/v1/search/suggest", a, s.hSuggest)
 	h("POST /api/v1/commands", a, s.hCommands)
 	h("GET /api/v1/contacts", a, s.hListContacts)

@@ -51,6 +51,7 @@ struct ConversationView: View {
         .background(Color(nsColor: .textBackgroundColor))
         // A changed "Pictures in messages" applies to what is already open.
         .onChange(of: store.settings.remoteImages) { _, _ in detail.reloadBodiesForPictureSetting() }
+        .task(id: store.settings.stripLinkTracking) { MailWebView.cleanLinks = store.settings.stripLinkTracking }
         // Handoff: the conversation can be continued on another Mac signed in to the same Hub.
         // Thread ids are per device, so the newest message's Message-ID identifies it.
         .userActivity(SystemIntegration.conversationActivity, isActive: handoffHeader != nil) { activity in
@@ -297,8 +298,13 @@ struct MessageView: View {
             headerRow
             if expanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(message.dangerWarnings, id: \.self) { w in
-                        Banner(symbol: "exclamationmark.shield.fill", tint: .red, text: w.message)
+                    ForEach(Array(message.dangerWarnings.enumerated()), id: \.offset) { i, w in
+                        // A kind this build doesn't know still warns, with a general text when
+                        // the Hub sent none. The first banner offers the report.
+                        Banner(symbol: "exclamationmark.shield.fill", tint: .red,
+                               text: w.message.isEmpty ? String(localized: "This message may not be what it seems. Be careful with links and attachments.") : w.message,
+                               action: i == 0 && !message.isDraft && model.query.view != "spam"
+                                   ? (String(localized: "Report Phishing…"), { model.askReportPhishing([message.threadId]) }) : nil)
                     }
                     if let invite = message.invite {
                         InviteCard(invite: invite) { model.respond(message, $0) }
@@ -321,7 +327,7 @@ struct MessageView: View {
     private var headerRow: some View {
         HStack(alignment: .top, spacing: 12) {
             PersonButton(address: message.from, message: message, model: model) {
-                AvatarView(address: message.from, size: 36)
+                SenderAvatar(message: message, api: store.api, size: 36)
             }
             .disabled(message.isDraft)
             VStack(alignment: .leading, spacing: 2) {
@@ -485,10 +491,12 @@ struct MessageView: View {
                 Text("This message has no text.")
                     .foregroundStyle(.secondary)
             }
-            if b.trackersBlocked > 0 {
-                Label(b.trackersBlocked == 1 ? String(localized: "1 tracker blocked") : String(localized: "\(b.trackersBlocked) trackers blocked"), systemImage: "shield.lefthalf.filled")
+            if let line = TrackerText.line(blocked: b.trackersBlocked, names: b.trackers, linksCleaned: b.linksCleaned) {
+                Label(line, systemImage: "shield.lefthalf.filled")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("trackersLine")
             }
         case .failed(let error):
             Banner(symbol: "exclamationmark.triangle.fill", tint: .orange, text: error,

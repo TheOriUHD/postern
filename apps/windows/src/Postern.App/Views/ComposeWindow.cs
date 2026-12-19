@@ -494,6 +494,7 @@ public sealed partial class ComposeWindow
         fromRow.Children.Add(_from);
         Add(fromRow);
         Add(Divider());
+        Add(_recipNotes);
         Add(_to);
         Add(Divider());
         _ccRow.Children.Add(_cc);
@@ -650,6 +651,7 @@ public sealed partial class ComposeWindow
 
     private void WireEvents()
     {
+        InitRecipientChecks();
         _to.Changed += () =>
         {
             Touch("to");

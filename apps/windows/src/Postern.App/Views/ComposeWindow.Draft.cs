@@ -110,6 +110,8 @@ public sealed partial class ComposeWindow
             }
             _loaded = true;
             _loading.Visibility = Visibility.Collapsed;
+            UpdateRecipientChecks();
+            _ = LoadOriginalRecipientsAsync();
             // Inline, a reply goes under its conversation: no subject to write (web: only a forward has one).
             if (IsInline && IsReply && _replyMode != "forward")
             {
@@ -402,6 +404,7 @@ public sealed partial class ComposeWindow
         else BuildFromList();
         PushSignature();
         if (byUser || _rev > 0) Bump();
+        UpdateRecipientChecks();
     }
 
     /// <summary>Smart From for new messages: the Hub suggests the sender you usually write to these people from.</summary>

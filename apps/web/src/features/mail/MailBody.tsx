@@ -1,6 +1,7 @@
-import { parseMailto, splitTextQuote } from "@postern/core";
+import { parseMailto, splitTextQuote, stripTrackingParams } from "@postern/core";
 import { MoreHorizontal } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSettings } from "../../app/hooks";
 import { t } from "../../lib/i18n";
 import { bodyFromText } from "../compose/shared";
 import { openCompose } from "../compose/store";
@@ -203,6 +204,9 @@ export const MailBody = memo(function MailBody({ html, dark, title, showQuote, o
 
 function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: boolean; showQuote: boolean; title: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const strip = useSettings().stripLinkTracking !== false;
+  const stripRef = useRef(strip);
+  stripRef.current = strip;
 
   // Attach the message. Running twice (development) is harmless: the same nodes are put back.
   useLayoutEffect(() => {
@@ -289,6 +293,12 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
           return;
         }
       }
+      // The Hub cleans links in HTML mail; an older Hub doesn't, so clean them on the way out too.
+      if (a && stripRef.current && /^https?:/i.test(href)) {
+        const clean = stripTrackingParams(href);
+        if (clean !== href) a.setAttribute("href", clean);
+        return;
+      }
       // mailto: links write the message here instead of leaving for another mail app.
       if (!/^mailto:/i.test(href)) return;
       const m = parseMailto(href);
@@ -331,11 +341,13 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
 
 function TextRun({ text }: { text: string }) {
   const parts = useMemo(() => text.split(/(https?:\/\/[^\s<>()]+)/g), [text]);
+  // Links found here never went through the Hub's cleanup: remove tracking parameters (Settings → Reading).
+  const strip = useSettings().stripLinkTracking !== false;
   return (
     <>
       {parts.map((p, i) =>
         /^https?:\/\//.test(p) ? (
-          <a key={i} href={p} target="_blank" rel="noopener noreferrer">
+          <a key={i} href={strip ? stripTrackingParams(p) : p} target="_blank" rel="noopener noreferrer">
             {p}
           </a>
         ) : (

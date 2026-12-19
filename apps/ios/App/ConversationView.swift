@@ -249,10 +249,12 @@ private struct MessageView: View {
             // The picture and the rest are two buttons side by side: stacked, the one
             // underneath kept taking the first tap.
             HStack(alignment: .top, spacing: 12) {
-                Button { person(message.from) } label: { Avatar(address: message.from) }
+                Button { person(message.from) } label: { Avatar(address: message.from, brand: message.isDraft ? nil : message.brand) }
                     .buttonStyle(.plain)
                     .disabled(message.isDraft)
                     .accessibilityLabel("About \(message.from.displayName)")
+                    .accessibilityValue(Avatar.verifiedLabel(message.from, brand: message.brand) ?? "")
+                    .help(Avatar.verifiedLabel(message.from, brand: message.brand) ?? "")
                 Button {
                     if message.isDraft { model.open(draft: message.id) } else { detail.toggle(message.id) }
                 } label: {
@@ -284,17 +286,28 @@ private struct MessageView: View {
                         .font(.subheadline)
                 }
                 if showDetails { details }
-                ForEach(message.dangerWarnings, id: \.self) { w in
-                    Label(w.message, systemImage: "exclamationmark.shield")
-                        .font(.subheadline)
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                let warnings = message.dangerWarnings
+                if !warnings.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(warnings, id: \.self) { w in
+                            Label(Self.text(w), systemImage: "exclamationmark.shield")
+                                .font(.subheadline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if model.view != "spam" {
+                            Button("Report Phishing", systemImage: "exclamationmark.shield") { model.askReportPhishing([message.threadId]) }
+                                .font(.subheadline.weight(.semibold))
+                                .buttonStyle(.bordered)
+                                .tint(.red)
+                        }
+                    }
+                    .padding(10)
+                    .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
                 }
                 if let invite = message.invite {
                     InviteCard(model: model, message: message, invite: invite)
                 }
-                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin) {
+                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin, stripLinks: model.store.settings.stripLinkTracking) {
                     let email = message.from.email
                     model.act([.senderAllowImages(email: email, allow: true)], note: String(localized: "Pictures from \(message.from.displayName) will load from now on"))
                     detail.loadRemoteImages(message.id)
@@ -304,6 +317,16 @@ private struct MessageView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    /// The Hub's own words; a warning without them (a kind this build doesn't know) still shows.
+    private static func text(_ w: SecurityWarning) -> String {
+        if !w.message.isEmpty { return w.message }
+        switch w.kind {
+        case SecurityWarning.impersonation: return String(localized: "This sender uses the name of one of your contacts, from an address they never used.")
+        case SecurityWarning.replyToMismatch: return String(localized: "Replies go to a different address than the sender’s.")
+        default: return String(localized: "Be careful with this message.")
+        }
     }
 
     private var head: some View {

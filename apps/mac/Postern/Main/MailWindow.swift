@@ -182,6 +182,8 @@ struct MailWindow: View {
             if let id = SystemIntegration.shared.takePendingThread() { model.openThread(id) }
         }
         .onChange(of: undoManager) { _, u in if let u { model.undoManager = u } }
+        // The mailboxes a Focus filter can choose from.
+        .onChange(of: model.store.mailboxes.map(\.email), initial: true) { _, _ in FocusMailboxes.remember(model.store.mailboxes) }
         .onChange(of: activeState) { _, s in
             if s == .key { WindowModel.active = model }
         }
@@ -231,6 +233,7 @@ struct MailWindow: View {
         case .deleteForever(let ids): ids.count == 1 ? String(localized: "Delete this conversation forever?") : String(localized: "Delete \(ids.count) conversations forever?")
         case .unsubscribe: String(localized: "Unsubscribe from this mailing list?")
         case .block(let email): String(localized: "Block \(email)?")
+        case .reportPhishing: String(localized: "Report this message as phishing?")
         case nil: ""
         }
     }
@@ -240,6 +243,8 @@ struct MailWindow: View {
         case .deleteForever: String(localized: "This can't be undone.")
         case .unsubscribe(_, let m): String(localized: "Postern asks \(m.from.email) to stop sending to you, and archives this conversation.")
         case .block: String(localized: "Their mail goes straight to Junk from now on. You can unblock them in Settings.")
+        case .reportPhishing(_, let reported):
+            reported ? String(localized: "It moves to Junk and is reported.") : String(localized: "It moves to Junk.")
         }
     }
 
@@ -252,6 +257,8 @@ struct MailWindow: View {
             Button("Unsubscribe and Archive") { model.unsubscribe(t) }
         case .block(let email):
             Button("Block", role: .destructive) { model.block(email) }
+        case .reportPhishing(let ids, _):
+            Button("Report Phishing", role: .destructive) { model.reportPhishing(ids) }
         }
         Button("Cancel", role: .cancel) {}
     }

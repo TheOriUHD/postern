@@ -44,17 +44,67 @@ final class NotificationService: UNNotificationServiceExtension {
   private func finish(_ content: UNNotificationContent) {
     guard let deliver = deliver else { return }
     self.deliver = nil
-    deliver(content)
+    deliver(Self.arranged(content))
+  }
+
+  // MARK: - Grouping, actions, Focus
+
+  /// A value of the push: at the top level or inside `body` (RelayPushPayload).
+  private static func value(_ info: [AnyHashable: Any], _ key: String) -> Any? {
+    info[key] ?? (info["body"] as? [String: Any])?[key]
+  }
+
+  /// Grouped by conversation (each message keeps its own notification: the Hub uses the
+  /// message as the collapse id), the actions (Archive, Mark as Read, Reply), and the
+  /// mailbox for Focus filters. A summary ("12 more new messages") has no actions and one
+  /// group, so a newer summary sits on top of the older.
+  private static func arranged(_ content: UNNotificationContent) -> UNNotificationContent {
+    guard let c = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+    let info = content.userInfo
+    let count = (value(info, "count") as? NSNumber)?.intValue ?? Int("\(value(info, "count") ?? "")") ?? 0
+    if count > 0 {
+      c.threadIdentifier = "summary"
+      c.categoryIdentifier = ""
+    } else {
+      if let thread = value(info, "threadId") as? String, !thread.isEmpty {
+        c.threadIdentifier = thread
+      } else if let header = value(info, "messageIdHeader") as? String, !header.isEmpty {
+        c.threadIdentifier = header
+      }
+      if c.categoryIdentifier.isEmpty, !c.threadIdentifier.isEmpty { c.categoryIdentifier = "mail" }
+    }
+    // Focus filters (the app's "Mailboxes" filter) match this against the chosen mailboxes.
+    if let mailbox = value(info, "mailboxId") as? String, !mailbox.isEmpty {
+      c.filterCriteria = mailbox
+    }
+    return c
   }
 
   // MARK: - Sound
 
   /// The relay asks for the default sound on every push; this device's Sound setting, which the
   /// app keeps in the shared keychain group (NotificationSound.swift), can take it away.
+  /// The mailbox's sound from the push ("chime.wav" is bundled with this extension,
+  /// "default" is the system's, "none" or "" is silent); without one, what the relay asked for.
   private static func withSoundSetting(_ content: UNNotificationContent) -> UNNotificationContent {
-    guard !soundOn(), let c = content.mutableCopy() as? UNMutableNotificationContent else { return content }
-    c.sound = nil
+    guard let c = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+    if !soundOn() {
+      c.sound = nil
+      return c
+    }
+    if let name = value(content.userInfo, "sound") as? String {
+      c.sound = sound(named: name)
+    }
     return c
+  }
+
+  static func sound(named raw: String) -> UNNotificationSound? {
+    let name = raw.trimmingCharacters(in: .whitespaces).lowercased()
+    if name.isEmpty || name == "none" { return nil }
+    if name == "default" { return .default }
+    let file = name.hasSuffix(".wav") ? name : name + ".wav"
+    guard ["chime.wav", "bell.wav", "ping.wav"].contains(file), Bundle.main.url(forResource: file, withExtension: nil) != nil else { return .default }
+    return UNNotificationSound(named: UNNotificationSoundName(file))
   }
 
   private static func soundOn() -> Bool {

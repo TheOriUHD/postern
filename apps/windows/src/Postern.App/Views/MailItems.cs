@@ -178,6 +178,8 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public Visibility FlagIcon => Summary.Flagged ? Visibility.Visible : Visibility.Collapsed;
     public Visibility PinIcon => Summary.Pinned ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MuteIcon => Summary.Muted ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>"Notify me about replies" is on (never shown for a muted conversation: muting wins).</summary>
+    public Visibility NotifyIcon => Summary.NotifyReplies == true && !Summary.Muted ? Visibility.Visible : Visibility.Collapsed;
     public Visibility FollowUpIcon => Summary.FollowUpAt is not null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility DraftChip => Summary.DraftCount > 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility VipChip => Summary.IsVip ? Visibility.Visible : Visibility.Collapsed;

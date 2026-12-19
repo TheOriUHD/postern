@@ -7573,4 +7573,199 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="MailDrop_TopLevel" xml:space="preserve">
     <value>Auf die oberste Ebene verschieben</value>
   </data>
+  <data name="Trackers_Blocked_One" xml:space="preserve">
+    <value>{0} Tracker blockiert</value>
+  </data>
+  <data name="Trackers_Blocked_Other" xml:space="preserve">
+    <value>{0} Tracker blockiert</value>
+  </data>
+  <data name="Trackers_BlockedNamed_One" xml:space="preserve">
+    <value>{0} Tracker blockiert: {1}</value>
+  </data>
+  <data name="Trackers_BlockedNamed_Other" xml:space="preserve">
+    <value>{0} Tracker blockiert: {1}</value>
+  </data>
+  <data name="Trackers_LinksCleaned_One" xml:space="preserve">
+    <value>{0} Link bereinigt</value>
+  </data>
+  <data name="Trackers_LinksCleaned_Other" xml:space="preserve">
+    <value>{0} Links bereinigt</value>
+  </data>
+  <data name="Recip_WasBcc" xml:space="preserve">
+    <value>Du warst in Bcc. Wenn du allen antwortest, sehen alle, dass du die Nachricht bekommen hast.</value>
+  </data>
+  <data name="Recip_Outside_One" xml:space="preserve">
+    <value>{0} Empfänger ist außerhalb von {1}</value>
+  </data>
+  <data name="Recip_Outside_Other" xml:space="preserve">
+    <value>{0} Empfänger sind außerhalb von {1}</value>
+  </data>
+  <data name="Recip_ReplyingTo" xml:space="preserve">
+    <value>Du antwortest {0} Personen</value>
+  </data>
+  <data name="Recip_UseBcc" xml:space="preserve">
+    <value>Nutze Bcc, damit die Empfänger die Adressen der anderen nicht sehen</value>
+  </data>
+  <data name="Recip_ConfirmTo" xml:space="preserve">
+    <value>An: {0}</value>
+  </data>
+  <data name="Recip_ConfirmCc" xml:space="preserve">
+    <value>Cc: {0}</value>
+  </data>
+  <data name="Recip_ConfirmBcc" xml:space="preserve">
+    <value>Bcc: {0}</value>
+  </data>
+  <data name="Recip_ExternalTip" xml:space="preserve">
+    <value>Außerhalb von {0}</value>
+  </data>
+  <data name="Recip_ConfirmTitle" xml:space="preserve">
+    <value>Diese Nachricht senden?</value>
+  </data>
+  <data name="MailRead_VerifiedSender" xml:space="preserve">
+    <value>Verifizierter Absender: {0}</value>
+  </data>
+  <data name="MailPage_ReportPhishing.Content" xml:space="preserve">
+    <value>Phishing melden</value>
+  </data>
+  <data name="MailPage_IconNotifyReplies.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Benachrichtigung bei Antworten</value>
+  </data>
+  <data name="MailMenu_ReportPhishing" xml:space="preserve">
+    <value>Phishing melden</value>
+  </data>
+  <data name="MailPhish_Title" xml:space="preserve">
+    <value>Diese Nachricht als Phishing melden?</value>
+  </data>
+  <data name="MailPhish_BodySpam" xml:space="preserve">
+    <value>Sie wird in den Spam verschoben.</value>
+  </data>
+  <data name="MailPhish_BodyReported" xml:space="preserve">
+    <value>Sie wird in den Spam verschoben und gemeldet.</value>
+  </data>
+  <data name="MailPhish_Button" xml:space="preserve">
+    <value>Phishing melden</value>
+  </data>
+  <data name="MailAct_ReportedPhishing_One" xml:space="preserve">
+    <value>Als Phishing gemeldet</value>
+  </data>
+  <data name="MailAct_ReportedPhishing_Other" xml:space="preserve">
+    <value>{0} Unterhaltungen als Phishing gemeldet</value>
+  </data>
+  <data name="MailFail_ReportPhishing" xml:space="preserve">
+    <value>Das Melden als Phishing hat nicht geklappt, die Änderung wurde zurückgenommen. {0}</value>
+  </data>
+  <data name="MailFail_NotifyReplies" xml:space="preserve">
+    <value>Die Benachrichtigung bei Antworten ließ sich nicht ändern, die Änderung wurde zurückgenommen. {0}</value>
+  </data>
+  <data name="MailMenu_NotifyReplies" xml:space="preserve">
+    <value>Bei Antworten benachrichtigen</value>
+  </data>
+  <data name="MailMenu_StopNotifyReplies" xml:space="preserve">
+    <value>Nicht mehr benachrichtigen</value>
+  </data>
+  <data name="MailAct_NotifyRepliesOn" xml:space="preserve">
+    <value>Du wirst bei Antworten benachrichtigt</value>
+  </data>
+  <data name="MailAct_NotifyRepliesOff" xml:space="preserve">
+    <value>Keine Benachrichtigungen mehr bei Antworten</value>
+  </data>
+  <data name="MailChip_NotifyReplies" xml:space="preserve">
+    <value>Benachrichtigung bei Antworten</value>
+  </data>
+  <data name="Reading_SectionPrivacy" xml:space="preserve">
+    <value>Datenschutz und Sicherheit</value>
+  </data>
+  <data name="Reading_StripLinks" xml:space="preserve">
+    <value>Tracking aus Links entfernen</value>
+  </data>
+  <data name="Reading_StripLinksDesc" xml:space="preserve">
+    <value>Entfernt Parameter wie utm_source und fbclid, an denen Absender sehen, dass du geklickt hast.</value>
+  </data>
+  <data name="Reading_ImagesThroughHub" xml:space="preserve">
+    <value>Bilder über meinen Hub laden</value>
+  </data>
+  <data name="Reading_ImagesThroughHubDesc" xml:space="preserve">
+    <value>Im Direktmodus werden Bilder sonst von diesem Gerät geladen, sodass Absender seine IP-Adresse sehen. Gilt, solange dein Hub erreichbar ist.</value>
+  </data>
+  <data name="Reading_PhishingTo" xml:space="preserve">
+    <value>Phishing melden an</value>
+  </data>
+  <data name="Reading_PhishingToDesc" xml:space="preserve">
+    <value>Microsoft-Postfächer melden an Microsoft. Andere E-Mails werden in den Spam verschoben und, falls angegeben, an diese Adresse weitergeleitet.</value>
+  </data>
+  <data name="Reading_PhishingBadAddress" xml:space="preserve">
+    <value>„{0}“ ist keine E-Mail-Adresse</value>
+  </data>
+  <data name="Reading_WarnExternal" xml:space="preserve">
+    <value>Vor Empfängern außerhalb meiner Organisation warnen</value>
+  </data>
+  <data name="Reading_WarnExternalDesc" xml:space="preserve">
+    <value>Markiert Adressen anderer Domains beim Schreiben.</value>
+  </data>
+  <data name="Reading_ConfirmSend" xml:space="preserve">
+    <value>Vor dem Senden bestätigen</value>
+  </data>
+  <data name="Reading_ConfirmSendDesc" xml:space="preserve">
+    <value>Fragt „Diese Nachricht senden?“ und zeigt, wer sie bekommt.</value>
+  </data>
+  <data name="Notif_ModePeople" xml:space="preserve">
+    <value>Nur Personen</value>
+  </data>
+  <data name="Notif_ModePeopleDesc" xml:space="preserve">
+    <value>Keine Newsletter oder automatischen E-Mails</value>
+  </data>
+  <data name="Mailboxes_NotifyPeople" xml:space="preserve">
+    <value>Nur Personen</value>
+  </data>
+  <data name="Mailboxes_Sound" xml:space="preserve">
+    <value>Ton</value>
+  </data>
+  <data name="Mailboxes_SoundDefault" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Mailboxes_SoundChime" xml:space="preserve">
+    <value>Glockenspiel</value>
+  </data>
+  <data name="Mailboxes_SoundBell" xml:space="preserve">
+    <value>Glocke</value>
+  </data>
+  <data name="Mailboxes_SoundPing" xml:space="preserve">
+    <value>Ping</value>
+  </data>
+  <data name="Mailboxes_SoundNone" xml:space="preserve">
+    <value>Kein Ton</value>
+  </data>
+  <data name="Mailboxes_SoundDeviceOff" xml:space="preserve">
+    <value>Der Ton ist auf diesem Computer aus (Benachrichtigungen).</value>
+  </data>
+  <data name="MailFolder_Notify" xml:space="preserve">
+    <value>Bei neuer E-Mail benachrichtigen</value>
+  </data>
+  <data name="MailFolder_NotifyOn" xml:space="preserve">
+    <value>Neue E-Mails in {0} lösen eine Benachrichtigung aus</value>
+  </data>
+  <data name="MailFolder_NotifyOff" xml:space="preserve">
+    <value>Keine Benachrichtigungen mehr für {0}</value>
+  </data>
+  <data name="MailFolder_NotifyFailed" xml:space="preserve">
+    <value>Die Benachrichtigungen für diesen Ordner ließen sich nicht ändern. {0}</value>
+  </data>
+  <data name="Toast_ReplyPlaceholder" xml:space="preserve">
+    <value>Antwort schreiben</value>
+  </data>
+  <data name="Toast_SendReply" xml:space="preserve">
+    <value>Antwort senden</value>
+  </data>
+  <data name="Toast_ReplySent" xml:space="preserve">
+    <value>Antwort gesendet</value>
+  </data>
+  <data name="Toast_ReplyFailed" xml:space="preserve">
+    <value>Deine Antwort wurde nicht gesendet</value>
+  </data>
+  <data name="Toast_ReplyFailedBody" xml:space="preserve">
+    <value>{0} Falls sie gespeichert wurde, liegt sie in deinen Entwürfen.</value>
+  </data>
+  <data name="Toast_ReplyNotOnDevice" xml:space="preserve">
+    <value>Diese Nachricht ist noch nicht auf diesem Computer.</value>
+  </data>
 </root>

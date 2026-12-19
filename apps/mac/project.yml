@@ -57,6 +57,9 @@ targets:
       - path: Postern
       # Siri, Shortcuts and widget buttons (shared with the iPhone app; IntentHost is the Mac's own).
       - path: ../shared/Intents
+      # Notification sounds shared by every app (Mailbox.sound): chime.wav, bell.wav, ping.wav.
+      - path: ../shared/sounds
+        buildPhase: resources
     dependencies:
       - target: PosternKit
       - target: PosternShared

@@ -125,6 +125,13 @@ struct SessionBridges: ViewModifier {
             .onChange(of: model.picks) { push.target = nil }
             .onChange(of: model.composing?.id) { push.target = nil }
             .onChange(of: model.showingSettings) { push.target = nil }
+            // Focus ▸ Postern lists these mailboxes.
+            .onChange(of: store.mailboxes, initial: true) { if !session.isDemo, !store.mailboxes.isEmpty { FocusMailboxes.remember(store.mailboxes) } }
+            .onChange(of: push.openInbox, initial: true) {
+                guard push.openInbox else { return }
+                push.openInbox = false
+                showInbox()
+            }
             .onChange(of: unread, initial: true) {
                 UNUserNotificationCenter.current().setBadgeCount(unread)
                 Task { await push.dismissStale(store, onDevice: session.onDevice) }
@@ -206,6 +213,14 @@ struct SessionBridges: ViewModifier {
         }
     }
 
+    /// A summary notification ("12 more new messages") opens the Inbox.
+    private func showInbox() {
+        model.composing = nil
+        model.showingSettings = false
+        model.openThread = nil
+        model.place = .view("inbox")
+    }
+
     private func announce(_ n: MailNotification) {
         // The app's state now, not `scenePhase`: this runs in the copy of the view the
         // handler was set up with, whose phase is the one at launch (inactive while a
@@ -233,6 +248,8 @@ struct SessionBridges: ViewModifier {
         var open: (@MainActor () -> Void)?
         if let target = MailTarget(threadId: n.threadId, messageIdHeader: n.messageIdHeader) {
             open = { push.target = target }
+        } else if (n.count ?? 0) > 0 {
+            open = { push.openInbox = true }
         }
         let fallback = mail ? String(localized: "New mail") : String(localized: "Reminder")
         return MailBanners.Banner(

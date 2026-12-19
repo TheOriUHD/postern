@@ -12,6 +12,8 @@ struct RecipientField: View {
     let api: APIClient
     var identifier: String = "compose.to"
     var focusOnAppear = false
+    /// Marks addresses outside the sender's organisation (RecipientChecks).
+    var isExternal: (String) -> Bool = { _ in false }
 
     /// Where the text field stands among the pills while one of them is edited.
     @State private var editing: Int?
@@ -44,7 +46,7 @@ struct RecipientField: View {
             ForEach(items) { item in
                 switch item {
                 case .pill(let a):
-                    RecipientPill(address: a, edit: { edit(a) }, remove: { remove(a) })
+                    RecipientPill(address: a, external: isExternal(a.email), edit: { edit(a) }, remove: { remove(a) })
                 case .input:
                     RecipientInput(
                         text: typed, identifier: identifier, label: label, focusRequest: focusRequest,
@@ -208,6 +210,7 @@ struct RecipientField: View {
 
 private struct RecipientPill: View {
     let address: Address
+    var external = false
     let edit: () -> Void
     let remove: () -> Void
     @State private var hovering = false
@@ -215,23 +218,28 @@ private struct RecipientPill: View {
     private var valid: Bool { Recipients.isAddress(address.email) }
     private var title: String { address.name.flatMap { $0.isEmpty ? nil : $0 } ?? address.email }
     private var tint: Color { valid ? .accentColor : .red }
+    private var outsider: Bool { valid && external }
 
     var body: some View {
         Button(action: edit) {
-            Text(title)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .padding(.horizontal, 8)
-                .frame(height: 20)
-                .foregroundStyle(valid ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))
-                .background(tint.opacity(hovering ? 0.28 : 0.16), in: Capsule())
-                .overlay(Capsule().strokeBorder(tint.opacity(valid ? 0.28 : 0.7)))
-                .contentShape(Capsule())
+            HStack(spacing: 3) {
+                if outsider { Image(systemName: "building.2").font(.system(size: 9)).foregroundStyle(.orange) }
+                Text(title)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .foregroundStyle(valid ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))
+            .background(tint.opacity(hovering ? 0.28 : 0.16), in: Capsule())
+            .overlay(Capsule().strokeBorder(outsider ? Color.orange.opacity(0.85) : tint.opacity(valid ? 0.28 : 0.7), lineWidth: outsider ? 1.25 : 1))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(valid ? address.email : String(localized: "\(address.email) doesn't look like an email address. Click to fix it."))
-        .accessibilityLabel(address.name.map { "\($0), \(address.email)" } ?? address.email)
+        .help(!valid ? String(localized: "\(address.email) doesn't look like an email address. Click to fix it.")
+              : outsider ? String(localized: "\(address.email) is outside your organisation") : address.email)
+        .accessibilityLabel((address.name.map { "\($0), \(address.email)" } ?? address.email) + (outsider ? String(localized: ", outside your organisation") : ""))
         .accessibilityHint("Edits this address")
         .contextMenu {
             Section(address.email) {

@@ -1,6 +1,6 @@
 import { formatAddress, isValidEmail, parseAddress, parseAddressList, trimAddressText } from "@postern/core";
 import type { Address, Contact } from "@postern/protocol";
-import { Star, X } from "lucide-react";
+import { Building2, Star, X } from "lucide-react";
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useMC } from "../../app/session";
 import { Avatar, cx } from "../../components/ui";
@@ -24,13 +24,18 @@ interface Props {
   exclude?: readonly string[];
   /** Shown under the field; the field is marked as wrong. */
   error?: string | null;
+  /** Lower-case addresses outside the sender's organisation (marked amber), and that organisation. */
+  external?: ReadonlySet<string>;
+  organisation?: string | null;
 }
+
+const NO_EXTERNAL: ReadonlySet<string> = new Set();
 
 // Stable defaults: a new array on every render must never look like "something changed".
 const NO_EXCLUDE: readonly string[] = [];
 const NO_CONTACTS: Contact[] = [];
 
-export const RecipientField = forwardRef<RecipientHandle, Props>(function RecipientField({ label, name, value, onChange, autoFocus, exclude = NO_EXCLUDE, error }, ref) {
+export const RecipientField = forwardRef<RecipientHandle, Props>(function RecipientField({ label, name, value, onChange, autoFocus, exclude = NO_EXCLUDE, error, external = NO_EXTERNAL, organisation }, ref) {
   const mc = useMC();
   const [text, setText] = useState("");
   const [contacts, setContacts] = useState<Contact[]>(NO_CONTACTS);
@@ -211,8 +216,15 @@ export const RecipientField = forwardRef<RecipientHandle, Props>(function Recipi
       <div className="rcpt-chips">
         {value.map((a, i) => {
           const bad = !isValidEmail(a.email);
+          const outside = !bad && external.has(a.email.trim().toLowerCase());
+          const shown = a.name ? `${a.name} <${a.email}>` : a.email;
           return (
-            <span key={`${a.email}-${i}`} className={cx("rcpt-chip", bad && "is-invalid")} title={bad ? t("Not an email address") : a.name ? `${a.name} <${a.email}>` : a.email}>
+            <span
+              key={`${a.email}-${i}`}
+              className={cx("rcpt-chip", bad && "is-invalid", outside && "is-external")}
+              title={bad ? t("Not an email address") : outside && organisation ? t("{address} is outside {domain}", { address: shown, domain: organisation }) : shown}
+            >
+              {outside && <Building2 className="rcpt-chip-ext" role="img" aria-label={organisation ? t("Outside {domain}", { domain: organisation }) : t("Outside your organisation")} />}
               <span
                 className="rcpt-chip-text"
                 onClick={(e) => {

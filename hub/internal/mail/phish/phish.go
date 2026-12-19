@@ -29,6 +29,7 @@ const (
 	KindAuthFailed       = "auth_failed"
 	KindFirstTimeSender  = "first_time_sender"
 	KindReplyToMismatch  = "reply_to_mismatch"
+	KindImpersonation    = "impersonation"
 )
 
 // Link is a hyperlink found in a message body.
@@ -43,6 +44,9 @@ type Input struct {
 	MyDomains    []string // the user's own mailbox domains
 	FirstTime    bool
 	Links        []Link
+	// ContactEmail: the sender uses the name of a contact who writes from
+	// this address (and never from the sender's).
+	ContactEmail string
 }
 
 // Brands that are commonly impersonated; always used as lookalike targets.
@@ -72,6 +76,9 @@ func Check(in Input) []mailapi.SecurityWarning {
 		out = append(out, w)
 	}
 	if w, ok := linkMismatch(in.Links); ok {
+		out = append(out, w)
+	}
+	if w, ok := impersonation(in.From.Name, fromEmail, in.ContactEmail); ok {
 		out = append(out, w)
 	}
 	if in.FirstTime && fromEmail != "" {

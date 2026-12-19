@@ -132,6 +132,7 @@ struct RootView: View {
                     SystemBridge.detach(signedOut: true)
                     UserDefaults.standard.set(false, forKey: "inDemo")
                     PushCenter.shared.forget()
+                    FocusMailboxes.forget()
                     WatchConnection.shared.signedOut()
                     AppLock.shared.reset()
                 }

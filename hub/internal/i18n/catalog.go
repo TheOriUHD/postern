@@ -8,6 +8,8 @@ var catalogs = map[Lang]map[string]string{
 		// ── notifications (platform/push.go, mail/scheduler.go, compose/scheduler.go,
 		//    mail/worker.go, mail/ops.go, automation/alerts.go) ──
 		"New mail":                                      "Neue E-Mail",
+		"1 more new message":                            "1 weitere neue E-Mail",
+		"%s more new messages":                          "%s weitere neue E-Mails",
 		"Follow-up reminder":                            "Erinnerung zum Nachfassen",
 		"A snoozed conversation is back":                "Eine zurückgestellte Konversation ist wieder da",
 		"A message could not be sent":                   "Eine Nachricht konnte nicht gesendet werden",
@@ -45,6 +47,7 @@ var catalogs = map[Lang]map[string]string{
 		"This message failed sender authentication (DMARC). The sender may be forged.":        "Diese Nachricht hat die Absenderprüfung (DMARC) nicht bestanden. Der Absender ist vielleicht gefälscht.",
 		"This message failed sender authentication (SPF and DKIM). The sender may be forged.": "Diese Nachricht hat die Absenderprüfung (SPF und DKIM) nicht bestanden. Der Absender ist vielleicht gefälscht.",
 		"A link shows %s but leads to %s.":                                                    "Ein Link zeigt %s, führt aber zu %s.",
+		"%s usually writes from %s. This message comes from %s, a new address.":               "%s schreibt sonst von %s. Diese Nachricht kommt von %s, einer neuen Adresse.",
 
 		// ── replies and forwards (mail/compose/prefill.go, automation/rulemail_build.go) ──
 		"On %s, %s wrote:":                       "Am %s schrieb %s:",

@@ -468,6 +468,7 @@ func (s *Service) ThreadDetail(ctx context.Context, userID, threadID string) (ma
 	for _, m := range reps {
 		out.Messages = append(out.Messages, m.api(atts[m.ID]))
 	}
+	s.addBrands(ctx, userID, reps, out.Messages)
 	s.noteBare(userID, out.Messages)
 	return out, nil
 }

@@ -106,6 +106,12 @@ type Notification struct {
 	// Badge is the number the app icon shows after this notification (the
 	// inbox's unread conversations), nil when the Hub doesn't know it.
 	Badge *int
+	// Sound is the mailbox's notification sound (protocol MailboxSound, ""
+	// = "default").
+	Sound string
+	// Count > 0 marks a summary of that many new messages that got no
+	// notification of their own.
+	Count int
 }
 
 // Notifier fans notifications out to devices. Implementations must not block

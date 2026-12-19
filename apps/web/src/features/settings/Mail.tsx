@@ -1,5 +1,5 @@
 import { ApiError, isValidEmail } from "@postern/core";
-import type { ID, Identity, Mailbox, Rule, Split, Space, Tag, Template } from "@postern/protocol";
+import { MAILBOX_SOUNDS, type ID, type Identity, type Mailbox, type MailboxSound, type Rule, type Split, type Space, type Tag, type Template } from "@postern/protocol";
 import { ArrowDown, ArrowUp, CircleAlert, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -12,13 +12,22 @@ import { useConfirm } from "../../components/confirm";
 import { cx, Dialog, Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
 import { GOOGLE_NEEDS_HUB } from "../../lib/hubStatus";
-import { inSentence, plural, t } from "../../lib/i18n";
+import { inSentence, N_, plural, t } from "../../lib/i18n";
+import { playSound } from "../../lib/sounds";
 import { sanitizeHtml } from "../../lib/sanitize";
 import { COLOR_SWATCHES, ColorPicker, Empty, errorMessage, Page, Row, SavedInput, savedToast, Section, useLoad, useUpdateSettings } from "./common";
 import { RuleEditor } from "./RuleEditor";
 import { ruleMatchText } from "./ruleModel";
 import { OpenAlerts, RuleLimits } from "./RulePages";
 import { mailboxStatusText } from "./mailboxStatus";
+
+const SOUND_LABELS: Record<MailboxSound, string> = {
+  default: N_("Default"),
+  chime: N_("Chime"),
+  bell: N_("Bell"),
+  ping: N_("Ping"),
+  none: N_("No sound"),
+};
 
 const SignatureSettingsEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.SignatureSettingsEditor })));
 const TemplateEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.TemplateEditor })));
@@ -220,12 +229,32 @@ export function MailboxSettings() {
               <Row label={t("Sender name")} htmlFor={`dn-${mb.id}`} description={t("The name people see on mail you send from this mailbox.")}>
                 <SavedInput id={`dn-${mb.id}`} value={mb.displayName} onSave={(v) => mc.api.mailboxes.update(mb.id, { displayName: v }).then((next) => mc.store.upsert("mailbox", next))} />
               </Row>
-              <Row label={t("Notifications")} htmlFor={`nt-${mb.id}`}>
+              <Row label={t("Notifications")} htmlFor={`nt-${mb.id}`} description={mb.notify === "people" ? t("Not newsletters or automated mail.") : undefined}>
                 <select id={`nt-${mb.id}`} className="select select-sm" value={mb.notify} onChange={(e) => void update(mb, { notify: e.target.value as Mailbox["notify"] }, { notify: e.target.value as Mailbox["notify"] }).catch(() => undefined)}>
                   <option value="default">{t("Use my default")}</option>
                   <option value="all">{t("All new mail")}</option>
+                  <option value="people">{t("People only")}</option>
                   <option value="vip">{t("VIPs only")}</option>
                   <option value="none">{t("None")}</option>
+                </select>
+              </Row>
+              <Row label={t("Sound")} htmlFor={`snd-${mb.id}`}>
+                <select
+                  id={`snd-${mb.id}`}
+                  className="select select-sm"
+                  value={mb.sound ?? "default"}
+                  onChange={(e) => {
+                    const sound = e.target.value as MailboxSound;
+                    // Hear it while choosing.
+                    playSound(sound, { preview: true });
+                    void update(mb, { sound }, { sound }).catch(() => undefined);
+                  }}
+                >
+                  {MAILBOX_SOUNDS.map((v) => (
+                    <option key={v} value={v}>
+                      {t(SOUND_LABELS[v])}
+                    </option>
+                  ))}
                 </select>
               </Row>
               <div className="set-row set-row-end">

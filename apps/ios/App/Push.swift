@@ -49,6 +49,8 @@ final class PushCenter {
 
     /// A tapped notification (or a link) waiting for the mail to be on screen.
     var target: MailTarget?
+    /// A tapped summary ("12 more new messages"): show the Inbox.
+    var openInbox = false
     private(set) var status: UNAuthorizationStatus = .notDetermined
 
     @ObservationIgnored private var token: String?
@@ -131,10 +133,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         // The actions change mail without opening the app, so they ask for Face ID, Touch ID or
         // the passcode first, like App Lock would: a locked phone in someone else's hand can't
         // archive or read-mark anything.
+        // Reply too: it sends without opening the app, the way the Mac's inline reply does.
         center.setNotificationCategories([
             UNNotificationCategory(identifier: PushCenter.category, actions: [
                 UNNotificationAction(identifier: "archive", title: String(localized: "Archive"), options: [.authenticationRequired]),
                 UNNotificationAction(identifier: "markRead", title: String(localized: "Mark as Read"), options: [.authenticationRequired]),
+                UNTextInputNotificationAction(identifier: "reply", title: String(localized: "Reply"), options: [.authenticationRequired],
+                                              textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Reply")),
             ], intentIdentifiers: []),
         ])
         return true
@@ -171,24 +176,75 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
                                 withCompletionHandler done: @escaping () -> Void) {
         let action = response.actionIdentifier
         let id = response.notification.request.identifier
-        guard let target = MailTarget(userInfo: response.notification.request.content.userInfo) else { return done() }
+        let info = response.notification.request.content.userInfo
+        let text = (response as? UNTextInputNotificationResponse)?.userText
+        guard let target = MailTarget(userInfo: info) else {
+            // A summary of more new mail ("12 more new messages"): the Inbox.
+            if action == UNNotificationDefaultActionIdentifier, Self.isSummary(info) { PushCenter.shared.openInbox = true }
+            return done()
+        }
         Task {
-            await handle(action, target, notification: id)
+            await handle(action, target, notification: id, text: text)
             done()
         }
     }
 
-    private func handle(_ action: String, _ target: MailTarget, notification: String) async {
+    static func isSummary(_ info: [AnyHashable: Any]) -> Bool {
+        let body = info["body"] as? [String: Any]
+        let count = (info["count"] ?? body?["count"]).flatMap { ($0 as? NSNumber)?.intValue ?? Int("\($0)") } ?? 0
+        return count > 0
+    }
+
+    private func handle(_ action: String, _ target: MailTarget, notification: String, text: String?) async {
         if action == UNNotificationDefaultActionIdentifier {
             PushCenter.shared.target = target
             return
         }
-        guard action == "archive" || action == "markRead" else { return }
+        guard ["archive", "markRead", "reply"].contains(action) else { return }
         // Done without opening the app.
         let session = Shared.session
         await session.start()
-        guard let store = session.store, let id = await target.resolve(in: store, onDevice: session.onDevice) else { return }
-        _ = try? await store.run([action == "archive" ? .archive(threadIds: [id]) : .markRead(threadIds: [id], read: true)])
+        guard let store = session.store, let id = await target.resolve(in: store, onDevice: session.onDevice) else {
+            if action == "reply" { await notifyFailure(String(localized: "That message isn’t on this device yet.")) }
+            return
+        }
+        if action == "reply" {
+            guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            await quickReply(store: store, threadId: id, header: target.messageIdHeader, text: text, owner: session)
+        } else {
+            _ = try? await store.run([action == "archive" ? .archive(threadIds: [id]) : .markRead(threadIds: [id], read: true)])
+        }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [notification])
+    }
+
+    /// Answers the message the notification was about (else the newest one) with plain text,
+    /// as a normal reply: quote, signature and the account's undo-send delay included.
+    private func quickReply(store: MailStore, threadId: ID, header: String?, text: String, owner session: AppSession) async {
+        let detail = try? await store.api.thread(threadId)
+        let messages = (detail?.messages ?? []).filter { !$0.isDraft }
+        func bare(_ h: String?) -> String? { h?.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) }
+        guard let target = messages.last(where: { header != nil && bare($0.messageIdHeader) == bare(header) }) ?? messages.last else {
+            await notifyFailure(String(localized: "That message isn’t on this device yet."))
+            return
+        }
+        let m = ComposeModel(store: store, request: ComposeRequest(kind: .reply(mode: .reply, messageId: target.id, threadId: threadId)), owner: session.draftOwner(store))
+        await m.load()
+        if case .failed(let e) = m.phase {
+            await notifyFailure(e)
+            return
+        }
+        m.text = text
+        if await m.send() == nil {
+            if case .failed(let e) = m.phase { await notifyFailure(e) } else { await notifyFailure(String(localized: "It is in your drafts.")) }
+        } else {
+            _ = try? await store.run([.markRead(threadIds: [threadId], read: true)])
+        }
+    }
+
+    private func notifyFailure(_ body: String) async {
+        let c = UNMutableNotificationContent()
+        c.title = String(localized: "Couldn’t send your reply")
+        c.body = body
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 }

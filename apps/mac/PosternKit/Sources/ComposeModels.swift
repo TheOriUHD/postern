@@ -460,6 +460,42 @@ public struct MailNotification: Decodable, Sendable, Hashable {
     public var body: String
     /// The Message-ID header (without <>), to find this device's own thread for it.
     public var messageIdHeader: String?
+    /// The mailbox's sound (protocol MailboxSound): absent = "default", "none" = silent.
+    public var sound: String?
+    /// A summary of mail that got no notification of its own: how many (threadId is absent).
+    public var count: Int?
+
+    /// The bundled sound file for this notification ("chime.wav"), "default" for the system
+    /// sound, nil when it should be silent.
+    public var soundFile: String? { NotificationSound.file(for: sound) }
+
+    /// The identifier a delivered notification gets: per message, so a newer one never
+    /// replaces an older one of the same conversation; summaries share one ("summary") so a
+    /// newer summary replaces the older.
+    public var notificationIdentifier: String { NotificationSound.identifier(messageId: messageId, count: count, fallback: id) }
+}
+
+/// Notification sounds and identifiers, shared by the Mac app, the iPhone app and its
+/// notification service extension (protocol MailboxSound / RelayPushPayload.sound).
+public enum NotificationSound {
+    /// The sounds bundled with every app (apps/shared/sounds).
+    public static let bundled = ["chime", "bell", "ping"]
+
+    /// "chime" / "chime.wav" → "chime.wav"; "default" or absent → "default"; "none" → nil.
+    public static func file(for sound: String?) -> String? {
+        guard let s = sound?.trimmingCharacters(in: .whitespaces).lowercased(), !s.isEmpty, s != "default" else { return "default" }
+        if s == "none" { return nil }
+        let name = s.hasSuffix(".wav") ? String(s.dropLast(4)) : s
+        return bundled.contains(name) ? "\(name).wav" : "default"
+    }
+
+    public static let summaryIdentifier = "summary"
+
+    public static func identifier(messageId: String?, count: Int?, fallback: String) -> String {
+        if let count, count > 0 { return summaryIdentifier }
+        if let messageId, !messageId.isEmpty { return "msg-\(messageId)" }
+        return fallback
+    }
 }
 
 /// GET /messages/{id}/headers: where a message came from and its header lines (protocol MessageHeaders).

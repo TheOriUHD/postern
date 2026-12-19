@@ -111,6 +111,10 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
           ? { ...t, inInbox: false, pinned: false, folderIds: foldersByRole(store, t.mailboxIds, "spam") }
           : { ...t, inInbox: true, folderIds: uniq([...withoutRoles(store, t.folderIds, ["spam"]), ...foldersByRole(store, t.mailboxIds, "inbox")]) },
       );
+    case "thread.reportPhishing":
+      return T(cmd.threadIds, (t) => ({ ...t, inInbox: false, pinned: false, folderIds: foldersByRole(store, t.mailboxIds, "spam") }));
+    case "thread.notifyReplies":
+      return T(cmd.threadIds, (t) => ({ ...t, notifyReplies: cmd.notifyReplies }));
     case "thread.delete":
       return T(cmd.threadIds, () => null);
     case "thread.move": {
@@ -320,6 +324,13 @@ export function inverseOf(cmd: Command, store: EntityStore): CommandInput[] | nu
       return restoreLocation(threads(cmd.threadIds), ["trash"]);
     case "thread.spam":
       return cmd.spam ? restoreLocation(threads(cmd.threadIds), ["spam"]) : nonEmpty([{ type: "thread.spam", threadIds: cmd.threadIds, spam: true }]);
+    case "thread.reportPhishing":
+      // The report can't be taken back; the move to Spam can.
+      return nonEmpty([{ type: "thread.spam", threadIds: cmd.threadIds, spam: false }]);
+    case "thread.notifyReplies": {
+      const changed = threads(cmd.threadIds).filter((t) => !!t.notifyReplies !== cmd.notifyReplies);
+      return nonEmpty([{ type: "thread.notifyReplies", threadIds: ids(changed), notifyReplies: !cmd.notifyReplies }]);
+    }
     case "thread.move":
       return restoreLocation(threads(cmd.threadIds), []);
     case "thread.tag": {
@@ -716,6 +727,9 @@ export class Commands {
     this.outbox.enqueue({ type: "thread.snooze", threadIds, until: until instanceof Date ? until.toISOString() : until });
   pin = (threadIds: ID[], pinned = true) => this.outbox.enqueue({ type: "thread.pin", threadIds, pinned });
   mute = (threadIds: ID[], muted = true) => this.outbox.enqueue({ type: "thread.mute", threadIds, muted });
+  notifyReplies = (threadIds: ID[], notifyReplies = true) => this.outbox.enqueue({ type: "thread.notifyReplies", threadIds, notifyReplies });
+  /** Moves to Spam and reports (Microsoft) or forwards to AccountSettings.phishingReportAddress. data: {reported, forwarded} */
+  reportPhishing = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.reportPhishing", threadIds });
   followUp = (threadIds: ID[], at: Date | ISODate | null) =>
     this.outbox.enqueue({ type: "thread.followUp", threadIds, at: at instanceof Date ? at.toISOString() : at });
   unsubscribe = (threadId: ID) => this.outbox.enqueue({ type: "thread.unsubscribe", threadId });

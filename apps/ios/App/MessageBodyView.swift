@@ -7,6 +7,9 @@ struct MessageBodyView: View {
     let detail: ThreadDetailStore
     let message: Message
     let engineOrigin: String?
+    /// AccountSettings.stripLinkTracking: links open without utm_*, fbclid, … (the engine
+    /// cleans HTML bodies already; this covers plain text and older engines).
+    var stripLinks = true
     let alwaysLoad: () -> Void
     @State private var height: CGFloat = 40
 
@@ -14,9 +17,10 @@ struct MessageBodyView: View {
         switch detail.bodies[message.id] {
         case .loaded(let body):
             VStack(alignment: .leading, spacing: 10) {
+                let trackers = TrackerText.line(blocked: body.trackersBlocked, names: body.trackers, linksCleaned: body.linksCleaned)
                 if body.remoteContent == .blocked {
                     HStack {
-                        Label(body.trackersBlocked > 0 ? String(localized: "Pictures aren’t loaded · \(body.trackersBlocked) trackers removed") : String(localized: "Pictures aren’t loaded"), systemImage: "photo")
+                        Label("Pictures aren’t loaded", systemImage: "photo")
                             .foregroundStyle(.secondary)
                         Spacer()
                         Menu("Load") {
@@ -32,9 +36,15 @@ struct MessageBodyView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                // Trackers stay blocked even once pictures load.
+                if let trackers {
+                    Label(trackers, systemImage: "shield.lefthalf.filled")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 let html = body.html ?? EmailDocument.textAsHTML(body.text ?? "")
                 let appearance = body.html == nil ? EmailDocument.Appearance.themed : EmailDocument.appearance(of: html)
-                MailWebView(html: html, appearance: appearance, engineOrigin: engineOrigin, height: $height)
+                MailWebView(html: html, appearance: appearance, engineOrigin: engineOrigin, stripLinks: stripLinks, height: $height)
                     .frame(height: height)
                     // Designed mail sits on a white sheet with rounded corners.
                     .clipShape(RoundedRectangle(cornerRadius: appearance == .themed ? 0 : 12))
@@ -61,6 +71,7 @@ struct MailWebView: UIViewRepresentable {
     let html: String
     let appearance: EmailDocument.Appearance
     let engineOrigin: String?
+    var stripLinks = true
     @Binding var height: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
@@ -89,9 +100,10 @@ struct MailWebView: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         let openURL = self.openURL
+        let strip = stripLinks
         // http, https and mailto only; everything else (file:, javascript:, custom schemes) is dropped.
         context.coordinator.open = { url in
-            if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) { openURL(url) }
+            if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) { openURL(strip ? LinkCleaner.clean(url) : url) }
         }
         let key = "\(html.hashValue)|\(colorScheme == .dark)|\(appearance)|\(engineOrigin ?? "")"
         guard context.coordinator.loadedKey != key else { return }

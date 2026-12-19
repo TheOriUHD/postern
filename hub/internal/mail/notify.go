@@ -529,7 +529,8 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 				continue // an earlier copy was already announced
 			}
 		}
-		if !notifyDecision(m, threads[m.ThreadID], mbxNotify[m.MailboxID], prefs, contacts[m.FromEmail], outcomes[m.ID], now) {
+		x := s.notifyExtras(ctx, q, userID, m, threads[m.ThreadID])
+		if !notifyDecisionFull(m, threads[m.ThreadID], mbxNotify[m.MailboxID], prefs, contacts[m.FromEmail], outcomes[m.ID], now, x) {
 			continue
 		}
 		if s.notifiedBefore(ctx, q, userID, m.MessageIDHeader) {
@@ -564,13 +565,13 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 		s.Notify(ctx, core.Notification{
 			ID: ids.New("ntf"), UserID: userID, Kind: core.NotifyMail, ThreadID: m.ThreadID, MessageID: m.ID,
 			MessageIDHeader: m.MessageIDHeader, MailboxID: m.MailboxID, From: m.from(), Title: nameOrEmail(m.from()),
-			Subject: m.Subject, Snippet: m.Snippet, At: now, Badge: badge,
+			Subject: m.Subject, Snippet: m.Snippet, At: now, Badge: badge, Sound: s.mailboxSound(ctx, q, userID, m.MailboxID),
 		})
 	}
 	if rest > 0 {
 		s.Notify(ctx, core.Notification{
 			ID: ids.New("ntf"), UserID: userID, Kind: core.NotifyMail, Title: "New mail",
-			Subject: fmt.Sprintf("%d more new messages", rest), At: now, Badge: badge,
+			Subject: fmt.Sprintf("%d more new messages", rest), At: now, Badge: badge, Count: rest,
 		})
 	}
 }

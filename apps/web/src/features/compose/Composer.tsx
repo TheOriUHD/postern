@@ -1,14 +1,14 @@
-import { domainOf, htmlToText } from "@postern/core";
+import { checkRecipients, domainOf, htmlToText, type RecipientCheck } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
-import { BellRing, Check, ChevronDown, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { BellRing, Building2, Check, ChevronDown, EyeOff, Info, Users, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { useCollection, useDateFormat, useHasCapability, useSettings, useSorted } from "../../app/hooks";
+import { useCollection, useDateFormat, useHasCapability, useMyEmails, useSettings, useSorted } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger, Popover, Spinner, Tip } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { t } from "../../lib/i18n";
+import { formatCount, t } from "../../lib/i18n";
 import { sanitizeHtml } from "../../lib/sanitize";
 import { cancelQueuedSend, closeAndKeep, discardCompose, sendCompose, sendProblem, type SendProblem } from "./actions";
 import { quoteInner } from "./draftHtml";
@@ -100,6 +100,60 @@ export function ComposerView({ win, inline }: { win: ComposeWindow; inline?: boo
   );
 }
 
+interface SendCheck {
+  title: string;
+  body: React.ReactNode;
+  /** The confirm button ("Send anyway" when not set). */
+  okLabel?: string;
+}
+
+const BCC_WARNING = () => t("You were Bcc'd on this message. Replying to all lets everyone know you got it.");
+
+/** "Send this message?" with who it goes to (Settings → Confirm before sending). */
+function sendSummary(f: { to: Address[]; cc: Address[]; bcc: Address[] }, r: RecipientCheck): SendCheck {
+  const lines: string[] = [t("To: {n}", { n: formatCount(f.to.length) })];
+  if (f.cc.length) lines.push(t("Cc: {n}", { n: formatCount(f.cc.length) }));
+  if (f.bcc.length) lines.push(t("Bcc: {n}", { n: formatCount(f.bcc.length) }));
+  if (r.external.length && r.organisation) lines.push(externalText(r.external.length, r.organisation));
+  if (r.replyAllMany) lines.push(t("You're replying to {n} people", { n: formatCount(r.replyAllMany) }));
+  if (r.wasBcc) lines.push(BCC_WARNING());
+  return {
+    title: t("Send this message?"),
+    body: (
+      <ul className="send-summary">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    ),
+    okLabel: t("Send"),
+  };
+}
+
+function externalText(n: number, domain: string): string {
+  return n === 1 ? t("{n} recipient is outside {domain}", { n: formatCount(n), domain }) : t("{n} recipients are outside {domain}", { n: formatCount(n), domain });
+}
+
+/** The lines above the recipient fields. */
+function RecipientNotes({ rc }: { rc: RecipientCheck }) {
+  const notes: Array<{ key: string; warn?: boolean; icon: React.ReactNode; text: string }> = [];
+  if (rc.external.length && rc.organisation) notes.push({ key: "ext", warn: true, icon: <Building2 aria-hidden />, text: externalText(rc.external.length, rc.organisation) });
+  if (rc.replyAllMany) notes.push({ key: "many", icon: <Users aria-hidden />, text: t("You're replying to {n} people", { n: formatCount(rc.replyAllMany) }) });
+  if (rc.wasBcc) notes.push({ key: "bcc", warn: true, icon: <EyeOff aria-hidden />, text: BCC_WARNING() });
+  if (rc.suggestBcc) notes.push({ key: "hint", icon: <Info aria-hidden />, text: t("Consider Bcc so recipients don't see each other's addresses") });
+  if (!notes.length) return null;
+  return (
+    <div className="rcpt-notes" aria-live="polite">
+      {notes.map((n) => (
+        <div key={n.key} className={cx("rcpt-note", n.warn && "is-warn")}>
+          {n.icon}
+          <span>{n.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?: boolean; session: ComposeSession; v: SessionView }) {
   const mc = useMC();
   const settings = useSettings();
@@ -121,7 +175,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const bccRef = useRef<RecipientHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [confirm, setConfirm] = useState<null | { title: string; body: string; onOk: () => void }>(null);
+  const [confirm, setConfirm] = useState<null | SendCheck & { onOk: () => void }>(null);
   const [problem, setProblem] = useState<SendProblem | null>(null);
   const [closing, setClosing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -138,6 +192,26 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const identity = identities.find((i) => i.id === fields.identityId);
   const mb = identity ? mailboxes.get(identity.mailboxId) : undefined;
   const busy = v.phase !== "editing";
+  const myEmails = useMyEmails();
+
+  // Who it goes to: people outside the organisation, Reply all to many, Bcc hints (Settings → Reading & sending).
+  const checkFor = (f: typeof fields): RecipientCheck => {
+    const id = identities.find((i) => i.id === f.identityId);
+    const original = f.replyMode === "replyAll" && f.inReplyToMessageId ? mc.store.get("message", f.inReplyToMessageId) : undefined;
+    return checkRecipients({
+      from: id?.email ?? "",
+      to: f.to,
+      cc: f.cc,
+      bcc: f.bcc,
+      warnExternal: settings.warnExternalRecipients !== false,
+      replyAll: f.replyMode === "replyAll",
+      original: original ? { to: original.to, cc: original.cc } : undefined,
+      myEmails,
+    });
+  };
+  const rc = checkFor(fields);
+  const externalKey = rc.external.join(",");
+  const external = useMemo(() => new Set(externalKey ? externalKey.split(",") : []), [externalKey]);
 
   // What this window starts from, decided once per time it is put on screen.
   const [start] = useState(() => {
@@ -274,9 +348,16 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
     }
     setProblem(null);
     const f = now.fields;
-    const checks: Array<{ title: string; body: string }> = [];
+    const checks: SendCheck[] = [];
     if (forgotAttachment(session.body, f.attachments, !!f.includeOriginalAttachments, now.uploads)) checks.push({ title: t("Forgot an attachment?"), body: t("Your message mentions an attachment, but nothing is attached.") });
     if (!f.subject.trim()) checks.push({ title: t("Send without a subject?"), body: t("Messages without a subject are easy to miss.") });
+    // Every warning is shown, one after another; "Confirm before sending" gathers the recipient ones in its summary.
+    const r = checkFor(f);
+    if (settings.confirmBeforeSend) checks.push(sendSummary(f, r));
+    else {
+      if (r.replyAllMany) checks.push({ title: t("Reply to {n} people?", { n: formatCount(r.replyAllMany) }), body: t("Everyone on this conversation gets your reply.") });
+      if (r.wasBcc) checks.push({ title: t("Reply to everyone?"), body: BCC_WARNING() });
+    }
     const run = (i: number) => {
       const c = checks[i];
       if (!c) {
@@ -572,11 +653,12 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               </button>
             </div>
           )}
-          <RecipientField ref={toRef} name="to" label={t("To")} value={fields.to} onChange={(list) => changeRecipients("to", list)} autoFocus={start.focusTo} error={problem?.field === "to" ? problem.message : null} />
+          <RecipientNotes rc={rc} />
+          <RecipientField ref={toRef} name="to" label={t("To")} value={fields.to} onChange={(list) => changeRecipients("to", list)} autoFocus={start.focusTo} error={problem?.field === "to" ? problem.message : null} external={external} organisation={rc.organisation} />
           {v.showCc && (
             <>
-              <RecipientField ref={ccRef} name="cc" label={t("Cc")} value={fields.cc} onChange={(list) => changeRecipients("cc", list)} error={problem?.field === "cc" ? problem.message : null} />
-              <RecipientField ref={bccRef} name="bcc" label={t("Bcc")} value={fields.bcc} onChange={(list) => changeRecipients("bcc", list)} error={problem?.field === "bcc" ? problem.message : null} />
+              <RecipientField ref={ccRef} name="cc" label={t("Cc")} value={fields.cc} onChange={(list) => changeRecipients("cc", list)} error={problem?.field === "cc" ? problem.message : null} external={external} organisation={rc.organisation} />
+              <RecipientField ref={bccRef} name="bcc" label={t("Bcc")} value={fields.bcc} onChange={(list) => changeRecipients("bcc", list)} error={problem?.field === "bcc" ? problem.message : null} external={external} organisation={rc.organisation} />
             </>
           )}
           {(!isReply || isForward || !inline) && (
@@ -878,7 +960,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                   c?.onOk();
                 }}
               >
-                {t("Send anyway")}
+                {confirm?.okLabel ?? t("Send anyway")}
               </button>
             </>
           }

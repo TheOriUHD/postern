@@ -171,6 +171,7 @@ type mailboxRow struct {
 	BackfillProgress                                               float64
 	LiveSince                                                      string
 	Notify                                                         string
+	Sound                                                          string // MailboxSound
 	SortOrder                                                      int
 	Paused                                                         bool
 	Config                                                         mailboxConfig
@@ -192,7 +193,7 @@ type mailboxRow struct {
 const mailboxCols = `id, user_id, email, display_name, provider, provider_label, color, status, status_message,
 	last_sync_at, backfill_done, backfill_progress, live_since, notify, sort_order, paused, config, creds_version,
 	sync_state, caps, resyncing, last_error, last_error_at, auth_notified, created_at, sync_mode,
-	bulk_since, watch_since, full_sync_state IS NOT NULL`
+	bulk_since, watch_since, full_sync_state IS NOT NULL, sound`
 
 func scanMailbox(sc scanner) (*mailboxRow, error) {
 	var m mailboxRow
@@ -201,7 +202,7 @@ func scanMailbox(sc scanner) (*mailboxRow, error) {
 	err := sc.Scan(&m.ID, &m.UserID, &m.Email, &m.DisplayName, &m.Provider, &m.ProviderLabel, &m.Color, &m.Status,
 		&m.StatusMessage, &lastSync, &m.BackfillDone, &m.BackfillProgress, &liveSince, &m.Notify, &m.SortOrder,
 		&m.Paused, &cfg, &m.CredsVersion, &m.SyncState, &caps, &m.Resyncing, &m.LastError, &lastErrAt,
-		&m.AuthNotified, &m.CreatedAt, &m.SyncMode, &bulkSince, &watchSince, &m.FullStateKept)
+		&m.AuthNotified, &m.CreatedAt, &m.SyncMode, &bulkSince, &watchSince, &m.FullStateKept, &m.Sound)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +256,7 @@ func (m *mailboxRow) api() Mailbox {
 		ID: m.ID, Email: m.Email, DisplayName: m.DisplayName, Provider: m.Provider, ProviderLabel: m.ProviderLabel,
 		Color: m.Color, Status: m.Status, StatusMessage: m.StatusMessage, LastSyncAt: m.LastSyncAt,
 		Backfill: Backfill{Done: m.BackfillDone, Progress: m.BackfillProgress}, Notify: m.Notify,
-		SortOrder: m.SortOrder, CreatedAt: m.CreatedAt,
+		Sound: m.Sound, SortOrder: m.SortOrder, CreatedAt: m.CreatedAt,
 	}
 	if m.Paused {
 		out.Status = StatusPaused
@@ -783,7 +784,7 @@ type threadRow struct {
 const threadCols = `t.id, t.subject, t.snippet, t.participants, t.last_from, t.message_count, t.unread_count,
 	t.draft_count, t.last_message_at, t.sort_key, t.mailbox_ids, t.folder_ids, t.tag_ids, t.flagged,
 	t.has_attachments, t.in_inbox, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.bumped_at,
-	t.in_sent, t.in_trash, t.in_spam, t.in_archive, t.in_all, t.follow_up_set_at`
+	t.in_sent, t.in_trash, t.in_spam, t.in_archive, t.in_all, t.follow_up_set_at, t.notify_replies`
 
 func scanThread(sc scanner) (*threadRow, error) {
 	var t threadRow
@@ -792,7 +793,7 @@ func scanThread(sc scanner) (*threadRow, error) {
 	err := sc.Scan(&t.ID, &t.Subject, &t.Snippet, &parts, &last, &t.MessageCount, &t.UnreadCount, &t.DraftCount,
 		&t.LastMessageAt, &t.SortKey, &mbx, &fld, &tags, &t.Flagged, &t.HasAttachments, &t.InInbox, &t.Pinned,
 		&t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP, &t.Screened, &bumped,
-		&t.InSent, &t.InTrash, &t.InSpam, &t.InArchive, &t.InAll, &followSet)
+		&t.InSent, &t.InTrash, &t.InSpam, &t.InArchive, &t.InAll, &followSet, &t.NotifyReplies)
 	t.BumpedAt, t.FollowUpSetAt = strOrEmpty(bumped), strOrEmpty(followSet)
 	if err != nil {
 		return nil, err

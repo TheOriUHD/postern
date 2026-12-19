@@ -7802,4 +7802,199 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="MailDrop_TopLevel" xml:space="preserve">
     <value>Move to the top level</value>
   </data>
+  <data name="Trackers_Blocked_One" xml:space="preserve">
+    <value>Blocked {0} tracker</value>
+  </data>
+  <data name="Trackers_Blocked_Other" xml:space="preserve">
+    <value>Blocked {0} trackers</value>
+  </data>
+  <data name="Trackers_BlockedNamed_One" xml:space="preserve">
+    <value>Blocked {0} tracker: {1}</value>
+  </data>
+  <data name="Trackers_BlockedNamed_Other" xml:space="preserve">
+    <value>Blocked {0} trackers: {1}</value>
+  </data>
+  <data name="Trackers_LinksCleaned_One" xml:space="preserve">
+    <value>{0} link cleaned</value>
+  </data>
+  <data name="Trackers_LinksCleaned_Other" xml:space="preserve">
+    <value>{0} links cleaned</value>
+  </data>
+  <data name="Recip_WasBcc" xml:space="preserve">
+    <value>You were Bcc'd on this message. Replying to all lets everyone know you got it.</value>
+  </data>
+  <data name="Recip_Outside_One" xml:space="preserve">
+    <value>{0} recipient is outside {1}</value>
+  </data>
+  <data name="Recip_Outside_Other" xml:space="preserve">
+    <value>{0} recipients are outside {1}</value>
+  </data>
+  <data name="Recip_ReplyingTo" xml:space="preserve">
+    <value>You're replying to {0} people</value>
+  </data>
+  <data name="Recip_UseBcc" xml:space="preserve">
+    <value>Consider Bcc so recipients don't see each other's addresses</value>
+  </data>
+  <data name="Recip_ConfirmTo" xml:space="preserve">
+    <value>To: {0}</value>
+  </data>
+  <data name="Recip_ConfirmCc" xml:space="preserve">
+    <value>Cc: {0}</value>
+  </data>
+  <data name="Recip_ConfirmBcc" xml:space="preserve">
+    <value>Bcc: {0}</value>
+  </data>
+  <data name="Recip_ExternalTip" xml:space="preserve">
+    <value>Outside {0}</value>
+  </data>
+  <data name="Recip_ConfirmTitle" xml:space="preserve">
+    <value>Send this message?</value>
+  </data>
+  <data name="MailRead_VerifiedSender" xml:space="preserve">
+    <value>Verified sender: {0}</value>
+  </data>
+  <data name="MailPage_ReportPhishing.Content" xml:space="preserve">
+    <value>Report phishing</value>
+  </data>
+  <data name="MailPage_IconNotifyReplies.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Notifying about replies</value>
+  </data>
+  <data name="MailMenu_ReportPhishing" xml:space="preserve">
+    <value>Report phishing</value>
+  </data>
+  <data name="MailPhish_Title" xml:space="preserve">
+    <value>Report this message as phishing?</value>
+  </data>
+  <data name="MailPhish_BodySpam" xml:space="preserve">
+    <value>It moves to Spam.</value>
+  </data>
+  <data name="MailPhish_BodyReported" xml:space="preserve">
+    <value>It moves to Spam and is reported.</value>
+  </data>
+  <data name="MailPhish_Button" xml:space="preserve">
+    <value>Report phishing</value>
+  </data>
+  <data name="MailAct_ReportedPhishing_One" xml:space="preserve">
+    <value>Reported as phishing</value>
+  </data>
+  <data name="MailAct_ReportedPhishing_Other" xml:space="preserve">
+    <value>Reported {0} conversations as phishing</value>
+  </data>
+  <data name="MailFail_ReportPhishing" xml:space="preserve">
+    <value>Couldn't report phishing, so it was put back. {0}</value>
+  </data>
+  <data name="MailFail_NotifyReplies" xml:space="preserve">
+    <value>Couldn't change reply notifications, so it was put back. {0}</value>
+  </data>
+  <data name="MailMenu_NotifyReplies" xml:space="preserve">
+    <value>Notify me about replies</value>
+  </data>
+  <data name="MailMenu_StopNotifyReplies" xml:space="preserve">
+    <value>Stop notifying</value>
+  </data>
+  <data name="MailAct_NotifyRepliesOn" xml:space="preserve">
+    <value>You'll be notified about replies</value>
+  </data>
+  <data name="MailAct_NotifyRepliesOff" xml:space="preserve">
+    <value>No more notifications about replies</value>
+  </data>
+  <data name="MailChip_NotifyReplies" xml:space="preserve">
+    <value>Notifying about replies</value>
+  </data>
+  <data name="Reading_SectionPrivacy" xml:space="preserve">
+    <value>Privacy and safety</value>
+  </data>
+  <data name="Reading_StripLinks" xml:space="preserve">
+    <value>Remove tracking from links</value>
+  </data>
+  <data name="Reading_StripLinksDesc" xml:space="preserve">
+    <value>Removes parameters like utm_source and fbclid that tell senders you clicked.</value>
+  </data>
+  <data name="Reading_ImagesThroughHub" xml:space="preserve">
+    <value>Load images through my Hub</value>
+  </data>
+  <data name="Reading_ImagesThroughHubDesc" xml:space="preserve">
+    <value>In direct mode images otherwise load from this device, so senders can see its IP address. Used while your Hub is reachable.</value>
+  </data>
+  <data name="Reading_PhishingTo" xml:space="preserve">
+    <value>Report phishing to</value>
+  </data>
+  <data name="Reading_PhishingToDesc" xml:space="preserve">
+    <value>Microsoft mailboxes report to Microsoft. Other mail is moved to Spam and, if set, forwarded to this address.</value>
+  </data>
+  <data name="Reading_PhishingBadAddress" xml:space="preserve">
+    <value>“{0}” isn't an email address</value>
+  </data>
+  <data name="Reading_WarnExternal" xml:space="preserve">
+    <value>Warn about recipients outside my organisation</value>
+  </data>
+  <data name="Reading_WarnExternalDesc" xml:space="preserve">
+    <value>Marks addresses from other domains while you write.</value>
+  </data>
+  <data name="Reading_ConfirmSend" xml:space="preserve">
+    <value>Confirm before sending</value>
+  </data>
+  <data name="Reading_ConfirmSendDesc" xml:space="preserve">
+    <value>Asks “Send this message?” with who gets it.</value>
+  </data>
+  <data name="Notif_ModePeople" xml:space="preserve">
+    <value>People only</value>
+  </data>
+  <data name="Notif_ModePeopleDesc" xml:space="preserve">
+    <value>Not newsletters or automated mail</value>
+  </data>
+  <data name="Mailboxes_NotifyPeople" xml:space="preserve">
+    <value>People only</value>
+  </data>
+  <data name="Mailboxes_Sound" xml:space="preserve">
+    <value>Sound</value>
+  </data>
+  <data name="Mailboxes_SoundDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Mailboxes_SoundChime" xml:space="preserve">
+    <value>Chime</value>
+  </data>
+  <data name="Mailboxes_SoundBell" xml:space="preserve">
+    <value>Bell</value>
+  </data>
+  <data name="Mailboxes_SoundPing" xml:space="preserve">
+    <value>Ping</value>
+  </data>
+  <data name="Mailboxes_SoundNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Mailboxes_SoundDeviceOff" xml:space="preserve">
+    <value>Sound is off on this computer (Notifications).</value>
+  </data>
+  <data name="MailFolder_Notify" xml:space="preserve">
+    <value>Notify about new mail</value>
+  </data>
+  <data name="MailFolder_NotifyOn" xml:space="preserve">
+    <value>New mail in {0} notifies you</value>
+  </data>
+  <data name="MailFolder_NotifyOff" xml:space="preserve">
+    <value>No more notifications for {0}</value>
+  </data>
+  <data name="MailFolder_NotifyFailed" xml:space="preserve">
+    <value>Couldn't change notifications for this folder. {0}</value>
+  </data>
+  <data name="Toast_ReplyPlaceholder" xml:space="preserve">
+    <value>Write a reply</value>
+  </data>
+  <data name="Toast_SendReply" xml:space="preserve">
+    <value>Send reply</value>
+  </data>
+  <data name="Toast_ReplySent" xml:space="preserve">
+    <value>Reply sent</value>
+  </data>
+  <data name="Toast_ReplyFailed" xml:space="preserve">
+    <value>Couldn't send your reply</value>
+  </data>
+  <data name="Toast_ReplyFailedBody" xml:space="preserve">
+    <value>{0} If it was saved, it's in your drafts.</value>
+  </data>
+  <data name="Toast_ReplyNotOnDevice" xml:space="preserve">
+    <value>That message isn't on this computer yet.</value>
+  </data>
 </root>

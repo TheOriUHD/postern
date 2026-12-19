@@ -1,12 +1,16 @@
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
+using Postern.Core.Desktop;
 using Postern.Core.Models;
 using Postern.Core.Localization;
 
 namespace Postern.App.Services.Desktop;
 
-/// <summary>What a pressed notification asks for: "open" (the body), "archive", "read" or "reply".</summary>
-public sealed record ToastAction(string Action, string? ThreadId, string? MessageIdHeader);
+/// <summary>
+/// What a pressed notification asks for: "open" (the body), "inbox" (a summary), "archive", "read",
+/// "reply" (open the composer) or "send" (the inline reply: <see cref="ReplyText"/>).
+/// </summary>
+public sealed record ToastAction(string Action, string? ThreadId, string? MessageIdHeader, string? MessageId = null, string? ReplyText = null);
 
 /// <summary>
 /// Windows notifications through the Windows App SDK (AppNotificationManager). Unpackaged apps
@@ -32,7 +36,7 @@ public static class Toasts
             var m = AppNotificationManager.Default;
             m.NotificationInvoked += (_, e) =>
             {
-                var a = Parse(e.Arguments);
+                var a = Parse(e.Arguments, e.UserInput);
                 Log.Info($"notification: pressed {a?.Action ?? "?"}");
                 if (a is not null) Invoked?.Invoke(a);
             };
@@ -64,51 +68,64 @@ public static class Toasts
         _registered = false;
     }
 
-    public static ToastAction? Parse(IDictionary<string, string>? args)
+    /// <summary>The text box of the inline reply.</summary>
+    public const string ReplyInput = "replyText";
+
+    public static ToastAction? Parse(IDictionary<string, string>? args, IDictionary<string, string>? input = null)
     {
         if (args is null || !args.TryGetValue("action", out var action) || string.IsNullOrEmpty(action)) return null;
-        return new ToastAction(action, args.TryGetValue("thread", out var t) && t.Length > 0 ? t : null, args.TryGetValue("mid", out var m) && m.Length > 0 ? m : null);
+        string? Arg(string k) => args.TryGetValue(k, out var v) && v.Length > 0 ? v : null;
+        var text = input is not null && input.TryGetValue(ReplyInput, out var t) && !string.IsNullOrWhiteSpace(t) ? t : null;
+        return new ToastAction(action, Arg("thread"), Arg("mid"), Arg("msg"), text);
     }
 
     /// <summary>
-    /// Shows a notification: title and text from the Hub, the mailbox as attribution, and for new
-    /// mail the buttons Archive, Mark read and Reply. Silent when Sound is off on this computer.
+    /// Shows a notification: title and text from the Hub, the mailbox as attribution. New mail gets
+    /// a reply box with Reply (sends without opening Postern), Archive and Mark as read. One toast per
+    /// message (Tag), grouped by conversation (Group); a summary of more mail replaces the previous
+    /// summary. <paramref name="sound"/>: null silent, "" Windows' sound, else a bundled file that
+    /// Postern plays itself (an unpackaged app can't attach its own audio to a toast).
     /// </summary>
-    public static bool Show(MailNotification n, string? mailbox, bool sound)
+    public static bool Show(MailNotification n, string? mailbox, string? sound)
     {
         if (!_registered) return false;
         try
         {
-            AppNotificationBuilder Args(AppNotificationBuilder b, string action)
+            var summary = NotificationRules.IsSummary(n);
+            void Args(Action<string, string> add, string action)
             {
-                b.AddArgument("action", action);
-                if (!string.IsNullOrEmpty(n.ThreadId)) b.AddArgument("thread", n.ThreadId);
-                if (!string.IsNullOrEmpty(n.MessageIdHeader)) b.AddArgument("mid", n.MessageIdHeader);
-                return b;
+                add("action", action);
+                if (!string.IsNullOrEmpty(n.ThreadId)) add("thread", n.ThreadId);
+                if (!string.IsNullOrEmpty(n.MessageIdHeader)) add("mid", n.MessageIdHeader);
+                if (!string.IsNullOrEmpty(n.MessageId)) add("msg", n.MessageId);
             }
             AppNotificationButton Button(string label, string action)
             {
-                var b = new AppNotificationButton(label).AddArgument("action", action);
-                if (!string.IsNullOrEmpty(n.ThreadId)) b.AddArgument("thread", n.ThreadId);
-                if (!string.IsNullOrEmpty(n.MessageIdHeader)) b.AddArgument("mid", n.MessageIdHeader);
+                var b = new AppNotificationButton(label);
+                Args((k, v) => b.AddArgument(k, v), action);
                 return b;
             }
-            var builder = Args(new AppNotificationBuilder(), "open").AddText(n.Title);
+            var builder = new AppNotificationBuilder();
+            Args((k, v) => builder.AddArgument(k, v), summary ? "inbox" : "open");
+            builder.AddText(n.Title);
             if (!string.IsNullOrWhiteSpace(n.Body)) builder.AddText(n.Body);
             if (!string.IsNullOrEmpty(mailbox)) builder.SetAttributionText(mailbox);
-            var canAct = n.Kind is "mail" or "followup" or "snooze" && (n.ThreadId is not null || n.MessageIdHeader is not null);
+            var canAct = !summary && n.Kind is "mail" or "followup" or "snooze" && (n.ThreadId is not null || n.MessageIdHeader is not null);
             if (canAct)
             {
+                builder.AddTextBox(ReplyInput, Loc.Get("Toast_ReplyPlaceholder"), "");
+                builder.AddButton(Button(Loc.Get("Toast_Reply"), "send").SetInputId(ReplyInput).SetToolTip(Loc.Get("Toast_SendReply")));
                 builder.AddButton(Button(Loc.Get("Toast_Archive"), "archive"));
                 builder.AddButton(Button(Loc.Get("Toast_MarkRead"), "read"));
-                builder.AddButton(Button(Loc.Get("Toast_Reply"), "reply"));
             }
-            if (!sound) builder.MuteAudio();
+            if (sound is { Length: 0 }) { /* Windows' own notification sound */ }
+            else builder.MuteAudio();
             var note = builder.BuildNotification();
-            note.Tag = Tag(n);
-            note.Group = "mail";
+            note.Tag = NotificationRules.Tag(n);
+            note.Group = NotificationRules.Group(n);
             AppNotificationManager.Default.Show(note);
-            Log.Info($"notification: shown {n.Kind} {n.Id} (sound={sound}, buttons={canAct})");
+            if (sound is { Length: > 0 }) Sounds.Play(sound);
+            Log.Info($"notification: shown {n.Kind} {n.Id} (sound={sound ?? "off"}, buttons={canAct}, summary={summary})");
             return true;
         }
         catch (Exception e)
@@ -118,22 +135,29 @@ public static class Toasts
         }
     }
 
-    /// <summary>One tag per message (at most 64 characters), so a repeat replaces the earlier one.</summary>
-    private static string Tag(MailNotification n)
+    /// <summary>A plain notification from Postern itself (a reply from a notification that didn't go).</summary>
+    public static void ShowMessage(string title, string body)
     {
-        var t = n.MessageIdHeader ?? n.ThreadId ?? n.Id;
-        if (t.Length <= 64) return t;
-        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(t));
-        return Convert.ToHexString(hash)[..32];
-    }
-
-    /// <summary>Removes the notifications about a conversation once it was read or archived here.</summary>
-    public static void Remove(string? messageIdHeader)
-    {
-        if (!_registered || string.IsNullOrEmpty(messageIdHeader)) return;
+        if (!_registered) return;
         try
         {
-            _ = AppNotificationManager.Default.RemoveByTagAndGroupAsync(messageIdHeader.Length <= 64 ? messageIdHeader : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(messageIdHeader)))[..32], "mail");
+            var note = new AppNotificationBuilder().AddArgument("action", "app").AddText(title).AddText(body).BuildNotification();
+            note.Group = "postern";
+            AppNotificationManager.Default.Show(note);
+        }
+        catch (Exception e)
+        {
+            Log.Info("notification: message: " + e.Message);
+        }
+    }
+
+    /// <summary>Removes the notifications about a conversation once it was read or archived here (all its messages).</summary>
+    public static void Remove(string? threadId)
+    {
+        if (!_registered || string.IsNullOrEmpty(threadId)) return;
+        try
+        {
+            _ = AppNotificationManager.Default.RemoveByGroupAsync(NotificationRules.Short(threadId));
         }
         catch (Exception e)
         {

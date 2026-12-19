@@ -163,7 +163,18 @@ public struct AccountsServerConfig: Codable, Sendable, Hashable {
 
 /// protocol `Mailbox`, every field (the mail window's `Mailbox` keeps only what it shows).
 public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
-    public enum Notify: String, Codable, Sendable, CaseIterable { case `default`, all, vip, none }
+    public enum Notify: String, Codable, Sendable, CaseIterable { case `default`, all, vip, people, none }
+    /// protocol MAILBOX_SOUNDS: chime/bell/ping ship in every app as `<name>.wav`.
+    public enum Sound: String, Codable, Sendable, CaseIterable {
+        case `default`, chime, bell, ping, none
+        /// The bundled file name ("chime.wav"); nil for the platform's default and for silence.
+        public var fileName: String? {
+            switch self {
+            case .chime, .bell, .ping: "\(rawValue).wav"
+            case .default, .none: nil
+            }
+        }
+    }
 
     public var id: ID
     public var email: String
@@ -178,6 +189,7 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
     public var backfillDone: Bool
     public var backfillProgress: Double
     public var notify: Notify
+    public var sound: Sound
     public var sortOrder: Int
     public var createdAt: Date?
     public var imap: AccountsServerConfig?
@@ -185,7 +197,7 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
     public var username: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, checkPending, backfill, notify, sortOrder, createdAt, imap, smtp, username
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, checkPending, backfill, notify, sound, sortOrder, createdAt, imap, smtp, username
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -209,6 +221,7 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
             backfillProgress = 0
         }
         notify = try c.lenient(.notify, fallback: .default)
+        sound = (try? c.lenient(.sound, fallback: Sound.default)) ?? .default
         sortOrder = try c.int(.sortOrder)
         createdAt = try c.date(.createdAt)
         imap = try c.decodeIfPresent(AccountsServerConfig.self, forKey: .imap)

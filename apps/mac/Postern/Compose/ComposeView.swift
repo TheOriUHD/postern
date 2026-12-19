@@ -77,6 +77,8 @@ struct ComposeView: View {
     var popOut: (() -> Void)?
 
     @State private var confirm: ConfirmSend?
+    /// Send checks already answered in this attempt.
+    @State private var answered: Set<ConfirmSend> = []
     @State private var blocking: String?
     @State private var linkSheet = false
     /// Message ▸ Send Later…: when to send, then sent.
@@ -90,7 +92,7 @@ struct ComposeView: View {
     @AppStorage("composeShowsFormatBar") private var showFormatBar = false
 
     enum ConfirmSend: Identifiable {
-        case noSubject, attachment
+        case noSubject, attachment, confirmSend
         var id: Self { self }
     }
 
@@ -147,10 +149,15 @@ struct ComposeView: View {
             Text(blocking ?? "")
         }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
-            Button("Send Anyway") { startSend(skipping: [c]) }
-            Button("Cancel", role: .cancel) {}
+            // Each answer is remembered, so every check is asked once, one after the other.
+            Button(c == .confirmSend ? "Send" : "Send Anyway") { startSend(skipping: answered.union([c])) }
+            Button("Cancel", role: .cancel) { answered = [] }
         } message: { c in
-            Text(c == .noSubject ? "This message has no subject." : "The text mentions an attachment, but nothing is attached.")
+            switch c {
+            case .noSubject: Text("This message has no subject.")
+            case .attachment: Text("The text mentions an attachment, but nothing is attached.")
+            case .confirmSend: Text(model.recipientChecks.confirmSummary)
+            }
         }
         .sheet(isPresented: $linkSheet) { linkEditor }
         .focusedSceneValue(\.composeModel, model)
@@ -186,15 +193,38 @@ struct ComposeView: View {
     }
 
     private var confirmTitle: String {
-        confirm == .noSubject ? String(localized: "Send Without a Subject?") : String(localized: "Forgot an Attachment?")
+        switch confirm {
+        case .noSubject: String(localized: "Send Without a Subject?")
+        case .confirmSend: String(localized: "Send this message?")
+        default: String(localized: "Forgot an Attachment?")
+        }
     }
 
     // MARK: Header
 
     private var header: some View {
-        VStack(spacing: 0) {
+        let checks = model.recipientChecks
+        return VStack(spacing: 0) {
+            if !checks.hints.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(checks.hints, id: \.self) { hint in
+                        Label(hint, systemImage: hint == checks.externalLine ? "building.2" : "info.circle")
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .symbolRenderingMode(.hierarchical)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Color.orange.opacity(checks.externalCount > 0 ? 0.07 : 0.0))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("compose.recipientHints")
+                Divider()
+            }
             FieldRow(label: "To:") {
-                RecipientField(addresses: $model.to, typed: $model.typedTo, api: model.store.api, focusOnAppear: model.to.isEmpty && model.replyMode == nil)
+                RecipientField(addresses: $model.to, typed: $model.typedTo, api: model.store.api, focusOnAppear: model.to.isEmpty && model.replyMode == nil, isExternal: checks.isExternal)
                 if !model.showCc || !model.showBcc {
                     HStack(spacing: 8) {
                         if !model.showCc { Button("Cc") { opened = "compose.cc"; model.showCc = true }.buttonStyle(.link) }
@@ -205,11 +235,11 @@ struct ComposeView: View {
             }
             if model.showCc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, typed: $model.typedCc, api: model.store.api, identifier: "compose.cc", focusOnAppear: opened == "compose.cc") }
+                FieldRow(label: "Cc:") { RecipientField(addresses: $model.cc, typed: $model.typedCc, api: model.store.api, identifier: "compose.cc", focusOnAppear: opened == "compose.cc", isExternal: checks.isExternal) }
             }
             if model.showBcc {
                 Divider().padding(.leading, 16)
-                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, typed: $model.typedBcc, api: model.store.api, identifier: "compose.bcc", focusOnAppear: opened == "compose.bcc") }
+                FieldRow(label: "Bcc:") { RecipientField(addresses: $model.bcc, typed: $model.typedBcc, api: model.store.api, identifier: "compose.bcc", focusOnAppear: opened == "compose.bcc", isExternal: checks.isExternal) }
             }
             Divider().padding(.leading, 16)
             FieldRow(label: "Subject:") {
@@ -475,8 +505,11 @@ struct ComposeView: View {
             blocking = String(localized: "A file couldn't be uploaded. Remove it or try again.")
             return
         }
+        answered = skipping
         if problems.contains(.attachmentMentioned), !skipping.contains(.attachment) { confirm = .attachment; return }
-        if problems.contains(.noSubject), !skipping.contains(.noSubject), !skipping.contains(.attachment) { confirm = .noSubject; return }
+        if problems.contains(.noSubject), !skipping.contains(.noSubject) { confirm = .noSubject; return }
+        if model.confirmsBeforeSend, !skipping.contains(.confirmSend) { confirm = .confirmSend; return }
+        answered = []
         Task {
             guard let item = await model.send() else { return }
             close()

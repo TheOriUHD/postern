@@ -63,6 +63,25 @@ public sealed class ReadingPage : SettingsPage
             _live.Switch(() => Ctx.ABool("screener"), v => _ = Ctx.SetAccountAsync("screener", v), Loc.Get("Reading_Screener"), "reading-screener"),
             Glyphs.Filter, "reading-screener-card"));
 
+        // Privacy and safety: links, pictures in direct mode, phishing reports.
+        var privacy = SettingsUi.Section(_page.Body, Loc.Get("Reading_SectionPrivacy"), id: "reading-section-privacy");
+        privacy.Children.Add(SettingsUi.Card(Loc.Get("Reading_StripLinks"), Loc.Get("Reading_StripLinksDesc"),
+            _live.Switch(() => Ctx.ABool("stripLinkTracking", true), v => _ = Ctx.SetAccountAsync("stripLinkTracking", v), Loc.Get("Reading_StripLinks"), "reading-strip-links"),
+            Glyphs.Of(0xE71B), "reading-strip-links-card"));
+        if (Ctx.IsEngine)
+        {
+            // Direct mode only: this computer's engine loads pictures itself unless it goes through the Hub.
+            privacy.Children.Add(SettingsUi.Card(Loc.Get("Reading_ImagesThroughHub"), Loc.Get("Reading_ImagesThroughHubDesc"),
+                _live.Switch(() => Ctx.DBool("imagesThroughHub", false), v => _ = Ctx.SetDeviceAsync("imagesThroughHub", v), Loc.Get("Reading_ImagesThroughHub"), "reading-images-through-hub"),
+                Glyphs.Picture, "reading-images-through-hub-card"));
+        }
+        var report = SettingsUi.SavedTextBox(Ctx, Ctx.A("phishingReportAddress"), v =>
+        {
+            if (v.Length > 0 && !SettingsValidation.IsValidEmail(v)) throw new Postern.Core.Api.PosternApiException(null, "invalid_input", Loc.Format("Reading_PhishingBadAddress", v));
+            return Ctx.SetAccountAsync("phishingReportAddress", v);
+        }, Loc.Get("Reading_PhishingTo"), "abuse@example.com", id: "reading-phishing-address");
+        privacy.Children.Add(SettingsUi.Card(Loc.Get("Reading_PhishingTo"), Loc.Get("Reading_PhishingToDesc"), report, Glyphs.Of(0xEA18), "reading-phishing-address-card"));
+
         var swiping = SettingsUi.Section(_page.Body, Loc.Get("Reading_Swiping"), Loc.Get("Reading_SwipingDesc"), id: "reading-section-swiping");
         swiping.Children.Add(SettingsUi.Card(Loc.Get("Reading_SwipeLeft"), null,
             _live.Choice(Swipes, () => Ctx.A("swipeLeft", "archive"), v => Set("swipeLeft", v), Loc.Get("Reading_SwipeLeft"), "reading-swipe-left"),
@@ -83,6 +102,13 @@ public sealed class ReadingPage : SettingsPage
             _live.Caption(() => Ctx.A("sendShortcut", "mod+enter") == "enter" ? Loc.Get("Reading_EnterSends") : Loc.Get("Reading_EnterNewLine")),
             _live.Choice([("mod+enter", ShortcutModel.Display("mod+enter")), ("enter", ShortcutModel.Display("enter"))], () => Ctx.A("sendShortcut", "mod+enter"), v => Set("sendShortcut", v), Loc.Get("Reading_SendWith"), "reading-send-with"),
             Glyphs.Send, "reading-send-with-card"));
+
+        sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_WarnExternal"), Loc.Get("Reading_WarnExternalDesc"),
+            _live.Switch(() => Ctx.ABool("warnExternalRecipients", true), v => _ = Ctx.SetAccountAsync("warnExternalRecipients", v), Loc.Get("Reading_WarnExternal"), "reading-warn-external"),
+            Glyphs.Of(0xE716), "reading-warn-external-card"));
+        sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_ConfirmSend"), Loc.Get("Reading_ConfirmSendDesc"),
+            _live.Switch(() => Ctx.ABool("confirmBeforeSend", false), v => _ = Ctx.SetAccountAsync("confirmBeforeSend", v), Loc.Get("Reading_ConfirmSend"), "reading-confirm-send"),
+            Glyphs.Of(0xE8FB), "reading-confirm-send-card"));
 
         var kept = SettingsUi.Section(_page.Body, Loc.Get("Reading_Kept"), id: "reading-section-kept");
         kept.Children.Add(SettingsUi.Card(Loc.Get("Reading_HubCopy"),

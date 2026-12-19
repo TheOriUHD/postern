@@ -26,8 +26,24 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
+
+// Upstream fetches a remote image somewhere else (a device engine: through
+// its Hub). used=false lets the handler fetch it itself; used with a nil body
+// means it could not be had there (no direct fetch then: the point is to
+// keep the device's address from the sender).
+type Upstream func(ctx context.Context, remote string) (body []byte, contentType string, used bool)
+
+// SetUpstream installs (or with nil removes) an Upstream.
+func (h *Handler) SetUpstream(u Upstream) {
+	if u == nil {
+		h.upstream.Store(nil)
+		return
+	}
+	h.upstream.Store(&u)
+}
 
 // Path is where the handler is mounted.
 const Path = "/api/v1/proxy/image"
@@ -107,10 +123,11 @@ type Options struct {
 
 // Handler serves proxied images.
 type Handler struct {
-	signer *Signer
-	opt    Options
-	client *http.Client
-	cache  *lru
+	upstream atomic.Pointer[Upstream]
+	signer   *Signer
+	opt      Options
+	client   *http.Client
+	cache    *lru
 	// allowAddr decides whether a resolved address may be dialed.
 	allowAddr func(ip netip.Addr, port int) bool
 }
@@ -288,6 +305,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Invalid signature")
 		return
 	}
+	h.serveRemote(w, r, raw, true)
+}
+
+// ServeRemote serves GET /api/v1/proxy/remote?url=…: a remote image for a
+// signed-in device engine that keeps its own (signed) URLs and wants the
+// image fetched from the Hub's address. The caller checks the session.
+func (h *Handler) ServeRemote(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeErr(w, http.StatusMethodNotAllowed, "invalid_request", "Method not allowed")
+		return
+	}
+	raw := r.URL.Query().Get("url")
+	if raw == "" || len(raw) > 8192 {
+		writeErr(w, http.StatusBadRequest, "invalid_request", "Missing url")
+		return
+	}
+	h.serveRemote(w, r, raw, false)
+}
+
+func (h *Handler) serveRemote(w http.ResponseWriter, r *http.Request, raw string, upstream bool) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		writeErr(w, http.StatusBadRequest, "invalid_request", "Only http(s) URLs can be proxied")
@@ -301,6 +338,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serve(w, r, e)
 		return
 	}
+	if up := h.upstream.Load(); up != nil && upstream {
+		if body, ct, used := (*up)(r.Context(), u.String()); used {
+			if body == nil || !strings.HasPrefix(ct, "image/") || strings.HasPrefix(ct, "image/svg") {
+				writeErr(w, http.StatusBadGateway, "provider_error", "Could not fetch the image")
+				return
+			}
+			e := &entry{key: raw, contentType: ct, body: body}
+			h.cache.put(e)
+			h.serve(w, r, e)
+			return
+		}
+	}
 	e, status, code, msg := h.fetch(r.Context(), u)
 	if e == nil {
 		writeErr(w, status, code, msg)
@@ -309,6 +358,42 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	e.key = raw
 	h.cache.put(e)
 	h.serve(w, r, e)
+}
+
+// FetchBytes fetches an https URL through the proxy's guarded client (no
+// private addresses, no cookies) for other Hub lookups (BIMI logos and
+// certificates), at most max bytes.
+func (h *Handler) FetchBytes(ctx context.Context, raw string, max int64) ([]byte, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" {
+		return nil, errors.New("proxy: https URL required")
+	}
+	if err := h.checkURL(u); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, h.opt.Timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Postern-ImageProxy/1.0")
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, fmt.Errorf("proxy: upstream returned %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > max {
+		return nil, errors.New("proxy: too large")
+	}
+	return b, nil
 }
 
 func (h *Handler) fetch(ctx context.Context, u *url.URL) (*entry, int, string, string) {

@@ -35,6 +35,18 @@ struct SmartView: Identifiable {
     static func named(_ id: String) -> SmartView? { all.first { $0.id == id } }
 }
 
+struct PhishingReport: Identifiable {
+    let ids: Set<ID>
+    /// Reported as well (Microsoft, or a report address is set), not only moved to Spam.
+    let reported: Bool
+    var id: String { ids.sorted().joined(separator: ",") }
+
+    var message: String {
+        reported ? String(localized: "Report this message as phishing? It moves to Spam and is reported.")
+            : String(localized: "Report this message as phishing? It moves to Spam.")
+    }
+}
+
 enum PickerKind: Identifiable {
     case snooze(Set<ID>)
     case followUp(Set<ID>)
@@ -98,6 +110,8 @@ final class MailModel {
     /// Every mailing list and newsletter (Mailboxes ▸ Subscriptions).
     var showingSubscriptions = false
     var confirmDelete: Set<ID>?
+    /// "Report phishing" waiting for its confirmation.
+    var confirmPhishing: PhishingReport?
     /// Counts finished actions on mail, so a list can leave selection mode after one.
     private(set) var finished = 0
     /// ⌘K and "?" on a hardware keyboard (KeyCommands.swift).
@@ -483,6 +497,29 @@ final class MailModel {
     func spam(_ ids: Set<ID>) {
         let notSpam = view == "spam"
         act([.spam(threadIds: Array(ids), spam: !notSpam)], note: notSpam ? String(localized: "Moved to Inbox") : String(localized: "Moved to Spam"))
+    }
+
+    /// Asks first: the message moves to Spam and, for Microsoft mailboxes or with a report
+    /// address set, is reported too.
+    func askReportPhishing(_ ids: Set<ID>) {
+        let microsoft = ids.compactMap(thread).contains { t in t.mailboxIds.contains { store.mailbox($0)?.provider == "microsoft" } }
+        Task {
+            let address = (try? await store.api.settingsDocument())?.account.phishingReportAddress ?? ""
+            confirmPhishing = PhishingReport(ids: ids, reported: microsoft || !address.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    /// Like Spam afterwards: it leaves the list, and Undo brings it back from Spam.
+    func reportPhishing(_ ids: Set<ID>) {
+        act([.reportPhishing(threadIds: Array(ids))], note: String(localized: "Reported as phishing"))
+    }
+
+    func toggleNotifyReplies(_ ids: Set<ID>) {
+        let threads = ids.compactMap(thread).filter { !$0.muted }
+        guard !threads.isEmpty else { return }
+        let on = !threads.allSatisfy(\.notifyReplies)
+        act([.notifyReplies(threadIds: threads.map(\.id), notifyReplies: on)],
+            note: on ? String(localized: "You’ll be notified about replies") : String(localized: "No more notifications for replies"))
     }
 
     func setRead(_ ids: Set<ID>, _ read: Bool) {

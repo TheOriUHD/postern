@@ -218,15 +218,28 @@ final class SystemIntegration: NSObject {
         c.body = n.body
         // Second line: which mailbox it arrived in, when there are several.
         if store.mailboxes.count > 1, let mb = n.mailboxId.flatMap({ store.mailbox($0) }) { c.subtitle = mb.email }
-        c.sound = sound ? .default : nil
+        // The mailbox's own sound (bundled chime/bell/ping), the system's, or none; this Mac's
+        // Sound switch silences them all.
+        switch sound ? n.soundFile : nil {
+        case nil: c.sound = nil
+        case "default"?: c.sound = .default
+        case let file?: c.sound = UNNotificationSound(named: UNNotificationSoundName(file))
+        }
+        // Grouped by conversation; each message keeps its own notification.
         if let t = n.threadId { c.threadIdentifier = t }
+        // Focus filters ("Mailboxes"): the system matches this against the chosen mailboxes.
+        if let mb = n.mailboxId { c.filterCriteria = mb }
         var info: [String: String] = ["kind": n.kind]
+        if (n.count ?? 0) > 0 { info["summary"] = "1" }
         if let t = n.threadId { info["threadId"] = t }
         if let m = n.messageId { info["messageId"] = m }
         if let h = n.messageIdHeader { info["messageIdHeader"] = h }
         c.userInfo = info
         if n.kind == "mail", n.threadId != nil || n.messageIdHeader != nil { c.categoryIdentifier = Self.mailCategory }
-        let request = UNNotificationRequest(identifier: n.messageIdHeader ?? n.id, content: c, trigger: nil)
+        // Per message (a newer one never replaces an older one of the same conversation); the
+        // Message-ID also matches the relay's push for the same mail. Summaries replace each other.
+        let identifier = (n.count ?? 0) > 0 ? NotificationSound.summaryIdentifier : (n.messageIdHeader ?? n.notificationIdentifier)
+        let request = UNNotificationRequest(identifier: identifier, content: c, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in
             if let error { Self.log.error("notification: \(error.localizedDescription, privacy: .public)") }
         }
@@ -355,6 +368,10 @@ final class SystemIntegration: NSObject {
         // A push from while Postern was quit started it just now: mail is still loading.
         if action != UNNotificationDefaultActionIdentifier { await waitUntilReady() }
         switch action {
+        case UNNotificationDefaultActionIdentifier where info["summary"] == "1" || (threadId == nil && header == nil && info["kind"] == "mail"):
+            // "12 more new messages": the Inbox.
+            showMailWindow()
+            WindowModel.active?.go(to: .inbox)
         case UNNotificationDefaultActionIdentifier:
             open(threadId: threadId, messageIdHeader: header)
         case Action.archive, Action.read:

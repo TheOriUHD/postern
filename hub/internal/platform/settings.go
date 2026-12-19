@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/mail"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"postern/hub/internal/httpx"
@@ -55,6 +57,11 @@ type AccountSettings struct {
 	// the Hub's). The apps keep it current; quiet hours and rule times use
 	// it.
 	TimeZone string `json:"timeZone"`
+	// StripLinkTracking removes tracking parameters from links in received mail.
+	StripLinkTracking      bool   `json:"stripLinkTracking"`
+	WarnExternalRecipients bool   `json:"warnExternalRecipients"`
+	ConfirmBeforeSend      bool   `json:"confirmBeforeSend"`
+	PhishingReportAddress  string `json:"phishingReportAddress"`
 }
 
 // DeviceSettings mirrors the protocol DeviceSettings.
@@ -63,6 +70,9 @@ type DeviceSettings struct {
 	Sound         bool `json:"sound"`
 	CacheDays     int  `json:"cacheDays"`
 	AppLock       bool `json:"appLock"`
+	// ImagesThroughHub: a device engine (direct mode) loads remote images
+	// through the Hub's proxy while it is reachable.
+	ImagesThroughHub bool `json:"imagesThroughHub"`
 }
 
 // Settings is the protocol Settings.
@@ -102,6 +112,9 @@ func DefaultAccountSettings() AccountSettings {
 		AIEnabled:             false,
 		HubMailCopy:           "auto",
 		TimeZone:              "",
+		StripLinkTracking:     true,
+		// On: a cheap check that catches the most common misdirected mail.
+		WarnExternalRecipients: true,
 	}
 }
 
@@ -111,6 +124,22 @@ func DefaultDeviceSettings() DeviceSettings {
 }
 
 // ─── validation ───
+
+// optionalEmail accepts "" or one plain email address.
+func optionalEmail(raw json.RawMessage) (json.RawMessage, error) {
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return nil, fmt.Errorf("must be a string")
+	}
+	s = strings.TrimSpace(s)
+	if s != "" {
+		a, err := mail.ParseAddress(s)
+		if err != nil || a.Name != "" || a.Address != s || len(s) > 254 {
+			return nil, fmt.Errorf("must be an email address or empty")
+		}
+	}
+	return json.Marshal(s)
+}
 
 type validator func(raw json.RawMessage) (json.RawMessage, error)
 
@@ -227,39 +256,44 @@ func timeZone(raw json.RawMessage) (json.RawMessage, error) {
 
 func accountValidators(cur AccountSettings) map[string]validator {
 	return map[string]validator{
-		"theme":                 enumOf("system", "light", "dark"),
-		"accent":                matching(reHexColor, "a hex color like #3b6cf6"),
-		"density":               enumOf("comfortable", "compact"),
-		"readingPane":           enumOf("right", "bottom", "off"),
-		"conversationView":      boolean,
-		"markReadOnOpen":        enumOf("immediately", "delay", "never"),
-		"undoSendSeconds":       intOneOf(0, 5, 10, 20, 30),
-		"remoteImages":          enumOf("block", "known", "allow"),
-		"splitInbox":            boolean,
-		"screener":              boolean,
-		"swipeLeft":             enumOf(swipeActions...),
-		"swipeRight":            enumOf(swipeActions...),
-		"shortcuts":             enumOf("default", "off"),
-		"customShortcuts":       customShortcuts,
-		"notifyMode":            enumOf("all", "vip", "none"),
-		"quietHours":            quietHours(cur.QuietHours),
-		"notifyPreviewOnMobile": boolean,
-		"defaultReply":          enumOf("reply", "replyAll"),
-		"sendShortcut":          enumOf("mod+enter", "enter"),
-		"afterArchive":          enumOf("next", "previous", "list"),
-		"language":              matching(reLanguage, `"system" or a BCP 47 language tag`),
-		"timeFormat":            enumOf("system", "12h", "24h"),
-		"aiEnabled":             boolean,
-		"hubMailCopy":           enumOf("auto", "always"),
-		"timeZone":              timeZone,
+		"theme":                  enumOf("system", "light", "dark"),
+		"accent":                 matching(reHexColor, "a hex color like #3b6cf6"),
+		"density":                enumOf("comfortable", "compact"),
+		"readingPane":            enumOf("right", "bottom", "off"),
+		"conversationView":       boolean,
+		"markReadOnOpen":         enumOf("immediately", "delay", "never"),
+		"undoSendSeconds":        intOneOf(0, 5, 10, 20, 30),
+		"remoteImages":           enumOf("block", "known", "allow"),
+		"splitInbox":             boolean,
+		"screener":               boolean,
+		"swipeLeft":              enumOf(swipeActions...),
+		"swipeRight":             enumOf(swipeActions...),
+		"shortcuts":              enumOf("default", "off"),
+		"customShortcuts":        customShortcuts,
+		"notifyMode":             enumOf("all", "vip", "people", "none"),
+		"quietHours":             quietHours(cur.QuietHours),
+		"notifyPreviewOnMobile":  boolean,
+		"defaultReply":           enumOf("reply", "replyAll"),
+		"sendShortcut":           enumOf("mod+enter", "enter"),
+		"afterArchive":           enumOf("next", "previous", "list"),
+		"language":               matching(reLanguage, `"system" or a BCP 47 language tag`),
+		"timeFormat":             enumOf("system", "12h", "24h"),
+		"aiEnabled":              boolean,
+		"hubMailCopy":            enumOf("auto", "always"),
+		"timeZone":               timeZone,
+		"stripLinkTracking":      boolean,
+		"warnExternalRecipients": boolean,
+		"confirmBeforeSend":      boolean,
+		"phishingReportAddress":  optionalEmail,
 	}
 }
 
 var deviceValidators = map[string]validator{
-	"notifications": boolean,
-	"sound":         boolean,
-	"cacheDays":     intRange(1, 3650),
-	"appLock":       boolean,
+	"notifications":    boolean,
+	"sound":            boolean,
+	"cacheDays":        intRange(1, 3650),
+	"appLock":          boolean,
+	"imagesThroughHub": boolean,
 }
 
 // applyPatch validates patch keys and merges them into overrides. Unknown

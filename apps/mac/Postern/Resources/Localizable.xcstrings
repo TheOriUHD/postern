@@ -261,6 +261,16 @@
         }
       }
     },
+    "%@ is outside your organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist außerhalb deiner Organisation"
+          }
+        }
+      }
+    },
     "%@ is paused. No new mail is fetched." : {
       "localizations" : {
         "de" : {
@@ -447,6 +457,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Unterhaltungen ausgewählt"
+          }
+        }
+      }
+    },
+    "%lld links cleaned" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld link cleaned"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld links cleaned"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Link bereinigt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Links bereinigt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld outside %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld außerhalb von %@"
+          }
+        }
+      }
+    },
+    "%lld recipients are outside %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipient is outside %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipients are outside %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Empfänger ist außerhalb von %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Empfänger sind außerhalb von %@"
+                }
+              }
+            }
           }
         }
       }
@@ -811,6 +911,16 @@
         }
       }
     },
+    ", outside your organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", außerhalb deiner Organisation"
+          }
+        }
+      }
+    },
     ", unread" : {
       "localizations" : {
         "de" : {
@@ -1081,6 +1191,16 @@
         }
       }
     },
+    "All mailboxes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Postfächer"
+          }
+        }
+      }
+    },
     "All mail" : {
       "localizations" : {
         "de" : {
@@ -1141,6 +1261,36 @@
         }
       }
     },
+    "Asks “Send this message?” with the recipients first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragt zuerst „Diese Nachricht senden?“ und zeigt die Empfänger."
+          }
+        }
+      }
+    },
+    "Bcc %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bcc %lld"
+          }
+        }
+      }
+    },
+    "Bell" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glocke"
+          }
+        }
+      }
+    },
     "Below the quoted text" : {
       "localizations" : {
         "de" : {
@@ -1157,6 +1307,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schwarz"
+          }
+        }
+      }
+    },
+    "Blocked %lld trackers" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld tracker"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld trackers"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Blocked %lld trackers: %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld tracker: %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld trackers: %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert: %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert: %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Cc %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc %lld"
+          }
+        }
+      }
+    },
+    "Chime" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glockenspiel"
           }
         }
       }
@@ -1207,6 +1457,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Scan oder ein Foto deiner Unterschrift. Das Papier drumherum wird entfernt."
+          }
+        }
+      }
+    },
+    "Choose which mailboxes can notify you during this Focus." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle, welche Postfächer dich während dieses Fokus benachrichtigen dürfen."
+          }
+        }
+      }
+    },
+    "Confirm before sending" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor dem Senden bestätigen"
+          }
+        }
+      }
+    },
+    "Consider Bcc so recipients don’t see each other’s addresses" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze Bcc, damit die Empfänger die Adressen der anderen nicht sehen"
+          }
+        }
+      }
+    },
+    "Couldn't change the folder: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht geändert werden: %@"
           }
         }
       }
@@ -1301,6 +1591,16 @@
         }
       }
     },
+    "Enter an email address, or leave it empty." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine E-Mail-Adresse ein oder lass das Feld leer."
+          }
+        }
+      }
+    },
     "Follow-ups" : {
       "localizations" : {
         "de" : {
@@ -1371,6 +1671,16 @@
         }
       }
     },
+    "In direct mode images otherwise load from this device, so senders can see its IP address. Used while your Hub is reachable." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im direkten Modus laden Bilder sonst von diesem Gerät, sodass Absender seine IP-Adresse sehen können. Gilt, solange dein Hub erreichbar ist."
+          }
+        }
+      }
+    },
     "How many conversations in your Inbox are unread." : {
       "localizations" : {
         "de" : {
@@ -1411,6 +1721,26 @@
         }
       }
     },
+    "It moves to Junk and is reported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wird in Spam verschoben und gemeldet."
+          }
+        }
+      }
+    },
+    "It moves to Junk." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wird in Spam verschoben."
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "de" : {
@@ -1427,6 +1757,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprache auf diesem Mac"
+          }
+        }
+      }
+    },
+    "Load images through my Hub" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder über meinen Hub laden"
+          }
+        }
+      }
+    },
+    "Marks addresses outside your own domain while you write." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert beim Schreiben Adressen außerhalb deiner Domain."
+          }
+        }
+      }
+    },
+    "Microsoft mailboxes report to Microsoft. Other mail is moved to Junk and, if set, forwarded to this address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microsoft-Postfächer melden an Microsoft. Andere E-Mails werden in Spam verschoben und, falls angegeben, an diese Adresse weitergeleitet."
+          }
+        }
+      }
+    },
+    "New mail in %@ notifies you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue E-Mails in %@ melden sich bei dir"
+          }
+        }
+      }
+    },
+    "No more notifications for replies" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Mitteilungen mehr bei Antworten"
+          }
+        }
+      }
+    },
+    "No notifications for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Mitteilungen für %@"
           }
         }
       }
@@ -1457,6 +1847,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch keine Signaturen. Füge eine mit + hinzu."
+          }
+        }
+      }
+    },
+    "Not newsletters or automated mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Newsletter oder automatischen E-Mails"
+          }
+        }
+      }
+    },
+    "Notify About New Mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei neuer E-Mail benachrichtigen"
+          }
+        }
+      }
+    },
+    "Notify Me About Replies" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Antworten benachrichtigen"
+          }
+        }
+      }
+    },
+    "Notifying about replies" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigung bei Antworten"
+          }
+        }
+      }
+    },
+    "People only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Personen"
+          }
+        }
+      }
+    },
+    "Phishing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phishing"
           }
         }
       }
@@ -1537,6 +1987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bild"
+          }
+        }
+      }
+    },
+    "Ping" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ping"
           }
         }
       }
@@ -1627,6 +2087,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Davon ist nichts in deinem Posteingang."
+          }
+        }
+      }
+    },
+    "Remove tracking from links" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracking aus Links entfernen"
+          }
+        }
+      }
+    },
+    "Report Phishing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phishing melden"
+          }
+        }
+      }
+    },
+    "Report phishing to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phishing melden an"
+          }
+        }
+      }
+    },
+    "Report Phishing…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phishing melden …"
+          }
+        }
+      }
+    },
+    "Report this message as phishing?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht als Phishing melden?"
+          }
+        }
+      }
+    },
+    "Reported as phishing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Phishing gemeldet"
           }
         }
       }
@@ -1727,6 +2247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Send this message?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht senden?"
           }
         }
       }
@@ -1951,12 +2481,38 @@
         }
       }
     },
+    "sound.none" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Ton"
+          }
+        }
+      }
+    },
     "Still Subscribed" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch abonniert"
+          }
+        }
+      }
+    },
+    "Stop Notifying" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr benachrichtigen"
           }
         }
       }
@@ -2037,6 +2593,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gilt nach einem Neustart von Postern."
+          }
+        }
+      }
+    },
+    "Takes tracking parts such as utm_source out of links before they open." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt Tracking-Teile wie utm_source aus Links, bevor sie sich öffnen."
           }
         }
       }
@@ -2201,12 +2767,32 @@
         }
       }
     },
+    "This message may not be what it seems. Be careful with links and attachments." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht ist vielleicht nicht, was sie scheint. Sei vorsichtig mit Links und Anhängen."
+          }
+        }
+      }
+    },
     "This sender offers no way to unsubscribe. Block it instead." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "To %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %lld"
           }
         }
       }
@@ -2507,6 +3093,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stattdessen ein Bild hochladen …"
+          }
+        }
+      }
+    },
+    "Verified sender: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigter Absender: %@"
+          }
+        }
+      }
+    },
+    "Warn about recipients outside my organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor Empfängern außerhalb meiner Organisation warnen"
+          }
+        }
+      }
+    },
+    "You were Bcc’d on this message. Replying to all lets everyone know you got it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du warst in Bcc. Wenn du allen antwortest, sehen alle, dass du die Nachricht bekommen hast."
           }
         }
       }
@@ -18141,6 +18757,16 @@
         }
       }
     },
+    "Your Hub's time zone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitzone deines Hubs"
+          }
+        }
+      }
+    },
     "Your time zone (from your apps)" : {
       "localizations" : {
         "de" : {
@@ -19058,6 +19684,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "du@example.com"
+          }
+        }
+      }
+    },
+    "You’ll be notified about replies" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wirst bei Antworten benachrichtigt"
+          }
+        }
+      }
+    },
+    "You’re replying to %lld people" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du antwortest %lld Personen"
           }
         }
       }

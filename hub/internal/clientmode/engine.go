@@ -544,6 +544,7 @@ func (e *Engine) build() error {
 		return fmt.Errorf("mail: %w", err)
 	}
 	e.mail, e.mirror = m, m
+	m.SetImageUpstream(e.imageViaHub)
 
 	e.srv = api.New(e.cfg, e.log, e.deps.Auth)
 	m.Routes(e.srv) // mail-core first, then the engine's routes; the web UI last

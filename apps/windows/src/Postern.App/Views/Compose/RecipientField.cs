@@ -103,6 +103,21 @@ internal sealed class RecipientField : Grid
 
     public IReadOnlyList<Address> Value => _items;
 
+    private Func<string, bool>? _isExternal;
+    private string? _externalTip;
+
+    /// <summary>
+    /// Marks addresses outside the sender's organisation (amber outline and icon, tooltip
+    /// <paramref name="tip"/>); null turns the marking off. Rebuilds the chips only when it changed.
+    /// </summary>
+    public void SetExternal(Func<string, bool>? isExternal, string? tip)
+    {
+        var before = _items.Select(a => _isExternal?.Invoke(a.Email) == true).ToList();
+        _isExternal = isExternal;
+        _externalTip = tip;
+        if (!before.SequenceEqual(_items.Select(a => _isExternal?.Invoke(a.Email) == true))) Rebuild();
+    }
+
     public string PendingText => _box.Text;
 
     public void SetValue(IEnumerable<Address> list)
@@ -200,7 +215,14 @@ internal sealed class RecipientField : Grid
         AutomationProperties.SetName(x, Loc.Format("Compose_RemoveFile", a.Email));
         AutomationProperties.SetAutomationId(x, _id + "ChipRemove");
         x.Click += (_, _) => Remove(a);
+        var external = valid && _isExternal?.Invoke(a.Email) == true;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        if (external)
+        {
+            var icon = new FontIcon { Glyph = "\uE774", FontSize = 11, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+            _brushes.Set(icon, FontIcon.ForegroundProperty, "SystemFillColorCautionBrush");
+            row.Children.Add(icon);
+        }
         row.Children.Add(text);
         row.Children.Add(x);
         var chip = new Border
@@ -212,11 +234,12 @@ internal sealed class RecipientField : Grid
             Height = 26,
         };
         _brushes.Set(chip, Border.BackgroundProperty, valid ? "ControlFillColorSecondaryBrush" : "SystemFillColorCriticalBackgroundBrush");
-        _brushes.Set(chip, Border.BorderBrushProperty, valid ? "ControlStrokeColorDefaultBrush" : "SystemFillColorCriticalBrush");
+        _brushes.Set(chip, Border.BorderBrushProperty, !valid ? "SystemFillColorCriticalBrush" : external ? "SystemFillColorCautionBrush" : "ControlStrokeColorDefaultBrush");
         if (!valid) _brushes.Set(text, TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
-        ToolTipService.SetToolTip(chip, valid ? Addresses.Format(a) : Loc.Format("Compose_ChipInvalid", a.Email));
+        ToolTipService.SetToolTip(chip, !valid ? Loc.Format("Compose_ChipInvalid", a.Email) : external && _externalTip is { } tip ? Addresses.Format(a) + "\n" + tip : Addresses.Format(a));
         AutomationProperties.SetAutomationId(chip, _id + "Chip");
         AutomationProperties.SetName(chip, a.Email);
+        if (external && _externalTip is { } help) AutomationProperties.SetHelpText(chip, help);
         chip.Tapped += (_, e) =>
         {
             for (var d = e.OriginalSource as DependencyObject; d is not null; d = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(d))

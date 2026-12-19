@@ -544,7 +544,8 @@ export interface AccountSettings {
   swipeRight: SwipeAction;
   shortcuts: "default" | "off";
   customShortcuts: Record<string, string>; // actionId → key combo
-  notifyMode: "all" | "vip" | "none";
+  /** people = only mail the Hub classifies as from a person (not notifications or newsletters), plus VIPs. */
+  notifyMode: "all" | "vip" | "people" | "none";
   quietHours: { enabled: boolean; start: string; end: string }; // "22:00"
   notifyPreviewOnMobile: boolean; // include sender/subject in mobile push (passes through Apple/Google)
   defaultReply: "reply" | "replyAll";
@@ -559,6 +560,15 @@ export interface AccountSettings {
   /** IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to their
    *  device's zone when they start; quiet hours and rule times use it. */
   timeZone: string;
+  /** Remove tracking parameters (utm_*, fbclid, gclid, mc_eid, _hsenc, …) from links in received mail. */
+  stripLinkTracking: boolean;
+  /** Compose: warn when a message goes to people outside the sending identity's organisation. */
+  warnExternalRecipients: boolean;
+  /** Compose: ask "Send this message?" (listing the recipients) before every send. */
+  confirmBeforeSend: boolean;
+  /** "Report phishing" (outside Microsoft 365, which reports to Microsoft) also forwards the
+   *  message as an attachment to this address ("" = only move it to spam). */
+  phishingReportAddress: string;
 }
 
 export interface DeviceSettings {
@@ -566,6 +576,9 @@ export interface DeviceSettings {
   sound: boolean;
   cacheDays: number; // offline window for this device
   appLock: boolean; // biometric lock (mobile/desktop)
+  /** Direct mode (native apps with their own engine): fetch remote images through the Hub's
+   *  image proxy while it is reachable, so senders see the Hub's address, not this device's. */
+  imagesThroughHub: boolean;
 }
 
 export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
@@ -594,6 +607,10 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   aiEnabled: false,
   hubMailCopy: "auto",
   timeZone: "",
+  stripLinkTracking: true,
+  warnExternalRecipients: true,
+  confirmBeforeSend: false,
+  phishingReportAddress: "",
 };
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -601,6 +618,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   sound: true,
   cacheDays: 90,
   appLock: false,
+  imagesThroughHub: false,
 };
 
 /** GET /api/v1/settings → Settings (defaults merged in) */
@@ -645,7 +663,9 @@ export interface Mailbox {
   lastSyncAt?: ISODate;
   checkPending?: boolean; // GET /mailboxes: a manual check is queued or still syncing
   backfill: { done: boolean; progress: number }; // progress 0..1
-  notify: "default" | "all" | "vip" | "none"; // default = AccountSettings.notifyMode
+  notify: "default" | "all" | "vip" | "people" | "none"; // default = AccountSettings.notifyMode
+  /** Notification sound for this mailbox's new mail (MAILBOX_SOUNDS). "default" = the platform's. */
+  sound: MailboxSound;
   sortOrder: number;
   createdAt: ISODate;
   imap?: ServerConfig; // password mailboxes
@@ -657,6 +677,11 @@ export interface Mailbox {
 }
 
 export type FolderDeleteMail = "trash" | "keep";
+
+/** Notification sounds a mailbox can use. chime/bell/ping ship with every app
+ *  (apps/shared/sounds/*.wav); "none" is silent. */
+export const MAILBOX_SOUNDS = ["default", "chime", "bell", "ping", "none"] as const;
+export type MailboxSound = (typeof MAILBOX_SOUNDS)[number];
 
 /** POST /api/v1/mailboxes/discover → DiscoverResult */
 export interface DiscoverRequest {
@@ -760,6 +785,7 @@ export interface UpdateMailboxRequest {
   displayName?: string;
   color?: string;
   notify?: Mailbox["notify"];
+  sound?: MailboxSound;
   sortOrder?: number;
   paused?: boolean;
 }
@@ -871,12 +897,14 @@ export interface Folder {
   sortOrder: number;
   /** Optional hex colour chosen by the user ("" or absent = none). */
   color?: string;
+  /** New mail that lands in this folder (by a rule or a server filter) notifies like inbox mail. */
+  notify?: boolean;
 }
 /** GET /api/v1/folders → {folders} (all mailboxes) */
 /** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider; 409 when the
  *  parent already has a folder with that name). Folders go at the top, under custom folders, or (not
  *  on Gmail) under the inbox. */
-/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?, color?} → Folder (prefs, synced to every device) */
+/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?, color?, notify?} → Folder (prefs, synced to every device) */
 /** PUT /api/v1/folders/{id} {name?, parentId?: ID | null} → Folder. Renames and/or moves a custom folder
  *  with its subfolders (null = top level). IMAP folders get a NEW id (it follows the name): switch to the
  *  returned id. Prefs and rules follow. 400 for system folders, 409 for a name clash. */
@@ -952,6 +980,9 @@ export interface ThreadSummary {
   inInbox: boolean;
   pinned: boolean;
   muted: boolean;
+  /** "Notify me about replies": new mail in this conversation notifies even when the
+   *  notification mode, the mailbox or the folder would stay silent (not while muted). */
+  notifyReplies?: boolean;
   snoozedUntil?: ISODate;
   followUpAt?: ISODate;
   category: InboxCategory;
@@ -986,6 +1017,8 @@ export interface SecurityWarning {
     | "link_mismatch"
     | "auth_failed"
     | "first_time_sender"
+    /** The sender uses the name of one of your contacts, from an address that contact never used. */
+    | "impersonation"
     | "reply_to_mismatch";
   message: string;
 }
@@ -1030,6 +1063,11 @@ export interface Message {
   warnings: SecurityWarning[];
   invite?: CalendarInvite;
   bodyState: "available" | "fetchable" | "unavailable";
+  /** The sender's brand logo (BIMI), present only when this message passed DMARC for the From
+   *  domain and the domain publishes a BIMI logo. `logo` is a signed Hub URL (works without a
+   *  session, like proxied images) serving image/svg+xml; `verified` = a valid Verified Mark
+   *  Certificate backs it (show a check mark). */
+  brand?: { logo: string; verified: boolean };
 }
 
 /** GET /api/v1/messages/{id}/body?remote=load|block → MessageBody (default per settings + sender allow list) */
@@ -1050,6 +1088,11 @@ export interface MessageBody {
   quoteLine?: number;
   /** PGP or S/MIME signature check; absent when the message is not signed. */
   signature?: MessageSignature;
+  /** Companies behind the blocked trackers ("Mailchimp", "HubSpot"), unique, in order found.
+   *  Trackers recognised only by shape (1-px images) are counted but not named. */
+  trackers?: string[];
+  /** Links whose tracking parameters were removed (AccountSettings.stripLinkTracking). */
+  linksCleaned?: number;
 }
 
 /** GET /api/v1/messages/{id}/body?format=text → MessageBody with only `text` (the text/plain
@@ -1187,6 +1230,10 @@ export interface HeaderLine {
  *  or 1024 (larger → 1024); the original for other types, images that already fit, or over
  *  25 MB / 16 megapixels. Non-numeric px → 400. Older servers ignore it (the original). */
 /** GET /api/v1/proxy/image?url=…&sig=… → proxied remote image (signed URLs come from MessageBody.html; no session needed) */
+/** GET /api/v1/proxy/remote?url=… → a remote image fetched by the Hub for a signed-in device engine
+ *  (DeviceSettings.imagesThroughHub); the engine keeps signing its own URLs. */
+/** GET /api/v1/proxy/bimi?url=bimi:<domain>&u=…&exp=…&sig=… → a sender domain's BIMI logo (image/svg+xml), signed like
+ *  user-bound proxy URLs (Message.brand.logo); no session needed. */
 /** GET /api/v1/proxy/site-icon?site=amazon.de → the site's icon for sender pictures, fetched by the Hub (the device never
  *  contacts a third party). 400 for anything but a company's registrable domain (never a public mail service). */
 
@@ -1242,6 +1289,11 @@ export type Command =
   | { id: string; type: "thread.snooze"; threadIds: ID[]; until: ISODate | null }
   | { id: string; type: "thread.pin"; threadIds: ID[]; pinned: boolean }
   | { id: string; type: "thread.mute"; threadIds: ID[]; muted: boolean }
+  | { id: string; type: "thread.notifyReplies"; threadIds: ID[]; notifyReplies: boolean }
+  /** Moves the threads to spam and reports them: Microsoft 365 / Outlook.com mailboxes through
+   *  Graph reportMessage (phishing); elsewhere the newest message is also forwarded as an
+   *  attachment to AccountSettings.phishingReportAddress when set. data: {reported: number, forwarded: number} */
+  | { id: string; type: "thread.reportPhishing"; threadIds: ID[] }
   | { id: string; type: "thread.followUp"; threadIds: ID[]; at: ISODate | null }
   | { id: string; type: "thread.unsubscribe"; threadId: ID } // data: UnsubscribeResult
   | { id: string; type: "message.markRead"; messageIds: ID[]; read: boolean }
@@ -1944,6 +1996,7 @@ export interface Mark {
   pinned: boolean;
   muted: boolean;
   screened: boolean;
+  notifyReplies?: boolean;
   snoozedUntil?: ISODate;
   followUpAt?: ISODate;
   followUpSetAt?: ISODate;
@@ -1956,6 +2009,7 @@ export interface MarkUpdate {
   pinned?: boolean;
   muted?: boolean;
   screened?: boolean;
+  notifyReplies?: boolean;
   snoozedUntil?: ISODate | null;
   followUpAt?: ISODate | null;
 }
@@ -1988,6 +2042,8 @@ export interface FolderPref {
   hidden: boolean;
   sortOrder: number;
   color?: string;
+  /** New mail that lands in this folder (by a rule or a server filter) notifies like inbox mail. */
+  notify?: boolean;
 }
 
 /** GET /api/v1/vault/mailboxes (native/desktop device sessions only) → {mailboxes}.
@@ -2175,6 +2231,11 @@ export interface MailNotification {
   title: string;
   body: string;
   at: ISODate;
+  /** The mailbox's sound (Mailbox.sound); absent = "default". Play nothing for "none". */
+  sound?: MailboxSound;
+  /** A summary of new mail that did not get its own notification (more than 10 at once):
+   *  how many. threadId is then absent; open the inbox. */
+  count?: number;
 }
 
 /** Web Push payload (encrypted to the browser) = {type:"notification", notification: MailNotification}.
@@ -2188,6 +2249,16 @@ export interface RelayPushPayload {
    *  (GET /threads/lookup). Not sensitive on its own; included even without previews. */
   messageIdHeader?: string;
   badge?: number;
+  /** Mailbox the mail arrived in (opaque id): Focus filters (iOS/macOS filterCriteria) and
+   *  per-mailbox sounds. */
+  mailboxId?: ID;
+  /** Sound for the alert: a bundled file ("chime.wav"), "default", or "none" (silent: the device's
+   *  Sound is off or the mailbox is silent). Absent (older Hubs) = default. */
+  sound?: string;
+  /** A summary push for mail that got no notification of its own: how many. */
+  count?: number;
+  /** The id of the message (this engine's); notification actions (archive, read, reply) use it. */
+  messageId?: ID;
   /** Devices with a key: the preview (SealedPushPreview JSON) sealed to it; the readable fields then say only "New mail". */
   sealed?: string;
   /** "wake" pushes: "unlock" asks the app to unlock its user's data (zero-access). */
@@ -2420,6 +2491,8 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "GET", path: "/api/v1/messages/{id}/attachments.zip", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/proxy/image", access: "public", owner: "mail" },
   { method: "GET", path: "/api/v1/proxy/site-icon", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/proxy/remote", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/proxy/bimi", access: "public", owner: "mail" },
   { method: "GET", path: "/api/v1/search/suggest", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/commands", access: "authed", owner: "mail" },
   // mail — compose

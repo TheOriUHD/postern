@@ -66,8 +66,9 @@ extension APIClient {
     }
 
     /// PATCH /mailboxes/{id}: protocol `UpdateMailboxRequest`.
-    public func updateMailbox(_ id: ID, displayName: String? = nil, color: String? = nil, notify: AccountsMailbox.Notify? = nil, paused: Bool? = nil) async throws -> AccountsMailbox {
+    public func updateMailbox(_ id: ID, displayName: String? = nil, color: String? = nil, notify: AccountsMailbox.Notify? = nil, sound: AccountsMailbox.Sound? = nil, paused: Bool? = nil) async throws -> AccountsMailbox {
         var body: [String: JSONValue] = [:]
+        if let sound { body["sound"] = .string(sound.rawValue) }
         if let displayName { body["displayName"] = .string(displayName) }
         if let color { body["color"] = .string(color) }
         if let notify { body["notify"] = .string(notify.rawValue) }
