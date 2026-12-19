@@ -79,6 +79,8 @@ final class ComposeModel: Identifiable {
     var quoteShown = false
     private(set) var attachments: [ComposeAttachment] = []
     private(set) var replyMode: ReplyMode?
+    /// Reply all: the To and Cc of the message being answered (for the "you were Bcc'd" hint).
+    private(set) var originalVisible: [Address]?
     private(set) var inReplyToMessageId: ID?
     private(set) var forwardOfMessageId: ID?
     var includeOriginalAttachments = false { didSet { changed() } }
@@ -170,6 +172,9 @@ final class ComposeModel: Identifiable {
                 let p = try await store.api.prefill(mode: mode, messageId: messageId)
                 apply(input: p)
                 if mode == .forward { quoteShown = true }
+                if mode == .replyAll, let d = try? await store.api.thread(threadId), let m = d.messages.first(where: { $0.id == messageId }) {
+                    originalVisible = m.to + m.cc
+                }
             } catch {
                 phase = .failed(error.localizedDescription)
             }
@@ -643,6 +648,19 @@ final class ComposeModel: Identifiable {
     }
 
     nonisolated static func isValidEmail(_ s: String) -> Bool { Recipients.isAddress(s) }
+
+    /// Recipient warnings: outside the organisation, reply all to many, Bcc hints.
+    var recipientChecks: RecipientChecks {
+        let typed = Recipients.parse(typedTo), typedC = Recipients.parse(typedCc), typedB = Recipients.parse(typedBcc)
+        let own = store.identities.map(\.email) + store.mailboxes.map(\.email)
+        return RecipientChecks(.init(to: to + typed, cc: cc + typedC, bcc: bcc + typedB,
+                                     from: identity?.email ?? store.mailboxes.first?.email ?? "",
+                                     isReplyAll: replyMode == .replyAll, originalVisible: originalVisible,
+                                     ownAddresses: own, warnExternal: store.settings.warnExternalRecipients))
+    }
+
+    /// AccountSettings.confirmBeforeSend: ask "Send this message?" before sending.
+    var confirmsBeforeSend: Bool { store.settings.confirmBeforeSend }
 
     func commitRecipients() {
         func take(_ typed: ReferenceWritableKeyPath<ComposeModel, String>, into list: ReferenceWritableKeyPath<ComposeModel, [Address]>) {
