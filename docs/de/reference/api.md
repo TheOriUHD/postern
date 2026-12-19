@@ -301,7 +301,7 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /tags`, `POST /tags`, `PATCH /tags/{id}`, `DELETE /tags/{id}` | user | Tags. |
 | `GET /identities`, `POST /identities`, `PATCH /identities/{id}`, `DELETE /identities/{id}` | user | Absenderidentitäten und Signaturen. |
 | `GET /spaces`, `POST /spaces`, `PATCH /spaces/{id}`, `DELETE /spaces/{id}` | user | Spaces. |
-| `GET /splits`, `POST /splits`, `PATCH /splits/{id}`, `DELETE /splits/{id}` | user | Tabs des geteilten Posteingangs. |
+| `GET /splits`, `POST /splits`, `PATCH /splits/{id}`, `DELETE /splits/{id}` | user | Tabs des aufgeteilten Posteingangs. |
 | `GET /marks`, `POST /marks`, `GET /senders`, `POST /senders` | user | Zustand pro Nachricht (zurückgestellt, angeheftet, stummgeschaltet, Nachfassen, Screener) und Entscheidungen pro Absender. |
 | `GET /contacts`, `GET /contacts/{id}`, `PATCH /contacts/{id}` | user | Kontakte. |
 

@@ -7,7 +7,7 @@ sidebar: Suche
 
 Diese Seite erklärt, was eine Suche abdeckt, welche Operatoren du eintippen kannst und wo die
 Suche läuft. Postern nutzt dieselbe Abfragesprache für die Suche, für eigene Abschnitte im
-geteilten Posteingang und für Regelabfragen. Alles hier gilt also auch dort.
+aufgeteilten Posteingang und für Regelabfragen. Alles hier gilt also auch dort.
 
 ![Eine auf ein Postfach begrenzte Suche mit „Stattdessen alle E-Mails durchsuchen"](../../../apps/site/public/img/search.webp)
 
@@ -100,7 +100,7 @@ kommt in Anführungszeichen: `subject:"quarterly report"`.
 |---|---|
 | `is:` | `unread`, `read`, `starred` (`flagged`), `pinned`, `muted`, `vip`, `snoozed`, `answered` (`replied`), `draft` |
 | `has:` | `attachment` (`attachments`), `invite` (`invites`, eine Kalendereinladung), `link` (`links`) |
-| `category:` | `people` (`person`, `primary`), `notifications` (`notification`), `newsletters` (`newsletter`): der Abschnitt im [geteilten Posteingang](inbox.md#geteilter-posteingang) |
+| `category:` | `people` (`person`, `primary`), `notifications` (`notification`), `newsletters` (`newsletter`): der Abschnitt im [aufgeteilten Posteingang](inbox.md#aufgeteilter-posteingang) |
 
 Beispiele: `is:unread has:attachment`, `is:vip -is:read`, `category:newsletters older_than:1m`.
 

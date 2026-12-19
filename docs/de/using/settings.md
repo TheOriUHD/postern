@@ -116,14 +116,14 @@ Zeile hat Schalter für VIP, Blockiert und Bilder immer anzeigen, **Durchlassen*
 Bilder immer anzeigen auf einmal auszuschalten. Jede Änderung bietet **Rückgängig** an. Domains,
 die du mit **Immer von example.com laden** erlaubt hast, stehen hier ebenfalls. Synchronisiert.
 
-### Geteilter Posteingang
+### Aufgeteilter Posteingang
 
 | Einstellung | Was sie bewirkt | Standard |
 |---|---|---|
-| **Geteilter Posteingang** | Zeigt deinen Posteingang in Abschnitten. | Aus |
+| **Aufgeteilter Posteingang** | Zeigt deinen Posteingang in Abschnitten. | Aus |
 | **Tabs** | Die eingebauten **Personen**, **Benachrichtigungen** und **Newsletter** (jeder lässt sich ausschalten) und deine eigenen Tabs mit Namen und Suchabfrage (**Tab hinzufügen**). | Alle drei eingebauten an |
 
-Siehe [Geteilter Posteingang](inbox.md#geteilter-posteingang). Synchronisiert.
+Siehe [Aufgeteilter Posteingang](inbox.md#aufgeteilter-posteingang). Synchronisiert.
 
 ### Vorlagen
 
@@ -180,7 +180,7 @@ Einzelheiten unter [Benachrichtigungen](notifications.md) und [Regelwarnungen](.
 | **Lesen** | **Als gelesen markieren** | **Beim Öffnen**, **Nach 2 Sekunden**, **Nur auf mein Zeichen** | **Beim Öffnen** |
 | | **Bilder in Nachrichten** | **Jedes Mal fragen**, **Von bekannten Personen laden**, **Immer laden**. Siehe [Externe Bilder](inbox.md#externe-bilder). | **Von bekannten Personen laden** |
 | | **Nach dem Archivieren oder Löschen** | **Nächste (ältere) Unterhaltung öffnen**, **Vorherige (neuere) Unterhaltung öffnen**, **Zurück zur Liste** | Nächste (ältere) |
-| | **Geteilter Posteingang** | An oder aus (**Tabs auswählen** öffnet den geteilten Posteingang) | Aus |
+| | **Aufgeteilter Posteingang** | An oder aus (**Tabs auswählen** öffnet den aufgeteilten Posteingang) | Aus |
 | | **Screener** | An oder aus. Siehe [Screener](screener.md). | Aus |
 | **Wischen** | **Nach links wischen** | **Archivieren**, **In den Papierkorb legen**, **Als gelesen oder ungelesen markieren**, **Mit Stern markieren**, **Zurückstellen**, **Nichts** | **Archivieren** |
 | | **Nach rechts wischen** | Dasselbe | **Als gelesen oder ungelesen markieren** |

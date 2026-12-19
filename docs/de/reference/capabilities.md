@@ -52,7 +52,7 @@ Diese Capabilities gehören zu jedem Hub. Nichts in der Konfiguration schaltet s
 | `invites` | Admins können Leute mit einem Einladungslink einladen. |
 | `search` | Volltextsuche in den E-Mails, die der Hub speichert. |
 | `rules` | Regeln (Automatisierung) sind verfügbar. |
-| `splits` | Tabs des geteilten Posteingangs. |
+| `splits` | Tabs des aufgeteilten Posteingangs. |
 | `screener` | Der Screener für Erstabsender. |
 | `sendLater` | Zeitgesteuertes Senden. |
 | `undoSend` | Das Senden wartet ein paar Sekunden, damit du eine Nachricht zurückholen kannst. |
@@ -196,7 +196,7 @@ Standardwerten zusammen, wenn eine App danach fragt.
 | `markReadOnOpen` | `immediately`, `delay`, `never` | `immediately` | Wann eine geöffnete Nachricht als gelesen markiert wird (`delay` sind 2 Sekunden) |
 | `undoSendSeconds` | `0`, `5`, `10`, `20`, `30` | `10` | Zeitfenster für **Senden rückgängig** in Sekunden |
 | `remoteImages` | `block`, `known`, `allow` | `known` | Externe Bilder: nie, nur von Leuten, denen du geschrieben oder die du erlaubt hast, immer |
-| `splitInbox` | true oder false | `false` | **Geteilter Posteingang** |
+| `splitInbox` | true oder false | `false` | **Aufgeteilter Posteingang** |
 | `screener` | true oder false | `false` | **Screener** für Erstabsender |
 | `swipeLeft` | `archive`, `trash`, `read`, `flag`, `snooze`, `none` | `archive` | Was das Wischen einer Nachricht nach links bewirkt |
 | `swipeRight` | wie `swipeLeft` | `read` | Was das Wischen einer Nachricht nach rechts bewirkt |

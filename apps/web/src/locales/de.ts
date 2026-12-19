@@ -1141,7 +1141,7 @@ export const de: Record<string, string> = {
   "Open the next (older) conversation": "Nächste (ältere) Unterhaltung öffnen",
   "Open the previous (newer) conversation": "Vorherige (neuere) Unterhaltung öffnen",
   "Go back to the list": "Zurück zur Liste",
-  "Split inbox": "Geteilter Posteingang",
+  "Split inbox": "Aufgeteilter Posteingang",
   "Shows your Inbox as tabs, such as People, Notifications and Newsletters.": "Zeigt deinen Posteingang als Tabs, etwa „Personen“, „Benachrichtigungen“ und „Newsletter“.",
   "Choose the tabs": "Tabs auswählen",
   "Holds mail from first-time senders until you let them in.": "Hält Mails von Erstabsendern zurück, bis du sie zulässt.",

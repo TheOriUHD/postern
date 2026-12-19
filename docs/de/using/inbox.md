@@ -1,5 +1,5 @@
 ---
-description: Der gemeinsame Posteingang und die Ordner, Spaces, der geteilte Posteingang, Unterhaltungen, Smart From, alltägliche Aktionen, Sammelaktionen, Abbestellen mit einem Klick und wie externe Bilder geladen werden.
+description: Der gemeinsame Posteingang und die Ordner, Spaces, der aufgeteilte Posteingang, Unterhaltungen, Smart From, alltägliche Aktionen, Sammelaktionen, Abbestellen mit einem Klick und wie externe Bilder geladen werden.
 sidebar: Posteingang und Unterhaltungen
 ---
 
@@ -101,14 +101,14 @@ Laptop „Work" zeigt.
 > [!NOTE]
 > Spaces werden mit deinen Geräten synchronisiert. Welcher Space ausgewählt ist, nicht.
 
-## Geteilter Posteingang
+## Aufgeteilter Posteingang
 
-Der geteilte Posteingang zeigt deinen Posteingang mit Abschnittsschaltflächen über der Liste
+Der aufgeteilte Posteingang zeigt deinen Posteingang mit Abschnittsschaltflächen über der Liste
 (**Abschnitte des Posteingangs**): **Alles** und eine Schaltfläche pro Abschnitt, jeweils mit der
 Anzahl ungelesener Nachrichten. Ein Abschnitt filtert die Liste; er verschiebt keine Mail.
 
-Aktiviere ihn unter **Einstellungen → Lesen und Senden → Geteilter Posteingang** oder unter
-**Einstellungen → Geteilter Posteingang**, wo du auch die Abschnitte wählst. Es gibt drei
+Aktiviere ihn unter **Einstellungen → Lesen und Senden → Aufgeteilter Posteingang** oder unter
+**Einstellungen → Aufgeteilter Posteingang**, wo du auch die Abschnitte wählst. Es gibt drei
 eingebaute Abschnitte, die der Hub beim Eintreffen der Mail automatisch sortiert:
 
 | Abschnitt | Was dort landet |
