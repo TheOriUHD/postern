@@ -122,7 +122,9 @@ Wiederherstellung](admin/backups.md).
 
 - **Deine Mails hosten.** Du brauchst ein Postfach bei einem Anbieter oder auf deinem eigenen
   Mailserver.
-- **Als Dienst für dich laufen.** Es gibt kein gehostetes Postern; du betreibst den Hub.
+- **Einen eigenen Server voraussetzen.** Du kannst den Hub selbst betreiben oder ihn von
+  [Postern+](https://posternmail.app/de/plus/) betreiben lassen: derselbe Hub, gehostet, und deine Daten
+  sind mit einem Verschlüsselungspasswort versiegelt, das nur du kennst.
 - **Nach Hause telefonieren.** Der Hub und die Apps haben keine Telemetrie. Ihre einzigen
   Verbindungen gehen zu deinen Mail-Anbietern, zu deinem Hub und, wenn du Push nutzt, zum Relay.
 
