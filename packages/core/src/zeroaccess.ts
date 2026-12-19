@@ -239,6 +239,11 @@ export class ZeroAccess {
     this.user = user;
   }
 
+  /** The signed-in user this key state belongs to. */
+  get userId(): string | null {
+    return this.user?.id ?? null;
+  }
+
   get hasAccountKey(): boolean {
     return this.k !== null;
   }

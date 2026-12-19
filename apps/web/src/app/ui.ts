@@ -3,6 +3,7 @@ import { createContext, useCallback, useMemo } from "react";
 import { matchPath, useLocation, useNavigate, useSearchParams, type Location } from "react-router";
 import type { ProviderPick } from "../features/mailboxes/providers";
 import { createStore } from "../lib/store";
+import { forgetAccountKeys } from "../features/auth/keyStore";
 
 function readLS(key: string): string | null {
   try {
@@ -74,6 +75,8 @@ export function toggleSidebar(): void {
 
 /** Personal leftovers in this browser that must not survive signing out. */
 export function clearLocalTraces(): void {
+  // The account key this browser remembered (features/auth/keyStore).
+  void forgetAccountKeys();
   try {
     const drop: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {

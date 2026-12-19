@@ -7,6 +7,7 @@ import { ui } from "../../app/ui";
 import { openExternal } from "../../app/client";
 import { usePlusStatus } from "../plus/PlusAccount";
 import { plusEncryptionPageUrl } from "../plus/model";
+import { forgetAccountKeys, recallAccountKey, rememberAccountKey } from "./keyStore";
 import { Dialog, Spinner } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -37,15 +38,33 @@ export function UnlockGate() {
       const s = await mc.api.auth.session();
       mc.zeroAccess.setUser(s.user);
       ui.set({ sessionUser: { name: s.user.name, email: s.user.email } });
+      // This browser remembers K (keyStore): a restarted Hub unlocks without the password.
+      let recalled = false;
+      if (s.user.zeroAccess && !mc.zeroAccess.hasAccountKey) {
+        const k = await recallAccountKey(s.user.id);
+        if (k) {
+          mc.zeroAccess.setAccountKey(k);
+          recalled = true;
+        }
+      }
       if (!s.locked) {
         if (ui.get().locked) ui.set({ locked: false, unlockOpen: false });
+        // Signed in with the password (K unwrapped then): keep it for the next restart.
+        const k = mc.zeroAccess.accountKey;
+        if (k && !recalled) void rememberAccountKey(s.user.id, k);
         return;
       }
       ui.set({ locked: true });
-      if (await mc.zeroAccess.unlockWithAccountKey().catch(() => false)) {
+      const opened = await mc.zeroAccess.unlockWithAccountKey().catch(() => false);
+      if (opened) {
         ui.set({ locked: false });
         mc.sync.markUnlocked();
         return;
+      }
+      if (recalled) {
+        // The remembered key no longer opens the data (reset with the recovery key elsewhere).
+        mc.zeroAccess.setAccountKey(null);
+        void forgetAccountKeys();
       }
       setAsk(true);
     } catch {
@@ -99,7 +118,12 @@ export function UnlockGate() {
     setError(null);
     try {
       if (viaEngine) await unlockViaEngine();
-      else await mc.zeroAccess.unlockWithPassword(pw);
+      else {
+        await mc.zeroAccess.unlockWithPassword(pw);
+        const k = mc.zeroAccess.accountKey;
+        const id = mc.zeroAccess.userId;
+        if (k && id) void rememberAccountKey(id, k);
+      }
       ui.set({ locked: false, unlockOpen: false });
       setPw("");
       mc.sync.markUnlocked();
