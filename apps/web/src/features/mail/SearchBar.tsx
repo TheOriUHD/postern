@@ -21,9 +21,16 @@ function recent(): string[] {
   }
 }
 
+/** Recent searches kept on this device. */
+export const RECENT_MAX = 8;
+
 function remember(q: string) {
-  const list = [q, ...recent().filter((x) => x !== q)].slice(0, 6);
+  const list = [q, ...recent().filter((x) => x !== q)].slice(0, RECENT_MAX);
   writeLS(RECENT_KEY, JSON.stringify(list));
+}
+
+function forgetRecent() {
+  writeLS(RECENT_KEY, "[]");
 }
 
 const KIND_ICON = { contact: <AtSign />, folder: <Folder />, tag: <Tag />, operator: <Hash />, recent: <Clock /> };
@@ -195,7 +202,20 @@ export function SearchBar() {
         <ul className="search-pop" id={listId} role="listbox" aria-label={value.trim() ? t("Suggestions") : t("Recent searches")}>
           {!value.trim() && (
             <li className="search-pop-label" role="presentation">
-              {t("Recent searches")}
+              <span>{t("Recent searches")}</span>
+              <button
+                type="button"
+                className="link-btn search-pop-clear"
+                tabIndex={-1}
+                onMouseDown={(e) => {
+                  // Keep the focus in the box.
+                  e.preventDefault();
+                  forgetRecent();
+                  setItems([]);
+                }}
+              >
+                {t("Clear")}
+              </button>
             </li>
           )}
           {items.map((it, i) => (

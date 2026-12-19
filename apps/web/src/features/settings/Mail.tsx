@@ -1,10 +1,10 @@
 import { ApiError, isValidEmail } from "@postern/core";
 import type { ID, Identity, Mailbox, Rule, Split, Space, Tag, Template } from "@postern/protocol";
-import { ArrowDown, ArrowUp, CircleAlert, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleAlert, PanelLeft, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { useDateFormat, useHubOffline, useSingleton, useSorted } from "../../app/hooks";
+import { useDateFormat, useHasCapability, useHubOffline, useSingleton, useSorted } from "../../app/hooks";
 import { openExternal, providerSignInInBrowser } from "../../app/client";
 import { useEngine, useMC } from "../../app/session";
 import { RECONNECT_KEY, setSpace, ui } from "../../app/ui";
@@ -782,7 +782,9 @@ export function RuleSettings() {
 
 export function SplitSettings() {
   const mc = useMC();
-  const splits = useSorted("split");
+  // Saved searches are splits too, but they live in the sidebar and are managed there.
+  const splits = useSorted("split").filter((s) => s.placement !== "sidebar");
+  const canSave = useHasCapability("savedSearches");
   const settings = useSingleton("settings");
   const updateSettings = useUpdateSettings();
   const [name, setName] = useState("");
@@ -836,6 +838,25 @@ export function SplitSettings() {
                   }}
                   label={t("Show the tab {name}", { name: s.name })}
                 />
+                {!s.builtin && canSave && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    aria-label={t("Show {name} in the sidebar instead", { name: s.name })}
+                    title={t("Show in the sidebar instead")}
+                    onClick={() =>
+                      mc.api.splits.update(s.id, { placement: "sidebar" }).then(
+                        (next) => {
+                          mc.store.upsert("split", next);
+                          toast(t("“{name}” is now a saved search in the sidebar.", { name: s.name }));
+                        },
+                        (e: unknown) => toast.error(t("That wasn't saved. {reason}", { reason: errorText(e) })),
+                      )
+                    }
+                  >
+                    <PanelLeft />
+                  </button>
+                )}
                 {!s.builtin && (
                   <button
                     type="button"
