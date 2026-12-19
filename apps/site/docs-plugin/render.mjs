@@ -21,7 +21,7 @@ import python from "highlight.js/lib/languages/python";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
-import { chrome as siteParts } from "../chrome/index.mjs";
+import { chrome as siteParts } from "./chrome.mjs";
 
 for (const [name, lang] of Object.entries({ bash, diff, dockerfile, go, http, ini, javascript, json, nginx, powershell, python, typescript, xml, yaml })) {
   hljs.registerLanguage(name, lang);
@@ -196,7 +196,7 @@ function forDocsHost(html) {
   return html
     .replace(/(href|src|data-search-index)="(\/[^"]*)"/g, (whole, attr, path) => {
       if (path === "/docs" || path.startsWith("/docs/")) return `${attr}="${docsHostPath(path)}"`;
-      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy|plus|de)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
+      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy|plus|imprint|de)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
       return whole;
     });
 }
@@ -594,7 +594,7 @@ function gitDate(path) {
 }
 
 /**
- * The site's header, footer and icons (apps/site/chrome/), so the docs share them exactly.
+ * The site's header, footer and brand mark (chrome.mjs), so the docs share them exactly.
  * `alt` is this page in the other language (a build path, /docs/de/x/).
  */
 function siteChrome(lang, alt) {
@@ -609,6 +609,7 @@ function siteChrome(lang, alt) {
 }
 
 const ICONS = `
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></g></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m5-5-5 5 5 5"/></symbol>`;
@@ -670,6 +671,7 @@ function layout({ page, prev, next, body, toc, sections, pages, assets, translat
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(page.description)}">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fcfdff">
 <link rel="canonical" href="${canonical}">
 ${alternates}<link rel="alternate" type="text/markdown" href="${md}" title="${ui.mdTitle}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -820,14 +822,16 @@ export function buildDocs(assets, { docsHost = true } = {}) {
   files.set(
     "sitemap.xml",
     sitemap([
-      { loc: `${SITE}/`, date: gitDate("apps/site/index.html") },
-      { loc: `${SITE}/download/`, date: gitDate("apps/site/download/index.html") },
-      { loc: `${SITE}/privacy/`, date: gitDate("apps/site/privacy/index.html") },
-      { loc: `${SITE}/plus/`, date: gitDate("apps/site/plus/index.html") },
-      { loc: `${SITE}/de/`, date: gitDate("apps/site/de/index.html") },
-      { loc: `${SITE}/de/download/`, date: gitDate("apps/site/de/download/index.html") },
-      { loc: `${SITE}/de/privacy/`, date: gitDate("apps/site/de/privacy/index.html") },
-      { loc: `${SITE}/de/plus/`, date: gitDate("apps/site/de/plus/index.html") },
+      { loc: `${SITE}/`, date: gitDate("apps/site/src/i18n.ts") },
+      { loc: `${SITE}/download/`, date: gitDate("apps/site/src/components/Download.astro") },
+      { loc: `${SITE}/plus/`, date: gitDate("apps/site/src/content/plus.en.html") },
+      { loc: `${SITE}/privacy/`, date: gitDate("apps/site/src/content/privacy.en.html") },
+      { loc: `${SITE}/imprint/`, date: gitDate("apps/site/src/content/imprint.en.html") },
+      { loc: `${SITE}/de/`, date: gitDate("apps/site/src/i18n.ts") },
+      { loc: `${SITE}/de/download/`, date: gitDate("apps/site/src/components/Download.astro") },
+      { loc: `${SITE}/de/plus/`, date: gitDate("apps/site/src/content/plus.de.html") },
+      { loc: `${SITE}/de/privacy/`, date: gitDate("apps/site/src/content/privacy.de.html") },
+      { loc: `${SITE}/de/impressum/`, date: gitDate("apps/site/src/content/imprint.de.html") },
     ]),
   );
   files.set(

@@ -1,0 +1,57 @@
+/* Pages whose markup comes from src/content. */
+.plus .hero, .plus .section { display: block; }
+.plus .hero { padding-top: 56px; text-align: center; }
+.plus .hero-copy { display: grid; justify-items: center; }
+.plus .hero h1 { font-size: clamp(2.8rem,5.6vw,5.4rem); max-width: 14ch; }
+.plus .hero .lead { max-width: 46ch; }
+.plus .wrap-wide { width: min(1040px,100% - var(--gutter)*2); }
+.plus .hero-note { margin: 18px auto 0; font-size: .92rem; color: var(--ink); }
+.plus .cta-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 30px; }
+.plus figure img { width: 100%; margin-top: 48px; border-radius: 14px; box-shadow: var(--shadow), 0 0 0 8px #f4faff6b, 0 0 0 9px #ffffff91; }
+.plus .plus-badge { display: flex; justify-content: center; gap: 10px; align-items: center; font-weight: 640; color: var(--ink); margin-bottom: 18px; }
+.plus .tag { font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: var(--pill); background: var(--plus-soft); color: var(--plus-ink); }
+.plus .section { margin-top: var(--spacing); }
+.plus .actions { justify-content: center; }
+.plus #access { text-align: center; }
+.plus .section-head { max-width: 760px; }
+.plus .steps { list-style: none; counter-reset: step; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+.plus .steps li, .plus .key-flow li { counter-increment: step; background: var(--soft); border-radius: var(--panel); padding: 28px; color: var(--text); }
+.plus .steps li::before, .plus .key-flow li::before { content: counter(step); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fbc11f; color: var(--plus-btn-ink); font-weight: 650; margin-bottom: 18px; }
+.plus .key-flow { list-style: none; counter-reset: step; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+.plus .key-flow strong { display: block; color: var(--ink); margin-bottom: 8px; }
+.plus .seal { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+.plus .seal-card, .plus .seal-limit { border: 1px solid var(--line); background: var(--raised); border-radius: var(--panel); padding: 30px; box-shadow: var(--shadow); }
+.plus .seal ul { padding-left: 20px; margin: 16px 0 0; display: grid; gap: 8px; color: var(--text); }
+.plus .seal-limit { margin-top: 20px; }
+.plus .seal-limit p { margin-top: 12px; }
+.plus .more { margin-top: 22px; }
+.plus .more a, .plus .seal-limit a, .plus .faq a { color: var(--brand); text-decoration: underline; text-underline-offset: .2em; }
+.plus .seal li::marker { color: var(--plus); }
+.plus .faq summary::after { color: var(--plus); }
+.plus .compare { width: 100%; margin-top: 36px; border-collapse: collapse; text-align: left; font-size: .97rem; }
+.plus .compare th, .plus .compare td { padding: 16px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.plus .compare td { color: var(--text); }
+.plus .faq { display: block; }
+.plus .faq details { max-width: none; }
+.plus .closing h2 { max-width: 20ch; margin-inline: auto; }
+.plus .only-light, .plus .only-dark { display: none; }
+.policy .page, .notfound .page { max-width: 700px; margin: 80px auto 0; padding-inline: var(--gutter); }
+.policy .page .wrap, .notfound .page .wrap { width: 100%; }
+.policy .updated { margin: 18px 0 34px; color: var(--muted); font-size: .95rem; }
+.policy .prose h2 { font-size: 1.65rem; letter-spacing: -.04em; margin-top: 42px; }
+.policy .prose h3 { margin-top: 28px; }
+.policy .prose p, .policy .prose li { margin-top: 16px; line-height: 1.65; font-size: 1.065rem; color: var(--text); }
+.policy .prose li { margin-top: 6px; }
+.policy .prose ul { margin-top: 10px; padding-left: 22px; }
+.notfound .page { text-align: center; }
+.notfound .prose p { margin-top: 18px; }
+.policy code { background: var(--soft); border-radius: 4px; padding: 2px 6px; font-size: .94rem; overflow-wrap: anywhere; }
+.notfound a, .policy .prose a { color: var(--brand); text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 860px) {
+  .plus .steps, .plus .key-flow, .plus .seal { grid-template-columns: 1fr; }
+  .plus .compare thead { display: none; }
+  .plus .compare tr, .plus .compare th, .plus .compare td { display: block; border: 0; }
+  .plus .compare tr { border-bottom: 1px solid var(--line); padding-block: 14px; }
+  .plus .compare th, .plus .compare td { padding: 4px 0; }
+  .plus .compare td::before { content: attr(data-label) ': '; font-weight: 600; color: var(--ink); }
+}

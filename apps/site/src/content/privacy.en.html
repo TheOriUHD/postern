@@ -1,0 +1,54 @@
+
+  <article class="page">
+    <div class="wrap wrap-narrow">
+      <h1>Privacy</h1>
+      <p class="updated">Last updated 19 December 2026</p>
+      <div class="prose">
+        <p>This page covers this website and <a href="#postern-plus">Postern+ accounts</a>. The website itself collects nothing about you. It sets no cookies, and there are no analytics, no tracking pixels, no forms and no accounts on it.</p>
+        <h2>Who is responsible</h2>
+        <p>Philipp Henning Buß, {{IMPRINT_STREET}}, {{IMPRINT_CITY}}, <a href="mailto:{{IMPRINT_EMAIL}}">{{IMPRINT_EMAIL}}</a>. See the <a href="/imprint/">imprint</a>.</p>
+        <h2>What this site stores</h2>
+        <p>If you use the theme switch, your choice (light or dark) is saved in your browser's local storage under the name <code>postern-site-theme</code>, so the next page opens in the same theme. It never leaves your browser. Clear your site data to remove it.</p>
+        <h2>The one cookie it reads</h2>
+        <p>If you use <a href="/plus/">Postern+</a>, its account pages at <code>plus.posternmail.app</code> set a cookie named <code>postern_plus</code> while you are signed in there. It holds only the value <code>1</code>, no name and no ID. This site reads it in your browser to send the Postern+ button in the header to your account instead of the sign-in page. It is never sent anywhere by this site, and it is deleted when you sign out of Postern+.</p>
+        <h2>What loads from where</h2>
+        <p>Every file on this site, fonts and images included, comes from this server. Nothing is loaded from third parties, so no one else learns that you visited.</p>
+        <p>The download page asks Postern's update server, <code>updates.posternmail.app</code>, for the current version number and file sizes, and the downloads come from there too. The project runs that server, and installed apps and Hubs check it for updates.</p>
+        <h2>Server logs</h2>
+        <p>This website is hosted on Cloudflare. Like any web server, the server that hosts this site may briefly keep standard request logs, such as your IP address, the page you asked for and the time, to keep the site running and safe. They are not used to build profiles or shared for marketing.</p>
+        <h2>Links to other sites</h2>
+        <p>Links to GitHub and to the license text go to other websites with their own privacy policies. Nothing from them is embedded here.</p>
+        <h2>Postern itself</h2>
+        <p>Postern, the mail client, has no telemetry. If you run your own Hub, your mail and mailbox passwords never reach the project's servers. The <a href="https://github.com/TheOriUHD/postern/blob/main/docs/security.md">security notes</a> explain what is stored where, and what the optional push relay sees.</p>
+        <h2 id="postern-plus">Postern+ accounts</h2>
+        <p>Postern+ is an invite-only beta in which we run a Postern Hub for you. This part applies when you sign up or use it, on <code>plus.posternmail.app</code>, <code>webmail.posternmail.app</code> and your Hub.</p>
+        <h3>What we store about your account</h3>
+        <ul>
+          <li>Your name, email address and language.</li>
+          <li>A hash of your account password, never the password itself. If you turn them on: your two-factor secret (encrypted), hashes of your recovery codes, and your passkeys' public keys and names.</li>
+          <li>Which access code you used, and if you are invited to a family Hub, the invited email address.</li>
+          <li>Your sign-ins: browser and system, IP address and time. A security log of account actions, also with IP address, is deleted after one year.</li>
+          <li>Records about your Hub: its ID and status, version, number of users and mailboxes, and storage used.</li>
+        </ul>
+        <h3>Your mail</h3>
+        <p>Your Hub stores your mail, attachments, mail index and mailbox sign-ins encrypted with a key that only your encryption password, or your recovery key, can open. We receive neither. While your Hub is unlocked, the program on our server holds the key in memory so it can fetch and send mail, so encryption protects stored data, not a running server. Your Hub also keeps some records that are not sealed with your password, such as account names, your devices and sign-in events. It connects to your mail providers, and to Google or Microsoft if you sign in with them.</p>
+        <p>For notifications, your Hub passes them through Postern's push relay to Apple or Google. Previews are encrypted for devices that have their own key. For other devices, those services handle the sender, subject and first words while forwarding, unless you turn previews off.</p>
+        <h3>Where it is and who helps us</h3>
+        <ul>
+          <li>The Postern+ server is in Frankfurt, Germany, rented from Vultr.</li>
+          <li>Emails about your account (such as sign-up codes and security notices) are sent through Cloudflare.</li>
+          <li>Nightly encrypted backups are stored in Cloudflare R2 in the EU. They hold the account database and your Hub's backups.</li>
+        </ul>
+        <h3>Cookies and browser storage</h3>
+        <p>Postern+ sets only cookies it needs to work, each for up to 30 days: <code>plus_session</code> keeps you signed in, <code>postern_plus</code> (value <code>1</code>) tells this website that you are, and <code>postern_webmail</code> leads the web app to your Hub. Your Hub's web app sets its own sign-in cookie. The account pages also keep your language choice and the progress of a sign-up in your browser's storage.</p>
+        <h3>Server logs</h3>
+        <p>The Postern+ server's logs can contain email addresses and IP addresses, never mail, passwords or keys. They are kept for up to 14 days.</p>
+        <h3>Why we process it</h3>
+        <p>To provide the account and Hub you asked for (Art. 6(1)(b) GDPR), and to keep the service secure and prevent abuse (Art. 6(1)(f) GDPR).</p>
+        <h3>Export and deletion</h3>
+        <p>Under <strong>Data</strong> in your account you can download an encrypted export of your Hub. We keep it for download for 7 days. You can delete your account at any time, in your account or in any app. Your Hub stops right away, and sign-ins, passkeys, the security log and exports are removed. The Hub's data and the backups are gone within 30 days. An account record without your name and email address remains.</p>
+        <h2>Your rights</h2>
+        <p>You can ask for access to your data, to have it corrected or deleted, to restrict or object to processing, and to receive it in a portable form. Write to <a href="mailto:{{IMPRINT_EMAIL}}">{{IMPRINT_EMAIL}}</a>. You can also complain to a data protection supervisory authority.</p>
+      </div>
+    </div>
+  </article>

@@ -1,0 +1,13 @@
+---
+// The Postern+, privacy, imprint and 404 pages: their copy is HTML in src/content.
+import Site from './Site.astro';
+import '../styles/home.css';
+import '../styles/pages.css';
+
+interface Props {
+  html: string; title: string; description: string; lang: 'en' | 'de';
+  sky?: boolean; noindex?: boolean; notFound?: boolean; kind: string;
+}
+const { html, kind, ...site } = Astro.props;
+---
+<Site {...site} plus={kind === 'plus'}><div class={kind} set:html={html} /></Site>

@@ -1,5 +1,5 @@
 ---
-description: Bring your filters over from Gmail, a Sieve script (Fastmail, Proton, Roundcube, Dovecot) or Thunderbird, and your Thunderbird signatures — what is converted, what is left out, and how folders are matched.
+description: Bring your filters over from Gmail, a Sieve script (Fastmail, Proton, Roundcube, Dovecot) or Thunderbird, and your Thunderbird signatures: what is converted, what is left out, and how folders are matched.
 sidebar: Import rules
 ---
 

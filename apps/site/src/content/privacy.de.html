@@ -1,0 +1,54 @@
+
+  <article class="page">
+    <div class="wrap wrap-narrow">
+      <h1>Datenschutz</h1>
+      <p class="updated">Zuletzt aktualisiert am 19. Dezember 2026</p>
+      <div class="prose">
+        <p>Diese Seite gilt für diese Website und für <a href="#postern-plus">Postern+-Konten</a>. Die Website selbst erhebt nichts über dich. Sie setzt keine Cookies, und es gibt hier keine Analyse, keine Tracking-Pixel, keine Formulare und keine Konten.</p>
+        <h2>Wer verantwortlich ist</h2>
+        <p>Philipp Henning Buß, {{IMPRINT_STREET}}, {{IMPRINT_CITY}}, <a href="mailto:{{IMPRINT_EMAIL}}">{{IMPRINT_EMAIL}}</a>. Siehe <a href="/de/impressum/">Impressum</a>.</p>
+        <h2>Was diese Website speichert</h2>
+        <p>Wenn du den Schalter für das Design benutzt, wird deine Wahl (hell oder dunkel) im lokalen Speicher deines Browsers unter dem Namen <code>postern-site-theme</code> gespeichert, damit die nächste Seite im selben Design öffnet. Sie verlässt deinen Browser nie. Lösch die Website-Daten, um sie zu entfernen.</p>
+        <h2>Das eine Cookie, das sie liest</h2>
+        <p>Wenn du <a href="/de/plus/">Postern+</a> nutzt, setzen dessen Kontoseiten auf <code>plus.posternmail.app</code> ein Cookie namens <code>postern_plus</code>, solange du dort angemeldet bist. Es enthält nur den Wert <code>1</code>, keinen Namen und keine Kennung. Diese Website liest es in deinem Browser, damit die Postern+-Schaltfläche oben zu deinem Konto führt statt zur Anmeldung. Diese Website schickt es nirgendwohin, und es wird gelöscht, wenn du dich bei Postern+ abmeldest.</p>
+        <h2>Was woher geladen wird</h2>
+        <p>Jede Datei dieser Website, auch Schriften und Bilder, kommt von diesem Server. Nichts wird von Dritten geladen, also erfährt niemand sonst von deinem Besuch.</p>
+        <p>Die Download-Seite fragt den Update-Server von Postern, <code>updates.posternmail.app</code>, nach der aktuellen Versionsnummer und den Dateigrößen, und die Downloads kommen auch von dort. Das Projekt betreibt diesen Server, und installierte Apps und Hubs suchen dort nach Updates.</p>
+        <h2>Server-Logs</h2>
+        <p>Diese Website wird bei Cloudflare gehostet. Wie jeder Webserver kann der Server, auf dem sie liegt, für kurze Zeit übliche Zugriffsprotokolle speichern, etwa deine IP-Adresse, die aufgerufene Seite und die Uhrzeit, damit die Website läuft und sicher bleibt. Sie werden nicht für Profile genutzt und nicht für Werbung weitergegeben.</p>
+        <h2>Links zu anderen Websites</h2>
+        <p>Links zu GitHub und zum Lizenztext führen zu anderen Websites mit eigenen Datenschutzerklärungen. Nichts davon ist hier eingebettet.</p>
+        <h2>Postern selbst</h2>
+        <p>Postern, der Mail-Client, hat keine Telemetrie. Wenn du deinen eigenen Hub betreibst, erreichen deine Mail und deine Postfach-Passwörter nie die Server des Projekts. Die <a href="https://github.com/TheOriUHD/postern/blob/main/docs/security.md">Sicherheitshinweise</a> erklären, was wo gespeichert wird und was das optionale Push-Relay sieht.</p>
+        <h2 id="postern-plus">Postern+-Konten</h2>
+        <p>Postern+ ist eine Beta nur mit Einladung, in der wir einen Postern-Hub für dich betreiben. Dieser Teil gilt, wenn du dich registrierst oder Postern+ nutzt, auf <code>plus.posternmail.app</code>, <code>webmail.posternmail.app</code> und deinem Hub.</p>
+        <h3>Was wir zu deinem Konto speichern</h3>
+        <ul>
+          <li>Deinen Namen, deine E-Mail-Adresse und deine Sprache.</li>
+          <li>Einen Hash deines Kontopassworts, nie das Passwort selbst. Wenn du sie einschaltest: dein Zwei-Faktor-Geheimnis (verschlüsselt), Hashes deiner Wiederherstellungscodes sowie die öffentlichen Schlüssel und Namen deiner Passkeys.</li>
+          <li>Den Zugangscode, den du benutzt hast, und bei einer Einladung in einen Familien-Hub die eingeladene E-Mail-Adresse.</li>
+          <li>Deine Anmeldungen: Browser und System, IP-Adresse und Zeit. Ein Sicherheitsprotokoll der Aktionen im Konto, ebenfalls mit IP-Adresse, wird nach einem Jahr gelöscht.</li>
+          <li>Angaben zu deinem Hub: Kennung und Status, Version, Zahl der Personen und Postfächer und belegter Speicher.</li>
+        </ul>
+        <h3>Deine Mail</h3>
+        <p>Dein Hub speichert deine Mail, Anhänge, den Mail-Index und die Anmeldedaten deiner Postfächer verschlüsselt mit einem Schlüssel, den nur dein Verschlüsselungspasswort oder dein Wiederherstellungsschlüssel öffnen kann. Beides erhalten wir nicht. Solange dein Hub entsperrt ist, hält das Programm auf unserem Server den Schlüssel im Arbeitsspeicher, um Mail abzurufen und zu senden. Die Verschlüsselung schützt also gespeicherte Daten, keinen laufenden Server. Dein Hub führt außerdem einige Angaben, die nicht mit deinem Passwort versiegelt sind, etwa Kontonamen, deine Geräte und Anmeldeereignisse. Er verbindet sich mit deinen Mail-Anbietern und mit Google oder Microsoft, wenn du dich darüber anmeldest.</p>
+        <p>Mitteilungen schickt dein Hub über das Push-Relay von Postern an Apple oder Google. Für Geräte mit eigenem Schlüssel sind die Vorschauen verschlüsselt. Bei anderen Geräten verarbeiten diese Dienste beim Weiterleiten Absender, Betreff und die ersten Wörter, außer du schaltest die Vorschau aus.</p>
+        <h3>Wo die Daten liegen und wer uns hilft</h3>
+        <ul>
+          <li>Der Postern+-Server steht in Frankfurt am Main und ist bei Vultr gemietet.</li>
+          <li>E-Mails zu deinem Konto (etwa Registrierungscodes und Sicherheitshinweise) verschicken wir über Cloudflare.</li>
+          <li>Nächtliche, verschlüsselte Backups liegen in Cloudflare R2 in der EU. Sie enthalten die Kontodatenbank und die Backups deines Hubs.</li>
+        </ul>
+        <h3>Cookies und Browser-Speicher</h3>
+        <p>Postern+ setzt nur Cookies, die für den Betrieb nötig sind, jeweils für bis zu 30 Tage: <code>plus_session</code> hält dich angemeldet, <code>postern_plus</code> (Wert <code>1</code>) sagt dieser Website, dass du angemeldet bist, und <code>postern_webmail</code> führt die Web-App zu deinem Hub. Die Web-App deines Hubs setzt ihr eigenes Anmelde-Cookie. Die Kontoseiten speichern außerdem deine Sprachwahl und den Stand einer Registrierung im Speicher deines Browsers.</p>
+        <h3>Server-Logs</h3>
+        <p>Die Logs des Postern+-Servers können E-Mail-Adressen und IP-Adressen enthalten, nie Mail, Passwörter oder Schlüssel. Sie werden höchstens 14 Tage aufbewahrt.</p>
+        <h3>Warum wir die Daten verarbeiten</h3>
+        <p>Um das Konto und den Hub bereitzustellen, die du haben möchtest (Art. 6 Abs. 1 lit. b DSGVO), und um den Dienst zu schützen und Missbrauch zu verhindern (Art. 6 Abs. 1 lit. f DSGVO).</p>
+        <h3>Export und Löschung</h3>
+        <p>In deinem Konto kannst du unter <strong>Daten</strong> einen verschlüsselten Export deines Hubs herunterladen. Wir halten ihn 7 Tage zum Download bereit. Du kannst dein Konto jederzeit löschen, im Konto oder in jeder App. Dein Hub stoppt sofort, und Anmeldungen, Passkeys, das Sicherheitsprotokoll und Exporte werden entfernt. Die Daten des Hubs und die Backups sind innerhalb von 30 Tagen weg. Ein Kontoeintrag ohne deinen Namen und deine E-Mail-Adresse bleibt bestehen.</p>
+        <h2>Deine Rechte</h2>
+        <p>Du kannst Auskunft über deine Daten verlangen, sie berichtigen oder löschen lassen, die Verarbeitung einschränken lassen oder ihr widersprechen und deine Daten in einem übertragbaren Format erhalten. Schreib an <a href="mailto:{{IMPRINT_EMAIL}}">{{IMPRINT_EMAIL}}</a>. Du kannst dich auch bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+      </div>
+    </div>
+  </article>

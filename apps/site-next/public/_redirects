@@ -1,6 +1,0 @@
-# The docs live on their own host (deploy/cloudflare-docs). Old links keep working.
-/docs https://docs.posternmail.app/ 301
-/docs/* https://docs.posternmail.app/:splat 301
-# The German docs are on the docs host under /de/.
-/de/docs https://docs.posternmail.app/de/ 301
-/de/docs/* https://docs.posternmail.app/de/:splat 301

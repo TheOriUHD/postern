@@ -1,0 +1,118 @@
+/* What the docs need on top of ../styles/site.css: the docs' own tokens, mapped onto the site's,
+ * and the pieces the site's pages don't have (code blocks, inline code). */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --font-display: Geist, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --canvas: var(--page);
+  --surface: var(--soft);
+  --ink-2: var(--text);
+  --line-strong: color-mix(in srgb, var(--ink) 16%, transparent);
+  --accent: var(--brand);
+  --link: var(--brand);
+  --focus: var(--brand);
+  --code-bg: #0e1116;
+  --code-ink: #e6e7eb;
+  --code-muted: #a3a6b0;
+  --radius: 10px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+:root[data-theme="dark"] {
+  --code-bg: #060a12;
+}
+
+.docs-body {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.docs-shell .icon,
+.docs-bar .icon {
+  width: 18px;
+  height: 18px;
+}
+.docs-shell li a:hover {
+  text-decoration: none;
+}
+.docs-content li a:hover,
+.docs-content p a:hover {
+  text-decoration: underline;
+}
+.docs-content p a,
+.docs-content li a,
+.docs-content td a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.12em 0.36em;
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  white-space: nowrap;
+}
+
+.code {
+  position: relative;
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  color: var(--code-ink);
+}
+.code::before {
+  content: "Terminal";
+  display: block;
+  padding: 12px 18px 11px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--code-muted);
+}
+.code[data-label]::before {
+  content: attr(data-label);
+}
+.code pre {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+.code code {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  white-space: pre;
+  font-size: inherit;
+  color: inherit;
+}
+.copy {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--code-muted);
+  font-size: 0.8125rem;
+}
+.copy:hover {
+  color: var(--code-ink);
+  background: rgba(255, 255, 255, 0.14);
+}
+.copy .icon {
+  width: 15px;
+  height: 15px;
+}

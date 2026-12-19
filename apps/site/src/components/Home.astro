@@ -1,0 +1,162 @@
+---
+import Site from './Site.astro';
+import Icon from './Icon.astro';
+import Inbox from './Inbox.astro';
+import Install from './Install.astro';
+import Tour from './Tour.astro';
+import { getLang, type Lang } from '../i18n';
+import '../styles/home.css';
+
+const { lang = 'en' } = Astro.props as { lang?: Lang };
+const all = getLang(lang);
+const t = all.home;
+const docs = all.docs;
+const p = lang === 'de' ? '/de' : '';
+const dl = `${p}/download/`;
+const providers = [
+  ['Gmail', 'gmail', 'gmail.svg'], ['Outlook', 'microsoft', 'microsoft-outlook.svg'],
+  ['iCloud', 'icloud', 'icloud.png'], ['Fastmail', 'fastmail', 'fastmail.png'],
+  ['Yahoo', 'yahoo', ''], [t.anyImap, 'imap', ''],
+];
+---
+<Site title={t.title} description={t.description} sky lang={lang}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify({
+    '@context':'https://schema.org','@type':'SoftwareApplication', name:'Postern', url: 'https://posternmail.app/', description: t.description,
+    applicationCategory:'CommunicationApplication', operatingSystem:'Linux, Windows, macOS, iOS, iPadOS, watchOS, Android, Web',
+    license:'https://polyformproject.org/licenses/noncommercial/1.0.0', isAccessibleForFree:true,
+    downloadUrl:['https://posternmail.app/download/','https://apps.apple.com/app/id6843372124'],
+    codeRepository:'https://github.com/TheOriUHD/postern', image:'https://posternmail.app/og.png',
+    screenshot:['https://posternmail.app/img/inbox-light.webp','https://posternmail.app/img/rules.webp']
+  })} />
+  <section class="hero center" aria-labelledby="hero-title">
+    <div class="flights" aria-hidden="true">
+      <div class="flight left"><img src="/img/trail-left.webp" width="1200" height="705" alt=""/><img class="plane" src="/img/paper.webp" width="540" height="396" alt="" /></div>
+      <div class="flight right"><img src="/img/trail-right.webp" width="1200" height="705" alt=""/><img class="plane" src="/img/paper.webp" width="540" height="396" alt="" /></div>
+    </div>
+    <div class="intro">
+      <h1 id="hero-title">{t.h1[0]}<br/><span>{t.h1[1]}</span></h1>
+      <p class="lead">{t.lead}</p>
+      <div class="actions">
+        <a class="button primary" href={dl}><Icon name="download" size={21} /> {all.site.download}</a>
+        <a class="button" href="#once">{t.how} <Icon name="arrow-down" size={18}/></a>
+      </div>
+    </div>
+  </section>
+  <Inbox lang={lang} />
+  <div class="providers wrap">
+    <p>{t.worksWith}</p>
+    {providers.map(([name, link, img]) => <a href={`${docs}providers/${link}/`}>
+      {img ? <img src={`/img/mail/${img}`} alt="" width="26" height="26" loading="lazy"/> : <Icon name={link==='yahoo'?'brand-yahoo':'mail'} size={25} />}{name}
+    </a>)}
+  </div>
+  <section id="once" class="section wrap how reveal" aria-labelledby="once-title">
+    <div class="how-copy">
+      <h2 id="once-title">{t.once.title}</h2>
+      <p class="lead">{t.once.lead}</p>
+      <a class="link" href="#install">{t.once.link} <Icon name="arrow-right" size={18}/></a>
+    </div>
+    <ol id="how">
+      {t.once.steps.map(([icon, title, copy]) => <li><span><Icon name={icon} size={24}/></span><div><h3>{title}</h3><p>{copy}</p></div></li>)}
+    </ol>
+  </section>
+  <section id="more" class="section wrap more reveal" aria-labelledby="more-title">
+    <div class="more-head">
+      <h2 id="more-title">{t.more.title}</h2>
+      <p class="lead">{t.more.lead}</p>
+    </div>
+    <div class="more-cards">
+      {(t.more.cards as [string, string, string, string[]][]).map(([icon, title, copy, points]) => <article>
+        <span class="badge"><Icon name={icon} size={24}/></span>
+        <h3>{title}</h3>
+        <p>{copy}</p>
+        <ul>{points.map(point => <li>{point}</li>)}</ul>
+      </article>)}
+    </div>
+    <ul class="tiles">
+      {t.more.tiles.map(([title, copy]) => <li><h3>{title}</h3><p>{copy}</p></li>)}
+    </ul>
+  </section>
+  <Tour lang={lang} />
+  <section id="rules" class="section wrap rules reveal" aria-labelledby="rules-title">
+    <div class="rules-head">
+      <h2 id="rules-title">{t.rules.title}</h2>
+      <p class="lead">{t.rules.lead}</p>
+      <div class="actions">
+        <a class="button" href="#features" data-open-screen="3">{t.rules.see} <Icon name="arrow-up" size={17}/></a>
+        <a class="link" href={docs+'rules/'}>{t.rules.docs} <Icon name="arrow-up-right" size={17}/></a>
+      </div>
+    </div>
+    <div class="rules-cols">
+      {t.rules.cols.map(([icon, title, copy]) => <div><Icon name={icon} size={26}/><h3>{title}</h3><p>{copy}</p></div>)}
+    </div>
+  </section>
+  <section class="wrap section platform-list reveal" aria-labelledby="platforms-title">
+    <div class="more-head">
+      <h2 id="platforms-title">{t.apps.allTitle}</h2>
+      <p class="lead">{t.apps.allLead}</p>
+    </div>
+    <ul>
+      {t.apps.list.map(([icon, name, copy, label, href]) => <li>
+        <div class="platform-head"><Icon name={icon} size={24}/><h3>{name}</h3>{href ? <a class="status ready" href={href}>{label}</a> : <span class="status">{label}</span>}</div>
+        <p>{copy}</p>
+      </li>)}
+    </ul>
+  </section>
+  <section id="hub" class="wrap section hub reveal" aria-labelledby="hub-title">
+    <div class="more-head">
+      <h2 id="hub-title">{t.hub.title}</h2>
+      <p class="lead">{t.hub.lead}</p>
+    </div>
+    <div class="gate">
+      <div class="gate-side">
+        <h3>{t.hub.from[0]}</h3>
+        <ul>{(t.hub.from[1] as string[]).map(item => <li>{item}</li>)}</ul>
+      </div>
+      <div class="gate-art" aria-hidden="true">
+        <svg viewBox="0 0 320 120" fill="none"><path d="M4 30C70 30 80 60 130 60M4 60H130M4 90C70 90 80 60 130 60" class="path"/><path d="M190 60C240 60 250 30 316 30M190 60H316M190 60C240 60 250 90 316 90" class="path"/></svg>
+        <span class="hub-chip"><Icon name="server" size={22}/> Hub</span>
+      </div>
+      <div class="gate-side">
+        <h3>{t.hub.to[0]}</h3>
+        <ul>{(t.hub.to[1] as string[]).map(item => <li>{item}</li>)}</ul>
+      </div>
+    </div>
+    <div class="hub-cols">
+      {t.hub.cols.map(([title, copy]) => <div><h3>{title}</h3><p>{copy}</p></div>)}
+    </div>
+  </section>
+  <section id="privacy" aria-labelledby="privacy-title" class="wrap section privacy reveal">
+    <div class="privacy-copy">
+      <h2 id="privacy-title">{t.privacy.title}</h2>
+      <p class="lead">{t.privacy.lead}</p>
+      <a class="link" href={docs+'security/'}>{t.privacy.link} <Icon name="arrow-up-right" size={18} /></a>
+    </div>
+    <div class="protections">
+      {t.privacy.items.map(([icon,title,text]) => <div><Icon name={icon} size={26} /><h3>{title}</h3><p>{text}</p></div>)}
+    </div>
+  </section>
+  <section id="plus" class="wrap section plus-teaser reveal" aria-labelledby="plus-title">
+    <div>
+      <p class="plus-badge"><span>Postern<span class="plus-sign">+</span></span><span class="tag">{t.plus.beta}</span></p>
+      <h2 id="plus-title">{t.plus.title}</h2>
+      <p class="lead">{t.plus.text}</p>
+      <div class="actions">
+        <a class="button primary" href={`${p}/plus/`}>{t.plus.about} <Icon name="arrow-right" size={18}/></a>
+        <a class="button" href={`https://plus.posternmail.app/signup${lang === 'de' ? '?lang=de' : ''}`}>{t.plus.signup}</a>
+      </div>
+    </div>
+    <ul class="checks">{t.plus.points.map(point => <li><Icon name="check" size={20}/>{point}</li>)}</ul>
+  </section>
+  <Install lang={lang} />
+  <section class="wrap section faq" id="faq" aria-labelledby="faq-title">
+    <div><h2 id="faq-title">{t.faq.title}</h2><a class="link" href={docs+'faq/'}>{t.faq.more} <Icon name="arrow-up-right" size={17} /></a></div>
+    <div>
+      {t.faq.items.map(([q, a]) => <details><summary>{q}</summary><p set:html={a} /></details>)}
+    </div>
+  </section>
+  <section class="closing center section wrap">
+    <img src="/img/paper.webp" width="540" height="396" alt="" loading="lazy"/>
+    <h2>{t.closing.title}</h2>
+    <div class="actions"><a class="button primary" href={dl}><Icon name="download"/> {all.site.download}</a><a class="button" href={docs+'setup/'}>{t.closing.setup} <Icon name="arrow-up-right" size={17}/></a></div>
+  </section>
+</Site>
