@@ -7,7 +7,7 @@ import { desktop, isDemo } from "../../app/client";
 import { useSettings, useSingleton } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { Keys, Segmented, Spinner, Switch } from "../../components/ui";
-import { t } from "../../lib/i18n";
+import { languageChoice, LANGUAGES, N_, t } from "../../lib/i18n";
 import { eventCombo, findConflict, FIXED_KEYS, MODIFIER_KEYS, recordStep, resolveBindings, shortcutLabel, SHORTCUTS } from "../../lib/shortcuts";
 import { AlertChannelSettings } from "./RulePages";
 import { ColorPicker, errorMessage, Loaded, Page, Row, savedToast, Section, useLoad, useUpdateSettings } from "./common";
@@ -22,6 +22,14 @@ export function AppearanceSettings() {
   return (
     <Page title={t("Appearance")} description={t("Synced to all your devices.")}>
       <Section>
+        <Row label={t("Language")} description={t("System follows your browser or device.")}>
+          <Segmented
+            label={t("Language")}
+            value={languageChoice(s.language)}
+            onChange={(v) => set({ language: v })}
+            options={[{ value: "system", label: t("System") }, ...LANGUAGES.map((l) => ({ value: l.value, label: l.label }))]}
+          />
+        </Row>
         <Row label={t("Theme")}>
           <Segmented
             label={t("Theme")}
@@ -55,12 +63,12 @@ export function AppearanceSettings() {
 }
 
 const SWIPES: Array<{ value: SwipeAction; label: string }> = [
-  { value: "archive", label: "Archive" },
-  { value: "trash", label: "Move to Trash" },
-  { value: "read", label: "Mark as read or unread" },
-  { value: "flag", label: "Star" },
-  { value: "snooze", label: "Snooze" },
-  { value: "none", label: "Nothing" },
+  { value: "archive", label: N_("Archive") },
+  { value: "trash", label: N_("Move to Trash") },
+  { value: "read", label: N_("Mark as read or unread") },
+  { value: "flag", label: N_("Star") },
+  { value: "snooze", label: N_("Snooze") },
+  { value: "none", label: N_("Nothing") },
 ];
 
 export function ReadingSettings() {

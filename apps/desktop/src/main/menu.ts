@@ -2,6 +2,7 @@ import { app, Menu, type MenuItemConstructorOptions } from "electron";
 import { accelerators, type AcceleratorPlatform } from "../shared/accelerators";
 import type { DesktopCommand } from "../shared/ipc";
 import type { MenuCommandInput } from "./shell-policy";
+import { tr } from "./i18n";
 import { DOCS_HOME, DOCS_URL, ISSUES_URL, state } from "./state";
 
 const isMac = process.platform === "darwin";
@@ -79,14 +80,14 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
   const cmd = (c: DesktopCommand) => () => a.command(c);
 
   const updateItems: Item[] = [
-    ...(s.updateReady ? [{ label: `Restart to Update to ${s.updateReady}`, click: a.restartToUpdate } as Item] : []),
-    { label: "Check for Updates…", click: a.checkForUpdates },
+    ...(s.updateReady ? [{ label: tr("Restart to Update to {version}", { version: s.updateReady }), click: a.restartToUpdate } as Item] : []),
+    { label: tr("Check for Updates…"), click: a.checkForUpdates },
   ];
   const appItems: Item[] = [
-    { label: "Desktop App Options…", click: a.options },
+    { label: tr("Desktop App Options…"), click: a.options },
     // A check mark when Postern opens email links; choosing it makes it so.
-    { label: "Default Mail App", type: "checkbox", checked: s.isDefaultMailApp, click: a.makeDefaultMailApp },
-    { label: "Use a Different Hub…", click: a.changeHub },
+    { label: tr("Default Mail App"), type: "checkbox", checked: s.isDefaultMailApp, click: a.makeDefaultMailApp },
+    { label: tr("Use a Different Hub…"), click: a.changeHub },
   ];
 
   const template: Item[] = [];
@@ -97,7 +98,7 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
         { role: "about" },
         ...updateItems,
         { type: "separator" },
-        { label: "Settings…", accelerator: K.settings, click: cmd("settings"), enabled: s.live },
+        { label: tr("Settings…"), accelerator: K.settings, click: cmd("settings"), enabled: s.live },
         ...appItems,
         { type: "separator" },
         { role: "services" },
@@ -111,17 +112,17 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
     });
   }
   template.push({
-    label: "File",
+    label: tr("File"),
     submenu: [
-      { label: "New Message", accelerator: K.compose, click: cmd("compose"), enabled: s.live },
-      { label: "New Window", accelerator: K.newWindow, click: a.newWindow, enabled: s.live },
+      { label: tr("New Message"), accelerator: K.compose, click: cmd("compose"), enabled: s.live },
+      { label: tr("New Window"), accelerator: K.newWindow, click: a.newWindow, enabled: s.live },
       { type: "separator" },
-      { label: "Print…", accelerator: K.print, click: a.print, enabled: s.live },
+      { label: tr("Print…"), accelerator: K.print, click: a.print, enabled: s.live },
       { type: "separator" },
       ...(isMac
         ? [{ role: "close" } as Item]
         : [
-            { label: "Settings", accelerator: K.settings, click: cmd("settings"), enabled: s.live } as Item,
+            { label: tr("Settings"), accelerator: K.settings, click: cmd("settings"), enabled: s.live } as Item,
             ...appItems,
             { type: "separator" } as Item,
             { role: "quit" } as Item,
@@ -129,7 +130,7 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
     ],
   });
   template.push({
-    label: "Edit",
+    label: tr("Edit"),
     submenu: [
       { role: "undo" },
       { role: "redo" },
@@ -142,29 +143,29 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
       { role: "selectAll" },
       { type: "separator" },
       {
-        label: "Find",
+        label: tr("Find"),
         submenu: [
-          { label: "Search Mail", accelerator: K.search, click: cmd("search"), enabled: s.live },
-          { label: "Find on Page…", accelerator: K.findOnPage, click: a.findOnPage, enabled: s.live },
-          { label: "Find Next", accelerator: K.findNext, click: () => a.findAgain(true), enabled: s.live },
-          { label: "Find Previous", accelerator: K.findPrevious, click: () => a.findAgain(false), enabled: s.live },
+          { label: tr("Search Mail"), accelerator: K.search, click: cmd("search"), enabled: s.live },
+          { label: tr("Find on Page…"), accelerator: K.findOnPage, click: a.findOnPage, enabled: s.live },
+          { label: tr("Find Next"), accelerator: K.findNext, click: () => a.findAgain(true), enabled: s.live },
+          { label: tr("Find Previous"), accelerator: K.findPrevious, click: () => a.findAgain(false), enabled: s.live },
         ],
       },
-      ...(isMac ? [{ type: "separator" } as Item, { label: "Speech", submenu: [{ role: "startSpeaking" }, { role: "stopSpeaking" }] } as Item] : []),
+      ...(isMac ? [{ type: "separator" } as Item, { label: tr("Speech"), submenu: [{ role: "startSpeaking" }, { role: "stopSpeaking" }] } as Item] : []),
     ],
   });
   template.push({
-    label: "View",
+    label: tr("View"),
     submenu: [
-      { label: "Command Palette…", accelerator: K.commandPalette, click: cmd("commandPalette"), enabled: s.live },
-      { label: "Show or Hide Sidebar", accelerator: K.toggleSidebar, click: cmd("toggleSidebar"), enabled: s.live },
+      { label: tr("Command Palette…"), accelerator: K.commandPalette, click: cmd("commandPalette"), enabled: s.live },
+      { label: tr("Show or Hide Sidebar"), accelerator: K.toggleSidebar, click: cmd("toggleSidebar"), enabled: s.live },
       ...webItems(s, "view", a),
       { type: "separator" },
-      { label: "Actual Size", accelerator: K.zoomReset, click: () => a.zoom("reset"), enabled: s.hasWindow },
-      { label: "Zoom In", accelerator: K.zoomIn, click: () => a.zoom("in"), enabled: s.hasWindow },
+      { label: tr("Actual Size"), accelerator: K.zoomReset, click: () => a.zoom("reset"), enabled: s.hasWindow },
+      { label: tr("Zoom In"), accelerator: K.zoomIn, click: () => a.zoom("in"), enabled: s.hasWindow },
       // "=" without Shift zooms in too, as in every browser (not shown as its own item).
-      { label: "Zoom In", accelerator: K.zoomInUnshifted, click: () => a.zoom("in"), enabled: s.hasWindow, visible: false, acceleratorWorksWhenHidden: true },
-      { label: "Zoom Out", accelerator: K.zoomOut, click: () => a.zoom("out"), enabled: s.hasWindow },
+      { label: tr("Zoom In"), accelerator: K.zoomInUnshifted, click: () => a.zoom("in"), enabled: s.hasWindow, visible: false, acceleratorWorksWhenHidden: true },
+      { label: tr("Zoom Out"), accelerator: K.zoomOut, click: () => a.zoom("out"), enabled: s.hasWindow },
       { type: "separator" },
       { role: "togglefullscreen" },
       // Reloading throws away what is on screen, so it exists for development only (and never on ⌘R: that is Reply).
@@ -174,24 +175,24 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
     ],
   });
   template.push({
-    label: "Go",
+    label: tr("Go"),
     submenu: [
-      { label: "Back", accelerator: K.back, click: () => a.history(-1), enabled: s.live },
-      { label: "Forward", accelerator: K.forward, click: () => a.history(1), enabled: s.live },
+      { label: tr("Back"), accelerator: K.back, click: () => a.history(-1), enabled: s.live },
+      { label: tr("Forward"), accelerator: K.forward, click: () => a.history(1), enabled: s.live },
       { type: "separator" },
-      { label: "Inbox", accelerator: K.goInbox, click: cmd("goInbox"), enabled: s.live },
+      { label: tr("Inbox"), accelerator: K.goInbox, click: cmd("goInbox"), enabled: s.live },
       { type: "separator" },
-      { label: "Next Conversation", ...(K.nextThread ? { accelerator: K.nextThread } : {}), click: cmd("nextThread"), enabled: s.live },
-      { label: "Previous Conversation", ...(K.previousThread ? { accelerator: K.previousThread } : {}), click: cmd("previousThread"), enabled: s.live },
+      { label: tr("Next Conversation"), ...(K.nextThread ? { accelerator: K.nextThread } : {}), click: cmd("nextThread"), enabled: s.live },
+      { label: tr("Previous Conversation"), ...(K.previousThread ? { accelerator: K.previousThread } : {}), click: cmd("previousThread"), enabled: s.live },
       ...webItems(s, "go", a),
     ],
   });
   template.push({
-    label: "Message",
+    label: tr("Message"),
     submenu: [
-      { label: "Reply", accelerator: K.reply, click: cmd("reply"), enabled: s.live },
-      { label: "Reply All", accelerator: K.replyAll, click: cmd("replyAll"), enabled: s.live },
-      { label: "Forward", accelerator: K.forwardMessage, click: cmd("forward"), enabled: s.live },
+      { label: tr("Reply"), accelerator: K.reply, click: cmd("reply"), enabled: s.live },
+      { label: tr("Reply All"), accelerator: K.replyAll, click: cmd("replyAll"), enabled: s.live },
+      { label: tr("Forward"), accelerator: K.forwardMessage, click: cmd("forward"), enabled: s.live },
       ...webItems(s, "message", a),
     ],
   });
@@ -202,18 +203,18 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
       { role: "zoom" },
       { type: "separator" },
       // The main window is hidden, not closed, by its close button: this brings it back.
-      { label: "Main Window", click: a.showMain, enabled: s.appOpen },
+      { label: tr("Main Window"), click: a.showMain, enabled: s.appOpen },
       ...(isMac ? [{ type: "separator" } as Item, { role: "front" } as Item] : [{ role: "close" } as Item]),
     ],
   });
   template.push({
     role: "help",
     submenu: [
-      { label: "Postern Documentation", click: () => a.openLink(DOCS_HOME) },
-      { label: "Setting Up a Hub", click: () => a.openLink(DOCS_URL) },
-      { label: "Report an Issue", click: () => a.openLink(ISSUES_URL) },
+      { label: tr("Postern Documentation"), click: () => a.openLink(DOCS_HOME) },
+      { label: tr("Setting Up a Hub"), click: () => a.openLink(DOCS_URL) },
+      { label: tr("Report an Issue"), click: () => a.openLink(ISSUES_URL) },
       { type: "separator" },
-      { label: "Open Log Folder", click: a.openLogs },
+      { label: tr("Open Log Folder"), click: a.openLogs },
       ...(!isMac ? [{ type: "separator" } as Item, ...updateItems, { role: "about" } as Item] : []),
     ],
   });
@@ -222,9 +223,9 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
   if (isMac) {
     app.dock?.setMenu(
       Menu.buildFromTemplate([
-        { label: "New Message", click: cmd("compose"), enabled: s.live },
-        { label: "New Window", click: a.newWindow, enabled: s.live },
-        { label: "Main Window", click: a.showMain, enabled: s.appOpen },
+        { label: tr("New Message"), click: cmd("compose"), enabled: s.live },
+        { label: tr("New Window"), click: a.newWindow, enabled: s.live },
+        { label: tr("Main Window"), click: a.showMain, enabled: s.appOpen },
       ]),
     );
   }

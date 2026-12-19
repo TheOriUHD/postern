@@ -2,7 +2,7 @@ import { ApiError, isValidEmail, type MailClient } from "@postern/core";
 import type { Draft, ID, OutboxItem } from "@postern/protocol";
 import { toast } from "sonner";
 import { errorText } from "../../lib/errors";
-import { t } from "../../lib/i18n";
+import { N_, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 import type { DraftFields } from "./localDrafts";
 import type { ComposeSession } from "./session";
@@ -110,7 +110,7 @@ export async function sendCompose(s: ComposeSession, ctx: SendContext): Promise<
   const undoAction = windowMs > 0 ? { label: t("Undo"), onClick: () => void takeBack(false) } : undefined;
   toast(scheduled ? t("Scheduled for {when}", { when: ctx.formatWhen(ctx.sendAt!) }) : t("Sending…"), { id: toastId, duration: windowMs > 0 ? windowMs : 4000, action: undoAction });
   if (windowMs > 0) {
-    pushUndo({ id: toastId, label: scheduled ? "Scheduled send" : "Sending", undo: () => takeBack(true) });
+    pushUndo({ id: toastId, label: scheduled ? N_("Scheduled send") : N_("Sending"), undo: () => takeBack(true) });
     expire = setTimeout(() => dropUndo(toastId), windowMs);
   }
 
@@ -263,7 +263,7 @@ export function discardCompose(s: ComposeSession, mc: MailClient): void {
   timer = setTimeout(() => void finish(), DISCARD_UNDO_MS);
   pendingDeletes.set(undoId, finish);
   bindPagehide();
-  pushUndo({ id: undoId, label: "Draft discarded", undo: () => undo(true) });
+  pushUndo({ id: undoId, label: N_("Draft discarded"), undo: () => undo(true) });
   toast(t("Draft discarded"), { id: undoId, duration: DISCARD_UNDO_MS, action: { label: t("Undo"), onClick: () => undo(false) } });
 }
 
@@ -316,7 +316,7 @@ export function discardDraft(draft: Draft, mc: MailClient): void {
   timer = setTimeout(() => void finish(), DISCARD_UNDO_MS);
   pendingDeletes.set(undoId, finish);
   bindPagehide();
-  pushUndo({ id: undoId, label: "Draft discarded", undo: () => undo(true) });
+  pushUndo({ id: undoId, label: N_("Draft discarded"), undo: () => undo(true) });
   toast(t("Draft discarded"), { id: undoId, duration: DISCARD_UNDO_MS, action: { label: t("Undo"), onClick: () => undo(false) } });
 }
 

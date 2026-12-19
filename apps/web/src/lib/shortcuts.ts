@@ -3,6 +3,7 @@
  * (AccountSettings.customShortcuts), parsing/formatting of combos and
  * two-key sequences ("g i").
  */
+import { N_, t } from "./i18n";
 
 export type ShortcutGroup = "Navigation" | "Conversation" | "Compose" | "Go to" | "App";
 
@@ -20,49 +21,49 @@ export interface ShortcutDef {
 }
 
 export const SHORTCUTS: ShortcutDef[] = [
-  { id: "nav.next", label: "Next conversation", group: "Navigation", keys: "j" },
-  { id: "nav.prev", label: "Previous conversation", group: "Navigation", keys: "k" },
-  { id: "nav.open", label: "Open conversation", group: "Navigation", keys: "o" },
-  { id: "nav.back", label: "Back to list", group: "Navigation", keys: "u" },
-  { id: "nav.search", label: "Search", group: "Navigation", keys: "/" },
-  { id: "select.toggle", label: "Select conversation", group: "Navigation", keys: "x" },
-  { id: "select.all", label: "Select all", group: "Navigation", keys: "mod+a" },
-  { id: "thread.archive", label: "Archive", group: "Conversation", keys: "e" },
-  { id: "thread.trash", label: "Move to Trash", group: "Conversation", keys: "#" },
-  { id: "thread.spam", label: "Report spam", group: "Conversation", keys: "!" },
-  { id: "thread.star", label: "Star or unstar", group: "Conversation", keys: "s" },
-  { id: "thread.snooze", label: "Snooze", group: "Conversation", keys: "h" },
-  { id: "thread.followUp", label: "Set a follow-up", group: "Conversation", keys: "shift+h" },
-  { id: "thread.pin", label: "Pin or unpin", group: "Conversation", keys: "p" },
-  { id: "thread.mute", label: "Mute", group: "Conversation", keys: "m" },
-  { id: "thread.move", label: "Move to folder", group: "Conversation", keys: "v" },
-  { id: "thread.tag", label: "Tag", group: "Conversation", keys: "l" },
-  { id: "thread.read", label: "Mark as read", group: "Conversation", keys: "shift+i" },
-  { id: "thread.unread", label: "Mark as unread", group: "Conversation", keys: "shift+u" },
-  { id: "app.undo", label: "Undo the last action", group: "Conversation", keys: "z", alt: ["mod+z"] },
-  { id: "thread.reply", label: "Reply", group: "Compose", keys: "r" },
-  { id: "thread.replyAll", label: "Reply all", group: "Compose", keys: "a" },
-  { id: "thread.forward", label: "Forward", group: "Compose", keys: "f" },
-  { id: "compose.new", label: "New message", group: "Compose", keys: "c" },
-  { id: "compose.send", label: "Send", group: "Compose", keys: "mod+enter", global: true, rebindable: false },
-  { id: "go.inbox", label: "Go to Inbox", group: "Go to", keys: "g i" },
-  { id: "go.starred", label: "Go to Starred", group: "Go to", keys: "g s" },
-  { id: "go.snoozed", label: "Go to Snoozed", group: "Go to", keys: "g z" },
-  { id: "go.sent", label: "Go to Sent", group: "Go to", keys: "g t" },
-  { id: "go.drafts", label: "Go to Drafts", group: "Go to", keys: "g d" },
-  { id: "go.archive", label: "Go to Archive", group: "Go to", keys: "g e" },
-  { id: "go.all", label: "Go to All mail", group: "Go to", keys: "g a" },
-  { id: "go.settings", label: "Open settings", group: "Go to", keys: "g ," },
-  { id: "app.palette", label: "Command palette", group: "App", keys: "mod+k", global: true },
-  { id: "app.help", label: "Keyboard shortcuts", group: "App", keys: "?" },
+  { id: "nav.next", label: N_("Next conversation"), group: "Navigation", keys: "j" },
+  { id: "nav.prev", label: N_("Previous conversation"), group: "Navigation", keys: "k" },
+  { id: "nav.open", label: N_("Open conversation"), group: "Navigation", keys: "o" },
+  { id: "nav.back", label: N_("Back to list"), group: "Navigation", keys: "u" },
+  { id: "nav.search", label: N_("Search"), group: "Navigation", keys: "/" },
+  { id: "select.toggle", label: N_("Select conversation"), group: "Navigation", keys: "x" },
+  { id: "select.all", label: N_("Select all"), group: "Navigation", keys: "mod+a" },
+  { id: "thread.archive", label: N_("Archive"), group: "Conversation", keys: "e" },
+  { id: "thread.trash", label: N_("Move to Trash"), group: "Conversation", keys: "#" },
+  { id: "thread.spam", label: N_("Report spam"), group: "Conversation", keys: "!" },
+  { id: "thread.star", label: N_("Star or unstar"), group: "Conversation", keys: "s" },
+  { id: "thread.snooze", label: N_("Snooze"), group: "Conversation", keys: "h" },
+  { id: "thread.followUp", label: N_("Set a follow-up"), group: "Conversation", keys: "shift+h" },
+  { id: "thread.pin", label: N_("Pin or unpin"), group: "Conversation", keys: "p" },
+  { id: "thread.mute", label: N_("Mute"), group: "Conversation", keys: "m" },
+  { id: "thread.move", label: N_("Move to folder"), group: "Conversation", keys: "v" },
+  { id: "thread.tag", label: N_("Tag"), group: "Conversation", keys: "l" },
+  { id: "thread.read", label: N_("Mark as read"), group: "Conversation", keys: "shift+i" },
+  { id: "thread.unread", label: N_("Mark as unread"), group: "Conversation", keys: "shift+u" },
+  { id: "app.undo", label: N_("Undo the last action"), group: "Conversation", keys: "z", alt: ["mod+z"] },
+  { id: "thread.reply", label: N_("Reply"), group: "Compose", keys: "r" },
+  { id: "thread.replyAll", label: N_("Reply all"), group: "Compose", keys: "a" },
+  { id: "thread.forward", label: N_("Forward"), group: "Compose", keys: "f" },
+  { id: "compose.new", label: N_("New message"), group: "Compose", keys: "c" },
+  { id: "compose.send", label: N_("Send"), group: "Compose", keys: "mod+enter", global: true, rebindable: false },
+  { id: "go.inbox", label: N_("Go to Inbox"), group: "Go to", keys: "g i" },
+  { id: "go.starred", label: N_("Go to Starred"), group: "Go to", keys: "g s" },
+  { id: "go.snoozed", label: N_("Go to Snoozed"), group: "Go to", keys: "g z" },
+  { id: "go.sent", label: N_("Go to Sent"), group: "Go to", keys: "g t" },
+  { id: "go.drafts", label: N_("Go to Drafts"), group: "Go to", keys: "g d" },
+  { id: "go.archive", label: N_("Go to Archive"), group: "Go to", keys: "g e" },
+  { id: "go.all", label: N_("Go to All mail"), group: "Go to", keys: "g a" },
+  { id: "go.settings", label: N_("Open settings"), group: "Go to", keys: "g ," },
+  { id: "app.palette", label: N_("Command palette"), group: "App", keys: "mod+k", global: true },
+  { id: "app.help", label: N_("Keyboard shortcuts"), group: "App", keys: "?" },
   // "." sits on the same key on every keyboard layout; "\" needs Option or AltGr on many.
-  { id: "app.sidebar", label: "Show or hide the sidebar", group: "App", keys: "mod+.", alt: ["mod+\\"] },
+  { id: "app.sidebar", label: N_("Show or hide the sidebar"), group: "App", keys: "mod+.", alt: ["mod+\\"] },
 ];
 
 /** Keys that always do the same thing and can't be changed; listed in the help so they can be found. */
 export const FIXED_KEYS: Array<{ id: string; label: string; group: ShortcutGroup; keys: string }> = [
-  { id: "fixed.enter", label: "Open the highlighted conversation", group: "Navigation", keys: "enter" },
-  { id: "fixed.esc", label: "Clear the selection, then close the conversation", group: "Navigation", keys: "esc" },
+  { id: "fixed.enter", label: N_("Open the highlighted conversation"), group: "Navigation", keys: "enter" },
+  { id: "fixed.esc", label: N_("Clear the selection, then close the conversation"), group: "Navigation", keys: "esc" },
 ];
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -147,26 +148,43 @@ export function shortcutLabel(id: string): string {
   return SHORTCUTS.find((s) => s.id === id)?.label ?? FIXED_KEYS.find((s) => s.id === id)?.label ?? id;
 }
 
-const LABELS: Record<string, string> = {
-  mod: isMac ? "⌘" : "Ctrl",
-  shift: isMac ? "⇧" : "Shift",
-  alt: isMac ? "⌥" : "Alt",
-  enter: "↵",
-  esc: "Esc",
-  arrowup: "↑",
-  arrowdown: "↓",
-  arrowleft: "←",
-  arrowright: "→",
-  backspace: "⌫",
-  delete: "Del",
-  space: "Space",
-};
+/** Keycap text. Only words are translated: symbols and letters are the same everywhere. */
+function keyLabel(k: string): string | undefined {
+  switch (k) {
+    case "mod":
+      return isMac ? "⌘" : t("Ctrl");
+    case "shift":
+      return isMac ? "⇧" : t("Shift");
+    case "alt":
+      return isMac ? "⌥" : t("Alt");
+    case "enter":
+      return "↵";
+    case "esc":
+      return t("Esc");
+    case "arrowup":
+      return "↑";
+    case "arrowdown":
+      return "↓";
+    case "arrowleft":
+      return "←";
+    case "arrowright":
+      return "→";
+    case "backspace":
+      return "⌫";
+    case "delete":
+      return t("Del");
+    case "space":
+      return t("Space");
+    default:
+      return undefined;
+  }
+}
 
 /** Display tokens for a combo: "mod+k" → ["⌘", "K"]; "g i" → ["G", "then", "I"]. */
 export function formatKeys(keys: string): string[][] {
   return steps(keys).map((step) =>
     // "mod++" is ⌘ and "+": split on the separators only, keeping a trailing "+" as the key.
-    (step === "+" ? ["+"] : step.endsWith("++") ? [...step.slice(0, -2).split("+"), "+"] : step.split("+")).map((k) => LABELS[k] ?? (k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1))),
+    (step === "+" ? ["+"] : step.endsWith("++") ? [...step.slice(0, -2).split("+"), "+"] : step.split("+")).map((k) => keyLabel(k) ?? (k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1))),
   );
 }
 

@@ -1,6 +1,6 @@
 import type { EngineStatus } from "@postern/core";
 import type { OutboxItem } from "@postern/protocol";
-import { plural, t } from "./i18n";
+import { N_, plural, t } from "./i18n";
 
 /** Apps that fetch mail themselves keep working without their Hub: what the sidebar says about the link to it. */
 export interface HubStatusText {
@@ -53,4 +53,4 @@ export function outboxOwnerNote(item: Pick<OutboxItem, "owner" | "status" | "isU
 }
 
 /** Shown wherever connecting Google is offered while this device's Hub is away. */
-export const GOOGLE_NEEDS_HUB = "Connecting Google needs your Hub, which can't be reached right now";
+export const GOOGLE_NEEDS_HUB = N_("Connecting Google needs your Hub, which can't be reached right now");

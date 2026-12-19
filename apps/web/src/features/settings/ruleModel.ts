@@ -16,7 +16,7 @@ import {
   type RuleTestRequest,
 } from "@postern/protocol";
 import { readable } from "../../lib/errors";
-import { t } from "../../lib/i18n";
+import { currentLanguage, N_, t } from "../../lib/i18n";
 
 /**
  * The rule builder's model (Settings → Rules → rule editor). No React here (tested in
@@ -474,61 +474,61 @@ export function errorAt(errors: FieldErrors, key: string): string | undefined {
 // ───────────────────────────── words ──
 
 export const CONDITION_LABEL: Record<RuleConditionKind, string> = {
-  address: "Address",
-  text: "Text",
-  header: "Header",
-  has_attachments: "Attachments",
-  size: "Size",
-  received_time: "Time received",
-  is_reply: "Is a reply",
-  is_automated: "Sent automatically",
+  address: N_("Address"),
+  text: N_("Text"),
+  header: N_("Header"),
+  has_attachments: N_("Attachments"),
+  size: N_("Size"),
+  received_time: N_("Time received"),
+  is_reply: N_("Is a reply"),
+  is_automated: N_("Sent automatically"),
 };
 
-export const ADDRESS_PART_LABEL = { from: "From", to: "To", cc: "Cc", reply_to: "Reply-To", any_recipient: "To or Cc" } as const;
-export const ADDRESS_OP_LABEL = { contains: "contains", not_contains: "doesn't contain", equals: "is", domain: "is at domain", regex: "matches pattern" } as const;
-export const TEXT_PART_LABEL = { subject: "Subject", body: "Message text", attachment_name: "Attachment name" } as const;
-export const TEXT_OP_LABEL = { contains: "contains", not_contains: "doesn't contain", equals: "is", starts_with: "starts with", ends_with: "ends with", regex: "matches pattern" } as const;
-export const HEADER_OP_LABEL = { exists: "is present", not_exists: "is missing", contains: "contains", equals: "is", regex: "matches pattern" } as const;
-export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export const ADDRESS_PART_LABEL = { from: N_("From"), to: N_("To"), cc: N_("Cc"), reply_to: N_("Reply-To"), any_recipient: N_("To or Cc") } as const;
+export const ADDRESS_OP_LABEL = { contains: N_("contains"), not_contains: N_("doesn't contain"), equals: N_("is"), domain: N_("is at domain"), regex: N_("matches pattern") } as const;
+export const TEXT_PART_LABEL = { subject: N_("Subject"), body: N_("Message text"), attachment_name: N_("Attachment name") } as const;
+export const TEXT_OP_LABEL = { contains: N_("contains"), not_contains: N_("doesn't contain"), equals: N_("is"), starts_with: N_("starts with"), ends_with: N_("ends with"), regex: N_("matches pattern") } as const;
+export const HEADER_OP_LABEL = { exists: N_("is present"), not_exists: N_("is missing"), contains: N_("contains"), equals: N_("is"), regex: N_("matches pattern") } as const;
+export const WEEKDAYS = [N_("Sun"), N_("Mon"), N_("Tue"), N_("Wed"), N_("Thu"), N_("Fri"), N_("Sat")] as const;
 
 const THEN_LABEL: Record<ThenType, string> = {
-  archive: "Archive",
-  move: "Move to folder",
-  copy: "Copy to folder",
-  trash: "Move to Trash",
-  spam: "Move to Spam",
-  delete: "Delete",
-  capture: "Capture",
-  markRead: "Mark as read",
-  markUnread: "Mark as unread",
-  flag: "Star",
-  unflag: "Remove star",
-  addTag: "Tag",
-  category: "Inbox tab",
-  notify: "Notify me",
-  notifyMessage: "Send a notification",
-  redirect: "Redirect",
-  forward: "Forward",
-  reply: "Reply automatically",
-  webhook: "Call a web address",
+  archive: N_("Archive"),
+  move: N_("Move to folder"),
+  copy: N_("Copy to folder"),
+  trash: N_("Move to Trash"),
+  spam: N_("Move to Spam"),
+  delete: N_("Delete"),
+  capture: N_("Capture"),
+  markRead: N_("Mark as read"),
+  markUnread: N_("Mark as unread"),
+  flag: N_("Star"),
+  unflag: N_("Remove star"),
+  addTag: N_("Tag"),
+  category: N_("Inbox tab"),
+  notify: N_("Notify me"),
+  notifyMessage: N_("Send a notification"),
+  redirect: N_("Redirect"),
+  forward: N_("Forward"),
+  reply: N_("Reply automatically"),
+  webhook: N_("Call a web address"),
 };
 export const thenLabel = (type: ThenType): string => t(THEN_LABEL[type]);
 
 const THEN_HINT: Partial<Record<ThenType, string>> = {
-  archive: "Skip the Inbox.",
-  capture: "Keep a copy on your Hub and take it out of the mailbox.",
-  delete: "Move to Trash, or delete for good.",
-  redirect: "Send it on unchanged, then take it out of the mailbox.",
-  forward: "Send a copy to someone else.",
-  reply: "Answer the sender with a fixed text.",
-  webhook: "Tell another service that mail arrived.",
-  notifyMessage: "A notification with your own text.",
-  notify: "Always or never notify for this mail.",
-  category: "Put it in an Inbox tab.",
+  archive: N_("Skip the Inbox."),
+  capture: N_("Keep a copy on your Hub and take it out of the mailbox."),
+  delete: N_("Move to Trash, or delete for good."),
+  redirect: N_("Send it on unchanged, then take it out of the mailbox."),
+  forward: N_("Send a copy to someone else."),
+  reply: N_("Answer the sender with a fixed text."),
+  webhook: N_("Tell another service that mail arrived."),
+  notifyMessage: N_("A notification with your own text."),
+  notify: N_("Always or never notify for this mail."),
+  category: N_("Put it in an Inbox tab."),
 };
 export const thenHint = (type: ThenType): string | undefined => (THEN_HINT[type] ? t(THEN_HINT[type]) : undefined);
 
-const q = (v: string) => `“${v}”`;
+const q = (v: string) => (currentLanguage() === "de" ? `„${v}“` : `“${v}”`);
 const yesNo = (v: boolean, yes: string, no: string) => t(v ? yes : no);
 
 /** One condition as a short phrase: "From is at domain “acme.com”". */
@@ -541,7 +541,7 @@ export function conditionText(c: RuleCondition): string {
     case "header":
       return c.op === "exists" || c.op === "not_exists" ? `${c.name} ${t(HEADER_OP_LABEL[c.op])}` : `${c.name} ${t(HEADER_OP_LABEL[c.op])} ${q(c.value ?? "")}`;
     case "has_attachments":
-      return yesNo(c.value, "Has attachments", "Has no attachments");
+      return yesNo(c.value, N_("Has attachments"), N_("Has no attachments"));
     case "size":
       return c.op === "gt" ? t("Larger than {kb} KB", { kb: c.kb }) : t("Smaller than {kb} KB", { kb: c.kb });
     case "received_time": {
@@ -549,9 +549,9 @@ export function conditionText(c: RuleCondition): string {
       return t("Received {days}, {from} to {to}", { days, from: c.from, to: c.to });
     }
     case "is_reply":
-      return yesNo(c.value, "Is a reply", "Is not a reply");
+      return yesNo(c.value, N_("Is a reply"), N_("Is not a reply"));
     case "is_automated":
-      return yesNo(c.value, "Sent automatically", "Not sent automatically");
+      return yesNo(c.value, N_("Sent automatically"), N_("Not sent automatically"));
   }
 }
 
@@ -598,4 +598,37 @@ export function undoFailure(e: unknown): { text: string; final: boolean } {
   return { text: readable(e instanceof Error ? e.message : null) && e instanceof ApiError && e.status < 500 ? readable(e.message)! : t("That wasn't undone. Try again."), final: false };
 }
 
-export const OUTCOME_LABEL = { done: "Done", simulated: "Simulated", skipped: "Skipped", failed: "Failed" } as const;
+export const OUTCOME_LABEL = { done: N_("Done"), simulated: N_("Simulated"), skipped: N_("Skipped"), failed: N_("Failed") } as const;
+
+/** What the Hub wrote about one step in the activity log or a test (English), in the app's language. */
+export function activitySummary(summary: string): string {
+  const withTail: Array<[string, (v: string) => string]> = [
+    ["Redirect to ", (to) => t("Redirect to {to}", { to })],
+    ["Forward as attachment to ", (to) => t("Forward as attachment to {to}", { to })],
+    ["Forward to ", (to) => t("Forward to {to}", { to })],
+    ["Call webhook ", (host) => t("Call webhook {host}", { host })],
+    ["Add tag ", (tag) => t("Add tag {tag}", { tag })],
+    ["Set category ", (category) => t("Set category {category}", { category })],
+  ];
+  for (const [prefix, say] of withTail) if (summary.startsWith(prefix)) return say(summary.slice(prefix.length));
+  return t(FIXED_SUMMARIES[summary as keyof typeof FIXED_SUMMARIES] ?? summary);
+}
+
+const FIXED_SUMMARIES = {
+  Archive: N_("Archive"),
+  "Mark as read": N_("Mark as read"),
+  Flag: N_("Flag"),
+  "Move to Trash": N_("Move to Trash"),
+  "Move to Spam": N_("Move to Spam"),
+  "Move to folder": N_("Move to folder"),
+  "Don't notify": N_("Don't notify"),
+  "Always notify": N_("Always notify"),
+  "Send automatic reply": N_("Send automatic reply"),
+  "Capture (keep on the Hub)": N_("Capture (keep on the Hub)"),
+  "Copy to folder": N_("Copy to folder"),
+  "Delete permanently": N_("Delete permanently"),
+  "Mark as unread": N_("Mark as unread"),
+  "Clear flag": N_("Clear flag"),
+  "Send notification": N_("Send notification"),
+  "Check the rule's conditions": N_("Check the rule's conditions"),
+} as const;

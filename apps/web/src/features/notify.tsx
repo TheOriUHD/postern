@@ -9,42 +9,42 @@ import { useMC } from "../app/session";
 import { isLocalView, ShellHosted, toggleSidebar, ui, useMailRoute } from "../app/ui";
 import { Dialog } from "../components/ui";
 import { errorText, readable } from "../lib/errors";
-import { formatCount, t } from "../lib/i18n";
+import { formatCount, N_, t } from "../lib/i18n";
 import { notificationTag, notifyChannel, windowTitle } from "../lib/notifyRules";
 import { bodyFromText, sentByMe } from "./compose/shared";
 import { openCompose } from "./compose/store";
 import { SETTINGS_SECTIONS } from "./settings/sections";
 
 const VERB: Record<string, string> = {
-  "thread.archive": "archive that",
-  "thread.moveToInbox": "move that to the Inbox",
-  "thread.trash": "move that to Trash",
-  "thread.markRead": "change the read status",
-  "thread.flag": "star that",
-  "thread.move": "move that",
-  "thread.snooze": "snooze that",
-  "thread.followUp": "set the follow-up",
-  "thread.spam": "report that as spam",
-  "thread.tag": "change the tag",
-  "thread.pin": "pin that",
-  "thread.mute": "mute that",
-  "thread.delete": "delete that",
+  "thread.archive": N_("archive that"),
+  "thread.moveToInbox": N_("move that to the Inbox"),
+  "thread.trash": N_("move that to Trash"),
+  "thread.markRead": N_("change the read status"),
+  "thread.flag": N_("star that"),
+  "thread.move": N_("move that"),
+  "thread.snooze": N_("snooze that"),
+  "thread.followUp": N_("set the follow-up"),
+  "thread.spam": N_("report that as spam"),
+  "thread.tag": N_("change the tag"),
+  "thread.pin": N_("pin that"),
+  "thread.mute": N_("mute that"),
+  "thread.delete": N_("delete that"),
 };
 
 const VIEW_TITLE: Record<string, string> = {
-  inbox: "Inbox",
-  starred: "Starred",
-  snoozed: "Snoozed",
-  followups: "Follow-ups",
-  screener: "Screener",
-  drafts: "Drafts",
-  scheduled: "Scheduled",
-  sent: "Sent",
-  all: "All mail",
-  archive: "Archive",
-  spam: "Spam",
-  trash: "Trash",
-  search: "Search",
+  inbox: N_("Inbox"),
+  starred: N_("Starred"),
+  snoozed: N_("Snoozed"),
+  followups: N_("Follow-ups"),
+  screener: N_("Screener"),
+  drafts: N_("Drafts"),
+  scheduled: N_("Scheduled"),
+  sent: N_("Sent"),
+  all: N_("All mail"),
+  archive: N_("Archive"),
+  spam: N_("Spam"),
+  trash: N_("Trash"),
+  search: N_("Search"),
 };
 
 /**
@@ -75,7 +75,7 @@ function usePlaceTitle(): string {
       const v = route.view;
       if (v.startsWith("folder:")) return folders.get(v.slice(7))?.name ?? t("Folder");
       if (v.startsWith("tag:")) return tags.get(v.slice(4))?.name ?? t("Tag");
-      return t(VIEW_TITLE[v] ?? "Inbox");
+      return t(VIEW_TITLE[v] ?? N_("Inbox"));
     }
     if (path.startsWith("/settings")) {
       const section = SETTINGS_SECTIONS.find((s) => path === `/settings/${s.id}`);
@@ -157,7 +157,7 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
     if (!enabled) return;
     return mc.outbox.events.on("failed", ({ command, error }) => {
       const reason = readable(error.message) ?? t("Try again in a moment.");
-      toast.error(t("Couldn't {verb}, so it was put back. {reason}", { verb: t(VERB[command.type] ?? "save that change"), reason }));
+      toast.error(t("Couldn't {verb}, so it was put back. {reason}", { verb: t(VERB[command.type] ?? N_("save that change")), reason }));
     });
   }, [mc, enabled]);
 
@@ -232,9 +232,9 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
       nextThread: by("nav.next"),
       previousThread: by("nav.prev"),
       // The same thing R / A / F do on the open conversation. With none open, say what's needed.
-      reply: answer("thread.reply", "Open a conversation to reply to it."),
-      replyAll: answer("thread.replyAll", "Open a conversation to reply to it."),
-      forward: answer("thread.forward", "Open a conversation to forward it."),
+      reply: answer("thread.reply", N_("Open a conversation to reply to it.")),
+      replyAll: answer("thread.replyAll", N_("Open a conversation to reply to it.")),
+      forward: answer("thread.forward", N_("Open a conversation to forward it.")),
     };
     // The desktop shell drops menu commands sent while no page listens (three ⌘N presses on the
     // start screen never become three composers later); a mailto: link or notification click

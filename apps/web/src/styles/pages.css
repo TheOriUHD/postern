@@ -970,6 +970,12 @@
   max-width: 100%;
 }
 
+/* A dropdown grows to its longest option (German labels are long) instead of cutting it off. */
+.set-row-control .select {
+  width: auto;
+  min-width: 260px;
+}
+
 .set-row > .input,
 .set-row > form > .input {
   flex: 1;

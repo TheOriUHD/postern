@@ -815,7 +815,7 @@ export function SplitSettings() {
           {splits.map((s) => (
             <Row
               key={s.id}
-              label={s.builtin ? s.name : <SavedInput className="input input-sm input-bare" value={s.name} required onSave={(v) => patch(s, { name: v })} ariaLabel={t("Tab name")} />}
+              label={s.builtin ? t(s.name) : <SavedInput className="input input-sm input-bare" value={s.name} required onSave={(v) => patch(s, { name: v })} ariaLabel={t("Tab name")} />}
               description={
                 s.builtin ? (
                   t("Sorted automatically")

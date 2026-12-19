@@ -10,7 +10,7 @@ import { useConfirm } from "../../components/confirm";
 import { Dialog, Spinner } from "../../components/ui";
 import { copyWithToast } from "../../lib/clipboard";
 import { withCompanionsBelow } from "../../lib/devices";
-import { inSentence, t } from "../../lib/i18n";
+import { inSentence, N_, t } from "../../lib/i18n";
 import { QrCode } from "../mailboxes/PairDevice";
 import { EncryptionSection } from "./Encryption";
 import { deviceName } from "../auth/AuthPages";
@@ -219,24 +219,24 @@ export function AccountSettings() {
 }
 
 const EVENT_LABEL: Record<SecurityEvent["kind"], string> = {
-  login: "Signed in",
-  login_failed: "Failed sign-in attempt",
-  logout: "Signed out",
-  device_paired: "Device connected",
-  device_revoked: "Device signed out",
-  password_changed: "Password changed",
-  totp_enabled: "Two-step verification turned on",
-  totp_disabled: "Two-step verification turned off",
-  passkey_added: "Passkey added",
-  passkey_removed: "Passkey removed",
-  mailbox_added: "Mailbox added",
-  mailbox_removed: "Mailbox removed",
-  export: "Settings exported",
-  vault_access: "Mailbox sign-ins sent to one of your devices",
-  encryption_enabled: "Encryption password turned on",
-  encryption_disabled: "Encryption password turned off",
-  password_recovered: "New password set with the recovery key",
-  recovery_failed: "Failed attempt with a recovery key",
+  login: N_("Signed in"),
+  login_failed: N_("Failed sign-in attempt"),
+  logout: N_("Signed out"),
+  device_paired: N_("Device connected"),
+  device_revoked: N_("Device signed out"),
+  password_changed: N_("Password changed"),
+  totp_enabled: N_("Two-step verification turned on"),
+  totp_disabled: N_("Two-step verification turned off"),
+  passkey_added: N_("Passkey added"),
+  passkey_removed: N_("Passkey removed"),
+  mailbox_added: N_("Mailbox added"),
+  mailbox_removed: N_("Mailbox removed"),
+  export: N_("Settings exported"),
+  vault_access: N_("Mailbox sign-ins sent to one of your devices"),
+  encryption_enabled: N_("Encryption password turned on"),
+  encryption_disabled: N_("Encryption password turned off"),
+  password_recovered: N_("New password set with the recovery key"),
+  recovery_failed: N_("Failed attempt with a recovery key"),
 };
 
 export function SecuritySettings() {

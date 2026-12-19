@@ -4,23 +4,23 @@ import { Link } from "react-router";
 import { useShortcutKeys } from "../../app/hooks";
 import { ui } from "../../app/ui";
 import { Keys } from "../../components/ui";
-import { t } from "../../lib/i18n";
+import { N_, t } from "../../lib/i18n";
 import type { EmptyKind } from "./listModel";
 
 /** `{key}` in the body is replaced by the key currently bound to `shortcut`; without a key the sentence after "|" is used. */
 const COPY: Record<string, { title: string; body: string; shortcut?: string }> = {
-  starred: { title: "No starred conversations", body: "Press {key} on a conversation to keep it close.|Star a conversation to keep it close.", shortcut: "thread.star" },
-  snoozed: { title: "Nothing snoozed", body: "Press {key} to hide a conversation until you need it.|Snooze a conversation to hide it until you need it.", shortcut: "thread.snooze" },
-  followups: { title: "No follow-ups", body: "Set a follow-up when you send, and you'll be reminded if nobody replies." },
-  screener: { title: "No new senders waiting", body: "People who write to you for the first time wait here until you let them in." },
-  sent: { title: "Nothing sent yet", body: "Messages you send from any mailbox show up here." },
-  archive: { title: "Archive is empty", body: "Archived conversations stay here and can be searched." },
-  all: { title: "No mail yet", body: "Mail from every mailbox you connect shows up here." },
-  spam: { title: "No spam", body: "Nothing in your spam folders." },
-  trash: { title: "Trash is empty", body: "Deleted conversations stay here until your mail provider clears them." },
-  search: { title: "No results", body: "Try fewer words, or narrow it down with from:, has:attachment or older_than:30d." },
-  folder: { title: "This folder is empty", body: "Conversations you move here show up in this list." },
-  tag: { title: "Nothing tagged yet", body: "Press {key} on a conversation to tag it.|Tag a conversation to find it here.", shortcut: "thread.tag" },
+  starred: { title: N_("No starred conversations"), body: N_("Press {key} on a conversation to keep it close.|Star a conversation to keep it close."), shortcut: "thread.star" },
+  snoozed: { title: N_("Nothing snoozed"), body: N_("Press {key} to hide a conversation until you need it.|Snooze a conversation to hide it until you need it."), shortcut: "thread.snooze" },
+  followups: { title: N_("No follow-ups"), body: N_("Set a follow-up when you send, and you'll be reminded if nobody replies.") },
+  screener: { title: N_("No new senders waiting"), body: N_("People who write to you for the first time wait here until you let them in.") },
+  sent: { title: N_("Nothing sent yet"), body: N_("Messages you send from any mailbox show up here.") },
+  archive: { title: N_("Archive is empty"), body: N_("Archived conversations stay here and can be searched.") },
+  all: { title: N_("No mail yet"), body: N_("Mail from every mailbox you connect shows up here.") },
+  spam: { title: N_("No spam"), body: N_("Nothing in your spam folders.") },
+  trash: { title: N_("Trash is empty"), body: N_("Deleted conversations stay here until your mail provider clears them.") },
+  search: { title: N_("No results"), body: N_("Try fewer words, or narrow it down with from:, has:attachment or older_than:30d.") },
+  folder: { title: N_("This folder is empty"), body: N_("Conversations you move here show up in this list.") },
+  tag: { title: N_("Nothing tagged yet"), body: N_("Press {key} on a conversation to tag it.|Tag a conversation to find it here."), shortcut: "thread.tag" },
 };
 
 function dayKey() {
