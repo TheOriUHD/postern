@@ -96,6 +96,7 @@ public sealed partial class MailPage : UserControl
         InitReading();
         InitList();
         InitThread();
+        InitQuickSteps();
 #if DEBUG
         AddDropHook();
 #endif

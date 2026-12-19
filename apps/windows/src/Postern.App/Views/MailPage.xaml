@@ -456,6 +456,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <!-- The list narrowed to one mailbox (web ThreadList filter-chip). -->
                 <Button x:Name="FilterChip" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" Click="OnClearMailboxFilter" Margin="0,6,0,0"
@@ -473,6 +474,9 @@
                             AutomationProperties.AutomationId="Spectrum" x:Uid="MailPage_Spectrum" />
                 <SelectorBar x:Name="SplitTabs" Grid.Row="3" Grid.ColumnSpan="3" Margin="-12,4,0,-6" Visibility="Collapsed"
                              SelectionChanged="OnSplitTabChanged" AutomationProperties.AutomationId="SplitTabs" x:Uid="MailPage_SplitTabs" />
+                <!-- "Out of office is on for … until …" with Turn off (built in code, MailPage.QuickSteps.cs). -->
+                <InfoBar x:Name="OutOfOfficeBar" Grid.Row="4" Grid.ColumnSpan="3" Margin="-8,8,0,0" IsOpen="False" IsClosable="True"
+                         Severity="Informational" AutomationProperties.AutomationId="OutOfOfficeBar" />
                 <StackPanel>
                     <TextBlock x:Name="ListTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ListTitle" />
                     <TextBlock x:Name="ListSubtitle" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

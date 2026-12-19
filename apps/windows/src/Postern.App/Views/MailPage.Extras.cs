@@ -124,68 +124,7 @@ public sealed partial class MailPage
     }
 
     // ─────────────────────────────────── calendar invites ──
-
-    private void ShowInvite(Message m)
-    {
-        if (m.Invite is not { } inv)
-        {
-            InviteCard.Visibility = Visibility.Collapsed;
-            return;
-        }
-        var canceled = inv.Method.Equals("CANCEL", StringComparison.OrdinalIgnoreCase);
-        var start = inv.Start.ToLocalTime();
-        var when = inv.AllDay
-            ? start.ToString("D", CultureInfo.CurrentCulture)
-            : start.ToString("f", CultureInfo.CurrentCulture) + (inv.End is { } end ? " – " + end.ToLocalTime().ToString(end.ToLocalTime().Date == start.Date ? "t" : "f", CultureInfo.CurrentCulture) : "");
-        var tile = new Border
-        {
-            Width = 52, Height = 56, CornerRadius = new CornerRadius(6), Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["PosternAccentBrush"],
-            Child = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    new TextBlock { Text = start.ToString("MMM", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture), FontSize = 11, Foreground = Ui.Brush("#ffffff"), HorizontalAlignment = HorizontalAlignment.Center },
-                    new TextBlock { Text = start.Day.ToString(CultureInfo.CurrentCulture), FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Ui.Brush("#ffffff"), HorizontalAlignment = HorizontalAlignment.Center },
-                },
-            },
-        };
-        var info = new StackPanel { Spacing = 2 };
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        title.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(inv.Summary) ? Loc.Get("MailInvite_Title") : inv.Summary, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
-        if (canceled) title.Children.Add(new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 1, 6, 2), Background = Ui.Brush("#c42b1c"), Child = new TextBlock { Text = Loc.Get("MailInvite_Canceled"), FontSize = 11, Foreground = Ui.Brush("#ffffff") } });
-        info.Children.Add(title);
-        info.Children.Add(new TextBlock { Text = when, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] });
-        if (!string.IsNullOrEmpty(inv.Location)) info.Children.Add(new TextBlock { Text = inv.Location, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
-        var going = inv.Attendees.Count(a => a.Status == "accepted");
-        var parts = new List<string>();
-        if (inv.Attendees.Count > 0) parts.Add(Loc.Plural("MailInvite_Invited", inv.Attendees.Count));
-        if (going > 0) parts.Add(Loc.Plural("MailInvite_Going", going));
-        if (inv.Organizer is { } org) parts.Add(Loc.Format("MailInvite_OrganizedBy", string.IsNullOrEmpty(org.Name) ? org.Email : org.Name));
-        if (parts.Count > 0) info.Children.Add(new TextBlock { Text = string.Join(" · ", parts), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush") });
-        if (inv.Method.Equals("REQUEST", StringComparison.OrdinalIgnoreCase) && !canceled)
-        {
-            var rsvp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var (label, value) in new[] { (Loc.Get("MailInvite_Going"), "accepted"), (Loc.Get("MailInvite_Maybe"), "tentative"), (Loc.Get("MailInvite_CantGo"), "declined") })
-            {
-                var b = new ToggleButton { Content = label, IsChecked = inv.MyStatus == value };
-                AutomationProperties.SetAutomationId(b, "Rsvp-" + value);
-                var v = value;
-                b.Click += async (_, _) => await RespondToInvite(m, v);
-                rsvp.Children.Add(b);
-            }
-            info.Children.Add(rsvp);
-        }
-        var grid = new Grid { ColumnSpacing = 14 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(tile);
-        Grid.SetColumn(info, 1);
-        grid.Children.Add(info);
-        InviteCard.Child = grid;
-        PinTheme(InviteCard);
-        InviteCard.Visibility = Visibility.Visible;
-    }
+    // The card itself is in MailPage.Invite.cs.
 
     // ───────────────────────────────── drafts and scheduled ──
 
@@ -398,6 +337,8 @@ public sealed partial class MailPage
             Add(sc.Label, sc.Group == "Conversation" && id == "app.undo" ? "App" : sc.Group, () => RunShortcutAsync(id), KeyHint(id));
             if (id == "select.all") Add(Loc.Get("MailPalette_ClearSelection"), "Navigation", Do(ClearSelection));
         }
+        if (hasTarget)
+            foreach (var (label, keys, run) in QuickStepPaletteEntries()) Add(label, "Conversation", run, keys);
         try
         {
             // "New message from {email}" for each sender address (identities live on the Hub).

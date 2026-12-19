@@ -342,16 +342,6 @@ public sealed partial class MailPage : ICommandContext
         if (undo is not null) ShowUndo(undo);
     }
 
-    public async Task RespondToInvite(Message m, string response)
-    {
-        var (_, result) = await _runner.RunAsync("", [MailCommand.RespondToInvite(m.Id, response)], undoable: false);
-        if (result is not null)
-        {
-            ShowNote(response switch { "accepted" => Loc.Get("MailAct_RsvpAccepted"), "tentative" => Loc.Get("MailAct_RsvpTentative"), _ => Loc.Get("MailAct_RsvpDeclined") });
-            if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: true);
-        }
-    }
-
     public async Task UndoLastAsync()
     {
         var entry = _runner.Peek();
@@ -1030,7 +1020,7 @@ public sealed partial class MailPage : ICommandContext
         var reply = _s.Setting("defaultReply", "reply");
         var blockable = _detail.Messages.LastOrDefault(m => !m.IsDraft && m.From.Email.Length > 0 && !IsOwnAddress(m.From.Email))?.From.Email;
         var key = string.Join("|", id, t.Flagged, t.Pinned, t.Muted, t.FollowUpAt, t.SnoozedUntil, string.Join(",", t.TagIds), string.Join(",", _s.State.Tags.Select(x => x.Id + x.Name)),
-            InTrashOrSpam, _query.View, reply, blockable, _keys.SingleKeysOff);
+            InTrashOrSpam, _query.View, reply, blockable, _keys.SingleKeysOff, QuickStepsKey);
         if (key == _readerBarKey) return;
         _readerBarKey = key;
         RescueFocusFrom(ReaderBar);
@@ -1054,6 +1044,7 @@ public sealed partial class MailPage : ICommandContext
         ReaderBar.PrimaryCommands.Add(LazyMenu(Loc.Get("MailReader_Move"), Glyph.Move, "ReaderMove", MoveMenu, () => [id]));
         ReaderBar.PrimaryCommands.Add(Bar(Loc.Get(t.Flagged ? "MailReader_Unstar" : "MailMenu_Star"), t.Flagged ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !t.Flagged), "ReaderStar", "thread.star"));
         ReaderBar.PrimaryCommands.Add(Bar(Loc.Get("MailMenu_MarkUnread"), Glyph.Unread, () => MarkRead(ids, false), "ReaderUnread", "thread.unread"));
+        AddQuickStepsToReaderBar(ids);
 
         // The rest of the conversation menu: pin, mute, follow-up, tags, spam, new window, print, block.
         var menu = ThreadMenu(ids, includeQuick: false);
@@ -1085,6 +1076,8 @@ public sealed partial class MailPage : ICommandContext
                 "" => 7, // the separator
                 "ReaderDelete" => 8,
                 "ReaderArchive" => 9,
+                "ReaderQuickSteps" => 4,
+                var a when a.StartsWith("ReaderQuickStep-", StringComparison.Ordinal) => 3,
                 _ => 11, // the default reply
             };
         }
@@ -1385,6 +1378,16 @@ public sealed partial class MailPage : ICommandContext
         if (name is null) return;
         var focused = FocusManager.GetFocusedElement(XamlRoot);
         var typing = Typing(focused);
+        // Ctrl+Shift+1–9: the Quick Step with that number.
+        if (ctrl && shift && !alt && !typing && (vk is >= VirtualKey.Number1 and <= VirtualKey.Number9 || vk is >= VirtualKey.NumberPad1 and <= VirtualKey.NumberPad9))
+        {
+            var digit = vk >= VirtualKey.NumberPad1 ? vk - VirtualKey.NumberPad0 : vk - VirtualKey.Number0;
+            if (RunQuickStepShortcut((int)digit))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
         if (vk == VirtualKey.Escape && !typing)
         {
             if (ThreadList.SelectedItems.Count > 1 || ThreadList.SelectionMode == ListViewSelectionMode.Multiple)
