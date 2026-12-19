@@ -145,6 +145,8 @@ public sealed class ConversationWindow : Window
             Close();
         };
         _root.KeyboardAccelerators.Add(closeKey);
+        // No "Ctrl+P" tooltip on everything the pointer rests on.
+        _root.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
 
         Content = _root;
         SetTitleBar(bar);

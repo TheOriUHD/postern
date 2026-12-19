@@ -160,7 +160,9 @@ public sealed class SettingsWindow : Window
         _host.ContentTransitions = [new ContentThemeTransition { VerticalOffset = 16 }];
         _nav.Content = contentGrid;
 
-        var root = new Grid();
+        // Window-wide shortcuts: without Hidden, WinUI shows "Ctrl+F" as the tooltip of whatever the
+        // pointer rests on that has no tooltip of its own (the MailPage does the same).
+        var root = new Grid { KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.Children.Add(_titleBar);
