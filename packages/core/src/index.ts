@@ -18,6 +18,7 @@ export * from "./util/snooze";
 export * from "./util/query";
 export * from "./util/mailto";
 export * from "./util/compose";
+export * from "./util/composeFonts";
 export * from "./util/edge";
 export * from "./util/images";
 export * from "./util/version";

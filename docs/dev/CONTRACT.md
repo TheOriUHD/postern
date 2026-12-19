@@ -156,7 +156,7 @@ the protocol mirrors in `packages/protocol` (owned elsewhere).
   `sendWithDraft` in `/info`; the device engine ignores both fields and never lists it.
 - Rich text (docs/dev/COMPOSE-HTML.md): `Identity.composeFont` (a §4 key, "" = default) and
   `Identity.composeFontSize` (12, 18 or 24 px; 0 = normal) on GET/POST/PATCH
-  `/identities`; anything else is 400 `invalid`. The Hub wraps the user's text in that
+  `/identities`; anything else is 400 `invalid_request`. The Hub wraps the user's text in that
   font at send. `DraftInput.plainText: true` marks a plain-text draft (`text` is the body,
   `html` is ""), sent as `text/plain; format=flowed; delsp=no` only;
   `POST /compose/prefill` with `plainText: true` answers `text` (attribution line, `> `
