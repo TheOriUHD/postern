@@ -200,4 +200,13 @@ struct ComposeHTMLModelTests {
         #expect(i.composeFont == "georgia")
         #expect(i.composeFontSize == 18)
     }
+
+    @Test func richTextBecomesPlainText() {
+        let text = RichTextHTML.editorText(from: "<p><b>Hi</b> there</p><ul><li>one<ul><li>deep</li></ul></li><li>two</li></ul><ol start=\"3\"><li>three</li></ol><blockquote type=\"cite\"><p>quoted<br>line</p></blockquote><hr><table><tr><th>a</th><th>b</th></tr></table>")
+        #expect(RichTextHTML.plainText(from: text) == "Hi there\n- one\n  - deep\n- two\n3. three\n> quoted\n> line\n--------------------\na\tb")
+    }
+
+    @Test func plainTextBecomesParagraphs() {
+        #expect(RichTextHTML.html(fromPlainText: "a <b>\n\nc") == "<p>a &lt;b&gt;</p><p><br></p><p>c</p>")
+    }
 }
