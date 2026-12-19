@@ -5,6 +5,8 @@ import { mailtoParam } from "@/lib/mailtoParam";
  * - postern://pair?hub=…&code=…  → the pairing screen
  * - postern://auth?code=…        → the app-login redirect; the auth session
  *   consumes it, so just stay on the Hub sign-in screen.
+ * - postern://plus-callback?…     → the Postern+ sign-in's answer: the welcome screen hands
+ *   it to the sign-in waiting for it, or finishes the one saved before the app was ended.
  * Expo Go delivers the same links as exp://host/--/pair?….
  * - mailto:…                      → a new message, filled in from the link
  *
@@ -25,9 +27,11 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
     if (dashes >= 0) rest = rest.slice(dashes + 4);
     rest = rest.replace(/^\/+/, "");
     if (initial && rest === "") return LAUNCH_ROUTE;
-    const m = /^(pair|auth)\/?(\?.*)?$/i.exec(rest);
+    const m = /^(pair|auth|plus-callback)\/?(\?.*)?$/i.exec(rest);
     if (!m) return path;
-    if (m[1]!.toLowerCase() === "pair") return `/connect/pairing${m[2] ?? ""}`;
+    const kind = m[1]!.toLowerCase();
+    if (kind === "pair") return `/connect/pairing${m[2] ?? ""}`;
+    if (kind === "plus-callback") return `/connect?plusCallback=${encodeURIComponent(`postern://plus-callback${m[2] ?? ""}`)}`;
     return "/connect/hub";
   } catch {
     return path;

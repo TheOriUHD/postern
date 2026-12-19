@@ -2,19 +2,23 @@ import { userMessage } from "@postern/core";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button, Text } from "@/components/ui";
+import { PlusWordmark } from "@/components/PlusWordmark";
+import { Button, PressableScale, Text } from "@/components/ui";
 import { useSession } from "@/data/ClientProvider";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
 import { t } from "@/lib/i18n";
+import { plusT } from "@/lib/plusCopy";
+import { usePlusSignIn } from "@/lib/plusSignInNative";
 import { usePalette } from "@/theme/ThemeProvider";
 import { motion, radius, space } from "@/theme/tokens";
+import { CHROME_MAX_SCALE } from "@/theme/typography";
 
-// First-run only (rare tier): a short staggered fade-up to introduce the three choices.
+// First-run only (rare tier): a short staggered fade-up to introduce the choices.
 const enter = (i: number) => FadeInDown.duration(420).delay(80 + i * 60).easing(motion.easeOut);
 
 export default function Welcome() {
@@ -25,7 +29,17 @@ export default function Welcome() {
   const reduced = useReducedMotion();
   const [starting, setStarting] = useState(false);
   const notice = state.status === "signedOut" ? state.notice : undefined;
-  const params = useLocalSearchParams<{ demo?: string }>();
+  const params = useLocalSearchParams<{ demo?: string; plusCallback?: string }>();
+  const plus = usePlusSignIn();
+  const { handleCallback } = plus;
+
+  // The Postern+ sign-in's answer, routed here by +native-intent (postern://plus-callback…).
+  useEffect(() => {
+    const url = params.plusCallback;
+    if (!url) return;
+    router.setParams({ plusCallback: undefined });
+    void handleCallback(url);
+  }, [params.plusCallback, handleCallback, router]);
 
   // Development builds only: exp://…/--/connect?demo=1 opens the demo directly (simulator automation).
   useEffect(() => {
@@ -69,33 +83,87 @@ export default function Welcome() {
         </View>
       ) : null}
 
-      <View style={styles.actions}>
-        <Animated.View entering={reduced ? undefined : enter(0)}>
-          <Button
-            title={t("Scan QR code")}
-            icon="qr"
-            onPress={() => router.push("/connect/scan")}
-            accessibilityHint={t("Opens the camera to scan the code shown by a device that is already signed in, or by your Hub's web app")}
-          />
-        </Animated.View>
-        <Animated.View entering={reduced ? undefined : enter(1)}>
-          <Button title={t("Enter Hub address")} icon="server" kind="tinted" onPress={() => router.push("/connect/hub")} />
-        </Animated.View>
-        <Animated.View entering={reduced ? undefined : enter(2)}>
-          <Button
-            title={t("Try the demo")}
-            kind="plain"
-            loading={starting}
-            onPress={demo}
-            accessibilityHint={t("Explore the app with sample mailboxes. Nothing is sent.")}
-          />
-        </Animated.View>
-      </View>
+      {plus.phase !== "idle" ? (
+        <View style={styles.waiting}>
+          <View
+            style={styles.waiting}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={plus.phase === "waiting" ? plusT("waitingForBrowser") : plusT("settingUpMail")}
+          >
+            <ActivityIndicator color={p.textSecondary} />
+            <Text variant="body" tone="secondary" style={styles.center}>
+              {plus.phase === "waiting" ? plusT("waitingForBrowser") : plusT("settingUpMail")}
+            </Text>
+          </View>
+          {plus.phase === "waiting" ? <Button title={plusT("cancel")} kind="plain" onPress={plus.cancel} /> : null}
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Animated.View entering={reduced ? undefined : enter(0)} style={styles.plus}>
+            <PlusButton onPress={() => void plus.start()} />
+            <Text variant="footnote" tone="secondary" style={styles.center}>
+              {plusT("plusSubtitle")}
+            </Text>
+          </Animated.View>
+          <Animated.View entering={reduced ? undefined : enter(1)} style={styles.separator} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <View style={[styles.rule, { backgroundColor: p.separator }]} />
+            <Text variant="footnote" tone="secondary">
+              {plusT("or")}
+            </Text>
+            <View style={[styles.rule, { backgroundColor: p.separator }]} />
+          </Animated.View>
+          <Animated.View entering={reduced ? undefined : enter(2)}>
+            <Button title={plusT("useOwnHub")} icon="server" kind="tinted" onPress={() => router.push("/connect/hub")} />
+          </Animated.View>
+          <Animated.View entering={reduced ? undefined : enter(3)}>
+            <Button
+              title={t("Scan QR code")}
+              icon="qr"
+              kind="tinted"
+              onPress={() => router.push("/connect/scan")}
+              accessibilityHint={t("Opens the camera to scan the code shown by a device that is already signed in, or by your Hub's web app")}
+            />
+          </Animated.View>
+          <Animated.View entering={reduced ? undefined : enter(4)}>
+            <Button
+              title={t("Try the demo")}
+              kind="plain"
+              loading={starting}
+              onPress={demo}
+              accessibilityHint={t("Explore the app with sample mailboxes. Nothing is sent.")}
+            />
+          </Animated.View>
+        </View>
+      )}
 
       <Text variant="footnote" tone="secondary" style={[styles.center, styles.footer]}>
         {t("Your Hub is the server you or your family run. To connect this {device}, open Postern on a device that is already signed in, or your Hub's web app, and go to {path}.", { device: deviceNoun(), path: CONNECT_DEVICE_PATH })}
       </Text>
     </ScrollView>
+  );
+}
+
+/**
+ * "Continue with Postern+": the main way in. Drawn in the page's text colour (dark on light,
+ * light on dark) so the yellow "+" of the wordmark stands out on it in both appearances.
+ */
+function PlusButton({ onPress }: { onPress: () => void }) {
+  const p = usePalette();
+  const inverse = p.scheme === "dark" ? "light" : "dark";
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={plusT("continueWithPlus")}
+      contentStyle={[styles.plusButton, { backgroundColor: p.text }]}
+    >
+      <Text variant="headline" style={{ color: p.groupedBackground }} maxFontSizeMultiplier={CHROME_MAX_SCALE} numberOfLines={1}>
+        {plusT("continueWith")}{" "}
+        <PlusWordmark variant="headline" color={p.groupedBackground} on={inverse} maxFontSizeMultiplier={CHROME_MAX_SCALE} />
+      </Text>
+    </PressableScale>
   );
 }
 
@@ -107,5 +175,10 @@ const styles = StyleSheet.create({
   tagline: { maxWidth: 320 },
   notice: { padding: 14, borderRadius: radius.lg },
   actions: { gap: space.md },
+  plus: { gap: space.sm },
+  plusButton: { minHeight: 50, borderRadius: radius.lg, paddingHorizontal: space.xl, paddingVertical: space.md, alignItems: "center", justifyContent: "center" },
+  separator: { flexDirection: "row", alignItems: "center", gap: space.md, marginVertical: space.xs },
+  rule: { flex: 1, height: StyleSheet.hairlineWidth },
+  waiting: { alignItems: "center", gap: space.md },
   footer: { paddingHorizontal: space.sm },
 });
