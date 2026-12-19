@@ -281,7 +281,7 @@ func TestManageSieveVacationEditsTheActiveScript(t *testing.T) {
 		t.Fatal("unchanged script written again")
 	}
 	// The servers' refusal comes back as an error.
-	f.set("mine", usersScript + "BROKEN;\r\n")
+	f.set("mine", usersScript+"BROKEN;\r\n")
 	if err := a.SetVacation(ctx, provider.Vacation{Enabled: true, Message: "x"}); err == nil || !strings.Contains(err.Error(), "unknown command") {
 		t.Fatalf("refused: %v", err)
 	}
