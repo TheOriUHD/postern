@@ -99,6 +99,43 @@ public final class ThreadDetailStore {
         }
     }
 
+    /// Messages shown as plain text ("Show as plain text"), for this session only.
+    public private(set) var plainText: Set<ID> = []
+    /// Their text bodies (GET /messages/{id}/body?format=text).
+    public private(set) var textBodies: [ID: BodyLoad] = [:]
+
+    public func isPlainText(_ id: ID) -> Bool { plainText.contains(id) }
+
+    /// Switches a message between its formatted body and plain text. An older Hub without
+    /// `format=text` falls back to the text part of the normal body.
+    public func setPlainText(_ id: ID, _ on: Bool) {
+        guard on else {
+            plainText.remove(id)
+            return
+        }
+        plainText.insert(id)
+        if case .loaded = textBodies[id] { return }
+        textBodies[id] = .loading
+        Task {
+            do {
+                textBodies[id] = .loaded(try await store.api.plainTextBody(messageId: id))
+            } catch is CancellationError {
+                textBodies[id] = nil
+            } catch {
+                if case .loaded(let b) = bodies[id], b.text != nil {
+                    textBodies[id] = .loaded(MessageBody(messageId: id, html: nil, text: b.text, quoteLine: b.quoteLine, signature: b.signature))
+                } else {
+                    textBodies[id] = .failed(error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    /// The body to show: the plain-text one while "Show as plain text" is on.
+    public func shownBody(_ id: ID) -> BodyLoad? {
+        plainText.contains(id) ? textBodies[id] : bodies[id]
+    }
+
     /// Shows remote images of one message this time (the engine fetches them through its proxy).
     public func loadRemoteImages(_ id: ID) {
         Task { await loadBody(id, loadRemote: true) }

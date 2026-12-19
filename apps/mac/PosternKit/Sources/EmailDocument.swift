@@ -21,8 +21,17 @@ public enum EmailDocument {
         public var linkColor: String
         /// Origin of the engine ("http://127.0.0.1:PORT"); images may come from it. nil: data: only.
         public var imageOrigin: String?
+        /// Body text size in CSS pixels before `textScale` (iOS passes the Dynamic Type body size).
+        public var fontSize: Double
+        /// Text zoom (⌘+ / ⌘−): 1 is normal. Scales the body text; mail that fixes its own sizes
+        /// keeps them (the Mac app zooms the whole page with `WKWebView.pageZoom` for that).
+        public var textScale: Double
+        /// Fold the trailing quoted history behind a "…" toggle (`[data-quote]` from the Hub, or
+        /// the client's own detection when the Hub sent no marker).
+        public var foldQuotes: Bool
 
-        public init(html: String, appearance: Appearance, dark: Bool, textColor: String, backgroundColor: String, linkColor: String, imageOrigin: String?) {
+        public init(html: String, appearance: Appearance, dark: Bool, textColor: String, backgroundColor: String, linkColor: String, imageOrigin: String?,
+                    fontSize: Double = 14, textScale: Double = 1, foldQuotes: Bool = true) {
             self.html = html
             self.appearance = appearance
             self.dark = dark
@@ -30,6 +39,9 @@ public enum EmailDocument {
             self.backgroundColor = backgroundColor
             self.linkColor = linkColor
             self.imageOrigin = imageOrigin
+            self.fontSize = fontSize
+            self.textScale = textScale
+            self.foldQuotes = foldQuotes
         }
     }
 
@@ -65,6 +77,10 @@ public enum EmailDocument {
         let darkFix = darkThemed ? "html,body{color:\(o.textColor)!important;}body *{background-color:transparent!important;}" : ""
         let link = themed ? o.linkColor : "#1a5fd6"
         let padding = themed ? "0" : "16px"
+        let size = max(6, min(96, o.fontSize * max(0.5, min(3, o.textScale))))
+        let sizeCSS = size == size.rounded() ? String(Int(size)) : String(format: "%.2f", size)
+        let content = tidyBlockedImages(o.html)
+        let folded = o.foldQuotes ? foldQuotes(content) : content
         return """
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="\(csp(imageOrigin: o.imageOrigin))">
@@ -72,7 +88,7 @@ public enum EmailDocument {
         <meta name="color-scheme" content="\(darkThemed ? "dark" : "light")">
         <style>
         \(page)
-        body{font-family:-apple-system,system-ui,"Helvetica Neue",sans-serif;font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:anywhere;padding:\(padding);}
+        body{font-family:-apple-system,system-ui,"Helvetica Neue",sans-serif;font-size:\(sizeCSS)px;line-height:1.5;-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:anywhere;padding:\(padding);}
         #mc-root{overflow:hidden;}
         img{max-width:100%!important;height:auto!important;box-sizing:border-box;}
         \(placeholderCSS)
@@ -83,7 +99,8 @@ public enum EmailDocument {
         \(darkFix)
         a{color:\(link)\(darkThemed ? "!important" : "");}
         .mc-text{font:inherit;margin:0;white-space:pre-wrap;}
-        </style></head><body><div id="mc-root">\(tidyBlockedImages(o.html))</div></body></html>
+        \(quoteCSS)
+        </style></head><body><div id="mc-root">\(folded)</div></body></html>
         """
     }
 
@@ -188,8 +205,9 @@ public enum EmailDocument {
     // MARK: App-side script
 
     /// Runs in the app's own script world (never the page's: page scripts are off and the CSP
-    /// forbids them). Scales wide mail down to fit, reports the content height, and in dark mode
-    /// resets text colours that would be unreadable on the dark pane.
+    /// forbids them). Scales wide mail down to fit, reports the content height, in dark mode
+    /// resets text colours that would be unreadable on the dark pane, and reports links under
+    /// the pointer and clicks on mismatched links (`ScriptMessage`).
     public static func measureScript(relight: Bool) -> String {
         """
         (function(){
@@ -235,6 +253,7 @@ public enum EmailDocument {
             if(img.complete&&img.naturalWidth===0&&img.getAttribute('src'))off(img);
           })(imgs[i]);}
           \(relight ? relightScript : "")
+          \(linkScript)
           measure();
           window.addEventListener('load',schedule);
           window.addEventListener('resize',schedule);

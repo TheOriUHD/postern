@@ -26,11 +26,11 @@ struct PairingLinkTests {
     }
 }
 
-@Suite("Demo")
+@Suite("Demo", .serialized)
 @MainActor
 struct DemoHubTests {
     /// The snapshot the iPhone app ships.
-    private func demo() throws -> DemoHub {
+    func demo() throws -> DemoHub {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../ios/Resources/demo.json").standardized
         return try #require(DemoHub(snapshot: Data(contentsOf: url)))
     }
