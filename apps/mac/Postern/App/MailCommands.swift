@@ -204,6 +204,8 @@ struct ComposeCommands: Commands {
             Button("Send") { compose?.menuAction = .send }
                 .keyboardShortcut("d", modifiers: [.shift, .command])
                 .disabled(compose == nil)
+            Button("Send Later…") { compose?.menuAction = .sendLater }
+                .disabled(compose == nil)
             Button("Attach Files…") { compose?.menuAction = .attach }
                 .keyboardShortcut("a", modifiers: [.shift, .command])
                 .disabled(compose == nil)
@@ -248,6 +250,13 @@ struct ComposeCommands: Commands {
             Button("Add Link…") { compose?.menuAction = .link }
                 .keyboardShortcut("k", modifiers: .command)
             Button("Remove Formatting") { compose?.editor.clearFormatting() }
+            Divider()
+            Menu("Insert Template") {
+                ForEach(compose?.store.templates ?? []) { t in
+                    Button(t.name) { compose?.insertTemplate(t) }
+                }
+            }
+            .disabled(compose?.store.templates.isEmpty ?? true)
             }
             .disabled(compose == nil)
         }

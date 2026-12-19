@@ -40,7 +40,8 @@ internal sealed record FormatState(bool Bold, bool Italic, bool Underline, bool 
 internal sealed class ComposeEditor : Grid
 {
     public const string ImageHost = "https://compose.postern.invalid/img/";
-    private const int MaxFileBytes = 25 * 1024 * 1024;
+    /// <summary>Largest file the Hub (or engine) takes (HubInfo.maxUploadBytes); set before <see cref="InitAsync"/>.</summary>
+    public long MaxFileBytes { get; set; } = 25L * 1024 * 1024;
 
     private readonly WebView2 _web = new();
     private readonly Func<string, Task<(byte[] Data, string Type)?>> _loadImage;
@@ -67,6 +68,8 @@ internal sealed class ComposeEditor : Grid
     public event Action<string>? Command;
     public event Action<EditorFile>? FileAdded;
     public event Action<string>? FileTooLarge;
+    /// <summary>An embedded picture from pasted HTML, already shown in the text at its temporary id: upload it, then <see cref="ReplaceImage"/>.</summary>
+    public event Action<PastedPicture>? PictureToUpload;
     public event Action<FormatState>? StateChanged;
     /// <summary>";shortcut" + Tab/Enter put a template in (its id): the window applies the template's subject.</summary>
     public event Action<string>? TemplateApplied;
@@ -119,7 +122,7 @@ internal sealed class ComposeEditor : Grid
             core.WebMessageReceived += OnMessage;
             var loaded = new TaskCompletionSource();
             core.NavigationCompleted += (_, _) => loaded.TrySetResult();
-            core.NavigateToString(Page(_initialHtml, _dark, _sendOnEnter, _templatesJson));
+            core.NavigateToString(Page(_initialHtml, _dark, _sendOnEnter, _templatesJson, MaxFileBytes));
             await loaded.Task;
             _ready.TrySetResult();
             // Templates that arrived while the page was loading.
@@ -199,7 +202,12 @@ internal sealed class ComposeEditor : Grid
             case "paste":
                 var clean = PasteSanitizer.Sanitize((string?)m!["html"]);
                 if (clean.Length == 0 && (string?)m["text"] is { Length: > 0 } text) clean = DraftHtml.FromText(text);
+                // Embedded pictures are shown from memory and uploaded, never kept as data: in the draft.
+                var pictures = new List<PastedPicture>();
+                clean = PasteSanitizer.TakeDataImages(clean, ImageHost, pictures, MaxFileBytes);
+                foreach (var pic in pictures) _images[pic.Id] = (pic.Data, pic.ContentType);
                 if (clean.Length > 0) Run($"insertHtml({J(clean)})");
+                foreach (var pic in pictures) PictureToUpload?.Invoke(pic);
                 break;
             case "file":
                 try
@@ -309,6 +317,13 @@ internal sealed class ComposeEditor : Grid
 
     public void InsertImage(string uploadId, string alt) => Run($"insertImage({J(ImageHost + uploadId)},{J(alt)})");
 
+    /// <summary>Points a picture shown at a temporary id at its upload; with no upload id the picture is taken out.</summary>
+    public void ReplaceImage(string tempId, string? uploadId)
+    {
+        _images.Remove(tempId);
+        Run($"(()=>{{const f={J(ImageHost + tempId)},t={J(uploadId is null ? null : ImageHost + uploadId)};for(const i of document.querySelectorAll('#ed img'))if(i.getAttribute('src')===f){{if(t)i.setAttribute('src',t);else i.remove();}}}})()");
+    }
+
     /// <summary>The composer is gone (an inline one leaves the reading pane): its browser is released now, not when the window closes.</summary>
     public void Close()
     {
@@ -354,7 +369,7 @@ internal sealed class ComposeEditor : Grid
     /// <summary>Text for the page's script: translated, as a quoted script string.</summary>
     private static string Js(string key) => JsonSerializer.Serialize(Loc.Get(key)).Replace("<", "\\u003C", StringComparison.Ordinal);
 
-    private static string Page(string html, bool dark, bool sendOnEnter, string templatesJson) => $$"""
+    private static string Page(string html, bool dark, bool sendOnEnter, string templatesJson, long maxFileBytes) => $$"""
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
         <style>
@@ -618,8 +633,9 @@ internal sealed class ComposeEditor : Grid
           function findHit(){
             const c = caretRange(); if (!c || !templates.length) { clearHit(); return; }
             const block = blockOf(c.startContainer), off = offsetIn(block, c.startContainer, c.startOffset);
-            const before = textTo(block, off).slice(-24);
-            const m = /(?:^|\s);([\w-]{2,})$/.exec(before);
+            const before = textTo(block, off).slice(-40);
+            // The Hub's shortcut rule: 1 to 32 letters (any script), digits, _ or -.
+            const m = /(?:^|\s);([\p{L}\p{N}_-]{1,32})$/u.exec(before);
             const tpl = m ? templates.find(x => x.shortcut && x.shortcut.toLowerCase() === m[1].toLowerCase()) : null;
             if (!tpl) { clearHit(); return; }
             hit = tpl; hitAt = [c.startContainer, c.startOffset];
@@ -681,7 +697,7 @@ internal sealed class ComposeEditor : Grid
           });
           function sendFiles(files, inline){
             for (const f of files) {
-              if (f.size > {{MaxFileBytes}}) { post({t:'tooLarge', name:f.name}); continue; }
+              if (f.size > {{maxFileBytes}}) { post({t:'tooLarge', name:f.name}); continue; }
               const r = new FileReader();
               r.onload = () => { const s = String(r.result); post({t:'file', name:f.name, mime:f.type || 'application/octet-stream', data:s.slice(s.indexOf(',') + 1), inline: inline && /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type)}); };
               r.readAsDataURL(f);

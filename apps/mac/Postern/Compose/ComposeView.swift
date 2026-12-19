@@ -68,6 +68,8 @@ struct ComposeView: View {
     @State private var confirm: ConfirmSend?
     @State private var blocking: String?
     @State private var linkSheet = false
+    /// Message ▸ Send Later…: when to send, then sent.
+    @State private var laterSheet = false
     @State private var linkText = ""
     @State private var importing = false
     @State private var dropTargeted = false
@@ -148,7 +150,19 @@ struct ComposeView: View {
             case .send: startSend()
             case .attach: importing = true
             case .link: openLinkSheet()
-            case .sendLater: break
+            case .sendLater: laterSheet = true
+            }
+        }
+        .sheet(isPresented: $laterSheet) {
+            VStack(alignment: .trailing, spacing: 0) {
+                WhenPicker(title: "Send Later", presets: TimePresets.sendLater(), current: model.sendAt) { d in
+                    model.sendAt = d
+                    laterSheet = false
+                    startSend()
+                }
+                Button("Cancel", role: .cancel) { laterSheet = false }
+                    .keyboardShortcut(.cancelAction)
+                    .padding([.horizontal, .bottom], 14)
             }
         }
         .disabled(model.phase == .sending)
@@ -304,6 +318,7 @@ struct ComposeView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             formatBarToggle
+            TemplatesMenu(model: model)
             RemindMenu(model: model)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
                 .help("Attach Files (⇧⌘A)")
@@ -337,6 +352,8 @@ struct ComposeView: View {
                 .menuStyle(.borderlessButton)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
                 .help("Attach Files (⇧⌘A)")
+            TemplatesMenu(model: model)
+                .menuStyle(.borderlessButton)
             formatBarToggle
             Spacer()
             SaveStatus(state: model.saveState)
@@ -537,6 +554,28 @@ struct SendSplitButton: View {
                 model.sendAt = d
                 custom = false
             }
+        }
+    }
+}
+
+/// Insert Template: the account's templates (Settings ▸ Templates); the text goes in at the
+/// caret and the subject is used when the message has none. Hidden when there are none.
+struct TemplatesMenu: View {
+    @Bindable var model: ComposeModel
+
+    var body: some View {
+        if !model.store.templates.isEmpty {
+            Menu {
+                Section("Insert Template") {
+                    ForEach(model.store.templates) { t in
+                        Button(t.shortcut.map { "\(t.name)  ;\($0)" } ?? t.name) { model.insertTemplate(t) }
+                    }
+                }
+            } label: {
+                Label("Insert Template", systemImage: "doc.text")
+            }
+            .help("Insert Template")
+            .accessibilityIdentifier("compose.templates")
         }
     }
 }

@@ -45,6 +45,44 @@ public class ComposeRulesTests
     [InlineData("<p>reattachment of the cable</p>", false)]
     public void SpotsAMentionedAttachment(string html, bool expected) => Assert.Equal(expected, ComposeRules.MentionsAttachment(html));
 
+    [Fact]
+    public void EveryListedAttachmentWordCountsAsAWholeWord()
+    {
+        foreach (var w in ComposeRules.AttachmentWords) Assert.True(ComposeRules.TextMentionsAttachment($"Hi, {w} you'll find it."), w);
+        Assert.True(ComposeRules.TextMentionsAttachment("Die Datei ist ANGEHÄNGT."));
+        Assert.True(ComposeRules.TextMentionsAttachment("Voir la pièce   jointe"));
+        Assert.False(ComposeRules.TextMentionsAttachment("Unanhangbar"));
+        Assert.False(ComposeRules.TextMentionsAttachment("emotional attachmentsfoo"));
+    }
+
+    [Fact]
+    public void NestedQuotesDoNotCount()
+    {
+        Assert.False(ComposeRules.MentionsAttachment("<p>Ok</p><blockquote>a<blockquote>b</blockquote>attached</blockquote><p>done</p>"));
+        Assert.Equal("xy", ComposeRules.StripQuotes("x<blockquote>a<blockquote>b</blockquote>c</blockquote>y"));
+    }
+
+    [Fact]
+    public void PastedEmbeddedPicturesAreTakenOutForUploading()
+    {
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+        var html = PasteSanitizer.Sanitize($"<p>Chart <img src=\"data:image/png;base64,{Convert.ToBase64String(png)}\" alt=\"c\" width=\"200\"> <img src=\"data:image/tiff;base64,AAAA\"> <img src=\"https://example.com/x.png\"></p>");
+        var pictures = new List<PastedPicture>();
+        var outHtml = PasteSanitizer.TakeDataImages(html, "https://compose.postern.invalid/img/", pictures, 1 << 20);
+        var p = Assert.Single(pictures);
+        Assert.Equal("image/png", p.ContentType);
+        Assert.Equal(png, p.Data);
+        Assert.Equal("picture.png", p.FileName);
+        Assert.DoesNotContain("data:", outHtml);
+        Assert.Contains($"<img src=\"https://compose.postern.invalid/img/{p.Id}\" alt=\"c\" width=\"200\">", outHtml);
+        Assert.Contains("https://example.com/x.png", outHtml);
+        // Too large: left out, not kept as data:.
+        var none = new List<PastedPicture>();
+        var onlyEmbedded = PasteSanitizer.Sanitize($"<p><img src=\"data:image/png;base64,{Convert.ToBase64String(png)}\"></p>");
+        Assert.Equal("<p></p>", PasteSanitizer.TakeDataImages(onlyEmbedded, "x/", none, 3));
+        Assert.Empty(none);
+    }
+
     private static Address A(string email) => new() { Email = email };
 
     [Fact]

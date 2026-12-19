@@ -24,6 +24,8 @@ export type Phase = "editing" | "sending" | "discarded";
 export interface PendingUpload {
   id: string;
   name: string;
+  /** Becomes a picture in the text, not a file of its own. */
+  inline?: boolean;
 }
 
 export interface SessionView {
@@ -749,7 +751,7 @@ export class ComposeSession {
   async upload(files: File[], inline: boolean): Promise<void> {
     // Every file counts as "uploading" from the start, so a queued send waits for all of them.
     const queue = files.map((file) => ({ file, pid: `u${++uploadSeq}` }));
-    this.patch({ uploads: [...this.v.uploads, ...queue.map((q) => ({ id: q.pid, name: q.file.name }))] });
+    this.patch({ uploads: [...this.v.uploads, ...queue.map((q) => ({ id: q.pid, name: q.file.name, inline: inline && q.file.type.startsWith("image/") }))] });
     for (const { file, pid } of queue) {
       if (this.disposed) return;
       try {

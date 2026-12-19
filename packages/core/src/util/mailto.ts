@@ -86,10 +86,3 @@ export function htmlToText(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
-
-/** True when the message text mentions an attachment ("attached", "see attachment", …) outside quoted text. */
-export function mentionsAttachment(html: string): boolean {
-  const withoutQuotes = html.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, "");
-  const text = htmlToText(withoutQuotes).toLowerCase();
-  return /\b(attach(ed|ment|ments|ing)?|enclosed|see the file|i've included the file|anbei|im anhang|ci-joint|pièce jointe|adjunto)\b/.test(text);
-}

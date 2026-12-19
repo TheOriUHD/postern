@@ -1,4 +1,4 @@
-import { domainOf, htmlToText, mentionsAttachment } from "@postern/core";
+import { domainOf, htmlToText } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
 import { BellRing, ChevronDown, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
@@ -12,6 +12,7 @@ import { t } from "../../lib/i18n";
 import { sanitizeHtml } from "../../lib/sanitize";
 import { cancelQueuedSend, closeAndKeep, discardCompose, sendCompose, sendProblem, type SendProblem } from "./actions";
 import { quoteInner } from "./draftHtml";
+import { forgotAttachment } from "./checks";
 import { FormatBar, MailEditor, type EditorHandle } from "./Editor";
 import { RecipientField, type RecipientHandle } from "./Recipients";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
@@ -272,7 +273,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
     setProblem(null);
     const f = now.fields;
     const checks: Array<{ title: string; body: string }> = [];
-    if (mentionsAttachment(session.body) && !f.attachments.length && !f.includeOriginalAttachments && !now.uploads.length) checks.push({ title: t("Forgot an attachment?"), body: t("Your message mentions an attachment, but nothing is attached.") });
+    if (forgotAttachment(session.body, f.attachments, !!f.includeOriginalAttachments, now.uploads)) checks.push({ title: t("Forgot an attachment?"), body: t("Your message mentions an attachment, but nothing is attached.") });
     if (!f.subject.trim()) checks.push({ title: t("Send without a subject?"), body: t("Messages without a subject are easy to miss.") });
     const run = (i: number) => {
       const c = checks[i];

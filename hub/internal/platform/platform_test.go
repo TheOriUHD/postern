@@ -45,6 +45,9 @@ func TestInfoAndSetup(t *testing.T) {
 	if !contains(info.Capabilities, "sendWithDraft") {
 		t.Fatalf("sendWithDraft missing: %v", info.Capabilities)
 	}
+	if info.MaxUploadBytes <= 0 {
+		t.Fatalf("maxUploadBytes: %d", info.MaxUploadBytes)
+	}
 
 	// Login before setup tells the client to run setup.
 	r := anon.raw("POST", "/api/v1/auth/login", map[string]any{"email": "a@b.c", "password": testPassword, "client": "web"}, nil)

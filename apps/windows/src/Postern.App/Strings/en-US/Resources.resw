@@ -1214,12 +1214,12 @@
     <value>Couldn't open the file dialog. {0}</value>
   </data>
   <data name="Compose_FileTooLarge" xml:space="preserve">
-    <value>{0} is too large to attach ({1}; 25 MB at most).</value>
-    <comment>{0} = file name, {1} = file size</comment>
+    <value>{0} is too large to attach ({1}; {2} at most).</value>
+    <comment>{0} = file name, {1} = file size, {2} = the largest size the Hub takes</comment>
   </data>
   <data name="Compose_FileTooLargeHere" xml:space="preserve">
-    <value>{0} is too large to attach here (25 MB at most).</value>
-    <comment>{0} = file name</comment>
+    <value>{0} is too large to attach here ({1} at most).</value>
+    <comment>{0} = file name, {1} = the largest size the Hub takes</comment>
   </data>
   <data name="Compose_FmtBold" xml:space="preserve">
     <value>Bold</value>

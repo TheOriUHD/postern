@@ -16,7 +16,10 @@ struct ComposeSheet: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var pickingPhotos = false
     @State private var scheduling: Scheduling?
-    @State private var asking: String?
+    /// The questions still to ask before sending, one alert each.
+    @State private var asking: [String] = []
+    /// Why it can't be sent yet (an address the Hub would refuse).
+    @State private var blocked: String?
     @State private var confirmDiscard = false
     @FocusState private var focus: Field?
     /// The address fields and the body are UIKit's own, which `FocusState` can't drive.
@@ -139,11 +142,16 @@ struct ComposeSheet: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .alert("Send anyway?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
-            Button("Send") { send() }
+        .alert("Send anyway?", isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } })) {
+            Button("Send") { answered() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(asking ?? "")
+            Text(asking.first ?? "")
+        }
+        .alert("Can’t send yet", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(blocked ?? "")
         }
         .alert("Couldn’t send", isPresented: Binding(get: { if case .failed = model.phase { true } else { false } }, set: { _ in })) {
             Button("OK") { model.keepEditing() }
@@ -209,7 +217,22 @@ struct ComposeSheet: View {
                 Text("This draft has formatting. Changing the text here turns it into plain text.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            if let error = model.saveError {
+            if model.conflict != nil {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("This draft was changed on another device.", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.footnote)
+                    HStack {
+                        Button("Use Other Version") { model.useOther() }
+                        Button("Keep Mine") { Task { await model.keepMine() } }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .font(.footnote)
+                    .controlSize(.small)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            } else if let error = model.saveError {
                 Text("Not saved: \(error)").font(.footnote).foregroundStyle(.red)
             }
         }
@@ -289,9 +312,22 @@ struct ComposeSheet: View {
         ToolbarItem(placement: .confirmationAction) {
             Button("Send", systemImage: "arrow.up") {
                 model.commitRecipients()
-                if let w = model.warning { asking = w } else { send() }
+                if let b = model.blocker { blocked = b; return }
+                let w = model.warnings
+                if w.isEmpty { send() } else { asking = w }
             }
             .disabled(!model.canSend)
+        }
+    }
+
+    /// "Send" on one question: the next one, or sending once all are answered.
+    private func answered() {
+        let rest = Array(asking.dropFirst())
+        guard !rest.isEmpty else { send(); return }
+        // After this alert has gone, so the next one can show.
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            asking = rest
         }
     }
 

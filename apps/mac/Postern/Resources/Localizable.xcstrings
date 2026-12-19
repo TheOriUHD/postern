@@ -6361,6 +6361,16 @@
         }
       }
     },
+    "Insert Template" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage einfügen"
+          }
+        }
+      }
+    },
     "Install it with Update now." : {
       "localizations" : {
         "de" : {
@@ -11677,6 +11687,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Später senden"
+          }
+        }
+      }
+    },
+    "Send Later…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später senden…"
           }
         }
       }

@@ -225,6 +225,7 @@ public sealed partial class ComposeWindow
         _host = inlineHost;
         _ownerHwnd = ownerHwnd;
         _editor = new ComposeEditor(LoadUploadAsync);
+        if (_session.State.Hub?.MaxUploadBytes is > 0 and var maxUpload) _editor.MaxFileBytes = maxUpload;
         if (inlineHost is null)
         {
             var win = _window = new Window();
@@ -675,7 +676,8 @@ public sealed partial class ComposeWindow
         _editor.Changed += () => Touch("body");
         _editor.Command += c => _ = OnEditorCommandAsync(c);
         _editor.FileAdded += f => _ = UploadAsync(f.Name, f.ContentType, f.Data, f.Inline);
-        _editor.FileTooLarge += name => ShowInfo(Loc.Format("Compose_FileTooLargeHere", name), InfoBarSeverity.Warning);
+        _editor.PictureToUpload += UploadPasted;
+        _editor.FileTooLarge += name => ShowInfo(Loc.Format("Compose_FileTooLargeHere", name, Ui.Size(_editor.MaxFileBytes)), InfoBarSeverity.Warning);
         _editor.TemplateApplied += id =>
         {
             if (_templates.FirstOrDefault(t => t.Id == id) is { } tpl) ApplyTemplateSubject(tpl);

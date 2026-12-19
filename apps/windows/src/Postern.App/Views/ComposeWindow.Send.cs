@@ -15,10 +15,13 @@ namespace Postern.App.Views;
 /// <summary>Attachments and inline pictures, send, send later, undo, "remind me" (web: compose/actions.ts, WhenPicker.tsx).</summary>
 public sealed partial class ComposeWindow
 {
-    private const long MaxAttachmentBytes = 25L * 1024 * 1024;
+    /// <summary>The largest file the Hub (or this device's engine) takes: POSTERN_MAX_UPLOAD_MB, 25 MB on older Hubs.</summary>
+    private long MaxAttachmentBytes => _session.State.Hub?.MaxUploadBytes is > 0 and var max ? max : 25L * 1024 * 1024;
     private static readonly HashSet<string> PictureTypes = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"];
 
     private int _pendingUploads;
+    /// <summary>Uploads that become files of their own (not pictures in the text).</summary>
+    private int _pendingFiles;
     private readonly List<(string Key, string Name)> _uploading = [];
     private readonly List<Task<bool>> _uploadTasks = [];
     private bool _sending;
@@ -90,7 +93,7 @@ public sealed partial class ComposeWindow
             var props = await f.GetBasicPropertiesAsync();
             if ((long)props.Size > MaxAttachmentBytes)
             {
-                ShowInfo(Loc.Format("Compose_FileTooLarge", f.Name, Ui.Size((long)props.Size)), InfoBarSeverity.Warning);
+                ShowInfo(Loc.Format("Compose_FileTooLarge", f.Name, Ui.Size((long)props.Size), Ui.Size(MaxAttachmentBytes)), InfoBarSeverity.Warning);
                 return null;
             }
             await using var s = await f.OpenStreamForReadAsync();
@@ -113,11 +116,19 @@ public sealed partial class ComposeWindow
         return task;
     }
 
-    private async Task<bool> UploadCoreAsync(string name, string contentType, byte[] data, bool inline)
+    /// <summary>An embedded picture pasted into the text: uploaded inline, then the text points at the upload.</summary>
+    private void UploadPasted(PastedPicture pic)
+    {
+        var task = UploadCoreAsync(pic.FileName, pic.ContentType, pic.Data, inline: true, replaces: pic.Id);
+        _uploadTasks.Add(task);
+    }
+
+    private async Task<bool> UploadCoreAsync(string name, string contentType, byte[] data, bool inline, string? replaces = null)
     {
         var asPicture = inline && PictureTypes.Contains(contentType.ToLowerInvariant());
         var key = Guid.NewGuid().ToString("N");
         _pendingUploads++;
+        if (!asPicture) _pendingFiles++;
         _uploading.Add((key, name));
         RebuildAttachments();
         try
@@ -128,7 +139,12 @@ public sealed partial class ComposeWindow
             if (asPicture && up.ContentId is { Length: > 0 })
             {
                 _editor.AddImage(up.Id, data, up.ContentType);
-                _editor.InsertImage(up.Id, name);
+                if (replaces is not null) _editor.ReplaceImage(replaces, up.Id);
+                else _editor.InsertImage(up.Id, name);
+            }
+            else if (replaces is not null)
+            {
+                _editor.ReplaceImage(replaces, null);
             }
             _attachments.Add(up);
             Touch("attachments");
@@ -138,11 +154,19 @@ public sealed partial class ComposeWindow
         {
             Log.Info("compose: upload failed: " + e.Message);
             ShowInfo(e.Code == "too_large" ? Loc.Get("Compose_TooLarge") : e.Message, InfoBarSeverity.Error, Loc.Format("Compose_AttachFailed", name));
+            if (replaces is not null)
+            {
+                // The picture can't be sent: it leaves the text instead of going out broken.
+                _editor.ReplaceImage(replaces, null);
+                Touch("body");
+                return true;
+            }
             return false;
         }
         finally
         {
             _pendingUploads--;
+            if (!asPicture) _pendingFiles--;
             _uploading.RemoveAll(u => u.Key == key);
             RebuildAttachments();
         }
@@ -242,7 +266,8 @@ public sealed partial class ComposeWindow
         }
         HideInfo();
         var body = await _editor.GetBodyAsync();
-        var files = _attachments.Count(a => a.ContentId is null) + _pendingUploads;
+        // Pictures in the text (inline, Content-ID) are not the file the words promise.
+        var files = _attachments.Count(a => a.ContentId is null) + _pendingFiles;
         if (ComposeRules.MentionsAttachment(body) && files == 0 && !_includeOriginalAttachments
             && !await ConfirmAsync(Loc.Get("Compose_ForgotAttachmentTitle"), Loc.Get("Compose_ForgotAttachmentText"), Loc.Get("Compose_SendAnyway")))
             return;

@@ -33,7 +33,14 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var onFiles: (([URL], Bool) -> Void)?
     @ObservationIgnored var onImageData: ((Data, String) -> Void)?
+    /// A picture already in the text that still has to be uploaded (pasted from another app).
+    @ObservationIgnored var onUploadInline: ((InlineImageAttachment, Data) -> Void)?
     @ObservationIgnored var templates: () -> [MailTemplate] = { [] }
+    /// A template was put in with its ;shortcut (the message takes its subject).
+    @ObservationIgnored var onTemplate: ((MailTemplate) -> Void)?
+    /// Settings ▸ Reading & Sending ▸ Send with ↩.
+    @ObservationIgnored var sendsOnReturn: () -> Bool = { false }
+    @ObservationIgnored var onSend: (() -> Void)?
     @ObservationIgnored let textView: ComposeTextView
     @ObservationIgnored private var suppress = false
 
@@ -60,7 +67,9 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         tv.usesFindBar = true
         tv.isIncrementalSearchingEnabled = true
         tv.isContinuousSpellCheckingEnabled = true
-        tv.isGrammarCheckingEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
+        // Its own choice (Edit ▸ Spelling and Grammar ▸ Check Grammar With Spelling), kept for
+        // every compose window; not tied to text replacement.
+        tv.isGrammarCheckingEnabled = ComposeTextView.checksGrammar
         tv.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
         tv.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
         tv.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
@@ -92,9 +101,7 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     func setHTML(_ html: String, images: [String: (Data, Upload)]) {
         suppress = true
         defer { suppress = false }
-        let (text, srcs) = RichTextHTML.attributedString(from: html, baseFont: Self.baseFont)
-        replacePlaceholders(in: text, srcs: srcs, images: images)
-        applyQuoteStyle(text)
+        let text = editorText(html, images: images)
         textView.textStorage?.setAttributedString(text)
         textView.typingAttributes = Self.typing
         textView.undoManager?.removeAllActions()
@@ -102,10 +109,11 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     }
 
     func appendHTML(_ html: String, asQuote: Bool = false) {
-        let (text, srcs) = RichTextHTML.attributedString(from: html, baseFont: Self.baseFont)
-        replacePlaceholders(in: text, srcs: srcs, images: [:])
-        if asQuote { text.addAttribute(.posternQuote, value: 1, range: NSRange(location: 0, length: text.length)) }
-        applyQuoteStyle(text)
+        let text = editorText(html, images: [:])
+        if asQuote {
+            text.addAttribute(.posternQuote, value: 1, range: NSRange(location: 0, length: text.length))
+            applyQuoteStyle(text)
+        }
         guard let storage = textView.textStorage else { return }
         let sep = NSAttributedString(string: storage.length > 0 ? "\n" : "", attributes: Self.typing)
         let range = NSRange(location: storage.length, length: 0)
@@ -117,20 +125,19 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         }
     }
 
-    private func replacePlaceholders(in text: NSMutableAttributedString, srcs: [String], images: [String: (Data, Upload)]) {
-        for (i, src) in srcs.enumerated().reversed() {
-            let token = RichTextHTML.imagePlaceholder(i)
-            let r = (text.string as NSString).range(of: token)
-            guard r.location != NSNotFound else { continue }
-            if let (data, upload) = images[src] {
-                let att = makeAttachment(data, filename: upload.filename)
-                att.contentId = upload.contentId
-                att.uploadId = upload.id
-                text.replaceCharacters(in: r, with: NSAttributedString(attachment: att))
-            } else {
-                text.replaceCharacters(in: r, with: "")
-            }
+    /// HTML as editor text. Every picture stays: the draft's own uploads are shown from their
+    /// data; others (web, `data:`, another draft's or a signature's) are kept as they came.
+    private func editorText(_ html: String, images: [String: (Data, Upload)]) -> NSMutableAttributedString {
+        let text = RichTextHTML.editorText(from: html, baseFont: Self.baseFont) { ref in
+            guard let (data, upload) = images[ref.src] else { return nil }
+            let att = makeAttachment(data, filename: upload.filename, width: ref.width)
+            att.contentId = upload.contentId
+            att.uploadId = upload.id
+            att.alt = ref.alt
+            return att
         }
+        applyQuoteStyle(text)
+        return text
     }
 
     func html() -> String {
@@ -149,28 +156,32 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     func inlineUploadsPending() -> Bool {
         var pending = false
         textView.textStorage?.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textView.textStorage?.length ?? 0)) { v, _, _ in
-            if let a = v as? InlineImageAttachment, a.uploadId == nil { pending = true }
+            if let a = v as? InlineImageAttachment, a.isUploading { pending = true }
         }
         return pending
     }
 
     // MARK: Pictures
 
-    private func makeAttachment(_ data: Data, filename: String) -> InlineImageAttachment {
+    /// A picture shown at most `RichTextHTML.maxImageWidth` wide; it is sent with that width, so
+    /// the recipient sees it as it is shown here.
+    private func makeAttachment(_ data: Data, filename: String, width: Int? = nil) -> InlineImageAttachment {
         let att = InlineImageAttachment()
         att.filename = filename
         if let img = NSImage(data: data) {
-            // Fit pictures to a readable width; the original goes out unchanged.
-            let maxW: CGFloat = 480
-            let size = img.size.width > maxW ? NSSize(width: maxW, height: img.size.height * maxW / img.size.width) : img.size
+            let maxW = RichTextHTML.maxImageWidth
+            let want = width.map { min(CGFloat($0), maxW) } ?? min(img.size.width, maxW)
+            let size = NSSize(width: want, height: img.size.height * want / max(1, img.size.width))
             att.image = img
             att.bounds = NSRect(origin: .zero, size: size)
+            att.width = Int(size.width.rounded())
         }
         return att
     }
 
     func insertImage(_ data: Data, filename: String) -> InlineImageAttachment {
         let att = makeAttachment(data, filename: filename)
+        att.isUploading = true
         let s = NSAttributedString(attachment: att)
         let range = textView.selectedRange()
         if textView.shouldChangeText(in: range, replacementString: "\u{FFFC}") {
@@ -430,12 +441,114 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         }
     }
 
+    /// Puts a template's text in at the caret, pictures included.
     func insertTemplate(_ t: MailTemplate) {
-        let (text, _) = RichTextHTML.attributedString(from: t.html, baseFont: Self.baseFont)
+        let text = editorText(t.html, images: [:])
         let r = textView.selectedRange()
         if textView.shouldChangeText(in: r, replacementString: text.string) {
             textView.textStorage?.replaceCharacters(in: r, with: text)
             textView.didChangeText()
+            textView.setSelectedRange(NSRange(location: r.location + text.length, length: 0))
+        }
+        onTemplate?(t)
+    }
+
+    // MARK: Pasted content
+
+    /// HTML from another app (a web page, Word, Pages): read like a draft, so what shows is what
+    /// is sent. nil when it has nothing to insert.
+    func pastedText(html: String) -> NSAttributedString? {
+        let text = editorText(html, images: [:])
+        return text.length > 0 ? text : nil
+    }
+
+    /// Makes text just pasted or dropped sendable as it shows: fonts and backgrounds become the
+    /// editor's (colours, bold, italic, links and lists stay); pictures are uploaded inline;
+    /// web pictures are shown (and sent as links to the same address).
+    /// `normalize`: false for text already read by `pastedText`.
+    func adoptPasted(_ range: NSRange, normalize: Bool) {
+        guard let s = textView.textStorage, range.length > 0, NSMaxRange(range) <= s.length,
+              textView.shouldChangeText(in: range, replacementString: nil) else { return }
+        suppress = true
+        s.beginEditing()
+        if normalize {
+            RichTextHTML.normalizePasted(s, in: range, baseFont: Self.baseFont)
+            applyQuoteStyle(s, in: range)
+        }
+        var uploads: [(InlineImageAttachment, Data)] = []
+        var remote: [InlineImageAttachment] = []
+        var replace: [(NSRange, InlineImageAttachment?)] = []
+        s.enumerateAttribute(.attachment, in: range) { v, r, _ in
+            guard let a = v as? NSTextAttachment else { return }
+            if let inline = a as? InlineImageAttachment {
+                if let src = inline.src, src.lowercased().hasPrefix("data:"), let data = Self.decodeDataURL(src) {
+                    // Embedded pictures go up as uploads: kept as data: they'd bloat the draft.
+                    inline.src = nil
+                    uploads.append((inline, data))
+                } else if inline.src?.lowercased().hasPrefix("http") == true {
+                    remote.append(inline)
+                }
+                return
+            }
+            // A picture from RTF / RTFD (Pages, TextEdit, Notes, this editor's own copy).
+            guard let raw = a.fileWrapper?.regularFileContents ?? a.contents ?? a.image?.tiffRepresentation, let img = NSImage(data: raw) else {
+                replace.append((r, nil))
+                return
+            }
+            let name = a.fileWrapper?.preferredFilename ?? "image.png"
+            let ext = (name as NSString).pathExtension.lowercased()
+            var data = raw, filename = name
+            if !["png", "jpg", "jpeg", "gif"].contains(ext) {
+                guard let tiff = img.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+                    replace.append((r, nil))
+                    return
+                }
+                data = png
+                filename = (name as NSString).deletingPathExtension + ".png"
+            }
+            let inline = makeAttachment(data, filename: filename)
+            replace.append((r, inline))
+            uploads.append((inline, data))
+        }
+        for (r, inline) in replace.reversed() {
+            if let inline { s.addAttribute(.attachment, value: inline, range: r) } else { s.replaceCharacters(in: r, with: "") }
+        }
+        s.endEditing()
+        // Same event as the paste: one Undo takes both back.
+        textView.didChangeText()
+        suppress = false
+        for (att, data) in uploads {
+            att.isUploading = true
+            onUploadInline?(att, data)
+        }
+        for att in remote { loadRemote(att) }
+        onChange?()
+    }
+
+    private static func decodeDataURL(_ src: String) -> Data? {
+        guard let comma = src.firstIndex(of: ","), src[..<comma].lowercased().hasSuffix(";base64") else { return nil }
+        return Data(base64Encoded: String(src[src.index(after: comma)...]), options: .ignoreUnknownCharacters)
+    }
+
+    /// Shows a pasted web picture (the user pasted it from that page: the request is theirs).
+    private func loadRemote(_ att: InlineImageAttachment) {
+        guard let src = att.src, let url = URL(string: src) else { return }
+        Task { [weak self] in
+            guard let (data, _) = try? await URLSession.shared.data(from: url), let img = NSImage(data: data), let self else { return }
+            let maxW = RichTextHTML.maxImageWidth
+            let w = att.width.map { min(CGFloat($0), maxW) } ?? min(img.size.width, maxW)
+            att.image = img
+            att.bounds = NSRect(origin: .zero, size: NSSize(width: w, height: img.size.height * w / max(1, img.size.width)))
+            att.width = Int(w.rounded())
+            if let s = self.textView.textStorage {
+                s.enumerateAttribute(.attachment, in: NSRange(location: 0, length: s.length)) { v, r, stop in
+                    if (v as? InlineImageAttachment) === att {
+                        self.textView.layoutManager?.invalidateLayout(forCharacterRange: r, actualCharacterRange: nil)
+                        stop.pointee = true
+                    }
+                }
+            }
+            self.onChange?()
         }
     }
 
@@ -451,16 +564,21 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        // ";shortcut" then Tab inserts a template.
+        // ";shortcut" then Tab (or Return) inserts a template; the ";" must start a word.
         if selector == #selector(NSResponder.insertTab(_:)) || selector == #selector(NSResponder.insertNewline(_:)) {
             let loc = textView.selectedRange().location
-            let before = (textView.string as NSString).substring(to: loc)
-            if let m = before.firstMatch(of: /;([\p{L}\p{N}_-]+)$/), let t = templates().first(where: { $0.shortcut?.lowercased() == String(m.1).lowercased() }) {
-                let len = (String(m.0) as NSString).length
-                textView.setSelectedRange(NSRange(location: loc - len, length: len))
-                insertTemplate(t)
+            let before = (textView.string as NSString).substring(with: NSRange(location: max(0, loc - 40), length: min(40, loc)))
+            if let hit = ComposeText.templateAtCaret(before, templates: templates(), shortcut: \.shortcut) {
+                textView.setSelectedRange(NSRange(location: loc - hit.length, length: hit.length))
+                insertTemplate(hit.template)
                 return true
             }
+        }
+        // Send with ↩: Return sends, Shift-Return (or Option-Return) starts a new line.
+        if selector == #selector(NSResponder.insertNewline(_:)), sendsOnReturn(), !textView.hasMarkedText(),
+           !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false) {
+            onSend?()
+            return true
         }
         // Return at the end of a heading goes on in body text (as in the web editor).
         if selector == #selector(NSResponder.insertNewline(_:)), style != .body, textView.selectedRange().length == 0 {
@@ -532,6 +650,17 @@ func RichTextHTMLIsOrdered(_ l: NSTextList) -> Bool {
 final class ComposeTextView: NSTextView {
     weak var controller: RichTextController?
 
+    /// Grammar checking in compose windows (on until the user turns it off in Edit ▸ Spelling and Grammar).
+    static var checksGrammar: Bool {
+        get { UserDefaults.standard.object(forKey: "composeChecksGrammar") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "composeChecksGrammar") }
+    }
+
+    override func toggleGrammarChecking(_ sender: Any?) {
+        super.toggleGrammarChecking(sender)
+        Self.checksGrammar = isGrammarCheckingEnabled
+    }
+
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
         DispatchQueue.main.async { [weak self] in self?.controller?.focusChanged() }
@@ -550,7 +679,25 @@ final class ComposeTextView: NSTextView {
 
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         if handleFiles(pboard, inlineImages: true) { return true }
-        return super.readSelection(from: pboard, type: type)
+        guard let controller, let storage = textStorage else { return super.readSelection(from: pboard, type: type) }
+        // Rich content becomes what the editor sends, so nothing shows that would be dropped.
+        if type != .string, let html = pboard.string(forType: .html), let text = controller.pastedText(html: html) {
+            let r = rangeForUserTextChange
+            guard r.location != NSNotFound, shouldChangeText(in: r, replacementString: text.string) else { return false }
+            storage.replaceCharacters(in: r, with: text)
+            didChangeText()
+            setSelectedRange(NSRange(location: r.location + text.length, length: 0))
+            controller.adoptPasted(NSRange(location: r.location, length: text.length), normalize: false)
+            return true
+        }
+        let sel = rangeForUserTextChange
+        let lengthBefore = storage.length
+        let ok = super.readSelection(from: pboard, type: type)
+        if ok, type != .string, sel.location != NSNotFound {
+            let inserted = storage.length - lengthBefore + sel.length
+            if inserted > 0 { controller.adoptPasted(NSRange(location: sel.location, length: inserted), normalize: true) }
+        }
+        return ok
     }
 
     override func paste(_ sender: Any?) {

@@ -103,7 +103,11 @@ final class ComposeModel: Identifiable {
         editor.onChange = { [weak self] in self?.changed() }
         editor.onFiles = { [weak self] urls, inline in self?.attach(urls: urls, inline: inline) }
         editor.onImageData = { [weak self] data, name in self?.attachInlineImage(data, filename: name) }
+        editor.onUploadInline = { [weak self] att, data in self?.uploadInline(att, data: data) }
         editor.templates = { [weak self] in self?.store.templates ?? [] }
+        editor.onTemplate = { [weak self] t in self?.templateInserted(t) }
+        editor.sendsOnReturn = { [weak self] in self?.store.settings.sendShortcut == "enter" }
+        editor.onSend = { [weak self] in self?.menuAction = .send }
     }
 
     static func newDraftId() -> ID {
@@ -451,6 +455,19 @@ final class ComposeModel: Identifiable {
         }
     }
 
+    /// A template put in with its ;shortcut or the Templates menu: its subject is used when the
+    /// message has none yet.
+    private func templateInserted(_ t: MailTemplate) {
+        if let s = t.subject?.trimmingCharacters(in: .whitespaces), !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty {
+            subject = s
+        }
+    }
+
+    /// The Templates menu: the template's text at the caret.
+    func insertTemplate(_ t: MailTemplate) {
+        editor.insertTemplate(t)
+    }
+
     // MARK: Quote
 
     var quoteForDisplay: String { DraftHTML.quoteInner(quote) }
@@ -528,14 +545,33 @@ final class ComposeModel: Identifiable {
     /// A picture pasted or dropped into the text: shown at once, uploaded inline (cid:).
     func attachInlineImage(_ data: Data, filename: String) {
         let att = editor.insertImage(data, filename: filename)
+        uploadInline(att, data: data)
+    }
+
+    /// Uploads a picture that is already in the text. It goes out no larger than twice the width
+    /// it is shown at (sharp on Retina screens), not at the camera's full size.
+    func uploadInline(_ att: InlineImageAttachment, data: Data) {
+        att.isUploading = true
+        let filename = att.filename
+        let shown = att.width ?? Int(RichTextHTML.maxImageWidth)
         Task {
             do {
-                let type = UTType(filenameExtension: (filename as NSString).pathExtension)?.preferredMIMEType ?? "image/png"
-                let u = try await store.api.upload(data: data, filename: filename, contentType: type, inline: true)
+                var body = data
+                var type = UTType(filenameExtension: (filename as NSString).pathExtension)?.preferredMIMEType ?? "image/png"
+                var name = filename
+                if let small = RichTextHTML.scaledForMail(data, maxPixelWidth: shown * 2) {
+                    body = small.data
+                    type = small.contentType
+                    if type == "image/png", !name.lowercased().hasSuffix(".png") { name = (name as NSString).deletingPathExtension + ".png" }
+                }
+                let u = try await store.api.upload(data: body, filename: name, contentType: type, inline: true)
                 att.contentId = u.contentId
                 att.uploadId = u.id
+                att.src = nil
+                att.isUploading = false
                 changed()
             } catch {
+                att.isUploading = false
                 ToastCenter.shared.show(String(localized: "Couldn't add the picture: \(error.localizedDescription)"))
                 editor.remove(att)
             }
@@ -560,7 +596,7 @@ final class ComposeModel: Identifiable {
         if !bad.isEmpty { out.append(.invalid(bad)) }
         if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { out.append(.failedUploads) }
         if subject.trimmingCharacters(in: .whitespaces).isEmpty { out.append(.noSubject) }
-        if attachments.isEmpty && !includeOriginalAttachments && Self.mentionsAttachment(RichTextHTML.plainText(bodyHTML)) {
+        if attachments.isEmpty && !includeOriginalAttachments && ComposeText.mentionsAttachment(html: bodyHTML) {
             out.append(.attachmentMentioned)
         }
         return out
@@ -579,12 +615,6 @@ final class ComposeModel: Identifiable {
         take(\.typedTo, into: \.to)
         take(\.typedCc, into: \.cc)
         take(\.typedBcc, into: \.bcc)
-    }
-
-    static func mentionsAttachment(_ text: String) -> Bool {
-        let t = text.lowercased()
-        return ["attached", "attachment", "i've attached", "see attached", "enclosed", "anbei", "angehängt", "im anhang", "ci-joint", "pièce jointe", "adjunto", "in allegato", "bijgevoegd"]
-            .contains { t.contains($0) }
     }
 
     /// Saves, then queues the draft. Returns the outbox item, or nil with `phase = .failed`.
@@ -640,10 +670,16 @@ final class ComposeModel: Identifiable {
         }
     }
 
-    /// Closing the window keeps the draft (saved now); empty new drafts are deleted.
+    /// Closing the window keeps the draft (saved now); empty new drafts are deleted, and a
+    /// reply or forward closed without a change is not kept at all.
     func closeAndKeep() async {
         guard phase == .editing || phase.isFailed else { return }
         commitRecipients()
+        if !created && saveState == .clean {
+            saveTask?.cancel()
+            phase = .sent
+            return
+        }
         if isEmpty && replyMode == nil {
             if created { try? await store.api.deleteDraft(draftId); store.forgetDraft(draftId) }
             phase = .sent

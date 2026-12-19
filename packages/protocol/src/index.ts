@@ -146,6 +146,9 @@ export interface HubInfo {
   pendingChanges?: number;
   /** The Hub is installing an update and restarts in a moment (Hubs from 0.9; see "hub.updating"). */
   updating?: boolean;
+  /** Largest file, and the most all files of one message may add up to (POSTERN_MAX_UPLOAD_MB).
+   *  Engines report their own. Missing on older Hubs: 25 MB. */
+  maxUploadBytes?: number;
 }
 
 // ───────────────────────────── Postern+ (hosted) ──

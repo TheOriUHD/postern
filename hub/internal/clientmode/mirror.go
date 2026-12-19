@@ -450,7 +450,7 @@ func (e *Engine) applyHubChanges(ctx context.Context, changes []hubChange) error
 				if err := setState(tx, stHubInfo, string(compactJSON(c.Data))); err != nil {
 					return err
 				}
-				if err := e.changes.Upsert(tx, p.UserID, "hub", c.ID, engineInfo(c.Data, e.hubURL)); err != nil {
+				if err := e.changes.Upsert(tx, p.UserID, "hub", c.ID, engineInfo(c.Data, e.hubURL, e.maxUploadBytes())); err != nil {
 					return err
 				}
 			case mailEntities[c.Entity]:
@@ -532,7 +532,7 @@ func (e *Engine) mirrorErr(what string, err error) {
 
 // engineInfo turns a Hub HubInfo into the engine variant (mode "engine",
 // hubUrl, engineVersion), whatever the Hub reported as its own mode.
-func engineInfo(hubInfo json.RawMessage, hubURL string) map[string]json.RawMessage {
+func engineInfo(hubInfo json.RawMessage, hubURL string, maxUpload int64) map[string]json.RawMessage {
 	out := map[string]json.RawMessage{}
 	_ = json.Unmarshal(hubInfo, &out)
 	if len(out) == 0 {
@@ -553,15 +553,27 @@ func engineInfo(hubInfo json.RawMessage, hubURL string) map[string]json.RawMessa
 	}
 	out["mode"] = json.RawMessage(`"engine"`)
 	out["hubUrl"], _ = json.Marshal(hubURL)
+	// Files go to the engine, which sends them itself: its limit is the one that counts.
+	if maxUpload > 0 {
+		out["maxUploadBytes"], _ = json.Marshal(maxUpload)
+	}
 	out["engineVersion"], _ = json.Marshal(version.Version)
 	return out
+}
+
+// maxUploadBytes is the engine's own POSTERN_MAX_UPLOAD_MB in bytes.
+func (e *Engine) maxUploadBytes() int64 {
+	if e.cfg == nil || e.cfg.MaxUploadMB <= 0 {
+		return 25 << 20
+	}
+	return int64(e.cfg.MaxUploadMB) << 20
 }
 
 // localInfo is the mirrored HubInfo (works offline) in its engine variant;
 // served by /api/v1/info and as the local bootstrap "hub" key.
 func (e *Engine) localInfo(ctx context.Context) map[string]json.RawMessage {
 	raw, _ := e.getState(ctx, stHubInfo)
-	return engineInfo(json.RawMessage(raw), e.hubURL)
+	return engineInfo(json.RawMessage(raw), e.hubURL, e.maxUploadBytes())
 }
 
 const defaultHubInfo = `{"name":"Postern","version":"","apiVersion":1,"capabilities":[],"setupRequired":false,` +

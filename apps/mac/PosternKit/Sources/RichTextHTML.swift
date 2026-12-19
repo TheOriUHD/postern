@@ -31,12 +31,20 @@ public enum RichTextStyle: Int, CaseIterable, Sendable {
     }
 }
 
-/// A picture in the text of a message being written: uploaded inline, referenced as `cid:`.
+/// A picture in the text of a message being written: uploaded inline and referenced as `cid:`,
+/// or kept as it came (a web address or `data:` picture in a draft, template, signature or quote).
 public final class InlineImageAttachment: NSTextAttachment {
     public var contentId: String?
     public var uploadId: ID?
+    /// The picture's own source when it is not an upload of this message: written back unchanged.
+    public var src: String?
+    /// Width the picture is shown at, in points (also the `width` it is sent with).
+    public var width: Int?
+    /// Still on its way to the Hub: sending waits for it.
+    public var isUploading = false
     public var filename: String = "image.png"
-    public var altText: String { (filename as NSString).deletingPathExtension }
+    public var alt: String?
+    public var altText: String { alt ?? (filename as NSString).deletingPathExtension }
 }
 
 /// The HTML a message is sent with, from the editor's attributed text, and back.
@@ -145,9 +153,7 @@ public enum RichTextHTML {
         // items are: drop a leading "\t•\t"-style marker if present.
         text.enumerateAttributes(in: range) { attrs, r, _ in
             if let att = attrs[.attachment] as? NSTextAttachment {
-                if let inline = att as? InlineImageAttachment, let cid = inline.contentId {
-                    out += #"<img src="cid:\#(escapeAttr(cid))" alt="\#(escapeAttr(inline.altText))">"#
-                }
+                if let inline = att as? InlineImageAttachment { out += imageTag(inline) }
                 return
             }
             var s = escapeText((text.string as NSString).substring(with: r))
@@ -172,6 +178,22 @@ public enum RichTextHTML {
             out += s
         }
         return out
+    }
+
+    /// `<img>` for a picture in the text; "" when it has nothing that can be sent.
+    static func imageTag(_ a: InlineImageAttachment) -> String {
+        let src: String
+        if let cid = a.contentId { src = "cid:" + cid } else if let kept = a.src, isSafeImageSource(kept) { src = kept } else { return "" }
+        let width = a.width ?? (a.bounds.width > 0 ? Int(a.bounds.width.rounded()) : nil)
+        let size = width.map { #" width="\#($0)""# } ?? ""
+        return #"<img src="\#(escapeAttr(src))" alt="\#(escapeAttr(a.altText))"\#(size)>"#
+    }
+
+    /// Picture sources a message may carry: its own uploads, web addresses, the Hub's signed
+    /// links, and embedded pictures.
+    public static func isSafeImageSource(_ s: String) -> Bool {
+        let l = s.lowercased()
+        return l.hasPrefix("cid:") || l.hasPrefix("https://") || l.hasPrefix("http://") || l.hasPrefix("/api/") || l.hasPrefix("data:image/")
     }
 
     static func isHexColor(_ s: String) -> Bool {
@@ -235,11 +257,98 @@ public enum RichTextHTML {
     /// `images` (their src values, in order). Runs on the main thread (WebKit importer).
     @MainActor
     public static func attributedString(from html: String, baseFont: NSFont = .systemFont(ofSize: NSFont.systemFontSize), textColor: NSColor = .textColor) -> (text: NSMutableAttributedString, images: [String]) {
-        var images: [String] = []
+        let (text, refs) = parse(html, baseFont: baseFont, textColor: textColor)
+        return (text, refs.map(\.src))
+    }
+
+    /// A picture as the HTML has it.
+    public struct ImageRef: Equatable, Sendable {
+        public var src: String
+        public var alt: String?
+        public var width: Int?
+        public var height: Int?
+    }
+
+    /// Reads HTML into editor text with every picture in place: `attachment` supplies the ones the
+    /// caller has (uploads of this draft); the rest are kept as they came (see `keptImage`), so
+    /// nothing is lost when the text is saved again.
+    @MainActor
+    public static func editorText(from html: String, baseFont: NSFont = .systemFont(ofSize: NSFont.systemFontSize), textColor: NSColor = .textColor,
+                                  attachment: (ImageRef) -> NSTextAttachment? = { _ in nil }) -> NSMutableAttributedString {
+        let (text, refs) = parse(html, baseFont: baseFont, textColor: textColor)
+        for (i, ref) in refs.enumerated().reversed() {
+            let r = (text.string as NSString).range(of: imagePlaceholder(i))
+            guard r.location != NSNotFound else { continue }
+            if let att = attachment(ref) ?? keptImage(ref) {
+                text.replaceCharacters(in: r, with: NSAttributedString(attachment: att))
+            } else {
+                text.replaceCharacters(in: r, with: "")
+            }
+        }
+        return text
+    }
+
+    /// Widest a picture is shown in the editor, in points.
+    public static let maxImageWidth: CGFloat = 480
+
+    /// A picture the editor shows and writes back as it came: `cid:` keeps its Content-ID, other
+    /// sources their address. Embedded (`data:`) pictures are drawn; web pictures are not fetched
+    /// while writing (no request leaves the device), they show as a placeholder of their size.
+    /// nil for sources that can't be sent (javascript:, file:, blob:).
+    @MainActor
+    public static func keptImage(_ ref: ImageRef) -> InlineImageAttachment? {
+        guard isSafeImageSource(ref.src) else { return nil }
+        let att = InlineImageAttachment()
+        if ref.src.lowercased().hasPrefix("cid:") { att.contentId = String(ref.src.dropFirst(4)) } else { att.src = ref.src }
+        att.alt = ref.alt
+        var image: NSImage?
+        if ref.src.lowercased().hasPrefix("data:image/"), let comma = ref.src.firstIndex(of: ","),
+           ref.src[..<comma].lowercased().hasSuffix(";base64"), let data = Data(base64Encoded: String(ref.src[ref.src.index(after: comma)...]), options: .ignoreUnknownCharacters) {
+            image = NSImage(data: data)
+        }
+        var size: NSSize
+        if let w = ref.width, w > 0 {
+            let h = ref.height.map(CGFloat.init) ?? image.map { CGFloat(w) * $0.size.height / max(1, $0.size.width) } ?? CGFloat(w) * 0.6
+            size = NSSize(width: CGFloat(w), height: max(1, h))
+        } else if let image {
+            size = image.size
+        } else {
+            size = NSSize(width: 160, height: 100)
+        }
+        if size.width > maxImageWidth { size = NSSize(width: maxImageWidth, height: size.height * maxImageWidth / size.width) }
+        att.width = ref.width
+        att.image = image ?? placeholderImage(size: size)
+        att.bounds = NSRect(origin: .zero, size: size)
+        return att
+    }
+
+    /// A grey box with a picture symbol, for pictures that aren't loaded.
+    static func placeholderImage(size: NSSize) -> NSImage {
+        NSImage(size: size, flipped: false) { rect in
+            NSColor.quaternaryLabelColor.setFill()
+            NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6).fill()
+            if let symbol = NSImage(systemSymbolName: "photo", accessibilityDescription: nil) {
+                let side = min(28, rect.width * 0.4, rect.height * 0.4)
+                let r = NSRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
+                symbol.draw(in: r, from: .zero, operation: .sourceOver, fraction: 0.5)
+            }
+            return true
+        }
+    }
+
+    @MainActor
+    static func parse(_ html: String, baseFont: NSFont, textColor: NSColor) -> (NSMutableAttributedString, [ImageRef]) {
+        var images: [ImageRef] = []
         let marked = html.replacing(/(?i)<img\b[^>]*>/) { m in
             let tag = String(m.output)
-            let src = tag.firstMatch(of: /(?i)\ssrc\s*=\s*"([^"]*)"/).map { String($0.1) } ?? ""
-            images.append(src)
+            func attr(_ name: String) -> String? {
+                guard let r = try? Regex(#"(?i)\s"# + name + #"\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#), let m = tag.firstMatch(of: r) else { return nil }
+                for i in 1...3 { if let v = m.output[i].substring { return String(v) } }
+                return nil
+            }
+            func number(_ name: String) -> Int? { attr(name).flatMap { Int($0.trimmingCharacters(in: CharacterSet(charactersIn: "px "))) } }
+            let src = (attr("src") ?? "").replacingOccurrences(of: "&amp;", with: "&")
+            images.append(ImageRef(src: src, alt: attr("alt"), width: number("width"), height: number("height")))
             return imagePlaceholder(images.count - 1)
         }
         // Mark quote blocks so they come back as quote levels, not as WebKit's margins.
@@ -254,6 +363,39 @@ public enum RichTextHTML {
         // WebKit ends the document with a newline; the editor does not need it.
         while parsed.length > 0, parsed.string.hasSuffix("\n") { parsed.deleteCharacters(in: NSRange(location: parsed.length - 1, length: 1)) }
         return (parsed, images)
+    }
+
+    /// Brings text pasted from another app to what the editor can send (see `normalize`): fonts
+    /// become the editor's, backgrounds go, bold, italic, colours, links and lists stay.
+    @MainActor
+    public static func normalizePasted(_ s: NSMutableAttributedString, in range: NSRange, baseFont: NSFont, textColor: NSColor = .textColor) {
+        guard range.length > 0, NSMaxRange(range) <= s.length else { return }
+        let part = NSMutableAttributedString(attributedString: s.attributedSubstring(from: range))
+        normalize(part, baseFont: baseFont, textColor: textColor)
+        s.replaceCharacters(in: range, with: part)
+    }
+
+    // MARK: Pictures sent inline
+
+    /// The picture made smaller for sending inline when it is much larger than it is shown:
+    /// at most `maxPixelWidth` wide, JPEG stays JPEG, everything else becomes PNG. Animated
+    /// GIFs and pictures already small enough come back nil (send the original).
+    public static func scaledForMail(_ data: Data, maxPixelWidth: Int) -> (data: Data, contentType: String)? {
+        guard let rep = NSBitmapImageRep(data: data), rep.pixelsWide > maxPixelWidth, maxPixelWidth > 0 else { return nil }
+        if let frames = rep.value(forProperty: .frameCount) as? Int, frames > 1 { return nil }
+        let w = maxPixelWidth
+        let h = max(1, Int((Double(rep.pixelsHigh) * Double(w) / Double(rep.pixelsWide)).rounded()))
+        guard let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                         isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: out)
+        NSGraphicsContext.current?.imageInterpolation = .high
+        rep.draw(in: NSRect(x: 0, y: 0, width: w, height: h), from: .zero, operation: .copy, fraction: 1, respectFlipped: false, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+        let isJPEG = data.starts(with: [0xFF, 0xD8, 0xFF])
+        if isJPEG, let jpg = out.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) { return (jpg, "image/jpeg") }
+        guard let png = out.representation(using: .png, properties: [:]) else { return nil }
+        return (png, "image/png")
     }
 
     /// Keeps bold, italic, underline, strike, links and lists; everything else becomes the
@@ -278,7 +420,12 @@ public enum RichTextHTML {
             if style != .body { s.addAttribute(.posternHeading, value: style.rawValue, range: r) }
             // Coloured text keeps its colour (anything but the default black); the rest takes the editor's.
             let colour = (attrs[.foregroundColor] as? NSColor).flatMap { $0.usingColorSpace(.sRGB) }
-            let isDefault = colour.map { $0.redComponent < 0.13 && $0.greenComponent < 0.13 && $0.blueComponent < 0.13 } ?? true
+            // Text in the editor's own colour (copied from it, in dark mode too) is default text as well.
+            let own = textColor.usingColorSpace(.sRGB)
+            let isDefault = colour.map { c in
+                (c.redComponent < 0.13 && c.greenComponent < 0.13 && c.blueComponent < 0.13)
+                    || own.map { abs($0.redComponent - c.redComponent) < 0.04 && abs($0.greenComponent - c.greenComponent) < 0.04 && abs($0.blueComponent - c.blueComponent) < 0.04 } == true
+            } ?? true
             if attrs[.link] != nil {
                 s.removeAttribute(.foregroundColor, range: r)
             } else if let colour, !isDefault, let hex = hex(colour) {
