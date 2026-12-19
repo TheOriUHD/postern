@@ -56,8 +56,15 @@ Make yourself operator (needs an account and 2FA on it):
 sudo postern-plus-admin operator add you@example.com
 ```
 
-Beta codes: in the portal at `/ops` → Beta codes, or
-`sudo postern-plus-admin beta-code add --note "friends" --uses 10`.
+Sign-up is invite-only. Access codes: in the portal at `/ops` → Access codes, or
+
+```sh
+sudo postern-plus-admin access-code add --note "friends" [--uses 10] [--expires 2027-01-31]
+sudo postern-plus-admin access-code list
+sudo postern-plus-admin access-code revoke CODE
+```
+
+
 `postern-plus-admin` runs the CLI as `postern-plus` with exactly the service's configuration
 (the unit's defaults, then `plus.env` on top), so a setting in `plus.env` always wins.
 
@@ -151,7 +158,7 @@ Logs never contain mail content, passwords or keys. The journal keeps 14 days an
 
 ## Before real customers
 
-The fake payment provider charges nobody (`POSTERN_PLUS_BILLING=fake`, invoices say "Test
-invoice"). Going live needs a merchant of record implementing the `Billing` interface
-(`hub/internal/plus/billing.go`), backups as above, and the legal pages (imprint, privacy,
-terms) linked through `POSTERN_PLUS_LEGAL_*`.
+Billing is off by default (`POSTERN_PLUS_BILLING=off`: free, no plans or invoices, nothing is
+suspended for not paying). The fake test provider is ignored in production. Charging needs a merchant of record implementing the `Billing` interface
+(`hub/internal/plus/billing.go`), backups as above, and the legal pages (imprint and
+privacy) linked through `POSTERN_PLUS_LEGAL_*`.

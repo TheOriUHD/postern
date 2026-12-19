@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	sqlitedriver "github.com/ncruces/go-sqlite3/driver"
@@ -247,6 +248,11 @@ func openDB(ctx context.Context, path string) (*DB, error) {
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("plus: schema: %w", err)
+	}
+	// Columns added after the first release.
+	if _, err := db.ExecContext(ctx, `ALTER TABLE accounts ADD COLUMN via_invite INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		db.Close()
+		return nil, fmt.Errorf("plus: migrate: %w", err)
 	}
 	_ = os.Chmod(path, 0o600)
 	return &DB{db}, nil

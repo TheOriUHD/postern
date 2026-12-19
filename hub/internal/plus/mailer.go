@@ -270,5 +270,8 @@ func (s *Service) send(ctx context.Context, to, lang, kind string, data map[stri
 }
 
 func (s *Service) sendBilling(ctx context.Context, a *account, kind string, data map[string]string) {
+	if s.cfg.Free() {
+		return
+	}
 	s.send(ctx, a.Email, a.Lang, kind, data)
 }

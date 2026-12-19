@@ -57,15 +57,17 @@ func Doctor(w io.Writer) int {
 	default:
 		line("OK", "mailer %s, from %s and %s", cfg.Mailer, cfg.FromNoReply, cfg.FromBilling)
 	}
-	if cfg.Billing == "fake" {
-		if cfg.Env == "production" {
-			line("WARN", "the fake payment provider is active: nobody is charged")
-		} else {
-			line("OK", "fake payment provider")
-		}
+	switch {
+	case cfg.billingIgnored:
+		line("WARN", "POSTERN_PLUS_BILLING=fake is ignored in production; set it to off")
+	case cfg.Free():
+		line("OK", "billing off: everything is free")
+	default:
+		line("WARN", "fake payment provider: test cards only, nobody is charged")
 	}
-	if cfg.Beta {
-		line("OK", "beta: sign-up needs a beta code")
+	line("OK", "sign-up is invite-only (postern-plus access-code add)")
+	if len(cfg.BetaCodes) > 0 {
+		line("WARN", "POSTERN_PLUS_BETA_CODES are reusable without limit; prefer access-code add")
 	}
 	if cfg.GoogleClientID == "" {
 		line("WARN", "POSTERN_GOOGLE_CLIENT_ID is empty: Gmail accounts can't be added with Google sign-in")

@@ -2,10 +2,10 @@ import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useFocusHeading, useInterval } from "../app/hooks";
 import { go } from "../app/navigation";
-import { useSession } from "../app/session";
+import { useFree, useSession } from "../app/session";
 import { Downloads, OpenWebApp } from "../components/downloads";
 import { EncryptionExplainer, NewEncryptionPassword, RecoveryKeyView, unlockHub } from "../components/encryption";
-import { AuthLayout } from "../components/layout";
+import { AuthLayout, useLegal } from "../components/layout";
 import { PeriodToggle, PlanPicker } from "../components/plans";
 import { Turnstile } from "../components/Turnstile";
 import { Alert, Button, CodeInput, Field, PasswordInput, Spinner, cx } from "../components/ui";
@@ -97,8 +97,10 @@ export function SignUpPage() {
 
   if (!config) return null;
   const invite = !!state.invite;
-  const steps = visibleSteps(invite);
-  const current = progressStep(state.step, invite);
+  const free = config.billing === false;
+  // Neither a family invite nor free Postern+ has a plan to choose.
+  const steps = visibleSteps(invite || free);
+  const current = progressStep(state.step, invite || free);
   const currentIndex = steps.indexOf(current);
 
   const progress = (
@@ -119,7 +121,7 @@ export function SignUpPage() {
   switch (state.step) {
     case "email":
       return (
-        <AuthLayout title={invite ? t("Join Postern+ Family") : t("Create your Postern+ account")} subtitle={invite ? undefined : t("{n} days free, no card needed.", { n: config.trialDays })} titleRef={titleRef}>
+        <AuthLayout title={invite ? (free ? t("Join Postern+") : t("Join Postern+ Family")) : t("Create your Postern+ account")} subtitle={invite ? undefined : free ? t("Postern+ is invite-only and free during the beta.") : t("{n} days free, no card needed.", { n: config.trialDays })} titleRef={titleRef}>
           {progress}
           {state.notice === "expired" && !error && <Alert kind="warn">{t("That code expired. Enter your email again for a new one.")}</Alert>}
           {err}
@@ -166,6 +168,14 @@ export function SignUpPage() {
         </AuthLayout>
       );
     case "plan":
+      if (free)
+        return (
+          <AuthLayout title={t("Setting up your Hub")} titleRef={titleRef}>
+            {progress}
+            {err}
+            <FreeHubStep onError={setError} onDone={setSession} />
+          </AuthLayout>
+        );
       return (
         <AuthLayout title={t("Choose your plan")} subtitle={config.beta ? t("Postern+ is free during the beta. Your trial starts now; you can change the plan later.") : t("Your {n}-day trial starts now. No card needed; you choose whether to subscribe before it ends.", { n: config.trialDays })} wide titleRef={titleRef}>
           {progress}
@@ -261,6 +271,7 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [turnstileBroken, setTurnstileBroken] = useState(false);
   const [busy, setBusy] = useState(false);
+  const legal = useLegal();
   const [inviteInfo, setInviteInfo] = useState<InviteInfo | null | "error">(null);
 
   useEffect(() => {
@@ -298,7 +309,7 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
     );
   }
 
-  const needsBeta = config?.beta && !invite;
+  const needsBeta = !invite;
   const siteKey = config?.turnstileSiteKey;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -319,7 +330,7 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
       });
       onStarted(email.trim(), r.signupId);
     } catch (err) {
-      if (ApiError.is(err, "beta_code_invalid")) setBetaError(t("That beta code isn't valid."));
+      if (ApiError.is(err, "beta_code_invalid")) setBetaError(t("That access code isn't valid."));
       else onError(errorText(err));
       if (siteKey) {
         setTurnstileToken(null);
@@ -331,12 +342,12 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
   };
   return (
     <form className="stack" onSubmit={submit}>
-      {invite && inviteInfo && inviteInfo !== "error" && <Alert kind="info">{t("{name} invited you to their Postern+ Family plan. Your own Hub account and data stay private to you.", { name: inviteInfo.ownerName })}</Alert>}
+      {invite && inviteInfo && inviteInfo !== "error" && <Alert kind="info">{config?.billing === false ? t("{name} invited you to their Postern+ Hub. Your account and data there stay private to you.", { name: inviteInfo.ownerName }) : t("{name} invited you to their Postern+ Family plan. Your own Hub account and data stay private to you.", { name: inviteInfo.ownerName })}</Alert>}
       <Field label={t("Email")} hint={invite ? t("The invite is for this address.") : t("We'll send a code to check it's yours.")}>
         {(id, d) => <input id={id} className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus={!invite} required readOnly={!!invite} aria-describedby={d} />}
       </Field>
       {needsBeta && (
-        <Field label={t("Beta code")} hint={t("Postern+ is in a closed beta. Your invitation email has the code.")} error={betaError}>
+        <Field label={t("Access code")} hint={t("Postern+ is invite-only. Enter the access code you were given.")} error={betaError}>
           {(id, d) => <input id={id} className="input input-mono" value={betaCode} onChange={(e) => setBetaCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required aria-describedby={d} aria-invalid={!!betaError || undefined} />}
         </Field>
       )}
@@ -345,10 +356,9 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
         {t("Continue")}
       </Button>
       <p className="fine-print">
-        {t("By creating an account you accept the terms and the privacy policy.")}{" "}
-        {config?.legal?.terms && <a href={config.legal.terms}>{t("Terms")}</a>}
-        {config?.legal?.terms && config.legal.privacy && " · "}
-        {config?.legal?.privacy && <a href={config.legal.privacy}>{t("Privacy")}</a>}
+        {t("The privacy policy says what Postern+ stores about you.")} {legal?.privacy && <a href={legal.privacy}>{t("Privacy")}</a>}
+        {legal?.privacy && legal.imprint && " · "}
+        {legal?.imprint && <a href={legal.imprint}>{t("Imprint")}</a>}
       </p>
     </form>
   );
@@ -436,6 +446,7 @@ function AccountStep({ email, signupToken, onError, onExpired, onDone }: { email
   const [password, setPassword] = useState("");
   const [pwError, setPwError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const free = useFree();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     onError(null);
@@ -459,7 +470,7 @@ function AccountStep({ email, signupToken, onError, onExpired, onDone }: { email
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <input type="email" value={email} autoComplete="username" readOnly hidden />
-      <Field label={t("Your name")} hint={t("Shown to people in your family plan.")}>
+      <Field label={t("Your name")} hint={free ? t("Shown to people who share your Hub.") : t("Shown to people in your family plan.")}>
         {(id, d) => <input id={id} className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus required aria-describedby={d} />}
       </Field>
       <Field label={t("Account password")} hint={t("At least 10 characters.")} error={pwError}>
@@ -494,6 +505,43 @@ function PlanStep({ plan, period, onChoose, onError, onDone }: { plan: "plus" | 
       <Button variant="primary" block size="lg" busy={busy} onClick={submit}>
         {t("Start my free trial")}
       </Button>
+    </div>
+  );
+}
+
+/** Free Postern+ has nothing to choose: the Hub is created right away. */
+function FreeHubStep({ onError, onDone }: { onError: (e: string | null) => void; onDone: (s: Session) => void }) {
+  const [failed, setFailed] = useState(false);
+  const started = useRef(false);
+  const create = async () => {
+    setFailed(false);
+    onError(null);
+    try {
+      onDone(await api.post<Session>("/api/hub", {}));
+    } catch (err) {
+      onError(errorText(err));
+      setFailed(true);
+    }
+  };
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void create();
+  });
+  if (failed)
+    return (
+      <div className="stack">
+        <Button variant="primary" block onClick={() => void create()}>
+          {t("Try again")}
+        </Button>
+        <p className="auth-foot">
+          <Link to="/">{t("Go to your account")}</Link>
+        </p>
+      </div>
+    );
+  return (
+    <div className="waiting" role="status">
+      <Spinner />
     </div>
   );
 }

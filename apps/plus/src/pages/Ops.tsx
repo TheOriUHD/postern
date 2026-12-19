@@ -2,7 +2,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useParams } from "react-router";
 import { useLoad } from "../app/hooks";
-import { useSignedIn } from "../app/session";
+import { useFree, useSignedIn } from "../app/session";
 import { AuditList } from "../components/audit";
 import { LoadError } from "../components/layout";
 import { planName } from "../components/plans";
@@ -35,17 +35,18 @@ function useOps<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 
 export function OpsLayout() {
   const { account } = useSignedIn();
+  const free = useFree();
   if (!account.operator) return <Navigate to="/" replace />;
   const tabs: [string, string][] = [
     ["/ops", t("Overview")],
     ["/ops/customers", t("Customers")],
     ["/ops/hubs", t("Hubs")],
-    ["/ops/beta", t("Beta codes")],
+    ["/ops/beta", t("Access codes")],
     ["/ops/audit", t("Audit log")],
   ];
   return (
     <>
-      <PageHeader title={t("Operator console")} description={t("Accounts, Hubs and billing state. Mail data is never shown here.")} />
+      <PageHeader title={t("Operator console")} description={free ? t("Accounts and Hubs. Mail data is never shown here.") : t("Accounts, Hubs and billing state. Mail data is never shown here.")} />
       <nav className="tabs" aria-label={t("Operator console")}>
         {tabs.map(([to, label]) => (
           <NavLink key={to} to={to} end={to === "/ops"} className={({ isActive }) => cx("tab", isActive && "is-active")}>
@@ -59,20 +60,19 @@ export function OpsLayout() {
 }
 
 export function OpsOverviewPage() {
+  const free = useFree();
   const o = useOps(() => api.get<OpsOverview>("/api/ops/overview"));
   if (o.loading && !o.data) return <Loading />;
   if (o.error || !o.data) return <OpsError error={o.error} retry={o.reload} />;
   const d = o.data;
   const stats: [string, number, string?][] = [
     [t("Customers"), d.customers],
-    [t("In trial"), d.trials],
-    [t("Active"), d.active],
-    [t("Payment due"), d.pastDue, d.pastDue ? "warn" : undefined],
+    ...(free ? [] : ([[t("In trial"), d.trials], [t("Active"), d.active], [t("Payment due"), d.pastDue, d.pastDue ? "warn" : undefined]] as [string, number, string?][])),
     [t("Read-only"), d.readOnly, d.readOnly ? "warn" : undefined],
     [t("Hubs running"), d.hubs.running],
     [t("Hubs stopped"), d.hubs.stopped],
     [t("Hubs failed"), d.hubs.failed, d.hubs.failed ? "danger" : undefined],
-    [t("Beta codes"), d.betaCodes],
+    [t("Access codes"), d.betaCodes],
   ];
   return (
     <>
@@ -93,6 +93,7 @@ const STATUSES: SubStatus[] = ["trial", "active", "past_due", "canceled", "read_
 
 export function OpsCustomersPage() {
   const { config } = useSignedIn();
+  const free = useFree();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [applied, setApplied] = useState({ q: "", status: "" });
@@ -126,18 +127,20 @@ export function OpsCustomersPage() {
     <>
       <form className="inline-form" onSubmit={search} role="search">
         <Field label={t("Search")}>{(id) => <input id={id} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Email, name, account or Hub ID")} />}</Field>
-        <Field label={t("Status")}>
-          {(id) => (
-            <select id={id} className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">{t("All")}</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {!free && (
+          <Field label={t("Status")}>
+            {(id) => (
+              <select id={id} className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">{t("All")}</option>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         <Button type="submit" variant="primary">
           <Search aria-hidden="true" />
           {t("Search")}
@@ -155,7 +158,7 @@ export function OpsCustomersPage() {
             <thead>
               <tr>
                 <th scope="col">{t("Customer")}</th>
-                <th scope="col">{t("Plan")}</th>
+                {!free && <th scope="col">{t("Plan")}</th>}
                 <th scope="col">{t("Hub")}</th>
                 <th scope="col" className="num">
                   {t("Mailboxes")}
@@ -172,9 +175,11 @@ export function OpsCustomersPage() {
                       {c.name} {c.suspended && <Badge tone="danger">{t("Suspended")}</Badge>}
                     </span>
                   </td>
-                  <td>
-                    {c.plan ? planName(config.plans, c.plan) : "—"} {c.status && <SubStatusBadge status={c.status} />}
-                  </td>
+                  {!free && (
+                    <td>
+                      {c.plan ? planName(config.plans, c.plan) : "—"} {c.status && <SubStatusBadge status={c.status} />}
+                    </td>
+                  )}
                   <td>
                     {c.hubId ? <span className="mono">{c.hubId}</span> : "—"} {c.hubStatus && <HubStatusBadge status={c.hubStatus} />}
                   </td>
@@ -198,6 +203,7 @@ export function OpsCustomersPage() {
 export function OpsCustomerPage() {
   const { id = "" } = useParams();
   const { config } = useSignedIn();
+  const free = useFree();
   const c = useOps(() => api.get<OpsCustomerDetail>(`/api/ops/customers/${encodeURIComponent(id)}`), [id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -237,8 +243,12 @@ export function OpsCustomerPage() {
           items={[
             [t("Account ID"), <span className="mono">{d.accountId}</span>],
             [t("Created"), dateTime(d.createdAt)],
-            [t("Plan"), d.plan ? `${planName(config.plans, d.plan)} · ${d.period === "year" ? t("Yearly") : t("Monthly")}` : "—"],
-            [t("Status"), d.status ? <SubStatusBadge status={d.status} /> : "—"],
+            ...(free
+              ? []
+              : ([
+                  [t("Plan"), d.plan ? `${planName(config.plans, d.plan)} · ${d.period === "year" ? t("Yearly") : t("Monthly")}` : "—"],
+                  [t("Status"), d.status ? <SubStatusBadge status={d.status} /> : "—"],
+                ] as [string, React.ReactNode][])),
             [t("Hub"), d.hubId ? <><span className="mono">{d.hubId}</span> <HubStatusBadge status={d.hubStatus} /></> : "—"],
             [t("People"), count(memberCount)],
             [t("Mailboxes"), count(d.mailboxes)],
@@ -265,7 +275,7 @@ export function OpsCustomerPage() {
               {t("Suspend account")}
             </Button>
           )}
-          <Button onClick={() => setEditPlan(true)}>{t("Change plan or trial")}</Button>
+          {!free && <Button onClick={() => setEditPlan(true)}>{t("Change plan or trial")}</Button>}
           <Button
             busy={busy === "resend"}
             onClick={() =>
@@ -316,29 +326,31 @@ export function OpsCustomerPage() {
         </Section>
       )}
 
-      <Section title={t("Invoices")}>
-        {d.invoices.length ? (
-          <ul className="list">
-            {d.invoices.map((i) => (
-              <li key={i.id} className="list-row">
-                <div className="list-main">
-                  <span className="list-title">
-                    <span className="mono">{i.number}</span> · {money(i.total, i.currency)} <Badge tone={i.status === "paid" ? "ok" : i.status === "failed" ? "danger" : "neutral"}>{i.status}</Badge>
-                  </span>
-                  <span className="list-sub">
-                    {date(i.issuedAt)} · {i.description}
-                  </span>
-                </div>
-                <a className="btn btn-sm btn-ghost" href={i.htmlUrl} target="_blank" rel="noopener">
-                  {t("View")}
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">{t("No invoices yet.")}</p>
-        )}
-      </Section>
+      {!free && (
+        <Section title={t("Invoices")}>
+          {d.invoices.length ? (
+            <ul className="list">
+              {d.invoices.map((i) => (
+                <li key={i.id} className="list-row">
+                  <div className="list-main">
+                    <span className="list-title">
+                      <span className="mono">{i.number}</span> · {money(i.total, i.currency)} <Badge tone={i.status === "paid" ? "ok" : i.status === "failed" ? "danger" : "neutral"}>{i.status}</Badge>
+                    </span>
+                    <span className="list-sub">
+                      {date(i.issuedAt)} · {i.description}
+                    </span>
+                  </div>
+                  <a className="btn btn-sm btn-ghost" href={i.htmlUrl} target="_blank" rel="noopener">
+                    {t("View")}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">{t("No invoices yet.")}</p>
+          )}
+        </Section>
+      )}
 
       <Section title={t("Audit log")}>
         <AuditList entries={d.audit} />
@@ -620,7 +632,7 @@ export function OpsBetaPage() {
   let body: ReactNode;
   if (codes.loading && !codes.data) body = <Loading />;
   else if (codes.error || !codes.data) body = <OpsError error={codes.error} retry={codes.reload} />;
-  else if (!codes.data.length) body = <p className="muted">{t("No beta codes yet.")}</p>;
+  else if (!codes.data.length) body = <p className="muted">{t("No access codes yet.")}</p>;
   else
     body = (
       <div className="table-wrap">
@@ -679,7 +691,7 @@ export function OpsBetaPage() {
   return (
     <>
       {error && <Alert kind="error">{error}</Alert>}
-      <Section title={t("New beta code")}>
+      <Section title={t("New access code")}>
         <form className="grid-form" onSubmit={create}>
           <Field label={t("Code")} hint={t("Leave empty to generate one.")} optional>
             {(id, d) => <input id={id} className="input input-mono" value={code} onChange={(e) => setCode(e.target.value)} aria-describedby={d} autoCapitalize="characters" />}
@@ -696,7 +708,7 @@ export function OpsBetaPage() {
           </div>
         </form>
       </Section>
-      <Section title={t("Beta codes")}>{body}</Section>
+      <Section title={t("Access codes")}>{body}</Section>
     </>
   );
 }

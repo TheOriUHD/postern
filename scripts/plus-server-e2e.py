@@ -69,11 +69,15 @@ st, info = call("GET", hub["url"] + "/api/v1/info")
 if st != 200 or not info.get("hosted"): fail(f"hub info {st} {info}")
 print("   hosted:", info.get("hosted"), "plusPortal:", info.get("plusPortal"))
 st, _ = call("GET", hub["url"] + "/hosted/v1/status"); st == 404 or fail(f"/hosted via Caddy: {st}")
-step("checkout 4242")
-co = want(200, "POST", "/api/subscription/checkout", {"plan": "plus", "period": "month"}); cid = co["url"].rsplit("/", 1)[-1]
-card = {"expMonth": 12, "expYear": time.gmtime().tm_year + 2, "cvc": "123", "name": "VM"}
-want(200, "POST", f"/api/checkout/{cid}/pay", dict(card, cardNumber="4242424242424242"))
-print("   sub:", want(200, "GET", "/api/subscription")["status"])
+if want(200, "GET", "/api/config").get("billing"):
+    step("checkout 4242")
+    co = want(200, "POST", "/api/subscription/checkout", {"plan": "plus", "period": "month"}); cid = co["url"].rsplit("/", 1)[-1]
+    card = {"expMonth": 12, "expYear": time.gmtime().tm_year + 2, "cvc": "123", "name": "VM"}
+    want(200, "POST", f"/api/checkout/{cid}/pay", dict(card, cardNumber="4242424242424242"))
+    print("   sub:", want(200, "GET", "/api/subscription")["status"])
+else:
+    step("billing is off: nothing to check out")
+    want(404, "POST", "/api/subscription/checkout", {"plan": "plus", "period": "month"})
 step("restart postern-plus: the Hub keeps running")
 sh("systemctl restart postern-plus"); time.sleep(4)
 print("  ", sh(f"systemctl is-active postern-hub@{hid} postern-plus").stdout.split())

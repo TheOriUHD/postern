@@ -18,6 +18,8 @@ export interface Plan {
 export interface Config {
   env: "development" | "staging" | "production";
   beta: boolean;
+  /** false: Postern+ is free and invite-only; no plans, prices or billing anywhere. */
+  billing?: boolean;
   turnstileSiteKey?: string;
   passkeys: boolean;
   plans: Plan[];
@@ -25,7 +27,7 @@ export interface Config {
   webAppHint?: string;
   downloads: Partial<Record<"ios" | "mac" | "windows" | "android" | "linux", string>>;
   siteUrl: string;
-  legal?: Partial<Record<"imprint" | "privacy" | "terms", string>>;
+  legal?: Partial<Record<"imprint" | "privacy" | "imprintDe" | "privacyDe", string>>;
   fakeBilling?: boolean;
   /** One web address for every customer (webmail.posternmail.app); absent: the Hub's own address. */
   webmailUrl?: string;

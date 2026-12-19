@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { useSession } from "../app/session";
+import { useFree, useSession } from "../app/session";
 import { t } from "../lib/i18n";
 import type { Lang } from "../lib/types";
 import { Alert, Button, cx, Loading, Wordmark } from "./ui";
@@ -39,15 +39,21 @@ export function LanguageSwitch({ compact }: { compact?: boolean }) {
   );
 }
 
+/** The website's legal pages in the portal's language. */
+export function useLegal(): { imprint?: string; privacy?: string } | null {
+  const { config, lang } = useSession();
+  const l = config?.legal;
+  if (!l) return null;
+  return lang === "de" ? { imprint: l.imprintDe ?? l.imprint, privacy: l.privacyDe ?? l.privacy } : { imprint: l.imprint, privacy: l.privacy };
+}
+
 function LegalLinks() {
-  const { config } = useSession();
-  const legal = config?.legal;
+  const legal = useLegal();
   if (!legal) return null;
   return (
     <nav className="legal" aria-label={t("Legal")}>
       {legal.imprint && <a href={legal.imprint}>{t("Imprint")}</a>}
       {legal.privacy && <a href={legal.privacy}>{t("Privacy")}</a>}
-      {legal.terms && <a href={legal.terms}>{t("Terms")}</a>}
     </nav>
   );
 }
@@ -156,6 +162,7 @@ export function PortalLayout() {
   const loc = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const navId = useId();
+  const free = useFree();
 
   useEffect(() => setMenuOpen(false), [loc.pathname]);
 
@@ -164,8 +171,12 @@ export function PortalLayout() {
   const showFamily = sub?.plan === "family" || session.hub?.role === "member";
   const items: { to: string; label: string; icon: ReactNode; end?: boolean }[] = [
     { to: "/", label: t("Overview"), icon: <LayoutDashboard aria-hidden="true" />, end: true },
-    { to: "/plan", label: t("Plan"), icon: <WalletCards aria-hidden="true" /> },
-    { to: "/billing", label: t("Billing"), icon: <CreditCard aria-hidden="true" /> },
+    ...(free
+      ? []
+      : [
+          { to: "/plan", label: t("Plan"), icon: <WalletCards aria-hidden="true" /> },
+          { to: "/billing", label: t("Billing"), icon: <CreditCard aria-hidden="true" /> },
+        ]),
     ...(showFamily ? [{ to: "/family", label: t("Family"), icon: <Users aria-hidden="true" /> }] : []),
     { to: "/security", label: t("Security"), icon: <ShieldCheck aria-hidden="true" /> },
     { to: "/encryption", label: t("Encryption"), icon: <KeyRound aria-hidden="true" /> },

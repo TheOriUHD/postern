@@ -69,6 +69,9 @@ func (s *Service) notice(ctx context.Context, sub *subscription, kind, tmpl stri
 }
 
 func (s *Service) lifecycle(ctx context.Context) {
+	if s.cfg.Free() {
+		return // nothing ends, so nothing is ever limited or deleted
+	}
 	now := s.now()
 	nowS := ts(now)
 	// Trials: reminders, then read-only.

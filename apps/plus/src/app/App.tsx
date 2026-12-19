@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { AuthLayout, BootScreen, PortalLayout, RequireSession } from "../components/layout";
 import { t } from "../lib/i18n";
 import { AppConnectPage } from "../pages/AppConnect";
@@ -62,6 +62,8 @@ function Routed() {
   useTitle();
   // Everything below reads the config; until it's there, show the start screen.
   if (!config) return <BootScreen />;
+  // Billing off: old links (emails, the website) to these pages land on the overview.
+  const paid = (page: React.ReactNode) => (config.billing === false ? <Navigate to="/" replace /> : page);
   return (
     <Routes>
       <Route path="/signin" element={<SignInPage />} />
@@ -70,7 +72,7 @@ function Routed() {
       <Route path="/verify" element={<VerifyPage />} />
       <Route path="/family/join" element={<FamilyJoinPage />} />
       <Route path="/app/connect" element={<AppConnectPage />} />
-      <Route path="/checkout/:id" element={<CheckoutPage />} />
+      <Route path="/checkout/:id" element={paid(<CheckoutPage />)} />
       <Route path="/deleted" element={<DeletedPage />} />
       <Route
         element={
@@ -82,8 +84,8 @@ function Routed() {
         }
       >
         <Route index element={<OverviewPage />} />
-        <Route path="/plan" element={<PlanPage />} />
-        <Route path="/billing" element={<BillingPage />} />
+        <Route path="/plan" element={paid(<PlanPage />)} />
+        <Route path="/billing" element={paid(<BillingPage />)} />
         <Route path="/family" element={<FamilyPage />} />
         <Route path="/security" element={<SecurityPage />} />
         <Route path="/encryption" element={<EncryptionPage />} />

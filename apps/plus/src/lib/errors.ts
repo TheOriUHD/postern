@@ -27,7 +27,9 @@ export function codeText(code: string): string | null {
     case "code_invalid":
       return t("That code isn't right.");
     case "beta_code_invalid":
-      return t("That beta code isn't valid.");
+      return t("That access code isn't valid.");
+    case "access_code_required":
+      return t("Your account came from a family invite. To get your own Hub, delete it and sign up with an access code.");
     case "password_weak":
       return t("Choose a stronger password: at least 10 characters and not a common one.");
     case "email_taken":
@@ -41,7 +43,7 @@ export function codeText(code: string): string | null {
     case "too_many_members":
       return t("Postern+ is for one person. Remove the other family members first.");
     case "no_seats_left":
-      return t("Your family plan is full. Remove a member or cancel an invite first.");
+      return t("There's no free place on this Hub. Remove someone or cancel an invite first.");
     case "hub_unavailable":
       return t("Your Hub isn't reachable right now. Try again in a minute.");
     case "locked":

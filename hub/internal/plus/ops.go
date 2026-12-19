@@ -485,10 +485,10 @@ func (s *Service) betaCodeUsable(ctx context.Context, code string) bool {
 func (s *Service) AddBetaCode(ctx context.Context, code, note string, maxUses int, expires *time.Time) (*BetaCode, error) {
 	code = normalizeCode(code)
 	if code == "" {
-		code = strings.ToUpper(recoveryCode())
+		code = accessCode()
 	}
-	if len(code) < 4 || len(code) > 40 || strings.Trim(code, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") != "" {
-		return nil, apiErr(400, "invalid_request", "A code has 4–40 letters, digits, - or _.")
+	if len(code) < 8 || len(code) > 40 || strings.Trim(code, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") != "" {
+		return nil, apiErr(400, "invalid_request", "A code has 8–40 letters, digits, - or _.")
 	}
 	if maxUses < 1 {
 		maxUses = 1
@@ -505,13 +505,15 @@ func (s *Service) AddBetaCode(ctx context.Context, code, note string, maxUses in
 		}
 		return nil, err
 	}
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM kv WHERE key = ?`, "revoked-code:"+b.Code)
 	return b, nil
 }
 
-func (s *Service) hOpsBetaCodes(w http.ResponseWriter, r *http.Request, p *principal) error {
-	rows, err := s.db.QueryContext(r.Context(), `SELECT code, note, max_uses, uses, created_at, expires_at FROM beta_codes ORDER BY created_at DESC`)
+// BetaCodes lists all sign-up codes, newest first.
+func (s *Service) BetaCodes(ctx context.Context) ([]BetaCode, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT code, note, max_uses, uses, created_at, expires_at FROM beta_codes ORDER BY created_at DESC`)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer rows.Close()
 	out := []BetaCode{}
@@ -519,10 +521,32 @@ func (s *Service) hOpsBetaCodes(w http.ResponseWriter, r *http.Request, p *princ
 		var b BetaCode
 		var exp sql.NullString
 		if err := rows.Scan(&b.Code, &b.Note, &b.MaxUses, &b.Uses, &b.CreatedAt, &exp); err != nil {
-			return err
+			return nil, err
 		}
 		b.ExpiresAt = nullTS(exp)
 		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// RevokeBetaCode removes a code for good: one listed in POSTERN_PLUS_BETA_CODES
+// doesn't come back at the next start. Accounts made with it stay.
+func (s *Service) RevokeBetaCode(ctx context.Context, code string) error {
+	code = normalizeCode(code)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM beta_codes WHERE code = ?`, code)
+	if err != nil {
+		return err
+	}
+	if rowsAffected(res) == 0 {
+		return apiErr(404, "not_found", "No such code.")
+	}
+	return s.db.setKV(ctx, "revoked-code:"+code, "1")
+}
+
+func (s *Service) hOpsBetaCodes(w http.ResponseWriter, r *http.Request, p *principal) error {
+	out, err := s.BetaCodes(r.Context())
+	if err != nil {
+		return err
 	}
 	return ok(w, out)
 }
@@ -556,13 +580,11 @@ func (s *Service) hOpsBetaCodeAdd(w http.ResponseWriter, r *http.Request, p *pri
 }
 
 func (s *Service) hOpsBetaCodeDelete(w http.ResponseWriter, r *http.Request, p *principal) error {
-	res, err := s.db.ExecContext(r.Context(), `DELETE FROM beta_codes WHERE code = ?`, normalizeCode(r.PathValue("code")))
-	if err != nil {
+	code := normalizeCode(r.PathValue("code"))
+	if err := s.RevokeBetaCode(r.Context(), code); err != nil {
 		return err
 	}
-	if rowsAffected(res) == 0 {
-		return apiErr(404, "not_found", "No such code.")
-	}
+	s.audit(r.Context(), p.acct.ID, "operator:"+p.acct.ID, "beta_code_revoked", code, s.clientIP(r))
 	return noContent(w)
 }
 

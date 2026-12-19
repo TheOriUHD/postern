@@ -66,8 +66,15 @@ func checkPlan(plan, period string) (Plan, error) {
 }
 
 func (s *Service) hConfig(w http.ResponseWriter, r *http.Request) error {
+	shown, days := plans, trialDays
+	if s.cfg.Free() { // limits only, nothing to buy
+		shown, days = append([]Plan(nil), plans...), 0
+		for i := range shown {
+			shown[i].Prices = map[string]int{}
+		}
+	}
 	out := map[string]any{
-		"env": s.cfg.Env, "beta": s.cfg.Beta, "passkeys": s.wa != nil, "plans": plans, "trialDays": trialDays,
+		"env": s.cfg.Env, "beta": s.cfg.Beta, "passkeys": s.wa != nil, "plans": shown, "trialDays": days, "billing": !s.cfg.Free(),
 		"webAppHint": "Your Hub's web app", "downloads": s.cfg.Downloads, "siteUrl": s.cfg.SiteURL,
 		"legal": s.cfg.Legal, "fakeBilling": s.cfg.Billing == "fake",
 	}
@@ -256,6 +263,10 @@ func (s *Service) hCreateHub(w http.ResponseWriter, r *http.Request, p *principa
 	if err := decode(r, &req); err != nil {
 		return err
 	}
+	if s.cfg.Free() {
+		// Nothing to choose: every new Hub is a one-person Hub.
+		req.Plan, req.Period = "plus", "month"
+	}
 	if _, err := checkPlan(req.Plan, req.Period); err != nil {
 		return err
 	}
@@ -268,6 +279,16 @@ func (s *Service) hCreateHub(w http.ResponseWriter, r *http.Request, p *principa
 		}
 		return apiErr(409, "conflict", "You already have a Hub.")
 	}
+	if s.cfg.Free() {
+		// Accounts made from a family invite never had an access code, so no Hub of their own.
+		var viaInvite bool
+		if err := s.db.QueryRowContext(ctx, `SELECT via_invite FROM accounts WHERE id = ?`, a.ID).Scan(&viaInvite); err != nil {
+			return err
+		}
+		if viaInvite {
+			return apiErr(403, "access_code_required", "Your account came from a family invite. To get your own Hub, delete it and sign up with an access code.")
+		}
+	}
 	secret := token(32)
 	id := newHubID()
 	sealed, err := s.keys.seal([]byte(secret), "hub-secret:"+id)
@@ -276,6 +297,10 @@ func (s *Service) hCreateHub(w http.ResponseWriter, r *http.Request, p *principa
 	}
 	now := s.now()
 	subID := newID("sub")
+	status, trialEnd := "trial", any(ts(now.AddDate(0, 0, trialDays)))
+	if s.cfg.Free() {
+		status, trialEnd = "active", nil
+	}
 	err = s.db.tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE accounts SET hub_id = ?, hub_role = 'owner', updated_at = ? WHERE id = ? AND hub_id IS NULL`, id, ts(now), a.ID)
 		if err != nil {
@@ -289,13 +314,13 @@ func (s *Service) hCreateHub(w http.ResponseWriter, r *http.Request, p *principa
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO subscriptions(id, account_id, hub_id, plan, period, status, trial_ends_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, 'trial', ?, ?, ?)`, subID, a.ID, id, req.Plan, req.Period, ts(now.AddDate(0, 0, trialDays)), ts(now), ts(now))
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, subID, a.ID, id, req.Plan, req.Period, status, trialEnd, ts(now), ts(now))
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	s.audit(ctx, a.ID, "self", "plan_changed", "trial "+req.Plan+"/"+req.Period, s.clientIP(r))
+	s.audit(ctx, a.ID, "self", "plan_changed", status+" "+req.Plan+"/"+req.Period, s.clientIP(r))
 	s.goProvision(id, a.ID)
 	a, err = getAccount(ctx, s.db, a.ID)
 	if err != nil {
@@ -399,6 +424,7 @@ type hubPlan struct {
 		StorageBytes int64 `json:"storageBytes"`
 	} `json:"limits"`
 	OwnerUserID string `json:"ownerUserId,omitempty"`
+	Free        bool   `json:"free,omitempty"` // billing is off: apps show no plan
 }
 
 // planFor is what a Hub should enforce. A suspended owner makes the Hub
@@ -409,7 +435,7 @@ func (s *Service) planFor(ctx context.Context, hubID string) (*hubPlan, error) {
 		return nil, err
 	}
 	pl, _ := planByID(sub.Plan)
-	hp := &hubPlan{Plan: sub.Plan, Status: hubPlanStatus(sub.Status)}
+	hp := &hubPlan{Plan: sub.Plan, Status: hubPlanStatus(sub.Status), Free: s.cfg.Free()}
 	if owner, err := getAccount(ctx, s.db, sub.AccountID); err == nil {
 		hp.OwnerUserID = owner.HubUserID.String
 		if owner.SuspendedAt.Valid {

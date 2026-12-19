@@ -76,9 +76,10 @@ internal sealed class PlusAccountSection
         if (was != (s is not null) || s is not null) HostedChanged?.Invoke(s is not null);
         if (s is null) return;
 
-        _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_Plan"), null, SettingsUi.Text(PlusSignIn.PlanName(s.Plan), wrap: false), Glyphs.Star, id: "account-plus-plan"));
+        if (!s.Free) _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_Plan"), null, SettingsUi.Text(PlusSignIn.PlanName(s.Plan), wrap: false), Glyphs.Star, id: "account-plus-plan"));
         var (statusText, note) = StatusText(s);
-        _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_Status"), note, SettingsUi.Text(statusText, wrap: false), Glyphs.Info, id: "account-plus-status"));
+        // While it's free the status only matters when syncing is paused.
+        if (!s.Free || s.Status == "read_only") _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_Status"), note, SettingsUi.Text(statusText, wrap: false), Glyphs.Info, id: "account-plus-status"));
         if (s.IsMember) _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_MemberRow"), null, null, Glyphs.People, id: "account-plus-member"));
 
         var manage = SettingsUi.Button(Loc.Get("Plus_ManageAccount"), () => _ctx.OpenUrl(PortalHome(s)), glyph: Glyphs.OpenInNew, id: "account-plus-manage");

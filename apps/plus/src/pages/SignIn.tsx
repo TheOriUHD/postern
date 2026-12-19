@@ -147,7 +147,7 @@ export function SignInPage() {
   }
 
   return (
-    <AuthLayout title={t("Sign in to Postern+")} subtitle={t("Manage your plan, security and data.")} titleRef={titleRef}>
+    <AuthLayout title={t("Sign in to Postern+")} subtitle={config?.billing === false ? t("Manage your security and data.") : t("Manage your plan, security and data.")} titleRef={titleRef}>
       {params.get("reset") === "1" && !error && <Alert kind="success">{t("Your password is changed. Sign in with the new one.")}</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
       <form className="stack" onSubmit={submitPassword}>
