@@ -86,7 +86,11 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 	}
 
 	htmlBody := d.HTML
-	if d.ReplyMode == "" && strings.TrimSpace(ident.SignatureHTML) != "" && !hasSignatureMarker(htmlBody) {
+	if d.PlainText {
+		// Plain text: sent as written (its signature is in the text), as
+		// format=flowed text/plain only (COMPOSE-HTML.md §7).
+		m.PlainText, htmlBody = true, ""
+	} else if d.ReplyMode == "" && strings.TrimSpace(ident.SignatureHTML) != "" && !hasSignatureMarker(htmlBody) {
 		if strings.TrimSpace(htmlBody) != "" {
 			htmlBody = strings.TrimRight(htmlBody, "\n") + "\n" + signatureBlock(ident.ID, ident.SignatureHTML)
 		}
@@ -108,6 +112,7 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 	res := &imageResolver{s: s, ctx: ctx, userID: item.UserID, uploads: uploads, byCID: byCID, origCIDs: origCIDs,
 		usedUploads: map[string]bool{}, attCID: map[string]string{}, seenCID: map[string]bool{}}
 	if strings.TrimSpace(htmlBody) != "" {
+		htmlBody = prepareRichHTML(htmlBody, ident)
 		htmlBody = res.rewrite(htmlBody)
 		if res.err != nil {
 			return nil, res.err
@@ -115,6 +120,16 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 		m.HTML = htmlBody
 	}
 	m.Inline = res.inline
+	if len(m.Inline) > 0 {
+		own := map[string]bool{}
+		for _, u := range row.Attachments {
+			if u.ContentID != "" {
+				own[u.ContentID] = true
+			}
+			own[u.ID+"@postern"] = true
+		}
+		downscaleInline(m.Inline, htmlBody, own)
+	}
 	for _, u := range row.Attachments {
 		if res.usedUploads[u.ID] {
 			continue
