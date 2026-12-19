@@ -281,3 +281,20 @@ func TestSmartFrom(t *testing.T) {
 		t.Errorf("bob: %v", out)
 	}
 }
+
+func TestPrefillReplySignatureAndPlacement(t *testing.T) {
+	h := newHarness(t)
+	h.core.RemoveIdentity(user1, "idn_work")
+	h.core.AddIdentity(user1, mailapi.Identity{ID: "idn_work", MailboxID: "mbx_work", Email: "alice@acme.test", Name: "Alice Smith", IsDefault: true, SortOrder: 2,
+		Signatures:     []mailapi.Signature{{ID: "sig_long", Name: "Long", HTML: "<b>Alice Smith</b><br>ACME Inc."}, {ID: "sig_short", Name: "Short", HTML: "– A."}},
+		SignatureNewID: "sig_long", SignatureReplyID: "sig_short", SignaturePlacement: mailapi.SignatureBelow})
+	h.addMsg("msg_1", mailapi.Message{MailboxID: "mbx_work", From: mailapi.Address{Name: "Carol", Email: "carol@client.test"},
+		To: []mailapi.Address{{Email: "alice@acme.test"}}, Subject: "Angebot"}, `<p>Can you send the offer?</p>`, nil)
+	d := h.prefill("reply", "msg_1")
+	if strings.Contains(d.HTML, "ACME Inc.") || !strings.Contains(d.HTML, "– A.") {
+		t.Errorf("reply signature not used:\n%s", d.HTML)
+	}
+	if strings.Index(d.HTML, "– A.") < strings.Index(d.HTML, "</blockquote>") {
+		t.Errorf("signature not below the quote:\n%s", d.HTML)
+	}
+}

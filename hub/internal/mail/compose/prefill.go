@@ -129,19 +129,26 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string) (
 		return nil, httpx.Internal(err)
 	}
 	sig := ""
+	below := false
 	if ident != nil {
 		id := ident.ID
 		in.IdentityID = &id
-		if strings.TrimSpace(ident.SignatureHTML) != "" {
-			sig = signatureBlock(ident.ID, ident.SignatureHTML)
+		// The signature for replies and forwards (it may differ from the
+		// one for new mail, or be none).
+		if strings.TrimSpace(ident.SignatureReplyHTML) != "" {
+			sig = signatureBlock(ident.ID, ident.SignatureReplyHTML)
+		} else {
+			// None: an empty marker, so sending adds no signature either.
+			sig = `<span data-mc-signature="none"></span>`
 		}
+		below = ident.SignaturePlacement == mailapi.SignatureBelow
 	}
 
 	quoted := originalHTML(content)
 	date := originalDate(content)
 	var b strings.Builder
 	b.WriteString("<p><br></p>\n")
-	if sig != "" {
+	if sig != "" && !below {
 		b.WriteString(sig)
 		b.WriteString("\n")
 	}
@@ -171,6 +178,11 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string) (
 		b.WriteString(`<blockquote type="cite" style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">` + "\n")
 		b.WriteString(quoted)
 		b.WriteString("\n</blockquote>\n</div>")
+	}
+	if sig != "" && below {
+		// Bottom-posting: the signature goes under the quoted text.
+		b.WriteString("\n")
+		b.WriteString(sig)
 	}
 	in.HTML = b.String()
 	return in, nil

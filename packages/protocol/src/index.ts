@@ -775,14 +775,42 @@ export interface Identity {
   mailboxId: ID;
   email: string;
   name: string;
+  /** The signature for new mail (the one signatureNewId names; "" for none). Older clients read
+   *  and write only this; writing it edits the new-mail signature. */
   signatureHtml: string;
   replyTo?: string;
   isDefault: boolean; // default identity for its mailbox
   sortOrder: number;
+  /** All of this address's signatures (older Hubs: missing). */
+  signatures?: Signature[];
+  /** The signature for new mail and the one for replies and forwards ("" = none). */
+  signatureNewId?: string;
+  signatureReplyId?: string;
+  /** The reply/forward signature's HTML (derived from signatureReplyId). */
+  signatureReplyHtml?: string;
+  /** Where the signature goes in replies and forwards: above (default) or below the quoted text. */
+  signaturePlacement?: SignaturePlacement;
+}
+export type SignaturePlacement = "above" | "below";
+/** One named signature. ids are [a-z0-9_]{1,40} (client-generated, e.g. "sig_" + random; the Hub
+ *  makes one when empty). At most 20 per identity; html is sanitised like signatureHtml. */
+export interface Signature {
+  id: string;
+  name: string;
+  html: string;
 }
 /** GET /api/v1/identities → {identities}; POST → Identity; PATCH /{id} → Identity; DELETE /{id} → 204.
- *  Every mailbox always has at least one identity (created automatically). */
-export type IdentityInput = Omit<Identity, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+ *  Every mailbox always has at least one identity (created automatically).
+ *  PATCH with `signatures` replaces the whole list; signatureNewId/signatureReplyId must name one
+ *  of them or be "". In replies the Hub prefill uses the reply signature and the placement; a
+ *  reply with no reply signature gets an empty marker (`<span data-mc-signature="none">`). */
+export type IdentityInput = Omit<Identity, "id" | "sortOrder" | "signatureReplyHtml"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+/** The signature HTML for new mail (replyMode undefined) or for a reply/forward. */
+export function signatureFor(identity: Pick<Identity, "signatureHtml" | "signatureReplyHtml" | "signatures">, replyMode?: string | null): string {
+  if (!replyMode) return identity.signatureHtml;
+  // An older Hub without separate signatures: the one signature is used for replies too.
+  return identity.signatures === undefined ? identity.signatureHtml : (identity.signatureReplyHtml ?? "");
+}
 
 export interface Space {
   id: ID;

@@ -12,21 +12,99 @@
 // or make([]T, 0)).
 package mailapi
 
-import "postern/hub/internal/core"
+import (
+	"strings"
+
+	"postern/hub/internal/core"
+)
 
 // Address is protocol Address.
 type Address = core.Address
 
 // Identity is protocol Identity.
 type Identity struct {
-	ID            string `json:"id"`
-	MailboxID     string `json:"mailboxId"`
-	Email         string `json:"email"`
-	Name          string `json:"name"`
+	ID        string `json:"id"`
+	MailboxID string `json:"mailboxId"`
+	Email     string `json:"email"`
+	Name      string `json:"name"`
+	// SignatureHTML is the signature for new mail (the one SignatureNewID
+	// names; "" when none). Older clients read and write only this.
 	SignatureHTML string `json:"signatureHtml"`
 	ReplyTo       string `json:"replyTo,omitempty"`
 	IsDefault     bool   `json:"isDefault"`
 	SortOrder     int    `json:"sortOrder"`
+	// Signatures are all of this address's signatures.
+	Signatures []Signature `json:"signatures"`
+	// SignatureNewID and SignatureReplyID name the signature for new mail
+	// and for replies and forwards ("" = none).
+	SignatureNewID   string `json:"signatureNewId"`
+	SignatureReplyID string `json:"signatureReplyId"`
+	// SignatureReplyHTML is the reply signature's HTML (derived).
+	SignatureReplyHTML string `json:"signatureReplyHtml"`
+	// SignaturePlacement: "above" (default) or "below" the quoted text in
+	// replies and forwards.
+	SignaturePlacement string `json:"signaturePlacement"`
+}
+
+// Signature is one named signature of an identity.
+type Signature struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	HTML string `json:"html"`
+}
+
+// Placement values.
+const (
+	SignatureAbove = "above"
+	SignatureBelow = "below"
+)
+
+// SignatureByID returns the signature with this id.
+func (i *Identity) SignatureByID(id string) (Signature, bool) {
+	for _, s := range i.Signatures {
+		if s.ID == id && id != "" {
+			return s, true
+		}
+	}
+	return Signature{}, false
+}
+
+// NormalizeSignatures fills the derived fields and repairs references. An
+// identity stored before there were several signatures (legacy) gets its
+// one signature as "Signature", used for new mail and replies.
+func (i *Identity) NormalizeSignatures(legacy bool) {
+	if legacy {
+		i.Signatures = nil
+		i.SignatureNewID, i.SignatureReplyID = "", ""
+		if strings.TrimSpace(i.SignatureHTML) != "" {
+			i.Signatures = []Signature{{ID: "sig_main", Name: "Signature", HTML: i.SignatureHTML}}
+			i.SignatureNewID, i.SignatureReplyID = "sig_main", "sig_main"
+		}
+	}
+	if i.Signatures == nil {
+		i.Signatures = []Signature{}
+	}
+	if _, ok := i.SignatureByID(i.SignatureNewID); !ok {
+		i.SignatureNewID = ""
+	}
+	if _, ok := i.SignatureByID(i.SignatureReplyID); !ok {
+		i.SignatureReplyID = ""
+	}
+	n, _ := i.SignatureByID(i.SignatureNewID)
+	r, _ := i.SignatureByID(i.SignatureReplyID)
+	i.SignatureHTML, i.SignatureReplyHTML = n.HTML, r.HTML
+	if i.SignaturePlacement != SignatureBelow {
+		i.SignaturePlacement = SignatureAbove
+	}
+}
+
+// SignatureFor returns the signature HTML for new mail (replyMode "") or a
+// reply or forward.
+func (i *Identity) SignatureFor(replyMode string) string {
+	if replyMode == "" {
+		return i.SignatureHTML
+	}
+	return i.SignatureReplyHTML
 }
 
 // Attachment is protocol Attachment.
