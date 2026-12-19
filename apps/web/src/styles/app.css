@@ -3256,6 +3256,12 @@ mark.hl {
   display: none;
 }
 
+/* Filters in use come first, so they show even when the row is cut off (the kind picker of the
+   Attachments view keeps its order). */
+.search-chips:not([role="radiogroup"]) > .is-active {
+  order: -1;
+}
+
 .search-chip-wrap {
   display: inline-flex;
   align-items: center;
@@ -3451,19 +3457,23 @@ mark.hl {
 }
 
 .server-search-note {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
+  display: block;
+  max-width: 44ch;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
 .server-search-note svg {
+  display: inline;
   width: 13px;
   height: 13px;
-  flex: none;
+  margin-right: 4px;
+  vertical-align: -2px;
   color: var(--warn);
+}
+
+.server-search-note .link-btn {
+  margin-left: 6px;
 }
 
 /* ─────────────────────────── saved searches in the sidebar ── */

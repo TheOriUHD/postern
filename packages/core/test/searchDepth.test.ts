@@ -117,8 +117,15 @@ describe("the fake Hub's search depth endpoints", () => {
 
   it("searches on the server and says which mailboxes could not", async () => {
     const api = apiFor(hub());
+    const local = (await api.threads.list({ view: "search", q: "invoice" })).threads.map((t) => t.id);
     const r = await api.search.server({ q: "invoice" });
     expect(r.threads.length).toBeGreaterThan(0);
+    // It found an old conversation the engine didn't have, and stored it: it opens like any other.
+    const fresh = r.threads.filter((t) => !local.includes(t.id));
+    expect(fresh.length).toBe(1);
+    expect((await api.threads.get(fresh[0]!.id)).thread.id).toBe(fresh[0]!.id);
+    // Asked again: the same conversation, not another copy.
+    expect((await api.search.server({ q: "invoice" })).threads.filter((t) => !local.includes(t.id)).map((t) => t.id)).toEqual([fresh[0]!.id]);
     expect(r.mailboxes.some((m) => m.status === "searched")).toBe(true);
     expect(r.mailboxes.some((m) => m.status === "failed" && !!m.error)).toBe(true);
   });

@@ -1029,7 +1029,67 @@ export class FakeHub {
       return { mailboxId: mb.id, status: "searched", matches: matches.filter((t) => t.mailboxIds.includes(mb.id)).length };
     });
     const searched = new Set(mailboxes.filter((m) => m.status === "searched").map((m) => m.mailboxId));
-    return { threads: matches.filter((t) => t.mailboxIds.some((m) => searched.has(m))).slice(0, limit), mailboxes };
+    // Like an old mail the engine never downloaded: the provider finds it, the engine stores it.
+    const words = tokenizeQuery(q).filter((tok) => !tok.op && !tok.negated && !tok.or).map((tok) => tok.value);
+    const first = mailboxes.find((m) => m.status === "searched");
+    let found: ThreadSummary[] = [];
+    if (words.length && first) {
+      const key = `${first.mailboxId}|${words.join(" ").toLowerCase()}`;
+      let tid = this.serverOnly.get(key);
+      if (!tid) {
+        tid = this.storeOld(first.mailboxId, words.join(" "));
+        this.serverOnly.set(key, tid);
+      }
+      const s = this.summary(tid);
+      if (s) found = [s];
+      first.matches = (first.matches ?? 0) + 1;
+    }
+    const known = matches.filter((t) => t.mailboxIds.some((m) => searched.has(m)) && !found.some((f) => f.id === t.id));
+    return { threads: [...known, ...found].sort((a, b) => compareThreads(a, b, "all")).slice(0, limit), mailboxes };
+  }
+
+  /** Conversations "Search on server" brought in, by mailbox and words (asked again: the same one). */
+  private serverOnly = new Map<string, ID>();
+
+  /** Store an archived message from years ago that mentions `words` (what a provider search finds). */
+  private storeOld(mailboxId: ID, words: string): ID {
+    const mb = this.mailboxes.get(mailboxId)!;
+    const tid = this.nid("thr");
+    const mid = this.nid("msg");
+    const archive = this.folderByRole(mailboxId, "archive") ?? this.folderByRole(mailboxId, "all");
+    const date = new Date(this.now() - 3 * 365 * 86400_000);
+    const from = { name: "Records Office", email: `records@${domainOf(mb.email)}` };
+    const text = `Hi,\n\nDigging this out of the archive: everything we had on ${words} back then, for your files.\n\nBest,\nRecords Office`;
+    this.messages.set(mid, {
+      id: mid,
+      threadId: tid,
+      mailboxId,
+      folderIds: archive ? [archive.id] : [],
+      from,
+      to: [{ name: mb.displayName, email: mb.email }],
+      cc: [],
+      bcc: [],
+      replyTo: [],
+      subject: `${words.charAt(0).toUpperCase()}${words.slice(1)}: records from ${date.getFullYear()}`,
+      date: iso(date.getTime()),
+      snippet: text.replace(/\s+/g, " ").slice(0, 160),
+      seen: true,
+      flagged: false,
+      answered: false,
+      isDraft: false,
+      tagIds: [],
+      attachments: [],
+      size: 2000 + text.length,
+      messageIdHeader: `<${mid}@${domainOf(from.email)}>`,
+      references: [],
+      warnings: [],
+      bodyState: "available",
+    });
+    this.bodies.set(mid, { html: `<div><p>${text.replace(/</g, "&lt;").replace(/\n\n/g, "</p><p>")}</p></div>`, text, remoteImages: 0, trackers: 0 });
+    this.meta.set(tid, { id: tid, pinned: false, muted: false, category: "people", screened: false });
+    this.recountFolders();
+    this.emitThread(tid);
+    return tid;
   }
 
   /** GET /attachments: every real file (no inline pictures, no invites), newest message first. */

@@ -45,6 +45,9 @@ export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollectio
   return names[view] ?? view;
 }
 
+/** "Top results" show above a search's list only when it holds more conversations than this. */
+const TOP_MIN_LIST = 5;
+
 /** "Select all" loads at most this many more pages before it selects (a page is ~100 conversations). */
 const SELECT_ALL_MAX_PAGES = 100;
 
@@ -417,7 +420,7 @@ export function ThreadList() {
   // Search: "Top results" above the list, and what "Search on server" found below it.
   const isSearch = route.view === "search";
   const searchScopeArgs = { space: route.spaceId ?? undefined, mailbox: route.mailbox };
-  const top = useTopResults(isSearch ? route.q : undefined, searchScopeArgs);
+  const topIds = useTopResults(isSearch ? route.q : undefined, searchScopeArgs);
   const server = useServerSearch(isSearch ? route.q : undefined, searchScopeArgs);
   const serverExtra = useMemo(() => {
     if (server.state.status !== "done") return [];
@@ -429,6 +432,9 @@ export function ThreadList() {
   useEffect(() => {
     ui.set({ listIds: navIds });
   }, [navIds]);
+
+  // A short list needs no best-of above it: the top results would only repeat it.
+  const top = useMemo(() => (meta.complete && ids.length <= TOP_MIN_LIST ? [] : topIds), [meta.complete, ids.length, topIds]);
 
   const isInbox = route.view === "inbox";
   const pinned = useMemo(() => (isInbox ? pinnedPrefix(ids, (id) => !!mc.store.get("thread", id)?.pinned) : 0), [ids, isInbox, mc]);
