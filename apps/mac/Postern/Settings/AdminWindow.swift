@@ -262,11 +262,23 @@ private struct AdminPeoplePane: View {
                 .padding(20).frame(width: 420)
             }
         }
-        .confirmationDialog("Reset the password of \(resetting?.name ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } }), presenting: resetting) { u in
-            Button("Reset Password") {
-                action.run { temp = (u, try await store.api.adminResetPassword(u.id).temporaryPassword) }
+        .confirmationDialog(resetting?.zeroAccess == true ? "Start over for \(resetting?.name ?? "")?" : "Reset the password of \(resetting?.name ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } }), presenting: resetting) { u in
+            if u.zeroAccess {
+                Button("Start Over", role: .destructive) {
+                    action.run { temp = (u, try await store.api.adminResetPassword(u.id, startOver: true).temporaryPassword) }
+                }
+            } else {
+                Button("Reset Password") {
+                    action.run { temp = (u, try await store.api.adminResetPassword(u.id).temporaryPassword) }
+                }
             }
-        } message: { _ in Text("Their current password stops working right away. You get a temporary password to pass on to them.") }
+        } message: { u in
+            if u.zeroAccess {
+                Text("\(u.name) has an encryption password, which you can't reset. They can set a new one with their recovery key on the sign-in page. Only if they lost that too: starting over turns the encryption password off, and their mailbox sign-ins and the mail saved on this Hub can't be read any more. Their mail stays with their mail providers; they sign in to their mailboxes again.")
+            } else {
+                Text("Their current password stops working right away. You get a temporary password to pass on to them.")
+            }
+        }
         .confirmationDialog("Disable \(disabling?.name ?? "")?", isPresented: Binding(get: { disabling != nil }, set: { if !$0 { disabling = nil } }), presenting: disabling) { u in
             Button("Disable", role: .destructive) {
                 action.run { _ = try await store.api.adminUpdateUser(u.id, disabled: true); note = "\(u.name) is disabled"; await load() }

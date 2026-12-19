@@ -256,6 +256,9 @@ func checkVault(t *testing.T, cfg *config.Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := v.OpenIndex(ctx, false); err != nil || !st.MailOpen() {
+		t.Fatalf("index key not re-sealed: %v", err)
+	}
 	val, _ := st.GetKV(ctx, "secret:vapid_private")
 	blob, _ := decodeB64(val)
 	if _, err := v.OpenHub(blob, "vapid_private"); err != nil {

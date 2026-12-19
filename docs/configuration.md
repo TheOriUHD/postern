@@ -324,6 +324,8 @@ Backups never contain the key file. See [Backups](admin/backups.md).
 | `POSTERN_BODY_CACHE_DAYS` | `30` | override | The Hub downloads message bodies newer than this many days ahead of time; older ones load when opened. `0` turns prefetching off. |
 | `POSTERN_BACKFILL_DAYS` | `0` | override | How far back the Hub syncs history, in days. `0` means everything. |
 | `POSTERN_HUB_MAIL_COPY_DAYS` | `30` | override | How many days after someone last used the web app the Hub deletes its copy of their mail. Minimum `1`. See below. |
+| `POSTERN_ZERO_ACCESS` | on | override | Lets people turn on an encryption password in **Settings → Security**: then their mailbox sign-ins, saved mail and mail index can only be read with it, not with the server's disk, backups or master key. `0` hides the option; accounts that use it keep working. |
+| `POSTERN_INDEX_LOCK` | off | override | For a Hub that belongs to one person or household: the mail index (`mail.db`) opens only when someone with an encryption password signs in or unlocks, never with the master key alone. Until then, after every restart, the Hub answers only sign-in and unlocking, for everyone on it. |
 | `POSTERN_RULES_ALLOW_LAN` | off | override | Let rule webhooks and alert channels (ntfy, Discord, Gotify) reach private networks: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, for example a Gotify or Home Assistant on your LAN. Loopback and link-local addresses stay blocked. See [Alerts](rules/alerts.md) and [Webhooks](rules/webhooks.md). |
 
 **The Hub's mail copy.** The desktop and mobile apps read mail straight from your provider. Only

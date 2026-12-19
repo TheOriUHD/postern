@@ -32,7 +32,7 @@ var (
 const cliUsage = `Commands:
   hub admin create-user --email E --name N [--password P] [--admin]
   hub admin list-users
-  hub admin reset-password --email E [--password P]
+  hub admin reset-password --email E [--password P] [--start-over]
   hub admin disable-2fa --email E
   hub admin delete-user --email E [--yes]
   hub admin invite [--email E] [--role member|admin]
@@ -167,6 +167,10 @@ func openCLI(ctx context.Context, cfg *config.Config) (*Platform, func(), error)
 	if err != nil {
 		st.Close()
 		return nil, nil, err
+	}
+	if err := v.OpenIndex(ctx, cfg.IndexLock); err != nil {
+		st.Close()
+		return nil, nil, fmt.Errorf("open the mail index: %w", err)
 	}
 	d := &deps.Deps{
 		Config: cfg, Log: newCLILogger(), Store: st, Vault: v, Changes: changelog.New(st),
@@ -325,6 +329,7 @@ func cliResetPassword(ctx context.Context, cfg *config.Config, args []string) er
 	fs := newFlagSet("admin reset-password")
 	email := fs.String("email", "", "email address (required)")
 	password := fs.String("password", "", "new password (default: generate a temporary one)")
+	startOver := fs.Bool("start-over", false, "for an account with an encryption password whose password and recovery key are lost: new keys; mailbox sign-ins and saved mail locked with the old password are lost")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -344,8 +349,17 @@ func cliResetPassword(ctx context.Context, cfg *config.Config, args []string) er
 	if err := checkPassword(pw); err != nil {
 		return fmt.Errorf("--password must be at least %d characters", minPasswordLen)
 	}
-	if _, err := p.resetPassword(ctx, u.ID, pw, "hub CLI", "", "reset with hub admin reset-password"); err != nil {
+	if _, err := p.resetPassword(ctx, u.ID, pw, "hub CLI", "", "reset with hub admin reset-password", *startOver); err != nil {
+		if errors.Is(err, errStartOverNeeded) {
+			return errors.New("this account has an encryption password: the owner can set a new one with their recovery key. If that is lost too, run again with --start-over (their mailbox sign-ins and saved mail are lost)")
+		}
 		return err
+	}
+	if *startOver && !p.d.Store.MailOpen() {
+		var holders int
+		if err := p.d.Store.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM index_keys`).Scan(&holders); err == nil && holders == 0 {
+			fmt.Fprintln(cliErr, "! The mail index was locked with their encryption password: it starts empty at the Hub's next start, and mail is synced again from the providers.")
+		}
 	}
 	fmt.Fprintf(cliOut, "✓ Password reset for %s; all of their devices were signed out.\n", u.Email)
 	if generated {
@@ -492,6 +506,22 @@ func cliBackup(ctx context.Context, cfg *config.Config, args []string) error {
 		return err
 	}
 	defer st.Close()
+	// mail.db: opened with the index key for a consistent copy. Locked
+	// (POSTERN_INDEX_LOCK) its encrypted files are copied, which needs the Hub stopped.
+	pass, err := currentPassphrase(cfg)
+	if err != nil {
+		return err
+	}
+	v, err := vault.Open(cfg.KeyFile, pass, st)
+	if err != nil {
+		return err
+	}
+	if err := v.OpenIndex(ctx, cfg.IndexLock); err != nil {
+		return fmt.Errorf("open the mail index: %w", err)
+	}
+	if !st.MailOpen() && dataDirLocked(cfg.DataDir) {
+		return errors.New("the mail index is locked until someone with an encryption password signs in, and the Hub is running: stop the Hub to back it up from here, or wait until it is unlocked (the Hub's own backups run then)")
+	}
 	path, err := writeBackup(ctx, st, cfg, dir)
 	if err != nil {
 		return err

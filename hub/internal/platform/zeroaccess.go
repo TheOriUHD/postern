@@ -199,6 +199,17 @@ func (p *Platform) handleEncryptionKey(w http.ResponseWriter, r *http.Request) e
 	if err := p.reauthenticate(r.Context(), w, pr, u, req.Password, ""); err != nil {
 		return err
 	}
+	// Turning it on: a fresh data key, so old backups (with the current key
+	// wrapped by the master key) can't open what is written from now on.
+	// The Hub switches to it when the device sends it back wrapped.
+	if e, err := getEncryption(r.Context(), p.d.Store.R, pr.UserID); err != nil {
+		return internal(err)
+	} else if e == nil {
+		if _, err := p.d.Vault.DataKey(r.Context(), pr.UserID); err != nil {
+			return err
+		}
+		return httpx.OK(w, map[string]string{"key": encB64(p.d.Vault.NewDataKey(pr.UserID))})
+	}
 	k, err := p.d.Vault.DataKey(r.Context(), pr.UserID)
 	if err != nil {
 		return err

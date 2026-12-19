@@ -70,12 +70,20 @@ public sealed partial class AdminPage
     {
         var id = RuleModel.Str(u, "id");
         var name = RuleModel.Str(u, "name");
+        // An encryption password can't be reset, only started over (docs/dev/ZERO-ACCESS.md).
+        var startOver = u["zeroAccess"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
         string? pw = null;
-        var ok = await ConfirmRunAsync($"Reset the password of {name}?", "Their current password stops working right away. You get a temporary password to pass on to them.", "Reset password", null, async () =>
-        {
-            var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}/reset-password");
-            pw = RuleModel.Str(r, "temporaryPassword");
-        });
+        var ok = startOver
+            ? await ConfirmRunAsync($"Start over for {name}?", $"{name} has an encryption password, which you can't reset. They can set a new one with their recovery key on the sign-in page. Only if they lost that too: starting over turns the encryption password off, and their mailbox sign-ins and the mail saved on this Hub can't be read any more. Their mail stays with their mail providers; they sign in to their mailboxes again.", "Start over", null, async () =>
+            {
+                var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}/reset-password", new JsonObject { ["startOver"] = true });
+                pw = RuleModel.Str(r, "temporaryPassword");
+            })
+            : await ConfirmRunAsync($"Reset the password of {name}?", "Their current password stops working right away. You get a temporary password to pass on to them.", "Reset password", null, async () =>
+            {
+                var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}/reset-password");
+                pw = RuleModel.Str(r, "temporaryPassword");
+            });
         if (ok && !string.IsNullOrEmpty(pw)) await ShowTempPasswordAsync(name, pw);
     }
 

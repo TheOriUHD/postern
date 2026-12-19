@@ -698,7 +698,9 @@ export class ApiClient {
     users: () => this.get<{ users: AdminUser[] }>("/admin/users"),
     updateUser: (id: ID, req: { role?: Role; disabled?: boolean }) => this.patch<AdminUser>(`/admin/users/${enc(id)}`, req),
     deleteUser: (id: ID) => this.del(`/admin/users/${enc(id)}`),
-    resetPassword: (id: ID) => this.post<{ temporaryPassword: string }>(`/admin/users/${enc(id)}/reset-password`),
+    /** startOver: for a user with an encryption password who lost it and the recovery key (ZERO-ACCESS.md). */
+    resetPassword: (id: ID, opts?: { startOver?: boolean }) =>
+      this.post<{ temporaryPassword: string }>(`/admin/users/${enc(id)}/reset-password`, opts?.startOver ? { startOver: true } : undefined),
     invites: () => this.get<{ invites: Invite[] }>("/admin/invites"),
     createInvite: (req: { email?: string; role: Role }) => this.post<Invite>("/admin/invites", req),
     deleteInvite: (id: ID) => this.del(`/admin/invites/${enc(id)}`),

@@ -74,6 +74,18 @@ func writeBackup(ctx context.Context, st *store.Store, cfg *config.Config, dir s
 	if err := st.BackupTo(ctx, filepath.Join(tmp, backupDBName)); err != nil {
 		return "", err
 	}
+	if !st.MailOpen() && st.MailExists() {
+		// Locked (POSTERN_INDEX_LOCK): nothing writes it, copy the encrypted files.
+		for _, suffix := range []string{"", "-wal"} {
+			src := st.MailPath() + suffix
+			if _, err := os.Stat(src); err != nil {
+				continue
+			}
+			if err := copyFile(src, filepath.Join(tmp, store.MailFile+suffix), 0o600); err != nil {
+				return "", fmt.Errorf("copy mail.db: %w", err)
+			}
+		}
+	}
 	files, bytes, err := copyTree(cfg.BlobDir(), filepath.Join(tmp, backupBlobsName), true)
 	if err != nil {
 		return "", fmt.Errorf("copy blobs: %w", err)
@@ -249,6 +261,9 @@ func (p *Platform) runScheduledBackup(ctx context.Context) {
 		return
 	}
 	defer p.backupBusy.Unlock()
+	if !p.d.Store.MailOpen() {
+		return // the next one runs once mail.db is unlocked
+	}
 	defer quiet.Begin(quiet.Backup)()
 	start := time.Now()
 	path, err := writeBackup(ctx, p.d.Store, p.cfg, p.cfg.Backup.Dir)
@@ -295,15 +310,31 @@ func restoreBackup(ctx context.Context, cfg *config.Config, from string, out io.
 		return err
 	}
 	db := cfg.DBPath()
-	for _, suffix := range []string{"", "-wal", "-shm"} {
-		if _, err := os.Stat(db + suffix); err == nil {
-			if err := os.Rename(db+suffix, filepath.Join(safety, filepath.Base(db)+suffix)); err != nil {
-				return fmt.Errorf("keep safety copy: %w", err)
+	mailDB := store.MailPathFor(db)
+	for _, f := range []string{db, mailDB} {
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			if _, err := os.Stat(f + suffix); err == nil {
+				if err := os.Rename(f+suffix, filepath.Join(safety, filepath.Base(f)+suffix)); err != nil {
+					return fmt.Errorf("keep safety copy: %w", err)
+				}
 			}
 		}
 	}
 	if err := copyFile(dbSrc, db, 0o600); err != nil {
 		return fmt.Errorf("restore database: %w", err)
+	}
+	// mail.db (phase 3). A backup from before has none: the Hub moves the
+	// mail tables out of hub.db again at the next start.
+	mailSrc := store.MailPathFor(dbSrc)
+	if filepath.Base(dbSrc) == backupDBName {
+		mailSrc = filepath.Join(filepath.Dir(dbSrc), store.MailFile)
+	}
+	for _, suffix := range []string{"", "-wal"} {
+		if _, err := os.Stat(mailSrc + suffix); err == nil {
+			if err := copyFile(mailSrc+suffix, mailDB+suffix, 0o600); err != nil {
+				return fmt.Errorf("restore mail.db: %w", err)
+			}
+		}
 	}
 	blobSrc := filepath.Join(from, backupBlobsName)
 	if fi, err := os.Stat(blobSrc); err == nil && fi.IsDir() {

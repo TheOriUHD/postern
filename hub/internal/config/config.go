@@ -97,8 +97,13 @@ type Config struct {
 	// Loopback and link-local addresses stay blocked. Default off.
 	RulesAllowLAN bool
 	// POSTERN_ZERO_ACCESS: users may turn on an encryption password
-	// (docs/dev/ZERO-ACCESS.md). Off until every app can unlock.
+	// (docs/dev/ZERO-ACCESS.md). On by default; POSTERN_ZERO_ACCESS=0 turns
+	// the option off (accounts that already use it keep working).
 	ZeroAccess bool
+	// POSTERN_INDEX_LOCK: the mail index (mail.db) opens only with the
+	// encryption password of one of the Hub's users, not with the master key
+	// (hosted Hubs of one customer; docs/dev/ZERO-ACCESS.md, phase 3).
+	IndexLock bool
 }
 
 // Load reads env vars, then consumes known global flags from args. It returns
@@ -136,7 +141,8 @@ func Load(args []string) (*Config, []string, error) {
 	c.Microsoft.Tenant = env("POSTERN_MICROSOFT_TENANT", "common")
 	c.Backup.Dir = env("POSTERN_BACKUP_DIR", "")
 	c.RulesAllowLAN = envBool("POSTERN_RULES_ALLOW_LAN")
-	c.ZeroAccess = envBool("POSTERN_ZERO_ACCESS")
+	c.ZeroAccess = !envFalse("POSTERN_ZERO_ACCESS")
+	c.IndexLock = envBool("POSTERN_INDEX_LOCK")
 
 	var err error
 	if c.TrustedProxies, err = ParseProxies(env("POSTERN_TRUSTED_PROXIES", DefaultTrustedProxies)); err != nil {
@@ -268,6 +274,12 @@ func env(key, def string) string {
 func envBool(key string) bool {
 	v := strings.ToLower(env(key, ""))
 	return v == "1" || v == "true" || v == "yes" || v == "on"
+}
+
+// envFalse: the variable is set to an explicit "off" value.
+func envFalse(key string) bool {
+	v := strings.ToLower(env(key, ""))
+	return v == "0" || v == "false" || v == "no" || v == "off"
 }
 
 func envInt(key string, def int) (int, error) {

@@ -1566,7 +1566,7 @@ export interface AdminUser extends User {
   mailboxCount: number;
   lastSeenAt?: ISODate;
 }
-/** POST /api/v1/admin/users/{id}/reset-password → {temporaryPassword} */
+/** POST /api/v1/admin/users/{id}/reset-password {startOver?} → {temporaryPassword}; 409 start_over_needed for a user with an encryption password */
 /** GET /api/v1/admin/invites → {invites}; POST {email?, role} → Invite; DELETE /{id} → 204 */
 export interface Invite {
   id: ID;

@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -59,10 +60,17 @@ func TestZeroAccessFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Turn it on.
+	// Turn it on: the device gets a fresh data key, not the one old backups hold.
+	oldDEK, err := h.d.Vault.DataKey(ctx, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var dk struct{ Key string }
 	c.call(200, "POST", "/api/v1/account/encryption/key", map[string]any{"password": testPassword}, &dk)
 	dek := b64d(t, dk.Key)
+	if bytes.Equal(dek, oldDEK) {
+		t.Fatal("turning it on kept the old data key")
+	}
 	prm := fastParams()
 	keys := zakeys.Derive(testPassword, prm)
 	K, rec := zakeys.Random(32), zakeys.Random(32)
@@ -125,6 +133,17 @@ func TestZeroAccessFlow(t *testing.T) {
 	if pt, err := h.d.Vault.Open(ctx, uid, sealed, "test:1"); err != nil || string(pt) != "mailbox password" {
 		t.Fatalf("open after unlock: %q %v", pt, err)
 	}
+	// What is written now can't be opened with the key old backups hold.
+	sealed2, err := h.d.Vault.Seal(ctx, uid, []byte("new mail"), "test:2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := zakeys.Open(oldDEK, sealed2, "test:2"); err == nil {
+		t.Fatal("the old data key opens new data")
+	}
+	if pt, err := zakeys.Open(gotDEK, sealed2, "test:2"); err != nil || string(pt) != "new mail" {
+		t.Fatalf("new data with the new key: %q %v", pt, err)
+	}
 
 	// Change the password: only K is wrapped again.
 	prm2 := fastParams()
@@ -169,9 +188,9 @@ func TestZeroAccessFlow(t *testing.T) {
 	}
 }
 
-// TestZeroAccessOff: a Hub without POSTERN_ZERO_ACCESS doesn't let users turn it on.
+// TestZeroAccessOff: a Hub with POSTERN_ZERO_ACCESS=0 doesn't let users turn it on.
 func TestZeroAccessOff(t *testing.T) {
-	h := newTestHub(t, nil)
+	h := newTestHub(t, func(c *config.Config) { c.ZeroAccess = false })
 	c, _ := h.setupAdmin()
 	var st Encryption
 	c.call(200, "GET", "/api/v1/account/encryption", nil, &st)
@@ -179,4 +198,70 @@ func TestZeroAccessOff(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 	c.call(403, "POST", "/api/v1/account/encryption", map[string]any{}, nil)
+}
+
+// TestZeroAccessStartOver: password and recovery key both lost. An admin
+// starts the account over: new keys, the encryption password is off, old
+// sealed data can't be read, mailboxes ask to sign in again.
+func TestZeroAccessStartOver(t *testing.T) {
+	ctx := context.Background()
+	h := newTestHub(t, func(c *config.Config) { c.ZeroAccess = true })
+	admin, _ := h.setupAdmin()
+	c, res := h.createMember(admin, "cy@example.com", "desktop")
+	uid := res.User.ID
+	sealed, err := h.d.Vault.Seal(ctx, uid, []byte("mailbox password"), "test:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dk struct{ Key string }
+	c.call(200, "POST", "/api/v1/account/encryption/key", map[string]any{"password": testPassword}, &dk)
+	dek := b64d(t, dk.Key)
+	prm := fastParams()
+	keys := zakeys.Derive(testPassword, prm)
+	K, rec := zakeys.Random(32), zakeys.Random(32)
+	enc := base64.StdEncoding.EncodeToString
+	c.call(200, "POST", "/api/v1/account/encryption", map[string]any{
+		"password": testPassword, "authKey": keys.AuthKey, "kdf": kdfOf(prm),
+		"wrappedK":         enc(zakeys.Seal(keys.PwKey, K, zakeys.AADAccountKey(uid))),
+		"wrappedKRecovery": enc(zakeys.Seal(rec, K, zakeys.AADAccountKeyRecovery(uid))),
+		"recoveryAuth":     zakeys.RecoveryAuth(rec),
+		"wrappedDek":       enc(zakeys.Seal(K, dek, zakeys.AADDataKey(uid))),
+		"kcv":              enc(zakeys.KCV(dek)),
+	}, nil)
+
+	// A plain reset is refused and says how to start over.
+	var e struct {
+		Error struct{ Code string }
+	}
+	admin.call(409, "POST", "/api/v1/admin/users/"+uid+"/reset-password", nil, &e)
+	if e.Error.Code != "start_over_needed" {
+		t.Fatalf("code %q", e.Error.Code)
+	}
+	var out struct{ TemporaryPassword string }
+	admin.call(200, "POST", "/api/v1/admin/users/"+uid+"/reset-password", map[string]any{"startOver": true}, &out)
+
+	var st Encryption
+	cl := h.client("desktop")
+	var ar AuthResult
+	cl.call(200, "POST", "/api/v1/auth/login", map[string]any{"email": "cy@example.com", "password": out.TemporaryPassword, "client": "desktop"}, &ar)
+	cl.call(200, "GET", "/api/v1/account/encryption", nil, &st)
+	if st.Enabled || st.Locked {
+		t.Fatalf("after starting over: %+v", st)
+	}
+	if _, err := h.d.Vault.Open(ctx, uid, sealed, "test:1"); err == nil {
+		t.Fatal("data sealed with the old key still opens")
+	}
+	if fresh, err := h.d.Vault.Seal(ctx, uid, []byte("x"), "test:2"); err != nil {
+		t.Fatal(err)
+	} else if pt, err := h.d.Vault.Open(ctx, uid, fresh, "test:2"); err != nil || string(pt) != "x" {
+		t.Fatalf("new key: %q %v", pt, err)
+	}
+	// Survives a restart: the new key is wrapped by the master key.
+	v, err := vault.Open(h.cfg.KeyFile, "", h.st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Locked(ctx, uid) {
+		t.Fatal("locked after starting over and a restart")
+	}
 }

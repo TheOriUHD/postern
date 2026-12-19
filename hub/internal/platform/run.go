@@ -23,6 +23,19 @@ func (p *Platform) Run(ctx context.Context) error {
 	p.cleanup(ctx)
 	p.processDeletionRequests(ctx)
 	p.maybeCompact(ctx)
+	if !p.d.Store.MailOpen() {
+		// mail.db opens when a user unlocks (POSTERN_INDEX_LOCK): tell every
+		// app, which then loads what it couldn't while it was locked.
+		go func() {
+			select {
+			case <-p.d.Store.MailReady():
+				p.log.Info("the mail index is unlocked")
+				data := marshalWS(map[string]string{"type": "account.unlocked"})
+				p.ws.each(func(c *wsConn) { c.enqueue(wsOut{data: data}) })
+			case <-ctx.Done():
+			}
+		}()
+	}
 
 	minute := time.NewTicker(time.Minute)
 	defer minute.Stop()
@@ -151,6 +164,9 @@ func (p *Platform) cleanup(ctx context.Context) {
 
 // maybeCompact compacts the change log and prunes old security events once a day.
 func (p *Platform) maybeCompact(ctx context.Context) {
+	if !p.d.Store.MailOpen() {
+		return
+	}
 	if v, err := p.d.Store.GetKV(ctx, kvLastCompaction); err == nil {
 		if t, err := store.ParseTime(v); err == nil && time.Since(t) < 24*time.Hour {
 			return

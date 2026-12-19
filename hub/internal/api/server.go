@@ -47,6 +47,26 @@ type Server struct {
 	csrfExempt []string
 	formPosts  map[string]bool // exact paths accepting top-level HTML form posts
 	compressOn bool            // gzip text responses (compress.go)
+	// While indexOpen is false (mail.db locked, ZERO-ACCESS.md) API calls
+	// answer 423 unless indexFree allows them.
+	indexOpen func() bool
+	indexFree func(*http.Request) bool
+}
+
+// IndexGate makes API calls answer 423 locked while open() is false, except
+// those free(r) allows (signing in, devices, unlocking).
+func (s *Server) IndexGate(open func() bool, free func(*http.Request) bool) {
+	s.indexOpen, s.indexFree = open, free
+}
+
+func (s *Server) indexGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.indexOpen != nil && strings.HasPrefix(r.URL.Path, "/api/") && !s.indexOpen() && (s.indexFree == nil || !s.indexFree(r)) {
+			httpx.WriteError(w, r, s.log, httpx.ErrIndexLocked)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // New creates a Server. auth may be nil in tests (everything is anonymous).
@@ -159,6 +179,7 @@ func (s *Server) guard(access Access, h http.Handler) http.Handler {
 // Handler returns the root handler with all global middleware applied.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.mux
+	h = s.indexGate(h)
 	h = s.csrf(h)
 	h = s.authenticate(h)
 	h = s.compress(h)

@@ -18,6 +18,9 @@ func TestSinceCoalesces(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	if err := st.OpenMail(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
 	l := New(st)
 	big := strings.Repeat("x", 4096)
 	err = st.Tx(ctx, func(tx *store.Tx) error {

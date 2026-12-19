@@ -195,6 +195,10 @@ func newTestEnvWith(t testing.TB, opts mailapi.Options, accounts ...*fakeprovide
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An encrypted mail.db, as on a Hub.
+	if err := v.OpenIndex(ctx, false); err != nil {
+		t.Fatal(err)
+	}
 	for _, u := range []string{userA, userB} {
 		if err := st.Tx(ctx, func(tx *store.Tx) error { return v.CreateUserKey(tx, u) }); err != nil {
 			t.Fatal(err)

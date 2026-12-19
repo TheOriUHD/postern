@@ -361,6 +361,9 @@ func (p *Platform) deleteUser(ctx context.Context, userID string) error {
 
 // processDeletionRequests finishes deletions requested with `hub admin delete-user`.
 func (p *Platform) processDeletionRequests(ctx context.Context) {
+	if !p.d.Store.MailOpen() {
+		return // deleting a user deletes their mail too: wait for the unlock
+	}
 	rows, err := p.d.Store.R.QueryContext(ctx, `SELECT id FROM users WHERE delete_requested = 1`)
 	if err != nil {
 		return

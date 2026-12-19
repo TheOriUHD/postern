@@ -1,6 +1,6 @@
 # Zero-access encryption
 
-Status: design, phase 1 in progress (2026-12-18).
+Status: phases 1–3 built (2026-12-19); not released yet.
 
 ## Goal
 
@@ -69,19 +69,25 @@ DEK (user data key, exists today)  stored: AES-GCM(K, DEK)  aad "dek:<user>"   (
   everything, checks its own wraps by unwrapping them, and sends `POST
   /api/v1/account/encryption {authKey, salt, params, wrappedK, wrappedKRecovery, wrappedDEK}`.
   The Hub swaps the password hash and the DEK wrap in one transaction.
-  Backups made before still hold the old, Hub-wrapped DEK: the app says so and offers to delete
-  them (re-encrypting under a fresh DEK is a later step).
+  The key it hands out is a **fresh DEK**: when the device sends it back wrapped, the Hub
+  switches to it and keeps the old one (and any older ones) sealed with the new one, in
+  `user_keys.previous_keys`, so data written before still opens. Backups made before hold only
+  the old, Hub-wrapped DEK, so they can't open anything written afterwards.
 - **Change the password:** the device unwraps `K` with the old `pwKey`, wraps it with the new
   one, sends the new `authKey` and wrapped `K`. Nothing else is re-encrypted.
 - **Forgot the password:** `POST /api/v1/auth/recover/begin {email, recoveryAuth}` returns a
   one-time token (10 minutes), the user id and the recovery-wrapped `K`; the device unwraps `K`
   with the recovery key, wraps it for the new password and sends `POST
   /api/v1/auth/recover/finish`. Every device is signed out; the user signs in with the new
-  password. Without the recovery key: **start over** deletes everything sealed with the old DEK (mailbox sign-ins,
-  stored messages) and makes a new DEK. The mail itself stays at the provider; the user adds
-  the mailboxes again.
+  password. Without the recovery key: **start over** (an admin resets the password with
+  "start over": `POST /api/v1/admin/users/{id}/reset-password {startOver: true}` or `hub admin
+  reset-password --start-over`) gives the user a new DEK and turns the encryption password off.
+  Everything sealed with the old DEK can't be read any more: mailbox sign-ins are cleared (the
+  apps ask to sign in again), stored message bodies are fetched again. The mail itself stays at
+  the provider.
 - **An admin password reset** on a zero-access user sets a sign-in password but can't unlock the
-  data: the user needs the recovery key or starts over. The admin panel says so.
+  data: it answers `409 start_over_needed`, and the admin panel says the user needs the recovery
+  key, or to start over.
 - **Off:** the device sends the DEK and the new sign-in password (`DELETE
   /api/v1/account/encryption`); the Hub checks the DEK, wraps it with the master key again and
   stores the new password's hash. Other devices are signed out.
@@ -92,7 +98,7 @@ DEK (user data key, exists today)  stored: AES-GCM(K, DEK)  aad "dek:<user>"   (
   in, and unlock the Hub by themselves whenever it is locked (`locked` on the WebSocket hello or
   a `423`).
 - **Pairing** passes `K` from the approving device to the new one inside the pairing exchange,
-  end to end (X25519 between the two devices); the Hub relays only ciphertext.
+  end to end (P-256 between the two devices); the Hub relays only ciphertext.
 - Passkey and single sign-on sign-in don't yield `K`: the app asks for the password once (passkey
   PRF can replace that later).
 - The web app keeps `K` in memory for the tab; after a Hub restart it unlocks if the tab is open,
@@ -149,21 +155,62 @@ derived sign-in key, so apps send what the user typed and the Hub never sees it.
 Argon2 parameters outside fixed limits (`zakeys.CheckParams`), so a Hub can't make a phone
 spend a gigabyte on a derivation.
 
+## Metadata at rest (phase 3)
+
+Bodies, attachments and sign-ins are sealed per user since phase 1, but the mail index
+(subjects, addresses, snippets, the search index, threads, drafts, contacts, rules, settings,
+the change feed) lived in plain SQLite columns. Phase 3 moves it into its own encrypted file.
+
+- **Two files.** `hub.db` keeps only what the Hub needs while nobody has unlocked: users,
+  sessions, devices, push registrations, passkeys, pairing, invites, security events, the key
+  tables (`user_keys`, `user_encryption`, `index_keys`) and Hub settings (`kv`). `mail.db`
+  holds everything else. The Hub opens `hub.db` and attaches `mail.db` to every connection
+  (`ATTACH … AS mail`), so the SQL needs no changes: SQLite finds unqualified tables in either.
+- **Encrypted with Adiantum.** The SQLite driver is `github.com/ncruces/go-sqlite3` (pure Go,
+  translated from Wasm, no JIT, so it runs on iOS too) with its `adiantum` VFS: every 4 KiB page
+  of `mail.db` (and its WAL) is encrypted with the **index key** `S`, 32 random bytes per Hub.
+  Adiantum is deterministic disk encryption: someone with several copies of the file learns
+  which pages changed, nothing more. Temp files stay in memory.
+- **Who holds `S`.** `index_keys` in `hub.db` stores it wrapped:
+  - `holder = 'hub'`: AES-GCM(master key, S), aad `index-key:hub`.
+  - `holder = <user id>`: AES-GCM(that user's DEK, S), aad `index-key:<user>`.
+- **Default (self-hosted):** only the `hub` wrap. `mail.db` opens at start, as before; a copy of
+  the data folder or a backup is unreadable without the master key file.
+- **`POSTERN_INDEX_LOCK=1` (hosted):** every user with an encryption password gets a wrap when
+  they unlock, and once one exists the `hub` wrap is deleted. After a restart `mail.db` stays
+  closed until one of those users unlocks; their DEK unwraps `S`. The operator's disk, backups
+  and master key show account names and devices, nothing about mail. Meant for Hubs that belong
+  to one customer or household: on a Hub shared by strangers, everyone's mail would wait for the
+  first of them to unlock.
+- **While `mail.db` is closed** the Hub answers sign-in, devices, pairing and the account
+  encryption endpoints (unlock among them) as usual; every other API call answers `423 locked`,
+  so the apps unlock as they do for a locked user, and the WebSocket hello says `locked`.
+  Background mail work and backups wait. Unlocking opens `mail.db` on every connection.
+- **Keeping wraps right:** unlocking adds or refreshes the user's wrap (their DEK may have been
+  rotated); turning the encryption password off, starting over and deleting the user remove it.
+  When the last user wrap goes, the `hub` wrap comes back (the Hub has `S` in memory then). If
+  `S` is lost (the last holder started over while `mail.db` was closed), the index starts empty:
+  mail is synced again from the providers; drafts, rules, contacts and settings kept only on the
+  Hub are gone, as with any lost key.
+- **The device engine** (phone and desktop apps without a Hub of their own nearby) uses the same
+  two files; its `mail.db` is not encrypted by the Hub, the device's own storage encryption
+  covers it.
+- **Upgrading** a Hub from before phase 3 moves the tables from `hub.db` into a new `mail.db`
+  once, then vacuums `hub.db` so no plaintext pages stay behind. The pre-migration backup
+  (`pre-migrate-*.db`) is plaintext, as all backups were before: delete it once the Hub runs.
+
 ## Phases
 
 1. **Hub core and web app.** KDF and wraps, prelogin, enable/change/disable/recovery,
    locked state with `ErrLocked` handled in sync, sending, rules and the API (`423` wins over
    any provider error that wraps it), `locked` on the WebSocket hello, unlock endpoint, web app
    flows. Go and TypeScript share test vectors (`hub/internal/zakeys`,
-   `packages/core/test/zeroaccess.test.ts`). Turning it on is behind `POSTERN_ZERO_ACCESS=1`
-   until the apps can unlock. Not built yet: start over without a recovery key, and a fresh
-   DEK on turning it on (old backups keep the Hub-wrapped DEK).
+   `packages/core/test/zeroaccess.test.ts`). A fresh DEK on turning it on, and start over
+   without a recovery key. Done.
 2. **Apps and push.** Mac, iOS, Windows, Linux, Android: KDF (from the Go engine), `K` in secure
-   storage, auto-unlock, pairing transfer. Each device registers an X25519 public key; push
+   storage, auto-unlock, pairing transfer. Each device registers a P-256 public key; push
    payloads are sealed to it and opened in the notification extension. A locked Hub asks the
-   relay for a silent push so a device wakes and unlocks it. Then the flag goes away.
-3. **Metadata at rest.** Subjects, addresses, snippets, the search index, drafts, contacts,
-   rules and settings sit in `hub.db` as plain columns today. Options: an encrypting SQLite VFS
-   (needs a driver that supports one, e.g. ncruces/go-sqlite3 with Adiantum, also inside the
-   phone engine), or, for one-customer hosted Hubs, the data folder on an encrypted file system
-   unlocked with a key derived from the DEK. Decide after phase 2.
+   relay for a silent push so a device wakes and unlocks it. Done; the option is on for every
+   Hub (`POSTERN_ZERO_ACCESS=0` hides it).
+3. **Metadata at rest.** `mail.db`, encrypted with the index key; locked with the users'
+   encryption passwords on hosted Hubs (`POSTERN_INDEX_LOCK=1`). See above.

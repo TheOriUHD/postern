@@ -40,7 +40,8 @@ The Hub writes each backup as a folder named after the time it was made (UTC):
 ```text
 backups/
   backup-20261205-033000/
-    hub.db          consistent copy of the database
+    hub.db          consistent copy of the accounts database
+    mail.db         consistent copy of the mail index, still encrypted
     blobs/          encrypted message bodies, attachments and uploads
     manifest.json   format, Hub version, creation time, applied migrations, file counts
   pre-migrate-20261201-101500.db
@@ -374,9 +375,9 @@ There is no restore command in the app. Do by hand what `restore` does:
 1. Quit Postern completely (on macOS **Postern → Quit Postern**; on Windows and Linux also from
    the tray icon). The built-in Hub stops with it.
 2. In the app's data folder, open `hub-data/`. Make a folder `pre-restore` and move `hub.db`,
-   `hub.db-wal`, `hub.db-shm` (if present) and `blobs` into it.
-3. Copy `hub.db` and the `blobs` folder from the backup folder (for example
-   `backups/backup-20261205-033000/`) into `hub-data/`.
+   `mail.db`, the files next to them that end in `-wal` or `-shm` (if present) and `blobs` into it.
+3. Copy `hub.db`, `mail.db` (backups from older Hubs have none) and the `blobs` folder
+   from the backup folder (for example `backups/backup-20261205-033000/`) into `hub-data/`.
 4. Start Postern.
 
 On macOS or Linux:
@@ -384,8 +385,8 @@ On macOS or Linux:
 ```sh
 cd ~/Library/Application\ Support/Postern/hub-data
 mkdir pre-restore
-mv hub.db* blobs pre-restore/
-cp backups/backup-20261205-033000/hub.db .
+mv hub.db* mail.db* blobs pre-restore/
+cp backups/backup-20261205-033000/*.db .
 cp -R backups/backup-20261205-033000/blobs .
 ```
 

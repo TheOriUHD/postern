@@ -63,6 +63,12 @@ func (l *Log) append(tx *store.Tx, userID, entity, op, id string, data any) erro
 	if userID == "" || entity == "" || id == "" {
 		return fmt.Errorf("changelog: userID, entity and id are required")
 	}
+	if l.st != nil && !l.st.MailOpen() {
+		// The feed lives in mail.db, locked until a user unlocks it
+		// (ZERO-ACCESS.md, phase 3). Only sign-in and device changes happen
+		// meanwhile; the apps load those again after unlocking.
+		return nil
+	}
 	var raw sql.NullString
 	if data != nil {
 		b, err := json.Marshal(data)
@@ -273,6 +279,9 @@ func (l *Log) Compact(ctx context.Context, maxAge time.Duration) (int64, error) 
 
 // DeleteUser removes all feed entries for a user (account deletion).
 func (l *Log) DeleteUser(tx *store.Tx, userID string) error {
+	if l.st != nil && !l.st.MailOpen() {
+		return store.ErrMailLocked
+	}
 	if _, err := tx.Exec(`DELETE FROM change_log WHERE user_id = ?`, userID); err != nil {
 		return err
 	}

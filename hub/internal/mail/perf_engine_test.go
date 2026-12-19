@@ -380,7 +380,8 @@ func TestEnginePerformance(t *testing.T) {
 
 	// The same without planner statistics: delete them and make every
 	// connection forget what it loaded (a schema change does that).
-	if _, err := e.d.Store.W.Exec(`DELETE FROM sqlite_stat1; ANALYZE sqlite_schema; CREATE TABLE perf_forget (x); DROP TABLE perf_forget`); err != nil {
+	if _, err := e.d.Store.W.Exec(`DELETE FROM main.sqlite_stat1; ANALYZE main.sqlite_schema; CREATE TABLE main.perf_forget (x); DROP TABLE main.perf_forget;
+		DELETE FROM mail.sqlite_stat1; ANALYZE mail.sqlite_schema; CREATE TABLE mail.perf_forget (x); DROP TABLE mail.perf_forget`); err != nil {
 		t.Fatal(err)
 	}
 	if e.d.Store.HasStats(e.ctx, "mail_messages") {

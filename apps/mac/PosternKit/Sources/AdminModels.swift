@@ -57,10 +57,12 @@ public struct AdminUser: Decodable, Sendable, Hashable, Identifiable {
     public var disabled: Bool
     public var mailboxCount: Int
     public var lastSeenAt: Date?
+    /// The user has an encryption password (docs/dev/ZERO-ACCESS.md): a reset needs "start over".
+    public var zeroAccess: Bool
 
     public var isAdmin: Bool { role == "admin" }
 
-    enum CodingKeys: String, CodingKey { case id, email, name, role, totpEnabled, passkeyCount, createdAt, disabled, mailboxCount, lastSeenAt }
+    enum CodingKeys: String, CodingKey { case id, email, name, role, totpEnabled, passkeyCount, createdAt, disabled, mailboxCount, lastSeenAt, zeroAccess }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -74,6 +76,7 @@ public struct AdminUser: Decodable, Sendable, Hashable, Identifiable {
         disabled = try c.bool(.disabled)
         mailboxCount = try c.int(.mailboxCount)
         lastSeenAt = try c.date(.lastSeenAt)
+        zeroAccess = try c.bool(.zeroAccess)
     }
 }
 

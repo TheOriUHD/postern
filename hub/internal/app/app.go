@@ -76,6 +76,14 @@ func Build(ctx context.Context, cfg *config.Config, log *slog.Logger) (*Hub, err
 		st.Close()
 		return nil, err
 	}
+	// mail.db: opens now, or (POSTERN_INDEX_LOCK) when a user unlocks.
+	if err := v.OpenIndex(ctx, cfg.IndexLock); err != nil {
+		st.Close()
+		return nil, fmt.Errorf("open the mail index: %w", err)
+	}
+	if !st.MailOpen() {
+		log.Info("the mail index is locked until someone with an encryption password signs in")
+	}
 	d := &deps.Deps{
 		Config:    cfg,
 		Log:       log,

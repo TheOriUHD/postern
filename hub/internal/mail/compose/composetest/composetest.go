@@ -53,6 +53,9 @@ func NewEnv(t testing.TB, users ...string) *Env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := v.OpenIndex(ctx, false); err != nil {
+		t.Fatal(err)
+	}
 	for _, u := range users {
 		if err := st.Tx(ctx, func(tx *store.Tx) error { return v.CreateUserKey(tx, u) }); err != nil {
 			t.Fatal(err)

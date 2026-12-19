@@ -340,6 +340,11 @@ func (e *Engine) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// The device's own storage encryption covers the engine's mail.db.
+	if err := st.OpenMail(ctx, nil); err != nil {
+		st.Close()
+		return err
+	}
 	v, err := vault.Open(e.cfg.KeyFile, e.cfg.KeyPassphrase, st)
 	if err != nil {
 		st.Close()

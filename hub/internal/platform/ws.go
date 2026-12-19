@@ -269,14 +269,19 @@ func (p *Platform) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer p.ws.remove(conn)
 
-	head, err := p.d.Changes.Head(ctx)
-	if err != nil {
-		c.Close(websocket.StatusInternalError, "internal error")
-		return
+	// While mail.db is locked (POSTERN_INDEX_LOCK) there is no change feed
+	// yet: cursor 0, and "account.unlocked" follows once it opens.
+	var head int64
+	if p.d.Store.MailOpen() {
+		if head, err = p.d.Changes.Head(ctx); err != nil {
+			c.Close(websocket.StatusInternalError, "internal error")
+			return
+		}
 	}
+	locked := !p.d.Store.MailOpen() || p.d.Vault.Locked(ctx, pr.UserID)
 	// Written before the writer goroutine starts, so "hello" is always first.
 	hctx, hcancel := context.WithTimeout(ctx, wsWriteTimeout)
-	err = c.Write(hctx, websocket.MessageText, marshalWS(wsHello{Type: "hello", Cursor: head, ServerTime: store.Now(), DeviceID: pr.DeviceID, Locked: p.d.Vault.Locked(ctx, pr.UserID)}))
+	err = c.Write(hctx, websocket.MessageText, marshalWS(wsHello{Type: "hello", Cursor: head, ServerTime: store.Now(), DeviceID: pr.DeviceID, Locked: locked}))
 	hcancel()
 	if err != nil {
 		return

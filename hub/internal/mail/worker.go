@@ -364,6 +364,12 @@ func (s *Service) loadCreds(ctx context.Context, userID, mailboxID string) (mail
 		return creds, nil
 	}
 	err := s.d.Vault.OpenJSON(ctx, userID, blob, "mailbox-cred:"+mailboxID, &creds)
+	if errors.Is(err, vault.ErrDecrypt) {
+		// Sealed with a data key the user no longer has (they started over):
+		// as good as none, the mailbox asks to sign in again.
+		s.log.Warn("mailbox sign-in can't be read any more; asking to sign in again", "mailbox", mailboxID)
+		return mailboxCreds{}, nil
+	}
 	return creds, err
 }
 

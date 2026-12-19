@@ -29,8 +29,13 @@ extension APIClient {
 
     public struct TemporaryPassword: Decodable, Sendable { public var temporaryPassword: String }
 
-    public func adminResetPassword(_ id: ID) async throws -> TemporaryPassword {
-        try await send("POST", "/api/v1/admin/users/\(Self.escape(id))/reset-password")
+    /// startOver: for a user with an encryption password who lost it and the recovery key.
+    public func adminResetPassword(_ id: ID, startOver: Bool = false) async throws -> TemporaryPassword {
+        if startOver {
+            let body: [String: JSONValue] = ["startOver": .bool(true)]
+            return try await send("POST", "/api/v1/admin/users/\(Self.escape(id))/reset-password", json: body)
+        }
+        return try await send("POST", "/api/v1/admin/users/\(Self.escape(id))/reset-password")
     }
 
     public func adminInvites() async throws -> [AdminInvite] { try await list("/api/v1/admin/invites", key: "invites") }

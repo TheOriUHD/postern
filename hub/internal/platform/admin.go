@@ -333,8 +333,16 @@ func (p *Platform) handleAdminResetPassword(w http.ResponseWriter, r *http.Reque
 	if _, err := getUser(ctx, p.d.Store.R, id); err != nil {
 		return notFoundIfMissing(err, "User")
 	}
+	var req struct {
+		StartOver bool `json:"startOver"`
+	}
+	if r.ContentLength != 0 {
+		if err := httpx.DecodeJSON(r, &req); err != nil {
+			return err
+		}
+	}
 	tmp := generatePassword()
-	sessions, err := p.resetPassword(ctx, id, tmp, p.eventDeviceName(ctx, pr), p.clientIP(r), "reset by an administrator")
+	sessions, err := p.resetPassword(ctx, id, tmp, p.eventDeviceName(ctx, pr), p.clientIP(r), "reset by an administrator", req.StartOver)
 	if err != nil {
 		return err
 	}
@@ -342,22 +350,51 @@ func (p *Platform) handleAdminResetPassword(w http.ResponseWriter, r *http.Reque
 	return httpx.OK(w, map[string]string{"temporaryPassword": tmp})
 }
 
+// errStartOverNeeded: an admin reset of a zero-access account needs startOver.
+var errStartOverNeeded = httpx.E(http.StatusConflict, "start_over_needed",
+	"This user has an encryption password, which an administrator can't reset. They can set a new one with their recovery key on the sign-in page. If they lost it too, start over: their mailbox sign-ins and saved mail can't be read any more and are set up again.")
+
 // resetPassword sets a new password and signs the user out everywhere.
-func (p *Platform) resetPassword(ctx context.Context, userID, password, devName, ip, detail string) ([]string, error) {
+// startOver (zero-access accounts whose password and recovery key are both
+// lost): the user gets a new data key and the encryption password is turned
+// off; everything sealed with the old key can no longer be read (mailbox
+// sign-ins are cleared and asked for again; saved bodies are fetched again).
+func (p *Platform) resetPassword(ctx context.Context, userID, password, devName, ip, detail string, startOver ...bool) ([]string, error) {
 	hash, err := hashPassword(password)
 	if err != nil {
 		return nil, err
 	}
-	if za, err := zeroAccessUser(ctx, p.d.Store.R, userID); err != nil {
+	za, err := zeroAccessUser(ctx, p.d.Store.R, userID)
+	if err != nil {
 		return nil, err
-	} else if za {
+	}
+	fresh := za && len(startOver) > 0 && startOver[0]
+	if za && !fresh {
 		// The password unlocks the user's data: a reset can't. They use their
-		// recovery key (docs/dev/ZERO-ACCESS.md).
-		return nil, httpx.E(http.StatusConflict, httpx.CodeConflict,
-			"This user has an encryption password, which an administrator can't reset. They can set a new one with their recovery key on the sign-in page.")
+		// recovery key (docs/dev/ZERO-ACCESS.md), or start over.
+		return nil, errStartOverNeeded
 	}
 	var sessions []string
 	err = p.d.Store.Tx(ctx, func(tx *store.Tx) error {
+		if fresh {
+			if err := p.d.Vault.ReplaceUserKey(tx, userID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM user_encryption WHERE user_id = ?`, userID); err != nil {
+				return err
+			}
+			// Sealed with the old key: unreadable now. Mailboxes ask to sign in again
+			// (while mail.db is locked, the sync does that when it can't open them).
+			if p.d.Store.MailOpen() {
+				if _, err := tx.Exec(`UPDATE mail_mailboxes SET credentials = NULL WHERE user_id = ?`, userID); err != nil {
+					return err
+				}
+			}
+			if err := p.recordEvent(tx, userID, "encryption_disabled", devName, ip,
+				"started over: data locked with the old encryption password can't be read"); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`, hash, store.Now(), userID); err != nil {
 			return err
 		}

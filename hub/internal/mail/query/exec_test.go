@@ -27,6 +27,9 @@ func TestExecute(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	if err := st.OpenMail(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
 
 	msgs := []execMsg{
 		{n: 1, id: "msg1", mailbox: "mbx1", thread: "thr1", fromName: "Alice Smith", fromEmail: "alice@acme.com",

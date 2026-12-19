@@ -283,7 +283,8 @@ describe("security: the page's script policy is a precondition", () => {
   it("the Hub and device engine policy blocks inline script and framing", () => {
     const go = readFileSync(fileURLToPath(new URL("../../../hub/internal/webui/webui.go", import.meta.url)), "utf8");
     const csp = /const CSP = ([\s\S]*?)\n\n/.exec(go)?.[1] ?? "";
-    expect(csp).toContain("script-src 'self';");
+    // WebAssembly only (hash-wasm's Argon2 for the encryption password); no eval of script.
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval';");
     expect(csp).not.toMatch(/script-src[^;"]*'unsafe-(inline|eval)'/);
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");

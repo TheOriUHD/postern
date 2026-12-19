@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -175,6 +176,9 @@ func (p *Platform) Routes(s *api.Server) {
 	pub, authed, admin := api.Public, api.Authed, api.Admin
 
 	// Hub info & setup.
+	// While mail.db waits for an unlock (POSTERN_INDEX_LOCK) only what lives in
+	// hub.db answers: signing in, devices, pairing, the account and its keys.
+	s.IndexGate(p.d.Store.MailOpen, indexFree)
 	s.Handle("GET /api/v1/info", pub, p.handleInfo)
 	s.Handle("POST /api/v1/setup", pub, p.handleSetup)
 
@@ -274,3 +278,22 @@ var (
 
 // internal converts an unexpected error into a 500 *httpx.Error.
 func internal(err error) *httpx.Error { return httpx.Internal(err) }
+
+// indexFree reports whether r works while mail.db is locked: it needs only
+// hub.db (docs/dev/ZERO-ACCESS.md, phase 3).
+func indexFree(r *http.Request) bool {
+	p := r.URL.Path
+	switch {
+	case p == "/api/v1/info", p == "/api/v1/setup", p == "/api/v1/ws":
+		return true
+	case strings.HasPrefix(p, "/api/v1/auth/"):
+		return p != "/api/v1/auth/register" // a new user gets settings and a change feed
+	case strings.HasPrefix(p, "/api/v1/pairing"), strings.HasPrefix(p, "/api/v1/devices"):
+		return true
+	case p == "/api/v1/account":
+		return r.Method == http.MethodPatch
+	case strings.HasPrefix(p, "/api/v1/account/"):
+		return p != "/api/v1/account/export"
+	}
+	return false
+}

@@ -170,6 +170,14 @@ func (s *Service) Routes(srv *api.Server) {
 func (s *Service) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if st := s.d.Store; st != nil && !st.MailOpen() {
+		// mail.db opens when a user with an encryption password unlocks it.
+		select {
+		case <-st.MailReady():
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)

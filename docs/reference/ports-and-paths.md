@@ -168,8 +168,9 @@ Its contents, the same for every method:
 
 | Path | Mode | What |
 |---|---|---|
-| `hub.db` | `0600` | The SQLite database: users, settings, mailboxes, message index, rules, encrypted credentials and Hub secrets. |
-| `hub.db-wal`, `hub.db-shm` | | SQLite's write-ahead log, present while the Hub runs. Part of the database: never delete them by hand. |
+| `hub.db` | `0600` | The SQLite database of accounts: users, sign-ins, devices, keys and Hub secrets. |
+| `mail.db` | `0600` | The mail index, encrypted with a key of its own: mailboxes, message index and search, drafts, contacts, rules and settings. Older Hubs kept all of this in `hub.db`: the first start of a newer one moves it here. |
+| `hub.db-wal`, `hub.db-shm`, `mail.db-wal`, `mail.db-shm` | | SQLite's write-ahead logs, present while the Hub runs. Part of the databases: never delete them by hand. |
 | `blobs/` | `0700` | Encrypted files: `blobs/mail/<user>/` (message bodies and attachments), `blobs/uploads/<user>/` (attachments being composed), `blobs/custody/<user>/` (mail kept by rules: captured mail and redirect sources). |
 | `backups/` | `0700` | Default backup directory (`POSTERN_BACKUP_DIR`), see below. |
 | `acme/` | | Let's Encrypt account and certificates, only with `POSTERN_TLS_DOMAIN`. |
@@ -188,11 +189,11 @@ Each backup is a directory in `POSTERN_BACKUP_DIR` (default `<data dir>/backups`
 | Path | What |
 |---|---|
 | `backup-YYYYMMDD-HHMMSS/` | One backup (time in UTC). A second backup in the same second gets `-2`, `-3`. |
-| `backup-.../hub.db` | Copy of the database (`0600`). |
+| `backup-.../hub.db`, `backup-.../mail.db` | Copies of the databases (`0600`); `mail.db` stays encrypted. |
 | `backup-.../blobs/` | The encrypted files, hard-linked to the originals when the file system allows it (so a backup on the same disk takes little space). |
 | `backup-.../manifest.json` | Format, product, version, time, applied migrations, number and size of blob files, and a note that the key is not included. |
 | `.backup-...partial/` | A backup being written. Removed if it fails. |
-| `pre-migrate-YYYYMMDD-HHMMSS.db` | The database before a schema migration, written automatically at start. Restore it with `postern-hub restore --from <file>`. |
+| `pre-migrate-YYYYMMDD-HHMMSS.db` | The database before a schema migration, written automatically at start (with `...-mail.db` next to it once there is a `mail.db`). Restore it with `postern-hub restore --from <file>`. |
 
 Scheduled backups keep the newest `POSTERN_BACKUP_KEEP` (default 7) `backup-*` directories;
 `pre-migrate-*.db` files are never pruned. See [Backups](../admin/backups.md).

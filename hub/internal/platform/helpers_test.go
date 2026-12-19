@@ -77,6 +77,9 @@ func newTestHubAt(t *testing.T, cfg *config.Config) *testHub {
 	if err != nil {
 		t.Fatalf("open vault: %v", err)
 	}
+	if err := v.OpenIndex(ctx, cfg.IndexLock); err != nil {
+		t.Fatalf("open the mail index: %v", err)
+	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	if testing.Verbose() {
 		log = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))

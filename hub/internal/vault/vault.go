@@ -52,6 +52,13 @@ type Vault struct {
 	mu       sync.RWMutex
 	deks     map[string][]byte
 	onUnlock []func(userID string)
+	// prev: earlier data keys per user (rotation, account.go), loaded on demand.
+	prev map[string][][]byte
+	// pending: a fresh data key handed to a device turning zero-access on.
+	pending map[string]pendingKey
+	// index: the index key (mail.db) once known; indexLock: see OpenIndex.
+	index     []byte
+	indexLock bool
 }
 
 // Open loads (or, if missing, creates) the master key file and returns a Vault.
@@ -60,7 +67,7 @@ func Open(keyFile, passphrase string, st *store.Store) (*Vault, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Vault{st: st, master: master, deks: map[string][]byte{}}, nil
+	return &Vault{st: st, master: master, deks: map[string][]byte{}, prev: map[string][][]byte{}, pending: map[string]pendingKey{}}, nil
 }
 
 // LoadOrCreateKey reads the master key from path, creating a new plain key
@@ -189,7 +196,9 @@ func (v *Vault) DeleteUserKey(tx *store.Tx, userID string) error {
 	tx.OnCommit(func() {
 		v.mu.Lock()
 		delete(v.deks, userID)
+		delete(v.prev, userID)
 		v.mu.Unlock()
+		_ = v.syncIndexWraps(context.Background())
 	})
 	return nil
 }
@@ -234,13 +243,27 @@ func (v *Vault) Seal(ctx context.Context, userID string, plaintext []byte, aad s
 	return seal(k, plaintext, aad)
 }
 
-// Open decrypts data sealed with Seal.
+// Open decrypts data sealed with Seal (with the current data key, or one the
+// user had before a rotation).
 func (v *Vault) Open(ctx context.Context, userID string, data []byte, aad string) ([]byte, error) {
 	k, err := v.dek(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	return open(k, data, aad)
+	out, err := open(k, data, aad)
+	if !errors.Is(err, ErrDecrypt) {
+		return out, err
+	}
+	prev, perr := v.previous(ctx, userID, k)
+	if perr != nil {
+		return nil, err
+	}
+	for _, pk := range prev {
+		if out, perr := open(pk, data, aad); perr == nil {
+			return out, nil
+		}
+	}
+	return nil, err
 }
 
 // SealJSON marshals v and seals it.
@@ -307,7 +330,25 @@ func (v *Vault) Rewrap(ctx context.Context, newMaster []byte) error {
 				return err
 			}
 		}
-		return nil
+		// The index key (mail.db), when the master key holds it.
+		var w []byte
+		err := tx.QueryRow(`SELECT wrapped FROM index_keys WHERE holder = ?`, indexHolderHub).Scan(&w)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		s, err := open(v.master, w, indexAAD(indexHolderHub))
+		if err != nil {
+			return fmt.Errorf("unwrap the index key: %w", err)
+		}
+		nw, err := seal(newMaster, s, indexAAD(indexHolderHub))
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE index_keys SET wrapped = ? WHERE holder = ?`, nw, indexHolderHub)
+		return err
 	})
 }
 

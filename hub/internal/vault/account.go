@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"postern/hub/internal/store"
 )
@@ -85,6 +86,10 @@ func (v *Vault) Unlock(ctx context.Context, userID string, key []byte) error {
 	v.deks[userID] = append([]byte(nil), key...)
 	hooks := append([]func(string){}, v.onUnlock...)
 	v.mu.Unlock()
+	// mail.db may be waiting for this user (POSTERN_INDEX_LOCK).
+	if err := v.indexAfterUnlock(ctx, userID, key); err != nil {
+		return fmt.Errorf("vault: open the mail index: %w", err)
+	}
 	if !was {
 		for _, f := range hooks {
 			go f(userID)
@@ -103,21 +108,116 @@ func (v *Vault) DataKey(ctx context.Context, userID string) ([]byte, error) {
 	return append([]byte(nil), k...), nil
 }
 
+// pendingKey is a fresh data key handed to a device turning zero-access on;
+// it becomes the user's key when the device sends it back wrapped.
+type pendingKey struct {
+	key     []byte
+	expires time.Time
+}
+
+const pendingKeyTTL = 15 * time.Minute
+
+// NewDataKey returns a fresh data key for a device turning zero-access on
+// (WrapWithAccount then rotates to it). Until then nothing changes.
+func (v *Vault) NewDataKey(userID string) []byte {
+	k := NewKey()
+	v.mu.Lock()
+	for id, p := range v.pending {
+		if time.Now().After(p.expires) {
+			delete(v.pending, id)
+		}
+	}
+	v.pending[userID] = pendingKey{key: k, expires: time.Now().Add(pendingKeyTTL)}
+	v.mu.Unlock()
+	return append([]byte(nil), k...)
+}
+
 // WrapWithAccount stores the user's data key as wrapped by their account key
-// (wrapped was made by the device). The key in memory must match kcv.
+// (wrapped was made by the device). kcv names the key: a fresh one from
+// NewDataKey (the user's data key is rotated: the current key and any earlier
+// ones are kept, sealed with the new key, for older data), or the current one.
 func (v *Vault) WrapWithAccount(ctx context.Context, tx *store.Tx, userID string, wrapped, kcv []byte) error {
 	k, err := v.dek(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if !hmac.Equal(KCV(k), kcv) {
-		return fmt.Errorf("vault: the check value doesn't match the data key")
-	}
 	if len(wrapped) < 1+12+16 || wrapped[0] != formatV1 {
 		return fmt.Errorf("vault: the wrapped key isn't in the expected format")
 	}
-	_, err = tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'account', kcv = ? WHERE user_id = ?`, wrapped, kcv, userID)
-	return err
+	v.mu.RLock()
+	p, havePending := v.pending[userID]
+	v.mu.RUnlock()
+	if havePending && time.Now().Before(p.expires) && hmac.Equal(KCV(p.key), kcv) {
+		prev, err := v.previous(ctx, userID, k)
+		if err != nil {
+			return err
+		}
+		keys := append([][]byte{k}, prev...)
+		sealedPrev, err := sealKeyList(p.key, keys, userID)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'account', kcv = ?, previous_keys = ? WHERE user_id = ?`,
+			wrapped, kcv, sealedPrev, userID); err != nil {
+			return err
+		}
+		tx.OnCommit(func() {
+			v.mu.Lock()
+			v.deks[userID] = p.key
+			v.prev[userID] = keys
+			delete(v.pending, userID)
+			v.mu.Unlock()
+			_ = v.syncIndexWraps(context.Background())
+		})
+		return nil
+	}
+	if !hmac.Equal(KCV(k), kcv) {
+		return fmt.Errorf("vault: the check value doesn't match the data key")
+	}
+	if _, err = tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'account', kcv = ? WHERE user_id = ?`, wrapped, kcv, userID); err != nil {
+		return err
+	}
+	tx.OnCommit(func() { _ = v.syncIndexWraps(context.Background()) })
+	return nil
+}
+
+// previous returns the user's earlier data keys (cur is the current one).
+func (v *Vault) previous(ctx context.Context, userID string, cur []byte) ([][]byte, error) {
+	v.mu.RLock()
+	keys, ok := v.prev[userID]
+	v.mu.RUnlock()
+	if ok {
+		return keys, nil
+	}
+	var sealed []byte
+	err := v.st.R.QueryRowContext(ctx, `SELECT previous_keys FROM user_keys WHERE user_id = ?`, userID).Scan(&sealed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNoUserKey
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(sealed) > 0 {
+		b, err := open(cur, sealed, "previous-keys:"+userID)
+		if err != nil {
+			return nil, fmt.Errorf("vault: open earlier keys: %w", err)
+		}
+		if err := json.Unmarshal(b, &keys); err != nil {
+			return nil, err
+		}
+	}
+	v.mu.Lock()
+	v.prev[userID] = keys
+	v.mu.Unlock()
+	return keys, nil
+}
+
+func sealKeyList(key []byte, keys [][]byte, userID string) ([]byte, error) {
+	b, err := json.Marshal(keys)
+	if err != nil {
+		return nil, err
+	}
+	return seal(key, b, "previous-keys:"+userID)
 }
 
 // WrapWithHub wraps the user's (unlocked) data key with the master key again.
@@ -130,8 +230,11 @@ func (v *Vault) WrapWithHub(ctx context.Context, tx *store.Tx, userID string) er
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'hub', kcv = NULL WHERE user_id = ?`, w, userID)
-	return err
+	if _, err = tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'hub', kcv = NULL WHERE user_id = ?`, w, userID); err != nil {
+		return err
+	}
+	tx.OnCommit(func() { _ = v.syncIndexWraps(context.Background()) })
+	return nil
 }
 
 // ReplaceUserKey gives the user a new, Hub-wrapped data key. Everything sealed
@@ -142,13 +245,15 @@ func (v *Vault) ReplaceUserKey(tx *store.Tx, userID string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'hub', kcv = NULL WHERE user_id = ?`, w, userID); err != nil {
+	if _, err := tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'hub', kcv = NULL, previous_keys = NULL WHERE user_id = ?`, w, userID); err != nil {
 		return err
 	}
 	tx.OnCommit(func() {
 		v.mu.Lock()
 		v.deks[userID] = dek
+		v.prev[userID] = nil
 		v.mu.Unlock()
+		_ = v.syncIndexWraps(context.Background())
 	})
 	return nil
 }

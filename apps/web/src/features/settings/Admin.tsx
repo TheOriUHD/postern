@@ -221,15 +221,30 @@ export function AdminSettings() {
                         type="button"
                         className="btn btn-sm btn-ghost"
                         onClick={() =>
-                          confirm({
-                            title: t("Reset the password of {name}?", { name: u.name }),
-                            description: t("Their current password stops working right away. You get a temporary password to pass on to them."),
-                            confirmLabel: t("Reset password"),
-                            run: async () => {
-                              const r = await mc.api.admin.resetPassword(u.id);
-                              setTempPw({ user: u, pw: r.temporaryPassword });
-                            },
-                          })
+                          confirm(
+                            u.zeroAccess
+                              ? {
+                                  title: t("Start over for {name}?", { name: u.name }),
+                                  description: t(
+                                    "{name} has an encryption password, which you can't reset. They can set a new one with their recovery key on the sign-in page. Only if they lost that too: starting over turns the encryption password off, and their mailbox sign-ins and the mail saved on this Hub can't be read any more. Their mail stays with their mail providers; they sign in to their mailboxes again.",
+                                    { name: u.name },
+                                  ),
+                                  confirmLabel: t("Start over"),
+                                  run: async () => {
+                                    const r = await mc.api.admin.resetPassword(u.id, { startOver: true });
+                                    setTempPw({ user: u, pw: r.temporaryPassword });
+                                  },
+                                }
+                              : {
+                                  title: t("Reset the password of {name}?", { name: u.name }),
+                                  description: t("Their current password stops working right away. You get a temporary password to pass on to them."),
+                                  confirmLabel: t("Reset password"),
+                                  run: async () => {
+                                    const r = await mc.api.admin.resetPassword(u.id);
+                                    setTempPw({ user: u, pw: r.temporaryPassword });
+                                  },
+                                },
+                          )
                         }
                       >
                         {t("Reset password…")}

@@ -27,6 +27,11 @@
 //	1000-1999 platform (auth, devices, settings, admin)
 //	2000-2999 mail (mailboxes, messages, threads, ...)
 //
+// Those all run on hub.db. Since phase 3 of zero-access encryption the mail
+// tables live in mail.db (see mail.go): new tables and changes to them go in
+// migrations/mail/, qualified with "mail.". migrations/*.sql is for hub.db's
+// own tables (users, sessions, devices, keys, kv).
+//
 // Never edit a migration that has been committed; add a new one.
 package store
 
@@ -36,18 +41,17 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite" // registers the "sqlite" driver (pure Go, FTS5 enabled)
+	sqlitedriver "github.com/ncruces/go-sqlite3/driver"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations
 var migrationsFS embed.FS
 
 // Store wraps the database.
@@ -55,6 +59,7 @@ type Store struct {
 	Path string
 	W    *sql.DB // single writer connection; use via Tx
 	R    *sql.DB // read-only pool
+	mail *mailState
 }
 
 // Tx is a write transaction. Register callbacks with OnCommit to run code
@@ -108,18 +113,28 @@ const (
 )
 
 func dsn(path string, readOnly bool) string {
-	p := []string{
-		"_pragma=busy_timeout(15000)",
-		"_pragma=foreign_keys(1)",
-		"_pragma=temp_store(MEMORY)",
-	}
+	q := url.Values{"_pragma": {
+		"busy_timeout(15000)",
+		"foreign_keys(1)",
+		"temp_store(MEMORY)",
+	}}
 	if readOnly {
-		p = append(p, "_pragma=query_only(1)", fmt.Sprintf("_pragma=cache_size(-%d)", readerCacheKiB))
+		q["_pragma"] = append(q["_pragma"], "query_only(1)", fmt.Sprintf("cache_size(-%d)", readerCacheKiB))
+		q.Set("_txlock", "deferred")
 	} else {
-		p = append(p, "_pragma=journal_mode(WAL)", "_pragma=synchronous(NORMAL)", fmt.Sprintf("_pragma=cache_size(-%d)", writerCacheKiB),
-			"_txlock=immediate")
+		q["_pragma"] = append(q["_pragma"], "journal_mode(WAL)", "synchronous(NORMAL)", fmt.Sprintf("cache_size(-%d)", writerCacheKiB))
+		q.Set("_txlock", "immediate")
 	}
-	return path + "?" + strings.Join(p, "&")
+	return fileURI(path, q)
+}
+
+// openPool opens a pool whose connections attach mail.db once it is open.
+func (s *Store) openPool(path string, readOnly bool) (*sql.DB, error) {
+	base, err := (&sqlitedriver.SQLite{}).OpenConnector(dsn(path, readOnly))
+	if err != nil {
+		return nil, err
+	}
+	return sql.OpenDB(&connector{base: base, st: s, writer: !readOnly}), nil
 }
 
 // Open opens (creating if necessary) the database at path and applies pending
@@ -132,7 +147,8 @@ func Open(ctx context.Context, path, backupDir string) (*Store, error) {
 	_, statErr := os.Stat(path)
 	isNew := errors.Is(statErr, os.ErrNotExist)
 
-	w, err := sql.Open("sqlite", dsn(path, false))
+	s := &Store{Path: path, mail: newMailState()}
+	w, err := s.openPool(path, false)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +161,7 @@ func Open(ctx context.Context, path, backupDir string) (*Store, error) {
 	}
 	_ = os.Chmod(path, 0o600)
 
-	r, err := sql.Open("sqlite", dsn(path, true))
+	r, err := s.openPool(path, true)
 	if err != nil {
 		w.Close()
 		return nil, err
@@ -157,7 +173,7 @@ func Open(ctx context.Context, path, backupDir string) (*Store, error) {
 	r.SetMaxOpenConns(n)
 	r.SetMaxIdleConns(n)
 
-	s := &Store{Path: path, W: w, R: r}
+	s.W, s.R = w, r
 	if err := s.migrate(ctx, isNew, backupDir); err != nil {
 		s.Close()
 		return nil, err
@@ -213,37 +229,52 @@ func (s *Store) refreshStats(ctx context.Context, stmt string) error {
 	if after := statsFingerprint(ctx, conn); after == before {
 		return nil
 	}
-	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS store_stats_reload (x INTEGER); DROP TABLE store_stats_reload`); err != nil {
-		return fmt.Errorf("reload statistics: %w", err)
+	for _, schema := range s.schemas() {
+		if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS `+schema+`.store_stats_reload (x INTEGER); DROP TABLE `+schema+`.store_stats_reload`); err != nil {
+			return fmt.Errorf("reload statistics: %w", err)
+		}
 	}
 	return nil
 }
 
-// statsFingerprint summarizes sqlite_stat1 ("" while it does not exist).
-func statsFingerprint(ctx context.Context, conn *sql.Conn) string {
-	rows, err := conn.QueryContext(ctx, `SELECT COALESCE(tbl, ''), COALESCE(idx, ''), COALESCE(stat, '') FROM sqlite_stat1 ORDER BY 1, 2`)
-	if err != nil {
-		return ""
+// schemas lists the attached databases: main (hub.db) and, once open, mail.
+func (s *Store) schemas() []string {
+	if s.MailOpen() {
+		return []string{"main", "mail"}
 	}
-	defer rows.Close()
+	return []string{"main"}
+}
+
+// statsFingerprint summarizes sqlite_stat1 of main and mail ("" while there
+// is none).
+func statsFingerprint(ctx context.Context, conn *sql.Conn) string {
 	var b strings.Builder
-	for rows.Next() {
-		var t, i, st string
-		if err := rows.Scan(&t, &i, &st); err != nil {
-			return ""
+	for _, schema := range []string{"main", "mail"} {
+		rows, err := conn.QueryContext(ctx, `SELECT COALESCE(tbl, ''), COALESCE(idx, ''), COALESCE(stat, '') FROM `+schema+`.sqlite_stat1 ORDER BY 1, 2`)
+		if err != nil {
+			continue // no statistics yet, or mail.db not attached
 		}
-		b.WriteString(t + "\x00" + i + "\x00" + st + "\n")
+		for rows.Next() {
+			var t, i, st string
+			if err := rows.Scan(&t, &i, &st); err != nil {
+				break
+			}
+			b.WriteString(schema + "\x00" + t + "\x00" + i + "\x00" + st + "\n")
+		}
+		rows.Close()
 	}
 	return b.String()
 }
 
 // HasStats reports whether the planner has statistics for table.
 func (s *Store) HasStats(ctx context.Context, table string) bool {
-	var n int
-	if err := s.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_stat1 WHERE tbl = ?`, table).Scan(&n); err != nil {
-		return false
+	for _, schema := range s.schemas() {
+		var n int
+		if err := s.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+schema+`.sqlite_stat1 WHERE tbl = ?`, table).Scan(&n); err == nil && n > 0 {
+			return true
+		}
 	}
-	return n > 0
+	return false
 }
 
 // Close closes both pools.
@@ -273,27 +304,63 @@ func (s *Store) Tx(ctx context.Context, fn func(tx *Tx) error) error {
 	return nil
 }
 
-// BackupTo writes a consistent copy of the database to dest (VACUUM INTO).
-// dest must not exist.
+// BackupTo writes a consistent copy of the database to dest (VACUUM INTO)
+// and, while it is open, of mail.db to MailPathFor(dest), encrypted with the
+// same key. dest must not exist.
 func (s *Store) BackupTo(ctx context.Context, dest string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 		return err
 	}
-	if _, err := s.W.ExecContext(ctx, "VACUUM INTO ?", dest); err != nil {
+	conn, err := s.W.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "VACUUM main INTO ?", fileURI(dest, nil)); err != nil {
 		return fmt.Errorf("backup database: %w", err)
 	}
-	return os.Chmod(dest, 0o600)
+	if err := os.Chmod(dest, 0o600); err != nil {
+		return err
+	}
+	if !s.MailOpen() {
+		return nil
+	}
+	mdest := MailPathFor(dest)
+	u, err := url.Parse(s.mail.attachURI())
+	if err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "VACUUM mail INTO ?", fileURI(mdest, u.Query())); err != nil {
+		return fmt.Errorf("backup mail.db: %w", err)
+	}
+	return os.Chmod(mdest, 0o600)
 }
 
 func (s *Store) migrate(ctx context.Context, isNew bool, backupDir string) error {
-	if _, err := s.W.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+	return applyMigrations(ctx, s.W, "migrations", func() error {
+		if isNew || backupDir == "" {
+			return nil
+		}
+		dest := filepath.Join(backupDir, "pre-migrate-"+time.Now().UTC().Format("20060102-150405")+".db")
+		if err := s.BackupTo(ctx, dest); err != nil {
+			return fmt.Errorf("pre-migration backup: %w", err)
+		}
+		return nil
+	})
+}
+
+// applyMigrations applies the pending .sql files of an embedded directory to
+// db's main schema, in order. beforeFirst (may be nil) runs once before the
+// first pending migration of a database that had some applied already.
+func applyMigrations(ctx context.Context, db *sql.DB, dir string, beforeFirst func() error) error {
+	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		name TEXT PRIMARY KEY,
 		applied_at TEXT NOT NULL
 	)`); err != nil {
 		return fmt.Errorf("migrations table: %w", err)
 	}
 	applied := map[string]bool{}
-	rows, err := s.W.QueryContext(ctx, `SELECT name FROM schema_migrations`)
+	rows, err := db.QueryContext(ctx, `SELECT name FROM schema_migrations`)
 	if err != nil {
 		return err
 	}
@@ -307,40 +374,42 @@ func (s *Store) migrate(ctx context.Context, isNew bool, backupDir string) error
 	}
 	rows.Close()
 
-	entries, err := fs.ReadDir(migrationsFS, "migrations")
+	names, err := migrationNames(dir)
 	if err != nil {
 		return err
 	}
 	var pending []string
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".sql") || applied[e.Name()] {
-			continue
+	for _, n := range names {
+		if !applied[n] {
+			pending = append(pending, n)
 		}
-		pending = append(pending, e.Name())
 	}
-	sort.Strings(pending)
 	if len(pending) == 0 {
 		return nil
 	}
-	if !isNew && len(applied) > 0 && backupDir != "" {
-		dest := filepath.Join(backupDir, "pre-migrate-"+time.Now().UTC().Format("20060102-150405")+".db")
-		if err := s.BackupTo(ctx, dest); err != nil {
-			return fmt.Errorf("pre-migration backup: %w", err)
+	if len(applied) > 0 && beforeFirst != nil {
+		if err := beforeFirst(); err != nil {
+			return err
 		}
 	}
 	for _, name := range pending {
-		body, err := migrationsFS.ReadFile("migrations/" + name)
+		body, err := migrationsFS.ReadFile(dir + "/" + name)
 		if err != nil {
 			return err
 		}
-		err = s.Tx(ctx, func(tx *Tx) error {
-			if _, err := tx.ExecContext(ctx, string(body)); err != nil {
-				return err
-			}
-			_, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(name, applied_at) VALUES (?, ?)`, name, Now())
-			return err
-		})
+		tx, err := db.BeginTx(ctx, nil)
 		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, string(body)); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %s: %w", name, err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(name, applied_at) VALUES (?, ?)`, name, Now()); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %s: %w", name, err)
+		}
+		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"postern/hub/internal/store"
 	"postern/hub/internal/vault"
 	"strings"
 
@@ -169,6 +170,10 @@ type errorBody struct {
 	} `json:"error"`
 }
 
+// ErrIndexLocked answers API calls while mail.db waits for a user with an
+// encryption password to unlock it (POSTERN_INDEX_LOCK, ZERO-ACCESS.md).
+var ErrIndexLocked = E(http.StatusLocked, CodeLocked, "Your mail is locked. Unlock it with your encryption password.")
+
 // WriteError writes err in the protocol error format. Non-*Error values
 // become 500s and are logged.
 func WriteError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
@@ -178,6 +183,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	// locked vault is the reason, and the apps ask for the password on this code.
 	case errors.Is(err, vault.ErrLocked):
 		e = E(http.StatusLocked, CodeLocked, "Your data is locked. Unlock it with your password.")
+	case errors.Is(err, store.ErrMailLocked):
+		e = ErrIndexLocked
 	case errors.As(err, &e):
 	default:
 		e = Internal(err)

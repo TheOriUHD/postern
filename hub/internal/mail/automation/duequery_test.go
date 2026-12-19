@@ -18,6 +18,9 @@ func TestDueRowsUseIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	if err := st.OpenMail(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
 	for _, where := range []string{"", "mailbox_id = ? AND stage IN ('queued', 'sent')"} {
 		q := dueRowsSQL
 		args := []any{"2026-01-01T00:00:00Z"}
