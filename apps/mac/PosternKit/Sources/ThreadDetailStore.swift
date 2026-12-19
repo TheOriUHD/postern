@@ -60,7 +60,7 @@ public final class ThreadDetailStore {
     /// "Fold messages you've read" (the account's conversationView, the same in every app): on,
     /// unread messages and the newest one open and read history stays folded; off, every
     /// message opens in full.
-    public static func initiallyOpen(_ messages: [Message], foldRead: Bool) -> Set<ID> {
+    nonisolated public static func initiallyOpen(_ messages: [Message], foldRead: Bool) -> Set<ID> {
         guard foldRead else { return Set(messages.map(\.id)) }
         var open = Set(messages.filter { !$0.seen }.map(\.id))
         if let last = messages.last(where: { !$0.isDraft }) ?? messages.last { open.insert(last.id) }
@@ -82,7 +82,7 @@ public final class ThreadDetailStore {
 
     /// The conversation as shown: with "Fold messages you've read" on, runs of three or more
     /// closed messages between the first and the last fold into one line.
-    public static func items(_ messages: [Message], foldRead: Bool, isExpanded: (ID) -> Bool) -> [Item] {
+    nonisolated public static func items(_ messages: [Message], foldRead: Bool, isExpanded: (ID) -> Bool) -> [Item] {
         guard foldRead else { return messages.map(Item.message) }
         var out: [Item] = []
         var run: [Message] = []

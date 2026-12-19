@@ -608,6 +608,8 @@ export const de: Record<string, string> = {
   "Delete {n} conversations forever?": "{n} Unterhaltungen endgültig löschen?",
   "They are removed from your mail provider too. This can't be undone.": "Sie werden auch bei deinem Mail-Anbieter entfernt. Das lässt sich nicht rückgängig machen.",
   "Mark as read": "Als gelesen markieren",
+  "Mark all as read": "Alle als gelesen markieren",
+  "Marked all as read": "Alle als gelesen markiert",
   "Tag…": "Tag …",
   "{n} message couldn't be sent.": "{n} Nachricht konnte nicht gesendet werden.",
   "{n} messages couldn't be sent.": "{n} Nachrichten konnten nicht gesendet werden.",

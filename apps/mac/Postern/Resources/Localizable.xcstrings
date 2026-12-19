@@ -1001,6 +1001,16 @@
         }
       }
     },
+    "Conversations can only move to folders of their own mailbox." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterhaltungen können nur in Ordner ihres eigenen Postfachs verschoben werden."
+          }
+        }
+      }
+    },
     "Couldn't load your subscriptions" : {
       "localizations" : {
         "de" : {
@@ -1047,6 +1057,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mailinglisten und Newsletter, die dir im letzten Jahr geschrieben haben, die fleißigsten zuerst."
+          }
+        }
+      }
+    },
+    "Mark All as Read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle als gelesen markieren"
+          }
+        }
+      }
+    },
+    "Marked all as read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle als gelesen markiert"
           }
         }
       }

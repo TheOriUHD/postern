@@ -34,6 +34,12 @@ struct ThreadListView: View {
         .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
         .searchToolbarBehavior(wide ? .automatic : .minimize)
         .searchSuggestions { SearchSuggestionList(model: model) }
+        .searchScopes($model.searchAllMail, activation: .onSearchPresentation) {
+            if let place = model.searchPlace {
+                Text(place).tag(false)
+                Text("All Mail").tag(true)
+            }
+        }
         .onSubmit(of: .search) { model.submitSearch() }
         .refreshable { await model.refresh() }
         .toolbar { toolbar }
@@ -232,6 +238,9 @@ struct ThreadListView: View {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Select", systemImage: "checkmark.circle") { editMode = .active }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+                    if model.markAllReadCommands != nil {
+                        Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
+                    }
                 }
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)

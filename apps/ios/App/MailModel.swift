@@ -68,7 +68,7 @@ final class MailModel {
             picks += 1
             guard let place, place != oldValue else { return }
             shown = place
-            split = nil; mailboxFilter = nil; searchText = ""; search = nil
+            split = nil; mailboxFilter = nil; searchText = ""; search = nil; searchAllMail = false
             rebuild()
         }
     }
@@ -123,7 +123,13 @@ final class MailModel {
         case .tag(let id): q = ThreadQuery(view: "tag:\(id)")
         case .drafts, .scheduled: q = ThreadQuery(view: "inbox")
         }
-        if let search { return ThreadQuery(view: "search", space: q.space, mailbox: q.mailbox, search: search) }
+        if let search {
+            // Searching from a list searches that list (as on the web and the Mac), unless
+            // "All Mail" is picked above the results.
+            if searchAllMail { return ThreadQuery(view: "search", search: search) }
+            return ThreadQuery(view: "search", space: q.space, mailbox: q.mailbox ?? (q.view == "inbox" ? mailboxFilter : nil),
+                               search: SearchScope.scoped(search, scope: searchScope(q.view)))
+        }
         if q.view == "inbox" {
             if let mailboxFilter { q.mailbox = mailboxFilter }
             if store.settings.splitInbox { q.split = split }
@@ -132,6 +138,24 @@ final class MailModel {
     }
 
     var isSearching: Bool { search != nil }
+
+    /// Search everywhere instead of in the list on screen.
+    var searchAllMail = false { didSet { if search != nil, searchAllMail != oldValue { rebuild() } } }
+
+    private func searchScope(_ view: String) -> String {
+        SearchScope.scope(view: view, folderPath: { self.store.folder($0)?.path }, tagName: { self.store.tag($0)?.name })
+    }
+
+    /// The list a search is limited to, named for the scope bar (nil: it searches everything).
+    var searchPlace: String? {
+        switch shown {
+        case .space, .mailbox: return title
+        case .view(let v): return searchScope(v).isEmpty ? (v == "inbox" && mailboxFilter != nil ? title : nil) : title
+        case .folder(let id): return searchScope("folder:\(id)").isEmpty ? nil : title
+        case .tag(let id): return searchScope("tag:\(id)").isEmpty ? nil : title
+        default: return nil
+        }
+    }
 
     func submitSearch() {
         let s = searchText.trimmingCharacters(in: .whitespaces)
@@ -288,6 +312,26 @@ final class MailModel {
             toasts.show(targets.count == 1 ? Self.unsubscribeText(last, archived: false) : String(localized: "Unsubscribed from \(targets.count) lists."))
         }
         return done
+    }
+
+    /// "Mark All as Read" for the list on screen (nil where it isn't offered).
+    var markAllReadCommands: [MailCommand]? {
+        switch shown {
+        case .drafts, .scheduled: return nil
+        default: break
+        }
+        let q = query
+        return MarkAllRead.commands(for: q, viewCommand: store.hub?.has("viewMarkAllRead") ?? false,
+                                    inboxFolders: store.folders.filter { $0.role == .inbox },
+                                    spaceMailboxIds: q.space.flatMap { store.space($0)?.mailboxIds })
+    }
+
+    /// Reads every unread conversation of the list, not only the rows loaded so far.
+    func markAllRead() {
+        guard let commands = markAllReadCommands else { return }
+        let shown = list.threads.filter(\.isUnread).map(\.id)
+        if !shown.isEmpty { store.applyOptimistic([.markRead(threadIds: shown, read: true)]) }
+        act(commands, note: String(localized: "Marked all as read"))
     }
 
     func act(_ commands: [MailCommand], note: String? = nil) {

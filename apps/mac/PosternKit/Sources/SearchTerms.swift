@@ -26,3 +26,28 @@ public enum SearchTerms {
         return out.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }
     }
 }
+
+/// Searching from a list searches that list, like Gmail (web searchModel.ts `searchScope` /
+/// `scopedQuery`): the list's operator goes in front of the words. The Inbox and All Mail search
+/// everything.
+public enum SearchScope {
+    /// The operator for a list view ("" when it has none).
+    public static func scope(view: String, folderPath: (ID) -> String?, tagName: (ID) -> String?) -> String {
+        switch view {
+        case "sent", "archive", "trash", "spam", "drafts": return "in:\(view)"
+        case "starred": return "is:starred"
+        case "snoozed": return "is:snoozed"
+        default: break
+        }
+        if view.hasPrefix("folder:"), let path = folderPath(String(view.dropFirst(7))) { return "in:\"\(path)\"" }
+        if view.hasPrefix("tag:"), let name = tagName(String(view.dropFirst(4))) { return "tag:\"\(name)\"" }
+        return ""
+    }
+
+    /// `typed` limited by `scope`, unless it already names a place itself.
+    public static func scoped(_ typed: String, scope: String) -> String {
+        let q = typed.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty, !scope.isEmpty, q.firstMatch(of: /(^|\s)-?(in|is|tag|mailbox|space):\S/.ignoresCase()) == nil else { return q }
+        return "\(scope) \(q)"
+    }
+}

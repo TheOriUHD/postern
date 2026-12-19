@@ -208,18 +208,14 @@ final class WindowModel {
 
     /// Search inside the current list, the way the web app scopes it (searchModel.ts).
     private func scoped(_ s: String) -> String {
+        let view: String
         switch sidebar ?? .inbox {
-        case .view(let v) where ["sent", "archive", "trash", "spam"].contains(v): return "in:\(v) \(s)"
-        case .view("starred"): return "is:starred \(s)"
-        case .view("snoozed"): return "is:snoozed \(s)"
-        case .folder(let id):
-            guard let f = store.folder(id) else { return s }
-            return "in:\"\(f.path)\" \(s)"
-        case .tag(let id):
-            guard let t = store.tag(id) else { return s }
-            return "tag:\"\(t.name)\" \(s)"
+        case .view(let v): view = v
+        case .folder(let id): view = "folder:\(id)"
+        case .tag(let id): view = "tag:\(id)"
         default: return s
         }
+        return SearchScope.scoped(s, scope: SearchScope.scope(view: view, folderPath: { self.store.folder($0)?.path }, tagName: { self.store.tag($0)?.name }))
     }
 
     var isLocalList: Bool { sidebar == .drafts || sidebar == .outbox }
