@@ -33,7 +33,7 @@ export function UnlockGate() {
       mc.zeroAccess.setUser(s.user);
       if (!s.locked) return;
       if (await mc.zeroAccess.unlockWithAccountKey().catch(() => false)) {
-        void mc.sync.pull();
+        mc.sync.markUnlocked();
         return;
       }
       setAsk(true);
@@ -83,7 +83,7 @@ export function UnlockGate() {
       else await mc.zeroAccess.unlockWithPassword(pw);
       setAsk(false);
       setPw("");
-      void mc.sync.pull();
+      mc.sync.markUnlocked();
     } catch (e) {
       setError(e instanceof ApiError ? (e.status === 403 ? t("That password doesn't unlock your data.") : e.message) : e instanceof Error && e.message ? e.message : t("That password doesn't unlock your data."));
     } finally {

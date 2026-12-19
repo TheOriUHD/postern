@@ -182,6 +182,12 @@ export class SyncEngine {
   private optimisticCounts: CountsTracker;
   /** Did the server answer the last time we asked? null: not known (yet / any more). */
   private reachable: boolean | null = null;
+  /**
+   * Zero-access: the Hub said this user's data is locked (it restarted). Until it is unlocked,
+   * nothing reloads by itself (focus, reconnect, polling): every request would only answer 423,
+   * and the lists would flash between loading and "locked".
+   */
+  private lockedNow = false;
   private deviceOnline = true;
   private offlineReason: ConnectionState["offlineReason"];
   private unsubs: Array<() => void> = [];
@@ -251,8 +257,26 @@ export class SyncEngine {
     if (!wasOffline) return;
     this.onOnlineChange?.(true);
     if (!this.socket) this.reconnectNow();
+    if (this.lockedNow) return;
     void this.pull();
     this.cache?.retryFailed();
+  }
+
+  /** The Hub said this user's data is locked; see `markUnlocked`. */
+  get locked(): boolean {
+    return this.lockedNow;
+  }
+
+  /** The data was unlocked (by this device or another): load what failed while it was locked. */
+  markUnlocked(): void {
+    const was = this.lockedNow;
+    this.lockedNow = false;
+    if (!this.running) return;
+    void this.pull();
+    if (!was) return;
+    this.cache?.retryFailed();
+    this.cache?.revalidateActive();
+    void this.refreshCounts();
   }
 
   get isRunning(): boolean {
@@ -274,7 +298,14 @@ export class SyncEngine {
       this.deviceOnline = this.lifecycle.isOnline();
     }
     // Any answered request (also the UI's own) proves the server is there again.
-    this.apiUnsub = this.api.events.on("reachable", () => this.noteReachable());
+    const reach = this.api.events.on("reachable", () => this.noteReachable());
+    const lock = this.api.events.on("locked", () => {
+      this.lockedNow = true;
+    });
+    this.apiUnsub = () => {
+      reach();
+      lock();
+    };
     this.patch({});
     this.connect();
     this.startPoll();
@@ -287,6 +318,7 @@ export class SyncEngine {
 
   stop(): void {
     this.running = false;
+    this.lockedNow = false;
     this.infoApplied = false;
     this.helloSeen = false;
     this.countsLoaded = false;
@@ -311,7 +343,7 @@ export class SyncEngine {
   private startPoll(): void {
     if (this.pollTimer || this.pollIntervalMs <= 0) return;
     this.pollTimer = setInterval(() => {
-      if (!this.running || !this.deviceOnline || this.connection.get().live) return;
+      if (!this.running || !this.deviceOnline || this.lockedNow || this.connection.get().live) return;
       void this.pull();
     }, this.pollIntervalMs);
   }
@@ -653,6 +685,21 @@ export class SyncEngine {
         this.offlineReason = undefined;
         this.onOnlineChange?.(true);
         this.patch({ live: true, error: undefined, retryAt: undefined });
+        if (msg.locked) {
+          // Nothing loads while the data is locked; "account.unlocked" (or markUnlocked) resumes.
+          this.lockedNow = true;
+          this.helloSeen = true;
+          if (!this.infoApplied) void this.refreshEngineStatus();
+          this.events.emit("locked", undefined);
+          break;
+        }
+        if (this.lockedNow) {
+          // Unlocked while the socket was away (another device): load everything again.
+          this.helloSeen = true;
+          this.markUnlocked();
+          if (!this.infoApplied) void this.refreshEngineStatus();
+          break;
+        }
         // Whatever failed while we were away is tried again now.
         this.cache?.retryFailed();
         if (!this.store.getSingleton("user")) {
@@ -666,7 +713,6 @@ export class SyncEngine {
         // Reconnected to a device engine: engine.status messages may have been missed meanwhile.
         if (this.helloSeen && this.store.getSingleton("engineStatus")) void this.refreshEngineStatus();
         this.helloSeen = true;
-        if (msg.locked) this.events.emit("locked", undefined);
         break;
       case "engine.status": {
         const lastSyncAt = msg.lastSyncAt ?? this.store.getSingleton("engineStatus")?.lastSyncAt;
@@ -690,11 +736,12 @@ export class SyncEngine {
         void this.handleRevoked();
         break;
       case "account.locked":
+        this.lockedNow = true;
         this.events.emit("locked", undefined);
         break;
       case "account.unlocked":
         this.events.emit("unlocked", undefined);
-        void this.pull();
+        this.markUnlocked();
         break;
       case "hub.updating": {
         const hub = this.store.getSingleton("hub");
@@ -802,6 +849,7 @@ export class SyncEngine {
     this.onOnlineChange?.(true);
     this.patch({});
     if (!this.connection.get().live) this.reconnectNow();
+    if (this.lockedNow) return;
     void this.pull();
     // Lists and pages that failed while offline load again by themselves.
     this.cache?.retryFailed();
@@ -818,6 +866,7 @@ export class SyncEngine {
     if (!this.socket || !this.connection.get().live) this.reconnectNow();
     // The socket may have died while the app slept: ask now instead of at the next ping.
     else this.checkSocket();
+    if (this.lockedNow) return;
     const last = this.connection.get().lastSyncAt ?? 0;
     void this.pull();
     this.cache?.retryFailed();

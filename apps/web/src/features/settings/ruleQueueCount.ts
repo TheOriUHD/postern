@@ -17,7 +17,8 @@ export function setQueueAttention(n: number): void {
 
 export async function pollQueueAttention(): Promise<void> {
   const mc = attention.mc;
-  if (!mc || attention.unsupported) return;
+  // Locked data (zero-access, Hub restarted): the answer would be 423 and reopen the unlock dialog.
+  if (!mc || attention.unsupported || mc.sync.locked) return;
   try {
     const r = await mc.api.rules.queue.list({ status: "needs_attention", limit: 1 });
     setQueueAttention(r.attention);

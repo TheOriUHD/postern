@@ -190,6 +190,7 @@ function ResumeRefresh() {
       }
       if (now !== "signedIn") return;
       mc.sync.reconnectNow();
+      if (mc.sync.locked) return;
       void mc.sync.pull();
       mc.cache.retryFailed();
       mc.cache.revalidateActive();

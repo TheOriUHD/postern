@@ -184,6 +184,30 @@ describe("dead sockets are noticed quickly (D-028)", () => {
     engine.stop();
   });
 
+  it("doesn't reload anything by itself while the data is locked, and loads again once unlocked", async () => {
+    vi.useFakeTimers();
+    const { engine, foreground, paths } = scripted();
+    let locked = 0;
+    engine.events.on("locked", () => locked++);
+    await engine.start();
+    const ws = ScriptSocket.all[0]!;
+    ws.open();
+    ws.receive({ type: "hello", cursor: 10, serverTime: "", deviceId: "d1", locked: true });
+    expect(engine.locked).toBe(true);
+    expect(locked).toBe(1);
+    const before = paths.length;
+    // Focus changes (clicking in and out of the unlock dialog) and the poll stay quiet.
+    for (let i = 0; i < 5; i++) foreground.forEach((cb) => cb());
+    ws.receive({ type: "pong" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(paths.slice(before).filter((p) => !p.endsWith("/info"))).toEqual([]);
+    ws.receive({ type: "account.unlocked" });
+    expect(engine.locked).toBe(false);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(paths.slice(before).some((p) => p.endsWith("/sync/changes"))).toBe(true);
+    engine.stop();
+  });
+
   it("stops polling when stopped", async () => {
     vi.useFakeTimers();
     const { engine, paths } = scripted();
