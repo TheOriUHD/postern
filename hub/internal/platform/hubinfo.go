@@ -40,6 +40,9 @@ type HubInfo struct {
 	// plan, sign-in) and the only way to sign in (single sign-on).
 	Hosted     bool   `json:"hosted,omitempty"`
 	PlusPortal string `json:"plusPortal,omitempty"`
+	// MaxUploadBytes: the largest file, and the most all files of one message may
+	// add up to (POSTERN_MAX_UPLOAD_MB), so apps can say so before uploading.
+	MaxUploadBytes int64 `json:"maxUploadBytes,omitempty"`
 }
 
 type hubAuth struct {
@@ -195,6 +198,7 @@ func (p *Platform) hubInfo(ctx context.Context, r *http.Request) (HubInfo, error
 			Updating:         p.updating.Load(),
 			Hosted:           true,
 			PlusPortal:       p.cfg.Hosted.PlusURL,
+			MaxUploadBytes:   p.maxUploadBytes(),
 		}
 		for i, c := range info.Capabilities {
 			if c == "passkeys" || c == "invites" || c == "totp" {
@@ -227,7 +231,18 @@ func (p *Platform) hubInfo(ctx context.Context, r *http.Request) (HubInfo, error
 		},
 		WebPushPublicKey: pub,
 		Updating:         p.updating.Load(),
+		MaxUploadBytes:   p.maxUploadBytes(),
 	}, nil
+}
+
+// maxUploadBytes is POSTERN_MAX_UPLOAD_MB in bytes (25 MB when unset), as the
+// compose service enforces it.
+func (p *Platform) maxUploadBytes() int64 {
+	mb := 25
+	if p.cfg != nil && p.cfg.MaxUploadMB > 0 {
+		mb = p.cfg.MaxUploadMB
+	}
+	return int64(mb) << 20
 }
 
 func (p *Platform) handleInfo(w http.ResponseWriter, r *http.Request) error {

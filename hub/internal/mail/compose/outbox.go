@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -243,6 +244,15 @@ func (s *Service) planSend(ctx context.Context, userID string, row *draftRow, re
 			return nil, httpx.BadRequest("Invalid email address: %q", a.Email)
 		}
 	}
+	// Size: every file counts toward one message, and mail servers refuse messages much
+	// larger than one upload may be (POSTERN_MAX_UPLOAD_MB).
+	var total int64
+	for _, u := range row.Attachments {
+		total += u.Size
+	}
+	if max := s.maxUploadBytes(); total > max {
+		return nil, httpx.BadRequest("The attachments add up to %s; a message can carry at most %s. Remove some, or share them as a link.", sizeMB(total), sizeMB(max))
+	}
 	// Identity (Smart From when the draft has none).
 	var ident *mailapi.Identity
 	if row.IdentityID != "" {
@@ -325,6 +335,15 @@ func (s *Service) planSend(ctx context.Context, userID string, row *draftRow, re
 		UpdatedAt:       store.FormatTime(now),
 		Owner:           s.owner(),
 	}, nil
+}
+
+// sizeMB writes a byte count as "12.5 MB".
+func sizeMB(n int64) string {
+	mb := float64(n) / (1 << 20)
+	if mb >= 10 || mb == float64(int64(mb)) {
+		return fmt.Sprintf("%.0f MB", mb)
+	}
+	return fmt.Sprintf("%.1f MB", mb)
 }
 
 func domainOrLocal(email string) string {

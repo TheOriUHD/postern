@@ -52,6 +52,30 @@ func simpleDraft(h *harness) mailapi.Draft {
 	})
 }
 
+// The files of one message may add up to POSTERN_MAX_UPLOAD_MB (1 MB in the harness), not
+// one upload each.
+func TestSendRefusesAttachmentsOverTheLimit(t *testing.T) {
+	h := newHarness(t)
+	part := bytes.Repeat([]byte("x"), 600<<10)
+	_, a, _ := h.upload(user1, "a.bin", "", part, false)
+	_, b, _ := h.upload(user1, "b.bin", "", part, false)
+	in := mailapi.DraftInput{IdentityID: strp("idn_work"), To: []mailapi.Address{{Email: "bob@partner.test"}}, Subject: "Files", AttachmentIDs: []string{a.ID, b.ID}}
+	d := h.createDraft(user1, in)
+	var raw json.RawMessage
+	if c := h.do(user1, "POST", "/api/v1/drafts/"+d.ID+"/send", map[string]any{}, &raw); c != 400 || !strings.Contains(string(raw), "add up to 1.2 MB") {
+		t.Fatalf("over the limit: %d %s", c, raw)
+	}
+	in.AttachmentIDs = []string{a.ID}
+	in.BaseUpdatedAt = d.UpdatedAt
+	d2 := mailapi.Draft{}
+	if c := h.do(user1, "PUT", "/api/v1/drafts/"+d.ID, in, &d2); c != 200 {
+		t.Fatalf("save: %d", c)
+	}
+	if c, _ := h.send(d.ID, map[string]any{}); c != 200 {
+		t.Fatalf("one file: %d", c)
+	}
+}
+
 func TestSendValidation(t *testing.T) {
 	h := newHarness(t)
 	d := h.createDraft(user1, mailapi.DraftInput{IdentityID: strp("idn_work"), Subject: "x"})
