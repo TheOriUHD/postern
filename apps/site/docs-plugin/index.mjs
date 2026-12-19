@@ -1,4 +1,6 @@
-// Vite plugin: the documentation under /docs/, built from the repository's docs/*.md.
+// Vite plugin: the documentation under /docs/, built from the repository's docs/*.md, and
+// the German documentation under /docs/de/, from docs/de/*.md (English where a page has no
+// translation yet).
 //   build: adds the docs entry (src/docs.js, which imports styles.css and docs.css), then
 //          writes every page, the Markdown copies, the search index, llms.txt, llms-full.txt
 //          and sitemap.xml into dist/ (see render.mjs).
@@ -44,6 +46,11 @@ export default function docs() {
       });
       server.middlewares.use(async (req, res, next) => {
         const path = decodeURIComponent((req.url ?? "/").split("?")[0]);
+        // The German docs: /de/docs/x/ on the site is /docs/de/x/ of the build.
+        if (path === "/de/docs" || path.startsWith("/de/docs/")) {
+          res.writeHead(301, { Location: `/docs/de${path.slice(8) || "/"}` }).end();
+          return;
+        }
         const wanted = ["/llms.txt", "/llms-full.txt", "/sitemap.xml"].includes(path) || path === "/docs" || path.startsWith("/docs/");
         if (!wanted) return next();
         if (path === "/docs") {

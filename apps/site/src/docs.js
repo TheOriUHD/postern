@@ -5,6 +5,28 @@ import "./styles.css";
 import "./docs.css";
 
 const root = document.documentElement;
+const T =
+  root.lang === "de"
+    ? {
+        dark: "Dunkles Design verwenden",
+        light: "Helles Design verwenden",
+        copy: "Kopieren",
+        copied: "Kopiert",
+        manual: "Markieren und kopieren",
+        loading: "Suchindex wird geladen …",
+        nothing: (q) => `Nichts gefunden für „${q}“.`,
+        results: "Suchergebnisse",
+      }
+    : {
+        dark: "Use dark theme",
+        light: "Use light theme",
+        copy: "Copy",
+        copied: "Copied",
+        manual: "Select and copy",
+        loading: "Loading the search index…",
+        nothing: (q) => `Nothing found for "${q}".`,
+        results: "Search results",
+      };
 
 /* ---------- Theme (same behaviour and key as the rest of the site) ---------- */
 
@@ -19,7 +41,7 @@ function setTheme(theme, remember) {
       /* private mode: this page only */
     }
   }
-  toggle?.setAttribute("aria-label", theme === "dark" ? "Use light theme" : "Use dark theme");
+  toggle?.setAttribute("aria-label", theme === "dark" ? T.light : T.dark);
 }
 if (toggle) {
   toggle.hidden = false;
@@ -37,14 +59,25 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(code.textContent ?? "");
-      if (label) label.textContent = "Copied";
+      if (label) label.textContent = T.copied;
     } catch {
-      if (label) label.textContent = "Select and copy";
+      if (label) label.textContent = T.manual;
     }
     setTimeout(() => {
-      if (label) label.textContent = "Copy";
+      if (label) label.textContent = T.copy;
     }, 1800);
   });
+}
+
+/* ---------- Postern+ in the header (see src/main.js) ---------- */
+
+if (/(?:^|;\s*)postern_plus=1(?:;|$)/.test(document.cookie)) {
+  for (const entry of document.querySelectorAll("[data-plus-entry]")) {
+    entry.href = entry.dataset.portal;
+    entry.setAttribute("aria-label", entry.dataset.labelIn);
+    const action = entry.querySelector("[data-plus-action]");
+    if (action) action.textContent = action.dataset.textIn;
+  }
 }
 
 /* ---------- Install method selector ---------- */
@@ -217,7 +250,7 @@ if (search) {
     if (!index) {
       const p = document.createElement("p");
       p.className = "search-empty";
-      p.textContent = "Loading the search index…";
+      p.textContent = T.loading;
       results.append(p);
       load().then(() => input.value.trim() === q && render());
       return;
@@ -227,13 +260,13 @@ if (search) {
     if (!hits.length) {
       const p = document.createElement("p");
       p.className = "search-empty";
-      p.textContent = `Nothing found for "${q}".`;
+      p.textContent = T.nothing(q);
       results.append(p);
       return;
     }
     const list = document.createElement("ol");
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Search results");
+    list.setAttribute("aria-label", T.results);
     for (const { e } of hits) {
       const li = document.createElement("li");
       const a = document.createElement("a");

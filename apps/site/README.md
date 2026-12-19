@@ -73,6 +73,35 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 The JSON-LD block in `index.html` is data, not a script, so the CSP above does not need
 `'unsafe-inline'`.
 
+## Languages and shared parts
+
+The site is in English and German. Every English page `/x/` has a German twin `/de/x/`
+(`de/index.html`, `de/download/`, `de/privacy/`, `de/plus/`, `de/404.html`). German copy uses
+the informal "du" and the glossary in `docs/dev/private/GLOSSARY-DE.md` (main checkout).
+
+The header, footer and icon sprite live once, in `chrome/` (`header.en.html`,
+`header.de.html`, `footer.*.html`, `sprite.html`). Pages mark where they go with
+`<!--@sprite-->`, `<!--@header-->`, `<!--@footer-->` and, in `<head>`, `<!--@alternates-->`
+(the hreflang links); `chrome/index.mjs` fills them in at build time from the page's
+`<html lang>` and path, and the docs use the same parts. The language switch in the header and
+footer goes to the same page in the other language.
+
+German docs: `docs/de/<same path>.md` becomes `/docs/de/<page>/` in the build, which the docs
+host serves as `https://docs.posternmail.app/de/<page>/` (`/de/docs/...` on the site redirects
+there). A page without a German file is built from the English text, with a note, a canonical
+link to the English page and no hreflang. Section labels come from `docs/de/nav.json` (same
+shape as `docs/nav.json`) if it exists, else from the list in `docs-plugin/render.mjs`.
+
+## Postern+
+
+`/plus/` sells the hosted Hub (portal at `https://plus.posternmail.app`). The **Postern+** entry
+in the header links to the portal's sign-in page; `src/main.js` (and `src/docs.js`) send it to
+the account instead when the portal's non-secret hint cookie `postern_plus=1` is present. The
+site itself still sets no cookies. Plan buttons link to
+`/signup?plan=plus|family&period=month|year` (German pages add `&lang=de`). The monthly / yearly
+switch is two radio buttons and CSS `:has()`, so it works without scripts. The yellow of the
+plus: `--plus` (`#B38600` on light, `#F5C518` on dark), only for the mark; `--plus-ink` for text.
+
 ## Look and copy
 
 - A product page, not a readme: a short centred headline, the app itself as the hero, few

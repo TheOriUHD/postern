@@ -112,7 +112,9 @@ restore](admin/backups.md).
 ## What Postern does not do
 
 - **Host your mail.** You need a mailbox at a provider or on your own mail server.
-- **Run as a service for you.** There is no hosted Postern; you run the Hub.
+- **Require a server of your own.** You can run the Hub yourself, or let
+  [Postern+](https://posternmail.app/plus/) run it for you: the same Hub, hosted, with your data
+  sealed by an encryption password only you know.
 - **Phone home.** The Hub and the apps have no telemetry. Their only connections are to your
   mail providers, your Hub and, if you use push, the relay.
 

@@ -21,6 +21,7 @@ import python from "highlight.js/lib/languages/python";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
+import { chrome as siteParts } from "../chrome/index.mjs";
 
 for (const [name, lang] of Object.entries({ bash, diff, dockerfile, go, http, ini, javascript, json, nginx, powershell, python, typescript, xml, yaml })) {
   hljs.registerLanguage(name, lang);
@@ -53,11 +54,104 @@ export const METHODS = [
 ];
 const METHOD = Object.fromEntries(METHODS.map((m) => [m.id, m]));
 
-const ALERTS = { NOTE: "Note", TIP: "Tip", IMPORTANT: "Important", WARNING: "Warning", CAUTION: "Caution" };
-const BOXES = [
-  ["Check:", "check"],
-  ["If it did not work:", "fix"],
-];
+/** The two languages of the docs. English pages are docs/<file>, German ones docs/de/<file>. */
+export const DOC_LANGS = ["en", "de"];
+const METHOD_LABELS_DE = {
+  docker: { label: "Docker Compose", short: "Docker" },
+  debian: { label: "Debian und Ubuntu", short: "Debian" },
+  fedora: { label: "Fedora und RHEL", short: "Fedora" },
+  raspi: { label: "Raspberry Pi OS", short: "Raspberry Pi" },
+  windows: { label: "Windows (Dienst)", short: "Windows" },
+  desktop: { label: "Linux-App (eingebauter Hub)", short: "Desktop-App" },
+};
+/** Section labels of docs/nav.json in German, unless docs/de/nav.json names them. */
+const SECTIONS_DE = {
+  "Start here": "Erste Schritte",
+  "Reaching your Hub": "Deinen Hub erreichen",
+  "Connect mailboxes": "Postfächer verbinden",
+  Apps: "Apps",
+  "Using Postern": "Postern benutzen",
+  Rules: "Regeln",
+  "Push relay": "Push-Relay",
+  Administration: "Verwaltung",
+  Reference: "Referenz",
+  Security: "Sicherheit",
+  Help: "Hilfe",
+};
+
+/** Words of the docs' own interface, per language. */
+const UI = {
+  en: {
+    alerts: { NOTE: "Note", TIP: "Tip", IMPORTANT: "Important", WARNING: "Warning", CAUTION: "Caution" },
+    // Leads of the check and fix boxes ("> **Check:** ...").
+    boxes: [
+      ["Check:", "check"],
+      ["If it did not work:", "fix"],
+    ],
+    and: "and",
+    method: (id) => METHOD[id],
+    copy: "Copy",
+    anchor: "Link to this section",
+    codeLabels: {},
+    titleIndex: "Postern documentation",
+    titleSuffix: ": Postern docs",
+    mdTitle: "This page as Markdown",
+    skip: "Skip to content",
+    menu: "Menu",
+    sidebar: "Documentation",
+    search: "Search the docs",
+    searchHint: "Results appear below as you type.",
+    pagesNav: "Docs pages",
+    onThisPage: "On this page",
+    pickerTitle: "How you run the Hub",
+    pickerNote: "Commands on every page follow this choice.",
+    pickerNoJs: "This page has instructions for several ways of running the Hub. Each is shown under its name.",
+    pager: "Previous and next page",
+    previous: "Previous",
+    next: "Next",
+    edit: "Edit this page on GitHub",
+    viewMd: "View as Markdown",
+    source: "Source",
+  },
+  de: {
+    alerts: { NOTE: "Hinweis", TIP: "Tipp", IMPORTANT: "Wichtig", WARNING: "Warnung", CAUTION: "Vorsicht" },
+    boxes: [
+      ["Check:", "check"],
+      ["Prüfen:", "check"],
+      ["Kontrolle:", "check"],
+      ["If it did not work:", "fix"],
+      ["Wenn es nicht geklappt hat:", "fix"],
+      ["Falls es nicht geklappt hat:", "fix"],
+      ["Hat es nicht geklappt?", "fix"],
+    ],
+    and: "und",
+    method: (id) => METHOD_LABELS_DE[id],
+    copy: "Kopieren",
+    anchor: "Link zu diesem Abschnitt",
+    codeLabels: { ini: "Konfiguration", env: "Konfiguration", toml: "Konfiguration", systemd: "Konfiguration" },
+    titleIndex: "Postern Dokumentation",
+    titleSuffix: ": Postern Doku",
+    mdTitle: "Diese Seite als Markdown",
+    skip: "Zum Inhalt springen",
+    menu: "Menü",
+    sidebar: "Dokumentation",
+    search: "Doku durchsuchen",
+    searchHint: "Die Ergebnisse erscheinen beim Tippen darunter.",
+    pagesNav: "Seiten der Doku",
+    onThisPage: "Auf dieser Seite",
+    pickerTitle: "So betreibst du den Hub",
+    pickerNote: "Die Befehle auf allen Seiten richten sich nach dieser Auswahl.",
+    pickerNoJs: "Diese Seite beschreibt mehrere Arten, den Hub zu betreiben. Jede steht unter ihrem Namen.",
+    pager: "Vorherige und nächste Seite",
+    previous: "Zurück",
+    next: "Weiter",
+    edit: "Diese Seite auf GitHub bearbeiten",
+    viewMd: "Als Markdown ansehen",
+    source: "Quelle",
+    fallback: "Diese Seite gibt es noch nicht auf Deutsch. Hier ist die englische Fassung.",
+    fallbackMd: "Diese Seite gibt es noch nicht auf Deutsch; der Text ist die englische Fassung.",
+  },
+};
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -97,7 +191,7 @@ function docsHostPath(path) {
 
 /**
  * Rewrites the root-relative links of a docs page for the docs host: /docs/x/ becomes /x/,
- * the site's own pages (/, /#features, /download/, /privacy/) become absolute links to the
+ * the site's own pages (/, /#features, /download/, /privacy/, /plus/, /de/...) become absolute links to the
  * site, and shared files (/assets/, /fonts/, /theme.js) stay as they are (the docs Worker
  * serves them from the same build).
  */
@@ -105,21 +199,23 @@ function forDocsHost(html) {
   return html
     .replace(/(href|src|data-search-index)="(\/[^"]*)"/g, (whole, attr, path) => {
       if (path === "/docs" || path.startsWith("/docs/")) return `${attr}="${docsHostPath(path)}"`;
-      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
+      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy|plus|de)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
       return whole;
     });
 }
 
-/** File path in docs/ → page URL. */
-export function pageUrl(file) {
-  if (file === "index.md") return "/docs/";
-  return `/docs/${file.replace(/\.md$/, "")}/`;
+const docsRoot = (lang) => (lang === "de" ? "/docs/de/" : "/docs/");
+
+/** File path in docs/ (as listed in nav.json) → page URL in that language. */
+export function pageUrl(file, lang = "en") {
+  if (file === "index.md") return docsRoot(lang);
+  return `${docsRoot(lang)}${file.replace(/\.md$/, "")}/`;
 }
 /** Markdown copies of a page. The first one is the canonical one. */
-export function mdUrls(file) {
-  if (file === "index.md") return ["/docs/index.md"];
+export function mdUrls(file, lang = "en") {
+  if (file === "index.md") return [`${docsRoot(lang)}index.md`];
   const base = file.replace(/\.md$/, "");
-  return [`/docs/${base}.md`, `/docs/${base}/index.md`];
+  return [`${docsRoot(lang)}${base}.md`, `${docsRoot(lang)}${base}/index.md`];
 }
 
 function parseFrontmatter(raw, file) {
@@ -145,23 +241,50 @@ function parseFrontmatter(raw, file) {
   return { data, body: body.replace(/^\s+/, "") };
 }
 
-/** The pages listed in docs/nav.json, in order, with their section. */
-export function loadNav() {
+/**
+ * The pages listed in docs/nav.json, in order, with their section. In German every page of
+ * nav.json is there too: from docs/de/<file> when it exists (translated), else the English
+ * text under the German address with a note (fallback).
+ */
+export function loadNav(lang = "en") {
   const nav = JSON.parse(readFileSync(join(DOCS, "nav.json"), "utf8"));
+  const deNavPath = join(DOCS, "de", "nav.json");
+  const deNav = lang === "de" && existsSync(deNavPath) ? JSON.parse(readFileSync(deNavPath, "utf8")) : null;
+  const sections = nav.map((s, i) => ({
+    label: lang === "de" ? (deNav?.[i]?.label ?? SECTIONS_DE[s.label] ?? s.label) : s.label,
+    pages: s.pages,
+  }));
   const pages = [];
-  for (const section of nav) {
+  for (const section of sections) {
     for (const file of section.pages) {
       const path = join(DOCS, file);
       if (!existsSync(path)) throw new Error(`docs/nav.json lists ${file}, which does not exist`);
-      const raw = readFileSync(path, "utf8");
-      const { data, body } = parseFrontmatter(raw, file);
-      if (!data.description) throw new Error(`docs/${file}: frontmatter has no description`);
+      const translated = lang === "de" && existsSync(join(DOCS, "de", file));
+      const src = translated ? `de/${file}` : file;
+      const raw = readFileSync(join(DOCS, src), "utf8");
+      const { data, body } = parseFrontmatter(raw, src);
+      if (!data.description) throw new Error(`docs/${src}: frontmatter has no description`);
       const os = Array.isArray(data.os) ? data.os : data.os ? [data.os] : [];
-      for (const id of os) if (!METHOD[id]) throw new Error(`docs/${file}: unknown method "${id}" in os:`);
-      pages.push({ file, section: section.label, url: pageUrl(file), title: data.title, sidebar: data.sidebar || data.title, description: data.description, os, raw, body });
+      for (const id of os) if (!METHOD[id]) throw new Error(`docs/${src}: unknown method "${id}" in os:`);
+      pages.push({
+        file,
+        src,
+        lang,
+        // The language of the text: English for a German page that has no translation yet.
+        textLang: lang === "de" && !translated ? "en" : lang,
+        fallback: lang === "de" && !translated,
+        section: section.label,
+        url: pageUrl(file, lang),
+        title: data.title,
+        sidebar: data.sidebar || data.title,
+        description: data.description,
+        os,
+        raw,
+        body,
+      });
     }
   }
-  return { sections: nav, pages };
+  return { sections, pages };
 }
 
 /** Splits a page body into plain parts and `::: os` variant parts (outside code fences). */
@@ -203,12 +326,25 @@ function splitVariants(body, file) {
   return parts;
 }
 
-/** Resolves a link written in docs/<file> to { href, page?, anchor?, kind }. */
+/**
+ * Resolves a link written in docs/<src> to { href, page?, anchor?, kind }. A link to another
+ * page goes to that page in the language being built, whether it was written as docs/de/x.md
+ * or docs/x.md.
+ */
 function makeResolver(pagesByFile) {
   return function resolve(file, href, { absolute = false } = {}) {
     if (/^(https?:|mailto:|tel:)/.test(href)) return { href, kind: "external" };
-    if (href.startsWith("#")) return { href, kind: "self", anchor: href.slice(1) };
-    const [pathPart, anchor] = href.split("#");
+    // Anchors may be percent-encoded (#zur%C3%BCck): compare them decoded.
+    const decode = (a) => {
+      try {
+        return decodeURIComponent(a);
+      } catch {
+        return a;
+      }
+    };
+    if (href.startsWith("#")) return { href, kind: "self", anchor: decode(href.slice(1)) };
+    const [pathPart, rawAnchor] = href.split("#");
+    const anchor = rawAnchor === undefined ? undefined : decode(rawAnchor);
     if (href.startsWith("/")) {
       // Site-absolute links (e.g. /privacy/): kept, checked by check-dist.
       return { href: absolute ? publicUrl(href) : href, kind: "site" };
@@ -217,7 +353,7 @@ function makeResolver(pagesByFile) {
     const target = posix.normalize(posix.join(fromDir, decodeURIComponent(pathPart)));
     if (target.startsWith("docs/") && target.endsWith(".md")) {
       const rel = target.slice(5);
-      const page = pagesByFile.get(rel);
+      const page = pagesByFile.get(rel) ?? (rel.startsWith("de/") && pagesByFile.get(rel.slice(3))?.lang === "de" ? pagesByFile.get(rel.slice(3)) : undefined);
       if (page) {
         const url = (absolute ? publicUrl(page.url) : page.url) + (anchor ? `#${anchor}` : "");
         return { href: url, kind: "page", page, anchor };
@@ -235,7 +371,8 @@ function makeResolver(pagesByFile) {
   };
 }
 
-function createMarkdown(resolve) {
+function createMarkdown(resolve, lang = "en") {
+  const ui = UI[lang];
   const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
 
   // GitHub alerts and check/fix boxes: mark the blockquote before inline parsing.
@@ -247,7 +384,7 @@ function createMarkdown(resolve) {
       if (t[i + 1]?.type !== "paragraph_open" || inline?.type !== "inline") continue;
       const alert = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*\n?/.exec(inline.content);
       if (alert) {
-        t[i].meta = { box: alert[1].toLowerCase(), label: ALERTS[alert[1]] };
+        t[i].meta = { box: alert[1].toLowerCase(), label: ui.alerts[alert[1]] };
         inline.content = inline.content.slice(alert[0].length);
         if (!inline.content.trim()) {
           // "[!NOTE]" alone on its paragraph: drop the empty paragraph.
@@ -255,7 +392,7 @@ function createMarkdown(resolve) {
         }
         continue;
       }
-      for (const [lead, box] of BOXES) {
+      for (const [lead, box] of ui.boxes) {
         if (inline.content.startsWith(`**${lead}**`)) t[i].meta = { box };
       }
     }
@@ -292,7 +429,7 @@ function createMarkdown(resolve) {
   };
   rules.heading_close = (tokens, idx, _o, env) => {
     const h = env.headings[env.headings.length - 1];
-    return ` <a class="anchor" href="#${esc(h.id)}" aria-label="Link to this section">#</a></${tokens[idx].tag}>\n`;
+    return ` <a class="anchor" href="#${esc(h.id)}" aria-label="${ui.anchor}">#</a></${tokens[idx].tag}>\n`;
   };
 
   rules.fence = (tokens, idx, _o, env) => {
@@ -305,8 +442,8 @@ function createMarkdown(resolve) {
       if (!PLAIN.has(lang)) env.warnings.push(`unknown code language "${lang}"`);
       html = esc(code);
     }
-    const label = LABELS[lang] ?? (lang ? lang.toUpperCase() : "Text");
-    return `<div class="code${lang === "prompt" ? " code-wrap" : ""}" data-label="${esc(label)}"><pre><code class="hljs">${html}</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy</span></button></div>\n`;
+    const label = ui.codeLabels[lang] ?? LABELS[lang] ?? (lang ? lang.toUpperCase() : "Text");
+    return `<div class="code${lang === "prompt" ? " code-wrap" : ""}" data-label="${esc(label)}"><pre><code class="hljs">${html}</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">${ui.copy}</span></button></div>\n`;
   };
   rules.code_block = (tokens, idx, o, env, self) => rules.fence(tokens, idx, o, env, self);
 
@@ -338,15 +475,16 @@ function createMarkdown(resolve) {
   return md;
 }
 
-const methodNames = (ids) => {
-  const names = ids.map((id) => METHOD[id].label);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+const methodNames = (ids, lang = "en") => {
+  const ui = UI[lang];
+  const names = ids.map((id) => ui.method(id).label);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} ${ui.and} ${names.at(-1)}` : names[0];
 };
 
 /** Renders one page's body to HTML. */
 function renderBody(md, page, errors) {
-  const env = { file: page.file, slugs: new Map(), ids: new Set(), toc: [], headings: [], links: [], errors: [], warnings: [], inVariant: false };
-  const parts = splitVariants(page.body, page.file);
+  const env = { file: page.src, slugs: new Map(), ids: new Set(), toc: [], headings: [], links: [], errors: [], warnings: [], inVariant: false };
+  const parts = splitVariants(page.body, page.src);
   let html = "";
   let group = null;
   const closeGroup = () => {
@@ -376,12 +514,12 @@ function renderBody(md, page, errors) {
       group.covered.add(id);
     }
     env.inVariant = true;
-    html += `<div class="os-variant" data-os="${part.os.join(" ")}"><p class="os-label">${esc(methodNames(part.os))}</p>\n${md.render(part.text, env)}</div>\n`;
+    html += `<div class="os-variant" data-os="${part.os.join(" ")}"><p class="os-label">${esc(methodNames(part.os, page.lang))}</p>\n${md.render(part.text, env)}</div>\n`;
     env.inVariant = false;
   }
   closeGroup();
-  for (const e of env.errors) errors.push(`docs/${page.file}: ${e}`);
-  for (const w of env.warnings) console.warn(`docs/${page.file}: ${w}`);
+  for (const e of env.errors) errors.push(`docs/${page.src}: ${e}`);
+  for (const w of env.warnings) console.warn(`docs/${page.src}: ${w}`);
   return { html, toc: env.toc, ids: env.ids, links: env.links };
 }
 
@@ -398,13 +536,13 @@ function markdownCopy(page, resolve) {
     if (!fence) {
       const open = /^:::\s*os\s+(.+?)\s*$/.exec(line);
       if (open) {
-        lines.push(`**${methodNames(open[1].split(/[\s,]+/).filter(Boolean))}:**`);
+        lines.push(`**${methodNames(open[1].split(/[\s,]+/).filter(Boolean), page.lang)}:**`);
         continue;
       }
       if (/^:::\s*$/.test(line)) continue;
       lines.push(
         line.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, bang, text, href) => {
-          const r = resolve(page.file, href, { absolute: true });
+          const r = resolve(page.src, href, { absolute: true });
           if (r.error) return whole;
           return `${bang}[${text}](${r.kind === "self" ? publicUrl(page.url) + href : r.href})`;
         }),
@@ -412,7 +550,9 @@ function markdownCopy(page, resolve) {
     } else lines.push(line);
   }
   const body = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return `# ${page.title}\n\n> ${page.description}\n\nSource: ${publicUrl(page.url)}\n\n${body}\n`;
+  const ui = UI[page.lang];
+  const note = page.fallback ? `${ui.fallbackMd}\n\n` : "";
+  return `# ${page.title}\n\n> ${page.description}\n\n${ui.source}: ${publicUrl(page.url)}\n\n${note}${body}\n`;
 }
 
 function plainText(html) {
@@ -456,22 +596,19 @@ function gitDate(path) {
   }
 }
 
-/** Pieces of the site's own pages, so the docs share the exact header, footer and icons. */
-function siteChrome() {
-  const home = readFileSync(join(SITE_ROOT, "index.html"), "utf8");
-  const pick = (re, what) => {
-    const m = re.exec(home);
-    if (!m) throw new Error(`index.html: could not find the ${what} to reuse in the docs`);
-    return m[0];
-  };
-  const sprite = pick(/<svg class="sprite"[\s\S]*?<\/svg>/, "icon sprite");
-  let header = pick(/<header class="site-header">[\s\S]*?<\/header>/, "site header");
-  const footer = pick(/<footer class="site-footer">[\s\S]*?<\/footer>/, "site footer");
-  // In-page links of the home page (#features) must point at the home page from here.
+/**
+ * The site's header, footer and icons (apps/site/chrome/), so the docs share them exactly.
+ * `alt` is this page in the other language (a build path, /docs/de/x/).
+ */
+function siteChrome(lang, alt) {
+  const parts = siteParts(lang, { alt });
   // Links to the docs host become build paths again (forDocsHost makes them relative).
   const local = (html) => html.replaceAll(`href="${DOCS_SITE}/`, 'href="/docs/');
-  header = local(header).replace(/href="#/g, 'href="/#').replace(/<a href="\/docs\/">/, '<a href="/docs/" aria-current="page">');
-  return { sprite, header, footer: local(footer).replace(/href="#/g, 'href="/#') };
+  // The shared header and footer link to the home page's sections as /#x already, and
+  // in-page references (<use href="#i-moon">) must stay as they are.
+  const home = docsRoot(lang);
+  const header = local(parts.header).replace(`<a href="${home}">`, `<a href="${home}" aria-current="page">`);
+  return { sprite: parts.sprite, header, footer: local(parts.footer) };
 }
 
 const ICONS = `
@@ -479,42 +616,57 @@ const ICONS = `
   <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m5-5-5 5 5 5"/></symbol>`;
 
-function layout({ page, prev, next, body, toc, sections, pages, chrome, assets }) {
-  const canonical = publicUrl(page.url);
-  const title = page.file === "index.md" ? "Postern documentation" : `${page.title}: Postern docs`;
+function layout({ page, prev, next, body, toc, sections, pages, assets, translatedDe }) {
+  const ui = UI[page.lang];
+  const other = page.lang === "de" ? "en" : "de";
+  const chrome = siteChrome(page.lang, pageUrl(page.file, other));
+  // A German address without a translation points search engines at the English page.
+  const canonical = publicUrl(page.fallback ? pageUrl(page.file, "en") : page.url);
+  const hasBoth = translatedDe.has(page.file);
+  const alternates = hasBoth
+    ? [
+        `<link rel="alternate" hreflang="en" href="${publicUrl(pageUrl(page.file, "en"))}">`,
+        `<link rel="alternate" hreflang="de" href="${publicUrl(pageUrl(page.file, "de"))}">`,
+        `<link rel="alternate" hreflang="x-default" href="${publicUrl(pageUrl(page.file, "en"))}">`,
+      ].join("\n") + "\n"
+    : "";
+  const textLang = page.textLang !== page.lang ? ` lang="${page.textLang}"` : "";
+  const title = page.file === "index.md" ? ui.titleIndex : `${page.title}${ui.titleSuffix}`;
   const nav = sections
     .map((s) => {
       const items = s.pages
         .map((f) => pages.find((p) => p.file === f))
-        .map((p) => `<li><a href="${p.url}"${p === page ? ' aria-current="page"' : ""}>${esc(p.sidebar)}</a></li>`)
+        .map((p) => `<li><a href="${p.url}"${p === page ? ' aria-current="page"' : ""}${p.textLang !== p.lang ? ` lang="${p.textLang}"` : ""}>${esc(p.sidebar)}</a></li>`)
         .join("");
       const open = s.pages.includes(page.file);
       return `<div class="nav-group${open ? " is-current" : ""}"><p class="nav-title">${esc(s.label)}</p><ul>${items}</ul></div>`;
     })
     .join("\n");
   const tocHtml = toc.length
-    ? `<nav class="docs-toc" aria-labelledby="toc-title"><p class="toc-title" id="toc-title">On this page</p><ul>${toc
+    ? `<nav class="docs-toc" aria-labelledby="toc-title"><p class="toc-title" id="toc-title">${ui.onThisPage}</p><ul${textLang}>${toc
         .map((h) => `<li class="toc-${h.level}"><a href="#${esc(h.id)}">${esc(h.text)}</a></li>`)
         .join("")}</ul></nav>`
     : '<div class="docs-toc" aria-hidden="true"></div>';
   const picker = page.os.length
     ? `<div class="os-picker" data-os-picker data-methods="${page.os.join(" ")}" hidden>
-  <p class="os-picker-title" id="os-picker-title">How you run the Hub</p>
+  <p class="os-picker-title" id="os-picker-title">${ui.pickerTitle}</p>
   <div class="os-options" role="radiogroup" aria-labelledby="os-picker-title">${page.os
-    .map((id) => `<button type="button" role="radio" aria-checked="false" data-os-choice="${id}"><span class="long">${esc(METHOD[id].label)}</span><span class="short">${esc(METHOD[id].short)}</span></button>`)
+    .map((id) => `<button type="button" role="radio" aria-checked="false" data-os-choice="${id}"><span class="long">${esc(ui.method(id).label)}</span><span class="short">${esc(ui.method(id).short)}</span></button>`)
     .join("")}</div>
-  <p class="os-picker-note">Commands on every page follow this choice.</p>
+  <p class="os-picker-note">${ui.pickerNote}</p>
 </div>
-<p class="os-nojs">This page has instructions for several ways of running the Hub. Each is shown under its name.</p>`
+<p class="os-nojs">${ui.pickerNoJs}</p>`
     : "";
-  const pager = `<nav class="docs-pager" aria-label="Previous and next page">${
-    prev ? `<a class="pager-prev" href="${prev.url}" rel="prev"><span>Previous</span>${esc(prev.sidebar)}</a>` : "<span></span>"
-  }${next ? `<a class="pager-next" href="${next.url}" rel="next"><span>Next</span>${esc(next.sidebar)}</a>` : "<span></span>"}</nav>`;
+  const pagerLang = (p) => (p.textLang !== p.lang ? ` lang="${p.textLang}"` : "");
+  const pager = `<nav class="docs-pager" aria-label="${ui.pager}">${
+    prev ? `<a class="pager-prev" href="${prev.url}" rel="prev"><span>${ui.previous}</span><span class="pager-title"${pagerLang(prev)}>${esc(prev.sidebar)}</span></a>` : "<span></span>"
+  }${next ? `<a class="pager-next" href="${next.url}" rel="next"><span>${ui.next}</span><span class="pager-title"${pagerLang(next)}>${esc(next.sidebar)}</span></a>` : "<span></span>"}</nav>`;
+  const fallbackNote = page.fallback ? `<div class="callout callout-note docs-fallback"><p>${ui.fallback} <a href="${pageUrl(page.file, "en")}" hreflang="en">English</a></p></div>\n` : "";
   const css = assets.css.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n");
   const js = assets.js.map((src) => `<script type="module" src="${src}"></script>`).join("\n");
-  const md = mdUrls(page.file)[0];
+  const md = mdUrls(page.file, page.lang)[0];
   return `<!doctype html>
-<html lang="en">
+<html lang="${page.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -522,15 +674,16 @@ function layout({ page, prev, next, body, toc, sections, pages, chrome, assets }
 <meta name="description" content="${esc(page.description)}">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="${canonical}">
-<link rel="alternate" type="text/markdown" href="${md}" title="This page as Markdown">
+${alternates}<link rel="alternate" type="text/markdown" href="${md}" title="${ui.mdTitle}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Postern">
 <meta property="og:title" content="${esc(page.title)}">
 <meta property="og:description" content="${esc(page.description)}">
-<meta property="og:url" content="${canonical}">
+<meta property="og:url" content="${publicUrl(page.url)}">
 <meta property="og:image" content="${SITE}/og.png">
+<meta property="og:locale" content="${page.lang === "de" ? "de_DE" : "en_US"}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/theme.js"></script>
@@ -538,37 +691,37 @@ function layout({ page, prev, next, body, toc, sections, pages, chrome, assets }
 ${css}
 ${js}
 </head>
-<body class="docs-body" data-search-index="/docs/search-index.json">
-<a class="skip" href="#main">Skip to content</a>
+<body class="docs-body" data-search-index="${docsRoot(page.lang)}search-index.json">
+<a class="skip" href="#main">${ui.skip}</a>
 ${chrome.sprite.replace("</svg>", `${ICONS}\n</svg>`)}
 ${chrome.header}
 <div class="docs-bar">
-  <button class="docs-menu-btn" type="button" data-docs-menu aria-controls="docs-sidebar" aria-expanded="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>Menu</button>
+  <button class="docs-menu-btn" type="button" data-docs-menu aria-controls="docs-sidebar" aria-expanded="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>${ui.menu}</button>
   <p class="docs-bar-where">${esc(page.section)}</p>
 </div>
 <div class="docs-shell">
-  <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
+  <aside class="docs-sidebar" id="docs-sidebar" aria-label="${ui.sidebar}">
     <div class="docs-search" data-search hidden>
-      <label class="docs-search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only">Search the docs</span><input type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" data-search-input aria-controls="search-results" aria-describedby="search-hint"><kbd aria-hidden="true">/</kbd></label>
-      <p class="sr-only" id="search-hint">Results appear below as you type.</p>
+      <label class="docs-search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only">${ui.search}</span><input type="search" placeholder="${ui.search}" autocomplete="off" spellcheck="false" data-search-input aria-controls="search-results" aria-describedby="search-hint"><kbd aria-hidden="true">/</kbd></label>
+      <p class="sr-only" id="search-hint">${ui.searchHint}</p>
       <div class="docs-search-results" id="search-results" role="region" aria-live="polite" data-search-results hidden></div>
     </div>
-    <nav class="docs-nav" aria-label="Docs pages">
+    <nav class="docs-nav" aria-label="${ui.pagesNav}">
 ${nav}
     </nav>
   </aside>
   <main id="main" class="docs-main">
     <article class="docs-article">
       <p class="docs-section">${esc(page.section)}</p>
-      <h1>${esc(page.title)}</h1>
-      <p class="docs-lead">${esc(page.description)}</p>
-${picker}
-      <div class="docs-content">
+      <h1${textLang}>${esc(page.title)}</h1>
+      <p class="docs-lead"${textLang}>${esc(page.description)}</p>
+${fallbackNote}${picker}
+      <div class="docs-content"${textLang}>
 ${body}
       </div>
       <div class="docs-meta">
-        <a href="${REPO}/edit/main/docs/${page.file}" rel="noopener">Edit this page on GitHub</a>
-        <a href="${md}">View as Markdown</a>
+        <a href="${REPO}/edit/main/docs/${page.src}" rel="noopener">${ui.edit}</a>
+        <a href="${md}">${ui.viewMd}</a>
       </div>
 ${pager}
     </article>
@@ -588,37 +741,49 @@ ${chrome.footer}
 export function buildDocs(assets, { docsHost = true } = {}) {
   // docsHost: links for the docs host (the build); off for `vite dev`, which serves /docs/.
   const forHost = docsHost ? forDocsHost : (html) => html;
-  const { sections, pages } = loadNav();
-  const byFile = new Map(pages.map((p) => [p.file, p]));
-  const resolve = makeResolver(byFile);
-  const md = createMarkdown(resolve);
-  const chrome = siteChrome();
   const errors = [];
   const files = new Map();
-  const rendered = pages.map((page) => ({ page, ...renderBody(md, page, errors) }));
-  const idsByUrl = new Map(rendered.map((r) => [r.page.url, r.ids]));
+  const built = {};
+  // German first, so the English pages know which of them have a translation (hreflang).
+  for (const lang of ["de", "en"]) {
+    const { sections, pages } = loadNav(lang);
+    const byFile = new Map(pages.map((p) => [p.file, p]));
+    const resolve = makeResolver(byFile);
+    const md = createMarkdown(resolve, lang);
+    const rendered = pages.map((page) => ({ page, ...renderBody(md, page, errors) }));
+    const idsByUrl = new Map(rendered.map((r) => [r.page.url, r.ids]));
+    const translatedDe = new Set((built.de?.pages ?? pages).filter((p) => p.lang === "de" && !p.fallback).map((p) => p.file));
 
-  for (const page of pages) {
-    if (page.raw.includes("—")) errors.push(`docs/${page.file}: contains an em dash`);
-  }
-  // Links between pages and to anchors.
-  for (const r of rendered) {
-    for (const link of r.links) {
-      if (link.kind === "self" && link.anchor && !r.ids.has(link.anchor)) errors.push(`docs/${r.page.file}: no heading for #${link.anchor}`);
-      if (link.kind === "page" && link.anchor && !idsByUrl.get(link.page.url).has(link.anchor)) errors.push(`docs/${r.page.file}: ${link.raw}: no heading for #${link.anchor} in docs/${link.page.file}`);
+    for (const page of pages) {
+      if (!page.fallback && page.raw.includes("—")) errors.push(`docs/${page.src}: contains an em dash`);
     }
-  }
+    // Links between pages and to anchors. A German page and an English one under a German
+    // address have different headings, so an anchor between them is only a warning.
+    for (const r of rendered) {
+      for (const link of r.links) {
+        if (link.kind === "self" && link.anchor && !r.ids.has(link.anchor)) errors.push(`docs/${r.page.src}: no heading for #${link.anchor}`);
+        if (link.kind === "page" && link.anchor && !idsByUrl.get(link.page.url).has(link.anchor)) {
+          const problem = `docs/${r.page.src}: ${link.raw}: no heading for #${link.anchor} in docs/${link.page.src}`;
+          if (r.page.fallback !== link.page.fallback) console.warn(problem);
+          else errors.push(problem);
+        }
+      }
+    }
 
-  const search = [];
-  rendered.forEach((r, i) => {
-    const html = layout({ page: r.page, prev: pages[i - 1], next: pages[i + 1], body: r.html, toc: r.toc, sections, pages, chrome, assets });
-    files.set(r.page.url === "/docs/" ? "docs/index.html" : `${r.page.url.slice(1)}index.html`, forHost(html));
-    const copy = markdownCopy(r.page, resolve);
-    for (const u of mdUrls(r.page.file)) files.set(u.slice(1), copy);
-    r.page.markdown = copy;
-    search.push(...searchEntries(r.page, r.html, docsHost));
-  });
-  files.set("docs/search-index.json", JSON.stringify(search));
+    const search = [];
+    rendered.forEach((r, i) => {
+      const html = layout({ page: r.page, prev: pages[i - 1], next: pages[i + 1], body: r.html, toc: r.toc, sections, pages, assets, translatedDe });
+      files.set(`${r.page.url.slice(1)}index.html`, forHost(html));
+      const copy = markdownCopy(r.page, resolve);
+      for (const u of mdUrls(r.page.file, lang)) files.set(u.slice(1), copy);
+      r.page.markdown = copy;
+      search.push(...searchEntries(r.page, r.html, docsHost));
+    });
+    files.set(`${docsRoot(lang).slice(1)}search-index.json`, JSON.stringify(search));
+    built[lang] = { sections, pages, byFile };
+  }
+  const { sections, pages, byFile } = built.en;
+  const dePages = built.de.pages.filter((p) => !p.fallback);
 
   const summary =
     "Postern is a self-hosted mail client in two parts: the Hub, one small Go server you run on your own Linux machine (Docker or systemd) or Windows machine (a Windows service), and web, desktop (macOS, Windows, Linux), iOS and Android apps that sign in to it. It connects to the mailboxes you already have (Gmail, Microsoft 365, iCloud, Yahoo, Fastmail, any IMAP/SMTP, JMAP); it is not a mail server. Unified inbox, Spaces, search, rules that run on the Hub while devices are off, phone push through the official relay or your own. No telemetry. Source-available under PolyForm Noncommercial 1.0.0. Beta: releases, installer and downloads at https://posternmail.app/download/; iPhone, iPad and Apple Watch apps in the App Store.";
@@ -661,9 +826,20 @@ export function buildDocs(assets, { docsHost = true } = {}) {
       { loc: `${SITE}/`, date: gitDate("apps/site/index.html") },
       { loc: `${SITE}/download/`, date: gitDate("apps/site/download/index.html") },
       { loc: `${SITE}/privacy/`, date: gitDate("apps/site/privacy/index.html") },
+      { loc: `${SITE}/plus/`, date: gitDate("apps/site/plus/index.html") },
+      { loc: `${SITE}/de/`, date: gitDate("apps/site/de/index.html") },
+      { loc: `${SITE}/de/download/`, date: gitDate("apps/site/de/download/index.html") },
+      { loc: `${SITE}/de/privacy/`, date: gitDate("apps/site/de/privacy/index.html") },
+      { loc: `${SITE}/de/plus/`, date: gitDate("apps/site/de/plus/index.html") },
     ]),
   );
-  files.set("docs/sitemap.xml", sitemap(pages.map((p) => ({ loc: publicUrl(p.url), date: gitDate(`docs/${p.file}`) }))));
+  files.set(
+    "docs/sitemap.xml",
+    sitemap([
+      ...pages.map((p) => ({ loc: publicUrl(p.url), date: gitDate(`docs/${p.file}`) })),
+      ...dePages.map((p) => ({ loc: publicUrl(p.url), date: gitDate(`docs/${p.src}`) })),
+    ]),
+  );
   files.set("docs/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${DOCS_SITE}/sitemap.xml\n`);
   return { files, errors, pages };
 }

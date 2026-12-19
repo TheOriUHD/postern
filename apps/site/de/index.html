@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postern: Postfächer einmal hinzufügen, auf jedem Gerät lesen</title>
+<meta name="description" content="Schluss damit, auf jedem Gerät dieselben Postfächer einzurichten. Füg sie einmal zu einem kleinen Server hinzu, der dir gehört, melde dich überall an, und sie sind da: Apps für iPhone, iPad, Apple Watch, Mac, Windows und Linux.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://posternmail.app/de/">
+<!--@alternates-->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Postern">
+<meta property="og:title" content="Postern: Postfächer einmal hinzufügen, auf jedem Gerät lesen">
+<meta property="og:description" content="Füg jedes Postfach einmal zu deinem eigenen Server hinzu. Dann meldest du dich auf irgendeinem Gerät an, und alle sind da, in echten Apps für iPhone, iPad, Apple Watch, Mac, Windows und Linux.">
+<meta property="og:url" content="https://posternmail.app/de/">
+<meta property="og:image" content="https://posternmail.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Das Postern-Logo neben dem gemeinsamen Posteingang der Web-App.">
+<meta property="og:locale" content="de_DE">
+<meta name="apple-itunes-app" content="app-id=6843372124">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Postern","url":"https://posternmail.app/de/","inLanguage":"de","description":"Ein selbst gehosteter Mail-Client: ein kleiner Server (der Hub), den du selbst betreibst oder von Postern+ hosten lässt, und Apps für Web, macOS, Windows, Linux, iOS und Android, die sich bei ihm anmelden.","applicationCategory":"CommunicationApplication","operatingSystem":"Linux (Server); Web, macOS, Windows, Linux, iOS, Android (Apps)","license":"https://polyformproject.org/licenses/noncommercial/1.0.0","isAccessibleForFree":true,"downloadUrl":["https://posternmail.app/de/download/","https://apps.apple.com/app/id6843372124"],"codeRepository":"https://github.com/TheOriUHD/postern","image":"https://posternmail.app/og.png","screenshot":["https://posternmail.app/img/inbox-light.webp","https://posternmail.app/img/rules.webp"]}</script>
+<link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/src/styles.css">
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<!--@sprite-->
+
+<!--@header-->
+
+<main id="main">
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-copy">
+      <h1 id="hero-title">Zehn Postfächer. Fünf Geräte. <span>Fünfzig Anmeldungen?</span></h1>
+      <p class="lead">Nicht mit Postern. Du fügst jedes Postfach einmal zu einem kleinen Server hinzu, der dir gehört. Dann meldest du dich auf irgendeinem Gerät an, und alle sind da, in einer echten App für iPhone, iPad, Apple Watch, Mac, Windows und Linux.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/de/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-quiet" href="#once">So funktioniert’s</a>
+      </div>
+      <p class="hero-note">Kostenlos für deine eigene Mail. Quellcode öffentlich. Keine Telemetrie.</p>
+    </div>
+    <div class="wrap wrap-wide">
+      <figure class="stage devices">
+        <img class="device-mac only-light" src="/img/app-mac-light-1100.webp" srcset="/img/app-mac-light-1100.webp 1100w, /img/app-mac-light.webp 2000w" sizes="(min-width: 1360px) 1000px, 82vw" width="2000" height="1250" fetchpriority="high" decoding="async" alt="Postern auf einem Mac: Arbeits- und Privatmail in einem Posteingang neben einer geöffneten Unterhaltung.">
+        <img class="device-mac only-dark" src="/img/app-mac-dark-1100.webp" srcset="/img/app-mac-dark-1100.webp 1100w, /img/app-mac-dark.webp 2000w" sizes="(min-width: 1360px) 1000px, 82vw" width="2000" height="1250" loading="lazy" decoding="async" alt="Postern auf einem Mac im dunklen Design: Arbeits- und Privatmail in einem Posteingang neben einer geöffneten E-Mail.">
+        <div class="device-phone"><img src="/img/app-iphone.webp" width="600" height="1304" decoding="async" alt="Postern auf einem iPhone mit dem Posteingang von drei Postfächern."></div>
+        <div class="device-watch"><img src="/img/app-watch.webp" width="422" height="514" decoding="async" alt="Postern auf einer Apple Watch mit den neuesten Unterhaltungen."></div>
+      </figure>
+    </div>
+    <div class="wrap">
+      <p class="works-with"><span>Funktioniert mit</span> <strong>Gmail</strong> <strong>Google Workspace</strong> <strong>Microsoft 365</strong> <strong>Outlook.com</strong> <strong>iCloud</strong> <strong>Fastmail</strong> <strong>Yahoo</strong> <strong>jedem IMAP-Server</strong></p>
+    </div>
+  </section>
+
+  <section class="section section-tint" id="once" aria-labelledby="once-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="once-title">Einmal einrichten. Überall angemeldet.</h2>
+        <p>Andere Mail-Apps lassen dich jedes Konto auf jedem Gerät neu hinzufügen, Passwort für Passwort. Postern hält sie an einem Ort, der dir gehört, und deine Geräte holen sie sich von dort.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Postfächer hinzufügen, einmal</h3><p>Gmail, Outlook, iCloud, Fastmail oder jedes IMAP-Konto kommt in deinen Hub, einen kleinen Server, den du betreibst.</p></li>
+        <li><h3>Auf einem Gerät anmelden</h3><p>Eine Anmeldung bei deinem Hub, oder du scannst einen QR-Code auf einem Gerät, das du schon nutzt. Du bestätigst, was dazukommt.</p></li>
+        <li><h3>Alles ist da</h3><p>Jedes Postfach, mit Signaturen, Regeln, Tags und Entwürfen. Keine Passwörter von Mail-Anbietern mehr eintippen.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="apps" aria-labelledby="apps-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="apps-title">Eine echte App auf jedem Bildschirm</h2>
+        <p>Nicht eine Website, in sechs Formen gepresst. Die Apps für Mac und Windows sind nativ, die für Smartphone und Watch sind für ihre Bildschirme gemacht, und sie funktionieren auch offline. Nutze Postern statt Apple Mail, Outlook oder Thunderbird.</p>
+      </div>
+      <ul class="platforms">
+        <li><div class="platform-head"><h3>Mac</h3><a class="status status-ready" href="/de/download/#macos">Download</a></div><p>Eine native App für macOS 15 oder neuer, auf Apple Silicon und Intel. Signiert und notarisiert, und sie aktualisiert sich selbst.</p></li>
+        <li><div class="platform-head"><h3>Windows</h3><a class="status status-ready" href="/de/download/#windows">Download</a></div><p>Eine native App für Windows 10 und 11, auf x64 und ARM64. Installiert sich ohne Adminrechte und aktualisiert sich selbst.</p></li>
+        <li><div class="platform-head"><h3>Linux</h3><a class="status status-ready" href="/de/download/#linux">Download</a></div><p>Die Web-App in einem Desktop-Fenster, als AppImage und .deb, mit Symbol im Infobereich und Systembenachrichtigungen.</p></li>
+        <li><div class="platform-head"><h3>iPhone und iPad</h3><a class="status status-ready" href="https://apps.apple.com/de/app/id6843372124">App Store</a></div><p>Push-Mitteilungen mit Archivieren und Als gelesen markieren, Wischgesten, Sperre mit Face ID und Lesen ohne Verbindung. Kostenlos im App Store, für iOS und iPadOS 16.4 oder neuer.</p></li>
+        <li><div class="platform-head"><h3>Apple Watch</h3><span class="status status-ready">Kommt mit der iPhone-App</span></div><p>Eine Begleit-App zur iPhone-App. Lies deinen Posteingang, antworte per Diktat oder mit einer Kurzantwort, archivieren und zurückstellen.</p></li>
+        <li><div class="platform-head"><h3>Android</h3><span class="status">Beta</span></div><p>Dieselbe App wie auf dem iPhone, gebaut für Android. Vorerst baust du sie selbst aus dem Quellcode.</p></li>
+        <li><div class="platform-head"><h3>Web</h3><span class="status status-ready">Inklusive</span></div><p>In deinen Hub eingebaut. Öffne seine Adresse in einem beliebigen Browser und melde dich an. Lässt sich auch als Web-App installieren.</p></li>
+      </ul>
+      <p class="more more-row"><a href="/de/download/">Apps laden<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a> <a href="https://docs.posternmail.app/de/apps/">Mehr über die Apps<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <section class="section section-tint" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="features-title">Gemacht für Leute mit mehr als einem Posteingang</h2>
+        <p>Arbeit, privat, die Familienadresse, das alte Konto, in das du noch reinschaust. Postern stellt sie nebeneinander, ohne sie durcheinanderzubringen.</p>
+      </div>
+
+      <div class="feature">
+        <div class="feature-text">
+          <h3>Alle Postfächer in einer Liste</h3>
+          <p>Lies alles in einem Posteingang, oder fasse Postfächer zu Bereichen wie Arbeit und Privat zusammen. Jedes Postfach hat in jeder Zeile seine eigene Farbe, damit du immer weißt, woher eine E-Mail kommt.</p>
+          <ul class="points">
+            <li>Antworten gehen von der Adresse raus, an die die E-Mail ging.</li>
+            <li>Geteilter Posteingang für Menschen, Benachrichtigungen und Newsletter.</li>
+            <li>Gemeinsame Ordner für Gesendet, Entwürfe, Archiv und Markiert.</li>
+          </ul>
+        </div>
+        <figure class="stage"><img src="/img/thread-1280.webp" srcset="/img/thread-1280.webp 1280w, /img/thread.webp 2560w" sizes="(min-width: 1100px) 760px, calc(100vw - 48px)" width="2560" height="1600" loading="lazy" decoding="async" alt="Eine Unterhaltung über ein Bewerbungsverfahren mit drei E-Mails von zwei Personen, neben der Liste des Posteingangs."></figure>
+      </div>
+
+      <div class="feature feature-flip">
+        <div class="feature-text">
+          <h3>Eine Suche, die weiß, wo du bist</h3>
+          <p>Durchsuche all deine Mail auf einmal oder nur das Postfach oder den Ordner, den du gerade offen hast. Ein Klick, und sie sucht wieder überall.</p>
+          <p>Grenze sie mit <code>from:</code>, <code>has:attachment</code> oder <code>older_than:30d</code> ein.</p>
+        </div>
+        <figure class="stage"><img src="/img/search-1280.webp" srcset="/img/search-1280.webp 1280w, /img/search.webp 2560w" sizes="(min-width: 1100px) 760px, calc(100vw - 48px)" width="2560" height="1600" loading="lazy" decoding="async" alt="Suchergebnisse für acme, auf ein Postfach beschränkt, mit einer Schaltfläche, um stattdessen alle E-Mails zu durchsuchen."></figure>
+      </div>
+
+      <div class="feature feature-phone">
+        <div class="feature-text">
+          <h3>Auf iPhone, iPad und Android</h3>
+          <p>Die Smartphone-Apps sind fürs Smartphone gebaut, keine Website im Rahmen. Wisch zum Archivieren oder Zurückstellen, archiviere direkt aus der Mitteilung und lies und schreib weiter, auch ohne Verbindung.</p>
+          <p>Ein Smartphone fügst du hinzu, indem du einen QR-Code auf einem Gerät scannst, das schon angemeldet ist.</p>
+        </div>
+        <figure class="stage stage-phone"><img src="/img/app-iphone.webp" width="600" height="1304" loading="lazy" decoding="async" alt="Der Posteingang der iPhone-App: Reiter für den geteilten Posteingang, Filter nach Postfach und Unterhaltungen in den Farben ihrer Postfächer."></figure>
+      </div>
+
+      <ul class="tiles">
+        <li><h3>Screener</h3><p>Neue Absender warten, bis du sie reinlässt.</p></li>
+        <li><h3>Zurückstellen und später senden</h3><p>Beides läuft auf deinem Server, deine Geräte dürfen also aus sein.</p></li>
+        <li><h3>Senden rückgängig</h3><p>Bis zu 30 Sekunden, um eine E-Mail zurückzuholen.</p></li>
+        <li><h3>Nachfassen</h3><p>Eine Erinnerung, wenn bis zum gewählten Tag niemand antwortet.</p></li>
+        <li><h3>Tastatur zuerst</h3><p>Kurzbefehle für alles und eine Befehlspalette.</p></li>
+        <li><h3>Passkeys</h3><p>Anmelden mit Passkey, Einmalcode oder Single Sign-on.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="rules" aria-labelledby="rules-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="rules-title">Regeln, die laufen, während deine Geräte aus sind</h2>
+        <p>Regeln greifen, sobald eine E-Mail ankommt, in jedem Postfach. Sie sortieren, taggen, leiten weiter, antworten und rufen Webhooks auf, und du kannst jede ausprobieren, bevor sie etwas ändert.</p>
+      </div>
+      <figure class="stage stage-plain"><img src="/img/rules-1280.webp" srcset="/img/rules-1280.webp 1280w, /img/rules.webp 2560w" sizes="(min-width: 1260px) 1120px, calc(100vw - 48px)" width="2560" height="2000" loading="lazy" decoding="async" alt="Der Regeleditor mit einer Regel im Testmodus, die Rechnungen taggt und an die Buchhaltung umleitet. Daneben zeigt eine Liste, welche neuen E-Mails passen und was die Regel tun würde."></figure>
+      <div class="cols-3">
+        <div>
+          <h3>Erst testen, dann handeln</h3>
+          <p>Eine Regel im Testmodus ändert nichts und protokolliert, was sie getan hätte. Prüf sie vorher an deinen 50 neuesten E-Mails.</p>
+        </div>
+        <div>
+          <h3>Nichts geht verloren</h3>
+          <p>E-Mails, die Regeln verschicken, laufen durch eine Warteschlange, die es erneut versucht, nie doppelt sendet und dich fragt, wenn sie unsicher ist.</p>
+        </div>
+        <div>
+          <h3>Schutz eingebaut</h3>
+          <p>Tageslimits und Schleifenschutz verhindern, dass ein Fehler jemanden zuschüttet. Die meisten Aktionen lassen sich rückgängig machen.</p>
+        </div>
+      </div>
+      <p class="more"><a href="https://docs.posternmail.app/de/rules/">Mehr über Regeln<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <section class="section section-tint" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="how-title">Ein kleiner Server, der dir gehört</h2>
+        <p>Der Hub ist ein einzelnes Programm auf einem Rechner, der eingeschaltet bleibt. Er verbindet sich mit deinen Postfächern, und deine Apps verbinden sich mit ihm.</p>
+      </div>
+      <div class="gate">
+        <div class="gate-side gate-from">
+          <h3>Deine Postfächer</h3>
+          <ul>
+            <li>Gmail und Google Workspace</li>
+            <li>Microsoft 365 und Outlook.com</li>
+            <li>iCloud, Yahoo und Fastmail</li>
+            <li>Jeder IMAP-Server</li>
+          </ul>
+        </div>
+        <div class="gate-art">
+          <svg viewBox="0 0 640 300" role="img" aria-labelledby="gate-desc">
+            <title id="gate-desc">Drei Linien für Postfächer laufen durch einen Torbogen mit der Aufschrift Hub und weiter zu deinen Apps.</title>
+            <g class="threads" fill="none" stroke-width="5" stroke-linecap="round">
+              <path class="t-blue" d="M8 64C130 64 150 206 242 206H398C490 206 510 64 632 64"/>
+              <path class="t-red" d="M8 156C130 156 150 229 242 229H398C490 229 510 156 632 156"/>
+              <path class="t-green" d="M8 266C130 266 150 252 242 252H398C490 252 510 266 632 266"/>
+            </g>
+            <g class="flow" fill="none" stroke-width="5" stroke-linecap="round" aria-hidden="true">
+              <path d="M8 64C130 64 150 206 242 206H398C490 206 510 64 632 64"/>
+              <path d="M8 156C130 156 150 229 242 229H398C490 229 510 156 632 156"/>
+              <path d="M8 266C130 266 150 252 242 252H398C490 252 510 266 632 266"/>
+            </g>
+            <path class="arch" d="M218 300V140a102 102 0 0 1 204 0v160h-24V140a78 78 0 0 0-156 0v160Z"/>
+            <rect class="hub-chip" x="270" y="140" width="100" height="40" rx="9"/>
+            <text class="hub-label" x="320" y="166" text-anchor="middle">Hub</text>
+          </svg>
+        </div>
+        <div class="gate-side gate-to">
+          <h3>Deine Apps</h3>
+          <ul>
+            <li>iPhone, iPad und Android</li>
+            <li>Mac, Windows und Linux</li>
+            <li>Web</li>
+          </ul>
+        </div>
+      </div>
+      <div class="cols-3">
+        <div>
+          <h3>Läuft auf fast allem</h3>
+          <p>Ein Heimserver, ein NAS, ein Raspberry Pi oder ein kleiner VPS. Er braucht keine offenen Ports und keine Domain.</p>
+        </div>
+        <div>
+          <h3>Funktioniert auch ohne Hub</h3>
+          <p>Desktop- und Smartphone-Apps sind vollwertige Mail-Clients. Sie lesen und senden weiter und synchronisieren, sobald der Hub wieder da ist.</p>
+        </div>
+        <div>
+          <h3>Eine Haustür</h3>
+          <p>Deine Geräte melden sich mit Passkey, Einmalcode oder Single Sign-on beim Hub an. Verlierst du eins, sperrst du es dort.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-dark" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="privacy-title">Deine Mail bleibt auf deinen Rechnern</h2>
+        <p>Mit deinem eigenen Hub brauchst du kein Postern-Konto, und nichts läuft über die Server des Projekts. Der Hub hält die Schlüssel zu deinen Postfächern, deshalb ist er darauf gebaut, sie sicher zu verwahren und mit so wenigen anderen wie möglich zu sprechen.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Keine Telemetrie</dt><dd>Keine Analyse und keine Nutzungsberichte, weder im Hub noch in einer App.</dd></div>
+        <div><dt>Verschlüsselt gespeichert</dt><dd>Passwörter, Tokens, E-Mail-Inhalte und Anhänge sind mit einem Schlüssel pro Person versiegelt.</dd></div>
+        <div><dt>Sicher zu öffnen</dt><dd>HTML-Mails werden auf dem Hub bereinigt und ohne Skripte angezeigt. Externe Bilder laden über einen Proxy, und bekannte Tracker werden entfernt.</dd></div>
+        <div><dt>Push nach deinen Regeln</dt><dd>Du entscheidest, ob Mitteilungen auf dem Smartphone Absender und Betreff zeigen oder gar nichts.</dd></div>
+        <div><dt>Geräte, die du sperren kannst</dt><dd>Jede angemeldete App steht in einer Liste. Sperrst du eine, löscht sie ihre Kopie deiner Mail.</dd></div>
+        <div><dt>Quellcode zum Nachlesen</dt><dd>Der Code ist öffentlich, und jede Version kommt mit Prüfsummen und Signaturen.</dd></div>
+      </dl>
+      <p class="more"><a href="https://docs.posternmail.app/de/security/">Bedrohungsmodell und Details zur Verschlüsselung<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <section class="section section-teaser" id="plus" aria-labelledby="plus-title">
+    <div class="wrap">
+      <div class="plus-teaser">
+        <div>
+          <p class="plus-badge"><span>Postern<span class="plus-sign">+</span></span><span class="tag">Beta</span></p>
+          <h2 id="plus-title">Keine Lust auf einen eigenen Server? Wir betreiben deinen Hub.</h2>
+          <p>Postern+ ist dasselbe Postern, von uns gehostet. Registrier dich im Browser, füg deine Postfächer einmal hinzu und nutze jede App. Deine Daten sind mit einem Verschlüsselungspasswort versiegelt, das nur du kennst.</p>
+          <div class="cta-row">
+            <a class="btn btn-plus" href="/de/plus/">Mehr über Postern+<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-quiet" href="/de/plus/#plans">Tarife</a>
+          </div>
+        </div>
+        <ul class="points">
+          <li>Kein Server zum Einrichten, Erreichen oder Aktualisieren.</li>
+          <li>Zero-Access-Verschlüsselung: Wir können deine Mail nicht lesen.</li>
+          <li>Ab 4 € im Monat nach 30 Tagen kostenlosem Test. Während der Beta kostenlos.</li>
+          <li>Jederzeit zum eigenen Hub wechseln.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-title">
+    <div class="wrap install">
+      <div class="install-text">
+        <h2 id="install-title">Richte ihn auf einem Rechner ein, der dir gehört</h2>
+        <p>Du brauchst einen Linux- oder Windows-Rechner, der eingeschaltet bleibt. Ein Befehl installiert den Hub, und die Anleitung führt dich durch jeden Schritt, vom ersten Befehl bis zum ersten Postfach.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://docs.posternmail.app/de/setup/">Zur Anleitung<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-quiet" href="https://docs.posternmail.app/de/setup-with-ai/">Von einem KI-Agenten einrichten lassen</a>
+        </div>
+      </div>
+      <div class="install-code">
+        <div class="code"><pre><code>curl -fsSL https://updates.posternmail.app/install | sudo sh</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Kopieren</span></button></div>
+        <p class="fine">Ein kurzer Assistent richtet den Hub in Docker oder als Systemdienst ein. Dann öffnest du seine Adresse, legst dein Konto an und <a href="/de/download/">lädst die Apps</a>.</p>
+        <p class="fine">Unter Windows Server oder Windows 10 und 11 in der PowerShell als Administrator (<a href="https://docs.posternmail.app/de/setup-windows/">Einrichtung unter Windows</a>):</p>
+        <div class="code"><pre><code>irm https://updates.posternmail.app/install.ps1 | iex</code></pre><button class="copy" type="button" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Kopieren</span></button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-faq" id="faq" aria-labelledby="faq-title">
+    <div class="wrap wrap-narrow">
+      <h2 id="faq-title">Fragen</h2>
+      <div class="faq">
+        <details>
+          <summary>Ist es kostenlos?</summary>
+          <p>Deinen eigenen Hub zu betreiben ist kostenlos, ohne Konto beim Projekt. Du darfst ihn für deine eigene Mail nutzen, auch für Arbeitsmail. Postern zu verkaufen oder als Dienst für andere zu betreiben ist nicht erlaubt. Wenn du keinen Server betreiben willst, hostet <a href="/de/plus/">Postern+</a> deinen Hub gegen eine monatliche Gebühr, und während der Beta kostenlos.</p>
+        </details>
+        <details>
+          <summary>Ist es Open Source?</summary>
+          <p>Der Quellcode ist öffentlich, unter der <a href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial License 1.0.0</a>, mit einer zusätzlichen Erlaubnis, es für deine eigene Mail zu jedem Zweck zu nutzen. Nach der Definition der OSI ist das keine Open-Source-Lizenz.</p>
+        </details>
+        <details>
+          <summary>Ersetzt Postern meinen Mail-Anbieter?</summary>
+          <p>Nein. Postern ist ein Mail-Client. Deine Adressen bleiben bei Gmail, Microsoft, Fastmail oder deinem eigenen Mailserver, und Postern verbindet sich mit ihnen.</p>
+        </details>
+        <details>
+          <summary>Brauche ich einen Server?</summary>
+          <p>Nur wenn du den Hub selbst betreibst. Dann brauchst du einen Rechner, der eingeschaltet bleibt: einen Heimserver, ein NAS, einen Raspberry Pi, einen VPS oder einen Windows-Rechner. Für Mail braucht er keine eingehenden Ports, er funktioniert also hinter einem normalen Router. Mit <a href="/de/plus/">Postern+</a> betreiben wir ihn für dich.</p>
+        </details>
+        <details>
+          <summary>Wo landen meine Postfach-Passwörter?</summary>
+          <p>Sie liegen verschlüsselt auf deinem Hub. Desktop- und Smartphone-Apps holen sie einmal, nachdem du das Gerät bestätigt hast, und bewahren sie im sicheren Speicher des Systems auf. Sperrst du ein Gerät, löscht es seine Kopie.</p>
+        </details>
+        <details>
+          <summary>Ist es fertig?</summary>
+          <p>Postern ist in der Beta. Es funktioniert im Alltag, aber rechne bis 1.0 mit Ecken und Kanten und mit Änderungen, die nicht rückwärtskompatibel sind. Mach Backups von deinem Hub.</p>
+        </details>
+      </div>
+      <p class="more"><a href="https://docs.posternmail.app/de/faq/">Weitere Fragen<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <section class="closing" aria-labelledby="closing-title">
+    <div class="wrap">
+      <svg class="closing-mark" aria-hidden="true"><use href="#mark"/></svg>
+      <h2 id="closing-title">Füg deine Postfächer ein letztes Mal hinzu.</h2>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/de/download/">Download<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-quiet" href="https://docs.posternmail.app/de/setup/">Zur Anleitung</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!--@footer-->
+</body>
+</html>
