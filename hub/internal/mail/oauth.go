@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -443,6 +444,15 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 		return
 	}
 	returnTo := f.data.Origin + cleanReturnTo(f.data.ReturnTo)
+	// Started on an alias (Postern+ webmail.posternmail.app): the browser is signed in there, not
+	// on the Hub's own address, where the sign-in service sends it back. Hand the answer over to
+	// the alias before using the flow up.
+	if f.data.Origin != "" && httpx.AliasHost(r, s.d.Config) == "" && httpx.PrincipalFrom(ctx) == nil {
+		if u, err := url.Parse(f.data.Origin); err == nil && u.Host != "" && slices.Contains(s.d.Config.PublicAliases, strings.ToLower(u.Host)) {
+			http.Redirect(w, r, f.data.Origin+r.URL.Path+"?"+r.URL.RawQuery, http.StatusFound)
+			return
+		}
+	}
 	if f.status != "pending" || s.nowUTC().After(f.expires) {
 		fail(returnTo, "This sign-in link has expired. Please try again.")
 		return

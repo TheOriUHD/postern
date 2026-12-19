@@ -124,6 +124,39 @@ func TestWebmail(t *testing.T) {
 		t.Fatal("no routing cookie on the webmail host")
 	}
 
+	// Adding Gmail from webmail: Google's answer comes back (through the service) to the Hub's own
+	// address, where this browser isn't signed in; the Hub hands it to webmail, which is.
+	r = owner.do("POST", cfg.WebmailURL+"/api/v1/mailboxes/oauth/start", map[string]string{"provider": "gmail", "returnTo": "/settings/mail"},
+		map[string]string{"X-MC-Client": "web", "Origin": cfg.WebmailURL})
+	e.want(r, 200, "oauth start on webmail")
+	var st struct {
+		AuthURL string `json:"authUrl"`
+	}
+	r.decode(t, &st)
+	au, _ := url.Parse(st.AuthURL)
+	state := au.Query().Get("state")
+	if state == "" {
+		t.Fatalf("no state in %s", st.AuthURL)
+	}
+	res, err = noFollow.Get(sess.Hub.URL + "/api/v1/oauth/callback/google?state=" + url.QueryEscape(state) + "&error=access_denied")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	back := res.Header.Get("Location")
+	if res.StatusCode != 302 || !strings.HasPrefix(back, cfg.WebmailURL+"/api/v1/oauth/callback/google?") {
+		t.Fatalf("callback on the Hub's address: %d %q", res.StatusCode, back)
+	}
+	res, err = noFollow.Get(back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	// Signed in there: the Hub got as far as Google's answer (cancelled here), back on webmail.
+	if loc := res.Header.Get("Location"); res.StatusCode != 302 || !strings.HasPrefix(loc, cfg.WebmailURL+"/settings/mail?mailboxError=") || !strings.Contains(loc, "cancelled") {
+		t.Fatalf("callback on webmail: %d %q", res.StatusCode, loc)
+	}
+
 	// A ticket works once.
 	res, err = noFollow.Get(cfg.URL + "/webmail?next=%2Fmail")
 	if err != nil {
