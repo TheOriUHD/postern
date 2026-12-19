@@ -133,6 +133,9 @@ private struct MailColumns: View {
         .sheet(isPresented: $model.showingSettings) {
             SettingsView(model: model)
         }
+        .sheet(isPresented: $model.showingSubscriptions) {
+            SubscriptionsView(model: model)
+        }
         .confirmationDialog("Delete forever?", isPresented: Binding(get: { model.confirmDelete != nil }, set: { if !$0 { model.confirmDelete = nil } }), titleVisibility: .visible) {
             Button("Delete Forever", role: .destructive) {
                 if let ids = model.confirmDelete { model.deleteForever(ids) }

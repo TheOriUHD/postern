@@ -241,6 +241,26 @@
         }
       }
     },
+    "%lld in Inbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld im Posteingang"
+          }
+        }
+      }
+    },
+    "%lld mails in 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mails in 30 Tagen"
+          }
+        }
+      }
+    },
     "%lld minutes" : {
       "localizations" : {
         "en" : {
@@ -337,6 +357,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", außer "
+          }
+        }
+      }
+    },
+    "1 mail in 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Mail in 30 Tagen"
           }
         }
       }
@@ -881,6 +911,16 @@
         }
       }
     },
+    "Archive All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle archivieren"
+          }
+        }
+      }
+    },
     "Archived" : {
       "localizations" : {
         "de" : {
@@ -1057,6 +1097,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blockiert"
+          }
+        }
+      }
+    },
+    "Blocked %@. Their mail goes to Junk from now on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ blockiert. Neue Mails von dieser Adresse landen ab jetzt im Spam."
+          }
+        }
+      }
+    },
+    "Blocked %lld senders. Their mail goes to Junk from now on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Absender blockiert. Neue Mails von ihnen landen ab jetzt im Spam."
           }
         }
       }
@@ -1721,6 +1781,16 @@
         }
       }
     },
+    "Couldn’t load your subscriptions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Abos konnten nicht geladen werden"
+          }
+        }
+      }
+    },
     "Couldn’t open the attachment: %@" : {
       "localizations" : {
         "de" : {
@@ -1837,6 +1907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine E-Mails konnten nicht entsperrt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "Couldn’t unsubscribe: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbestellen hat nicht geklappt: %@"
           }
         }
       }
@@ -3491,6 +3571,16 @@
         }
       }
     },
+    "Mailing lists and newsletters that wrote to you in the last year, the busiest first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mailinglisten und Newsletter, die dir im letzten Jahr geschrieben haben, die fleißigsten zuerst."
+          }
+        }
+      }
+    },
     "Manage account" : {
       "localizations" : {
         "de" : {
@@ -4021,6 +4111,16 @@
         }
       }
     },
+    "No mailing lists or newsletters in the last year." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im letzten Jahr keine Mailinglisten oder Newsletter."
+          }
+        }
+      }
+    },
     "No recipient" : {
       "localizations" : {
         "de" : {
@@ -4147,6 +4247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nichts"
+          }
+        }
+      }
+    },
+    "Nothing from here is in your Inbox." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davon ist nichts in deinem Posteingang."
           }
         }
       }
@@ -5411,6 +5521,16 @@
         }
       }
     },
+    "Search Subscriptions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos durchsuchen"
+          }
+        }
+      }
+    },
     "Search mail" : {
       "localizations" : {
         "de" : {
@@ -5747,6 +5867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Festlegen…"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigen"
           }
         }
       }
@@ -6141,12 +6271,32 @@
         }
       }
     },
+    "Still Subscribed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch abonniert"
+          }
+        }
+      }
+    },
     "Subject" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Betreff"
+          }
+        }
+      }
+    },
+    "Subscriptions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos"
           }
         }
       }
@@ -6707,6 +6857,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Absender wird gebeten, dir keine E-Mails mehr zu schicken."
+          }
+        }
+      }
+    },
+    "The sender is asked to stop sending you these emails. Postern sends the request itself, by web or by email." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Absender wird gebeten, dir diese E-Mails nicht mehr zu schicken. Postern schickt die Anfrage selbst, übers Web oder per E-Mail."
+          }
+        }
+      }
+    },
+    "The sender is asked to stop. Postern sends the request itself, by web or by email, from the mailbox the mail arrived at." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Absender wird gebeten, aufzuhören. Postern schickt die Anfrage selbst, übers Web oder per E-Mail, von dem Postfach, bei dem die Mail ankam."
+          }
+        }
+      }
+    },
+    "The sender’s unsubscribe page is open in Safari. Finish there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Abmeldeseite des Absenders ist in Safari geöffnet. Schließe den Vorgang dort ab."
           }
         }
       }
@@ -7471,12 +7651,122 @@
         }
       }
     },
+    "Unsubscribe and Archive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbestellen und archivieren"
+          }
+        }
+      }
+    },
+    "Unsubscribe email sent to %@. Archived." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelde-E-Mail an %@ gesendet. Archiviert."
+          }
+        }
+      }
+    },
+    "Unsubscribe email sent to %@. You shouldn’t get more mail from this list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelde-E-Mail an %@ gesendet. Du solltest von dieser Liste keine Mails mehr bekommen."
+          }
+        }
+      }
+    },
+    "Unsubscribe email sent. Archived." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelde-E-Mail gesendet. Archiviert."
+          }
+        }
+      }
+    },
+    "Unsubscribe email sent. You shouldn’t get more mail from this list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelde-E-Mail gesendet. Du solltest von dieser Liste keine Mails mehr bekommen."
+          }
+        }
+      }
+    },
     "Unsubscribe from %@?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ abbestellen?"
+          }
+        }
+      }
+    },
+    "Unsubscribe from %lld lists?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Listen abbestellen?"
+          }
+        }
+      }
+    },
+    "Unsubscribed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbestellt"
+          }
+        }
+      }
+    },
+    "Unsubscribed and archived" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbestellt und archiviert"
+          }
+        }
+      }
+    },
+    "Unsubscribed from %lld lists." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Listen abbestellt."
+          }
+        }
+      }
+    },
+    "Unsubscribed. You shouldn’t get more mail from this list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbestellt. Du solltest von dieser Liste keine Mails mehr bekommen."
+          }
+        }
+      }
+    },
+    "Unsubscribe…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbestellen …"
           }
         }
       }
@@ -8437,6 +8727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ist vorhanden"
+          }
+        }
+      }
+    },
+    "last %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zuletzt %@"
           }
         }
       }

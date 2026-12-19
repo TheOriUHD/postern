@@ -60,12 +60,15 @@ struct ConversationView: View {
             Text("New mail from this address will go straight to Spam. You can unblock it from any of its conversations.")
         }
         .alert("Unsubscribe from \(unsubscribing?.displayName ?? "")?", isPresented: Binding(get: { unsubscribing != nil }, set: { if !$0 { unsubscribing = nil } }), presenting: unsubscribing) { sender in
-            Button("Unsubscribe", role: .destructive) {
-                model.act([.unsubscribe(threadId: detail.threadId)], note: String(localized: "Asked \(sender.displayName) to stop"))
+            Button("Unsubscribe and Archive", role: .destructive) {
+                model.unsubscribe(threadId: detail.threadId, sender: sender.displayName, archive: true)
+            }
+            Button("Unsubscribe") {
+                model.unsubscribe(threadId: detail.threadId, sender: sender.displayName, archive: false)
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("The sender is asked to stop sending you these emails.")
+            Text("The sender is asked to stop sending you these emails. Postern sends the request itself, by web or by email.")
         }
         .onChange(of: detail.messages.isEmpty && !detail.isLoading) { _, gone in
             if gone, detail.error == nil { model.openThread = nil }

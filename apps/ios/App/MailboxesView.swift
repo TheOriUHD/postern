@@ -40,6 +40,13 @@ struct MailboxesView: View {
                         row(.scheduled, String(localized: "Scheduled"), "clock.arrow.circlepath", count: store.pendingOutbox.count)
                     }
                 }
+                // Opens a sheet, not a list: every mailing list and newsletter.
+                Button {
+                    model.showingSubscriptions = true
+                } label: {
+                    Label("Subscriptions", systemImage: "newspaper")
+                }
+                .foregroundStyle(.primary)
             }
 
             ForEach(visibleMailboxes) { mailbox in
