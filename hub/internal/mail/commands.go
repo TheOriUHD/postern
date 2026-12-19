@@ -473,6 +473,9 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		}
 		return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return m.InSpam }), provider.OpNotSpam, opParams{})
 
+	case "thread.reportPhishing":
+		return s.reportPhishing(ctx, tx, userID, c)
+
 	case "thread.delete":
 		msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)
 		if err != nil {
