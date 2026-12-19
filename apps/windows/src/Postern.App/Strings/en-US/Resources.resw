@@ -1080,6 +1080,15 @@
   <data name="Captured_Title" xml:space="preserve">
     <value>Captured mail</value>
   </data>
+  <data name="Cloud_AllowDrive" xml:space="preserve">
+    <value>Allow Google Drive links…</value>
+  </data>
+  <data name="Cloud_AllowOneDrive" xml:space="preserve">
+    <value>Allow OneDrive links…</value>
+  </data>
+  <data name="Cloud_OrgOnly" xml:space="preserve">
+    <value>– only people in your organization can open it</value>
+  </data>
   <data name="Compose_AddBcc" xml:space="preserve">
     <value>Add Bcc recipients</value>
   </data>
@@ -1828,6 +1837,18 @@
   <data name="Err_Unauthorized" xml:space="preserve">
     <value>You've been signed out. Sign in again to continue.</value>
   </data>
+  <data name="Extras_CloudDrive" xml:space="preserve">
+    <value>Google Drive links for large files</value>
+  </data>
+  <data name="Extras_CloudOneDrive" xml:space="preserve">
+    <value>OneDrive links for large files</value>
+  </data>
+  <data name="Extras_Contacts" xml:space="preserve">
+    <value>Contacts (read only)</value>
+  </data>
+  <data name="Extras_Shared" xml:space="preserve">
+    <value>Shared mailboxes</value>
+  </data>
   <data name="HtmlEditor_AddLinkButton" xml:space="preserve">
     <value>Add link</value>
   </data>
@@ -1984,6 +2005,9 @@
   </data>
   <data name="Identities_WasDeleted" xml:space="preserve">
     <value>{0} was deleted.</value>
+  </data>
+  <data name="Identity_OnBehalfLabel" xml:space="preserve">
+    <value>{0} (on behalf)</value>
   </data>
   <data name="Key_Alt" xml:space="preserve">
     <value>Alt</value>
@@ -2224,6 +2248,9 @@
   </data>
   <data name="MailBar_SignInAgainTitle" xml:space="preserve">
     <value>{0} needs you to sign in again</value>
+  </data>
+  <data name="Mailbox_SharedVia" xml:space="preserve">
+    <value>Shared · via {0}</value>
   </data>
   <data name="Mailboxes_Add" xml:space="preserve">
     <value>Add mailbox</value>
@@ -3713,6 +3740,18 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Notif_Title" xml:space="preserve">
     <value>Notifications</value>
   </data>
+  <data name="Nudge_SentDaysAgo_One" xml:space="preserve">
+    <value>Sent {0} day ago</value>
+  </data>
+  <data name="Nudge_SentDaysAgo_Other" xml:space="preserve">
+    <value>Sent {0} days ago</value>
+  </data>
+  <data name="Nudge_SentToday" xml:space="preserve">
+    <value>Sent today</value>
+  </data>
+  <data name="Nudge_SentYesterday" xml:space="preserve">
+    <value>Sent yesterday</value>
+  </data>
   <data name="Onboarding_BadAddressDetail" xml:space="preserve">
     <value>Enter your Hub's address as you open it in the browser, for example mail.example.com.</value>
   </data>
@@ -3861,6 +3900,18 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="PairApprove_WrongPassword" xml:space="preserve">
     <value>That password isn't right.</value>
+  </data>
+  <data name="Person_SourceCardDav" xml:space="preserve">
+    <value>From CardDAV</value>
+  </data>
+  <data name="Person_SourceGoogle" xml:space="preserve">
+    <value>From your Google contacts</value>
+  </data>
+  <data name="Person_SourceMail" xml:space="preserve">
+    <value>Collected from mail</value>
+  </data>
+  <data name="Person_SourceMicrosoft" xml:space="preserve">
+    <value>From your Microsoft contacts</value>
   </data>
   <data name="Plus_ContinueButton" xml:space="preserve">
     <value>Continue with Postern+</value>
@@ -4080,6 +4131,15 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Provider_OtherExamples" xml:space="preserve">
     <value>Fastmail, Yahoo, any IMAP</value>
+  </data>
+  <data name="Reaction_Others_One" xml:space="preserve">
+    <value>{0} other</value>
+  </data>
+  <data name="Reaction_Others_Other" xml:space="preserve">
+    <value>{0} others</value>
+  </data>
+  <data name="Reaction_You" xml:space="preserve">
+    <value>you</value>
   </data>
   <data name="Reading_AfterArchive" xml:space="preserve">
     <value>After archiving or deleting</value>

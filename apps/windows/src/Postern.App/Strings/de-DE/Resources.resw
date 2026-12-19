@@ -1060,6 +1060,15 @@
   <data name="Captured_Title" xml:space="preserve">
     <value>Aufgefangene Mails</value>
   </data>
+  <data name="Cloud_AllowDrive" xml:space="preserve">
+    <value>Google-Drive-Links erlauben…</value>
+  </data>
+  <data name="Cloud_AllowOneDrive" xml:space="preserve">
+    <value>OneDrive-Links erlauben…</value>
+  </data>
+  <data name="Cloud_OrgOnly" xml:space="preserve">
+    <value>– nur Personen in deiner Organisation können ihn öffnen</value>
+  </data>
   <data name="Compose_AddBcc" xml:space="preserve">
     <value>Bcc-Empfänger hinzufügen</value>
   </data>
@@ -1741,6 +1750,18 @@
   <data name="Err_Unauthorized" xml:space="preserve">
     <value>Du wurdest abgemeldet. Melde dich erneut an, um fortzufahren.</value>
   </data>
+  <data name="Extras_CloudDrive" xml:space="preserve">
+    <value>Google-Drive-Links für große Dateien</value>
+  </data>
+  <data name="Extras_CloudOneDrive" xml:space="preserve">
+    <value>OneDrive-Links für große Dateien</value>
+  </data>
+  <data name="Extras_Contacts" xml:space="preserve">
+    <value>Kontakte (nur lesen)</value>
+  </data>
+  <data name="Extras_Shared" xml:space="preserve">
+    <value>Freigegebene Postfächer</value>
+  </data>
   <data name="HtmlEditor_AddLinkButton" xml:space="preserve">
     <value>Link hinzufügen</value>
   </data>
@@ -1896,6 +1917,9 @@
   </data>
   <data name="Identities_WasDeleted" xml:space="preserve">
     <value>{0} wurde gelöscht.</value>
+  </data>
+  <data name="Identity_OnBehalfLabel" xml:space="preserve">
+    <value>{0} (im Auftrag)</value>
   </data>
   <data name="Key_Alt" xml:space="preserve">
     <value>Alt</value>
@@ -2127,6 +2151,9 @@
   </data>
   <data name="MailBar_SignInAgainTitle" xml:space="preserve">
     <value>{0}: Bitte melde dich erneut an</value>
+  </data>
+  <data name="Mailbox_SharedVia" xml:space="preserve">
+    <value>Freigegeben · über {0}</value>
   </data>
   <data name="Mailboxes_Add" xml:space="preserve">
     <value>Postfach hinzufügen</value>
@@ -3612,6 +3639,18 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Notif_Title" xml:space="preserve">
     <value>Benachrichtigungen</value>
   </data>
+  <data name="Nudge_SentDaysAgo_One" xml:space="preserve">
+    <value>Vor {0} Tag gesendet</value>
+  </data>
+  <data name="Nudge_SentDaysAgo_Other" xml:space="preserve">
+    <value>Vor {0} Tagen gesendet</value>
+  </data>
+  <data name="Nudge_SentToday" xml:space="preserve">
+    <value>Heute gesendet</value>
+  </data>
+  <data name="Nudge_SentYesterday" xml:space="preserve">
+    <value>Gestern gesendet</value>
+  </data>
   <data name="Onboarding_BadAddressDetail" xml:space="preserve">
     <value>Gib die Adresse deines Hubs so ein, wie du ihn im Browser öffnest, zum Beispiel mail.example.com.</value>
   </data>
@@ -3758,6 +3797,18 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="PairApprove_WrongPassword" xml:space="preserve">
     <value>Dieses Passwort ist falsch.</value>
+  </data>
+  <data name="Person_SourceCardDav" xml:space="preserve">
+    <value>Aus CardDAV</value>
+  </data>
+  <data name="Person_SourceGoogle" xml:space="preserve">
+    <value>Aus deinen Google-Kontakten</value>
+  </data>
+  <data name="Person_SourceMail" xml:space="preserve">
+    <value>Aus deinen Mails gesammelt</value>
+  </data>
+  <data name="Person_SourceMicrosoft" xml:space="preserve">
+    <value>Aus deinen Microsoft-Kontakten</value>
   </data>
   <data name="Plus_ContinueButton" xml:space="preserve">
     <value>Weiter mit Postern+</value>
@@ -3977,6 +4028,15 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Provider_OtherExamples" xml:space="preserve">
     <value>Fastmail, Yahoo, jedes IMAP-Postfach</value>
+  </data>
+  <data name="Reaction_Others_One" xml:space="preserve">
+    <value>{0} weitere Person</value>
+  </data>
+  <data name="Reaction_Others_Other" xml:space="preserve">
+    <value>{0} weitere Personen</value>
+  </data>
+  <data name="Reaction_You" xml:space="preserve">
+    <value>du</value>
   </data>
   <data name="Reading_AfterArchive" xml:space="preserve">
     <value>Nach dem Archivieren oder Löschen</value>
