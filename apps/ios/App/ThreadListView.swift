@@ -23,13 +23,15 @@ struct ThreadListView: View {
             if selecting {
                 List(selection: $picked) { rows }
             } else {
-                List(selection: $model.openThread) { rows }
+                List(selection: $model.selectedRow) { rows }
             }
         }
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
         .overlay { emptyState }
         .navigationTitle(selecting ? "\(picked.count) selected" : model.title)
+        // Apple Mail's "Filtered by: Unread" under the title while a filter is on.
+        .navigationSubtitle(selecting ? "" : QuickFilter.caption(model.filters) ?? "")
         // Left to itself the field lands in the empty conversation column when there is one.
         .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
         .searchToolbarBehavior(wide ? .automatic : .minimize)
@@ -44,6 +46,8 @@ struct ThreadListView: View {
             if !Task.isCancelled { longOffline = true }
         }
         .onChange(of: model.finished) { finishSelecting() }
+        // The order, conversations on or off, or the Hub's capabilities changed: another list.
+        .onChange(of: model.query) { model.syncList() }
         .onChange(of: model.shown) {
             editMode = .inactive
             picked = []
@@ -63,22 +67,83 @@ struct ThreadListView: View {
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
         }
-        ForEach(list.threads) { thread in
-            ThreadRow(thread: thread, store: store, view: model.view)
-                .tag(thread.id)
-                .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 16))
-                .swipeActions(edge: .trailing) { swipeButton(store.settings.swipeLeft, thread) }
-                .swipeActions(edge: .leading) { swipeButton(store.settings.swipeRight, thread) }
-                .contextMenu { ThreadMenu(model: model, ids: [thread.id]) }
-                .onAppear {
-                    onScreen.insert(thread.id)
-                    if thread.id == list.threads.suffix(5).first?.id { Task { await list.loadMore() } }
+        if let v = emptiable, !selecting {
+            Button(role: .destructive) { model.confirmEmpty = v } label: {
+                Label(v == "spam" ? "Empty Spam" : "Empty Trash", systemImage: "trash.slash")
+                    .font(.subheadline.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(.red)
+            .controlSize(.small)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+        }
+        let loadAt = list.threads.suffix(5).first?.rowKey
+        ForEach(sections) { section in
+            if let title = section.title {
+                Section {
+                    ForEach(section.rows, id: \.rowKey) { row($0, loadAt: loadAt) }
+                } header: {
+                    Text(title)
                 }
-                .onDisappear { onScreen.remove(thread.id) }
+            } else {
+                ForEach(section.rows, id: \.rowKey) { row($0, loadAt: loadAt) }
+            }
         }
         if list.isLoadingMore {
             ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
         }
+    }
+
+    private func row(_ thread: ThreadSummary, loadAt: ID?) -> some View {
+        let right = swipes(right: true), left = swipes(right: false)
+        return ThreadRow(thread: thread, store: store, view: model.view, sort: list.query.effectiveSort)
+            .tag(thread.rowKey)
+            .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 16))
+            // A full swipe does the long action; a shorter one shows both buttons when they differ.
+            .swipeActions(edge: .trailing, allowsFullSwipe: left.long != "none") { swipeButtons(left, thread) }
+            .swipeActions(edge: .leading, allowsFullSwipe: right.long != "none") { swipeButtons(right, thread) }
+            .contextMenu { ThreadMenu(model: model, ids: [thread.rowKey]) }
+            .onAppear {
+                onScreen.insert(thread.rowKey)
+                if thread.rowKey == loadAt { Task { await list.loadMore() } }
+            }
+            .onDisappear { onScreen.remove(thread.rowKey) }
+    }
+
+    /// The rows under their headers: Pinned first in the Inbox, then Today, Yesterday… when
+    /// the list is sorted by date and the account wants them.
+    private var sections: [RowSection] {
+        let rows = list.threads
+        guard !rows.isEmpty else { return [] }
+        guard DateGroups.shown(enabled: store.settings.dateGroups, sort: list.query.effectiveSort) else {
+            return [RowSection(id: "all", title: nil, rows: rows)]
+        }
+        var out: [RowSection] = []
+        var rest = rows[...]
+        if model.view == "inbox" {
+            let pinned = rows.prefix { $0.pinned }
+            if !pinned.isEmpty {
+                out.append(RowSection(id: "pinned", title: String(localized: "Pinned"), rows: Array(pinned)))
+                rest = rows.dropFirst(pinned.count)
+            }
+        }
+        let heads = DateGroups.headers(rest.map(\.sortKey))
+        for (i, h) in heads.enumerated() {
+            let start = rest.startIndex + h.row
+            let end = i + 1 < heads.count ? rest.startIndex + heads[i + 1].row : rest.endIndex
+            out.append(RowSection(id: h.bucket.key, title: h.bucket.label, rows: Array(rest[start..<end])))
+        }
+        return out
+    }
+
+    /// Trash or Spam with something in it, on a Hub that empties them.
+    private var emptiable: String? {
+        let v = model.view
+        guard model.listPower, v == "trash" || v == "spam", !list.threads.isEmpty, !model.isSearching else { return nil }
+        return v
     }
 
     private var showsFilters: Bool {
@@ -142,6 +207,14 @@ struct ThreadListView: View {
                 }
             } else if !list.loaded {
                 ProgressView()
+            } else if !model.filters.isEmpty {
+                ContentUnavailableView {
+                    Label("Nothing here matches the filter.", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text(QuickFilter.caption(model.filters) ?? "")
+                } actions: {
+                    Button("Clear Filter") { model.filters = [] }
+                }
             } else if model.isSearching {
                 ContentUnavailableView.search(text: model.searchText)
             } else {
@@ -188,12 +261,25 @@ struct ThreadListView: View {
         }
     }
 
+    /// A swipe's short and long action ("same" already resolved).
+    private func swipes(right: Bool) -> (short: String, long: String) {
+        (store.settings.swipeAction(right: right, long: false), store.settings.swipeAction(right: right, long: true))
+    }
+
+    /// The long action first (a full swipe performs the first button), then the short one.
+    @ViewBuilder
+    private func swipeButtons(_ s: (short: String, long: String), _ t: ThreadSummary) -> some View {
+        if s.long != "none" { swipeButton(s.long, t) }
+        if s.short != s.long && s.short != "none" { swipeButton(s.short, t) }
+    }
+
     @ViewBuilder
     private func swipeButton(_ action: String, _ t: ThreadSummary) -> some View {
         let spec: (String, String, Color)? = switch action {
         case "archive": t.inInbox ? (String(localized: "Archive"), "archivebox", .green) : (String(localized: "Inbox"), "tray.and.arrow.down", .green)
         case "trash": (String(localized: "Trash"), "trash", .red)
         case "read": t.isUnread ? (String(localized: "Read"), "envelope.open", .accentColor) : (String(localized: "Unread"), "envelope.badge", .accentColor)
+        case "flag" where t.isMessageRow: (t.flagged ? String(localized: "Unflag") : String(localized: "Flag"), t.flagged ? "flag.slash" : "flag", .orange)
         case "flag": (t.flagged ? String(localized: "Unstar") : String(localized: "Star"), t.flagged ? "star.slash" : "star", .orange)
         case "snooze": (String(localized: "Snooze"), "clock", .purple)
         default: nil
@@ -236,7 +322,16 @@ struct ThreadListView: View {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Select", systemImage: "checkmark.circle") { editMode = .active }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+                    if model.listPower { sortMenu }
+                    if let v = emptiable {
+                        Section {
+                            Button(v == "spam" ? "Empty Spam" : "Empty Trash", systemImage: "trash.slash", role: .destructive) { model.confirmEmpty = v }
+                        }
+                    }
                 }
+            }
+            if model.listPower {
+                ToolbarItem(placement: .bottomBar) { filterButton }
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             if !wide {
@@ -247,6 +342,47 @@ struct ThreadListView: View {
                 Button("New Message", systemImage: "square.and.pencil") { model.compose() }
             }
         }
+    }
+
+    /// Sort By ▸ Date / Sender / Subject / Size, and the order (synced: every device).
+    private var sortMenu: some View {
+        let sort = store.settings.sortBy
+        return Menu {
+            Picker("Sort By", selection: Binding(get: { sort }, set: { model.sort(by: $0) })) {
+                ForEach(ListSort.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Picker("Order", selection: Binding(get: { store.settings.sortOrder }, set: { model.sort(by: sort, order: $0) })) {
+                ForEach([sort.naturalOrder, sort.naturalOrder == .asc ? .desc : .asc], id: \.self) { Text(sort.orderLabel($0)).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label("Sort By", systemImage: "arrow.up.arrow.down")
+            Text(verbatim: "\(sort.label), \(sort.orderLabel(store.settings.sortOrder))")
+        }
+    }
+
+    /// Apple Mail's filter button: a tap turns the filter on or off, holding it chooses what
+    /// it filters by.
+    private var filterButton: some View {
+        Menu {
+            Section("Filter By") {
+                ForEach(QuickFilter.allCases) { f in
+                    Toggle(f.label, isOn: Binding(get: { model.filters.contains(f) }, set: { _ in model.toggle(f) }))
+                        .menuActionDismissBehavior(.disabled)
+                }
+            }
+            if !model.filters.isEmpty {
+                Button("Clear Filter", systemImage: "xmark.circle") { model.filters = [] }
+            }
+        } label: {
+            Label("Filter", systemImage: model.filters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+        } primaryAction: {
+            model.toggleFilters()
+        }
+        .menuOrder(.fixed)
+        .accessibilityValue(QuickFilter.caption(model.filters) ?? String(localized: "Off"))
+        .accessibilityHint("Turns the filter on or off. Hold to choose what it filters by.")
     }
 
     /// Select the First 10/25/50/100, Select Visible, Select All (web and Mac: the select menu).
@@ -262,7 +398,7 @@ struct ThreadListView: View {
                     }
                 }
                 Button("Select Visible", systemImage: "rectangle.dashed") {
-                    picked = Set(list.threads.map(\.id).filter { onScreen.contains($0) })
+                    picked = Set(list.threads.map(\.rowKey).filter { onScreen.contains($0) })
                 }
                 Button("Select All", systemImage: "checkmark.circle.fill") { selectAll() }
                 if !picked.isEmpty {
@@ -275,7 +411,7 @@ struct ThreadListView: View {
     private func selectFirst(_ n: Int) {
         Task {
             await list.loadPages(until: { list.threads.count >= n }, maxPages: 20)
-            picked = Set(list.threads.prefix(n).map(\.id))
+            picked = Set(list.threads.prefix(n).map(\.rowKey))
         }
     }
 
@@ -284,7 +420,7 @@ struct ThreadListView: View {
         Task {
             await list.loadPages(maxPages: 100)
             selectingAll = false
-            picked = Set(list.threads.map(\.id))
+            picked = Set(list.threads.map(\.rowKey))
         }
     }
 
@@ -294,12 +430,21 @@ struct ThreadListView: View {
     }
 }
 
-/// One conversation in a list: unread is heavier with an accent dot, and the mailbox's colour
-/// sits next to the date.
+/// Rows under one header of the list.
+private struct RowSection: Identifiable {
+    let id: String
+    let title: String?
+    let rows: [ThreadSummary]
+}
+
+/// One conversation (or one message, conversations off) in a list: unread is heavier with an
+/// accent dot, and the mailbox's colour sits next to the date.
 struct ThreadRow: View {
     let thread: ThreadSummary
     let store: MailStore
     let view: String
+    /// Sorted by size, the date's place shows the size.
+    var sort: ListSort = .date
 
     var body: some View {
         let unread = thread.isUnread
@@ -309,7 +454,7 @@ struct ThreadRow: View {
                 .fill(unread ? Color.accentColor : .clear)
                 .frame(width: 10, height: 10)
                 .padding(.top, 6)
-            if !compact { Avatar(address: avatarAddress) }
+            if !compact && store.settings.showAvatars { Avatar(address: avatarAddress) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if thread.isVip { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star) }
@@ -321,7 +466,7 @@ struct ThreadRow: View {
                             Circle().fill(Color(hex: m.color)).frame(width: 7, height: 7)
                         }
                     }
-                    Text(MailDate.short(thread.lastMessageAt))
+                    Text(sort == .size ? ByteSize.label(thread.size ?? 0) : MailDate.short(thread.lastMessageAt))
                         .font(.footnote)
                         .foregroundStyle(unread ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 }
@@ -332,15 +477,29 @@ struct ThreadRow: View {
                         .fontWeight(unread ? .semibold : .regular)
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if thread.flagged, let due = thread.flagDueAt {
+                        Text(FlagDue.label(due))
+                            .font(.caption)
+                            .foregroundStyle(FlagDue.overdue(due) ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                            .lineLimit(1)
+                    }
                     if thread.hasAttachments { Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary) }
-                    if thread.flagged { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star) }
+                    if thread.flagged {
+                        // A coloured flag from Hubs that keep colours; the star otherwise.
+                        if let c = thread.flagColor {
+                            Image(systemName: "flag.fill").font(.caption).foregroundStyle(Color(hex: FlagColors.hex(c)))
+                                .accessibilityLabel(String(localized: "Flagged \(FlagColors.name(c))"))
+                        } else {
+                            Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star)
+                        }
+                    }
                     if thread.muted { Image(systemName: "speaker.slash").font(.caption).foregroundStyle(.tertiary) }
                 }
-                if !thread.snippet.isEmpty || thread.draftCount > 0 {
+                if previewLines > 0, !thread.snippet.isEmpty || thread.draftCount > 0 {
                     Text("\(Text(thread.draftCount > 0 ? "Draft · " : "").foregroundStyle(.red))\(thread.snippet)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(compact ? 1 : 2)
+                        .lineLimit(previewLines)
                 }
                 if thread.snoozedUntil != nil || thread.followUpAt != nil || !thread.tagIds.isEmpty || thread.screened {
                     Flow(spacing: 6) {
@@ -360,6 +519,12 @@ struct ThreadRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(unread ? "Unread" : "")
+    }
+
+    /// The account's preview lines; compact rows show at most one.
+    private var previewLines: Int {
+        let n = store.settings.previewLines
+        return store.settings.density == "compact" ? min(1, n) : n
     }
 
     private var mine: Set<String> {
@@ -390,6 +555,9 @@ struct ThreadMenu: View {
     let model: MailModel
     let ids: Set<ID>
 
+    /// Rows of a message list: read and flag act on those messages.
+    private var messages: Bool { ids.contains { model.list.row($0)?.isMessageRow == true } }
+
     var body: some View {
         let threads = ids.compactMap(model.thread)
         Section {
@@ -400,7 +568,13 @@ struct ThreadMenu: View {
                 Button("Move to Inbox", systemImage: "tray.and.arrow.down") { model.moveToInbox(ids) }
             }
             Button(threads.contains(where: \.isUnread) ? "Mark as Read" : "Mark as Unread", systemImage: "envelope.badge") { model.toggleRead(ids) }
-            Button(!threads.isEmpty && threads.allSatisfy(\.flagged) ? "Unstar" : "Star", systemImage: "star") { model.toggleFlag(ids) }
+            let flagged = !threads.isEmpty && threads.allSatisfy(\.flagged)
+            if messages {
+                Button(flagged ? "Unflag" : "Flag", systemImage: "flag") { model.toggleFlag(ids) }
+            } else {
+                Button(flagged ? "Unstar" : "Star", systemImage: "star") { model.toggleFlag(ids) }
+            }
+            if model.listPower { FlagMenu(model: model, ids: ids) }
             Button(!threads.isEmpty && threads.allSatisfy(\.pinned) ? "Unpin" : "Pin", systemImage: "pin") { model.togglePin(ids) }
         }
         Section {
@@ -414,5 +588,46 @@ struct ThreadMenu: View {
             Button(model.view == "spam" ? "Not Spam" : "Report Spam", systemImage: "xmark.bin") { model.spam(ids) }
             Button("Trash", systemImage: "trash", role: .destructive) { model.trash(ids) }
         }
+    }
+}
+
+/// Flag Color and Due Date ▸ the seven colours, a due date, Unflag (Hubs with "listPower").
+struct FlagMenu: View {
+    let model: MailModel
+    let ids: Set<ID>
+
+    var body: some View {
+        let threads = model.conversations(ids).compactMap(model.store.cachedThread)
+        let flagged = !threads.isEmpty && threads.allSatisfy(\.flagged)
+        Menu {
+            Section {
+                ForEach(0..<FlagColors.count, id: \.self) { c in
+                    Button { model.flag(ids, color: c) } label: {
+                        Label { Text(FlagColors.name(c)) } icon: { Self.swatch(c) }
+                    }
+                }
+            }
+            Menu("Due Date", systemImage: "calendar") {
+                ForEach(FlagDue.presets()) { p in
+                    Button(p.label) { model.setDue(ids, .at(p.date)) }
+                }
+                Button("Custom…") { model.picker = .flagDue(ids) }
+                if threads.contains(where: { $0.flagDueAt != nil }) {
+                    Button("No Due Date", systemImage: "calendar.badge.minus") { model.setDue(ids, .clear) }
+                }
+            }
+            if flagged {
+                Button("Unflag", systemImage: "flag.slash") { model.act([.flag(threadIds: model.conversations(ids), flagged: false)], note: String(localized: "Unflagged")) }
+            }
+        } label: {
+            Label("Flag Color and Due Date", systemImage: "flag")
+        }
+    }
+
+    /// A flag in its colour (menus draw template images in one colour otherwise).
+    static func swatch(_ c: Int) -> Image {
+        let color = UIColor(Color(hex: FlagColors.hex(c)))
+        let image = UIImage(systemName: "flag.fill")?.withTintColor(color, renderingMode: .alwaysOriginal)
+        return image.map { Image(uiImage: $0) } ?? Image(systemName: "flag.fill")
     }
 }

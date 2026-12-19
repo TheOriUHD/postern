@@ -324,6 +324,7 @@ private struct ReadingSettings: View {
                     Text("Back to the list").tag(SettingsAccount.AfterArchive.list)
                 }
             }
+            SnoozeTimesSection(model: model)
             Section("Writing") {
                 Picker("Reply button", selection: model.binding(\.defaultReply, .defaultReply) { .string($0.rawValue) }) {
                     Text("Reply").tag(SettingsAccount.DefaultReply.reply)
@@ -346,9 +347,28 @@ private struct SwipeSettings: View {
     var body: some View {
         Form {
             picker(String(localized: "Swipe right"), \.swipeRight, .swipeRight)
+            longPicker(String(localized: "Long swipe right"), \.swipeRightLong, .swipeRightLong)
             picker(String(localized: "Swipe left"), \.swipeLeft, .swipeLeft)
+            longPicker(String(localized: "Long swipe left"), \.swipeLeftLong, .swipeLeftLong)
         }
         .navigationTitle("Swipe Actions")
+    }
+
+    /// A full swipe across the row: its own action, or the short swipe's.
+    private func longPicker(_ title: String, _ path: KeyPath<SettingsAccount, SettingsAccount.LongSwipeAction>, _ key: SettingsAccount.CodingKeysPublic) -> some View {
+        Section {
+            Picker(title, selection: model.binding(path, key) { .string($0.rawValue) }) {
+                Text("Same as a short swipe").tag(SettingsAccount.LongSwipeAction.same)
+                Text("Archive").tag(SettingsAccount.LongSwipeAction.archive)
+                Text("Trash").tag(SettingsAccount.LongSwipeAction.trash)
+                Text("Read or unread").tag(SettingsAccount.LongSwipeAction.read)
+                Text("Star").tag(SettingsAccount.LongSwipeAction.flag)
+                Text("Snooze").tag(SettingsAccount.LongSwipeAction.snooze)
+                Text("Nothing").tag(SettingsAccount.LongSwipeAction.none)
+            }
+        } footer: {
+            Text("Swiping all the way across the row. A shorter swipe shows both buttons when they differ.")
+        }
     }
 
     private func picker(_ title: String, _ path: KeyPath<SettingsAccount, SettingsAccount.Swipe>, _ key: SettingsAccount.CodingKeysPublic) -> some View {
@@ -445,3 +465,43 @@ private struct LanguageSettingsSection: View {
     }
 }
 
+
+/// When snoozed mail comes back: This Evening, Tomorrow / Next Week / In a Month, This Weekend.
+private struct SnoozeTimesSection: View {
+    let model: SettingsModel
+
+    private var times: SnoozeTimes { model.account.snoozeTimes }
+
+    var body: some View {
+        Section {
+            clock("Morning", times.morningClock) { t, h, m in t.morning = SnoozeTimes.format(hour: h, minute: m) }
+            clock("Evening", times.eveningClock) { t, h, m in t.evening = SnoozeTimes.format(hour: h, minute: m) }
+            Picker("Weekend starts on", selection: Binding(get: { times.weekend }, set: { d in save { $0.weekend = d } })) {
+                Text("Saturday").tag(SnoozeTimes.Weekend.sat)
+                Text("Sunday").tag(SnoozeTimes.Weekend.sun)
+            }
+            clock("Weekend time", times.weekendClock) { t, h, m in t.weekendTime = SnoozeTimes.format(hour: h, minute: m) }
+        } header: {
+            Text("Snooze Times")
+        } footer: {
+            Text("Morning is for Tomorrow, Next Week and In a Month; Evening for This Evening.")
+        }
+    }
+
+    private func clock(_ title: LocalizedStringKey, _ value: (hour: Int, minute: Int), _ change: @escaping (inout SnoozeTimes, Int, Int) -> Void) -> some View {
+        let date = Binding<Date>(get: {
+            Calendar.current.date(bySettingHour: value.hour, minute: value.minute, second: 0, of: Date()) ?? Date()
+        }, set: { d in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+            save { change(&$0, c.hour ?? 0, c.minute ?? 0) }
+        })
+        return DatePicker(title, selection: date, displayedComponents: .hourAndMinute)
+    }
+
+    private func save(_ edit: (inout SnoozeTimes) -> Void) {
+        var t = times
+        edit(&t)
+        guard t != times else { return }
+        model.set(.snoozeTimes, JSONValue.of(t))
+    }
+}
