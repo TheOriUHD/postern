@@ -140,6 +140,8 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var swipeRight: String = "read"
     /// The user's own keys for shortcut actions ("thread.archive" → "y"; "" = removed).
     public var customShortcuts: [String: String] = [:]
+    /// "mod+enter" (⌘↩ sends) or "enter" (↩ sends, ⇧↩ starts a new line).
+    public var sendShortcut: String = "mod+enter"
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -154,7 +156,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
-        case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts
+        case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts, sendShortcut
     }
 
     public init(from decoder: Decoder) throws {
@@ -177,6 +179,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         swipeLeft = (try? c.decodeIfPresent(String.self, forKey: .swipeLeft)) ?? nil ?? d.swipeLeft
         swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight
         customShortcuts = (try? c.decodeIfPresent([String: String].self, forKey: .customShortcuts)) ?? nil ?? [:]
+        sendShortcut = (try? c.decodeIfPresent(String.self, forKey: .sendShortcut)) ?? nil ?? d.sendShortcut
     }
 }
 
