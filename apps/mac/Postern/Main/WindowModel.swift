@@ -342,6 +342,50 @@ final class WindowModel {
         selection = Set(list.threads.map(\.id))
     }
 
+    /// Rows the list has on screen (rows report themselves as they appear and go), for Select Visible.
+    @ObservationIgnored var visibleThreadIds = Set<ID>()
+    /// Select All is loading the rest of the list first.
+    var selectingAll = false
+
+    /// The first n conversations, loading more pages when fewer are loaded.
+    func selectFirst(_ n: Int) {
+        Task {
+            await loadMore(until: { self.list.threads.count >= n }, maxPages: 20)
+            selection = Set(list.threads.prefix(n).map(\.id))
+        }
+    }
+
+    /// The conversations on screen now.
+    func selectVisible() {
+        selection = Set(list.threads.map(\.id).filter { visibleThreadIds.contains($0) })
+    }
+
+    /// Every conversation in this place: loads the rest of the list first (up to 100 pages).
+    func selectEverything() {
+        guard !selectingAll else { return }
+        selectingAll = true
+        Task {
+            await loadMore(until: { false }, maxPages: 100)
+            selectingAll = false
+            selectAll()
+        }
+    }
+
+    /// Loads pages until `done` or the list ends; stops when a page fails.
+    private func loadMore(until done: () -> Bool, maxPages: Int) async {
+        var pages = 0
+        while !done(), list.hasMore, pages < maxPages {
+            if list.isLoading || list.isLoadingMore {
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            let before = list.threads.count
+            await list.loadMore()
+            pages += 1
+            if list.threads.count == before { break }
+        }
+    }
+
     // MARK: Actions
 
     /// Targets: the given ids, else the selection.

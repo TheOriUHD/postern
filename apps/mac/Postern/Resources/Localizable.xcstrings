@@ -641,6 +641,16 @@
         }
       }
     },
+    "%lld selected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ausgewählt"
+          }
+        }
+      }
+    },
     "%lld trackers blocked" : {
       "localizations" : {
         "de" : {
@@ -1677,6 +1687,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle"
+          }
+        }
+      }
+    },
+    "All %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld"
           }
         }
       }
@@ -2947,6 +2967,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Formatierung entfernen"
+          }
+        }
+      }
+    },
+    "Clear Selection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl aufheben"
+          }
+        }
+      }
+    },
+    "Clear Selection (Esc)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl aufheben (Esc)"
           }
         }
       }
@@ -6657,6 +6697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lade Unterhaltungen"
+          }
+        }
+      }
+    },
+    "Loading every conversation…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Konversationen werden geladen …"
           }
         }
       }
@@ -11191,12 +11241,62 @@
         }
       }
     },
+    "Select" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen"
+          }
+        }
+      }
+    },
+    "Select All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle auswählen"
+          }
+        }
+      }
+    },
+    "Select All %lld Loaded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld geladenen auswählen"
+          }
+        }
+      }
+    },
     "Select All Conversations" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle Unterhaltungen auswählen"
+          }
+        }
+      }
+    },
+    "Select Conversations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konversationen auswählen"
+          }
+        }
+      }
+    },
+    "Select Visible" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichtbare auswählen"
           }
         }
       }
@@ -11217,6 +11317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unterhaltung auswählen"
+          }
+        }
+      }
+    },
+    "Select the First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten auswählen"
           }
         }
       }

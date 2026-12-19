@@ -52,6 +52,16 @@ struct ThreadListView: View {
             VStack(spacing: 0) {
                 if model.showsSplitPicker { SplitPicker(model: model) }
                 if model.activeSearch != nil { SearchScopeBar(model: model) }
+                if model.selection.count > 1 && !model.isLocalList { SelectionBar(model: model) }
+            }
+        }
+        .toolbar {
+            // Over the list's trailing edge: the select menu, and while several conversations are
+            // selected, the X that clears them in the same spot (web: the list header's select button).
+            ToolbarItem(placement: .primaryAction) {
+                if model.sidebar != .drafts && model.sidebar != .outbox {
+                    SelectMenu(model: model)
+                }
             }
         }
         .navigationTitle(model.title)
@@ -129,6 +139,8 @@ struct ThreadListView: View {
                     return NSItemProvider(object: ThreadDrag.encode(ids) as NSString)
                 }
                 .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                .onAppear { model.visibleThreadIds.insert(t.id) }
+                .onDisappear { model.visibleThreadIds.remove(t.id) }
         }
     }
 
@@ -150,6 +162,86 @@ struct ThreadListView: View {
         default:
             EmptyView()
         }
+    }
+}
+
+/// The select button over the list: Select the First 10/25/50/100, Select Visible, Select All.
+/// While several conversations are selected it turns into the X that clears them.
+private struct SelectMenu: View {
+    let model: WindowModel
+
+    var body: some View {
+        if model.selection.count > 1 {
+            Button { model.selection = [] } label: { Label("Clear Selection", systemImage: "xmark") }
+                .help("Clear Selection (Esc)")
+                .keyboardShortcut(.cancelAction)
+        } else if model.selectingAll {
+            ProgressView().controlSize(.small).help("Loading every conversation…")
+        } else {
+            Menu {
+                Menu("Select the First") {
+                    ForEach([10, 25, 50, 100], id: \.self) { n in
+                        Button { model.selectFirst(n) } label: { Text(verbatim: "\(n)") }
+                    }
+                }
+                Button("Select Visible") { model.selectVisible() }
+                Button("Select All") { model.selectEverything() }
+            } label: {
+                Label("Select", systemImage: "checklist")
+            }
+            .help("Select Conversations")
+            .disabled(model.list.threads.isEmpty)
+        }
+    }
+}
+
+/// While several conversations are selected, over the list: what can be done to them on the
+/// left, how many on the right (the X that clears them sits above, where the select button was).
+private struct SelectionBar: View {
+    let model: WindowModel
+
+    var body: some View {
+        let n = model.selection.count
+        let loaded = model.list.threads.count
+        HStack(spacing: 2) {
+            if model.canArchive { icon("Archive", "archivebox") { model.archive() } }
+            if model.canTrash { icon("Move to Trash", "trash") { model.trash() } }
+            icon(model.selectionHasUnread ? "Mark as Read" : "Mark as Unread",
+                 model.selectionHasUnread ? "envelope.open" : "envelope.badge") { model.toggleRead() }
+            icon("Move…", "folder") { model.picker = .move(model.selection) }
+            icon("Snooze…", "clock") { model.picker = .snooze(model.selection) }
+            Menu {
+                ThreadActionsMenu(model: model, ids: model.selection)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More")
+            Spacer(minLength: 8)
+            if n < loaded {
+                Button { model.selectAll() } label: { Text("All \(loaded)") }
+                    .buttonStyle(.link)
+                    .help("Select All \(loaded) Loaded")
+                    .padding(.trailing, 8)
+            }
+            Text("\(n) selected")
+                .font(.callout.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func icon(_ title: LocalizedStringKey, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 26, height: 22) }
+            .buttonStyle(.borderless)
+            .help(Text(title))
+            .accessibilityLabel(Text(title))
     }
 }
 
