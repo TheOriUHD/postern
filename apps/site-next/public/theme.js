@@ -6,6 +6,11 @@
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const color = document.querySelector('meta[name=theme-color]');
   const light = color.content;
+  // A page restored by back/forward may predate a change made on a later one.
+  addEventListener('pageshow', () => {
+    try { saved = localStorage.getItem('postern-site-theme') || undefined; } catch {}
+    update();
+  });
   function update() {
     const dark = saved ? saved === 'dark' : scheme.matches;
     root.dataset.theme = dark ? 'dark' : 'light';

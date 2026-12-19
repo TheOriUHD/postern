@@ -10,4 +10,4 @@ interface Props {
 }
 const { html, kind, ...site } = Astro.props;
 ---
-<Site {...site}><div class={kind} set:html={html} /></Site>
+<Site {...site} plus={kind === 'plus'}><div class={kind} set:html={html} /></Site>
