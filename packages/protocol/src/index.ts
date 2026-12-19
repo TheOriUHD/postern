@@ -110,7 +110,16 @@ export type Capability =
   /** POST /devices/current/companions: a phone app signs in its watch directly (no pairing prompt). */
   | "companionDevices"
   /** `mailbox` of GET /threads and GET /counts takes several ids joined by commas. */
-  | "mailboxSets";
+  | "mailboxSets"
+  /** Search depth (batch 2H): `body:` and `has:pdf|document|spreadsheet|presentation|image`
+   *  operators, attachment text in the index, GET /search/top (best matches first). */
+  | "searchTop"
+  /** POST /search/server: ask the mail providers themselves (mail not stored on this engine). */
+  | "searchServer"
+  /** Splits with placement "sidebar" (saved searches / smart folders), view "saved:<id>". */
+  | "savedSearches"
+  /** GET /attachments: every attachment across all mailboxes. */
+  | "attachmentList";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -979,7 +988,10 @@ export type ViewId =
   | "screener"
   | "search"
   | `folder:${string}`
-  | `tag:${string}`;
+  | `tag:${string}`
+  /** A saved search (Split with placement "sidebar"): every conversation matching its query,
+   *  newest first, trash and spam left out unless the query names them. Capability "savedSearches". */
+  | `saved:${string}`;
 
 export interface ThreadListQuery {
   view: ViewId;
@@ -1038,17 +1050,23 @@ export interface HeaderLine {
 /** GET /api/v1/counts?space=&mailbox= → Counts */
 export interface Counts {
   views: Partial<Record<"inbox" | "starred" | "snoozed" | "followups" | "screener" | "spam" | "drafts" | "scheduled", { total: number; unread: number }>>;
-  splits: Record<string, { total: number; unread: number }>; // InboxCategory or Split id
+  /** InboxCategory or Split id. Inbox splits count inbox conversations; saved searches
+   *  (placement "sidebar") count every matching conversation, like their view. */
+  splits: Record<string, { total: number; unread: number }>;
   mailboxes: Record<ID, { inboxUnread: number }>;
   tags: Record<ID, { total: number; unread: number }>;
 }
 
 /**
  * Search query language (parsed by the Hub; also used by rules and splits):
- *   free text           words match subject, body, names and addresses
+ *   free text           words match subject, body, names, addresses, attachment names and
+ *                       the text inside attachments (PDF, Word/Excel/PowerPoint, OpenDocument,
+ *                       plain text) of messages the engine has downloaded
  *   "exact phrase"
  *   from: to: cc: subject: filename:   (from:alice  from:@acme.com)
+ *   body:word body:"phrase"   only the message text (not subject, people or attachments)
  *   has:attachment has:invite has:link
+ *   has:pdf has:document has:spreadsheet has:presentation has:image   (attachment types)
  *   is:unread is:read is:starred is:pinned is:muted is:vip is:snoozed
  *   in:inbox|sent|archive|trash|spam|drafts|all   in:"Folder name"
  *   mailbox:me@example.com   space:Work   tag:Clients   category:newsletters
@@ -1062,6 +1080,83 @@ export interface SearchSuggestion {
   insert: string;
 }
 /** GET /api/v1/search/suggest?q= → {suggestions: SearchSuggestion[]} */
+
+/**
+ * GET /api/v1/search/top?q=&space=&mailbox=&limit=3 → {threads: ThreadSummary[]}
+ * (capability "searchTop"). The best matches by full-text relevance (subject weighs most,
+ * then people, body and attachments), at most `limit` (default 3, max 10). Empty when q has
+ * no free text (operators alone have no relevance). Clients show them as "Top results" above
+ * the newest-first list from GET /threads?view=search, and leave them out of that list or
+ * not, as they like.
+ */
+export interface TopResults {
+  threads: ThreadSummary[];
+}
+
+/**
+ * POST /api/v1/search/server ServerSearchRequest → ServerSearchResult (capability
+ * "searchServer"). Asks each mailbox's provider (IMAP SEARCH, Gmail q, Graph $search, JMAP
+ * Email/query) for the free text and the from:/to:/subject:/before:/after: terms of q, like
+ * Apple Mail's "Search on server", for mail whose text the engine has not downloaded (older
+ * than the body window, still syncing, or not synced at all). Matches the engine did not know
+ * are stored, so they open like any other conversation. Takes seconds; clients offer it as a
+ * button under the results ("Search on server") rather than running it on every keystroke.
+ */
+export interface ServerSearchRequest {
+  q: string;
+  space?: ID;
+  /** One id, or several joined by commas. */
+  mailbox?: string;
+  /** Most conversations to return (default 50, max 200). */
+  limit?: number;
+}
+export interface ServerSearchResult {
+  /** Newest first. Includes matches that were already stored. */
+  threads: ThreadSummary[];
+  mailboxes: Array<{
+    mailboxId: ID;
+    /** searched: the provider answered; unsupported: it can't search (or q has nothing it
+     *  understands); failed: it answered with an error (`error` says which). */
+    status: "searched" | "unsupported" | "failed";
+    /** Matches the provider reported for this mailbox. */
+    matches?: number;
+    error?: string;
+  }>;
+}
+
+/**
+ * GET /api/v1/attachments?kind=&from=&q=&space=&mailbox=&cursor=&limit= → AttachmentPage
+ * (capability "attachmentList"). Every file attached to the user's mail, newest message first,
+ * inline pictures (signatures, logos) and trash and spam left out. Only messages whose content
+ * the engine has downloaded list their files. kind: AttachmentKind (default all); from: part
+ * of the sender's address or name; q: part of the file name; limit default 50, max 200.
+ * Open and save with GET /attachments/{id}. To forward one, clients download it, POST it to
+ * /uploads and open a new draft with that upload (subject "Fwd: <filename>").
+ */
+export type AttachmentKind =
+  | "all"
+  | "image"
+  | "pdf"
+  | "document"
+  | "spreadsheet"
+  | "presentation"
+  | "archive"
+  | "audio"
+  | "video"
+  | "other";
+export interface AttachmentListItem extends Attachment {
+  kind: Exclude<AttachmentKind, "all">;
+  messageId: ID;
+  threadId: ID;
+  mailboxId: ID;
+  from: Address;
+  subject: string;
+  date: ISODate;
+}
+export interface AttachmentPage {
+  attachments: AttachmentListItem[];
+  nextCursor: string | null;
+}
 
 // ─────────────────────────────────────────────────────────── Commands ──
 
@@ -1601,9 +1696,21 @@ export interface Split {
   query?: string; // custom splits only
   enabled: boolean;
   sortOrder: number;
+  /** "sidebar": a saved search (smart folder) shown in the sidebar's Saved searches section,
+   *  never as an inbox tab; its view is "saved:<id>" and Counts.splits[id] counts all matching
+   *  mail. Absent or "inbox": an inbox split. Capability "savedSearches"; built-ins are always
+   *  inbox splits. Can be changed with PATCH (promote a split to the sidebar and back). */
+  placement?: "inbox" | "sidebar";
 }
 /** GET /api/v1/splits → {splits}; POST/PATCH/DELETE for custom splits; PATCH works on built-ins (enabled, name, sortOrder) */
-export type SplitInput = { name: string; query: string; enabled?: boolean; sortOrder?: number; id?: ID };
+export type SplitInput = {
+  name: string;
+  query: string;
+  enabled?: boolean;
+  sortOrder?: number;
+  id?: ID;
+  placement?: "inbox" | "sidebar";
+};
 
 export interface Template {
   id: ID;
