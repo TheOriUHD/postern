@@ -71,6 +71,8 @@ final class ComposeModel {
     var followUpAt: Date?
 
     private(set) var replyMode: ReplyMode?
+    /// To and Cc of the message being replied to (the Bcc hint for Reply all).
+    private var originalVisible: [Address]?
     private var inReplyToMessageId: PosternKit.ID?
     private var forwardOfMessageId: PosternKit.ID?
     private var includeOriginalAttachments = false
@@ -156,6 +158,10 @@ final class ComposeModel {
                 if signature == nil && !signatureRemoved {
                     signature = defaultSignature
                     signatureBelow = !quote.isEmpty && identity?.signatureSet.placement == .below
+                }
+                if replyMode == .replyAll, case .reply(_, _, let threadId) = request.kind,
+                   let m = try? await store.api.thread(threadId).messages.first(where: { $0.id == messageId }) {
+                    originalVisible = m.to + m.cc
                 }
             } catch {
                 phase = .failed(error.localizedDescription)
@@ -458,6 +464,30 @@ final class ComposeModel {
         let bad = (to + cc + bcc).map(\.email).filter { !Recipients.isAddress($0) }
         if !bad.isEmpty { return String(localized: "\(bad.joined(separator: ", ")) doesn’t look like an email address.") }
         return nil
+    }
+
+    /// Recipient warnings: outside the organisation, Reply all to many, Bcc hints.
+    var recipientChecks: RecipientChecks {
+        RecipientChecks(.init(to: to, cc: cc, bcc: bcc, from: identity?.email ?? "", isReplyAll: replyMode == .replyAll,
+                              originalVisible: originalVisible, ownAddresses: store.identities.map(\.email) + store.mailboxes.map(\.email),
+                              warnExternal: store.settings.warnExternalRecipients))
+    }
+
+    /// One question before sending.
+    struct SendQuestion: Equatable {
+        var title: String
+        var message: String
+    }
+
+    /// Every question before sending, in the order they are asked: the warnings, then
+    /// "Send this message?" when the account asks for it (or Reply all goes to many people).
+    var sendQuestions: [SendQuestion] {
+        var out = warnings.map { SendQuestion(title: String(localized: "Send anyway?"), message: $0) }
+        let checks = recipientChecks
+        if store.settings.confirmBeforeSend || checks.replyAllCount != nil {
+            out.append(SendQuestion(title: String(localized: "Send this message?"), message: checks.confirmSummary))
+        }
+        return out
     }
 
     /// Every reason to ask before sending, in the order they are asked.
