@@ -465,6 +465,33 @@ type ImportOptions struct {
 	Received time.Time
 }
 
+// SearchQuery is what a server-side search looks for: every field must
+// match (words of Text anywhere in the message; From, To and Subject as
+// substrings of those fields; received in [After, Before)). Zero fields are
+// ignored.
+type SearchQuery struct {
+	Text    []string
+	From    []string
+	To      []string
+	Subject []string
+	After   time.Time
+	Before  time.Time
+}
+
+// Empty reports a query with nothing to search for.
+func (q SearchQuery) Empty() bool {
+	return len(q.Text) == 0 && len(q.From) == 0 && len(q.To) == 0 && len(q.Subject) == 0
+}
+
+// Searcher is implemented by adapters that can search at the provider (IMAP
+// SEARCH, Gmail q, Graph $search, JMAP Email/query), for mail the engine has
+// not downloaded. Search reports up to limit matches, newest first, through
+// sink.Upsert (so messages the engine did not know are stored) and returns
+// their refs.
+type Searcher interface {
+	Search(ctx context.Context, q SearchQuery, limit int, sink Sink) ([]MessageRef, error)
+}
+
 // SentFinder is implemented by adapters that can look up, at the provider
 // and at the time of the call, the copies of a sent message (by Message-ID)
 // that belong to the Sent folder. Rule mail uses it to decide whether a send

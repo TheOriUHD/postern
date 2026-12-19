@@ -542,13 +542,22 @@ func engineInfo(hubInfo json.RawMessage, hubURL string, maxUpload int64) map[str
 	var caps []string
 	if json.Unmarshal(out["capabilities"], &caps) == nil {
 		// Lists come from the engine itself, so it takes mailbox sets whatever the Hub does.
+		saved := hasCap(caps, "savedSearches")
 		kept := caps[:0]
 		for _, c := range caps {
-			if c != "sendWithDraft" && c != "mailboxSets" {
+			switch c {
+			case "sendWithDraft", "mailboxSets", "searchTop", "searchServer", "savedSearches", "attachmentList":
+			default:
 				kept = append(kept, c)
 			}
 		}
-		kept = append(kept, "mailboxSets")
+		// Mail-plane features the engine serves itself, whatever the Hub's version.
+		kept = append(kept, "mailboxSets", "searchTop", "searchServer", "attachmentList")
+		if saved {
+			// Saved searches are stored on the Hub: only a Hub that keeps
+			// their placement can have them.
+			kept = append(kept, "savedSearches")
+		}
 		out["capabilities"], _ = json.Marshal(kept)
 	}
 	out["mode"] = json.RawMessage(`"engine"`)
@@ -654,4 +663,13 @@ func (m *mirrorSettings) AccountSetting(ctx context.Context, userID, key string,
 		return true, nil
 	}
 	return true, json.Unmarshal(v, dst)
+}
+
+func hasCap(caps []string, c string) bool {
+	for _, x := range caps {
+		if x == c {
+			return true
+		}
+	}
+	return false
 }
