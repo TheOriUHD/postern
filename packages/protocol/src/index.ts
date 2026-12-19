@@ -136,6 +136,40 @@ export interface HubInfo {
   pendingChanges?: number;
   /** The Hub is installing an update and restarts in a moment (Hubs from 0.9; see "hub.updating"). */
   updating?: boolean;
+  /** Postern+ (hosted) Hubs only: true, and the Postern+ portal's address. */
+  hosted?: boolean;
+  plusPortal?: string;
+}
+
+// ───────────────────────────── Postern+ (hosted) ──
+
+export type PlusPlan = "plus" | "family";
+export type PlusStatusKind = "trial" | "active" | "past_due" | "canceled" | "read_only";
+
+/** GET /api/v1/plus (session) — Postern+ Hubs only; 404 on self-hosted Hubs. */
+export interface PlusStatus {
+  hosted: true;
+  portalUrl: string;
+  plan: PlusPlan;
+  status: PlusStatusKind;
+  trialEndsAt?: ISODate;
+  periodEndsAt?: ISODate;
+  /** owner: the Postern+ account holder; member: a family member on the owner's Hub. */
+  role: "owner" | "member";
+}
+
+/** POST /api/v1/plus/delete-account (session, step-up like other sensitive changes: `password`
+ *  or `code` (TOTP) unless this session proved a credential in the last 10 minutes; otherwise
+ *  403 reauth_required, details.password tells whether a password can confirm). Owner: the whole
+ *  Postern+ account; member: only their own user. → 202 */
+export interface PlusDeleteAccountRequest {
+  password?: string;
+  code?: string;
+}
+export interface PlusDeleteAccountResponse {
+  deletesAt: ISODate;
+  /** The portal page that shows the deletion (and where it can be finished in the browser). */
+  manageUrl: string;
 }
 
 /** POST /api/v1/setup — only while setupRequired. Creates the admin and signs in. */
