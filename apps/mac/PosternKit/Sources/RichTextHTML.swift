@@ -457,6 +457,66 @@ public enum RichTextHTML {
             .replacingOccurrences(of: "&amp;", with: "&")
     }
 
+    // MARK: Plain text (COMPOSE-HTML.md §7)
+
+    /// The editor's text as plain text for a plain-text message: quotes as "> ", list items as
+    /// "- " / "1. " (nested two spaces deeper), rules as a line of dashes, table rows with tabs
+    /// between cells. Pictures and formatting go.
+    public static func plainText(from text: NSAttributedString, listMarkers: Bool = defaultListMarkers) -> String {
+        let ns = text.string as NSString
+        var lines: [String] = []
+        var counters: [ObjectIdentifier: Int] = [:]
+        var location = 0
+        while location < ns.length {
+            let para = ns.paragraphRange(for: NSRange(location: location, length: 0))
+            location = NSMaxRange(para)
+            var content = para
+            while content.length > 0, [0x0A, 0x0D, 0x2029].contains(ns.character(at: NSMaxRange(content) - 1)) { content.length -= 1 }
+            let attrs = para.length > 0 ? text.attributes(at: para.location, effectiveRange: nil) : [:]
+            let lists = (attrs[.paragraphStyle] as? NSParagraphStyle)?.textLists ?? []
+            if !lists.isEmpty, listMarkers {
+                let head = ns.substring(with: NSRange(location: content.location, length: min(16, content.length)))
+                if let m = head.firstMatch(of: /^\t?[^\t\n]{0,10}\t/) {
+                    let cut = (String(m.output) as NSString).length
+                    content = NSRange(location: content.location + cut, length: content.length - cut)
+                }
+            }
+            var body = ""
+            text.enumerateAttributes(in: content) { a, r, _ in
+                if let t = a[.attachment] as? TableAttachment {
+                    body += t.rows.map { $0.map { $0.text.replacingOccurrences(of: "\n", with: " ") }.joined(separator: "\t") }.joined(separator: "\n")
+                } else if a[.attachment] is HorizontalRuleAttachment {
+                    body += String(repeating: "-", count: 20)
+                } else if a[.attachment] == nil {
+                    body += ns.substring(with: r)
+                }
+            }
+            body = body.replacingOccurrences(of: "\u{2028}", with: "\n").replacingOccurrences(of: "\u{0B}", with: "\n").replacingOccurrences(of: "\u{FFFC}", with: "")
+            var prefix = ""
+            if let list = lists.last {
+                let id = ObjectIdentifier(list)
+                let n = counters[id, default: 0]
+                counters[id] = n + 1
+                prefix = String(repeating: "  ", count: lists.count - 1) + (isOrdered(list) ? "\(list.startingItemNumber + n). " : "- ")
+            }
+            let quote = String(repeating: "> ", count: max(0, attrs[.posternQuote] as? Int ?? 0))
+            for (i, line) in body.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                let lead = i == 0 ? prefix : String(repeating: " ", count: prefix.count)
+                lines.append((quote + lead + line).replacingOccurrences(of: "> $", with: ">", options: .regularExpression))
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// Plain text as editor HTML: each line a paragraph (Make Rich Text).
+    public static func html(fromPlainText text: String) -> String {
+        guard !text.isEmpty else { return DraftHTML.emptyBody }
+        return text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            let e = escapeText(String(line))
+            return e.isEmpty ? "<p><br></p>" : "<p>\(e)</p>"
+        }.joined()
+    }
+
     // MARK: HTML → attributed string
 
     /// Placeholder for each <img> in `attributedString(from:)`; the caller swaps them for attachments.
