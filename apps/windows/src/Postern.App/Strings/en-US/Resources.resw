@@ -978,6 +978,30 @@
     <value>then</value>
     <comment>Between two key steps of a shortcut: G then I</comment>
   </data>
+  <data name="AttachmentsView_KindAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="AttachmentsView_KindArchive" xml:space="preserve">
+    <value>Archives</value>
+  </data>
+  <data name="AttachmentsView_KindDocument" xml:space="preserve">
+    <value>Documents</value>
+  </data>
+  <data name="AttachmentsView_KindImage" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="AttachmentsView_KindOther" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="AttachmentsView_KindPdf" xml:space="preserve">
+    <value>PDFs</value>
+  </data>
+  <data name="AttachmentsView_KindPresentation" xml:space="preserve">
+    <value>Presentations</value>
+  </data>
+  <data name="AttachmentsView_KindSpreadsheet" xml:space="preserve">
+    <value>Spreadsheets</value>
+  </data>
   <data name="Captured_AlreadyPutBack" xml:space="preserve">
     <value>Already put back</value>
   </data>
@@ -2044,6 +2068,15 @@
   <data name="List_Position" xml:space="preserve">
     <value>{0} of {1}</value>
     <comment>Position in the list: 3 of 40</comment>
+  </data>
+  <data name="MailSearch_ServerFailed" xml:space="preserve">
+    <value>Couldn't search {0} on the server.</value>
+  </data>
+  <data name="MailSearch_ServerFailedWhy" xml:space="preserve">
+    <value>Couldn't search {0} on the server: {1}</value>
+  </data>
+  <data name="MailSearch_ServerUnsupported" xml:space="preserve">
+    <value>{0} can't search on the server.</value>
   </data>
   <data name="Mail_NoSubject" xml:space="preserve">
     <value>(no subject)</value>
@@ -5349,6 +5382,9 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="SearchOp_Before" xml:space="preserve">
     <value>Sent before a date</value>
   </data>
+  <data name="SearchOp_Body" xml:space="preserve">
+    <value>Only in the message text</value>
+  </data>
   <data name="SearchOp_Cc" xml:space="preserve">
     <value>Copied recipient</value>
   </data>
@@ -5361,11 +5397,26 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="SearchOp_HasAttachment" xml:space="preserve">
     <value>Has attachments</value>
   </data>
+  <data name="SearchOp_HasDocument" xml:space="preserve">
+    <value>Has a document (Word, OpenDocument…)</value>
+  </data>
+  <data name="SearchOp_HasImage" xml:space="preserve">
+    <value>Has a picture</value>
+  </data>
   <data name="SearchOp_HasInvite" xml:space="preserve">
     <value>Calendar invitations</value>
   </data>
   <data name="SearchOp_HasLink" xml:space="preserve">
     <value>Contains links</value>
+  </data>
+  <data name="SearchOp_HasPdf" xml:space="preserve">
+    <value>Has a PDF</value>
+  </data>
+  <data name="SearchOp_HasPresentation" xml:space="preserve">
+    <value>Has a presentation</value>
+  </data>
+  <data name="SearchOp_HasSpreadsheet" xml:space="preserve">
+    <value>Has a spreadsheet</value>
   </data>
   <data name="SearchOp_IsPinned" xml:space="preserve">
     <value>Pinned conversations</value>

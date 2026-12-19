@@ -961,6 +961,30 @@
   <data name="AppearanceLive_KeysThen" xml:space="preserve">
     <value>dann</value>
   </data>
+  <data name="AttachmentsView_KindAll" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="AttachmentsView_KindArchive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="AttachmentsView_KindDocument" xml:space="preserve">
+    <value>Dokumente</value>
+  </data>
+  <data name="AttachmentsView_KindImage" xml:space="preserve">
+    <value>Bilder</value>
+  </data>
+  <data name="AttachmentsView_KindOther" xml:space="preserve">
+    <value>Andere</value>
+  </data>
+  <data name="AttachmentsView_KindPdf" xml:space="preserve">
+    <value>PDFs</value>
+  </data>
+  <data name="AttachmentsView_KindPresentation" xml:space="preserve">
+    <value>Präsentationen</value>
+  </data>
+  <data name="AttachmentsView_KindSpreadsheet" xml:space="preserve">
+    <value>Tabellen</value>
+  </data>
   <data name="Captured_AlreadyPutBack" xml:space="preserve">
     <value>Bereits zurückgelegt</value>
   </data>
@@ -1947,6 +1971,15 @@
   </data>
   <data name="List_Position" xml:space="preserve">
     <value>{0} von {1}</value>
+  </data>
+  <data name="MailSearch_ServerFailed" xml:space="preserve">
+    <value>{0} konnte nicht auf dem Server durchsucht werden.</value>
+  </data>
+  <data name="MailSearch_ServerFailedWhy" xml:space="preserve">
+    <value>{0} konnte nicht auf dem Server durchsucht werden: {1}</value>
+  </data>
+  <data name="MailSearch_ServerUnsupported" xml:space="preserve">
+    <value>{0} kann nicht auf dem Server suchen.</value>
   </data>
   <data name="Mail_NoSubject" xml:space="preserve">
     <value>(Kein Betreff)</value>
@@ -5235,6 +5268,9 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="SearchOp_Before" xml:space="preserve">
     <value>Gesendet vor einem Datum</value>
   </data>
+  <data name="SearchOp_Body" xml:space="preserve">
+    <value>Nur im Nachrichtentext</value>
+  </data>
   <data name="SearchOp_Cc" xml:space="preserve">
     <value>Empfänger in Kopie</value>
   </data>
@@ -5247,11 +5283,26 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="SearchOp_HasAttachment" xml:space="preserve">
     <value>Hat Anhänge</value>
   </data>
+  <data name="SearchOp_HasDocument" xml:space="preserve">
+    <value>Mit Dokument (Word, OpenDocument…)</value>
+  </data>
+  <data name="SearchOp_HasImage" xml:space="preserve">
+    <value>Mit Bild</value>
+  </data>
   <data name="SearchOp_HasInvite" xml:space="preserve">
     <value>Kalendereinladungen</value>
   </data>
   <data name="SearchOp_HasLink" xml:space="preserve">
     <value>Enthält Links</value>
+  </data>
+  <data name="SearchOp_HasPdf" xml:space="preserve">
+    <value>Mit PDF</value>
+  </data>
+  <data name="SearchOp_HasPresentation" xml:space="preserve">
+    <value>Mit Präsentation</value>
+  </data>
+  <data name="SearchOp_HasSpreadsheet" xml:space="preserve">
+    <value>Mit Tabelle</value>
   </data>
   <data name="SearchOp_IsPinned" xml:space="preserve">
     <value>Angeheftete Unterhaltungen</value>

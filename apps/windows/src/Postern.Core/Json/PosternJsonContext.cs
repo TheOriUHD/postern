@@ -46,6 +46,12 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(EngineReadyLine))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(CommandBatchResult))]
+[JsonSerializable(typeof(TopResults))]
+[JsonSerializable(typeof(ServerSearchRequest))]
+[JsonSerializable(typeof(ServerSearchResult))]
+[JsonSerializable(typeof(SplitList))]
+[JsonSerializable(typeof(Split))]
+[JsonSerializable(typeof(AttachmentPage))]
 public sealed partial class PosternJsonContext : JsonSerializerContext;
 
 /// <summary>{"mailboxes":[…]} (GET /api/v1/mailboxes).</summary>

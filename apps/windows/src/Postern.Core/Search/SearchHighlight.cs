@@ -11,12 +11,13 @@ public sealed record TextPart(string Text, bool Hit);
 /// </summary>
 public static partial class SearchModel
 {
-    private static readonly HashSet<string> ValueOperators = ["from", "to", "cc", "subject"];
+    private static readonly HashSet<string> ValueOperators = ["subject", "body"];
 
     /// <summary>
-    /// The words of a query worth marking in a result row: free words, quoted phrases and the values
-    /// of from: / to: / cc: / subject:. Negated terms, OR, and filters such as has:attachment or
-    /// before:2026-01-01 are left out. Lower-cased, longest first, without duplicates.
+    /// The words of a query worth marking in a result row's subject and snippet: free words, quoted
+    /// phrases and the values of subject: and body:. Negated terms, OR / AND, and every other
+    /// operator (from:, has:attachment, before:2026-01-01…) are left out. Lower-cased, longest
+    /// first, without duplicates.
     /// </summary>
     public static List<string> SearchTerms(string? q)
     {
