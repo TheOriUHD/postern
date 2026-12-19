@@ -17,7 +17,7 @@ export function safeNext(next: string | null | undefined, fallback = "/"): strin
 
 /** Paths the service answers itself (OIDC, API): leave the single-page app to reach them. */
 export function isServerPath(path: string): boolean {
-  return /^\/(oauth|api|\.well-known|webhooks)(\/|$|\?)/.test(path);
+  return /^\/(oauth|api|\.well-known|webhooks|webmail)(\/|$|\?)/.test(path);
 }
 
 /** Adds ?next= to a portal path when there is somewhere to come back to. */

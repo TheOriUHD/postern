@@ -255,11 +255,14 @@ func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.To
 // ─── flows ───
 
 type flowData struct {
-	Verifier    string                     `json:"verifier,omitempty"`
-	ReturnTo    string                     `json:"returnTo,omitempty"`
-	MailboxID   string                     `json:"mailboxId,omitempty"`
-	RedirectURI string                     `json:"redirectUri,omitempty"`
-	Device      *oauth2.DeviceAuthResponse `json:"device,omitempty"`
+	Verifier    string `json:"verifier,omitempty"`
+	ReturnTo    string `json:"returnTo,omitempty"`
+	MailboxID   string `json:"mailboxId,omitempty"`
+	RedirectURI string `json:"redirectUri,omitempty"`
+	// Origin: the alias (Postern+ webmail) the flow started on; the callback, which arrives on
+	// the Hub's own address, sends the browser back there.
+	Origin string                     `json:"origin,omitempty"`
+	Device *oauth2.DeviceAuthResponse `json:"device,omitempty"`
 }
 
 type flowRow struct {
@@ -398,6 +401,9 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 	}
 	verifier := oauth2.GenerateVerifier()
 	data := flowData{Verifier: verifier, ReturnTo: cleanReturnTo(req.ReturnTo), MailboxID: req.MailboxID, RedirectURI: oc.RedirectURL}
+	if a := httpx.AliasHost(r, s.d.Config); a != "" {
+		data.Origin = httpx.Scheme(r, s.d.Config.TrustProxy) + "://" + a
+	}
 	if _, err := s.insertFlow(ctx, p.UserID, flowKind, ids.Hash(state), data, s.nowUTC().Add(oauthFlowTTL)); err != nil {
 		return err
 	}
@@ -436,7 +442,7 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 		fail(defaultReturnTo, "This sign-in link has expired. Please try again.")
 		return
 	}
-	returnTo := cleanReturnTo(f.data.ReturnTo)
+	returnTo := f.data.Origin + cleanReturnTo(f.data.ReturnTo)
 	if f.status != "pending" || s.nowUTC().After(f.expires) {
 		fail(returnTo, "This sign-in link has expired. Please try again.")
 		return

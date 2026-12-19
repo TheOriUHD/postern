@@ -33,7 +33,11 @@ type Config struct {
 	ExtraOrigins []string
 
 	HubDomain string // POSTERN_PLUS_HUB_DOMAIN: hubs live at <id>.<HubDomain> (systemd)
-	SiteURL   string // POSTERN_PLUS_SITE_URL: the public website
+	// WebmailURL (POSTERN_PLUS_WEBMAIL_URL, e.g. https://webmail.posternmail.app): one address
+	// for every customer's web app. The service signs the browser in with the Postern+ account
+	// and forwards it to that account's Hub. Empty: customers use their Hub's own address.
+	WebmailURL string
+	SiteURL    string // POSTERN_PLUS_SITE_URL: the public website
 
 	Beta      bool     // POSTERN_PLUS_BETA: sign-up needs a beta code; coupon BETA applies
 	BetaCodes []string // POSTERN_PLUS_BETA_CODES: comma-separated codes (also in the ops console)
@@ -88,6 +92,7 @@ func LoadConfig() (*Config, error) {
 		TrustProxy:       envBool("POSTERN_PLUS_TRUST_PROXY"),
 		CookieDomain:     env("POSTERN_PLUS_COOKIE_DOMAIN", ""),
 		HubDomain:        env("POSTERN_PLUS_HUB_DOMAIN", "hub.posternmail.app"),
+		WebmailURL:       strings.TrimRight(env("POSTERN_PLUS_WEBMAIL_URL", ""), "/"),
 		SiteURL:          strings.TrimRight(env("POSTERN_PLUS_SITE_URL", "https://posternmail.app"), "/"),
 		Beta:             envBool("POSTERN_PLUS_BETA"),
 		Provisioner:      env("POSTERN_PLUS_PROVISIONER", "local"),
@@ -168,6 +173,19 @@ func (c *Config) finalize() error {
 	}
 	if !c.Dev() && u.Scheme != "https" {
 		return fmt.Errorf("POSTERN_PLUS_URL must use https outside development")
+	}
+	if c.WebmailURL != "" {
+		w, err := url.Parse(c.WebmailURL)
+		if err != nil || (w.Scheme != "http" && w.Scheme != "https") || w.Host == "" || (w.Path != "" && w.Path != "/") {
+			return fmt.Errorf("POSTERN_PLUS_WEBMAIL_URL must be an origin like https://webmail.posternmail.app, got %q", c.WebmailURL)
+		}
+		if !c.Dev() && w.Scheme != "https" {
+			return fmt.Errorf("POSTERN_PLUS_WEBMAIL_URL must use https outside development")
+		}
+		if strings.EqualFold(w.Host, u.Host) {
+			return fmt.Errorf("POSTERN_PLUS_WEBMAIL_URL needs its own host name, not the portal's")
+		}
+		c.WebmailURL = w.Scheme + "://" + strings.ToLower(w.Host)
 	}
 	abs, err := filepath.Abs(c.DataDir)
 	if err != nil {

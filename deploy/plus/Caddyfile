@@ -2,6 +2,8 @@
 #
 # - plus.posternmail.app   → the Postern+ service (portal, API, OIDC, checkout)
 # - <id>.hub.posternmail.app → that customer's Hub, over its Unix socket
+# - webmail.posternmail.app → the service too: it signs the browser in with the
+#   Postern+ account and forwards it to that account's Hub
 #
 # Hub certificates are issued on demand, one per Hub, and only for Hubs the
 # service knows (the ask endpoint). No access logs: URLs can carry sign-in
@@ -33,6 +35,20 @@
 	import security_headers
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8790
+}
+
+{$WEBMAIL_HOST:webmail.posternmail.app} {
+	import security_headers
+	@internal path /hosted/*
+	handle @internal {
+		respond "Not found" 404
+	}
+	handle {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:8790 {
+			flush_interval -1
+		}
+	}
 }
 
 *.{$HUB_DOMAIN:hub.posternmail.app} {

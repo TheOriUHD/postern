@@ -4,7 +4,7 @@
 # and Caddy's config, and keeps /etc/postern-plus/plus.env and all data.
 #
 # Usage (as root, from the unpacked bundle):
-#   ./install.sh [--plus-host plus.posternmail.app] [--hub-domain hub.posternmail.app]
+#   ./install.sh [--plus-host plus.posternmail.app] [--hub-domain hub.posternmail.app] [--webmail-host webmail.posternmail.app]
 #                [--acme-email plus@posternmail.app] [--no-firewall] [--no-caddy-repo]
 #
 # What it does:
@@ -24,6 +24,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 plus_host="plus.posternmail.app"
 hub_domain="hub.posternmail.app"
+webmail_host="webmail.posternmail.app"
 acme_email="plus@posternmail.app"
 firewall=1
 caddy_repo=1
@@ -31,6 +32,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --plus-host) plus_host="$2"; shift 2 ;;
     --hub-domain) hub_domain="$2"; shift 2 ;;
+    --webmail-host) webmail_host="$2"; shift 2 ;;
     --acme-email) acme_email="$2"; shift 2 ;;
     --no-firewall) firewall=0; shift ;;
     --no-caddy-repo) caddy_repo=0; shift ;;
@@ -97,6 +99,7 @@ if [ ! -f /etc/postern-plus/plus.env ]; then
   sed -e "s|^POSTERN_PLUS_WEBHOOK_SECRET=.*|POSTERN_PLUS_WEBHOOK_SECRET=${secret}|" \
       -e "s|^POSTERN_PLUS_URL=.*|POSTERN_PLUS_URL=https://${plus_host}|" \
       -e "s|^POSTERN_PLUS_HUB_DOMAIN=.*|POSTERN_PLUS_HUB_DOMAIN=${hub_domain}|" \
+      -e "s|^POSTERN_PLUS_WEBMAIL_URL=.*|POSTERN_PLUS_WEBMAIL_URL=https://${webmail_host}|" \
       "$HERE/plus.env.example" > /etc/postern-plus/plus.env
   echo "   wrote /etc/postern-plus/plus.env: fill in the email and Google/Microsoft settings"
 fi
@@ -125,6 +128,7 @@ cat > /etc/systemd/system/caddy.service.d/postern-plus.conf <<CONF
 [Service]
 Environment=PLUS_HOST=${plus_host}
 Environment=HUB_DOMAIN=${hub_domain}
+Environment=WEBMAIL_HOST=${webmail_host}
 Environment=ACME_EMAIL=${acme_email}
 CONF
 systemctl daemon-reload
@@ -132,7 +136,7 @@ for u in postern-plus.service postern-hub@.service; do
   systemd-analyze verify "/etc/systemd/system/$u" 2>&1 | grep -v "^$" | sed 's/^/   systemd-analyze: /' || true
 done
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
-  || { PLUS_HOST="$plus_host" HUB_DOMAIN="$hub_domain" ACME_EMAIL="$acme_email" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; die "the Caddyfile doesn't validate"; }
+  || { PLUS_HOST="$plus_host" HUB_DOMAIN="$hub_domain" WEBMAIL_HOST="$webmail_host" ACME_EMAIL="$acme_email" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; die "the Caddyfile doesn't validate"; }
 
 if [ "$firewall" = 1 ]; then
   say "Firewall"

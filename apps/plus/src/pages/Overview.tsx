@@ -70,7 +70,7 @@ export function OverviewPage() {
           {hub ? (
             <div className="stack">
               <p className="muted">{t("Your Hub syncs your mailboxes, sends notifications and keeps your apps in step. It runs only for you.")}</p>
-              <p className="mono small break">{hub.url.replace(/^https?:\/\//, "")}</p>
+              <p className="mono small break">{(config.webmailUrl ?? hub.url).replace(/^https?:\/\//, "")}</p>
               <div className="button-row">
                 <OpenWebApp disabled={hub.status !== "running" || !hub.encryptionSet} />
               </div>

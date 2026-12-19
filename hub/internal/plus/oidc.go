@@ -171,7 +171,8 @@ func (s *Service) hAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirectURI := q.Get("redirect_uri")
-	if redirectURI != s.prov.PublicURL(h)+"/api/v1/auth/oidc/callback" {
+	if redirectURI != s.prov.PublicURL(h)+"/api/v1/auth/oidc/callback" &&
+		(s.cfg.WebmailURL == "" || redirectURI != s.cfg.WebmailURL+"/api/v1/auth/oidc/callback") {
 		s.errorPage(w, r, 400, msg("Sign-in failed", "Anmeldung fehlgeschlagen"), msg("The Hub sent a wrong return address.", "Der Hub hat eine falsche Rücksprungadresse geschickt."))
 		return
 	}

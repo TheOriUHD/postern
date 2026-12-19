@@ -138,8 +138,20 @@ func (s *Service) Handler() http.Handler {
 	var h http.Handler = s.mux
 	h = s.csrf(h)
 	h = s.securityHeaders(h)
-	h = s.recoverer(h)
-	return h
+	portal := s.recoverer(h)
+	if s.cfg.WebmailURL == "" {
+		return portal
+	}
+	// webmail.<domain> is every customer's Hub, forwarded by account (webmail.go).
+	webmail := s.recoverer(http.HandlerFunc(s.serveWebmail))
+	host := s.cfg.webmailHost()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.EqualFold(r.Host, host) {
+			webmail.ServeHTTP(w, r)
+			return
+		}
+		portal.ServeHTTP(w, r)
+	})
 }
 
 // Run serves HTTP and runs the scheduler until ctx ends.

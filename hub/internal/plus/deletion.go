@@ -320,6 +320,7 @@ func (s *Service) destroyHub(ctx context.Context, hubID string) error {
 	s.hubMu.Lock()
 	delete(s.hubClients, hubID)
 	s.hubMu.Unlock()
+	forgetWebmailHub(hubID)
 	s.log.Info("hub deleted", "hub", hubID)
 	return err
 }

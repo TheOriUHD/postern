@@ -27,6 +27,8 @@ export interface Config {
   siteUrl: string;
   legal?: Partial<Record<"imprint" | "privacy" | "terms", string>>;
   fakeBilling?: boolean;
+  /** One web address for every customer (webmail.posternmail.app); absent: the Hub's own address. */
+  webmailUrl?: string;
 }
 
 export interface Account {

@@ -74,6 +74,9 @@ func (s *Service) hConfig(w http.ResponseWriter, r *http.Request) error {
 	if s.cfg.TurnstileSiteKey != "" {
 		out["turnstileSiteKey"] = s.cfg.TurnstileSiteKey
 	}
+	if s.cfg.WebmailURL != "" {
+		out["webmailUrl"] = s.cfg.WebmailURL
+	}
 	return ok(w, out)
 }
 
@@ -122,6 +125,7 @@ func (s *Service) setHubStatus(ctx context.Context, id, status, errMsg string) {
 		s.hubMu.Lock()
 		delete(s.hubClients, id)
 		s.hubMu.Unlock()
+		forgetWebmailHub(id)
 	}
 }
 
@@ -681,6 +685,9 @@ func (s *Service) hWebApp(w http.ResponseWriter, r *http.Request, p *principal) 
 	h, _, err := s.hubOf(r.Context(), p.acct)
 	if err != nil {
 		return err
+	}
+	if s.cfg.WebmailURL != "" {
+		return ok(w, map[string]string{"url": s.cfg.URL + "/webmail"})
 	}
 	return ok(w, map[string]string{"url": s.prov.PublicURL(h) + "/api/v1/auth/oidc/start?returnTo=%2F"})
 }

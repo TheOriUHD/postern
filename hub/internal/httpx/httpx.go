@@ -330,6 +330,9 @@ func Scheme(r *http.Request, trustProxy bool) string {
 // POSTERN_PUBLIC_URL if set, otherwise derived from the request.
 func BaseURL(r *http.Request, cfg *config.Config) string {
 	if cfg.PublicURL != "" {
+		if a := AliasHost(r, cfg); a != "" {
+			return Scheme(r, cfg.TrustProxy) + "://" + a
+		}
 		return cfg.PublicURL
 	}
 	host := r.Host
@@ -339,4 +342,19 @@ func BaseURL(r *http.Request, cfg *config.Config) string {
 		}
 	}
 	return Scheme(r, cfg.TrustProxy) + "://" + host
+}
+
+// AliasHost is the host of POSTERN_PUBLIC_ALIASES the trusted proxy forwarded this request
+// for, or "" (the request came to PublicURL).
+func AliasHost(r *http.Request, cfg *config.Config) string {
+	if !cfg.TrustProxy || len(cfg.PublicAliases) == 0 {
+		return ""
+	}
+	xh := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]))
+	for _, a := range cfg.PublicAliases {
+		if xh != "" && xh == a {
+			return a
+		}
+	}
+	return ""
 }

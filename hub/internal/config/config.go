@@ -31,6 +31,10 @@ type Config struct {
 	LogFormat     string // POSTERN_LOG_FORMAT: text|json
 	Dev           bool   // POSTERN_DEV: development mode
 	TrustProxy    bool   // POSTERN_TRUST_PROXY: honor X-Forwarded-For / X-Forwarded-Proto
+	// PublicAliases (POSTERN_PUBLIC_ALIASES, comma-separated host names): other addresses the
+	// trusted proxy serves this Hub under (Postern+ webmail.posternmail.app). A request whose
+	// X-Forwarded-Host is one of them gets that origin as its base URL instead of PublicURL.
+	PublicAliases []string
 	// TrustedProxies (POSTERN_TRUSTED_PROXIES, comma-separated IPs or CIDRs):
 	// the reverse proxies allowed to set the client IP. Forwarding headers
 	// are honored only from these peers, and X-Forwarded-For is read from
@@ -156,6 +160,11 @@ func Load(args []string) (*Config, []string, error) {
 	c.LogFormat = env("POSTERN_LOG_FORMAT", "text")
 	c.Dev = envBool("POSTERN_DEV")
 	c.TrustProxy = envBool("POSTERN_TRUST_PROXY")
+	for _, h := range strings.Split(env("POSTERN_PUBLIC_ALIASES", ""), ",") {
+		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+			c.PublicAliases = append(c.PublicAliases, h)
+		}
+	}
 	c.WebDir = env("POSTERN_WEB_DIR", "")
 	c.ClientIPHeader = env("POSTERN_CLIENT_IP_HEADER", "")
 	c.TLS.Domain = env("POSTERN_TLS_DOMAIN", "")

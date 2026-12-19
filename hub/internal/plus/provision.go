@@ -77,6 +77,12 @@ func hubEnv(cfg *Config, h *hubRow, secret, publicURL, listen, dataDir, keyFile 
 	if cfg.HubWebDir != "" {
 		e["POSTERN_WEB_DIR"] = cfg.HubWebDir
 	}
+	if host := cfg.webmailHost(); host != "" {
+		// The service forwards webmail requests over the Hub's socket or local port with
+		// X-Forwarded-Host set to this host (see webmail.go).
+		e["POSTERN_PUBLIC_ALIASES"] = host
+		e["POSTERN_TRUST_PROXY"] = "true"
+	}
 	if cfg.Dev() {
 		// Local development uses the test mail server on 127.0.0.1.
 		e["POSTERN_HOSTED_ALLOW_PRIVATE_MAIL"] = "1"
@@ -367,21 +373,43 @@ func (p *systemdProv) Start(ctx context.Context, s *Service) error {
 			s.goProvision(x.id, x.owner)
 			continue
 		}
-		if err := p.run(ctx, "start", unitName(x.id)); err != nil {
+		verb := "start"
+		// The service's settings for the Hubs (webmail address, relay, sign-in apps) may have
+		// changed: write the environment again and restart the Hubs whose environment did.
+		if h, err := s.getHub(ctx, x.id); err == nil {
+			if secret, err := s.hubSecret(h); err == nil {
+				changed, err := p.writeEnv(h, secret)
+				if err != nil {
+					p.log.Error("writing a Hub's environment failed", "hub", x.id, "err", err)
+				} else if changed {
+					verb = "restart"
+				}
+			}
+		}
+		if err := p.run(ctx, verb, unitName(x.id)); err != nil {
 			p.log.Error("starting a Hub failed", "hub", x.id, "err", err)
 		}
 	}
 	return nil
 }
 
-func (p *systemdProv) Create(ctx context.Context, h *hubRow, secret string) error {
+// writeEnv writes the Hub's environment file; changed reports whether its content changed.
+func (p *systemdProv) writeEnv(h *hubRow, secret string) (bool, error) {
 	if err := os.MkdirAll(p.cfg.HubEnvDir, 0o750); err != nil {
-		return err
+		return false, err
 	}
 	env := hubEnv(p.cfg, h, secret, p.PublicURL(h), "unix:"+p.socket(h.ID), hubStateRoot+"/"+h.ID, hubKeyRoot+"/"+h.ID+"/hub.key")
 	env["POSTERN_TRUST_PROXY"] = "true"
 	data := "# Postern+ Hub " + h.ID + " (written by postern-plus; changes are overwritten)\n" + strings.Join(envLines(env), "\n") + "\n"
-	if err := writeFileAtomic(filepath.Join(p.cfg.HubEnvDir, h.ID+".env"), []byte(data), 0o640); err != nil {
+	path := filepath.Join(p.cfg.HubEnvDir, h.ID+".env")
+	if old, err := os.ReadFile(path); err == nil && string(old) == data {
+		return false, nil
+	}
+	return true, writeFileAtomic(path, []byte(data), 0o640)
+}
+
+func (p *systemdProv) Create(ctx context.Context, h *hubRow, secret string) error {
+	if _, err := p.writeEnv(h, secret); err != nil {
 		return err
 	}
 	return p.run(ctx, "restart", unitName(h.ID))

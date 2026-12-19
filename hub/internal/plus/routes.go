@@ -91,6 +91,7 @@ func (s *Service) routes() {
 
 	auth("POST /api/app/connect", s.hAppConnect)
 	auth("GET /api/app/webapp", s.hWebApp)
+	m.HandleFunc("GET /webmail", s.hWebmailStart)
 
 	pub("GET /.well-known/openid-configuration", s.hDiscovery)
 	m.HandleFunc("GET /oauth/authorize", s.hAuthorize)
