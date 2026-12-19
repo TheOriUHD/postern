@@ -31,10 +31,13 @@ public sealed partial class MainWindow : Window
     private bool _quitting;
     private string _place = "";
     private readonly List<Func<Task>> _whenReady = [];
+    /// <summary>Started by a notification button (Archive, Mark as read, Reply): the window stays away, and Postern quits afterwards unless it keeps running.</summary>
+    private bool _quietStart;
 
-    public MainWindow(DevOptions dev, bool startHidden = false)
+    public MainWindow(DevOptions dev, bool startHidden = false, bool quietStart = false)
     {
         _dev = dev;
+        _quietStart = quietStart;
         InitializeComponent();
         AppTheme.Register(this);
         if (_dev.Theme is { } theme)
@@ -103,6 +106,12 @@ public sealed partial class MainWindow : Window
         };
 
         var account = DevAccount() ?? AccountStore.Load();
+        if (account is null && _quietStart)
+        {
+            // Nothing to act on without an account: show the window after all.
+            _quietStart = false;
+            DispatcherQueue.TryEnqueue(BringToFront);
+        }
         if (account is null) ShowOnboarding(null);
         else StartSession(account);
 
@@ -238,6 +247,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the window (from the notification area, minimized or behind others) and brings it to the front.</summary>
     public void BringToFront()
     {
+        _quietStart = false;
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
@@ -273,7 +283,7 @@ public sealed partial class MainWindow : Window
         {
             _tray.Hide();
             // Nothing to come back to: a hidden window without the icon would be unreachable.
-            if (!AppWindow.IsVisible && !_quitting) BringToFront();
+            if (!AppWindow.IsVisible && !_quitting && !_quietStart) BringToFront();
         }
     }
 
@@ -363,38 +373,121 @@ public sealed partial class MainWindow : Window
         if (redirected) BringToFront();
     }
 
-    /// <summary>A notification (or one of its buttons) was pressed.</summary>
+    /// <summary>
+    /// A notification (or one of its buttons) was pressed. Archive, Mark as read and the inline
+    /// Reply work in the background: the window doesn't come up for them.
+    /// </summary>
     public void HandleToast(ToastAction a)
     {
-        if (a.Action is "open" or "reply") BringToFront();
+        var background = a.Action is "archive" or "read" or "send";
+        if (!background) BringToFront();
+        if (a.Action == "app") return;
         WhenReady(async () =>
         {
             var s = _session!;
-            var id = await s.Api!.ResolveNotificationThreadAsync(a.ThreadId, a.MessageIdHeader, TimeSpan.FromSeconds(4));
-            Log.Info($"notification: {a.Action} -> thread {(id is null ? "(none)" : "found")}");
-            if (id is null)
+            var wait = TimeSpan.Zero;
+            try
             {
-                if (a.Action is "open" or "reply") _mail?.ShowNotice(Loc.Get("Shell_MessageNotOnDevice"));
-                return;
+                if (a.Action == "inbox")
+                {
+                    _mail!.GoInbox();
+                    return;
+                }
+                var id = await s.Api!.ResolveNotificationThreadAsync(a.ThreadId, a.MessageIdHeader, TimeSpan.FromSeconds(4));
+                Log.Info($"notification: {a.Action} -> thread {(id is null ? "(none)" : "found")}");
+                if (id is null)
+                {
+                    if (a.Action is "open" or "reply") _mail?.ShowNotice(Loc.Get("Shell_MessageNotOnDevice"));
+                    else if (a.Action == "send") ReplyFailed(Loc.Get("Toast_ReplyNotOnDevice"));
+                    return;
+                }
+                switch (a.Action)
+                {
+                    case "archive":
+                        await _mail!.Archive([id]);
+                        Toasts.Remove(a.ThreadId ?? id);
+                        break;
+                    case "read":
+                        await _mail!.MarkRead([id], true);
+                        Toasts.Remove(a.ThreadId ?? id);
+                        break;
+                    case "send":
+                        wait = await SendQuickReplyAsync(s, a, id);
+                        break;
+                    case "reply":
+                        await _mail!.ReplyToThreadAsync(id);
+                        break;
+                    default:
+                        await _mail!.ShowThreadAsync(id);
+                        break;
+                }
             }
-            switch (a.Action)
+            finally
             {
-                case "archive":
-                    await _mail!.Archive([id]);
-                    Toasts.Remove(a.MessageIdHeader);
-                    break;
-                case "read":
-                    await _mail!.MarkRead([id], true);
-                    Toasts.Remove(a.MessageIdHeader);
-                    break;
-                case "reply":
-                    await _mail!.ReplyToThreadAsync(id);
-                    break;
-                default:
-                    await _mail!.ShowThreadAsync(id);
-                    break;
+                if (background) await QuitAfterQuietStartAsync(wait);
             }
         });
+    }
+
+    /// <summary>The reply typed into a notification: sent at once (with the undo-send delay), the conversation marked read.</summary>
+    private async Task<TimeSpan> SendQuickReplyAsync(AppSession s, ToastAction a, string threadId)
+    {
+        if (string.IsNullOrWhiteSpace(a.ReplyText))
+        {
+            // Reply pressed with an empty box: write it in the composer instead.
+            BringToFront();
+            await _mail!.ReplyToThreadAsync(threadId);
+            return TimeSpan.Zero;
+        }
+        try
+        {
+            var messageId = a.MessageId;
+            if (messageId is null)
+            {
+                // Answer the message the notification was about, else the newest one.
+                var detail = await s.Api!.GetThreadAsync(threadId);
+                var sent = detail.Messages.Where(m => !m.IsDraft).ToList();
+                static string Bare(string? h) => (h ?? "").Trim().Trim('<', '>');
+                messageId = (sent.LastOrDefault(m => a.MessageIdHeader is not null && Bare(m.MessageIdHeader) == Bare(a.MessageIdHeader)) ?? sent.LastOrDefault())?.Id;
+            }
+            if (messageId is null)
+            {
+                ReplyFailed(Loc.Get("Toast_ReplyNotOnDevice"));
+                return TimeSpan.Zero;
+            }
+            var undo = s.AccountSettings["undoSendSeconds"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<int>(out var n) ? Math.Clamp(n, 0, 60) : 10;
+            await QuickReply.SendAsync(s.Api!, messageId, a.ReplyText, undo);
+            Log.Info("notification: reply sent");
+            await _mail!.MarkRead([threadId], true);
+            Toasts.Remove(a.ThreadId ?? threadId);
+            if (WindowVisible) _mail.ShowNotice(Loc.Get("Toast_ReplySent"));
+            // The engine on this computer sends it once the undo time is over: stay until then.
+            return TimeSpan.FromSeconds(undo + 5);
+        }
+        catch (Exception e) when (e is Postern.Core.Api.PosternApiException or HttpRequestException)
+        {
+            Log.Info("notification: reply failed: " + e.Message);
+            ReplyFailed(Postern.Core.Settings.SettingsText.ErrorText(e));
+            return TimeSpan.Zero;
+        }
+    }
+
+    /// <summary>A reply from a notification didn't go: said where the person is looking.</summary>
+    private void ReplyFailed(string why)
+    {
+        if (WindowVisible) _mail?.ShowNotice(Loc.Format("Toast_ReplyFailedBody", why), error: true);
+        else Toasts.ShowMessage(Loc.Get("Toast_ReplyFailed"), Loc.Format("Toast_ReplyFailedBody", why));
+    }
+
+    /// <summary>After a background action that started Postern: quit again unless it keeps running (or the window came up meanwhile).</summary>
+    private async Task QuitAfterQuietStartAsync(TimeSpan wait)
+    {
+        if (!_quietStart) return;
+        // Let the change reach the engine and the Hub before the engine stops.
+        await Task.Delay(wait > TimeSpan.FromSeconds(3) ? wait : TimeSpan.FromSeconds(3));
+        if (!_quietStart || WindowVisible || DesktopSettings.KeepRunning) return;
+        Log.Info("notification: done in the background, quitting");
+        Quit();
     }
 
     // ───────────────────────────────────────── desktop: notifications ──
@@ -405,10 +498,16 @@ public sealed partial class MainWindow : Window
         var channel = DesktopRules.Channel(focused: _focused && visible, visible, enabled: s.DeviceBool("notifications", true));
         Log.Info($"notify: {n.Kind} {n.Id} -> {channel} (focused={_focused}, visible={visible})");
         var mailbox = n.MailboxId is { } mb ? s.State.Mailbox(mb)?.Email : null;
-        if (channel == NotifyChannel.System && Toasts.Show(n, mailbox, s.DeviceBool("sound", true))) return;
+        var sound = NotificationRules.SoundFile(n.Sound ?? (n.MailboxId is { } m ? s.State.Mailbox(m)?.Sound : null), s.DeviceBool("sound", true));
+        if (channel == NotifyChannel.System && Toasts.Show(n, mailbox, sound)) return;
         if (channel == NotifyChannel.None || !visible) return;
+        if (NotificationRules.IsSummary(n))
+        {
+            _mail?.ShowNotification(n, () => { HandleToast(new ToastAction("inbox", null, null)); return Task.CompletedTask; });
+            return;
+        }
         var canOpen = n.ThreadId is not null || n.MessageIdHeader is not null;
-        _mail?.ShowNotification(n, canOpen ? () => { HandleToast(new ToastAction("open", n.ThreadId, n.MessageIdHeader)); return Task.CompletedTask; } : null);
+        _mail?.ShowNotification(n, canOpen ? () => { HandleToast(new ToastAction("open", n.ThreadId, n.MessageIdHeader, n.MessageId)); return Task.CompletedTask; } : null);
     }
 
     private void OnPairingRequested(AppSession s, WsPairingRequest p)

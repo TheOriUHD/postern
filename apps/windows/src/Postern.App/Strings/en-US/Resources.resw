@@ -7546,4 +7546,22 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="MailFolder_NotifyFailed" xml:space="preserve">
     <value>Couldn't change notifications for this folder. {0}</value>
   </data>
+  <data name="Toast_ReplyPlaceholder" xml:space="preserve">
+    <value>Write a reply</value>
+  </data>
+  <data name="Toast_SendReply" xml:space="preserve">
+    <value>Send reply</value>
+  </data>
+  <data name="Toast_ReplySent" xml:space="preserve">
+    <value>Reply sent</value>
+  </data>
+  <data name="Toast_ReplyFailed" xml:space="preserve">
+    <value>Couldn't send your reply</value>
+  </data>
+  <data name="Toast_ReplyFailedBody" xml:space="preserve">
+    <value>{0} If it was saved, it's in your drafts.</value>
+  </data>
+  <data name="Toast_ReplyNotOnDevice" xml:space="preserve">
+    <value>That message isn't on this computer yet.</value>
+  </data>
 </root>

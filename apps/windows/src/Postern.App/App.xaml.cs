@@ -41,8 +41,12 @@ public partial class App : Application
         {
             var first = Program.FirstActivation;
             var launch = DesktopRules.ParseLaunch(cmd.Skip(1));
-            _window = new MainWindow(DevOptions.Parse(cmd), startHidden: launch.Background && DesktopSettings.KeepRunning);
-            if (!(launch.Background && DesktopSettings.KeepRunning)) _window.Activate();
+            // Started by Archive, Mark as read or Reply on a notification: do it without the window.
+            var quiet = first is { Kind: ExtendedActivationKind.AppNotification, Data: AppNotificationActivatedEventArgs fa }
+                && Toasts.Parse(fa.Arguments, fa.UserInput)?.Action is "archive" or "read" or "send";
+            var hidden = (launch.Background && DesktopSettings.KeepRunning) || quiet;
+            _window = new MainWindow(DevOptions.Parse(cmd), startHidden: hidden, quietStart: quiet);
+            if (!hidden) _window.Activate();
             Log.Info("window shown");
             Taskbar.SetJumpList();
             if (first is not null) Handle(first);
@@ -80,7 +84,7 @@ public partial class App : Application
             {
                 case ExtendedActivationKind.AppNotification when e.Data is AppNotificationActivatedEventArgs n:
                     Log.Info("activation: notification");
-                    if (Toasts.Parse(n.Arguments) is { } a) _window.HandleToast(a);
+                    if (Toasts.Parse(n.Arguments, n.UserInput) is { } a) _window.HandleToast(a);
                     else _window.BringToFront();
                     break;
                 case ExtendedActivationKind.Protocol when e.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs p:

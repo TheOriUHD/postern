@@ -7317,4 +7317,22 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="MailFolder_NotifyFailed" xml:space="preserve">
     <value>Die Benachrichtigungen für diesen Ordner ließen sich nicht ändern. {0}</value>
   </data>
+  <data name="Toast_ReplyPlaceholder" xml:space="preserve">
+    <value>Antwort schreiben</value>
+  </data>
+  <data name="Toast_SendReply" xml:space="preserve">
+    <value>Antwort senden</value>
+  </data>
+  <data name="Toast_ReplySent" xml:space="preserve">
+    <value>Antwort gesendet</value>
+  </data>
+  <data name="Toast_ReplyFailed" xml:space="preserve">
+    <value>Deine Antwort wurde nicht gesendet</value>
+  </data>
+  <data name="Toast_ReplyFailedBody" xml:space="preserve">
+    <value>{0} Falls sie gespeichert wurde, liegt sie in deinen Entwürfen.</value>
+  </data>
+  <data name="Toast_ReplyNotOnDevice" xml:space="preserve">
+    <value>Diese Nachricht ist noch nicht auf diesem Computer.</value>
+  </data>
 </root>

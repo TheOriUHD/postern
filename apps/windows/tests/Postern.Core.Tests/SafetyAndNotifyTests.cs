@@ -234,3 +234,24 @@ public class SafetyAndNotifyTests
         Assert.Equal("", NotificationRules.SoundFile("weird", true));
     }
 }
+
+public class QuickReplyTests
+{
+    [Fact]
+    public void Input_PutsTheTextAboveSignatureAndQuote()
+    {
+        var prefill = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"identityId":"idn_1","to":[{"email":"ada@example.com"}],"cc":[],"bcc":[],"subject":"Re: Hi","replyMode":"reply",
+             "inReplyToMessageId":"msg_1","html":"<p><br></p><div data-signature=\"1\">-- Me</div><div data-quote=\"1\"><blockquote>old</blockquote></div>",
+             "somethingElse":1}
+            """)!.AsObject();
+        var o = Postern.Core.Compose.QuickReply.Input(prefill, " Thanks <3\n\nBye ");
+        var html = (string)o["html"]!;
+        Assert.StartsWith("<p>Thanks &lt;3</p><p>Bye</p>", html);
+        Assert.Contains("old", html);
+        Assert.Equal("msg_1", (string?)o["inReplyToMessageId"]);
+        Assert.Null(o["somethingElse"]);
+        Assert.Equal("reply", (string?)o["replyMode"]);
+        Assert.NotNull(o["attachmentIds"]);
+    }
+}
