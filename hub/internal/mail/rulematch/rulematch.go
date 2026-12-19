@@ -67,7 +67,12 @@ var (
 	sizeOps      = set("gt", "lt")
 	headerNameRe = regexp.MustCompile(`^[!-9;-~]+$`)
 	timeOfDayRe  = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+	ageOps       = set("older", "newer")
+	ageUnits     = set("hours", "days", "weeks", "months")
 )
+
+// MaxAgeCount bounds an age condition's count.
+const MaxAgeCount = 1000
 
 func set(xs ...string) map[string]bool {
 	m := make(map[string]bool, len(xs))
@@ -155,6 +160,37 @@ func ValidateCondition(path string, c mailapi.RuleCondition) error {
 		}
 		if c.KB < 1 || c.KB > MaxSizeKB {
 			return verr(path+".kb", "Enter a size between 1 and %d KB", MaxSizeKB)
+		}
+		return nil
+	case mailapi.CondAge:
+		if !ageOps[c.Op] {
+			return verr(path+".op", "Choose older or newer")
+		}
+		if c.Count < 1 || c.Count > MaxAgeCount {
+			return verr(path+".count", "Enter a number between 1 and %d", MaxAgeCount)
+		}
+		if !ageUnits[c.Unit] {
+			return verr(path+".unit", "Choose hours, days, weeks or months")
+		}
+		return nil
+	case mailapi.CondDateRange:
+		if c.From == "" && c.To == "" {
+			return verr(path, "Enter a start date, an end date or both")
+		}
+		var from, to time.Time
+		var err error
+		if c.From != "" {
+			if from, err = time.Parse(time.DateOnly, c.From); err != nil {
+				return verr(path+".from", "Use YYYY-MM-DD")
+			}
+		}
+		if c.To != "" {
+			if to, err = time.Parse(time.DateOnly, c.To); err != nil {
+				return verr(path+".to", "Use YYYY-MM-DD")
+			}
+		}
+		if c.From != "" && c.To != "" && to.Before(from) {
+			return verr(path+".to", "The end date is before the start date")
 		}
 		return nil
 	case mailapi.CondReceivedTime:
@@ -372,8 +408,13 @@ func ValidateRule(r *mailapi.Rule) error {
 		}
 		for i := range list.conds {
 			NormalizeCondition(&list.conds[i])
-			if err := ValidateCondition(fmt.Sprintf("%s.%d", list.name, i), list.conds[i]); err != nil {
+			path := fmt.Sprintf("%s.%d", list.name, i)
+			if err := ValidateCondition(path, list.conds[i]); err != nil {
 				return err
+			}
+			if c := list.conds[i]; c.Kind == mailapi.CondAge && c.Op == "older" && list.name == "conditions" &&
+				(r.Trigger == "" || r.Trigger == mailapi.TriggerNewMail || r.Trigger == mailapi.TriggerSend) {
+				return verr(path, "Mail is never older than that when it arrives or is sent: let the rule run every so often (periodic) or only when you run it")
 			}
 		}
 	}
@@ -442,6 +483,9 @@ type compiledCond struct {
 	from, to  string
 	days      [7]bool
 	needsBody bool
+	// age: the span (hours, or months); date_range: the day bounds.
+	ageHours, ageMonths int
+	dayFrom, dayTo      string
 }
 
 // Compiled is a rule's conditions and exceptions ready to evaluate. It is
@@ -493,6 +537,19 @@ func compileList(in []mailapi.RuleCondition) ([]compiledCond, error) {
 			if c.Op == "domain" {
 				cc.value = strings.TrimPrefix(cc.value, "@")
 			}
+		case mailapi.CondAge:
+			switch c.Unit {
+			case "hours":
+				cc.ageHours = c.Count
+			case "days":
+				cc.ageHours = 24 * c.Count
+			case "weeks":
+				cc.ageHours = 7 * 24 * c.Count
+			case "months":
+				cc.ageMonths = c.Count
+			}
+		case mailapi.CondDateRange:
+			cc.dayFrom, cc.dayTo = c.From, c.To
 		case mailapi.CondReceivedTime:
 			cc.from, cc.to = c.From, c.To
 			for _, d := range c.Days {
@@ -517,7 +574,9 @@ type Input struct {
 	HasAttachments  bool
 	Size            int64
 	Received        time.Time
-	Location        *time.Location // received_time zone (nil = UTC)
+	Location        *time.Location // received_time / date_range zone (nil = UTC)
+	// Now is when the rule runs (age conditions; zero = time.Now()).
+	Now             time.Time
 	BodyLoaded      bool
 	Text            string
 	AttachmentNames []string
@@ -672,6 +731,10 @@ func (cc *compiledCond) eval(in *Input) Tri {
 		return triOf(kb < float64(c.KB))
 	case mailapi.CondReceivedTime:
 		return triOf(cc.matchTime(in.Received, in.Location))
+	case mailapi.CondAge:
+		return triOf(cc.matchAge(in))
+	case mailapi.CondDateRange:
+		return triOf(cc.matchDateRange(in.Received, in.Location))
 	case mailapi.CondIsReply:
 		return triOf(IsReply(in) == c.Flag)
 	case mailapi.CondIsAutomated:
@@ -899,6 +962,50 @@ func (cc *compiledCond) matchTime(t time.Time, loc *time.Location) bool {
 		return hm >= cc.from && hm <= cc.to
 	}
 	return hm >= cc.from || hm <= cc.to
+}
+
+// matchAge: received before (older) or after (newer) now minus the span.
+// Months are calendar months. Mail without a receive time never matches.
+func (cc *compiledCond) matchAge(in *Input) bool {
+	if in.Received.IsZero() {
+		return false
+	}
+	now := in.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	var cutoff time.Time
+	if cc.ageMonths > 0 {
+		loc := in.Location
+		if loc == nil {
+			loc = time.UTC
+		}
+		cutoff = now.In(loc).AddDate(0, -cc.ageMonths, 0)
+	} else {
+		cutoff = now.Add(-time.Duration(cc.ageHours) * time.Hour)
+	}
+	if cc.c.Op == "older" {
+		return in.Received.Before(cutoff)
+	}
+	return !in.Received.Before(cutoff)
+}
+
+// matchDateRange: the local receive day (in loc) is within [dayFrom, dayTo].
+func (cc *compiledCond) matchDateRange(t time.Time, loc *time.Location) bool {
+	if t.IsZero() {
+		return false
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	day := t.In(loc).Format(time.DateOnly)
+	if cc.dayFrom != "" && day < cc.dayFrom {
+		return false
+	}
+	if cc.dayTo != "" && day > cc.dayTo {
+		return false
+	}
+	return true
 }
 
 var replySubjectRe = regexp.MustCompile(`(?i)^\s*(re|aw|sv|antw|wg)\s*:`)
