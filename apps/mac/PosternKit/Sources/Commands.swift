@@ -32,8 +32,13 @@ public enum MailCommand: Sendable, Hashable {
     /// decision: "allow" or "block".
     case senderScreen(email: String, decision: String)
     case unsubscribe(threadId: ID)
-    /// response: accepted, tentative or declined.
-    case inviteRespond(messageId: ID, response: String)
+    /// response: accepted, tentative or declined. comment: a note to the organizer. sendResponse
+    /// false: record the answer (and update the calendar) without telling the organizer.
+    case inviteRespond(messageId: ID, response: String, comment: String? = nil, sendResponse: Bool? = nil)
+    /// Proposes a new time; answers tentative unless `response` says declined.
+    case invitePropose(messageId: ID, start: Date, end: Date, comment: String? = nil, response: String? = nil)
+    /// A cancelled invite: removes the event from the mailbox's provider calendar.
+    case inviteRemoveEvent(messageId: ID)
 
     public var threadIds: [ID] {
         switch self {
@@ -71,6 +76,8 @@ public enum MailCommand: Sendable, Hashable {
         case .senderScreen: "sender.screen"
         case .unsubscribe: "thread.unsubscribe"
         case .inviteRespond: "invite.respond"
+        case .invitePropose: "invite.propose"
+        case .inviteRemoveEvent: "invite.removeEvent"
         }
     }
 
@@ -104,7 +111,18 @@ public enum MailCommand: Sendable, Hashable {
         case .senderAllowImages(let e, let allow): o["email"] = .string(e); o["allow"] = .bool(allow)
         case .senderScreen(let e, let d): o["email"] = .string(e); o["decision"] = .string(d)
         case .unsubscribe(let t): o["threadId"] = .string(t)
-        case .inviteRespond(let m, let r): o["messageId"] = .string(m); o["response"] = .string(r)
+        case let .inviteRespond(m, r, comment, sendResponse):
+            o["messageId"] = .string(m)
+            o["response"] = .string(r)
+            if let comment, !comment.isEmpty { o["comment"] = .string(comment) }
+            if let sendResponse { o["sendResponse"] = .bool(sendResponse) }
+        case let .invitePropose(m, start, end, comment, response):
+            o["messageId"] = .string(m)
+            o["start"] = .string(APIJSON.formatDate(start))
+            o["end"] = .string(APIJSON.formatDate(end))
+            if let comment, !comment.isEmpty { o["comment"] = .string(comment) }
+            if let response { o["response"] = .string(response) }
+        case .inviteRemoveEvent(let m): o["messageId"] = .string(m)
         }
         return o
     }
@@ -284,7 +302,7 @@ public enum Inverse {
                 + nonEmpty([.spam(threadIds: ids(theirs), spam: false)])
         case .messageMarkRead(let m, let read): return [.messageMarkRead(messageIds: m, read: !read)]
         case .messageFlag(let m, let f): return [.messageFlag(messageIds: m, flagged: !f)]
-        case .delete, .messageTrash, .folderMarkAllRead, .viewMarkAllRead, .unsubscribe, .inviteRespond:
+        case .delete, .messageTrash, .folderMarkAllRead, .viewMarkAllRead, .unsubscribe, .inviteRespond, .invitePropose, .inviteRemoveEvent:
             return nil
         }
     }

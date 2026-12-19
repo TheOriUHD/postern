@@ -362,8 +362,18 @@ public struct CalendarInvite: Decodable, Sendable, Hashable {
     public var organizer: Address?
     public var attendees: [Attendee]
     public var myStatus: String?
+    /// The invite is about one occurrence of a repeating event (its original start).
+    public var recurrenceId: Date?
+    public var recurring: Bool
+    /// "FREQ=WEEKLY;BYDAY=MO" as sent.
+    public var rrule: String?
+    public var description: String?
+    /// The organizer's IANA zone (start/end are instants either way).
+    public var timeZone: String?
+    /// A COUNTER: someone proposed a new time (start/end).
+    public var counter: Bool
 
-    enum CodingKeys: String, CodingKey { case method, uid, summary, start, end, allDay, location, organizer, attendees, myStatus }
+    enum CodingKeys: String, CodingKey { case method, uid, summary, start, end, allDay, location, organizer, attendees, myStatus, recurrenceId, recurring, rrule, description, timeZone, counter }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -377,6 +387,12 @@ public struct CalendarInvite: Decodable, Sendable, Hashable {
         organizer = try c.decodeIfPresent(Address.self, forKey: .organizer)
         attendees = try c.list(.attendees)
         myStatus = try c.decodeIfPresent(String.self, forKey: .myStatus)
+        recurrenceId = try c.date(.recurrenceId)
+        rrule = try c.decodeIfPresent(String.self, forKey: .rrule).flatMap { $0.isEmpty ? nil : $0 }
+        recurring = try c.bool(.recurring) || rrule != nil
+        description = try c.decodeIfPresent(String.self, forKey: .description).flatMap { $0.isEmpty ? nil : $0 }
+        timeZone = try c.decodeIfPresent(String.self, forKey: .timeZone).flatMap { $0.isEmpty ? nil : $0 }
+        counter = try c.bool(.counter)
     }
 
     public var canRespond: Bool { method == "REQUEST" }

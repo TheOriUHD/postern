@@ -16,7 +16,12 @@ public enum RuleSizeOp: String, Codable, Sendable, CaseIterable { case gt, lt }
 
 public enum RuleConditionKind: String, Codable, Sendable, CaseIterable {
     case address, text, header, hasAttachments = "has_attachments", size, receivedTime = "received_time", isReply = "is_reply", isAutomated = "is_automated"
+    case age, dateRange = "date_range"
 }
+
+/// `age`: received more ("older") or less ("newer") than count units ago.
+public enum RuleAgeOp: String, Codable, Sendable, CaseIterable { case older, newer }
+public enum RuleAgeUnit: String, Codable, Sendable, CaseIterable { case hours, days, weeks, months }
 
 public enum RuleCondition: Codable, Sendable, Hashable {
     case address(part: RuleAddressPart, op: RuleAddressOp, value: String)
@@ -29,10 +34,14 @@ public enum RuleCondition: Codable, Sendable, Hashable {
     case receivedTime(days: [Int], from: String, to: String)
     case isReply(Bool)
     case isAutomated(Bool)
+    /// count 1–1000. "older" is refused on newMail and send rules (use it on periodic or manual ones).
+    case age(op: RuleAgeOp, count: Int, unit: RuleAgeUnit)
+    /// "YYYY-MM-DD", inclusive, in the rules' time zone; at least one of them.
+    case dateRange(from: String?, to: String?)
     /// A kind this build does not know: kept as it came so saving the rule does not drop it.
     case unknown(JSONValue)
 
-    enum CodingKeys: String, CodingKey { case kind, part, op, value, name, kb, days, from, to }
+    enum CodingKeys: String, CodingKey { case kind, part, op, value, name, kb, days, from, to, count, unit }
 
     public var kind: RuleConditionKind? {
         switch self {
@@ -44,6 +53,8 @@ public enum RuleCondition: Codable, Sendable, Hashable {
         case .receivedTime: .receivedTime
         case .isReply: .isReply
         case .isAutomated: .isAutomated
+        case .age: .age
+        case .dateRange: .dateRange
         case .unknown: nil
         }
     }
@@ -52,6 +63,11 @@ public enum RuleCondition: Codable, Sendable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
         switch RuleConditionKind(rawValue: kind) {
+        case .age:
+            self = .age(op: try c.lenient(.op, fallback: .older), count: try c.int(.count), unit: try c.lenient(.unit, fallback: .days))
+        case .dateRange:
+            func day(_ k: CodingKeys) -> String? { (try? c.decodeIfPresent(String.self, forKey: k)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 } }
+            self = .dateRange(from: day(.from), to: day(.to))
         case .address:
             self = .address(part: try c.lenient(.part, fallback: .from), op: try c.lenient(.op, fallback: .contains), value: try c.string(.value))
         case .text:
@@ -102,6 +118,13 @@ public enum RuleCondition: Codable, Sendable, Hashable {
             try c.encode(days, forKey: .days)
             try c.encode(from, forKey: .from)
             try c.encode(to, forKey: .to)
+        case let .age(op, count, unit):
+            try c.encode(op, forKey: .op)
+            try c.encode(count, forKey: .count)
+            try c.encode(unit, forKey: .unit)
+        case let .dateRange(from, to):
+            if let from { try c.encode(from, forKey: .from) }
+            if let to { try c.encode(to, forKey: .to) }
         case .unknown:
             break
         }
@@ -118,7 +141,83 @@ public enum RuleCondition: Codable, Sendable, Hashable {
         case .receivedTime: .receivedTime(days: [1, 2, 3, 4, 5], from: "18:00", to: "08:00")
         case .isReply: .isReply(true)
         case .isAutomated: .isAutomated(true)
+        case .age: .age(op: .older, count: 30, unit: .days)
+        case .dateRange: .dateRange(from: RuleDay.string(Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()), to: nil)
         }
+    }
+}
+
+/// "YYYY-MM-DD" in the device's calendar (date_range conditions).
+public enum RuleDay {
+    static func formatter() -> DateFormatter {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }
+    public static func string(_ d: Date) -> String { formatter().string(from: d) }
+    public static func date(_ s: String?) -> Date? { s.flatMap { formatter().date(from: $0) } }
+}
+
+// MARK: - When a rule runs
+
+/// When a rule runs. Absent on older Hubs: newMail.
+public enum RuleTrigger: String, Codable, Sendable, CaseIterable, Hashable {
+    case newMail, periodic, manual, send
+}
+
+/// The icons a Quick Step can show (protocol QUICK_STEP_ICONS), with their SF Symbols.
+public enum QuickStepIcon: String, Codable, Sendable, CaseIterable, Hashable {
+    case bolt, archive, folder, tag, flag, read, unread, trash, forward, reply, check, star, person, clock
+
+    public var symbol: String {
+        switch self {
+        case .bolt: "bolt"
+        case .archive: "archivebox"
+        case .folder: "folder"
+        case .tag: "tag"
+        case .flag: "flag"
+        case .read: "envelope.open"
+        case .unread: "envelope.badge"
+        case .trash: "trash"
+        case .forward: "arrowshape.turn.up.right"
+        case .reply: "arrowshape.turn.up.left"
+        case .check: "checkmark.circle"
+        case .star: "star"
+        case .person: "person"
+        case .clock: "clock"
+        }
+    }
+}
+
+/// A manual rule shown as a Quick Step: in the reading toolbar (`toolbar`), the Quick Steps menu, and on ⌃⌘`shortcut`.
+public struct QuickStepOptions: Codable, Sendable, Hashable {
+    public var toolbar: Bool
+    public var shortcut: Int?
+    public var icon: QuickStepIcon?
+
+    public init(toolbar: Bool = true, shortcut: Int? = nil, icon: QuickStepIcon? = nil) {
+        self.toolbar = toolbar
+        self.shortcut = shortcut
+        self.icon = icon
+    }
+
+    enum CodingKeys: String, CodingKey { case toolbar, shortcut, icon }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        toolbar = try c.bool(.toolbar)
+        shortcut = try c.decodeIfPresent(Int.self, forKey: .shortcut).flatMap { (1...9).contains($0) ? $0 : nil }
+        icon = (try? c.decodeIfPresent(String.self, forKey: .icon)).flatMap { $0 }.flatMap(QuickStepIcon.init(rawValue:))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(toolbar, forKey: .toolbar)
+        if let shortcut { try c.encode(shortcut, forKey: .shortcut) }
+        if let icon { try c.encode(icon, forKey: .icon) }
     }
 }
 
@@ -292,6 +391,15 @@ public struct Rule: Codable, Sendable, Hashable, Identifiable {
     public var actions: RuleActions
     public var steps: [RuleStep]
     public var stopProcessing: Bool
+    /// Absent on older Hubs: newMail.
+    public var trigger: RuleTrigger
+    /// periodic: minutes between runs (15–10080).
+    public var intervalMinutes: Int?
+    /// periodic: the folders it looks in (empty: each mailbox's Inbox).
+    public var folderIds: [ID]
+    public var lastRunAt: Date?
+    /// manual: shown as a Quick Step.
+    public var quickStep: QuickStepOptions?
     public var sortOrder: Int
     public var matchCount: Int
     public var lastMatchedAt: Date?
@@ -300,7 +408,11 @@ public struct Rule: Codable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, enabled, query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing, sortOrder, matchCount, lastMatchedAt, createdAt, updatedAt
+        case trigger, intervalMinutes, folderIds, lastRunAt, quickStep
     }
+
+    /// A manual rule: runs only when the user runs it (Quick Step, Run on folder).
+    public var isQuickStep: Bool { trigger == .manual }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -316,6 +428,11 @@ public struct Rule: Codable, Sendable, Hashable, Identifiable {
         actions = try c.decodeIfPresent(RuleActions.self, forKey: .actions) ?? RuleActions()
         steps = try c.list(.steps)
         stopProcessing = try c.bool(.stopProcessing)
+        trigger = try c.lenient(.trigger, fallback: .newMail)
+        intervalMinutes = try c.decodeIfPresent(Int.self, forKey: .intervalMinutes)
+        folderIds = try c.list(.folderIds)
+        lastRunAt = try c.date(.lastRunAt)
+        quickStep = try? c.decodeIfPresent(QuickStepOptions.self, forKey: .quickStep)
         sortOrder = try c.int(.sortOrder)
         matchCount = try c.int(.matchCount)
         lastMatchedAt = try c.date(.lastMatchedAt)
@@ -338,8 +455,37 @@ public struct RuleInput: Encodable, Sendable, Hashable {
     public var actions: RuleActions
     public var steps: [RuleStep]
     public var stopProcessing: Bool
+    /// nil: leave it out (older Hubs, or keep what the rule has).
+    public var trigger: RuleTrigger?
+    public var intervalMinutes: Int?
+    public var folderIds: [ID]?
+    /// Sent as `null` when `clearQuickStep` (a manual rule that no longer shows as a Quick Step).
+    public var quickStep: QuickStepOptions?
+    public var clearQuickStep: Bool
 
-    enum CodingKeys: String, CodingKey { case id, name, enabled, query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing }
+    public init(id: ID? = nil, name: String, enabled: Bool, query: String, mailboxIds: [ID], conditions: [RuleCondition], exceptions: [RuleCondition],
+                match: RuleMatch, mode: RuleMode, actions: RuleActions, steps: [RuleStep], stopProcessing: Bool,
+                trigger: RuleTrigger? = nil, intervalMinutes: Int? = nil, folderIds: [ID]? = nil, quickStep: QuickStepOptions? = nil, clearQuickStep: Bool = false) {
+        self.id = id
+        self.name = name
+        self.enabled = enabled
+        self.query = query
+        self.mailboxIds = mailboxIds
+        self.conditions = conditions
+        self.exceptions = exceptions
+        self.match = match
+        self.mode = mode
+        self.actions = actions
+        self.steps = steps
+        self.stopProcessing = stopProcessing
+        self.trigger = trigger
+        self.intervalMinutes = intervalMinutes
+        self.folderIds = folderIds
+        self.quickStep = quickStep
+        self.clearQuickStep = clearQuickStep
+    }
+
+    enum CodingKeys: String, CodingKey { case id, name, enabled, query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing, trigger, intervalMinutes, folderIds, quickStep }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -355,11 +501,16 @@ public struct RuleInput: Encodable, Sendable, Hashable {
         try c.encode(actions, forKey: .actions)
         try c.encode(steps, forKey: .steps)
         try c.encode(stopProcessing, forKey: .stopProcessing)
+        if let trigger { try c.encode(trigger, forKey: .trigger) }
+        if let intervalMinutes { try c.encode(intervalMinutes, forKey: .intervalMinutes) }
+        if let folderIds { try c.encode(folderIds, forKey: .folderIds) }
+        if let quickStep { try c.encode(quickStep, forKey: .quickStep) } else if clearQuickStep { try c.encodeNil(forKey: .quickStep) }
     }
 
     /// POST /api/v1/rules/test: protocol `RuleTestRequest` (no name, no enabled).
     public var testRequest: RuleTestRequest {
-        RuleTestRequest(query: query, mailboxIds: mailboxIds, conditions: conditions, exceptions: exceptions, match: match, mode: mode, actions: actions, steps: steps, stopProcessing: stopProcessing)
+        RuleTestRequest(query: query, mailboxIds: mailboxIds, conditions: conditions, exceptions: exceptions, match: match, mode: mode, actions: actions, steps: steps,
+                        stopProcessing: stopProcessing, trigger: trigger == .newMail ? nil : trigger)
     }
 }
 
@@ -373,6 +524,8 @@ public struct RuleTestRequest: Encodable, Sendable, Hashable {
     public var actions: RuleActions
     public var steps: [RuleStep]
     public var stopProcessing: Bool
+    /// Lets "older than" be tried on periodic and manual rules.
+    public var trigger: RuleTrigger?
 }
 
 public struct RuleTestAction: Decodable, Sendable, Hashable {
@@ -448,6 +601,8 @@ public struct RuleActivity: Decodable, Sendable, Hashable, Identifiable {
     public var ruleId: ID?
     public var ruleName: String
     public var mode: RuleMode
+    /// newMail, existingMail, aged, periodic, manual, send (nil on older Hubs).
+    public var trigger: String?
     public var mailboxId: ID
     public var messageId: ID?
     public var threadId: ID?
@@ -461,7 +616,7 @@ public struct RuleActivity: Decodable, Sendable, Hashable, Identifiable {
     public var undoneAt: Date?
     public var createdAt: Date?
 
-    enum CodingKeys: String, CodingKey { case id, ruleId, ruleName, mode, mailboxId, messageId, threadId, subject, from, action, summary, outcome, detail, undoable, undoneAt, createdAt }
+    enum CodingKeys: String, CodingKey { case id, ruleId, ruleName, mode, trigger, mailboxId, messageId, threadId, subject, from, action, summary, outcome, detail, undoable, undoneAt, createdAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -469,6 +624,7 @@ public struct RuleActivity: Decodable, Sendable, Hashable, Identifiable {
         ruleId = try c.decodeIfPresent(String.self, forKey: .ruleId)
         ruleName = try c.string(.ruleName)
         mode = try c.lenient(.mode, fallback: .live)
+        trigger = try c.decodeIfPresent(String.self, forKey: .trigger)
         mailboxId = try c.string(.mailboxId)
         messageId = try c.decodeIfPresent(String.self, forKey: .messageId)
         threadId = try c.decodeIfPresent(String.self, forKey: .threadId)

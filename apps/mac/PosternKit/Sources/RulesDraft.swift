@@ -31,6 +31,10 @@ public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
 
     public var isSending: Bool { self == .redirect || self == .forward || self == .reply }
 
+    /// Doesn't run on mail that's already there: skipped when a periodic rule (or Run on folder)
+    /// runs (the Hub's notRun list). `permanent` delete is checked separately.
+    public var skippedOnExistingMail: Bool { [.redirect, .forward, .reply, .webhook, .notifyMessage, .capture, .category, .notify].contains(self) }
+
     /// Hub-only steps: devices never run them while the Hub is away.
     public var isHubOnly: Bool { [.redirect, .forward, .reply, .capture, .webhook, .notifyMessage].contains(self) }
 
@@ -178,6 +182,20 @@ public struct RuleDraft: Sendable, Hashable {
     public var stopProcessing: Bool
     /// Steps this build doesn't know, kept so saving doesn't drop them.
     public var unknownSteps: [RuleStep]
+    /// When it runs. `triggerKnown` false: an older Hub that doesn't send `trigger` (left out on save).
+    public var trigger: RuleTrigger
+    public var triggerKnown: Bool
+    /// periodic: minutes between runs.
+    public var intervalMinutes: Int
+    /// periodic: folders to look in (empty: each mailbox's Inbox).
+    public var folderIds: [ID]
+    /// manual: shown as a Quick Step (nil: not shown, only "Run on folder").
+    public var quickStep: QuickStepOptions?
+    /// The saved rule had Quick Step options (so clearing them sends null).
+    var hadQuickStep: Bool
+
+    /// The intervals offered for periodic rules, in minutes.
+    public static let intervals = [15, 30, 60, 120, 360, 720, 1440, 10080]
 
     public static let maxConditions = 20
     public static let maxSteps = 10
@@ -196,6 +214,36 @@ public struct RuleDraft: Sendable, Hashable {
         then = []
         stopProcessing = false
         unknownSteps = []
+        trigger = .newMail
+        triggerKnown = true
+        intervalMinutes = 60
+        folderIds = []
+        quickStep = nil
+        hadQuickStep = false
+    }
+
+    /// A new Quick Step: a manual rule with no condition, shown in the toolbar.
+    public static func newQuickStep() -> RuleDraft {
+        var d = RuleDraft()
+        d.setTrigger(.manual)
+        return d
+    }
+
+    /// Switches when the rule runs. Manual rules need no condition and start as Quick Steps in the
+    /// toolbar; they start live (the user runs them by hand).
+    public mutating func setTrigger(_ t: RuleTrigger) {
+        guard t != trigger || !triggerKnown else { return }
+        let was = trigger
+        trigger = t
+        triggerKnown = true
+        if t == .manual {
+            if quickStep == nil { quickStep = QuickStepOptions(toolbar: true, shortcut: nil, icon: .bolt) }
+            if conditions.count == 1, query.isEmpty, case .address(_, _, let v) = conditions[0].value, v.isEmpty { conditions = [] }
+            if !modeTouched { mode = .live }
+        } else {
+            quickStep = nil
+            if was == .manual, conditions.isEmpty, query.isEmpty { conditions = [RuleKeyed(.make(.address))] }
+        }
     }
 
     public init(rule: Rule) {
@@ -220,6 +268,12 @@ public struct RuleDraft: Sendable, Hashable {
         for t in a.addTagIds ?? [] { items.append(.addTag(t)) }
         if let c = a.category { items.append(.category(c)) }
         if let n = a.notify { items.append(.notify(n)) }
+        trigger = rule.trigger
+        triggerKnown = true
+        intervalMinutes = rule.intervalMinutes ?? 60
+        folderIds = rule.folderIds
+        quickStep = rule.trigger == .manual ? rule.quickStep : nil
+        hadQuickStep = rule.quickStep != nil
         unknownSteps = rule.steps.filter { if case .unknown = $0 { true } else { false } }
         items += rule.steps.filter { if case .unknown = $0 { false } else { true } }.map { .step($0) }
         then = items.map { RuleKeyed($0) }
@@ -286,6 +340,7 @@ public struct RuleDraft: Sendable, Hashable {
                 ? .header(name: name.trimmingCharacters(in: .whitespaces), op: op, value: nil)
                 : .header(name: name.trimmingCharacters(in: .whitespaces), op: op, value: (value ?? "").trimmingCharacters(in: .whitespaces))
         case let .receivedTime(days, from, to): .receivedTime(days: days.sorted(), from: from, to: to)
+        case let .dateRange(from, to): .dateRange(from: from?.isEmpty == true ? nil : from, to: to?.isEmpty == true ? nil : to)
         default: c
         }
     }
@@ -294,7 +349,12 @@ public struct RuleDraft: Sendable, Hashable {
     public var input: RuleInput {
         RuleInput(id: nil, name: name.trimmingCharacters(in: .whitespaces), enabled: enabled, query: query.trimmingCharacters(in: .whitespaces),
                   mailboxIds: mailboxIds, conditions: conditions.map { Self.clean($0.value) }, exceptions: exceptions.map { Self.clean($0.value) },
-                  match: match, mode: mode, actions: actions, steps: steps, stopProcessing: stopProcessing)
+                  match: match, mode: mode, actions: actions, steps: steps, stopProcessing: stopProcessing,
+                  trigger: triggerKnown ? trigger : nil,
+                  intervalMinutes: trigger == .periodic ? intervalMinutes : nil,
+                  folderIds: trigger == .periodic ? folderIds : nil,
+                  quickStep: trigger == .manual ? quickStep : nil,
+                  clearQuickStep: trigger == .manual && quickStep == nil && hadQuickStep)
     }
 
     /// What "Test against recent mail" sends. Steps that aren't filled in yet are left out, so the test still runs.
@@ -360,6 +420,11 @@ public struct RuleDraft: Sendable, Hashable {
             }
         case let .size(_, kb):
             if !(1...1_000_000).contains(kb) { out["\(p).kb"] = String(localized: "Enter a size between 1 and 1,000,000 KB.") }
+        case let .age(_, count, _):
+            if !(1...1000).contains(count) { out["\(p).count"] = String(localized: "Enter a number between 1 and 1,000.") }
+        case let .dateRange(from, to):
+            if (from ?? "").isEmpty, (to ?? "").isEmpty { out["\(p).from"] = String(localized: "Pick a start or an end date.") }
+            else if let f = from, let t = to, !f.isEmpty, !t.isEmpty, t < f { out["\(p).to"] = String(localized: "The end is before the start.") }
         case let .receivedTime(days, from, to):
             if days.isEmpty { out["\(p).days"] = String(localized: "Pick at least one day.") }
             if (try? timePattern.wholeMatch(in: from)) == nil { out["\(p).from"] = String(localized: "Enter a time.") }
@@ -404,7 +469,10 @@ public struct RuleDraft: Sendable, Hashable {
     public var problems: FieldErrors {
         var out: FieldErrors = [:]
         if name.trimmingCharacters(in: .whitespaces).isEmpty { out["name"] = String(localized: "Give the rule a name.") }
-        if query.trimmingCharacters(in: .whitespaces).isEmpty, conditions.isEmpty { out["conditions"] = String(localized: "Add a condition, or a search under Advanced.") }
+        if trigger != .manual, query.trimmingCharacters(in: .whitespaces).isEmpty, conditions.isEmpty { out["conditions"] = String(localized: "Add a condition, or a search under Advanced.") }
+        if trigger == .newMail || trigger == .send, let older = conditions.first(where: { if case .age(.older, _, _) = $0.value { true } else { false } }) {
+            out["conditions.\(older.key).op"] = String(localized: "“Older than” never matches mail as it arrives. Run the rule every so often, or only when you run it.")
+        }
         if conditions.count > Self.maxConditions { out["conditions"] = String(localized: "Use at most 20 conditions.") }
         if exceptions.count > Self.maxConditions { out["exceptions"] = String(localized: "Use at most 20 exceptions.") }
         for c in conditions { Self.conditionProblems("conditions", c, into: &out) }
@@ -421,6 +489,13 @@ public struct RuleDraft: Sendable, Hashable {
         if types.contains(.markRead), types.contains(.markUnread) { out["then"] = String(localized: "“Mark as read” and “Mark as unread” can't be used together.") }
         if types.contains(.flag), types.contains(.unflag) { out["then"] = String(localized: "“Star” and “Remove star” can't be used together.") }
         return out
+    }
+
+    /// Steps that don't run when the rule runs every so often (shown with a note).
+    public func skippedPeriodically(_ item: RuleThen) -> Bool {
+        guard trigger == .periodic else { return false }
+        if case .step(.delete(true)) = item { return true }
+        return item.type.skippedOnExistingMail
     }
 
     /// The conditions are complete: enough to try the rule on recent mail.
@@ -456,7 +531,7 @@ public struct RuleDraft: Sendable, Hashable {
             if let idx, stepItems.indices.contains(idx) { return "then.\(stepItems[idx].key)\(tail)" }
             return "then"
         case "actions": return "then"
-        case "name", "query", "mailboxIds", "match", "mode": return head
+        case "name", "query", "mailboxIds", "match", "mode", "trigger", "intervalMinutes", "folderIds", "quickStep": return head
         default: return "form"
         }
     }
@@ -481,7 +556,78 @@ public enum RuleWords {
         case .receivedTime: String(localized: "Time received")
         case .isReply: String(localized: "Is a reply")
         case .isAutomated: String(localized: "Sent automatically")
+        case .age: String(localized: "Age")
+        case .dateRange: String(localized: "Date received")
         }
+    }
+
+    /// The small label next to a rule in the list.
+    public static func trigger(_ t: RuleTrigger) -> String {
+        switch t {
+        case .newMail: String(localized: "When mail arrives")
+        case .periodic: String(localized: "Every so often")
+        case .manual: String(localized: "Quick Step")
+        case .send: String(localized: "After I send mail")
+        }
+    }
+
+    /// The "When" choices in the editor.
+    public static func triggerChoice(_ t: RuleTrigger) -> String {
+        switch t {
+        case .newMail: String(localized: "When mail arrives")
+        case .periodic: String(localized: "Every so often")
+        case .manual: String(localized: "Only when I run it (Quick Step)")
+        case .send: String(localized: "After I send mail")
+        }
+    }
+
+    /// "15 min", "1 h", "1 day", "1 week".
+    public static func interval(_ minutes: Int) -> String {
+        switch minutes {
+        case 10080: String(localized: "1 week")
+        case 1440: String(localized: "1 day")
+        case let m where m >= 60 && m % 60 == 0: String(localized: "\(m / 60) h")
+        default: String(localized: "\(minutes) min")
+        }
+    }
+
+    /// The trigger label with its interval ("Every 2 h").
+    public static func triggerLabel(_ r: Rule) -> String {
+        r.trigger == .periodic ? String(localized: "Every \(interval(r.intervalMinutes ?? 60))") : trigger(r.trigger)
+    }
+
+    public static func ageOp(_ o: RuleAgeOp) -> String {
+        switch o {
+        case .older: String(localized: "older than")
+        case .newer: String(localized: "newer than")
+        }
+    }
+
+    public static func ageUnit(_ u: RuleAgeUnit) -> String {
+        switch u {
+        case .hours: String(localized: "hours")
+        case .days: String(localized: "days")
+        case .weeks: String(localized: "weeks")
+        case .months: String(localized: "months")
+        }
+    }
+
+    /// A step the Hub didn't run ("delete.permanent", "forward", "category" …) in words.
+    public static func notRunName(_ name: String) -> String {
+        switch name {
+        case "delete.permanent": String(localized: "Delete for good")
+        case "category": "Inbox tab"
+        case "notify": String(localized: "Notify me")
+        default: RuleThenType(rawValue: name)?.label ?? name
+        }
+    }
+
+    /// "Ran on 3 conversations" (+ "simulated", + "didn't run: Forward").
+    public static func runResult(_ r: RuleRunResult) -> String {
+        var s = r.matched == 1 ? String(localized: "Ran on 1 conversation") : String(localized: "Ran on \(r.matched) conversations")
+        if r.simulated == true { s += String(localized: " (simulated, the rule is in Test mode)") }
+        if let n = r.notRun, !n.isEmpty { s += ". " + String(localized: "Didn't run: \(n.map(notRunName).joined(separator: ", "))") }
+        return s
     }
 
     public static func part(_ p: RuleAddressPart) -> String {
@@ -551,6 +697,17 @@ public enum RuleWords {
             return String(localized: "Received \(d), \(from) to \(to)")
         case .isReply(let v): return v ? String(localized: "Is a reply") : String(localized: "Is not a reply")
         case .isAutomated(let v): return v ? String(localized: "Sent automatically") : String(localized: "Not sent automatically")
+        case let .age(op, count, unit):
+            return op == .older ? String(localized: "Older than \(count) \(ageUnit(unit))") : String(localized: "Newer than \(count) \(ageUnit(unit))")
+        case let .dateRange(from, to):
+            let f = RuleDay.date(from).map { $0.formatted(date: .abbreviated, time: .omitted) }
+            let t = RuleDay.date(to).map { $0.formatted(date: .abbreviated, time: .omitted) }
+            switch (f, t) {
+            case let (f?, t?): return String(localized: "Received \(f) to \(t)")
+            case let (f?, nil): return String(localized: "Received on or after \(f)")
+            case let (nil, t?): return String(localized: "Received on or before \(t)")
+            default: return String(localized: "Date received")
+            }
         case .unknown: return String(localized: "A condition this app doesn't know yet")
         }
     }
