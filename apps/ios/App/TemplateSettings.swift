@@ -36,6 +36,7 @@ struct TemplateSettings: View {
                                 .lineLimit(2)
                         }
                     }
+                    .tint(.primary)
                     .swipeActions {
                         Button("Delete", systemImage: "trash", role: .destructive) { deleting = t }
                     }
