@@ -255,7 +255,7 @@ struct ComposeView: View {
             Picker("Signature", selection: Binding(get: { model.signatureChoiceId ?? (model.signatureRemoved || model.signature == nil ? "" : "custom") },
                                                    set: { model.chooseSignature($0.isEmpty || $0 == "custom" ? nil : $0) })) {
                 Text("None").tag("")
-                ForEach(model.signatureChoices) { i in Text(i.label).tag(i.id) }
+                ForEach(model.signatureChoices) { c in Text(c.label).tag(c.id) }
                 if model.signatureChoiceId == nil, !model.signatureRemoved, model.signature != nil {
                     Text("Edited").tag("custom")
                 }
@@ -275,24 +275,30 @@ struct ComposeView: View {
                 GrowingTextView(controller: model.editor, minHeight: style == .inline ? 90 : 200)
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                if let sig = model.signature, !model.signatureRemoved {
-                    SignatureBlock(html: sig, remove: model.removeSignature, edit: model.editSignatureInline)
-                        .padding(.horizontal, 16)
-                } else if model.signatureRemoved, model.identity.map({ !$0.signatureHtml.isEmpty }) == true {
-                    Button("Add My Signature") { model.restoreSignature() }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                        .padding(.horizontal, 16)
-                }
+                if !model.signatureBelow || model.quote.isEmpty { signatureArea }
                 if !model.quote.isEmpty {
                     QuoteBlock(model: model)
                         .padding(.horizontal, 16)
                 }
+                if model.signatureBelow && !model.quote.isEmpty { signatureArea }
             }
             .padding(.bottom, 16)
         }
         .scrollIndicators(.automatic)
         .frame(minHeight: style == .inline ? 120 : 220, maxHeight: style == .inline ? 420 : .infinity)
+    }
+
+    /// The signature under the text (or under the quote, for bottom-posting).
+    @ViewBuilder private var signatureArea: some View {
+        if let sig = model.signature, !model.signatureRemoved {
+            SignatureBlock(html: sig, api: model.store.api, remove: model.removeSignature, edit: model.editSignatureInline)
+                .padding(.horizontal, 16)
+        } else if model.canRestoreSignature {
+            Button("Add My Signature") { model.restoreSignature() }
+                .buttonStyle(.link)
+                .font(.caption)
+                .padding(.horizontal, 16)
+        }
     }
 
     // MARK: Bars
@@ -780,9 +786,10 @@ struct GrowingTextView: NSViewRepresentable {
     }
 }
 
-/// The signature under the text: shown as it will look, with Remove and Edit.
+/// The signature under the text: shown as it will look (pictures too), with Remove and Edit.
 private struct SignatureBlock: View {
     let html: String
+    let api: APIClient
     let remove: () -> Void
     let edit: () -> Void
     @State private var hover = false
@@ -791,9 +798,8 @@ private struct SignatureBlock: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("--").foregroundStyle(.tertiary)
-                Text(AttributedString(RichTextHTML.plainText(html).trimmingCharacters(in: .whitespacesAndNewlines)))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                SignaturePreview(html: html, api: api)
+                    .opacity(0.85)
             }
             .font(.callout)
             Spacer()

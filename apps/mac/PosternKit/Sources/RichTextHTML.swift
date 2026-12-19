@@ -36,7 +36,14 @@ public final class InlineImageAttachment: NSTextAttachment {
     public var contentId: String?
     public var uploadId: ID?
     public var filename: String = "image.png"
-    public var altText: String { (filename as NSString).deletingPathExtension }
+    /// A picture kept by its address, not uploaded with the draft: a signature picture on the Hub
+    /// (`/api/v1/uploads/<id>`, sent as a cid: part by the Hub) or a web picture. Written back as is.
+    public var src: String?
+    /// The size the picture is shown at in the message (the img's width/height).
+    public var htmlWidth: Int?
+    public var htmlHeight: Int?
+    public var alt: String?
+    public var altText: String { alt ?? (filename as NSString).deletingPathExtension }
 }
 
 /// The HTML a message is sent with, from the editor's attributed text, and back.
@@ -145,7 +152,12 @@ public enum RichTextHTML {
         // items are: drop a leading "\t•\t"-style marker if present.
         text.enumerateAttributes(in: range) { attrs, r, _ in
             if let att = attrs[.attachment] as? NSTextAttachment {
-                if let inline = att as? InlineImageAttachment, let cid = inline.contentId {
+                if let inline = att as? InlineImageAttachment, let src = inline.src {
+                    var tag = #"<img src="\#(escapeAttr(src))""#
+                    if let w = inline.htmlWidth { tag += #" width="\#(w)""# }
+                    if let h = inline.htmlHeight { tag += #" height="\#(h)""# }
+                    out += tag + #" alt="\#(escapeAttr(inline.altText))">"#
+                } else if let inline = att as? InlineImageAttachment, let cid = inline.contentId {
                     out += #"<img src="cid:\#(escapeAttr(cid))" alt="\#(escapeAttr(inline.altText))">"#
                 }
                 return
@@ -230,6 +242,25 @@ public enum RichTextHTML {
     /// Placeholder for each <img> while WebKit's importer reads the HTML; the caller swaps them
     /// for attachments (it knows which pictures it can show).
     public static func imagePlaceholder(_ n: Int) -> String { "\u{2063}IMG\(n)\u{2063}" }
+
+    /// The attributes (src, width, height, alt) of each <img>, in the order attributedString
+    /// lists their placeholders.
+    public static func imageAttributes(_ html: String) -> [[String: String]] {
+        html.matches(of: /(?i)<img\b[^>]*>/).map { m in
+            let tag = String(m.output)
+            var out: [String: String] = [:]
+            for name in ["src", "width", "height", "alt"] {
+                let re = try! Regex("(?i)\\s\(name)\\s*=\\s*\"([^\"]*)\"")
+                if let v = tag.firstMatch(of: re)?.output[1].substring { out[name] = unescapeAttr(String(v)) }
+            }
+            return out
+        }
+    }
+
+    static func unescapeAttr(_ s: String) -> String {
+        s.replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&amp;", with: "&")
+    }
 
     /// Reads HTML into editor text in the system font. Pictures become placeholders listed in
     /// `images` (their src values, in order). Runs on the main thread (WebKit importer).

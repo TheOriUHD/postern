@@ -93,7 +93,7 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         suppress = true
         defer { suppress = false }
         let (text, srcs) = RichTextHTML.attributedString(from: html, baseFont: Self.baseFont)
-        replacePlaceholders(in: text, srcs: srcs, images: images)
+        replacePlaceholders(in: text, srcs: srcs, attrs: RichTextHTML.imageAttributes(html), images: images)
         applyQuoteStyle(text)
         textView.textStorage?.setAttributedString(text)
         textView.typingAttributes = Self.typing
@@ -103,7 +103,7 @@ final class RichTextController: NSObject, NSTextViewDelegate {
 
     func appendHTML(_ html: String, asQuote: Bool = false) {
         let (text, srcs) = RichTextHTML.attributedString(from: html, baseFont: Self.baseFont)
-        replacePlaceholders(in: text, srcs: srcs, images: [:])
+        replacePlaceholders(in: text, srcs: srcs, attrs: RichTextHTML.imageAttributes(html), images: [:])
         if asQuote { text.addAttribute(.posternQuote, value: 1, range: NSRange(location: 0, length: text.length)) }
         applyQuoteStyle(text)
         guard let storage = textView.textStorage else { return }
@@ -117,7 +117,10 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         }
     }
 
-    private func replacePlaceholders(in text: NSMutableAttributedString, srcs: [String], images: [String: (Data, Upload)]) {
+    /// Loads a signature picture from the Hub (set by the compose window).
+    var loadPicture: ((ID) async -> Data?)?
+
+    private func replacePlaceholders(in text: NSMutableAttributedString, srcs: [String], attrs: [[String: String]], images: [String: (Data, Upload)]) {
         for (i, src) in srcs.enumerated().reversed() {
             let token = RichTextHTML.imagePlaceholder(i)
             let r = (text.string as NSString).range(of: token)
@@ -127,10 +130,44 @@ final class RichTextController: NSObject, NSTextViewDelegate {
                 att.contentId = upload.contentId
                 att.uploadId = upload.id
                 text.replaceCharacters(in: r, with: NSAttributedString(attachment: att))
+            } else if !src.isEmpty, !src.lowercased().hasPrefix("cid:"), !src.lowercased().hasPrefix("data:") {
+                // A picture kept by its address (a signature picture, a web picture): it stays in
+                // the message as it is instead of being dropped (bug C2).
+                let a = i < attrs.count ? attrs[i] : [:]
+                text.replaceCharacters(in: r, with: NSAttributedString(attachment: addressedAttachment(src: src, attrs: a)))
             } else {
                 text.replaceCharacters(in: r, with: "")
             }
         }
+    }
+
+    /// An attachment for a picture kept by its address: Hub signature pictures are loaded and
+    /// shown; web pictures show a placeholder (nothing remote loads while writing).
+    private func addressedAttachment(src: String, attrs: [String: String]) -> InlineImageAttachment {
+        let att = InlineImageAttachment()
+        att.src = src
+        att.alt = attrs["alt"]
+        att.htmlWidth = attrs["width"].flatMap { Int($0) }
+        att.htmlHeight = attrs["height"].flatMap { Int($0) }
+        let w = CGFloat(att.htmlWidth ?? 120), h = CGFloat(att.htmlHeight ?? 40)
+        let placeholder = NSImage(systemSymbolName: "photo", accessibilityDescription: att.altText) ?? NSImage()
+        att.image = placeholder
+        att.bounds = NSRect(x: 0, y: 0, width: min(w, 480), height: min(w, 480) * h / max(w, 1))
+        if let id = SignatureHTML.pictureIDs(in: src).first, let load = loadPicture {
+            Task { @MainActor [weak self, weak att] in
+                guard let data = await load(id), let att, let img = NSImage(data: data) else { return }
+                att.image = img
+                if att.htmlWidth == nil {
+                    let size = img.size.width > 480 ? NSSize(width: 480, height: img.size.height * 480 / img.size.width) : img.size
+                    att.bounds = NSRect(origin: .zero, size: size)
+                }
+                if let tv = self?.textView, let lm = tv.layoutManager {
+                    lm.invalidateDisplay(forCharacterRange: NSRange(location: 0, length: tv.textStorage?.length ?? 0))
+                    lm.invalidateLayout(forCharacterRange: NSRange(location: 0, length: tv.textStorage?.length ?? 0), actualCharacterRange: nil)
+                }
+            }
+        }
+        return att
     }
 
     func html() -> String {
@@ -149,7 +186,7 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     func inlineUploadsPending() -> Bool {
         var pending = false
         textView.textStorage?.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textView.textStorage?.length ?? 0)) { v, _, _ in
-            if let a = v as? InlineImageAttachment, a.uploadId == nil { pending = true }
+            if let a = v as? InlineImageAttachment, a.uploadId == nil, a.src == nil { pending = true }
         }
         return pending
     }

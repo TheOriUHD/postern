@@ -74,4 +74,30 @@ import Testing
         let above = DraftHTML.Parts(body: "<p>Thanks</p>", signature: "<p>A</p>", quote: quote)
         #expect(DraftHTML.split(DraftHTML.join(above), reply: true) == above)
     }
+
+    #if os(macOS)
+    /// Bug 20 / C2: pictures kept by their address (signature pictures, web pictures) must
+    /// survive the rich-text round trip instead of becoming "IMG0" or vanishing.
+    @Test @MainActor func addressedPicturesSurviveRichText() {
+        let html = #"<p>Jo</p><p><img src="/api/v1/uploads/upl_abc" width="200" height="80" alt="Handwritten signature"></p>"#
+        let attrs = RichTextHTML.imageAttributes(html)
+        #expect(attrs.count == 1)
+        #expect(attrs[0]["src"] == "/api/v1/uploads/upl_abc")
+        #expect(attrs[0]["width"] == "200")
+        #expect(attrs[0]["alt"] == "Handwritten signature")
+        let (text, srcs) = RichTextHTML.attributedString(from: html, baseFont: .systemFont(ofSize: 13))
+        #expect(srcs == ["/api/v1/uploads/upl_abc"])
+        let r = (text.string as NSString).range(of: RichTextHTML.imagePlaceholder(0))
+        #expect(r.location != NSNotFound)
+        let att = InlineImageAttachment()
+        att.src = srcs[0]
+        att.htmlWidth = 200
+        att.htmlHeight = 80
+        att.alt = "Handwritten signature"
+        text.replaceCharacters(in: r, with: NSAttributedString(attachment: att))
+        let out = RichTextHTML.html(from: text)
+        #expect(out.contains(#"<img src="/api/v1/uploads/upl_abc" width="200" height="80" alt="Handwritten signature">"#))
+        #expect(!out.contains("IMG0"))
+    }
+    #endif
 }
