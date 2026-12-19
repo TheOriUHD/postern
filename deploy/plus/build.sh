@@ -40,10 +40,11 @@ echo "==> Portal"
 (cd "$ROOT" && pnpm -s --filter @postern/plus build)
 cp -R "$ROOT/apps/plus/dist/." "$b/portal/"
 
-cp "$ROOT/deploy/plus/"{install.sh,Caddyfile,postern-plus.service,postern-hub@.service,50-postern-plus.rules,journald-postern.conf,plus.env.example} "$b/"
+cp "$ROOT/deploy/plus/"{install.sh,postern-plus-admin,postern-plus-dbus.conf,Caddyfile,postern-plus.service,postern-hub@.service,50-postern-plus.rules,journald-postern.conf,plus.env.example} "$b/"
 echo "$version" > "$b/VERSION"
 
 mkdir -p "$out"
 tarball="$out/postern-plus-${version}-linux-${arch}.tar.gz"
-tar -C "$stage" -czf "$tarball" postern-plus-bundle
+# COPYFILE_DISABLE: no macOS metadata (._ files, xattr headers GNU tar warns about).
+COPYFILE_DISABLE=1 tar -C "$stage" --no-xattrs -czf "$tarball" postern-plus-bundle 2>/dev/null || COPYFILE_DISABLE=1 tar -C "$stage" -czf "$tarball" postern-plus-bundle
 echo "==> $tarball"

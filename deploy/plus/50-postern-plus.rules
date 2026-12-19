@@ -1,5 +1,6 @@
 // Postern+: let the service (user postern-plus) start, stop, restart and clean
-// customer Hubs, and nothing else. Installed as
+// customer Hubs, and nothing else. ("ref": systemctl clean holds a reference to the
+// unit while it waits for the cleaning to finish.) Installed as
 // /etc/polkit-1/rules.d/50-postern-plus.rules by deploy/plus/install.sh.
 polkit.addRule(function (action, subject) {
   if (action.id !== "org.freedesktop.systemd1.manage-units" || subject.user !== "postern-plus") {
@@ -8,7 +9,7 @@ polkit.addRule(function (action, subject) {
   var unit = action.lookup("unit");
   var verb = action.lookup("verb");
   if (unit && /^postern-hub@[a-z2-7]{10}\.service$/.test(unit) &&
-      ["start", "stop", "restart", "clean"].indexOf(verb) >= 0) {
+      ["start", "stop", "restart", "clean", "ref"].indexOf(verb) >= 0) {
     return polkit.Result.YES;
   }
   return polkit.Result.NOT_HANDLED;

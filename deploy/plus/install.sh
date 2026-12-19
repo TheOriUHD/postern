@@ -11,9 +11,9 @@
 #   - packages: caddy (official repo), ufw, unattended-upgrades, polkitd, sqlite3
 #   - users: postern-plus (the service); group postern-sock (Hub sockets: caddy,
 #     postern-plus and every Hub's dynamic user)
-#   - files: /usr/local/bin/postern-{plus,hub}, /usr/local/share/postern-plus/portal,
+#   - files: /usr/local/bin/postern-{plus,hub}, /usr/local/sbin/postern-plus-admin, /usr/local/share/postern-plus/portal,
 #     /etc/systemd/system/postern-plus.service and postern-hub@.service,
-#     /etc/polkit-1/rules.d/50-postern-plus.rules, /etc/caddy/Caddyfile,
+#     /etc/polkit-1/rules.d/50-postern-plus.rules, /etc/dbus-1/system.d/postern-plus.conf, /etc/caddy/Caddyfile,
 #     /etc/systemd/journald.conf.d/postern-plus.conf, /etc/postern-plus/{plus.env,hubs/}
 #   - firewall: SSH, 80, 443 only
 #   - restarts postern-plus (Hubs keep running; it restarts them only after an upgrade
@@ -46,7 +46,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || die "this installer is for Ubuntu (found ${ID:-unknown})"
 case "${VERSION_ID:-}" in 24.04|24.10|25.04|25.10|26.04) ;; *) echo "warning: tested on Ubuntu 24.04, found ${VERSION_ID:-?}" >&2 ;; esac
-for f in bin/postern-plus bin/postern-hub portal/index.html postern-plus.service postern-hub@.service 50-postern-plus.rules Caddyfile plus.env.example journald-postern.conf; do
+for f in bin/postern-plus bin/postern-hub postern-plus-admin portal/index.html postern-plus.service postern-hub@.service 50-postern-plus.rules postern-plus-dbus.conf Caddyfile plus.env.example journald-postern.conf; do
   [ -e "$HERE/$f" ] || die "$f is missing next to install.sh (use a bundle from deploy/plus/build.sh)"
 done
 
@@ -77,6 +77,7 @@ hub_changed=0
 if ! cmp -s "$HERE/bin/postern-hub" /usr/local/bin/postern-hub; then hub_changed=1; fi
 install -m 0755 -o root -g root "$HERE/bin/postern-plus" /usr/local/bin/postern-plus.new
 install -m 0755 -o root -g root "$HERE/bin/postern-hub" /usr/local/bin/postern-hub.new
+install -m 0755 -o root -g root "$HERE/postern-plus-admin" /usr/local/sbin/postern-plus-admin
 mv -f /usr/local/bin/postern-plus.new /usr/local/bin/postern-plus
 mv -f /usr/local/bin/postern-hub.new /usr/local/bin/postern-hub
 rm -rf /usr/local/share/postern-plus/portal.new
@@ -107,6 +108,9 @@ install -d -m 0755 /etc/systemd/journald.conf.d
 install -m 0644 "$HERE/journald-postern.conf" /etc/systemd/journald.conf.d/postern-plus.conf
 systemctl restart systemd-journald
 systemctl try-restart polkit.service 2>/dev/null || true
+install -d -m 0755 /etc/dbus-1/system.d
+install -m 0644 "$HERE/postern-plus-dbus.conf" /etc/dbus-1/system.d/postern-plus.conf
+systemctl reload dbus.service 2>/dev/null || true
 
 # Caddy: the domains as environment of caddy.service.
 install -m 0644 "$HERE/Caddyfile" /etc/caddy/Caddyfile
@@ -140,9 +144,7 @@ systemctl enable caddy >/dev/null 2>&1
 systemctl restart caddy
 systemctl enable postern-plus >/dev/null 2>&1
 # The doctor sees the same environment as the service (the unit's defaults, then plus.env).
-# shellcheck disable=SC2046
-if sudo -u postern-plus env $(systemctl show -p Environment --value postern-plus.service) \
-    /usr/local/bin/postern-plus --env-file /etc/postern-plus/plus.env doctor; then
+if /usr/local/sbin/postern-plus-admin doctor; then
   systemctl restart postern-plus
   if [ "$hub_changed" = 1 ]; then
     # A new postern-hub: restart the running Hubs one by one.

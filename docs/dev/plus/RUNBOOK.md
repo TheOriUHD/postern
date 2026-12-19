@@ -47,19 +47,19 @@ Then fill in `/etc/postern-plus/plus.env` (email credentials, Google and Microso
 and `systemctl restart postern-plus`. Check everything with:
 
 ```sh
-sudo -u postern-plus env $(systemctl show -p Environment --value postern-plus) \
-  postern-plus --env-file /etc/postern-plus/plus.env doctor
+sudo postern-plus-admin doctor
 ```
 
 Make yourself operator (needs an account and 2FA on it):
 
 ```sh
-sudo -u postern-plus env $(systemctl show -p Environment --value postern-plus) \
-  postern-plus --env-file /etc/postern-plus/plus.env operator add you@example.com
+sudo postern-plus-admin operator add you@example.com
 ```
 
 Beta codes: in the portal at `/ops` → Beta codes, or
-`postern-plus … beta-code add --note "friends" --uses 10`.
+`sudo postern-plus-admin beta-code add --note "friends" --uses 10`.
+`postern-plus-admin` runs the CLI as `postern-plus` with exactly the service's configuration
+(the unit's defaults, then `plus.env` on top), so a setting in `plus.env` always wins.
 
 ## Upgrade
 
@@ -130,7 +130,10 @@ Logs never contain mail content, passwords or keys. The journal keeps 14 days an
 - Each Hub runs as its own dynamic user with a private view of the file system, no D-Bus, and
   memory/task limits. Hosted Hubs refuse mail servers on private and loopback addresses.
 - The polkit rule lets `postern-plus` start, stop, restart and clean `postern-hub@<id>`
-  units and nothing else.
+  units and nothing else. systemd's own D-Bus policy lets only root call `CleanUnit`, so
+  `/etc/dbus-1/system.d/postern-plus.conf` allows that one method for `postern-plus`; polkit
+  still decides which units. Without it, deleting a customer stops the Hub but leaves its data
+  ("Access denied" in the log, retried every few minutes).
 - Unattended security upgrades are on. Reboots for kernel updates: pick a quiet hour; Hubs come
   back with `postern-plus` (their indexes lock until users reconnect).
 - Secrets: `plus.env` (0640 root:postern-plus), `plus.key` (0600), Hub env files (0640). Rotate

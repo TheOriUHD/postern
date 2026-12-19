@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# postern-plus-admin: run the postern-plus CLI with exactly the service's configuration
+# (the unit's Environment= defaults, then /etc/postern-plus/plus.env on top, as systemd
+# does for the service), as the postern-plus user. Installed by install.sh.
+#
+#   sudo postern-plus-admin doctor
+#   sudo postern-plus-admin operator add you@example.com
+#   sudo postern-plus-admin beta-code add --note friends --uses 10
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run as root: sudo $0 $*" >&2; exit 1; }
+props=(-p User=postern-plus -p Group=postern-plus -p EnvironmentFile=/etc/postern-plus/plus.env)
+for kv in $(systemctl show -p Environment --value postern-plus.service); do
+  props+=(-p "Environment=$kv")
+done
+exec systemd-run --quiet --wait --pipe --collect "${props[@]}" /usr/local/bin/postern-plus "$@"
