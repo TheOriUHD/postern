@@ -18,12 +18,15 @@ public enum DraftHTML {
         public var signatureRemoved: Bool
         /// Quoted original or forwarded message, wrapper included. "" when none.
         public var quote: String
+        /// The signature goes under the quote (bottom-posting), not above it.
+        public var signatureBelow: Bool
 
-        public init(body: String, signature: String? = nil, signatureRemoved: Bool = false, quote: String = "") {
+        public init(body: String, signature: String? = nil, signatureRemoved: Bool = false, quote: String = "", signatureBelow: Bool = false) {
             self.body = body
             self.signature = signature
             self.signatureRemoved = signatureRemoved
             self.quote = quote
+            self.signatureBelow = signatureBelow
         }
 
         public var bodyIsEmpty: Bool {
@@ -281,11 +284,37 @@ public enum DraftHTML {
             bodyEnd = attributed
             quote = "\(quoteOpen)\(str(h, attributed, h.count).trimmingCharacters(in: .whitespacesAndNewlines))</div>"
         }
-        return Parts(body: cleanBody(str(h, 0, bodyEnd)), signature: signature, signatureRemoved: signatureRemoved, quote: quote)
+        var below = false
+        if signature == nil, !signatureRemoved, !quote.isEmpty, let (inner, rest) = trailingSignature(quote) {
+            // Bottom-posting: the signature block comes after the quote.
+            below = true
+            if inner.isEmpty { signatureRemoved = true } else { signature = inner }
+            quote = rest
+        }
+        return Parts(body: cleanBody(str(h, 0, bodyEnd)), signature: signature, signatureRemoved: signatureRemoved, quote: quote, signatureBelow: below)
+    }
+
+    /// A signature block that is the last top-level element: its inner HTML and what comes before.
+    static func trailingSignature(_ html: String) -> (String, String)? {
+        let h = Array(html.utf8)
+        var last: Node?
+        eachTopNode(h) { node in
+            if node.tag == nil {
+                if !str(h, node.start, node.end).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { last = node }
+                return .go
+            }
+            if node.end < 0 { return .go }
+            last = node
+            return .go
+        }
+        guard let node = last, node.tag != nil, isSignatureTag(node.open) else { return nil }
+        let inner = innerOf(str(h, node.start, node.end)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (inner, str(h, 0, node.start).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     public static func join(_ p: Parts) -> String {
         let sig = p.signatureRemoved ? signatureRemovedMarker : (p.signature.map { "\(signatureOpen)\($0)</div>" } ?? "")
+        if p.signatureBelow && !p.quote.isEmpty { return p.body + p.quote + sig }
         return p.body + sig + p.quote
     }
 

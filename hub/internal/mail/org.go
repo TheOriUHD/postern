@@ -2,8 +2,10 @@ package mail
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -48,7 +50,8 @@ func slugify(name string) string {
 
 // ─── identities ───
 
-const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order`
+const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order,
+	signatures, signature_new, signature_reply, signature_placement`
 
 func scanIdentities(ctx context.Context, q querier, where string, args ...any) ([]mailapi.Identity, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+identityCols+` FROM mail_identities WHERE `+where+` ORDER BY sort_order, created_at`, args...)
@@ -59,9 +62,16 @@ func scanIdentities(ctx context.Context, q querier, where string, args ...any) (
 	out := []mailapi.Identity{}
 	for rows.Next() {
 		var i mailapi.Identity
-		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder); err != nil {
+		var sigs string
+		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder,
+			&sigs, &i.SignatureNewID, &i.SignatureReplyID, &i.SignaturePlacement); err != nil {
 			return nil, err
 		}
+		legacy := sigs == ""
+		if !legacy && json.Unmarshal([]byte(sigs), &i.Signatures) != nil {
+			legacy = true
+		}
+		i.NormalizeSignatures(legacy)
 		out = append(out, i)
 	}
 	return out, rows.Err()
@@ -88,8 +98,13 @@ func cleanSignature(html string) string {
 	if strings.TrimSpace(html) == "" {
 		return ""
 	}
-	return sanitize.HTML(html, sanitize.Options{Remote: true, ProxyURL: func(u string) string { return u }}).HTML
+	return sanitize.HTML(html, sanitize.Options{Remote: true, ProxyURL: func(u string) string { return u },
+		LocalImage: signatureImageRe.MatchString}).HTML
 }
+
+// signatureImageRe matches a signature picture stored on the Hub (an upload
+// kept for signatures; sending makes it a cid: part).
+var signatureImageRe = regexp.MustCompile(`^/api/v1/uploads/` + ids.Upload + `_[0-9a-z]+$`)
 
 func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID string, in mailapi.Identity) (mailapi.Identity, error) {
 	if in.ID == "" {
@@ -105,9 +120,12 @@ func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID strin
 			return in, err
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo,
-		b2i(in.IsDefault), in.SortOrder, store.Now()); err != nil {
+	in.NormalizeSignatures(false)
+	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at,
+		signatures, signature_new, signature_reply, signature_placement)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo,
+		b2i(in.IsDefault), in.SortOrder, store.Now(), signaturesJSON(in.Signatures), in.SignatureNewID, in.SignatureReplyID,
+		in.SignaturePlacement); err != nil {
 		return in, err
 	}
 	return in, s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
@@ -139,7 +157,20 @@ type identityInput struct {
 	ReplyTo       *string `json:"replyTo"`
 	IsDefault     *bool   `json:"isDefault"`
 	SortOrder     *int    `json:"sortOrder"`
+	// Several signatures (replace the whole list), which one is for new
+	// mail and which for replies/forwards, and the placement in replies.
+	Signatures         *[]mailapi.Signature `json:"signatures"`
+	SignatureNewID     *string              `json:"signatureNewId"`
+	SignatureReplyID   *string              `json:"signatureReplyId"`
+	SignaturePlacement *string              `json:"signaturePlacement"`
 }
+
+const (
+	maxSignatures       = 20
+	maxSignatureNameLen = 60
+)
+
+var signatureIDRe = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
 func (in identityInput) apply(i *mailapi.Identity) error {
 	if in.Email != nil {
@@ -152,9 +183,74 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 	if in.Name != nil {
 		i.Name = strings.TrimSpace(*in.Name)
 	}
-	if in.SignatureHTML != nil {
-		i.SignatureHTML = cleanSignature(*in.SignatureHTML)
+	if in.Signatures != nil {
+		if len(*in.Signatures) > maxSignatures {
+			return httpx.BadRequest("An address can have at most %d signatures", maxSignatures)
+		}
+		seen := map[string]bool{}
+		list := make([]mailapi.Signature, 0, len(*in.Signatures))
+		for n, sg := range *in.Signatures {
+			if sg.ID == "" {
+				sg.ID = "sig_" + ids.Token(8)
+			}
+			sg.ID = strings.ToLower(sg.ID)
+			if !signatureIDRe.MatchString(sg.ID) || seen[sg.ID] {
+				return httpx.BadRequest("Invalid or repeated signature id %q", sg.ID)
+			}
+			seen[sg.ID] = true
+			sg.Name = strings.TrimSpace(sg.Name)
+			if sg.Name == "" {
+				sg.Name = "Signature " + strconv.Itoa(n+1)
+			}
+			if r := []rune(sg.Name); len(r) > maxSignatureNameLen {
+				sg.Name = string(r[:maxSignatureNameLen])
+			}
+			sg.HTML = cleanSignature(sg.HTML)
+			list = append(list, sg)
+		}
+		i.Signatures = list
+	} else if in.SignatureHTML != nil {
+		// An older client edits "the" signature: the one for new mail, or
+		// a first one used for new mail and replies.
+		html := cleanSignature(*in.SignatureHTML)
+		done := false
+		for k := range i.Signatures {
+			if i.Signatures[k].ID == i.SignatureNewID && i.SignatureNewID != "" {
+				i.Signatures[k].HTML, done = html, true
+			}
+		}
+		if !done && html != "" {
+			sg := mailapi.Signature{ID: "sig_main", Name: "Signature", HTML: html}
+			if _, taken := i.SignatureByID(sg.ID); taken {
+				sg.ID = "sig_" + ids.Token(8)
+			}
+			i.Signatures = append(i.Signatures, sg)
+			i.SignatureNewID = sg.ID
+			if i.SignatureReplyID == "" {
+				i.SignatureReplyID = sg.ID
+			}
+		}
 	}
+	if in.SignatureNewID != nil {
+		i.SignatureNewID = *in.SignatureNewID
+	}
+	if in.SignatureReplyID != nil {
+		i.SignatureReplyID = *in.SignatureReplyID
+	}
+	for _, ref := range []string{i.SignatureNewID, i.SignatureReplyID} {
+		if _, ok := i.SignatureByID(ref); ref != "" && !ok {
+			return httpx.BadRequest("There is no signature %q", ref)
+		}
+	}
+	if in.SignaturePlacement != nil {
+		switch *in.SignaturePlacement {
+		case mailapi.SignatureAbove, mailapi.SignatureBelow:
+			i.SignaturePlacement = *in.SignaturePlacement
+		default:
+			return httpx.BadRequest("signaturePlacement must be \"above\" or \"below\"")
+		}
+	}
+	i.NormalizeSignatures(false)
 	if in.ReplyTo != nil {
 		r := lower(*in.ReplyTo)
 		if r != "" && !validEmail(r) {
@@ -251,8 +347,10 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 				return err
 			}
 		}
-		if _, err := tx.Exec(`UPDATE mail_identities SET email = ?, name = ?, signature_html = ?, reply_to = ?, is_default = ?, sort_order = ?
-			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder, id.ID); err != nil {
+		if _, err := tx.Exec(`UPDATE mail_identities SET email = ?, name = ?, signature_html = ?, reply_to = ?, is_default = ?, sort_order = ?,
+			signatures = ?, signature_new = ?, signature_reply = ?, signature_placement = ?
+			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder,
+			signaturesJSON(id.Signatures), id.SignatureNewID, id.SignatureReplyID, id.SignaturePlacement, id.ID); err != nil {
 			return err
 		}
 		out = id
@@ -1064,4 +1162,12 @@ func (s *Service) existingByID(ctx context.Context, q querier, table, userID, id
 		return false, httpx.Conflict("This id is already in use", nil)
 	}
 	return true, nil
+}
+
+func signaturesJSON(l []mailapi.Signature) string {
+	if l == nil {
+		l = []mailapi.Signature{}
+	}
+	b, _ := json.Marshal(l)
+	return string(b)
 }

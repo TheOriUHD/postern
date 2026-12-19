@@ -201,7 +201,7 @@ public sealed partial class ComposeWindow
 
     private async Task<JsonObject> BuildCopyAsync()
     {
-        var body = DraftHtml.MapImageSources(await _editor.GetBodyAsync(), DisplayToCid());
+        var body = DraftBody(await _editor.GetBodyAsync());
         var fields = new JsonObject
         {
             ["identityId"] = _identityId,
@@ -237,6 +237,7 @@ public sealed partial class ComposeWindow
             ["body"] = body,
             ["signature"] = _signature,
             ["signatureRemoved"] = _signatureRemoved,
+            ["signatureBelow"] = _signatureBelow,
             ["quote"] = _quote,
             ["showCc"] = _ccRow.Visibility == Visibility.Visible,
             ["touched"] = new JsonArray(_touched.Select(t => (JsonNode)t).ToArray()),
@@ -279,6 +280,7 @@ public sealed partial class ComposeWindow
         _editor.SetBody(DraftHtml.MapImageSources((string?)c["body"] ?? DraftHtml.EmptyBody, CidToDisplay()));
         _signature = (string?)c["signature"];
         _signatureRemoved = (bool?)c["signatureRemoved"] == true;
+        _signatureBelow = (bool?)c["signatureBelow"] == true;
         _quote = (string?)c["quote"] ?? "";
         var prefill = c["prefill"] as JsonObject;
         var refetchQuote = (bool?)c["quoteDropped"] == true && prefill is not null;

@@ -1,10 +1,11 @@
 import { ApiError, canSendWithDraft, conflictDraft, htmlToText, newId, type MailClient } from "@postern/core";
-import type { ComposePrefillRequest, Draft, DraftInput, ID, Identity, OutboxItem, SendRequest, Upload } from "@postern/protocol";
+import { signatureFor, type ComposePrefillRequest, type Draft, type DraftInput, type ID, type Identity, type OutboxItem, type SendRequest, type Upload } from "@postern/protocol";
 import { errorText } from "../../lib/errors";
 import { t } from "../../lib/i18n";
 import { joinDraftHtml, mapImageSources, quoteForEditing, splitDraftHtml } from "./draftHtml";
 import type { DraftFields, LocalDraftCopy, LocalDrafts } from "./localDrafts";
 import { localPrefill, type PrefillAnswer } from "./prefill";
+import { resolveSignaturePictures, signaturePictureIds } from "./signaturePictures";
 
 /**
  * Everything one composer window knows, kept outside React.
@@ -21,6 +22,16 @@ export type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 export type QuoteState = "none" | "loading" | "ready" | "failed";
 export type Phase = "editing" | "sending" | "discarded";
 
+/**
+ * The signature a message from `identity` starts with: the new-mail one, or for a reply or
+ * forward the reply one (none → an empty marker, so the Hub adds none either), placed above or
+ * below the quoted text as the address is set up.
+ */
+export function autoSignature(identity: Identity | undefined, replyMode?: string | null): { signature: string | null; signatureRemoved: boolean; signatureBelow: boolean } {
+  const sig = identity ? signatureFor(identity, replyMode) : "";
+  return { signature: sig || null, signatureRemoved: !sig && !!replyMode && !!identity, signatureBelow: !!replyMode && identity?.signaturePlacement === "below" };
+}
+
 export interface PendingUpload {
   id: string;
   name: string;
@@ -34,6 +45,8 @@ export interface SessionView {
   fields: DraftFields;
   signature: string | null;
   signatureRemoved: boolean;
+  /** The signature goes after the quoted text (the sender's choice for replies). */
+  signatureBelow: boolean;
   quote: string;
   quoteState: QuoteState;
   quoteError: string | null;
@@ -136,6 +149,8 @@ export class ComposeSession {
   private mappedBody = "<p></p>";
   /** Display address of an inline picture → its cid: reference. */
   private inlineMap = new Map<string, string>();
+  /** The user chose this message's signature (took it off, put one in, edited it): never swapped for them. */
+  private sigByUser = false;
   private ownUrls = new Set<string>();
 
   private rev = 0;
@@ -188,6 +203,7 @@ export class ComposeSession {
       fields: EMPTY_FIELDS,
       signature: null,
       signatureRemoved: false,
+      signatureBelow: false,
       quote: "",
       quoteState: "none",
       quoteError: null,
@@ -339,7 +355,7 @@ export class ComposeSession {
             inReplyToHeader: pre.inReplyToHeader,
             referencesHeader: pre.referencesHeader,
           },
-          signature: identity?.signatureHtml || null,
+          ...autoSignature(identity, pre.replyMode),
           showCc: pre.cc.length > 0,
           // A forward is its quote: show it. A reply's stays folded behind "…".
           showQuote: pre.replyMode === "forward",
@@ -375,8 +391,9 @@ export class ComposeSession {
         referencesHeader: input.referencesHeader,
       },
       // A new message gets the sender's signature.
-      signature: parts.signature ?? (parts.signatureRemoved ? null : identity?.signatureHtml || null),
-      signatureRemoved: !!parts.signatureRemoved,
+      ...(parts.signature || parts.signatureRemoved
+        ? { signature: parts.signature, signatureRemoved: !!parts.signatureRemoved, signatureBelow: !!parts.signatureBelow }
+        : autoSignature(identity, input.replyMode)),
       quote: parts.quote,
       quoteState: parts.quote ? "ready" : "none",
       showCc: !!(input.cc?.length || input.bcc?.length),
@@ -398,6 +415,7 @@ export class ComposeSession {
       fields: this.fieldsOf(draft),
       signature: parts.signature,
       signatureRemoved: !!parts.signatureRemoved,
+      signatureBelow: !!parts.signatureBelow,
       quote: parts.quote,
       quoteState: parts.quote ? "ready" : "none",
       showCc: draft.cc.length > 0 || draft.bcc.length > 0,
@@ -442,6 +460,7 @@ export class ComposeSession {
       fields: copy.fields,
       signature: copy.signature,
       signatureRemoved: copy.signatureRemoved,
+      signatureBelow: !!copy.signatureBelow,
       quote: copy.quote,
       quoteState: refetchQuote ? "loading" : copy.quote ? "ready" : "none",
       showCc: copy.showCc,
@@ -551,14 +570,21 @@ export class ComposeSession {
       referencesHeader: answer.referencesHeader ?? f.referencesHeader,
     };
     // The signature follows the sender the Hub chose, unless the user already decided.
-    let signature = this.v.signature;
-    if (!this.v.signatureRemoved && (fresh || identityId !== f.identityId || signature === null)) signature = parts.signature;
+    let sig: Pick<SessionView, "signature" | "signatureRemoved" | "signatureBelow"> = { signature: this.v.signature, signatureRemoved: this.v.signatureRemoved, signatureBelow: this.v.signatureBelow };
+    if (!this.sigByUser) {
+      const hubWrote = !!(parts.signature || parts.signatureRemoved);
+      // What the Hub wrote is for the sender it chose: the reply signature (or its "none"
+      // marker), above or below the quote. For another sender, or from an older Hub that wrote
+      // none, the signature comes from the sender's settings.
+      if (hubWrote && (answer.identityId ?? identityId) === identityId) sig = { signature: parts.signature, signatureRemoved: !!parts.signatureRemoved, signatureBelow: !!parts.signatureBelow };
+      else if (fresh || identityId !== f.identityId || !hubWrote) sig = autoSignature(this.identities().find((i) => i.id === identityId), fields.replyMode);
+    }
     if (fresh) this.setBodyQuietly(parts.body);
     this.patch({
       status: "ready",
       loadError: null,
       fields,
-      signature,
+      ...sig,
       quote: parts.quote,
       quoteState: parts.quote ? "ready" : "none",
       quoteError: null,
@@ -634,11 +660,13 @@ export class ComposeSession {
     const next = identities.find((i) => i.id === id);
     if (!next) return;
     const prev = identities.find((i) => i.id === this.v.fields.identityId);
-    let signature = this.v.signature;
-    // Swap the signature if it is still the previous sender's.
-    if (!this.v.signatureRemoved && (!signature || signature === prev?.signatureHtml)) signature = next.signatureHtml || null;
+    const mode = this.v.fields.replyMode;
+    // Swap the signature if it is still the previous sender's (for this kind of message).
+    const prevSig = prev ? signatureFor(prev, mode) : "";
+    const untouched = !this.sigByUser && (this.v.signatureRemoved ? !prevSig || !prev : !this.v.signature || this.v.signature === prevSig);
+    const sig = untouched ? autoSignature(next, mode) : {};
     if (byUser) this.touched.add("identity");
-    this.patch({ fields: { ...this.v.fields, identityId: id }, signature, userPickedFrom: this.v.userPickedFrom || byUser });
+    this.patch({ fields: { ...this.v.fields, identityId: id }, ...sig, userPickedFrom: this.v.userPickedFrom || byUser });
     if (byUser || !this.pristine) this.bump();
   }
 
@@ -653,6 +681,7 @@ export class ComposeSession {
   /** Take the signature off this message. */
   removeSignature(): void {
     if (this.v.signatureRemoved) return;
+    this.sigByUser = true;
     this.patch({ signatureRemoved: true });
     this.bump();
   }
@@ -660,15 +689,31 @@ export class ComposeSession {
   /** Put the sender's signature back. */
   restoreSignature(): void {
     const identity = this.identities().find((i) => i.id === this.v.fields.identityId);
-    this.patch({ signatureRemoved: false, signature: this.v.signature ?? (identity?.signatureHtml || null) });
+    const fallback = identity ? signatureFor(identity, this.v.fields.replyMode) || identity.signatureHtml : "";
+    this.sigByUser = true;
+    this.patch({ signatureRemoved: false, signature: this.v.signature ?? (fallback || null) });
+    this.bump();
+  }
+
+  /** Use one of the sender's signatures for this message, or none (`null`). */
+  chooseSignature(html: string | null): void {
+    this.sigByUser = true;
+    if (html === null) this.patch({ signatureRemoved: true });
+    else {
+      const identity = this.identities().find((i) => i.id === this.v.fields.identityId);
+      this.patch({ signature: html, signatureRemoved: false, signatureBelow: this.v.signatureBelow || (!!this.v.fields.replyMode && identity?.signaturePlacement === "below") });
+    }
     this.bump();
   }
 
   /** Hand the signature to the editor so it can be changed for this message; none is added on top. */
   takeSignature(): string {
     const html = this.v.signatureRemoved ? "" : (this.v.signature ?? "");
+    this.sigByUser = true;
     this.patch({ signatureRemoved: true });
     this.bump();
+    // Its pictures, once the editor has the text.
+    if (signaturePictureIds(html).length) setTimeout(() => void this.resolveSignaturePictures(), 0);
     return html;
   }
 
@@ -746,6 +791,24 @@ export class ComposeSession {
         /* the picture stays a placeholder; the reference is kept and still sent */
       }
     }
+    await this.resolveSignaturePictures();
+  }
+
+  /**
+   * Pictures of a signature that became part of the text (/api/v1/uploads/{id}): where the page
+   * can't load that address itself, show them from the fetched file. The address is what is saved.
+   */
+  private async resolveSignaturePictures(): Promise<void> {
+    if (!signaturePictureIds(this._body).length) return;
+    const shown = await resolveSignaturePictures(this.mc, this._body);
+    if (this.disposed) return;
+    for (const [url, path] of shown) {
+      this.inlineMap.set(url, path);
+      if (!this._body.includes(`src="${path}"`)) continue;
+      this._body = this._body.split(`src="${path}"`).join(`src="${url}"`);
+      if (this.editor) this.editor.replaceImageSrc(path, url);
+      else this.patch({ bodyEpoch: this.v.bodyEpoch + 1 });
+    }
   }
 
   async upload(files: File[], inline: boolean): Promise<void> {
@@ -804,7 +867,7 @@ export class ComposeSession {
 
   private buildInput(): DraftInput {
     const f = this.v.fields;
-    const html = joinDraftHtml({ body: mapImageSources(this._body, this.inlineMap), signature: this.v.signature, signatureRemoved: this.v.signatureRemoved, quote: this.v.quote });
+    const html = joinDraftHtml({ body: mapImageSources(this._body, this.inlineMap), signature: this.v.signature, signatureRemoved: this.v.signatureRemoved, signatureBelow: this.v.signatureBelow, quote: this.v.quote });
     // No `text`: the Hub derives a better plain-text part than we could, and saves stay half the size.
     return {
       identityId: f.identityId,
@@ -1053,6 +1116,7 @@ export class ComposeSession {
       body: mapImageSources(this._body, this.inlineMap),
       signature: this.v.signature,
       signatureRemoved: this.v.signatureRemoved,
+      ...(this.v.signatureBelow ? { signatureBelow: true } : {}),
       quote: this.v.quote,
       showCc: this.v.showCc,
       touched: [...this.touched],
@@ -1089,6 +1153,7 @@ export class ComposeSession {
       fields: this.fieldsOf(draft),
       signature: parts.signature,
       signatureRemoved: !!parts.signatureRemoved,
+      signatureBelow: !!parts.signatureBelow,
       quote: parts.quote,
       quoteState: parts.quote ? "ready" : "none",
       conflict: null,

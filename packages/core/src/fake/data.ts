@@ -745,8 +745,42 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
   addFolder("family", "Recipes", "custom");
 
   const identities: Identity[] = [
-    { id: "idn_work", mailboxId: mbId.work, email: mbDefs.work.email, name: "Jordan Ellis", signatureHtml: `<p>${SIGS.work}</p>`, isDefault: true, sortOrder: 0 },
-    { id: "idn_personal", mailboxId: mbId.personal, email: mbDefs.personal.email, name: "Jordan Ellis", signatureHtml: `<p>${SIGS.personal}</p>`, isDefault: true, sortOrder: 1 },
+    {
+      id: "idn_work",
+      mailboxId: mbId.work,
+      email: mbDefs.work.email,
+      name: "Jordan Ellis",
+      signatureHtml: `<p>${SIGS.work}</p>`,
+      isDefault: true,
+      sortOrder: 0,
+      // Two signatures: the full one for new mail, a short one for replies and forwards.
+      signatures: [
+        { id: "sig_full", name: "Full", html: `<p>${SIGS.work}</p>` },
+        { id: "sig_short", name: "Short", html: "<p>Jordan</p>" },
+      ],
+      signatureNewId: "sig_full",
+      signatureReplyId: "sig_short",
+      signatureReplyHtml: "<p>Jordan</p>",
+      signaturePlacement: "above",
+    },
+    {
+      id: "idn_personal",
+      mailboxId: mbId.personal,
+      email: mbDefs.personal.email,
+      name: "Jordan Ellis",
+      signatureHtml: `<p>${SIGS.personal}</p>`,
+      isDefault: true,
+      sortOrder: 1,
+      signatures: [
+        { id: "sig_personal", name: "Personal", html: `<p>${SIGS.personal}</p>` },
+        { id: "sig_jo", name: "Just Jo", html: "<p>Jo</p>" },
+      ],
+      signatureNewId: "sig_personal",
+      signatureReplyId: "sig_personal",
+      signatureReplyHtml: `<p>${SIGS.personal}</p>`,
+      // Bottom-posting, to try it: in replies the signature goes under the quoted text.
+      signaturePlacement: "below",
+    },
     { id: "idn_family", mailboxId: mbId.family, email: mbDefs.family.email, name: "Jordan", signatureHtml: "", isDefault: true, sortOrder: 2 },
     { id: "idn_hello", mailboxId: mbId.family, email: "hello@ellis.family", name: "The Ellises", signatureHtml: "<p>Jordan &amp; Jess</p>", isDefault: false, sortOrder: 3 },
   ];

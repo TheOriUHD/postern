@@ -1,4 +1,3 @@
-import { Image } from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor, type UseEditorOptions } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -8,6 +7,7 @@ import { Bold, Italic, Link2, List, ListOrdered, Quote, Strikethrough, Underline
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { cx, IconButton } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { MailImage } from "./editorImage";
 import { normalizeLink } from "./links";
 import { pasteTakesFiles } from "./paste";
 
@@ -51,21 +51,23 @@ interface Props {
   /** Where the caret was before the editor was last taken off screen. */
   initialSelection?: EditorSelection | null;
   onSelection?: (sel: EditorSelection) => void;
+  /** The editor is ready (again: React may set it up twice); `getHTML` works from here on. */
+  onReady?: () => void;
 }
 
 /** Rich text editor (TipTap) with markdown shortcuts, pasted images, and ;shortcut templates. */
-export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ initialHTML, placeholder, onChange, onSend, onFiles, templates, onTemplate, sendOnEnter, autoFocus, initialSelection, onSelection }, ref) {
+export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ initialHTML, placeholder, onChange, onSend, onFiles, templates, onTemplate, sendOnEnter, autoFocus, initialSelection, onSelection, onReady }, ref) {
   const [templateHit, setTemplateHit] = useState<Template | null>(null);
   const hitRef = useRef<Template | null>(null);
   hitRef.current = templateHit;
-  const handlers = useRef({ onSend, onFiles, onChange, onTemplate, templates, sendOnEnter, onSelection });
-  handlers.current = { onSend, onFiles, onChange, onTemplate, templates, sendOnEnter, onSelection };
+  const handlers = useRef({ onSend, onFiles, onChange, onTemplate, templates, sendOnEnter, onSelection, onReady });
+  handlers.current = { onSend, onFiles, onChange, onTemplate, templates, sendOnEnter, onSelection, onReady };
   const applyRef = useRef<(tpl: Template) => void>(() => undefined);
 
   const extensions = useMemo(
     () => [
       StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true, defaultProtocol: "https", HTMLAttributes: { rel: "noopener noreferrer" } } }),
-      Image.configure({ inline: true, allowBase64: false }),
+      MailImage,
       Placeholder.configure({ placeholder: placeholder ?? t("Write your message…") }),
     ],
     [placeholder],
@@ -158,6 +160,7 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
       editor.commands.setTextSelection({ from, to });
       if (start.autoFocus) editor.commands.focus();
     } else if (start.autoFocus) editor.commands.focus(start.autoFocus === "end" ? "end" : "start");
+    handlers.current.onReady?.();
   }, [editor]);
 
   useImperativeHandle(

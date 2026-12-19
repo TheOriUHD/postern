@@ -120,6 +120,7 @@ import {
   type UpdateDraftRequest,
   type UpdateMailboxRequest,
   type UpdateSettingsRequest,
+  type SignaturePictureKind,
   type Upload,
   type User,
   type VaultMailbox,
@@ -334,6 +335,8 @@ export class ApiClient {
   private baseUrl: string;
   private authMode: AuthMode;
   private transport: Transport;
+  /** A transport was passed in (tests, the demo): not the browser's own requests. */
+  private readonly ownTransport: boolean;
   private timeoutMs: number;
   private getRetries: number;
   private edgeHeaders: EdgeHeaders | null;
@@ -345,6 +348,7 @@ export class ApiClient {
   private superseded = new WeakSet<ApiError>();
 
   constructor(opts: ApiClientOptions) {
+    this.ownTransport = !!opts.transport;
     this.baseUrl = (opts.baseUrl ?? "").replace(/\/+$/, "");
     this.client = opts.client;
     this.authMode = opts.auth ?? { kind: "cookie" };
@@ -431,6 +435,15 @@ export class ApiClient {
 
   get authKind(): AuthMode["kind"] {
     return this.authMode.kind;
+  }
+
+  /**
+   * Whether the page itself can load an API path such as `/api/v1/uploads/{id}` (an `<img src>`):
+   * a web app served by the Hub, signed in with its session cookie. Otherwise (a token, another
+   * origin, a stand-in transport like the demo's) fetch the file with `uploads.blob`.
+   */
+  get pathsLoadInPage(): boolean {
+    return !this.ownTransport && this.authMode.kind === "cookie" && this.baseUrl === "";
   }
 
   /** Absolute (or same-origin) URL for an API path, e.g. for <img src> or downloads. */
@@ -848,11 +861,16 @@ export class ApiClient {
   // ───────────────────────────── mail: compose ──
 
   readonly uploads = {
-    create: (file: Blob, opts: { filename?: string; inline?: boolean } = {}) => {
+    /**
+     * `signature`: a picture for a signature (PNG, JPEG or GIF). The Hub prepares it (see
+     * `SignaturePictureKind`) and answers the size to show it at in `width` / `height`.
+     */
+    create: (file: Blob, opts: { filename?: string; inline?: boolean; signature?: SignaturePictureKind } = {}) => {
       const form = new FormData();
       const name = opts.filename ?? (file as File).name ?? "file";
       form.append("file", file, name);
       if (opts.inline) form.append("inline", "1");
+      if (opts.signature) form.append("signature", opts.signature);
       return this.post<Upload>("/uploads", form, { timeoutMs: 300_000 });
     },
     url: (id: ID) => this.url(`/uploads/${enc(id)}`),

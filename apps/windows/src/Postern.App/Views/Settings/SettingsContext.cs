@@ -50,6 +50,8 @@ public sealed class SettingsContext
     public MailState State => Session.State;
     public DispatcherQueue Ui => _window.DispatcherQueue;
     public Window Window => _window;
+    /// <summary>The window handle, for file pickers.</summary>
+    public nint Hwnd => WinRT.Interop.WindowNative.GetWindowHandle(_window);
     public XamlRoot? XamlRoot => (_window.Content as FrameworkElement)?.XamlRoot;
 
     public bool IsAdmin => State.User?.Role == "admin";

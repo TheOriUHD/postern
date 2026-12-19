@@ -18,11 +18,6 @@ public sealed partial class ComposeWindow
 {
     private const int AutosaveMs = 1500;
 
-    private sealed record Identity(string Id, string MailboxId, string Email, string Name, string SignatureHtml, bool IsDefault, int SortOrder)
-    {
-        public string Label => string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>";
-    }
-
     private sealed record Upload(string Id, string Filename, string ContentType, long Size, string? ContentId);
 
     private List<Identity> _identities = [];
@@ -31,6 +26,8 @@ public sealed partial class ComposeWindow
     private string? _smartFrom, _smartFor;
     private string? _signature;
     private bool _signatureRemoved;
+    /// <summary>The signature goes below the quoted text (a reply from an address set to bottom-post).</summary>
+    private bool _signatureBelow;
     private string _quote = "";
     private bool _showQuote;
     private string _quoteState = "none"; // none, loading, ready, failed
@@ -157,9 +154,7 @@ public sealed partial class ComposeWindow
     private async Task LoadIdentitiesAsync()
     {
         var r = await Api.GetJsonAsync("/api/v1/identities");
-        _identities = (r?["identities"] as JsonArray ?? []).OfType<JsonObject>().Select(i => new Identity(
-            (string?)i["id"] ?? "", (string?)i["mailboxId"] ?? "", (string?)i["email"] ?? "", (string?)i["name"] ?? "",
-            (string?)i["signatureHtml"] ?? "", (bool?)i["isDefault"] == true, (int?)i["sortOrder"] ?? 0))
+        _identities = (r?["identities"] as JsonArray ?? []).Select(IdentitySignatures.Parse).OfType<Identity>()
             .Where(i => i.Id.Length > 0)
             .OrderBy(i => MailboxOrder(i.MailboxId))
             .ThenBy(i => i.SortOrder)
@@ -213,7 +208,8 @@ public sealed partial class ComposeWindow
         _identityId = id?.Id;
         // A sender picked in the palette stays: Smart From does not switch away from it.
         if (_req.IdentityId is not null && id?.Id == _req.IdentityId) _userPickedFrom = true;
-        _signature = string.IsNullOrWhiteSpace(id?.SignatureHtml) ? null : id!.SignatureHtml;
+        _signature = id is not null && IdentitySignatures.SignatureFor(id, null) is { } s && !string.IsNullOrWhiteSpace(s) ? s : null;
+        _signatureBelow = false;
         _to.SetValue(to);
         _cc.SetValue(cc);
         _bcc.SetValue(bcc);
@@ -256,6 +252,11 @@ public sealed partial class ComposeWindow
         _editor.SetBody(parts.Body);
         _signature = parts.Signature;
         _signatureRemoved = parts.SignatureRemoved;
+        _signatureBelow = parts.SignatureBelow;
+        // The Hub marks "no signature" when the address has none for replies: that is not the
+        // person leaving it off, so switching the sender can still bring that sender's one.
+        if (_signatureRemoved && CurrentIdentity is { } ci && IdentitySignatures.SignatureFor(ci, _replyMode ?? "reply").Trim().Length == 0)
+            _signatureRemoved = false;
         _quote = parts.Quote;
         _quoteState = parts.Quote.Length > 0 ? "ready" : "none";
         _showQuote = _replyMode == "forward";
@@ -326,6 +327,7 @@ public sealed partial class ComposeWindow
         _editor.SetBody(DraftHtml.MapImageSources(parts.Body, CidToDisplay()));
         _signature = parts.Signature;
         _signatureRemoved = parts.SignatureRemoved;
+        _signatureBelow = parts.SignatureBelow;
         _quote = parts.Quote;
         _quoteState = parts.Quote.Length > 0 ? "ready" : "none";
         _showQuote = _replyMode == "forward";
@@ -361,13 +363,23 @@ public sealed partial class ComposeWindow
     private Dictionary<string, string> DisplayToCid() =>
         _attachments.Where(a => a.ContentId is { Length: > 0 }).ToDictionary(a => Compose.ComposeEditor.ImageHost + a.Id, a => "cid:" + a.ContentId);
 
+    /// <summary>
+    /// The editor's text as the draft keeps it: inline pictures as cid:, signature pictures (an
+    /// edited signature brings them into the text) back at /api/v1/uploads/&lt;id&gt;, which sending
+    /// turns into inline parts.
+    /// </summary>
+    private string DraftBody(string editorHtml) =>
+        SignaturePictures.FromDisplay(DraftHtml.MapImageSources(editorHtml, DisplayToCid()), Compose.ComposeEditor.ImageHost);
+
     private async Task<(byte[] Data, string Type)?> LoadUploadAsync(string uploadId)
     {
         if (_session.Api is not { } api) return null;
-        var type = _attachments.FirstOrDefault(a => a.Id == uploadId)?.ContentType is { Length: > 0 } t ? t : "image/png";
         using var ms = new MemoryStream();
         await api.DownloadAsync("/api/v1/uploads/" + Uri.EscapeDataString(uploadId), ms);
-        return (ms.ToArray(), type);
+        var data = ms.ToArray();
+        // Signature pictures are not among the attachments: their type comes from their bytes.
+        var type = _attachments.FirstOrDefault(a => a.Id == uploadId)?.ContentType is { Length: > 0 } t ? t : SignaturePictures.SniffContentType(data) ?? "image/png";
+        return (data, type);
     }
 
     // ───────────────────────────────────────── sender, smart from ──
@@ -377,7 +389,8 @@ public sealed partial class ComposeWindow
         var next = _identities.FirstOrDefault(i => i.Id == id);
         if (next is null) return;
         var prev = CurrentIdentity;
-        _signature = ComposeRules.SignatureAfterSwitch(_signature, _signatureRemoved, prev?.SignatureHtml, next.SignatureHtml);
+        _signature = ComposeRules.SignatureAfterSwitch(_signature, _signatureRemoved, prev, next, _replyMode);
+        if (IsReply) _signatureBelow = IdentitySignatures.PlacesBelow(next, _replyMode);
         _identityId = id;
         if (byUser)
         {
@@ -413,7 +426,32 @@ public sealed partial class ComposeWindow
 
     // ─────────────────────────────────────── signature, quote ──
 
-    private void PushSignature() => _editor.SetSignature(!_signatureRemoved && _signature is { Length: > 0 } s ? PasteSanitizer.Sanitize(s) : null);
+    private void PushSignature()
+    {
+        _editor.SetSignature(!_signatureRemoved && _signature is { Length: > 0 } s ? PasteSanitizer.Sanitize(s) : null);
+        _editor.SetSignatureBelow(_signatureBelow);
+    }
+
+    /// <summary>The signature this message would get from its sender (new mail or reply), or null.</summary>
+    private string? SenderSignature() =>
+        CurrentIdentity is { } i && IdentitySignatures.SignatureFor(i, _replyMode) is { Length: > 0 } s ? s : null;
+
+    /// <summary>The signature picked in the window: one of the sender's, or none (null).</summary>
+    private void ChooseSignature(string? html)
+    {
+        if (html is null)
+        {
+            if (_signatureRemoved) return;
+            _signatureRemoved = true;
+        }
+        else
+        {
+            _signature = html;
+            _signatureRemoved = false;
+        }
+        PushSignature();
+        Bump();
+    }
 
     private void PushQuote()
     {
@@ -468,7 +506,7 @@ public sealed partial class ComposeWindow
     private void RestoreSignature()
     {
         _signatureRemoved = false;
-        _signature ??= CurrentIdentity?.SignatureHtml is { Length: > 0 } s ? s : null;
+        _signature ??= SenderSignature();
         PushSignature();
         Bump();
     }
@@ -593,9 +631,8 @@ public sealed partial class ComposeWindow
 
     private async Task<JsonObject> BuildInputAsync()
     {
-        var body = await _editor.GetBodyAsync();
-        var mapped = DraftHtml.MapImageSources(body, DisplayToCid());
-        var html = DraftHtml.Join(new DraftParts(mapped, _signature, _quote, _signatureRemoved));
+        var mapped = DraftBody(await _editor.GetBodyAsync());
+        var html = DraftHtml.Join(new DraftParts(mapped, _signature, _quote, _signatureRemoved, _signatureBelow));
         // Inline pictures the person deleted from the text are not sent along.
         var ids = _attachments.Where(a => a.ContentId is not { Length: > 0 } cid || mapped.Contains("cid:" + cid, StringComparison.Ordinal)).Select(a => (JsonNode)a.Id).ToArray();
         var o = new JsonObject

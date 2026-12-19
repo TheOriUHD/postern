@@ -6,6 +6,7 @@
 import {
   DEFAULT_ACCOUNT_SETTINGS,
   DEFAULT_DEVICE_SETTINGS,
+  signatureFor,
   type AccountSettings,
   type AddMailboxRequest,
   type ApiErrorBody,
@@ -1356,9 +1357,10 @@ export class FakeHub {
       mode === "forward"
         ? `<div class="mc-forward">---------- Forwarded message ---------<br>\nFrom: ${esc(person(m.from))}<br>\nDate: ${esc(date)}<br>\nSubject: ${esc(m.subject)}<br>\n${m.to.length ? `To: ${esc(people(m.to))}<br>\n` : ""}${m.cc.length ? `Cc: ${esc(people(m.cc))}<br>\n` : ""}<br>\n${quoted}\n</div>`
         : `<div class="mc-quote">\n<div class="mc-attribution">${esc(`On ${date}, ${person(m.from)} wrote:`)}</div>\n<blockquote type="cite" style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">\n${quoted}\n</blockquote>\n</div>`;
-    const signatureBlock = identity?.signatureHtml?.trim()
-      ? `<div class="mc-signature" data-mc-signature="${esc(identity.id)}">${identity.signatureHtml}</div>\n`
-      : "";
+    // The reply signature (or a "none" marker, so sending adds none), above or below the quote.
+    const replySig = identity ? signatureFor(identity, mode) : "";
+    const signatureBlock = !identity ? "" : replySig.trim() ? `<div class="mc-signature" data-mc-signature="${esc(identity.id)}">${replySig}</div>\n` : `<span data-mc-signature="none"></span>\n`;
+    const below = identity?.signaturePlacement === "below";
     const subjectBase = m.subject.replace(/^(re|fwd?):\s*/i, "");
     return {
       identityId: identity?.id ?? null,
@@ -1366,7 +1368,7 @@ export class FakeHub {
       cc,
       bcc: [],
       subject: mode === "forward" ? `Fwd: ${subjectBase}` : `Re: ${subjectBase}`,
-      html: `<p><br></p>\n${signatureBlock}${quoteBlock}`,
+      html: below ? `<p><br></p>\n${quoteBlock}\n${signatureBlock.trim()}` : `<p><br></p>\n${signatureBlock}${quoteBlock}`,
       attachmentIds: [],
       replyMode: mode,
       inReplyToMessageId: mode === "forward" ? undefined : m.id,
@@ -1563,6 +1565,49 @@ export class FakeHub {
   }
 
   // ───────────────────────────── crud helper ──
+
+  /** PATCH /identities/{id} as the Hub does it (org.go identityInput.apply): signatures and which one is for what. */
+  private patchIdentity(id: ID, b: Partial<Identity>): Resp {
+    const cur = this.identities.get(id);
+    if (!cur) throw new HttpError(404, "not_found", "Not found");
+    const next: Identity = { ...cur };
+    if (b.name !== undefined) next.name = b.name;
+    if (b.replyTo !== undefined) next.replyTo = b.replyTo || undefined;
+    if (b.isDefault !== undefined) next.isDefault = b.isDefault;
+    if (b.sortOrder !== undefined) next.sortOrder = b.sortOrder;
+    let list = cur.signatures ?? [{ id: "sig_main", name: "Signature", html: cur.signatureHtml }];
+    if (b.signatures) {
+      if (b.signatures.length > 20) throw new HttpError(400, "invalid_request", "An address can have at most 20 signatures");
+      const seen = new Set<string>();
+      list = b.signatures.map((sg, n) => {
+        if (!/^[a-z0-9_]{1,40}$/.test(sg.id) || seen.has(sg.id)) throw new HttpError(400, "invalid_request", `Invalid or repeated signature id "${sg.id}"`);
+        seen.add(sg.id);
+        return { id: sg.id, name: sg.name.trim().slice(0, 60) || `Signature ${n + 1}`, html: sg.html };
+      });
+    } else if (b.signatureHtml !== undefined) {
+      // An older client edits the new-mail signature.
+      const newId = cur.signatureNewId || list[0]?.id;
+      if (newId && list.some((x) => x.id === newId)) list = list.map((x) => (x.id === newId ? { ...x, html: b.signatureHtml! } : x));
+      else list = [...list, { id: `sig_${this.nid("s").replace(/[^a-z0-9]/g, "")}`, name: "Signature", html: b.signatureHtml }];
+    }
+    const pick = (v: string | undefined, fallback: string | undefined) => {
+      const id = v ?? fallback ?? "";
+      if (id && !list.some((x) => x.id === id)) throw new HttpError(400, "invalid_request", "That signature doesn't exist");
+      return id;
+    };
+    next.signatures = list;
+    next.signatureNewId = pick(b.signatureNewId, cur.signatureNewId ?? (cur.signatures ? "" : list[0]?.id));
+    next.signatureReplyId = pick(b.signatureReplyId, cur.signatureReplyId ?? (cur.signatures ? "" : list[0]?.id));
+    if (b.signaturePlacement !== undefined) {
+      if (b.signaturePlacement !== "above" && b.signaturePlacement !== "below") throw new HttpError(400, "invalid_request", "signaturePlacement must be above or below");
+      next.signaturePlacement = b.signaturePlacement;
+    }
+    next.signatureHtml = list.find((x) => x.id === next.signatureNewId)?.html ?? "";
+    next.signatureReplyHtml = list.find((x) => x.id === next.signatureReplyId)?.html ?? "";
+    this.identities.set(id, next);
+    this.emit("identity", "upsert", id, next);
+    return { status: 200, body: next };
+  }
 
   private crud<T extends { id: ID; sortOrder?: number }>(
     map: Map<ID, T>,
@@ -2066,6 +2111,7 @@ export class FakeHub {
     }
 
     // organization
+    if (seg[0] === "identities" && method === "PATCH" && seg[1]) return this.patchIdentity(seg[1], (B ?? {}) as Partial<Identity>);
     if (seg[0] === "identities") return this.crud(this.identities, "identity", method, seg[1], B, "idn", "identities");
     if (seg[0] === "spaces") return this.crud(this.spaces, "space", method, seg[1], B, "spc", "spaces");
     if (seg[0] === "tags") return this.crud(this.tags, "tag", method, seg[1], B, "tag", "tags");
@@ -2281,10 +2327,19 @@ export class FakeHub {
 
     // compose
     if (path === "/uploads" && method === "POST") {
-      const { file, inline } = readUpload(body);
+      const { file, inline, signature } = readUpload(body);
       if (!file) throw new HttpError(400, "invalid_request", "No file");
       const upload: Upload = { id: this.nid("upl"), filename: file.name || "file", contentType: file.type || "application/octet-stream", size: file.size ?? 0 };
-      if (inline) upload.contentId = `${upload.id}@postern`;
+      if (inline || signature) upload.contentId = `${upload.id}@postern`;
+      if (signature) {
+        if (signature !== "picture" && signature !== "handwriting") throw new HttpError(400, "invalid_request", '"signature" must be "picture" or "handwriting"');
+        if (!/^image\/(png|jpeg|gif)$/.test(upload.contentType)) throw new HttpError(400, "invalid_request", "Signature pictures must be PNG, JPEG or GIF files");
+        const size = await signatureDisplaySize(file.blob, signature);
+        if (size) {
+          upload.width = size.width;
+          upload.height = size.height;
+        }
+      }
       this.uploads.set(upload.id, { upload, blob: file.blob ?? makeBlob("", upload.contentType) });
       return ok(upload);
     }
@@ -2458,19 +2513,50 @@ function makeBlob(content: string, type: string): Blob {
  * Read the "file" and "inline" fields of an upload body. Browsers/Node have
  * FormData.get; React Native's FormData only exposes getParts().
  */
-function readUpload(body: unknown): { file: { name?: string; type?: string; size?: number; blob?: Blob } | null; inline: boolean } {
+function readUpload(body: unknown): { file: { name?: string; type?: string; size?: number; blob?: Blob } | null; inline: boolean; signature?: string } {
   const form = body as { get?: (k: string) => unknown; getParts?: () => Array<{ fieldName: string; string?: string; name?: string; type?: string; uri?: string }> };
   if (form && typeof form.get === "function") {
     const f = form.get("file") as (Blob & { name?: string }) | null;
-    return { file: f ? { name: f.name, type: f.type, size: f.size, blob: f } : null, inline: form.get("inline") === "1" };
+    const sig = form.get("signature");
+    return { file: f ? { name: f.name, type: f.type, size: f.size, blob: f } : null, inline: form.get("inline") === "1", signature: typeof sig === "string" ? sig : undefined };
   }
   if (form && typeof form.getParts === "function") {
     const parts = form.getParts();
     const f = parts.find((p) => p.fieldName === "file");
     const inline = parts.find((p) => p.fieldName === "inline")?.string === "1";
-    return { file: f ? { name: f.name, type: f.type, size: 0 } : null, inline };
+    const signature = parts.find((p) => p.fieldName === "signature")?.string;
+    return { file: f ? { name: f.name, type: f.type, size: 0 } : null, inline, signature };
   }
   return { file: null, inline: false };
+}
+
+/**
+ * The size the Hub shows a signature picture at (sigimage.Prepare): it keeps at most twice the
+ * display box (400 × 300 CSS pixels, a handwritten one 300 × 150) and shows that bitmap as large
+ * as it is, at most the box. Exported for tests.
+ */
+export function signatureDisplaySizeFor(width: number, height: number, kind: string): { width: number; height: number } {
+  const [maxW, maxH] = kind === "handwriting" ? [300, 150] : [400, 300];
+  // What the Hub keeps: scaled down to fit 2× the display box.
+  const keep = Math.min(1, (2 * maxW) / width, (2 * maxH) / height);
+  const w = Math.max(1, Math.round(width * keep));
+  const h = Math.max(1, Math.round(height * keep));
+  const scale = Math.min(1, maxW / w, maxH / h);
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+}
+
+/** Where the runtime can decode pictures (a browser), the size to show a signature picture at. */
+async function signatureDisplaySize(blob: Blob | undefined, kind: string): Promise<{ width: number; height: number } | null> {
+  const decode = (globalThis as { createImageBitmap?: (b: Blob) => Promise<{ width: number; height: number; close?: () => void }> }).createImageBitmap;
+  if (!blob || typeof decode !== "function") return null;
+  try {
+    const bmp = await decode(blob);
+    const size = signatureDisplaySizeFor(bmp.width, bmp.height, kind);
+    bmp.close?.();
+    return size;
+  } catch {
+    throw new HttpError(400, "invalid_request", "Signature pictures must be PNG, JPEG or GIF files");
+  }
 }
 
 function minimalPdf(title: string): string {

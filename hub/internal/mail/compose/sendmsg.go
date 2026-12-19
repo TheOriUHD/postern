@@ -2,11 +2,15 @@ package compose
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"html"
 	"io"
+	"mime"
+	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"postern/hub/internal/httpx"
@@ -245,7 +249,47 @@ type imageResolver struct {
 	usedUploads map[string]bool   // upload id → included as inline part
 	attCID      map[string]string // original attachment id → content id used
 	seenCID     map[string]bool
+	dataN       int
 	err         error
+}
+
+// maxDataImageBytes caps one data: picture in outgoing HTML.
+const maxDataImageBytes = 5 << 20
+
+var dataImageRe = regexp.MustCompile(`(?is)^data:(image/(?:png|gif|jpe?g|webp|bmp));base64,([a-z0-9+/=\s]+)$`)
+
+// dataImagePart decodes a base64 data:image URL into a related MIME part.
+func dataImagePart(v string) (mimebuild.Part, bool) {
+	m := dataImageRe.FindStringSubmatch(v)
+	if m == nil {
+		return mimebuild.Part{}, false
+	}
+	b64 := strings.Map(func(r rune) rune {
+		if r == ' ' || r == '\n' || r == '\r' || r == '\t' {
+			return -1
+		}
+		return r
+	}, m[2])
+	if len(b64) > maxDataImageBytes*4/3+4 {
+		return mimebuild.Part{}, false
+	}
+	data, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(data) == 0 {
+		return mimebuild.Part{}, false
+	}
+	ct := strings.ToLower(m[1])
+	if ct == "image/jpg" {
+		ct = "image/jpeg"
+	}
+	sniffed, _, _ := mime.ParseMediaType(http.DetectContentType(data))
+	if !inlineImageTypes[sniffed] {
+		return mimebuild.Part{}, false
+	}
+	ext := strings.TrimPrefix(sniffed, "image/")
+	if ext == "jpeg" {
+		ext = "jpg"
+	}
+	return mimebuild.Part{Filename: "image." + ext, ContentType: sniffed, Data: data}, true
 }
 
 func (r *imageResolver) rewrite(h string) string {
@@ -285,11 +329,28 @@ func (r *imageResolver) resolve(v string) (string, bool) {
 			}
 		}
 		return v, false
+	case strings.HasPrefix(lower, "data:image/"):
+		// A picture embedded in the HTML (pasted into a signature, say):
+		// sent as a related part, which mail apps show without asking.
+		p, ok := dataImagePart(v)
+		if !ok {
+			return v, false
+		}
+		r.dataN++
+		p.ContentID = "data" + strconv.Itoa(r.dataN) + "." + r.s.newID(ids.Upload) + "@postern"
+		r.inline = append(r.inline, p)
+		return "cid:" + p.ContentID, true
 	case uploadURLRe.MatchString(v):
 		id := uploadURLRe.FindStringSubmatch(v)[1]
 		u, ok := r.uploads[id]
 		if !ok {
 			meta, _, err := r.s.uploadMeta(r.ctx, r.s.d.Store.R, r.userID, id)
+			if err != nil && r.s.client() {
+				// Direct mode: a signature picture lives on the Hub; copy it.
+				if r.s.ensureLocalUpload(r.ctx, r.userID, mailapi.Upload{ID: id, Filename: "image"}) == nil {
+					meta, _, err = r.s.uploadMeta(r.ctx, r.s.d.Store.R, r.userID, id)
+				}
+			}
 			if err != nil {
 				return v, false
 			}

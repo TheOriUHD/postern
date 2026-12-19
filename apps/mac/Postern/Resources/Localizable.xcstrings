@@ -961,6 +961,56 @@
         }
       }
     },
+    "Above the quoted text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über dem zitierten Text"
+          }
+        }
+      }
+    },
+    "Add Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Picture…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild hinzufügen …"
+          }
+        }
+      }
+    },
+    "Add a logo, a photo or your handwritten signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge ein Logo, ein Foto oder deine handschriftliche Unterschrift hinzu"
+          }
+        }
+      }
+    },
+    "Add a signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur hinzufügen"
+          }
+        }
+      }
+    },
     "Archive All" : {
       "localizations" : {
         "de" : {
@@ -987,6 +1037,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kommt als Mail von dir an. Antworten kommen zu dir zurück."
+          }
+        }
+      }
+    },
+    "Below the quoted text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dem zitierten Text"
+          }
+        }
+      }
+    },
+    "Black" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwarz"
+          }
+        }
+      }
+    },
+    "Choose a logo or photo for your signature." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Logo oder Foto für deine Signatur."
+          }
+        }
+      }
+    },
+    "Choose a scan or photo of your signature. The paper around it is removed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Scan oder ein Foto deiner Unterschrift. Das Papier drumherum wird entfernt."
+          }
+        }
+      }
+    },
+    "Delete this signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Signatur löschen"
+          }
+        }
+      }
+    },
+    "Draw Signature…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterschrift zeichnen …"
+          }
+        }
+      }
+    },
+    "Draw your signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne deine Unterschrift"
           }
         }
       }
@@ -1031,6 +1151,66 @@
         }
       }
     },
+    "For new messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für neue E-Mails"
+          }
+        }
+      }
+    },
+    "For replies and forwards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Antworten und Weiterleitungen"
+          }
+        }
+      }
+    },
+    "Handwritten signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handschriftliche Unterschrift"
+          }
+        }
+      }
+    },
+    "In replies, put the signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Antworten steht die Signatur"
+          }
+        }
+      }
+    },
+    "Ink" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinte"
+          }
+        }
+      }
+    },
+    "Insert" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "de" : {
@@ -1047,6 +1227,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprache auf diesem Mac"
+          }
+        }
+      }
+    },
+    "No signatures yet. Add one with +." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Signaturen. Füge eine mit + hinzu."
+          }
+        }
+      }
+    },
+    "Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild"
+          }
+        }
+      }
+    },
+    "Remove Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild entfernen"
+          }
+        }
+      }
+    },
+    "Remove the selected picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ausgewählte Bild entfernen"
           }
         }
       }
@@ -1121,6 +1341,16 @@
         }
       }
     },
+    "Save Signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaturen speichern"
+          }
+        }
+      }
+    },
     "Search Subscriptions" : {
       "localizations" : {
         "de" : {
@@ -1147,6 +1377,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Sign here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier unterschreiben"
+          }
+        }
+      }
+    },
+    "Sign with the trackpad, a mouse or a drawing tablet. The empty space around it is trimmed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterschreibe mit dem Trackpad, einer Maus oder einem Grafiktablett. Der leere Rand wird abgeschnitten."
+          }
+        }
+      }
+    },
+    "Signature %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur %lld"
+          }
+        }
+      }
+    },
+    "Signature drawing area" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichenfläche für die Unterschrift"
+          }
+        }
+      }
+    },
+    "Signature name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name der Signatur"
+          }
+        }
+      }
+    },
+    "Signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaturen"
+          }
+        }
+      }
+    },
+    "Signatures saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaturen gespeichert"
           }
         }
       }
@@ -1207,6 +1507,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ursprünglicher Absender"
+          }
+        }
+      }
+    },
+    "The picture wasn't added. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild wurde nicht hinzugefügt. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "The signatures weren't saved. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signaturen wurden nicht gespeichert. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "The text of the template" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text der Vorlage"
+          }
+        }
+      }
+    },
+    "This file isn't a picture." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist kein Bild."
           }
         }
       }
@@ -1477,6 +1817,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI-Hilfe"
+          }
+        }
+      }
+    },
+    "Upload a Scan of Your Signature…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan deiner Unterschrift hochladen …"
+          }
+        }
+      }
+    },
+    "Upload an Image Instead…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stattdessen ein Bild hochladen …"
           }
         }
       }
@@ -16807,6 +17167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Name bei ausgehenden E-Mails"
+          }
+        }
+      }
+    },
+    "Your name, role, phone…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name, deine Rolle, Telefon …"
           }
         }
       }

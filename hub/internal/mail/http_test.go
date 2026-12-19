@@ -313,6 +313,44 @@ func TestHTTPMailboxesAndOrganization(t *testing.T) {
 	if resp.StatusCode != 200 || json.Unmarshal(b, &ident) != nil || strings.Contains(ident.SignatureHTML, "script") || !ident.IsDefault {
 		t.Fatalf("identity: %d %s", resp.StatusCode, b)
 	}
+	// Several signatures: the old single signature became "Signature" for new mail and replies.
+	if len(ident.Signatures) != 1 || ident.SignatureNewID != ident.Signatures[0].ID || ident.SignatureReplyID != ident.SignatureNewID ||
+		ident.SignatureReplyHTML != ident.SignatureHTML || ident.SignaturePlacement != "above" {
+		t.Fatalf("legacy signature: %+v", ident)
+	}
+	resp, b = e.do("PATCH", "/api/v1/identities/"+ident.ID, userA, map[string]any{
+		"signatures": []map[string]any{{"id": "sig_long", "name": "Long", "html": "<p>Alias<br>ACME</p><img src=\"/api/v1/uploads/upl_01abc\" width=\"200\" height=\"50\">"},
+			{"name": "  ", "html": "<p>– A.</p><script>x()</script>"}},
+		"signatureNewId": "sig_long", "signaturePlacement": "below"})
+	if resp.StatusCode != 400 { // the reply signature still names the removed sig_main
+		t.Fatalf("dangling reply signature: %d %s", resp.StatusCode, b)
+	}
+	resp, b = e.do("PATCH", "/api/v1/identities/"+ident.ID, userA, map[string]any{
+		"signatures": []map[string]any{{"id": "sig_long", "name": "Long", "html": "<p>Alias<br>ACME</p><img src=\"/api/v1/uploads/upl_01abc\" width=\"200\" height=\"50\">"},
+			{"id": "sig_short", "name": "  ", "html": "<p>– A.</p><script>x()</script>"}},
+		"signatureNewId": "sig_long", "signatureReplyId": "sig_short", "signaturePlacement": "below"})
+	if resp.StatusCode != 200 || json.Unmarshal(b, &ident) != nil {
+		t.Fatalf("patch signatures: %d %s", resp.StatusCode, b)
+	}
+	if len(ident.Signatures) != 2 || ident.Signatures[1].Name != "Signature 2" || strings.Contains(ident.SignatureReplyHTML, "script") ||
+		!strings.Contains(ident.SignatureHTML, "/api/v1/uploads/upl_01abc") || !strings.Contains(ident.SignatureReplyHTML, "<p>– A.</p>") || ident.SignaturePlacement != "below" {
+		t.Fatalf("signatures: %+v", ident)
+	}
+	// An older client writes signatureHtml: it edits the new-mail signature only.
+	resp, b = e.do("PATCH", "/api/v1/identities/"+ident.ID, userA, map[string]any{"signatureHtml": "<p>Old app</p>"})
+	if resp.StatusCode != 200 || json.Unmarshal(b, &ident) != nil || !strings.Contains(ident.Signatures[0].HTML, "Old app") || !strings.Contains(ident.SignatureReplyHTML, "– A.") {
+		t.Fatalf("legacy write: %d %s", resp.StatusCode, b)
+	}
+	if resp, _ := e.do("PATCH", "/api/v1/identities/"+ident.ID, userA, map[string]any{"signaturePlacement": "middle"}); resp.StatusCode != 400 {
+		t.Fatal("bad placement accepted")
+	}
+	var again struct{ Identities []mailapi.Identity }
+	e.getJSON("/api/v1/identities", userA, &again)
+	for _, i := range again.Identities {
+		if i.ID == ident.ID && (i.SignatureReplyID != "sig_short" || len(i.Signatures) != 2 || i.SignaturePlacement != "below") {
+			t.Fatalf("not stored: %+v", i)
+		}
+	}
 	e.getJSON("/api/v1/identities", userA, &ids)
 	defaults := 0
 	for _, i := range ids.Identities {

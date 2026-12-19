@@ -1,12 +1,12 @@
 import { domainOf, htmlToText } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
-import { BellRing, ChevronDown, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { BellRing, Check, ChevronDown, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useCollection, useDateFormat, useHasCapability, useSettings, useSorted } from "../../app/hooks";
 import { useMC } from "../../app/session";
-import { cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Popover, Spinner, Tip } from "../../components/ui";
+import { cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger, Popover, Spinner, Tip } from "../../components/ui";
 import { errorText } from "../../lib/errors";
 import { t } from "../../lib/i18n";
 import { sanitizeHtml } from "../../lib/sanitize";
@@ -15,6 +15,8 @@ import { quoteInner } from "./draftHtml";
 import { forgotAttachment } from "./checks";
 import { FormatBar, MailEditor, type EditorHandle } from "./Editor";
 import { RecipientField, type RecipientHandle } from "./Recipients";
+import { useShownSignature } from "./signaturePictures";
+import { identitySignatures } from "./signatures";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
 import { dropCompose, sessionFor, setComposeNotifier, updateCompose, type ComposeWindow } from "./store";
 import { WhenPicker } from "./WhenPicker";
@@ -301,7 +303,10 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const discard = () => discardCompose(session, mc);
 
   // ── signature, quote
-  const signatureHtml = useMemo(() => (v.signature && !v.signatureRemoved ? sanitizeHtml(v.signature) : ""), [v.signature, v.signatureRemoved]);
+  const signatureHtml = useShownSignature(
+    mc,
+    useMemo(() => (v.signature && !v.signatureRemoved ? sanitizeHtml(v.signature) : ""), [v.signature, v.signatureRemoved]),
+  );
   const quoteText = useMemo(() => (v.showQuote && v.quote ? htmlToText(quoteInner(v.quote)) : ""), [v.showQuote, v.quote]);
 
   const removeSignature = () => {
@@ -390,7 +395,28 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const sendKeys = settings.sendShortcut === "enter" ? "enter" : "mod+enter";
   const showSaveProblem = v.save === "error" && !v.conflict && !v.sendError;
   const fileAttachments = fields.attachments.filter((a) => !a.contentId);
-  const canRestoreSignature = v.signatureRemoved && !!(v.signature || identity?.signatureHtml);
+  // Bottom-posting: the signature shows (and goes) under the quoted text.
+  const sigBelow = v.signatureBelow && !!v.quote;
+  const sigPreview = signatureHtml ? (
+
+            <div className="sig-preview" role="group" aria-label={t("Signature")}>
+              <span className="sig-dash" aria-hidden>
+                —
+              </span>
+              <div className="sig-html" dangerouslySetInnerHTML={{ __html: signatureHtml }} />
+              <span className="sig-actions">
+                <IconButton size="sm" label={t("Edit the signature for this message")} onClick={editSignature} tipSide="top">
+                  <Pencil />
+                </IconButton>
+                <IconButton size="sm" label={t("Leave the signature off this message")} onClick={removeSignature} tipSide="top">
+                  <X />
+                </IconButton>
+              </span>
+            </div>
+  ) : null;
+  const sigChoices = identity ? identitySignatures(identity) : [];
+  // Which of the sender's signatures this message has: "" none, "custom" one changed for it.
+  const currentSig = v.signatureRemoved || !v.signature ? "" : (sigChoices.find((s) => s.html === v.signature)?.id ?? "custom");
 
   return (
     <>
@@ -574,22 +600,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
             autoFocus={start.focusEditor}
             sendOnEnter={settings.sendShortcut === "enter"}
           />
-          {signatureHtml && (
-            <div className="sig-preview" role="group" aria-label={t("Signature")}>
-              <span className="sig-dash" aria-hidden>
-                —
-              </span>
-              <div className="sig-html" dangerouslySetInnerHTML={{ __html: signatureHtml }} />
-              <span className="sig-actions">
-                <IconButton size="sm" label={t("Edit the signature for this message")} onClick={editSignature} tipSide="top">
-                  <Pencil />
-                </IconButton>
-                <IconButton size="sm" label={t("Leave the signature off this message")} onClick={removeSignature} tipSide="top">
-                  <X />
-                </IconButton>
-              </span>
-            </div>
-          )}
+          {!sigBelow && sigPreview}
           {v.quoteState === "loading" && (
             <div className="quote-status" role="status">
               <Spinner size={12} />
@@ -640,6 +651,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               )}
             </div>
           )}
+          {sigBelow && sigPreview}
           {(fileAttachments.length > 0 || v.uploads.length > 0) && (
             <div className="composer-atts">
               {fileAttachments.map((a) => (
@@ -822,12 +834,22 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                   {t("Close and keep as draft")}
                 </MenuItem>
               )}
-              {canRestoreSignature && (
-                <MenuItem icon={<PenLine />} onSelect={() => session.restoreSignature()}>
-                  {t("Add my signature")}
-                </MenuItem>
+              {sigChoices.length > 0 && (
+                <MenuSub>
+                  <MenuSubTrigger icon={<PenLine />}>{t("Signature")}</MenuSubTrigger>
+                  <MenuSubContent>
+                    <MenuItem right={currentSig === "" ? <Check aria-label={t("Chosen")} /> : undefined} onSelect={() => session.chooseSignature(null)}>
+                      {t("No signature")}
+                    </MenuItem>
+                    {sigChoices.map((s) => (
+                      <MenuItem key={s.id} right={currentSig === s.id ? <Check aria-label={t("Chosen")} /> : undefined} onSelect={() => session.chooseSignature(s.html)}>
+                        {s.name}
+                      </MenuItem>
+                    ))}
+                  </MenuSubContent>
+                </MenuSub>
               )}
-              {(inline || canRestoreSignature) && <MenuSep />}
+              {(inline || sigChoices.length > 0) && <MenuSep />}
               <MenuItem icon={<Trash2 />} danger onSelect={discard}>
                 {t("Discard draft")}
               </MenuItem>

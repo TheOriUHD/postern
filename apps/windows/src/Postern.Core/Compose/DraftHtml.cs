@@ -2,11 +2,15 @@ using System.Text.RegularExpressions;
 
 namespace Postern.Core.Compose;
 
-/// <summary>The parts of a draft's HTML: the user's text, the signature block, the quoted original.</summary>
-public sealed record DraftParts(string Body, string? Signature, string Quote, bool SignatureRemoved = false);
+/// <summary>
+/// The parts of a draft's HTML: the user's text, the signature block, the quoted original.
+/// <paramref name="SignatureBelow"/>: the signature goes after the quote (bottom-posting).
+/// </summary>
+public sealed record DraftParts(string Body, string? Signature, string Quote, bool SignatureRemoved = false, bool SignatureBelow = false);
 
 /// <summary>
-/// Draft HTML layout [text][signature][quote], ported from apps/web/src/features/compose/draftHtml.ts
+/// Draft HTML layout [text][signature][quote] (or [text][quote][signature] when the identity puts
+/// the signature below the quote in replies), ported from apps/web/src/features/compose/draftHtml.ts
 /// so every client writes the same HTML: the editor holds only the text; the signature and the
 /// quoted original are kept aside, so switching the sender swaps the signature and the quote is
 /// sent exactly as it arrived. Markers are the Hub's (hub/internal/mail/compose/prefill.go).
@@ -162,6 +166,8 @@ public static partial class DraftHtml
         var signatureRemoved = false;
         var sigEnd = -1;
         var quoteStart = -1;
+        var belowStart = -1;
+        var belowEnd = -1;
         TopNode? prev = null;
         var attributed = -1;
 
@@ -174,9 +180,24 @@ public static partial class DraftHtml
             }
             if (node.End < 0)
             {
-                if (IsQuoteTag(node.Open))
+                if (quoteStart < 0 && IsQuoteTag(node.Open))
                 {
                     quoteStart = node.Start;
+                    // A signature before the quote: done. Else one may follow the quote.
+                    return sigEnd >= 0 ? false : true;
+                }
+                return null;
+            }
+            if (quoteStart >= 0)
+            {
+                // After the quote: a signature block here is a bottom-posted one.
+                if (IsSignatureTag(node.Open))
+                {
+                    var inner = InnerOf(html[node.Start..node.End]).Trim();
+                    if (inner.Length > 0) signature = inner;
+                    else signatureRemoved = true;
+                    belowStart = node.Start;
+                    belowEnd = node.End;
                     return false;
                 }
                 return null;
@@ -199,6 +220,14 @@ public static partial class DraftHtml
         });
 
         var quote = "";
+        if (belowStart >= 0)
+        {
+            quote = html[quoteStart..belowStart].Trim();
+            // Anything after the signature stays with the quote.
+            var tail = html[belowEnd..].Trim();
+            if (tail.Length > 0) quote += tail;
+            return new DraftParts(CleanBody(html[..quoteStart]), signature, quote, signatureRemoved, SignatureBelow: true);
+        }
         if (quoteStart >= 0)
         {
             quote = html[quoteStart..].Trim();
@@ -225,7 +254,8 @@ public static partial class DraftHtml
     public static string Join(DraftParts p)
     {
         var sig = p.SignatureRemoved ? SigRemoved : p.Signature is { Length: > 0 } s ? SigOpen + s + "</div>" : "";
-        return p.Body + sig + p.Quote;
+        // Below the quote only when there is one; without a quote both orders are the same.
+        return p.SignatureBelow && p.Quote.Length > 0 ? p.Body + p.Quote + sig : p.Body + sig + p.Quote;
     }
 
     [GeneratedRegex(@"(<img[^>]*?\ssrc="")([^""]+)("")")] private static partial Regex ImgSrc();

@@ -42,6 +42,8 @@ export interface LocalDraftCopy {
   body: string;
   signature: string | null;
   signatureRemoved: boolean;
+  /** The signature goes below the quoted text. */
+  signatureBelow?: boolean;
   quote: string;
   /** The quoted original was too big to keep here and has to be fetched again. */
   quoteDropped?: boolean;

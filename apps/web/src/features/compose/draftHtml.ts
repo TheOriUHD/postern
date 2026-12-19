@@ -1,5 +1,6 @@
 /**
- * Draft HTML layout: [the user's text][signature block][quoted original].
+ * Draft HTML layout: [the user's text][signature block][quoted original], or, for an address
+ * that puts its signature below the quoted text (bottom-posting), [text][quote][signature].
  *
  * The editor only holds the user's text. The signature and the quoted original are kept aside,
  * so switching the sender swaps the signature and the quote is sent exactly as it arrived.
@@ -22,6 +23,8 @@ export interface DraftParts {
   signatureRemoved?: boolean;
   /** Quoted original or forwarded message, wrapper included, exactly as it will be sent. "" when none. */
   quote: string;
+  /** The signature goes after the quote (only meaningful with a quote and a signature). */
+  signatureBelow?: boolean;
 }
 
 const EMPTY_BODY = "<p></p>";
@@ -221,8 +224,19 @@ export function splitDraftHtml(html: string, opts: { reply?: boolean } = {}): Dr
   });
 
   let quote = "";
+  let signatureBelow = false;
   if (quoteStart >= 0) {
     quote = html.slice(quoteStart).trim();
+    if (sigEnd < 0) {
+      // A signature below the quote: the last top-level element after the quote's start.
+      const below = signatureAfterQuote(quote);
+      if (below) {
+        quote = below.quote;
+        if (below.signature) signature = below.signature;
+        else signatureRemoved = true;
+        signatureBelow = !!below.signature;
+      }
+    }
     // Without a signature block the text ends where the quote begins.
     if (sigEnd < 0) bodyEnd = quoteStart;
     else {
@@ -239,11 +253,35 @@ export function splitDraftHtml(html: string, opts: { reply?: boolean } = {}): Dr
     quote = `${QUOTE_OPEN}${html.slice(attributed).trim()}</div>`;
   }
 
-  return { body: cleanBody(html.slice(0, bodyEnd)), signature, ...(signatureRemoved ? { signatureRemoved: true } : {}), quote };
+  return { body: cleanBody(html.slice(0, bodyEnd)), signature, ...(signatureRemoved ? { signatureRemoved: true } : {}), quote, ...(signatureBelow ? { signatureBelow: true } : {}) };
+}
+
+/**
+ * `quote` runs from the quote's first tag to the end of the draft. When its last top-level
+ * element (after the quote itself) is a signature block, that is a signature put below the
+ * quoted text. A signature inside the quoted mail is nested in the quote, never top-level.
+ */
+function signatureAfterQuote(quote: string): { quote: string; signature: string | null } | null {
+  let first = true;
+  let last: TopNode | null = null;
+  eachTopNode(quote, (node) => {
+    if (node.tag !== null && node.end < 0) return;
+    if (node.tag === null && !quote.slice(node.start, node.end).trim()) return;
+    if (first) {
+      first = false;
+      return;
+    }
+    last = node;
+  });
+  const sig = last as TopNode | null;
+  if (!sig || sig.tag === null || !isSignatureTag(sig.open)) return null;
+  const inner = innerOf(quote.slice(sig.start, sig.end)).trim();
+  return { quote: quote.slice(0, sig.start).trim(), signature: inner || null };
 }
 
 export function joinDraftHtml(p: DraftParts): string {
   const sig = p.signatureRemoved ? SIG_REMOVED : p.signature ? `${SIG_OPEN}${p.signature}</div>` : "";
+  if (p.signatureBelow && p.quote && !p.signatureRemoved) return `${p.body}${p.quote}${sig}`;
   return `${p.body}${sig}${p.quote}`;
 }
 

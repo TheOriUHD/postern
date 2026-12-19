@@ -1,5 +1,5 @@
 import { ApiError } from "@postern/core";
-import type { Draft } from "@postern/protocol";
+import type { Draft, Identity } from "@postern/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOCAL_DRAFT_PREFIX } from "../src/features/compose/localDrafts";
 import { AUTOSAVE_MS, ComposeSession, LOCAL_WRITE_MS, RETRY_MS, type SessionSeed } from "../src/features/compose/session";
@@ -772,5 +772,114 @@ describe("composer session: save and send in one request (D-031)", () => {
     expect(hub.calls.update.at(-1)!.req.html).toContain("again");
     expect(hub.calls.sendReq[1]!.draft).toBeUndefined();
     expect(hub.outbox).toHaveLength(1);
+  });
+});
+
+describe("composer session: signature pictures in the text", () => {
+  const pic = '<img src="/api/v1/uploads/upl_sig" width="300" height="100" alt="Handwritten signature">';
+  const draft = (): Draft => ({
+    id: "drf_sig",
+    identityId: "idn_1",
+    to: [{ email: "ada@example.com" }],
+    cc: [],
+    bcc: [],
+    subject: "Signed",
+    html: `<p>Thanks</p><p>${pic}</p>`,
+    attachments: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  it("shows them from the fetched file where the page can't load their address, and saves the address", async () => {
+    const d = draft();
+    hub.server.set(d.id, d);
+    hub.mc.store.upsert("draft", d);
+    const { s } = open({ draftId: d.id });
+    await settle();
+    expect(s.body).toMatch(/<img src="blob:[^"]+" width="300" height="100"/);
+    expect(s.isDirty()).toBe(false);
+    s.setSubject("Signed again");
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    expect(hub.calls.update[0]!.req.html).toContain(pic);
+  });
+
+  it("leaves their address alone where the page loads it itself", async () => {
+    (hub.mc.api as unknown as { pathsLoadInPage: boolean }).pathsLoadInPage = true;
+    const d = draft();
+    hub.server.set(d.id, d);
+    hub.mc.store.upsert("draft", d);
+    const { s } = open({ draftId: d.id });
+    await settle();
+    expect(s.body).toContain(pic);
+  });
+});
+
+describe("composer session: several signatures per address", () => {
+  const sigs = (over: Partial<Identity> = {}): Partial<Identity> => ({
+    signatures: [
+      { id: "sig_full", name: "Full", html: "<p>Ada Full</p>" },
+      { id: "sig_short", name: "Short", html: "<p>Ada</p>" },
+    ],
+    signatureNewId: "sig_full",
+    signatureReplyId: "sig_short",
+    signatureHtml: "<p>Ada Full</p>",
+    signatureReplyHtml: "<p>Ada</p>",
+    signaturePlacement: "above",
+    ...over,
+  });
+  beforeEach(() => {
+    hub.mc.store.upsert("identity", { ...hub.mc.store.get("identity", "idn_1")!, ...sigs() });
+    hub.addIdentity({ id: "idn_2", email: "me2@example.com", ...sigs({ signatureHtml: "<p>Two new</p>", signatureReplyHtml: "<p>Two reply</p>" }) });
+    hub.addMessage({ id: "msg_1", from: { email: "ada@example.com", name: "Ada" }, to: [{ email: "me@example.com" }], subject: "Plans" });
+  });
+
+  it("starts a new message with the new-mail signature and a reply with the reply one", async () => {
+    const fresh = open().s;
+    expect(fresh.view.signature).toBe("<p>Ada Full</p>");
+    const release = hub.hold("prefill");
+    const reply = open({ prefill: { mode: "reply", messageId: "msg_1" } }).s;
+    expect(reply.view.signature).toBe("<p>Ada</p>");
+    release();
+    await settle();
+  });
+
+  it("switches to the other sender's reply signature while it wasn't changed, and keeps a chosen one", async () => {
+    const release = hub.hold("prefill");
+    const { s } = open({ prefill: { mode: "reply", messageId: "msg_1" } });
+    s.switchIdentity("idn_2");
+    expect(s.view.signature).toBe("<p>Two reply</p>");
+    s.switchIdentity("idn_1");
+    expect(s.view.signature).toBe("<p>Ada</p>");
+    s.chooseSignature("<p>Ada Full</p>");
+    s.switchIdentity("idn_2");
+    expect(s.view.signature).toBe("<p>Ada Full</p>");
+    release();
+    await settle();
+  });
+
+  it("writes a 'none' marker for a reply without a reply signature", async () => {
+    hub.mc.store.upsert("identity", { ...hub.mc.store.get("identity", "idn_1")!, signatureReplyId: "", signatureReplyHtml: "" });
+    const release = hub.hold("prefill");
+    const { s } = open({ prefill: { mode: "reply", messageId: "msg_1" } });
+    expect(s.view).toMatchObject({ signatureRemoved: true });
+    hub.prefillAnswer = { html: '<p><br></p>\n<span data-mc-signature="none"></span>\n<div class="mc-quote">q</div>', replyMode: "reply", identityId: "idn_1", to: [{ email: "ada@example.com" }] };
+    release();
+    await settle();
+    s.setBody("<p>Hi</p>");
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    expect(serverHtml(s.id)).toContain('<span data-mc-signature="none"></span>');
+  });
+
+  it("keeps the signature below the quote when the Hub put it there, also on saving again", async () => {
+    const release = hub.hold("prefill");
+    const { s } = open({ prefill: { mode: "reply", messageId: "msg_1" } });
+    hub.prefillAnswer = { html: '<p><br></p>\n<div class="mc-quote">q</div>\n<div class="mc-signature" data-mc-signature="idn_1"><p>Ada</p></div>', replyMode: "reply", identityId: "idn_1", to: [{ email: "ada@example.com" }] };
+    release();
+    await settle();
+    expect(s.view).toMatchObject({ signature: "<p>Ada</p>", signatureBelow: true });
+    s.setBody("<p>Hi</p>");
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    const html = serverHtml(s.id)!;
+    expect(html.indexOf("mc-quote")).toBeLessThan(html.indexOf("data-mc-signature"));
   });
 });

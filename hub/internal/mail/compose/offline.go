@@ -220,6 +220,18 @@ func (s *Service) QueueLocal(ctx context.Context, userID, deviceID string, d mai
 			return nil, err
 		}
 	}
+	// Pictures the HTML refers to by URL (signature pictures) are copied
+	// now, while the Hub is likely reachable; sending also tries again.
+	for _, id := range referencedUploads(d.HTML) {
+		_ = s.ensureLocalUpload(ctx, userID, mailapi.Upload{ID: id, Filename: "image"})
+	}
+	if s.core != nil && d.IdentityID != nil {
+		if ident, err := s.core.Identity(ctx, userID, *d.IdentityID); err == nil {
+			for _, id := range referencedUploads(ident.SignatureHTML) {
+				_ = s.ensureLocalUpload(ctx, userID, mailapi.Upload{ID: id, Filename: "image"})
+			}
+		}
+	}
 	in := draftInputOf(d)
 	v, err := s.validateDraftInput(ctx, userID, &in)
 	if err != nil {
@@ -499,4 +511,18 @@ func (s *Service) CompleteHandoff(ctx context.Context, userID, id string) error 
 		}
 		return s.d.Changes.Delete(tx, userID, "outbox", item.ID)
 	})
+}
+
+// referencedUploads lists the upload ids an HTML body refers to by URL
+// (/api/v1/uploads/<id>), each once.
+func referencedUploads(h string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range uploadURLRe.FindAllStringSubmatch(h, -1) {
+		if !seen[m[1]] {
+			seen[m[1]] = true
+			out = append(out, m[1])
+		}
+	}
+	return out
 }

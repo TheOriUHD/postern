@@ -115,4 +115,33 @@ public sealed partial class PosternApiClient
         if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
         return JsonNode.Parse(await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// POST /api/v1/uploads with signature=picture|handwriting: the Hub re-encodes the picture
+    /// (PNG, JPEG or GIF only), strips its metadata, scales it down and, for handwriting, takes
+    /// away the paper and the margins. The answer carries the display size.
+    /// </summary>
+    public async Task<UploadResult> UploadSignaturePictureAsync(Stream content, string filename, string contentType, Compose.SignaturePictureKind kind, CancellationToken ct = default)
+    {
+        using var req = NewRequest(HttpMethod.Post, "/api/v1/uploads", null);
+        var form = new MultipartFormDataContent();
+        var file = new StreamContent(content);
+        file.Headers.ContentType = MediaTypeHeaderValue.TryParse(contentType, out var ctv) ? ctv : new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", filename);
+        form.Add(new StringContent(Compose.SignaturePictures.FormValue(kind)), "signature");
+        req.Content = form;
+        using var res = await SendRawAsync(req, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode) throw Seen(await ErrorFromAsync(res, ct).ConfigureAwait(false));
+        var bytes = await res.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var up = JsonSerializer.Deserialize(bytes, PosternJsonContext.Default.UploadResult);
+            if (up is null || up.Id.Length == 0) throw new PosternApiException(res.StatusCode, "invalid_response", "Unexpected answer from the mail service.");
+            return up;
+        }
+        catch (JsonException e)
+        {
+            throw new PosternApiException(res.StatusCode, "invalid_response", "Unexpected answer from the mail service.", e);
+        }
+    }
 }

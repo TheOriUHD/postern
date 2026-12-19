@@ -1627,6 +1627,12 @@
     <value>{0} · Postern</value>
     <comment>Window title: message title, then the app name</comment>
   </data>
+  <data name="Compose_SignatureMenu" xml:space="preserve">
+    <value>Signature</value>
+  </data>
+  <data name="Compose_SignatureNone" xml:space="preserve">
+    <value>None</value>
+  </data>
   <data name="Conversation_ImagesHiddenDetail" xml:space="preserve">
     <value>They can tell the sender that you opened this message.</value>
   </data>
@@ -1864,6 +1870,27 @@
   <data name="HtmlEditor_WebAddress" xml:space="preserve">
     <value>Web address</value>
   </data>
+  <data name="HtmlEditor_AddPicture" xml:space="preserve">
+    <value>Add picture…</value>
+  </data>
+  <data name="HtmlEditor_AddPictureTip" xml:space="preserve">
+    <value>Add a logo or photo from this computer</value>
+  </data>
+  <data name="HtmlEditor_DrawSignature" xml:space="preserve">
+    <value>Draw signature…</value>
+  </data>
+  <data name="HtmlEditor_DrawSignatureTip" xml:space="preserve">
+    <value>Sign with a pen, your finger or the mouse</value>
+  </data>
+  <data name="HtmlEditor_RemovePicture" xml:space="preserve">
+    <value>Remove picture</value>
+  </data>
+  <data name="HtmlEditor_OnlyPictures" xml:space="preserve">
+    <value>Only pictures can go into a signature.</value>
+  </data>
+  <data name="HtmlEditor_PictureNotAdded" xml:space="preserve">
+    <value>The picture wasn't added. {0}</value>
+  </data>
   <data name="HubApi_Gateway" xml:space="preserve">
     <value>Your Hub is protected by an access gateway (Cloudflare Access) that turned this computer away. Whoever runs your Hub needs to check its service token.</value>
   </data>
@@ -1984,6 +2011,66 @@
   </data>
   <data name="Identities_WasDeleted" xml:space="preserve">
     <value>{0} was deleted.</value>
+  </data>
+  <data name="Identities_Signatures" xml:space="preserve">
+    <value>Signatures</value>
+  </data>
+  <data name="Identities_SignaturesDescription" xml:space="preserve">
+    <value>Make several, for example a long one for new mail and a short one for replies.</value>
+  </data>
+  <data name="Identities_AddSignature" xml:space="preserve">
+    <value>Add signature</value>
+  </data>
+  <data name="Identities_SignatureDefaultName" xml:space="preserve">
+    <value>Signature</value>
+  </data>
+  <data name="Identities_SignatureUnnamed" xml:space="preserve">
+    <value>Unnamed signature</value>
+  </data>
+  <data name="Identities_SignatureName" xml:space="preserve">
+    <value>Signature name</value>
+  </data>
+  <data name="Identities_DeleteSignature" xml:space="preserve">
+    <value>Delete signature {0}</value>
+  </data>
+  <data name="Identities_DeleteSignatureTip" xml:space="preserve">
+    <value>Delete signature</value>
+  </data>
+  <data name="Identities_NoSignatures" xml:space="preserve">
+    <value>No signatures yet.</value>
+  </data>
+  <data name="Identities_SaveSignatures" xml:space="preserve">
+    <value>Save signatures</value>
+  </data>
+  <data name="Identities_SignaturesSaved" xml:space="preserve">
+    <value>Signatures saved</value>
+  </data>
+  <data name="Identities_SignaturesNotSaved" xml:space="preserve">
+    <value>The signatures weren't saved. {0}</value>
+  </data>
+  <data name="Identities_MaxSignatures" xml:space="preserve">
+    <value>You can have up to 20 signatures per address.</value>
+  </data>
+  <data name="Identities_ForNew" xml:space="preserve">
+    <value>For new messages</value>
+  </data>
+  <data name="Identities_ForReplies" xml:space="preserve">
+    <value>For replies and forwards</value>
+  </data>
+  <data name="Identities_SignatureNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Identities_Placement" xml:space="preserve">
+    <value>In replies, put the signature</value>
+  </data>
+  <data name="Identities_PlacementDescription" xml:space="preserve">
+    <value>Below the quoted text is called bottom-posting.</value>
+  </data>
+  <data name="Identities_PlacementAbove" xml:space="preserve">
+    <value>Above the quoted text</value>
+  </data>
+  <data name="Identities_PlacementBelow" xml:space="preserve">
+    <value>Below the quoted text</value>
   </data>
   <data name="Key_Alt" xml:space="preserve">
     <value>Alt</value>
@@ -7020,5 +7107,59 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Weekday_Wed" xml:space="preserve">
     <value>Wed</value>
+  </data>
+  <data name="SignaturePad_Title" xml:space="preserve">
+    <value>Draw your signature</value>
+  </data>
+  <data name="SignaturePad_Note" xml:space="preserve">
+    <value>Sign with a pen, your finger or the mouse. The paper isn't part of the picture.</value>
+  </data>
+  <data name="SignaturePad_SignHere" xml:space="preserve">
+    <value>Sign here</value>
+  </data>
+  <data name="SignaturePad_Area" xml:space="preserve">
+    <value>Signature drawing area</value>
+  </data>
+  <data name="SignaturePad_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="SignaturePad_UndoTip" xml:space="preserve">
+    <value>Take the last stroke away (Ctrl+Z)</value>
+  </data>
+  <data name="SignaturePad_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SignaturePad_UploadInstead" xml:space="preserve">
+    <value>Upload an image instead</value>
+  </data>
+  <data name="SignaturePad_Insert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="SignaturePad_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SignaturePad_Empty" xml:space="preserve">
+    <value>The signature is empty. Draw something first.</value>
+  </data>
+  <data name="SignaturePicture_HandwritingAlt" xml:space="preserve">
+    <value>Handwritten signature</value>
+  </data>
+  <data name="SignaturePicture_DefaultAlt" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="SignaturePicture_FileTooLarge" xml:space="preserve">
+    <value>This picture is larger than 20 MB. Choose a smaller one.</value>
+  </data>
+  <data name="SignaturePicture_TooLarge" xml:space="preserve">
+    <value>This picture is too large for a signature. Choose a smaller one.</value>
+  </data>
+  <data name="SignaturePicture_FileGone" xml:space="preserve">
+    <value>That file can't be found any more.</value>
+  </data>
+  <data name="SignaturePicture_Empty" xml:space="preserve">
+    <value>That picture is empty.</value>
+  </data>
+  <data name="SignaturePicture_CantRead" xml:space="preserve">
+    <value>This picture can't be read. Save it as PNG or JPEG and try again.</value>
   </data>
 </root>

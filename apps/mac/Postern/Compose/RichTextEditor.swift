@@ -137,7 +137,34 @@ final class RichTextController: NSObject, NSTextViewDelegate {
             return att
         }
         applyQuoteStyle(text)
+        loadHubPictures(in: text)
         return text
+    }
+
+    /// Loads a signature picture from the Hub (set by the compose window).
+    var loadPicture: ((ID) async -> Data?)?
+
+    /// Signature pictures on the Hub (`/api/v1/uploads/<id>`) are kept by their address and
+    /// show a placeholder; this swaps in the real picture once it is loaded.
+    private func loadHubPictures(in text: NSAttributedString) {
+        guard let load = loadPicture else { return }
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { v, _, _ in
+            guard let att = v as? InlineImageAttachment, att.uploadId == nil, let src = att.src,
+                  let id = SignatureHTML.pictureIDs(in: src).first else { return }
+            Task { @MainActor [weak self, weak att] in
+                guard let data = await load(id), let att, let img = NSImage(data: data) else { return }
+                att.image = img
+                if att.width == nil, att.htmlWidth == nil {
+                    let size = img.size.width > 480 ? NSSize(width: 480, height: img.size.height * 480 / img.size.width) : img.size
+                    att.bounds = NSRect(origin: .zero, size: size)
+                }
+                if let tv = self?.textView, let lm = tv.layoutManager {
+                    let all = NSRange(location: 0, length: tv.textStorage?.length ?? 0)
+                    lm.invalidateLayout(forCharacterRange: all, actualCharacterRange: nil)
+                    lm.invalidateDisplay(forCharacterRange: all)
+                }
+            }
+        }
     }
 
     func html() -> String {

@@ -35,7 +35,8 @@ internal sealed record FormatState(bool Bold, bool Italic, bool Underline, bool 
 ///
 /// Inline pictures are shown from https://compose.postern.invalid/img/&lt;upload id&gt;, served by
 /// this control from memory or from the engine (GET /uploads/{id}); on save those addresses become
-/// cid: references (<see cref="DraftHtml.MapImageSources"/>).
+/// cid: references (<see cref="DraftHtml.MapImageSources"/>). Signature pictures are shown from
+/// the same address and go back to /api/v1/uploads/&lt;id&gt; (<see cref="SignaturePictures"/>).
 /// </summary>
 internal sealed class ComposeEditor : Grid
 {
@@ -206,7 +207,7 @@ internal sealed class ComposeEditor : Grid
                 var pictures = new List<PastedPicture>();
                 clean = PasteSanitizer.TakeDataImages(clean, ImageHost, pictures, MaxFileBytes);
                 foreach (var pic in pictures) _images[pic.Id] = (pic.Data, pic.ContentType);
-                if (clean.Length > 0) Run($"insertHtml({J(clean)})");
+                if (clean.Length > 0) Run($"insertHtml({J(Display(clean))})");
                 foreach (var pic in pictures) PictureToUpload?.Invoke(pic);
                 break;
             case "file":
@@ -248,9 +249,16 @@ internal sealed class ComposeEditor : Grid
 
     public void SetBody(string html)
     {
-        _initialHtml = html;
-        Run($"setHtml({J(html)})");
+        _initialHtml = Display(html);
+        Run($"setHtml({J(_initialHtml)})");
     }
+
+    /// <summary>
+    /// Signature pictures (/api/v1/uploads/upl_…, only served to their owner) are shown from
+    /// <see cref="ImageHost"/> like inline pictures, loaded through the API by the resource handler;
+    /// the window maps them back with <see cref="SignaturePictures.FromDisplay"/> when it saves.
+    /// </summary>
+    private static string Display(string html) => SignaturePictures.ToDisplay(html, ImageHost);
 
     private static Windows.UI.Color Surface(bool dark) =>
         dark ? Windows.UI.Color.FromArgb(255, 0x2C, 0x2C, 0x2C) : Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
@@ -269,7 +277,10 @@ internal sealed class ComposeEditor : Grid
     }
 
     /// <summary>Signature shown under the text (already sanitised HTML), or none.</summary>
-    public void SetSignature(string? html) => Run($"setSig({J(html)})");
+    public void SetSignature(string? html) => Run($"setSig({J(html is null ? null : Display(html))})");
+
+    /// <summary>Shows the signature under the quoted text (bottom-posting) or above it.</summary>
+    public void SetSignatureBelow(bool below) => Run($"setSigBelow({(below ? "true" : "false")})");
 
     /// <summary>The quoted original as text: collapsed or open; Remove offered for replies only.</summary>
     public void SetQuote(string? text, bool shown, bool canRemove, string? status = null) =>
@@ -281,7 +292,7 @@ internal sealed class ComposeEditor : Grid
 
     public void ClearFormatting() => Run("clearFormat()");
 
-    public void InsertHtml(string html) => Run($"insertHtml({J(html)})");
+    public void InsertHtml(string html) => Run($"insertHtml({J(Display(html))})");
 
     private string _templatesJson = "[]";
 
@@ -293,7 +304,7 @@ internal sealed class ComposeEditor : Grid
             ["id"] = t.Id,
             ["name"] = t.Name,
             ["shortcut"] = t.Shortcut,
-            ["html"] = PasteSanitizer.Sanitize(t.Html),
+            ["html"] = Display(PasteSanitizer.Sanitize(t.Html)),
         }).ToArray());
         _templatesJson = list.ToJsonString();
         Run($"setTemplates({_templatesJson})");
@@ -313,7 +324,7 @@ internal sealed class ComposeEditor : Grid
         }
     });
 
-    public void AppendHtml(string html) => Run($"appendHtml({J(html)})");
+    public void AppendHtml(string html) => Run($"appendHtml({J(Display(html))})");
 
     public void InsertImage(string uploadId, string alt) => Run($"insertImage({J(ImageHost + uploadId)},{J(alt)})");
 
@@ -469,6 +480,7 @@ internal sealed class ComposeEditor : Grid
             else document.execCommand('createLink', false, href);
             saveSel(); notify(); queueState(); }
           function removeLink(){ restoreSel(); const a = closest('a'); if (a) unwrap(a); else document.execCommand('unlink'); saveSel(); notify(); queueState(); }
+          function setSigBelow(b){ const s = document.getElementById('sig'); if (b) document.getElementById('quote').after(s); else document.getElementById('qstatus').before(s); }
           function setSig(h){ const s = document.getElementById('sig'); s.querySelector('.html').innerHTML = h || ''; s.classList.toggle('on', !!h); }
           function setQuote(text, shown, canRemove, status){ const q = document.getElementById('quote'), st = document.getElementById('qstatus');
             st.textContent = status || ''; st.classList.toggle('on', !!status);
