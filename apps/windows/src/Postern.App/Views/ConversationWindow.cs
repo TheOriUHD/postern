@@ -22,21 +22,53 @@ namespace Postern.App.Views;
 /// attachment links load, links open in the browser) and follows the same picture policy: pictures
 /// from the internet stay hidden until "Show images". With print, the print dialog opens once the
 /// conversation is on screen; the print layout drops the window's colours and card shadows.
-/// AutomationIds: ConversationBody, ConversationPrint, ConversationImages, ConversationTitle.
+/// The same window shows one message ("Print message", "Save as PDF") and an attached message
+/// (an .eml or message/rfc822 attachment, "Open"), with that message's own attachments, which can be
+/// opened and saved, and attached messages inside it opened in turn.
+/// AutomationIds: ConversationBody, ConversationPrint, ConversationPdf, ConversationImages, ConversationTitle, ConversationAttachments.
 /// </summary>
 public sealed class ConversationWindow : Window
 {
+    /// <summary>What a window shows, loaded with the given picture policy (null: the user's default, "load").</summary>
+    private sealed record Loaded(string Subject, List<MailDocument.ConversationPart> Parts, bool Blocked, string Html, MessageSignature? Signature = null, List<Attachment>? Attachments = null);
+
     public static void Open(AppSession s, string threadId, bool print)
     {
         Log.Info($"conversation window: {threadId} print={print}");
         if (s.Api is null) return;
-        var w = new ConversationWindow(s, threadId, print);
+        var w = new ConversationWindow(s, Loc.Get("Conversation_Name"), remote => LoadThreadAsync(s, threadId, remote), print, null, thread: true);
+        w.Activate();
+    }
+
+    /// <summary>One message of a conversation, to print (the print dialog opens) or to save as PDF into <paramref name="pdfPath"/>.</summary>
+    public static void OpenMessage(AppSession s, Message m, bool print, string? pdfPath = null)
+    {
+        Log.Info($"message window: print={print} pdf={pdfPath is not null}");
+        if (s.Api is null) return;
+        var w = new ConversationWindow(s, Loc.Get("Conversation_MessageName"), remote => LoadMessageAsync(s, m, remote), print, pdfPath, thread: false);
+        w.Activate();
+    }
+
+    /// <summary>An attached message (.eml or message/rfc822) as a message of its own.</summary>
+    public static void OpenAttached(AppSession s, Attachment a)
+    {
+        Log.Info("message window: attached message");
+        if (s.Api is null) return;
+        var w = new ConversationWindow(s, Loc.Get("Conversation_MessageName"), remote => LoadAttachedAsync(s, a, remote), false, null, thread: false);
         w.Activate();
     }
 
     private readonly AppSession _s;
-    private readonly string _threadId;
+    private readonly Func<string?, Task<Loaded>> _load;
+    private readonly bool _thread;
     private bool _print;
+    private string? _pdfPath;
+    private Dictionary<string, LinkInfo> _links = [];
+    private readonly StackPanel _extras = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ScrollViewer _attachments = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(12, 0, 12, 8), Visibility = Visibility.Collapsed };
+    private readonly Border _hover;
+    private readonly TextBlock _hoverText;
+    private readonly InfoBar _note = new() { IsOpen = false, IsClosable = true, Margin = new Thickness(12, 0, 12, 8) };
     private readonly Grid _root = new();
     private readonly TextBlock _title = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly WebView2 _web = new();
@@ -49,12 +81,15 @@ public sealed class ConversationWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
 
-    private ConversationWindow(AppSession s, string threadId, bool print)
+    private ConversationWindow(AppSession s, string name, Func<string?, Task<Loaded>> load, bool print, string? pdfPath, bool thread)
     {
         _s = s;
-        _threadId = threadId;
+        _load = load;
+        _thread = thread;
         _print = print;
-        Title = Loc.Format("Conversation_WindowTitle", Loc.Get("Conversation_Name"));
+        _pdfPath = pdfPath;
+        (_hover, _hoverText) = ReadingWidgets.HoverBubble();
+        Title = Loc.Format("Conversation_WindowTitle", name);
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -70,6 +105,8 @@ public sealed class ConversationWindow : Window
         var scale = dpi > 0 ? dpi / 96.0 : 1;
         AppWindow.Resize(new SizeInt32((int)(900 * scale), (int)(760 * scale)));
 
+        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -90,7 +127,7 @@ public sealed class ConversationWindow : Window
         }
         bar.Children.Add(icon);
         _title.Style = SettingsUi.StyleRes("CaptionTextBlockStyle");
-        _title.Text = Loc.Get("Conversation_Name");
+        _title.Text = name;
         AutomationProperties.SetAutomationId(_title, "ConversationTitle");
         Grid.SetColumn(_title, 1);
         bar.Children.Add(_title);
@@ -102,10 +139,21 @@ public sealed class ConversationWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(printButton, "ConversationPrint");
-        ToolTipService.SetToolTip(printButton, Loc.Get("Conversation_PrintTip"));
+        ToolTipService.SetToolTip(printButton, Loc.Get(thread ? "Conversation_PrintTip" : "Conversation_PrintMessageTip"));
         printButton.Click += (_, _) => Print();
-        Grid.SetColumn(printButton, 2);
-        bar.Children.Add(printButton);
+        var pdfButton = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "\uEA90", FontSize = 14 }, new TextBlock { Text = Loc.Get("Conversation_SavePdf") } } },
+            Background = Ui.Transparent,
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetAutomationId(pdfButton, "ConversationPdf");
+        pdfButton.Click += async (_, _) => await SavePdfAsync(null);
+        _extras.Children.Add(pdfButton);
+        _extras.Children.Add(printButton);
+        Grid.SetColumn(_extras, 2);
+        bar.Children.Add(_extras);
         _root.Children.Add(bar);
 
         var show = new Button { Content = Loc.Get("Conversation_ShowImages") };
@@ -118,6 +166,11 @@ public sealed class ConversationWindow : Window
         _images.ActionButton = show;
         Grid.SetRow(_images, 1);
         _root.Children.Add(_images);
+        Grid.SetRow(_note, 2);
+        _root.Children.Add(_note);
+        AutomationProperties.SetAutomationId(_attachments, "ConversationAttachments");
+        Grid.SetRow(_attachments, 3);
+        _root.Children.Add(_attachments);
 
         var card = new Grid { Margin = new Thickness(12, 0, 12, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         card.Background = SettingsUi.Res("LayerFillColorDefaultBrush");
@@ -128,7 +181,8 @@ public sealed class ConversationWindow : Window
         card.Children.Add(_web);
         card.Children.Add(_message);
         card.Children.Add(_busy);
-        Grid.SetRow(card, 2);
+        card.Children.Add(_hover);
+        Grid.SetRow(card, 4);
         _root.Children.Add(card);
 
         var printKey = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.P, Modifiers = Windows.System.VirtualKeyModifiers.Control };
@@ -196,13 +250,15 @@ public sealed class ConversationWindow : Window
                     return;
                 }
                 e.Cancel = true;
-                MailLinks.Open(_s, e.Uri);
+                _ = ReadingWidgets.OpenLinkAsync(_s, e.Uri, _links, _root.XamlRoot, _root.ActualTheme);
             };
             core.NewWindowRequested += (sender, e) =>
             {
                 e.Handled = true;
-                MailLinks.Open(_s, e.Uri);
+                _ = ReadingWidgets.OpenLinkAsync(_s, e.Uri, _links, _root.XamlRoot, _root.ActualTheme);
             };
+            // The status bar is off; its text (the link under the pointer) shows in our own bubble.
+            core.StatusBarTextChanged += (sender, _) => ReadingWidgets.ShowHover(_hover, _hoverText, sender.StatusBarText, _links);
             core.DownloadStarting += (_, e) => e.Cancel = true;
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.ContextMenuRequested += (_, e) =>
@@ -219,6 +275,11 @@ public sealed class ConversationWindow : Window
                 {
                     _print = false;
                     DispatcherQueue.TryEnqueue(Print);
+                }
+                if (_pdfPath is { } pdf && e.IsSuccess)
+                {
+                    _pdfPath = null;
+                    DispatcherQueue.TryEnqueue(async () => await SavePdfAsync(pdf));
                 }
             };
             _ready = true;
@@ -253,42 +314,51 @@ public sealed class ConversationWindow : Window
         _web.Visibility = Visibility.Collapsed;
     }
 
+    private async Task SavePdfAsync(string? path)
+    {
+        if (!_ready || _web.CoreWebView2 is null) return;
+        try
+        {
+            path ??= await Services.Desktop.Pickers.SaveAsync(WinRT.Interop.WindowNative.GetWindowHandle(this), ReadingWidgets.SafeName(_title.Text), Loc.Get("Conversation_PdfType"), ".pdf");
+            if (path is null) return;
+            var settings = _web.CoreWebView2.Environment.CreatePrintSettings();
+            settings.ShouldPrintBackgrounds = true;
+            var ok = await _web.CoreWebView2.PrintToPdfAsync(path, settings);
+            Log.Info("message window: pdf " + ok);
+            ShowNote(ok ? Loc.Format("Conversation_PdfSaved", Path.GetFileName(path)) : Loc.Get("Conversation_PdfFailed"), !ok);
+        }
+        catch (Exception e)
+        {
+            Log.Info("message window: pdf: " + e.Message);
+            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + e.Message, true);
+        }
+    }
+
+    private void ShowNote(string text, bool error)
+    {
+        _note.Severity = error ? InfoBarSeverity.Error : InfoBarSeverity.Success;
+        _note.Message = text;
+        _note.IsOpen = true;
+    }
+
     private async Task LoadAsync(string? remote)
     {
         if (_s.Api is not { } api) return;
         try
         {
-            var detail = await api.GetThreadAsync(_threadId);
-            var subject = string.IsNullOrWhiteSpace(detail.Thread.Subject) ? Loc.Get("Conversation_NoSubject") : detail.Thread.Subject;
+            var loaded = await _load(remote);
+            var subject = string.IsNullOrWhiteSpace(loaded.Subject) ? Loc.Get("Conversation_NoSubject") : loaded.Subject;
             _title.Text = subject;
             Title = Loc.Format("Conversation_WindowTitle", subject);
-            var messages = detail.Messages.Where(m => !m.IsDraft).ToList();
-            if (messages.Count == 0) messages = detail.Messages;
-            var bodies = await Task.WhenAll(messages.Select(async m =>
-            {
-                try
-                {
-                    return remote is null && detail.NewestBody is { } nb && nb.MessageId == m.Id ? nb : await api.GetMessageBodyAsync(m.Id, remote);
-                }
-                catch (PosternApiException e)
-                {
-                    Log.Info("conversation window: body " + m.Id + ": " + e.Message);
-                    return null;
-                }
-            }));
-            _images.IsOpen = remote is null && bodies.Any(b => b?.RemoteContent == "blocked");
-            var parts = messages.Select((m, i) => new MailDocument.ConversationPart(
-                Format(m.From),
-                m.To.Count > 0 ? string.Join(", ", m.To.Select(Format)) : null,
-                m.Cc.Count > 0 ? string.Join(", ", m.Cc.Select(Format)) : null,
-                Ui.LongDate(m.Date),
-                bodies[i],
-                m.Attachments.Where(a => !a.Inline).Select(a => a.Filename).ToList())).ToList();
+            _images.IsOpen = remote is null && loaded.Blocked;
+            _links = LinkSafety.Index(loaded.Html);
+            ShowSignature(loaded.Signature);
+            ShowAttachments(loaded.Attachments ?? []);
             var dark = _root.ActualTheme == ElementTheme.Dark;
-            var doc = MailDocument.BuildConversation(subject, parts, api.BaseUrl, dark);
+            var doc = MailDocument.BuildConversation(subject, loaded.Parts, api.BaseUrl, dark);
             if (doc is null)
             {
-                ShowMessage(Loc.Get("Conversation_TooLarge"));
+                ShowMessage(Loc.Get(_thread ? "Conversation_TooLarge" : "Conversation_MessageTooLarge"));
                 return;
             }
             if (!await InitWebAsync()) return;
@@ -300,8 +370,161 @@ public sealed class ConversationWindow : Window
         catch (PosternApiException e)
         {
             Log.Info("conversation window: " + e.Message);
-            ShowMessage(Loc.Format("Conversation_OpenFailed", e.Message));
+            ShowMessage(Loc.Format(_thread ? "Conversation_OpenFailed" : "Conversation_MessageOpenFailed", e.Message));
         }
+    }
+
+    private Button? _signature;
+
+    private void ShowSignature(MessageSignature? sig)
+    {
+        if (_signature is not null) _extras.Children.Remove(_signature);
+        _signature = sig is null ? null : ReadingWidgets.SignatureBadge(sig);
+        if (_signature is not null) _extras.Children.Insert(0, _signature);
+    }
+
+    /// <summary>An attached message's own attachments: a click opens (an attached message opens in another window), right-click saves.</summary>
+    private void ShowAttachments(List<Attachment> list)
+    {
+        var files = list.Where(a => !a.Inline).ToList();
+        _attachments.Visibility = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var a in files)
+        {
+            var item = new AttachmentItem(a);
+            var b = new Button
+            {
+                Padding = new Thickness(10, 4, 10, 4),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        new FontIcon { Glyph = a.IsMessage ? "\uE715" : item.Glyph, FontSize = 14, Foreground = item.TypeBrush },
+                        new TextBlock { Text = item.Name, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 240, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = item.SizeText, VerticalAlignment = VerticalAlignment.Center, Style = SettingsUi.StyleRes("CaptionTextBlockStyle"), Foreground = SettingsUi.Res("TextFillColorSecondaryBrush") },
+                    },
+                },
+            };
+            AutomationProperties.SetName(b, item.AutomationName);
+            ToolTipService.SetToolTip(b, item.Tooltip);
+            b.Click += async (_, _) => await OpenAttachmentAsync(a);
+            var menu = new MenuFlyout();
+            var open = new MenuFlyoutItem { Text = Loc.Get("MailRead_AttachmentOpen") };
+            open.Click += async (_, _) => await OpenAttachmentAsync(a);
+            var save = new MenuFlyoutItem { Text = Loc.Get("MailRead_AttachmentSaveAs") };
+            save.Click += async (_, _) => await SaveAttachmentAsync(a);
+            menu.Items.Add(open);
+            menu.Items.Add(save);
+            b.ContextFlyout = menu;
+            row.Children.Add(b);
+        }
+        _attachments.Content = row;
+    }
+
+    private async Task OpenAttachmentAsync(Attachment a)
+    {
+        if (a.IsMessage)
+        {
+            OpenAttached(_s, a);
+            return;
+        }
+        if (_s.Api is not { } api) return;
+        try
+        {
+            var dir = Path.Combine(AppPaths.AttachmentCache, ReadingWidgets.SafeName(a.Id, "attachment"));
+            var path = Path.Combine(dir, ReadingWidgets.SafeName(a.Filename, "attachment"));
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(dir);
+                await using (var fs = File.Create(path + ".part"))
+                    await api.DownloadAttachmentAsync(a.Id, fs);
+                File.Move(path + ".part", path, true);
+            }
+            Postern.Core.Desktop.MarkOfTheWeb.Apply(path);
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+            if (!await Windows.System.Launcher.LaunchFileAsync(file)) ShowNote(Loc.Format("MailRead_OpenFailedWindows", a.Filename), true);
+        }
+        catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
+        {
+            Log.Info("message window: attachment: " + e.Message);
+            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", e.Message), true);
+        }
+    }
+
+    private async Task SaveAttachmentAsync(Attachment a)
+    {
+        if (_s.Api is not { } api) return;
+        try
+        {
+            var ext = Path.GetExtension(a.Filename);
+            if (string.IsNullOrEmpty(ext)) ext = ".bin";
+            var path = await Services.Desktop.Pickers.SaveAsync(WinRT.Interop.WindowNative.GetWindowHandle(this), Path.GetFileNameWithoutExtension(a.Filename), Loc.Format("MailRead_FileType", ext.TrimStart('.').ToUpperInvariant()), ext);
+            if (path is null) return;
+            await using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+                await api.DownloadAttachmentAsync(a.Id, fs);
+            Postern.Core.Desktop.MarkOfTheWeb.Apply(path);
+            ShowNote(Loc.Format("MailRead_SavedFile", Path.GetFileName(path)), false);
+        }
+        catch (Exception e)
+        {
+            Log.Info("message window: save: " + e.Message);
+            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", e.Message), true);
+        }
+    }
+
+    // ───────────────────────────────────────────── what each kind shows ──
+
+    private static async Task<Loaded> LoadThreadAsync(AppSession s, string threadId, string? remote)
+    {
+        var api = s.Api!;
+        var detail = await api.GetThreadAsync(threadId);
+        var messages = detail.Messages.Where(m => !m.IsDraft).ToList();
+        if (messages.Count == 0) messages = detail.Messages;
+        var bodies = await Task.WhenAll(messages.Select(async m =>
+        {
+            try
+            {
+                return remote is null && detail.NewestBody is { } nb && nb.MessageId == m.Id ? nb : await api.GetMessageBodyAsync(m.Id, remote);
+            }
+            catch (PosternApiException e)
+            {
+                Log.Info("conversation window: body " + m.Id + ": " + e.Message);
+                return null;
+            }
+        }));
+        var parts = messages.Select((m, i) => Part(m, bodies[i])).ToList();
+        return new Loaded(detail.Thread.Subject, parts, bodies.Any(b => b?.RemoteContent == "blocked"), string.Concat(bodies.Select(b => b?.Html)));
+    }
+
+    private static MailDocument.ConversationPart Part(Message m, MessageBody? body) => new(
+        Format(m.From),
+        m.To.Count > 0 ? string.Join(", ", m.To.Select(Format)) : null,
+        m.Cc.Count > 0 ? string.Join(", ", m.Cc.Select(Format)) : null,
+        Ui.LongDate(m.Date),
+        body,
+        m.Attachments.Where(a => !a.Inline).Select(a => a.Filename).ToList());
+
+    private static async Task<Loaded> LoadMessageAsync(AppSession s, Message m, string? remote)
+    {
+        var body = await s.Api!.GetMessageBodyAsync(m.Id, remote);
+        return new Loaded(m.Subject, [Part(m, body)], body.RemoteContent == "blocked", body.Html ?? "", body.Signature);
+    }
+
+    private static async Task<Loaded> LoadAttachedAsync(AppSession s, Attachment a, string? remote)
+    {
+        var em = await s.Api!.GetEmbeddedMessageAsync(a.Id, remote);
+        var date = DateTimeOffset.TryParse(em.Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? Ui.LongDate(d) : "";
+        var files = em.Attachments.Where(x => !x.Inline).Select(x => x.AsAttachment()).ToList();
+        var part = new MailDocument.ConversationPart(
+            Format(em.From),
+            em.To.Count > 0 ? string.Join(", ", em.To.Select(Format)) : null,
+            em.Cc.Count > 0 ? string.Join(", ", em.Cc.Select(Format)) : null,
+            date,
+            em.AsBody(),
+            files.Select(x => x.Filename).ToList());
+        return new Loaded(em.Subject, [part], em.RemoteContent == "blocked", em.Html ?? "", em.Signature, files);
     }
 
     private static string Format(Address a) => string.IsNullOrWhiteSpace(a.Name) ? a.Email : $"{a.Name} <{a.Email}>";

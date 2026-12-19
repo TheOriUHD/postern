@@ -37,51 +37,91 @@ public static partial class MailDocument
     }
 
     /// <summary>
-    /// Quoted history folds behind a "…" toggle, like the web's MailBody: the Gmail and Apple Mail
-    /// markers (and our own data-quote) are hidden until the toggle is pressed. Scripts are off in
-    /// the reader, so this is a checkbox and CSS only. A quote that is the first thing in its parent
-    /// (a forward without a note) stays shown, as on the web.
+    /// Quoted history folds behind a "…" toggle, like the web's MailBody. The Hub marks the start of
+    /// the quoted history with data-quote on exactly one element (contract 2D §1), and that element
+    /// folds wherever it is. Without the mark (an older Hub) the Gmail and Apple Mail markers fold,
+    /// except a quote that is the first thing in its parent (a forward without a note). Scripts are
+    /// off in the reader, so this is a checkbox and CSS only.
     /// </summary>
-    private const string QuoteFold = "#mc-root :is([data-quote],.gmail_quote,blockquote[type=cite]):not(:first-child)";
-    private const string QuoteFoldCss =
+    private const string MarkedQuote = "#mc-root [data-quote]";
+    private const string FallbackQuote = "#mc-root :is(.gmail_quote,blockquote[type=cite],.moz-cite-prefix,#divRplyFwdMsg,#appendonsend):not(:first-child)";
+
+    private static string QuoteFoldCss(string fold, bool dark) =>
         "#mc-q{position:absolute;opacity:0;pointer-events:none;width:0;height:0;margin:0;}" +
-        "#mc-q:not(:checked)~" + QuoteFold + "{display:none!important;}" +
-        ".mc-qt{display:none;cursor:pointer;user-select:none;margin:4px 0 0;padding:0 8px 2px;border-radius:4px;background:#ececec;color:#444;font-size:13px;line-height:16px;letter-spacing:1px;}" +
-        ".mc-qt:hover{background:#dedede;}" +
-        "body:has(" + QuoteFold + ") .mc-qt{display:inline-block;}" +
-        "#mc-q:checked~.mc-qt{background:#dbe4ff;}";
+        "#mc-q:not(:checked)~" + fold + "{display:none!important;}" +
+        (dark
+            ? ".mc-qt{display:none;cursor:pointer;user-select:none;margin:4px 0 0;padding:0 8px 2px;border-radius:4px;background:#3a3a3a;color:#dddddd;font-size:13px;line-height:16px;letter-spacing:1px;}.mc-qt:hover{background:#4a4a4a;}#mc-q:checked~.mc-qt{background:#33415f;}"
+            : ".mc-qt{display:none;cursor:pointer;user-select:none;margin:4px 0 0;padding:0 8px 2px;border-radius:4px;background:#ececec;color:#444;font-size:13px;line-height:16px;letter-spacing:1px;}.mc-qt:hover{background:#dedede;}#mc-q:checked~.mc-qt{background:#dbe4ff;}") +
+        "body:has(" + fold + ") .mc-qt{display:inline-block;}" +
+        "@media print{.mc-qt{display:none!important;}}";
+
+    /// <summary>Whether the Hub marked the quoted history of this HTML.</summary>
+    public static bool HasQuoteMark(string? html) => html is not null && QuoteMark().IsMatch(html);
+
+    /// <summary>The message's header lines, shown only when it is printed or saved as PDF from the reading pane.</summary>
+    public sealed record PrintHeader(string Subject, string From, string? To, string? Cc, string Date);
 
     /// <summary>The full document, or null when it would be too large for the WebView (show the text instead).</summary>
-    public static string? Build(MessageBody body, Uri? engineOrigin, bool dark = false)
+    /// <param name="zoom">Text size (1 = 100 %), from Ctrl+plus / Ctrl+minus.</param>
+    /// <param name="header">Printed above the message (hidden on screen).</param>
+    /// <param name="limit">False for a document served by the app itself instead of NavigateToString (no 2 MB limit).</param>
+    public static string? Build(MessageBody body, Uri? engineOrigin, bool dark = false, double zoom = 1, PrintHeader? header = null, bool limit = true)
     {
         string inner;
-        if (!string.IsNullOrEmpty(body.Html)) inner = engineOrigin is null ? body.Html! : AbsolutizeApiUrls(body.Html!, engineOrigin);
-        else inner = TextAsHtml(body.Text ?? "");
+        var plain = string.IsNullOrEmpty(body.Html);
+        var fold = false;
+        if (!plain)
+        {
+            inner = engineOrigin is null ? body.Html! : AbsolutizeApiUrls(body.Html!, engineOrigin);
+            fold = true;
+        }
+        else
+        {
+            var (visible, quoted) = QuoteText.Split(body.Text ?? "", body.QuoteLine);
+            inner = TextAsHtml(visible);
+            if (quoted is not null)
+            {
+                inner += "<div data-quote=\"\">" + TextAsHtml(quoted) + "</div>";
+                fold = true;
+            }
+        }
+        var foldSelector = plain || HasQuoteMark(body.Html) ? MarkedQuote : FallbackQuote;
         var csp = ContentSecurityPolicy(engineOrigin);
         // Mail keeps its own look on a white sheet; plain text follows the app theme.
-        var plain = string.IsNullOrEmpty(body.Html);
         var page = plain && dark
             ? "html,body{background:#202020;color:#e6e6e6;}a{color:#8ab4ff;}"
             : "html,body{background:#ffffff;color:#1b1b1b;}a{color:#2f5fe8;}";
-        var sb = new StringBuilder(inner.Length + 1600);
+        var sb = new StringBuilder(inner.Length + 2400);
         sb.Append("<!doctype html><html><head><meta charset=\"utf-8\">");
         sb.Append("<meta http-equiv=\"Content-Security-Policy\" content=\"").Append(csp).Append("\">");
         sb.Append("<meta name=\"referrer\" content=\"no-referrer\">");
         sb.Append("<meta name=\"color-scheme\" content=\"").Append(plain && dark ? "dark" : "light").Append("\">");
+        if (header is not null) sb.Append("<title>").Append(WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(header.Subject) ? Loc.Get("Doc_NoSubject") : header.Subject)).Append("</title>");
         sb.Append("<style>");
         sb.Append(page);
         sb.Append("html,body{margin:0;padding:0;}");
+        if (Math.Abs(zoom - 1) > 0.001) sb.Append("html{zoom:").Append(zoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append(";}");
         sb.Append("body{font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere;padding:16px 20px;}");
         sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}");
         sb.Append("pre,code{white-space:pre-wrap;}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}");
         sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}");
-        if (!plain) sb.Append(QuoteFoldCss);
+        sb.Append(".mc-ph{display:none;}@media print{html,body{background:#fff!important;color:#000!important;} body{padding:0;} .mc-ph{display:block;font-size:12px;line-height:1.45;color:#000;border-bottom:1px solid #999;padding:0 0 8px;margin:0 0 12px;} .mc-ph h1{font-size:18px;margin:0 0 6px;}}");
+        if (fold) sb.Append(QuoteFoldCss(foldSelector, plain && dark));
         sb.Append("</style></head><body>");
-        if (!plain) sb.Append("<input type=\"checkbox\" id=\"mc-q\" aria-hidden=\"true\">");
+        if (header is not null)
+        {
+            static string E(string s) => WebUtility.HtmlEncode(s);
+            sb.Append("<div class=\"mc-ph\"><h1>").Append(E(string.IsNullOrWhiteSpace(header.Subject) ? Loc.Get("Doc_NoSubject") : header.Subject)).Append("</h1>");
+            sb.Append("<b>").Append(E(header.From)).Append("</b><br>");
+            if (!string.IsNullOrEmpty(header.To)) sb.Append(E(Loc.Get("Doc_To"))).Append(' ').Append(E(header.To)).Append("<br>");
+            if (!string.IsNullOrEmpty(header.Cc)) sb.Append(E(Loc.Get("Doc_Cc"))).Append(' ').Append(E(header.Cc)).Append("<br>");
+            sb.Append(E(header.Date)).Append("</div>");
+        }
+        if (fold) sb.Append("<input type=\"checkbox\" id=\"mc-q\" aria-hidden=\"true\">");
         sb.Append("<div id=\"mc-root\">").Append(inner).Append("</div>");
-        if (!plain) sb.Append("<label for=\"mc-q\" class=\"mc-qt\" title=\"" + WebUtility.HtmlEncode(Loc.Get("Doc_ShowQuoted")) + "\" aria-label=\"" + WebUtility.HtmlEncode(Loc.Get("Doc_ShowQuoted")) + "\">&#8230;</label>");
+        if (fold) sb.Append("<label for=\"mc-q\" class=\"mc-qt\" title=\"" + WebUtility.HtmlEncode(Loc.Get("Doc_ShowQuoted")) + "\" aria-label=\"" + WebUtility.HtmlEncode(Loc.Get("Doc_ShowQuoted")) + "\">&#8230;</label>");
         sb.Append("</body></html>");
-        return sb.Length > MaxDocumentChars ? null : sb.ToString();
+        return limit && sb.Length > MaxDocumentChars ? null : sb.ToString();
     }
 
     /// <summary>One message of a conversation document: its header lines and its body (null: not loaded).</summary>
@@ -202,6 +242,9 @@ public static partial class MailDocument
 
     [GeneratedRegex(@"https?://(?:127\.0\.0\.1|localhost|\[::1\]):\d+/api/", RegexOptions.IgnoreCase)]
     private static partial Regex LoopbackApi();
+
+    [GeneratedRegex("""\sdata-quote(?=[\s=/>])""", RegexOptions.IgnoreCase)]
+    private static partial Regex QuoteMark();
 
     [GeneratedRegex("""\bhttps?://[^\s<>"']*[^\s<>"'.,;:!?)\]]""")]
     private static partial Regex UrlInText();

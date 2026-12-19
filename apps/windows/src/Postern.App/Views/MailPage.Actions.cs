@@ -810,7 +810,9 @@ public sealed partial class MailPage : ICommandContext
         }
         e.Data.Properties["postern/threads"] = string.Join(",", ids);
         e.Data.SetText(string.Join("\n", e.Items.OfType<ThreadItem>().Select(t => t.Subject)));
-        e.Data.RequestedOperation = DataPackageOperation.Move;
+        // Dropped outside Postern (Explorer, another app): the newest message of each as an .eml file.
+        AddThreadEmlData(e.Data, e.Items.OfType<ThreadItem>().ToList());
+        e.Data.RequestedOperation = DataPackageOperation.Move | DataPackageOperation.Copy;
     }
 
     private static NavItem? NavTarget(object source)
@@ -1259,7 +1261,7 @@ public sealed partial class MailPage : ICommandContext
             f.Items.Add(Item(vip ? Loc.Get("MailMsg_RemoveVip") : Loc.Format("MailMsg_MarkVip", m.From.Email), Glyph.Vip, () => Vip(m.From.Email, !vip), auto: "MsgMenuVip"));
         }
         f.Items.Add(Item(Loc.Get("MailMsg_ViewSource"), Glyph.Code, () => ViewSourceAsync(m), auto: "MsgMenuSource"));
-        f.Items.Add(Item(Loc.Get("MailMsg_PrintConversation"), Glyph.Print, () => OpenConversationWindowAsync(m.ThreadId, print: true), auto: "MsgMenuPrint"));
+        AddDepthItems(f, m);
         f.Items.Add(new MenuFlyoutSeparator());
         f.Items.Add(Item(Loc.Get("MailMsg_TrashMessage"), Glyph.Delete, () => TrashMessage(m), auto: "MsgMenuTrash"));
         if (!own) f.Items.Add(Item(Loc.Format("MailReader_Block", m.From.Email), Glyph.Block, () => Block(m.From.Email), auto: "MsgMenuBlock"));

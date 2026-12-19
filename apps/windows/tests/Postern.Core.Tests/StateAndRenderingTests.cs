@@ -125,10 +125,10 @@ public class MailDocumentTests
         var doc = MailDocument.Build(new MessageBody { Html = "<div>Thanks!</div><div class=\"gmail_quote\">On Mon, Ann wrote:<blockquote>old</blockquote></div>" }, Engine)!;
         // A checkbox toggle and CSS; scripts stay off.
         Assert.Contains("<input type=\"checkbox\" id=\"mc-q\"", doc);
-        Assert.Contains("#mc-q:not(:checked)~#mc-root :is([data-quote],.gmail_quote,blockquote[type=cite]):not(:first-child){display:none!important;}", doc);
+        Assert.Contains("#mc-q:not(:checked)~#mc-root :is(.gmail_quote,blockquote[type=cite],.moz-cite-prefix,#divRplyFwdMsg,#appendonsend):not(:first-child){display:none!important;}", doc);
         Assert.Contains("<label for=\"mc-q\" class=\"mc-qt\"", doc);
         Assert.Contains("script-src 'none'", doc);
-        // Plain text has no fold.
+        // Plain text that is only a quote has no fold.
         Assert.DoesNotContain("mc-q", MailDocument.Build(new MessageBody { Text = "> quoted" }, Engine)!);
     }
 

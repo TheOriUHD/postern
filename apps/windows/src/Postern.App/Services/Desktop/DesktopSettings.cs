@@ -65,6 +65,17 @@ public static class DesktopSettings
         Save();
     }
 
+    /// <summary>Text size of the reading pane (1 = 100 %), from Ctrl+plus / Ctrl+minus / Ctrl+0.</summary>
+    public static double ReaderZoom
+    {
+        get => Postern.Core.Rendering.TextZoom.Clamp(Data["readerZoom"] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 1);
+        set
+        {
+            Data["readerZoom"] = Postern.Core.Rendering.TextZoom.Clamp(value);
+            Save();
+        }
+    }
+
     /// <summary>Closing the window keeps Postern in the notification area, where new mail still notifies.</summary>
     public static bool KeepRunning
     {

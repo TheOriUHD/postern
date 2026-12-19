@@ -260,6 +260,11 @@ public sealed record Attachment
     public bool? SizeEstimated { get; init; }
     public bool Inline { get; init; }
     public string? ContentId { get; init; }
+    /// <summary>A message/rfc822 part or an .eml file: "Open" shows it as a message (GET /attachments/{id}/message).</summary>
+    public bool? Message { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsMessage => Message == true;
 }
 
 public sealed record SecurityWarning
@@ -344,6 +349,120 @@ public sealed record MessageBody
     /// <summary>"none" | "blocked" | "loaded".</summary>
     public string RemoteContent { get; init; } = "";
     public int TrackersBlocked { get; init; }
+    /// <summary>Text bodies: 0-based line (split on "\n") where the trailing quoted history starts; null when none.</summary>
+    public int? QuoteLine { get; init; }
+    /// <summary>The PGP or S/MIME signature, when the message is signed.</summary>
+    public MessageSignature? Signature { get; init; }
+}
+
+/// <summary>A PGP or S/MIME signature as the Hub checked it.</summary>
+public sealed record MessageSignature
+{
+    /// <summary>"pgp" | "smime".</summary>
+    public string Kind { get; init; } = "";
+    /// <summary>"valid" | "invalid" | "untrusted" | "unknownKey".</summary>
+    public string Status { get; init; } = "";
+    public string? Signer { get; init; }
+    public string? Email { get; init; }
+    public string? KeyId { get; init; }
+    /// <summary>English technical detail for the details flyout.</summary>
+    public string? Detail { get; init; }
+}
+
+/// <summary>GET /api/v1/attachments/{id}/message: an attached message, rendered like a body.</summary>
+public sealed record EmbeddedMessage
+{
+    public string Subject { get; init; } = "";
+    public Address From { get; init; } = new();
+    public List<Address> To { get; init; } = [];
+    public List<Address> Cc { get; init; } = [];
+    /// <summary>ISO 8601, "" when unknown.</summary>
+    public string Date { get; init; } = "";
+    public string? Html { get; init; }
+    public string? Text { get; init; }
+    public int? QuoteLine { get; init; }
+    public string RemoteContent { get; init; } = "";
+    public int TrackersBlocked { get; init; }
+    public MessageSignature? Signature { get; init; }
+    public List<EmbeddedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>The body part, for the renderer.</summary>
+    public MessageBody AsBody() => new() { Html = Html, Text = Text, QuoteLine = QuoteLine, RemoteContent = RemoteContent, TrackersBlocked = TrackersBlocked, Signature = Signature };
+}
+
+public sealed record EmbeddedAttachment
+{
+    public string Id { get; init; } = "";
+    public string Filename { get; init; } = "";
+    public string ContentType { get; init; } = "";
+    public long Size { get; init; }
+    public bool Inline { get; init; }
+    public bool? Message { get; init; }
+    /// <summary>Signed, relative to the Hub origin; works without a session.</summary>
+    public string Url { get; init; } = "";
+
+    /// <summary>As an ordinary attachment (download, open, save use its id).</summary>
+    public Attachment AsAttachment() => new() { Id = Id, Filename = Filename, ContentType = ContentType, Size = Size, Inline = Inline, Message = Message };
+}
+
+/// <summary>GET /api/v1/messages/{id}/headers.</summary>
+public sealed record MessageHeaders
+{
+    public MessageOrigin Origin { get; init; } = new();
+    public List<HeaderLine> Headers { get; init; } = [];
+}
+
+/// <summary>Where a message came from, by the receiving server's own checks.</summary>
+public sealed record MessageOrigin
+{
+    public string? MailedBy { get; init; }
+    public string? SignedBy { get; init; }
+    /// <summary>pass, fail, softfail, neutral, none, …; null when the receiving server said nothing.</summary>
+    public string? Spf { get; init; }
+    public string? Dkim { get; init; }
+    public string? Dmarc { get; init; }
+    public bool? Encrypted { get; init; }
+    public string? ReturnPath { get; init; }
+    public string? ListId { get; init; }
+    public string? Mailer { get; init; }
+}
+
+public sealed record HeaderLine
+{
+    public string Name { get; init; } = "";
+    public string Value { get; init; } = "";
+}
+
+/// <summary>POST /api/v1/ai/translate → the translated text of one message.</summary>
+public sealed record TranslateResult
+{
+    public string Text { get; init; } = "";
+    public string? SourceLanguage { get; init; }
+}
+
+/// <summary>An mbox / .eml / PST import into one folder (POST /api/v1/import and friends).</summary>
+public sealed record ImportJob
+{
+    public string Id { get; init; } = "";
+    public string FolderId { get; init; } = "";
+    /// <summary>"mbox" | "eml" | "pst".</summary>
+    public string Format { get; init; } = "";
+    /// <summary>"uploading" | "running" | "done" | "failed" | "cancelled".</summary>
+    public string State { get; init; } = "";
+    public long Received { get; init; }
+    public int Imported { get; init; }
+    public int Failed { get; init; }
+    public int? Total { get; init; }
+    public string? Error { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Finished => State is "done" or "failed" or "cancelled";
+}
+
+/// <summary>POST /api/v1/folders/{id}/export → a signed URL (relative to the Hub origin, 10 minutes) streaming the folder as mbox.</summary>
+public sealed record ExportLink
+{
+    public string Url { get; init; } = "";
 }
 
 public sealed record ThreadDetail

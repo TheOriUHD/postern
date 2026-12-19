@@ -1792,6 +1792,439 @@
   <data name="Doc_ShowQuoted" xml:space="preserve">
     <value>Show quoted text</value>
   </data>
+  <data name="Conversation_MessageName" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="Conversation_MessageOpenFailed" xml:space="preserve">
+    <value>Couldn't open the message. {0}</value>
+    <comment>{0} = error message</comment>
+  </data>
+  <data name="Conversation_MessageTooLarge" xml:space="preserve">
+    <value>This message is too large to show in one window.</value>
+  </data>
+  <data name="Conversation_PrintMessageTip" xml:space="preserve">
+    <value>Print this message (Ctrl+P)</value>
+  </data>
+  <data name="Conversation_SavePdf" xml:space="preserve">
+    <value>Save as PDF</value>
+  </data>
+  <data name="Conversation_PdfType" xml:space="preserve">
+    <value>PDF document</value>
+  </data>
+  <data name="Conversation_PdfSaved" xml:space="preserve">
+    <value>Saved {0}</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Conversation_PdfFailed" xml:space="preserve">
+    <value>Couldn't save the PDF.</value>
+  </data>
+  <data name="ImportExport_Title" xml:space="preserve">
+    <value>Import and export</value>
+  </data>
+  <data name="ImportExport_Description" xml:space="preserve">
+    <value>Bring in mail from other apps, or take a folder with you as an .mbox file.</value>
+  </data>
+  <data name="ImportExport_ImportTitle" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="ImportExport_ImportDescription" xml:space="preserve">
+    <value>Postern stores the messages in the folder you choose, at your mail provider. Thunderbird and Apple Mail export .mbox files; most apps save single messages as .eml.</value>
+  </data>
+  <data name="ImportExport_IntoFolder" xml:space="preserve">
+    <value>Into folder</value>
+  </data>
+  <data name="ImportExport_IntoFolderHint" xml:space="preserve">
+    <value>The mailbox and folder the messages go to.</value>
+  </data>
+  <data name="ImportExport_Mailbox" xml:space="preserve">
+    <value>Mailbox</value>
+  </data>
+  <data name="ImportExport_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="ImportExport_Files" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="ImportExport_ChooseFiles" xml:space="preserve">
+    <value>Choose files…</value>
+  </data>
+  <data name="ImportExport_NoFiles" xml:space="preserve">
+    <value>No files chosen. .mbox, .eml or .pst</value>
+  </data>
+  <data name="ImportExport_MixedFiles" xml:space="preserve">
+    <value>Choose either .mbox, .eml or .pst files, not a mix.</value>
+  </data>
+  <data name="ImportExport_FilesChosen_One" xml:space="preserve">
+    <value>{0} file, {1}: {2}</value>
+    <comment>{0} = count, {1} = total size, {2} = file names</comment>
+  </data>
+  <data name="ImportExport_FilesChosen_Other" xml:space="preserve">
+    <value>{0} files, {1}: {2}</value>
+    <comment>{0} = count, {1} = total size, {2} = file names</comment>
+  </data>
+  <data name="ImportExport_Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="ImportExport_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ImportExport_Starting" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="ImportExport_Uploading" xml:space="preserve">
+    <value>Uploading {0} of {1}</value>
+    <comment>{0}, {1} = sizes</comment>
+  </data>
+  <data name="ImportExport_Processing" xml:space="preserve">
+    <value>Importing: {0:N0} of {1:N0} messages</value>
+  </data>
+  <data name="ImportExport_ProcessingCount" xml:space="preserve">
+    <value>Importing: {0:N0} messages so far</value>
+  </data>
+  <data name="ImportExport_Done_One" xml:space="preserve">
+    <value>Imported {0:N0} message</value>
+  </data>
+  <data name="ImportExport_Done_Other" xml:space="preserve">
+    <value>Imported {0:N0} messages</value>
+  </data>
+  <data name="ImportExport_DoneWithFailed_One" xml:space="preserve">
+    <value>Imported {0:N0} message ({1:N0} failed)</value>
+    <comment>{1} = messages that failed</comment>
+  </data>
+  <data name="ImportExport_DoneWithFailed_Other" xml:space="preserve">
+    <value>Imported {0:N0} messages ({1:N0} failed)</value>
+    <comment>{1} = messages that failed</comment>
+  </data>
+  <data name="ImportExport_Cancelled" xml:space="preserve">
+    <value>Import cancelled. What was uploaded is deleted.</value>
+  </data>
+  <data name="ImportExport_Failed" xml:space="preserve">
+    <value>The import didn't work. {0}</value>
+    <comment>{0} = error message</comment>
+  </data>
+  <data name="ImportExport_NotSupported" xml:space="preserve">
+    <value>Your Hub can't import mail yet. Update it to the latest version.</value>
+  </data>
+  <data name="ImportExport_NoPst" xml:space="preserve">
+    <value>Your Hub can't read .pst files. Export the mail from Outlook to .mbox or .eml first.</value>
+  </data>
+  <data name="ImportExport_NoMailboxes" xml:space="preserve">
+    <value>Add a mailbox first to import or export mail.</value>
+  </data>
+  <data name="ImportExport_ExportTitle" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ImportExport_ExportDescription" xml:space="preserve">
+    <value>Saves every message of a folder in one .mbox file, which Thunderbird, Apple Mail and most mail apps can open.</value>
+  </data>
+  <data name="ImportExport_FromFolder" xml:space="preserve">
+    <value>Folder to export</value>
+  </data>
+  <data name="ImportExport_Export" xml:space="preserve">
+    <value>Export as .mbox…</value>
+  </data>
+  <data name="ImportExport_MboxType" xml:space="preserve">
+    <value>Mailbox file</value>
+  </data>
+  <data name="ImportExport_Exporting" xml:space="preserve">
+    <value>Exporting…</value>
+  </data>
+  <data name="ImportExport_ExportingSize" xml:space="preserve">
+    <value>Exporting… {0} so far</value>
+    <comment>{0} = size</comment>
+  </data>
+  <data name="ImportExport_Exported" xml:space="preserve">
+    <value>Saved {0}</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="ImportExport_ExportCancelled" xml:space="preserve">
+    <value>Export cancelled.</value>
+  </data>
+  <data name="ImportExport_ExportFailed" xml:space="preserve">
+    <value>The export didn't work. {0}</value>
+    <comment>{0} = error message</comment>
+  </data>
+  <data name="ImportExport_ExportNotSupported" xml:space="preserve">
+    <value>Your Hub can't export folders yet. Update it to the latest version.</value>
+  </data>
+  <data name="Lang_ar" xml:space="preserve">
+    <value>Arabic</value>
+  </data>
+  <data name="Lang_cs" xml:space="preserve">
+    <value>Czech</value>
+  </data>
+  <data name="Lang_da" xml:space="preserve">
+    <value>Danish</value>
+  </data>
+  <data name="Lang_de" xml:space="preserve">
+    <value>German</value>
+  </data>
+  <data name="Lang_el" xml:space="preserve">
+    <value>Greek</value>
+  </data>
+  <data name="Lang_en" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Lang_es" xml:space="preserve">
+    <value>Spanish</value>
+  </data>
+  <data name="Lang_fi" xml:space="preserve">
+    <value>Finnish</value>
+  </data>
+  <data name="Lang_fr" xml:space="preserve">
+    <value>French</value>
+  </data>
+  <data name="Lang_hu" xml:space="preserve">
+    <value>Hungarian</value>
+  </data>
+  <data name="Lang_it" xml:space="preserve">
+    <value>Italian</value>
+  </data>
+  <data name="Lang_ja" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="Lang_ko" xml:space="preserve">
+    <value>Korean</value>
+  </data>
+  <data name="Lang_nb" xml:space="preserve">
+    <value>Norwegian</value>
+  </data>
+  <data name="Lang_nl" xml:space="preserve">
+    <value>Dutch</value>
+  </data>
+  <data name="Lang_pl" xml:space="preserve">
+    <value>Polish</value>
+  </data>
+  <data name="Lang_pt" xml:space="preserve">
+    <value>Portuguese</value>
+  </data>
+  <data name="Lang_ro" xml:space="preserve">
+    <value>Romanian</value>
+  </data>
+  <data name="Lang_ru" xml:space="preserve">
+    <value>Russian</value>
+  </data>
+  <data name="Lang_sv" xml:space="preserve">
+    <value>Swedish</value>
+  </data>
+  <data name="Lang_tr" xml:space="preserve">
+    <value>Turkish</value>
+  </data>
+  <data name="Lang_uk" xml:space="preserve">
+    <value>Ukrainian</value>
+  </data>
+  <data name="Lang_zh" xml:space="preserve">
+    <value>Chinese</value>
+  </data>
+  <data name="MailDetails_Button" xml:space="preserve">
+    <value>Message details</value>
+  </data>
+  <data name="MailDetails_Title" xml:space="preserve">
+    <value>Where this message came from</value>
+  </data>
+  <data name="MailDetails_Unavailable" xml:space="preserve">
+    <value>The details of this message aren't available right now.</value>
+  </data>
+  <data name="MailDetails_From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="MailDetails_MailedBy" xml:space="preserve">
+    <value>Mailed by</value>
+  </data>
+  <data name="MailDetails_SignedBy" xml:space="preserve">
+    <value>Signed by</value>
+  </data>
+  <data name="MailDetails_Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="MailDetails_Tls" xml:space="preserve">
+    <value>Encrypted (TLS)</value>
+  </data>
+  <data name="MailDetails_NoTls" xml:space="preserve">
+    <value>Not encrypted</value>
+  </data>
+  <data name="MailDetails_Checks" xml:space="preserve">
+    <value>Checks</value>
+  </data>
+  <data name="MailDetails_ChecksExplain" xml:space="preserve">
+    <value>From the receiving mail server's own checks: whether the sender's domain allowed this server to send for it, and whether the message carries its valid signature.</value>
+  </data>
+  <data name="MailDetails_ReplyTo" xml:space="preserve">
+    <value>Replies go to</value>
+  </data>
+  <data name="MailDetails_List" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="MailDetails_Mailer" xml:space="preserve">
+    <value>Sent with</value>
+  </data>
+  <data name="MailDetails_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="MailDetails_AllHeaders" xml:space="preserve">
+    <value>All headers</value>
+  </data>
+  <data name="MailDetails_CopyHeaders" xml:space="preserve">
+    <value>Copy all headers</value>
+  </data>
+  <data name="MailLink_CheckTitle" xml:space="preserve">
+    <value>Check this link</value>
+  </data>
+  <data name="MailLink_CheckBody" xml:space="preserve">
+    <value>The link text shows {0} but it opens {1}.</value>
+    <comment>{0} = domain the text shows, {1} = real host</comment>
+  </data>
+  <data name="MailLink_Open" xml:space="preserve">
+    <value>Open {0}</value>
+    <comment>{0} = host</comment>
+  </data>
+  <data name="MailLink_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="MailLink_HoverMismatch" xml:space="preserve">
+    <value>the text shows {0}</value>
+    <comment>{0} = domain the link text shows</comment>
+  </data>
+  <data name="MailMsg_Print" xml:space="preserve">
+    <value>Print message…</value>
+  </data>
+  <data name="MailMsg_OpenWindow" xml:space="preserve">
+    <value>Open in new window</value>
+  </data>
+  <data name="MailMsg_SaveEmlMenu" xml:space="preserve">
+    <value>Save as .eml…</value>
+  </data>
+  <data name="MailMsg_SavePdf" xml:space="preserve">
+    <value>Save as PDF…</value>
+  </data>
+  <data name="MailRead_LongMessage" xml:space="preserve">
+    <value>This message is very long, so it isn't shown right away.</value>
+  </data>
+  <data name="MailRead_ShowWhole" xml:space="preserve">
+    <value>Show the whole message</value>
+  </data>
+  <data name="MailRead_SaveZip" xml:space="preserve">
+    <value>Save attachments as .zip…</value>
+  </data>
+  <data name="MailRead_ZipType" xml:space="preserve">
+    <value>Zip archive</value>
+  </data>
+  <data name="MailSig_Valid" xml:space="preserve">
+    <value>Signed</value>
+  </data>
+  <data name="MailSig_Invalid" xml:space="preserve">
+    <value>Signature invalid</value>
+  </data>
+  <data name="MailSig_Untrusted" xml:space="preserve">
+    <value>Signature not trusted</value>
+  </data>
+  <data name="MailSig_UnknownKey" xml:space="preserve">
+    <value>Signed, key unknown</value>
+  </data>
+  <data name="MailSig_DetailsTip" xml:space="preserve">
+    <value>Signature details</value>
+  </data>
+  <data name="MailSig_Title" xml:space="preserve">
+    <value>Signature</value>
+  </data>
+  <data name="MailSig_Kind" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="MailSig_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="MailSig_Signer" xml:space="preserve">
+    <value>Signed by</value>
+  </data>
+  <data name="MailSig_Key" xml:space="preserve">
+    <value>Key</value>
+  </data>
+  <data name="MailSig_Certificate" xml:space="preserve">
+    <value>Certificate</value>
+  </data>
+  <data name="MailSig_Detail" xml:space="preserve">
+    <value>Detail</value>
+  </data>
+  <data name="MailSig_ExplainValid" xml:space="preserve">
+    <value>The signature matches the message, and the key belongs to the sender.</value>
+  </data>
+  <data name="MailSig_ExplainInvalid" xml:space="preserve">
+    <value>The message was changed after it was signed, or the signature is broken. Be careful with it.</value>
+  </data>
+  <data name="MailSig_ExplainUntrusted" xml:space="preserve">
+    <value>The signature matches, but the certificate isn't trusted, has expired, or belongs to another address.</value>
+  </data>
+  <data name="MailSig_ExplainUnknownKey" xml:space="preserve">
+    <value>The message is signed, but your Hub doesn't know the sender's public key, so it can't check it.</value>
+  </data>
+  <data name="MailTranslate_Menu" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="MailTranslate_Working" xml:space="preserve">
+    <value>Translating…</value>
+  </data>
+  <data name="MailTranslate_Done" xml:space="preserve">
+    <value>Translated from {0}</value>
+    <comment>{0} = language name</comment>
+  </data>
+  <data name="MailTranslate_DoneUnknown" xml:space="preserve">
+    <value>Translated</value>
+  </data>
+  <data name="MailTranslate_ShowOriginal" xml:space="preserve">
+    <value>Show original</value>
+  </data>
+  <data name="MailTranslate_Failed" xml:space="preserve">
+    <value>Couldn't translate this message. {0}</value>
+    <comment>{0} = error message</comment>
+  </data>
+  <data name="MailView_PlainText" xml:space="preserve">
+    <value>Show as plain text</value>
+  </data>
+  <data name="MailView_Formatted" xml:space="preserve">
+    <value>Show formatted</value>
+  </data>
+  <data name="MailView_PlainTextBar" xml:space="preserve">
+    <value>Shown as plain text</value>
+  </data>
+  <data name="MailView_PlainTextUnavailable" xml:space="preserve">
+    <value>This message has no plain text to show.</value>
+  </data>
+  <data name="MailView_PlainTextFailed" xml:space="preserve">
+    <value>Couldn't load the plain text. {0}</value>
+    <comment>{0} = error message</comment>
+  </data>
+  <data name="MailZoom_Menu" xml:space="preserve">
+    <value>Text size ({0})</value>
+    <comment>{0} = percent</comment>
+  </data>
+  <data name="MailZoom_Now" xml:space="preserve">
+    <value>Text size {0}</value>
+    <comment>{0} = percent</comment>
+  </data>
+  <data name="MailZoom_In" xml:space="preserve">
+    <value>Bigger</value>
+  </data>
+  <data name="MailZoom_Out" xml:space="preserve">
+    <value>Smaller</value>
+  </data>
+  <data name="MailZoom_Reset" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="MailZoom_InKeys" xml:space="preserve">
+    <value>Ctrl+Plus</value>
+  </data>
+  <data name="MailZoom_OutKeys" xml:space="preserve">
+    <value>Ctrl+Minus</value>
+  </data>
+  <data name="MailZoom_ResetKeys" xml:space="preserve">
+    <value>Ctrl+0</value>
+  </data>
+  <data name="SettingsNav_ImportExport" xml:space="preserve">
+    <value>Import and export</value>
+  </data>
+  <data name="SettingsNav_ImportExport_Keywords" xml:space="preserve">
+    <value>import export mbox eml pst thunderbird outlook backup migrate</value>
+  </data>
   <data name="Doc_To" xml:space="preserve">
     <value>To:</value>
   </data>
