@@ -2,7 +2,7 @@ import type { AuthMethod } from "@postern/protocol";
 import { AtSign, ChevronRight, Cloud } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "../../components/ui";
-import { t } from "../../lib/i18n";
+import { N_, t } from "../../lib/i18n";
 
 /** Where a new mailbox lives, picked before the address is typed. */
 export type ProviderPick = "google" | "microsoft" | "icloud" | "other";
@@ -50,10 +50,10 @@ interface ProviderInfo {
 }
 
 export const PROVIDERS: readonly ProviderInfo[] = [
-  { id: "google", name: "Google", examples: "Gmail, Google Workspace", field: "Your Google address", placeholder: "you@gmail.com", prefer: ["oauth"] },
-  { id: "microsoft", name: "Microsoft", examples: "Outlook, Microsoft 365", field: "Your Microsoft address", placeholder: "you@outlook.com", prefer: ["oauth", "oauth_device"] },
-  { id: "icloud", name: "iCloud", examples: "iCloud Mail, me.com", field: "Your iCloud address", placeholder: "you@icloud.com" },
-  { id: "other", name: "Other", examples: "Fastmail, Yahoo, any IMAP", field: "Email address", placeholder: "you@example.com" },
+  { id: "google", name: "Google", examples: N_("Gmail, Google Workspace"), field: N_("Your Google address"), placeholder: "you@gmail.com", prefer: ["oauth"] },
+  { id: "microsoft", name: "Microsoft", examples: N_("Outlook, Microsoft 365"), field: N_("Your Microsoft address"), placeholder: "you@outlook.com", prefer: ["oauth", "oauth_device"] },
+  { id: "icloud", name: "iCloud", examples: N_("iCloud Mail, me.com"), field: N_("Your iCloud address"), placeholder: "you@icloud.com" },
+  { id: "other", name: "Other", examples: N_("Fastmail, Yahoo, any IMAP"), field: N_("Email address"), placeholder: "you@example.com" },
 ];
 
 export const providerInfo = (id: ProviderPick): ProviderInfo => PROVIDERS.find((p) => p.id === id)!;

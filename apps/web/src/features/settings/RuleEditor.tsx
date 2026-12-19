@@ -6,7 +6,7 @@ import { useDateFormat, useSorted } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { cx, Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Segmented, Spinner } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { formatCount, plural, t } from "../../lib/i18n";
+import { formatCount, N_, plural, t } from "../../lib/i18n";
 import { errorMessage, savedToast } from "./common";
 import {
   addAction,
@@ -44,10 +44,10 @@ import {
 } from "./ruleModel";
 
 const ADD_GROUPS: Array<{ label: string; types: ThenType[] }> = [
-  { label: "Move or remove", types: ["archive", "move", "copy", "spam", "delete", "capture"] },
-  { label: "Mark", types: ["markRead", "markUnread", "flag", "unflag", "addTag", "category"] },
-  { label: "Tell me or another service", types: ["notify", "notifyMessage", "webhook"] },
-  { label: "Send mail", types: ["redirect", "forward", "reply"] },
+  { label: N_("Move or remove"), types: ["archive", "move", "copy", "spam", "delete", "capture"] },
+  { label: N_("Mark"), types: ["markRead", "markUnread", "flag", "unflag", "addTag", "category"] },
+  { label: N_("Tell me or another service"), types: ["notify", "notifyMessage", "webhook"] },
+  { label: N_("Send mail"), types: ["redirect", "forward", "reply"] },
 ];
 
 const HEADER_SUGGESTIONS = ["List-Id", "List-Unsubscribe", "Auto-Submitted", "Precedence", "X-Spam-Flag", "X-Mailer", "Authentication-Results"];
@@ -135,9 +135,9 @@ function ConditionRow({ item, path, errors, onChange, onRemove, label }: { item:
     case "is_reply":
     case "is_automated": {
       const words = {
-        has_attachments: ["Has attachments", "Has no attachments"],
-        is_reply: ["Is a reply", "Is not a reply"],
-        is_automated: ["Sent automatically (newsletters, notifications)", "Sent by a person"],
+        has_attachments: [N_("Has attachments"), N_("Has no attachments")],
+        is_reply: [N_("Is a reply"), N_("Is not a reply")],
+        is_automated: [N_("Sent automatically (newsletters, notifications)"), N_("Sent by a person")],
       }[c.kind];
       controls = (
         <select className="select select-sm rb-grow" aria-label={t(CONDITION_LABEL[c.kind])} value={c.value ? "yes" : "no"} onChange={(e) => onChange({ ...c, value: e.target.value === "yes" })}>

@@ -1,4 +1,5 @@
 import type { ID, Sender } from "@postern/protocol";
+import { N_ } from "../../lib/i18n";
 
 /**
  * Settings → Senders (W-037): which senders have something set, how the list is searched and
@@ -97,13 +98,13 @@ export type SenderChange =
 export function changeMessage(change: SenderChange): string {
   switch (change.kind) {
     case "vip":
-      return change.on ? "{email} is now a VIP" : "{email} is no longer a VIP";
+      return change.on ? N_("{email} is now a VIP") : N_("{email} is no longer a VIP");
     case "blocked":
-      return change.on ? "Blocked {email}. Their mail goes to Spam from now on." : "Unblocked {email}. Their mail comes to your Inbox again.";
+      return change.on ? N_("Blocked {email}. Their mail goes to Spam from now on.") : N_("Unblocked {email}. Their mail comes to your Inbox again.");
     case "images":
-      return change.on ? "Images from {email} are always shown" : "Images from {email} are no longer shown by themselves";
+      return change.on ? N_("Images from {email} are always shown") : N_("Images from {email} are no longer shown by themselves");
     case "screen":
-      return change.decision === "allow" ? "{email} can reach your Inbox" : "{email} is screened out";
+      return change.decision === "allow" ? N_("{email} can reach your Inbox") : N_("{email} is screened out");
   }
 }
 

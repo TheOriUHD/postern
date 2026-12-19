@@ -6,7 +6,7 @@ import { useSettings } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { clearSelection, ui, useMailRoute } from "../../app/ui";
 import { errorText } from "../../lib/errors";
-import { plural, t } from "../../lib/i18n";
+import { N_, plural, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 import { refocusMail } from "./focus";
 import { afterRemoval } from "./listModel";
@@ -95,29 +95,29 @@ export function useThreadActions() {
       archive: (ids: ID[]) => {
         if (!ids.length) return;
         const h = mc.commands.archive(ids);
-        done(count(ids, "Archived", "Archived {n} conversations"), [h], reopen(leave(ids)));
+        done(count(ids, N_("Archived"), N_("Archived {n} conversations")), [h], reopen(leave(ids)));
       },
       moveToInbox: (ids: ID[]) => {
         if (!ids.length) return;
         const h = mc.commands.moveToInbox(ids);
-        done(count(ids, "Moved to Inbox", "Moved {n} conversations to Inbox"), [h], reopen(leave(ids)));
+        done(count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
       trash: (ids: ID[]) => {
         if (!ids.length) return;
         const h = mc.commands.trash(ids);
-        done(count(ids, "Moved to Trash", "Moved {n} conversations to Trash"), [h], reopen(leave(ids)));
+        done(count(ids, N_("Moved to Trash"), N_("Moved {n} conversations to Trash")), [h], reopen(leave(ids)));
       },
       spam: (ids: ID[], spam = true) => {
         if (!ids.length) return;
         const h = mc.commands.spam(ids, spam);
-        done(spam ? count(ids, "Reported as spam", "Reported {n} conversations as spam") : count(ids, "Moved to Inbox", "Moved {n} conversations to Inbox"), [h], reopen(leave(ids)));
+        done(spam ? count(ids, N_("Reported as spam"), N_("Reported {n} conversations as spam")) : count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
       /** Cannot be undone: callers ask first (see `useConfirm`). */
       deleteForever: (ids: ID[]) => {
         if (!ids.length) return;
         mc.commands.deleteForever(ids);
         leave(ids);
-        note(count(ids, "Deleted forever", "Deleted {n} conversations forever"));
+        note(count(ids, N_("Deleted forever"), N_("Deleted {n} conversations forever")));
       },
       /** One message of a conversation. When it was the only one, the conversation leaves the list. */
       trashMessage: (messageId: ID, threadId: ID) => {
@@ -134,7 +134,7 @@ export function useThreadActions() {
           const left = route.threadId;
           route.closeThread();
           refocusMail();
-          done(count(ids, "Marked as unread", "Marked {n} as unread"), [h], reopen(left));
+          done(count(ids, N_("Marked as unread"), N_("Marked {n} as unread")), [h], reopen(left));
         } else if (ids.length > 1) done(read ? plural(ids.length, "Marked {n} as read", "Marked {n} as read") : plural(ids.length, "Marked {n} as unread", "Marked {n} as unread"), [h]);
       },
       /** This message and every later one become unread; the conversation closes like "Mark as unread". */

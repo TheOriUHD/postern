@@ -6,11 +6,12 @@ import "./styles/base.css";
 import "./styles/app.css";
 import "./styles/compose.css";
 import "./styles/pages.css";
-import { StrictMode } from "react";
+import { Fragment, StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { boot, isDemo } from "./app/client";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { currentLanguage, savedLanguage, setLanguage, subscribeLocale } from "./lib/i18n";
 
 // The saved theme is put on <html> by /theme-boot.js before the first paint. If that file
 // didn't load (first offline start before it was cached), fall back to the system's theme.
@@ -35,12 +36,22 @@ document.addEventListener(
 );
 
 // A crash while drawing must never leave a blank window: the root boundary offers Reload.
-void boot().then((b) => {
+// Changing the language redraws everything from the top, so no old text stays on screen.
+function LocaleRoot({ children }: { children: React.ReactNode }) {
+  const lang = useSyncExternalStore(subscribeLocale, currentLanguage);
+  return <Fragment key={lang}>{children}</Fragment>;
+}
+
+// The language chosen on this device (or the browser's) is in place before the first paint; the
+// account's own setting takes over once it is loaded.
+void Promise.all([boot(), setLanguage(savedLanguage()).catch(() => undefined)]).then(([b]) => {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <ErrorBoundary variant="page">
-        <App boot={b} />
-      </ErrorBoundary>
+      <LocaleRoot>
+        <ErrorBoundary variant="page">
+          <App boot={b} />
+        </ErrorBoundary>
+      </LocaleRoot>
     </StrictMode>,
   );
 });

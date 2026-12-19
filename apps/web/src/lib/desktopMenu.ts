@@ -4,7 +4,7 @@
  * comes back through `onCommand(id)` and runs the same command as its keyboard shortcut.
  */
 import type { DesktopMenuCommand } from "@postern/protocol";
-import { t } from "./i18n";
+import { N_, t } from "./i18n";
 import { steps } from "./shortcuts";
 
 interface MenuSpec {
@@ -21,34 +21,34 @@ interface MenuSpec {
  * sidebar are the desktop app's own fixed items; everything here comes on top of them.
  */
 const SPECS: MenuSpec[] = [
-  { id: "thread.archive", label: "Archive", menu: "message", needsTarget: true, separatorBefore: true },
-  { id: "thread.trash", label: "Move to Trash", menu: "message", needsTarget: true },
-  { id: "thread.spam", label: "Report spam", menu: "message", needsTarget: true },
-  { id: "thread.move", label: "Move to folder…", menu: "message", needsTarget: true },
-  { id: "thread.star", label: "Star or unstar", menu: "message", needsTarget: true, separatorBefore: true },
-  { id: "thread.pin", label: "Pin or unpin", menu: "message", needsTarget: true },
-  { id: "thread.tag", label: "Tag…", menu: "message", needsTarget: true },
-  { id: "thread.read", label: "Mark as read", menu: "message", needsTarget: true },
-  { id: "thread.unread", label: "Mark as unread", menu: "message", needsTarget: true },
-  { id: "thread.snooze", label: "Snooze…", menu: "message", needsTarget: true, separatorBefore: true },
-  { id: "thread.followUp", label: "Set a follow-up…", menu: "message", needsTarget: true },
-  { id: "thread.mute", label: "Mute", menu: "message", needsTarget: true },
-  { id: "go.starred", label: "Starred", menu: "go", separatorBefore: true },
-  { id: "go.snoozed", label: "Snoozed", menu: "go" },
-  { id: "go.followups", label: "Follow-ups", menu: "go" },
-  { id: "go.screener", label: "Screener", menu: "go" },
-  { id: "go.drafts", label: "Drafts", menu: "go" },
-  { id: "go.scheduled", label: "Scheduled", menu: "go" },
-  { id: "go.sent", label: "Sent", menu: "go" },
-  { id: "go.archive", label: "Archive", menu: "go" },
-  { id: "go.all", label: "All mail", menu: "go" },
-  { id: "go.spam", label: "Spam", menu: "go" },
-  { id: "go.trash", label: "Trash", menu: "go" },
-  { id: "app.pane.right", label: "Reading pane: right", menu: "view", separatorBefore: true },
-  { id: "app.pane.bottom", label: "Reading pane: bottom", menu: "view" },
-  { id: "app.pane.off", label: "Reading pane: off", menu: "view" },
-  { id: "app.density", label: "Density", menu: "view" },
-  { id: "app.help", label: "Keyboard shortcuts", menu: "view", separatorBefore: true },
+  { id: "thread.archive", label: N_("Archive"), menu: "message", needsTarget: true, separatorBefore: true },
+  { id: "thread.trash", label: N_("Move to Trash"), menu: "message", needsTarget: true },
+  { id: "thread.spam", label: N_("Report spam"), menu: "message", needsTarget: true },
+  { id: "thread.move", label: N_("Move to folder…"), menu: "message", needsTarget: true },
+  { id: "thread.star", label: N_("Star or unstar"), menu: "message", needsTarget: true, separatorBefore: true },
+  { id: "thread.pin", label: N_("Pin or unpin"), menu: "message", needsTarget: true },
+  { id: "thread.tag", label: N_("Tag…"), menu: "message", needsTarget: true },
+  { id: "thread.read", label: N_("Mark as read"), menu: "message", needsTarget: true },
+  { id: "thread.unread", label: N_("Mark as unread"), menu: "message", needsTarget: true },
+  { id: "thread.snooze", label: N_("Snooze…"), menu: "message", needsTarget: true, separatorBefore: true },
+  { id: "thread.followUp", label: N_("Set a follow-up…"), menu: "message", needsTarget: true },
+  { id: "thread.mute", label: N_("Mute"), menu: "message", needsTarget: true },
+  { id: "go.starred", label: N_("Starred"), menu: "go", separatorBefore: true },
+  { id: "go.snoozed", label: N_("Snoozed"), menu: "go" },
+  { id: "go.followups", label: N_("Follow-ups"), menu: "go" },
+  { id: "go.screener", label: N_("Screener"), menu: "go" },
+  { id: "go.drafts", label: N_("Drafts"), menu: "go" },
+  { id: "go.scheduled", label: N_("Scheduled"), menu: "go" },
+  { id: "go.sent", label: N_("Sent"), menu: "go" },
+  { id: "go.archive", label: N_("Archive"), menu: "go" },
+  { id: "go.all", label: N_("All mail"), menu: "go" },
+  { id: "go.spam", label: N_("Spam"), menu: "go" },
+  { id: "go.trash", label: N_("Trash"), menu: "go" },
+  { id: "app.pane.right", label: N_("Reading pane: right"), menu: "view", separatorBefore: true },
+  { id: "app.pane.bottom", label: N_("Reading pane: bottom"), menu: "view" },
+  { id: "app.pane.off", label: N_("Reading pane: off"), menu: "view" },
+  { id: "app.density", label: N_("Density"), menu: "view" },
+  { id: "app.help", label: N_("Keyboard shortcuts"), menu: "view", separatorBefore: true },
 ];
 
 const NAMED: Record<string, string> = {

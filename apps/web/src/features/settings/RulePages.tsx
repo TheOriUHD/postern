@@ -9,7 +9,7 @@ import { useMC } from "../../app/session";
 import { useConfirm } from "../../components/confirm";
 import { cx, Dialog, Segmented, Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { formatCount, inSentence, plural, t } from "../../lib/i18n";
+import { formatCount, inSentence, N_, plural, t } from "../../lib/i18n";
 import { Empty, HubOffline, LoadError, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack, type Load } from "./common";
 import { isNotImplemented, OUTCOME_LABEL, parseFieldError, undoFailure } from "./ruleModel";
 import { pollQueueAttention, queueAttentionNow, setQueueAttention, useQueueAttention } from "./ruleQueueCount";
@@ -221,7 +221,7 @@ export function RuleActivitySettings() {
 
 // ───────────────────────────── captured ──
 
-const KIND_LABEL: Record<RuleCustodyKind, string> = { capture: "Captured", redirect_source: "Redirected", deleted: "Deleted for good", outgoing: "Sent by a rule" };
+const KIND_LABEL: Record<RuleCustodyKind, string> = { capture: N_("Captured"), redirect_source: N_("Redirected"), deleted: N_("Deleted for good"), outgoing: N_("Sent by a rule") };
 
 function CapturedReader({ item, onClose, onRestored, onDeleted }: { item: RuleCustodyItem; onClose: () => void; onRestored: (i: RuleCustodyItem) => void; onDeleted: (id: ID) => void }) {
   const mc = useMC();
@@ -404,18 +404,18 @@ export function CapturedSettings() {
 
 // ───────────────────────────── queue ──
 
-const STATUS_LABEL: Record<RuleOutboundStatus, string> = { waiting: "Waiting", sending: "Sending", paused: "Paused", needs_attention: "Needs you", sent: "Sent", restored: "Put back" };
+const STATUS_LABEL: Record<RuleOutboundStatus, string> = { waiting: N_("Waiting"), sending: N_("Sending"), paused: N_("Paused"), needs_attention: N_("Needs you"), sent: N_("Sent"), restored: N_("Put back") };
 const STAGES: RuleOutboundStage[] = ["custody_saved", "source_removed", "queued", "sent", "done"];
-const STAGE_LABEL: Record<RuleOutboundStage, string> = { pending: "Not started", custody_saved: "Copy saved", source_removed: "Taken out of the mailbox", queued: "Ready to send", sent: "Sent", done: "Done" };
+const STAGE_LABEL: Record<RuleOutboundStage, string> = { pending: N_("Not started"), custody_saved: N_("Copy saved"), source_removed: N_("Taken out of the mailbox"), queued: N_("Ready to send"), sent: N_("Sent"), done: N_("Done") };
 const ERROR_LABEL: Record<NonNullable<RuleOutboundItem["errorClass"]>, string> = {
-  temporary: "The mail server had a problem. It is tried again.",
-  auth: "The mailbox needs you to sign in again.",
-  rejected: "The mail was refused.",
-  limit: "A daily limit was reached.",
-  breaker: "Sending is paused because many messages went out in a short time.",
-  unconfirmed: "We could not confirm whether this was sent. Check your Sent folder or ask a recipient; Retry sends it again.",
+  temporary: N_("The mail server had a problem. It is tried again."),
+  auth: N_("The mailbox needs you to sign in again."),
+  rejected: N_("The mail was refused."),
+  limit: N_("A daily limit was reached."),
+  breaker: N_("Sending is paused because many messages went out in a short time."),
+  unconfirmed: N_("We could not confirm whether this was sent. Check your Sent folder or ask a recipient; Retry sends it again."),
 };
-const KIND_WORD: Record<RuleOutboundItem["kind"], string> = { redirect: "Redirect", forward: "Forward", reply: "Automatic reply", capture: "Capture", delete: "Permanent delete", copy: "Copy" };
+const KIND_WORD: Record<RuleOutboundItem["kind"], string> = { redirect: N_("Redirect"), forward: N_("Forward"), reply: N_("Automatic reply"), capture: N_("Capture"), delete: N_("Permanent delete"), copy: N_("Copy") };
 /** Jobs that send mail (they have recipients); the other kinds keep or copy a message. */
 const isSendingKind = (k: RuleOutboundItem["kind"]) => k === "redirect" || k === "forward" || k === "reply";
 

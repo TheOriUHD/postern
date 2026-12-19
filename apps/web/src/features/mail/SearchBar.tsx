@@ -79,7 +79,7 @@ export function SearchBar() {
       setActive(-1);
       return;
     }
-    const local: Item[] = token && !token.includes(":") ? SEARCH_OPERATORS.filter((o) => o.op.startsWith(token.toLowerCase()) && o.op !== token).slice(0, 4).map((o) => ({ kind: "operator" as const, label: `${o.op}  ${o.description}`, insert: o.op })) : [];
+    const local: Item[] = token && !token.includes(":") ? SEARCH_OPERATORS.filter((o) => o.op.startsWith(token.toLowerCase()) && o.op !== token).slice(0, 4).map((o) => ({ kind: "operator" as const, label: `${o.op}  ${t(o.description)}`, insert: o.op })) : [];
     setItems(local);
     setActive(-1);
     if (token.length < 1) return;

@@ -12,7 +12,7 @@ import { PairingApprovals } from "../features/notify";
 import { AppCommands } from "../features/palette/CommandPalette";
 import { SettingsLayout } from "../features/settings/SettingsLayout";
 import { errorText, readable } from "../lib/errors";
-import { plural, setLocale, t } from "../lib/i18n";
+import { plural, saveLanguage, setLanguage, t } from "../lib/i18n";
 import { useApplyAppearance } from "../lib/theme";
 import { desktop, type Boot } from "./client";
 import { useCollection, useConnection, usePendingCommands, useSettings, useSingleton } from "./hooks";
@@ -215,7 +215,12 @@ function Appearance() {
   // Until the account's settings are loaded, keep the look that was set before first paint.
   const loaded = !!useSingleton("user");
   useApplyAppearance(s, loaded);
-  useEffect(() => setLocale(s.language), [s.language]);
+  useEffect(() => {
+    // Until the account's settings are loaded, keep the language this device already uses.
+    if (!loaded) return;
+    saveLanguage(s.language);
+    void setLanguage(s.language);
+  }, [s.language, loaded]);
   return null;
 }
 

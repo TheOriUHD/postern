@@ -7,7 +7,7 @@ import { useSettings } from "../../app/hooks";
 import { ShellHosted, ui, useMailRoute } from "../../app/ui";
 import { Dialog, Keys } from "../../components/ui";
 import { menuCommands } from "../../lib/desktopMenu";
-import { t } from "../../lib/i18n";
+import { N_, t } from "../../lib/i18n";
 import { eventCombo, FIXED_KEYS, isTypingTarget, resolveAllBindings, resolveBindings, SequenceMatcher, SHORTCUTS } from "../../lib/shortcuts";
 import { useAppNotifications } from "../notify";
 import { onConversationList, RegistryContext, targetIds, useBuildRegistry, useCommandRegistry, type Cmd } from "./commands";
@@ -27,7 +27,7 @@ function paletteFilter(value: string, search: string): number {
   return score / (terms.length * 2) + (v.startsWith(terms[0]!) ? 0.5 : 0);
 }
 
-const GROUP_ORDER = ["Conversation", "Compose", "Navigation", "Go to", "Folders", "Tags", "Spaces", "App"];
+const GROUP_ORDER: string[] = [N_("Conversation"), N_("Compose"), N_("Navigation"), N_("Go to"), N_("Folders"), N_("Tags"), N_("Spaces"), N_("App")];
 
 /**
  * The command palette. The app shell shows it on every signed-in screen; a screen below the
@@ -48,12 +48,13 @@ function PaletteDialog({ commands }: { commands: Cmd[] }) {
   const hasThread = open && onConversationList(route) && !!route.threadId;
   const grouped = useMemo(() => {
     const m = new Map<string, Cmd[]>();
+    const order = GROUP_ORDER.map((g) => t(g));
     for (const c of commands) {
       const isReply = c.id.startsWith("thread.reply") || c.id === "thread.forward";
       if (isReply ? !hasThread : !hasTarget && c.group === t("Conversation")) continue;
       m.set(c.group, [...(m.get(c.group) ?? []), c]);
     }
-    return [...m.entries()].sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
+    return [...m.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   }, [commands, hasTarget, hasThread]);
   useEffect(() => {
     if (open) setValue("");

@@ -11,7 +11,7 @@ import { cx, Dialog, Spinner } from "../../components/ui";
 import { copyWithToast } from "../../lib/clipboard";
 import { errorText as plainError, readable } from "../../lib/errors";
 import { GOOGLE_NEEDS_HUB } from "../../lib/hubStatus";
-import { t } from "../../lib/i18n";
+import { N_, t } from "../../lib/i18n";
 import { BrandSignInButton, GoogleLogo, MicrosoftLogo, ProviderMark, providerInfo, ProviderTiles, type ProviderPick } from "./providers";
 
 const ICLOUD_GUIDE = "https://docs.posternmail.app/providers/icloud/";
@@ -27,16 +27,16 @@ type Step =
   | { kind: "done"; mailboxId: ID };
 
 const METHOD_LABEL: Record<AuthMethod, string> = {
-  oauth: "Sign in with Google",
-  oauth_device: "Sign in with Microsoft",
-  password: "Use a password",
-  token: "Use an API token",
+  oauth: N_("Sign in with Google"),
+  oauth_device: N_("Sign in with Microsoft"),
+  password: N_("Use a password"),
+  token: N_("Use an API token"),
 };
 
 function methodLabel(d: DiscoverResult, m: AuthMethod): string {
   if (d.provider === "microsoft") {
-    if (m === "oauth") return "Sign in with Microsoft";
-    if (m === "oauth_device" && d.authMethods.includes("oauth")) return "Sign in with Microsoft using a code";
+    if (m === "oauth") return N_("Sign in with Microsoft");
+    if (m === "oauth_device" && d.authMethods.includes("oauth")) return N_("Sign in with Microsoft using a code");
   }
   return METHOD_LABEL[m];
 }
