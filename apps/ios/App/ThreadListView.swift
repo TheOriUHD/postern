@@ -49,6 +49,10 @@ struct ThreadListView: View {
                 if !Task.isCancelled { longOffline = true }
             }
             .onChange(of: model.finished) { finishSelecting() }
+            // "No reply yet" comes with the Inbox, and again as its mail changes.
+            .task(id: NudgeKey(shown: model.showsNudges, newest: list.threads.first?.id, count: list.threads.count)) {
+                if model.showsNudges { await model.loadNudges() }
+            }
             // The order, conversations on or off, or the Hub's capabilities changed: another list.
             .onChange(of: model.query) { model.syncList() }
     }
@@ -127,6 +131,9 @@ struct ThreadListView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             .listRowSeparator(.hidden)
             .selectionDisabled()
+        }
+        if model.showsNudges && !model.nudges.isEmpty && !selecting {
+            NudgesSection(model: model)
         }
         let loadAt = list.threads.suffix(5).first?.rowKey
         if !top.isEmpty {
@@ -509,6 +516,13 @@ private struct RowSection: Identifiable {
     let title: String?
     let rows: [ThreadSummary]
 }
+
+private struct NudgeKey: Hashable {
+    let shown: Bool
+    let newest: ID?
+    let count: Int
+}
+
 
 /// One conversation (or one message, conversations off) in a list: unread is heavier with an
 /// accent dot, and the mailbox's colour sits next to the date.

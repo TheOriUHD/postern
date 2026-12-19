@@ -130,7 +130,7 @@ public sealed partial class MailPage
     private async Task RenderConversationAsync(string? remote, CancellationToken ct)
     {
         if (_s.Api is not { } api || _detail is not { } d) return;
-        var messages = d.Messages.Where(m => !m.IsDraft).ToList();
+        var messages = ShownMessages(d).Where(m => !m.IsDraft).ToList();
         var bodies = await Task.WhenAll(messages.Select(async m =>
         {
             try

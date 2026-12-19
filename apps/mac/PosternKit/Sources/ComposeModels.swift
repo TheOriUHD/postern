@@ -16,9 +16,12 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
     /// All signatures, which one is for new mail and which for replies, and the placement.
     public var signatureSet: SignatureSet
 
+    /// "sendAs" or "onBehalf" for addresses you send for someone else (shared mailboxes); nil = your own.
+    public var delegation: String? = nil
+
     enum CodingKeys: String, CodingKey {
         case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder
-        case signatures, signatureNewId, signatureReplyId, signaturePlacement
+        case signatures, signatureNewId, signatureReplyId, signaturePlacement, delegation
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -63,7 +66,11 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
         signatureSet = SignatureSet(decoding: try c.decodeIfPresent([Signature].self, forKey: .signatures),
                                     newId: try c.string(.signatureNewId), replyId: try c.string(.signatureReplyId),
                                     placement: try c.string(.signaturePlacement), legacyHTML: signatureHtml)
+        delegation = try c.decodeIfPresent(String.self, forKey: .delegation).flatMap { $0.isEmpty ? nil : $0 }
     }
+
+    /// Sends "on behalf of" the address (From shows it, Sender is you).
+    public var isOnBehalf: Bool { delegation == "onBehalf" }
 
     public var address: Address { Address(name: name.isEmpty ? nil : name, email: email) }
     /// "Pat Doe <pat@example.com>"
@@ -126,6 +133,8 @@ public struct DraftInput: Codable, Sendable, Hashable {
     public var inReplyToHeader: String?
     public var referencesHeader: [String]?
     public var baseUpdatedAt: String?
+    /// Ask the recipients for a read receipt (capability "readReceipts").
+    public var requestReadReceipt: Bool? = nil
 
     public init(id: ID? = nil, identityId: ID? = nil, to: [Address] = [], cc: [Address] = [], bcc: [Address] = [], subject: String = "", html: String = "",
                 attachmentIds: [ID] = [], replyMode: ReplyMode? = nil, inReplyToMessageId: ID? = nil, forwardOfMessageId: ID? = nil,
@@ -149,7 +158,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, identityId, to, cc, bcc, subject, html, attachmentIds, replyMode, inReplyToMessageId, forwardOfMessageId
-        case includeOriginalAttachments, inReplyToHeader, referencesHeader, baseUpdatedAt
+        case includeOriginalAttachments, inReplyToHeader, referencesHeader, baseUpdatedAt, requestReadReceipt
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,6 +178,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
         inReplyToHeader = try c.decodeIfPresent(String.self, forKey: .inReplyToHeader).flatMap { $0.isEmpty ? nil : $0 }
         referencesHeader = try c.decodeIfPresent([String].self, forKey: .referencesHeader)
         baseUpdatedAt = try c.decodeIfPresent(String.self, forKey: .baseUpdatedAt)
+        requestReadReceipt = try c.decodeIfPresent(Bool.self, forKey: .requestReadReceipt)
     }
 
     /// Omits nil keys (the Hub treats a missing key and null the same, but keeps requests small).
@@ -189,6 +199,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
         try c.encodeIfPresent(inReplyToHeader, forKey: .inReplyToHeader)
         try c.encodeIfPresent(referencesHeader, forKey: .referencesHeader)
         try c.encodeIfPresent(baseUpdatedAt, forKey: .baseUpdatedAt)
+        if requestReadReceipt == true { try c.encode(true, forKey: .requestReadReceipt) }
     }
 }
 
@@ -209,6 +220,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
     public var inReplyToHeader: String?
     public var referencesHeader: [String]
     public var threadId: ID?
+    public var requestReadReceipt: Bool
     /// The server's own string, sent back verbatim as baseUpdatedAt (no precision lost).
     public var updatedAtRaw: String
     public var updatedAt: Date
@@ -216,7 +228,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, identityId, to, cc, bcc, subject, html, attachments, replyMode, inReplyToMessageId, forwardOfMessageId
-        case includeOriginalAttachments, inReplyToHeader, referencesHeader, threadId, updatedAt, createdAt
+        case includeOriginalAttachments, inReplyToHeader, referencesHeader, threadId, updatedAt, createdAt, requestReadReceipt
     }
 
     public init(from decoder: Decoder) throws {
@@ -236,6 +248,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
         inReplyToHeader = try c.decodeIfPresent(String.self, forKey: .inReplyToHeader).flatMap { $0.isEmpty ? nil : $0 }
         referencesHeader = try c.list(.referencesHeader)
         threadId = try c.decodeIfPresent(ID.self, forKey: .threadId).flatMap { $0.isEmpty ? nil : $0 }
+        requestReadReceipt = try c.bool(.requestReadReceipt)
         updatedAtRaw = try c.string(.updatedAt)
         updatedAt = APIJSON.parseDate(updatedAtRaw) ?? Date(timeIntervalSince1970: 0)
         createdAt = try c.date(.createdAt) ?? updatedAt
@@ -243,10 +256,12 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
 
     /// The draft as a PUT body, based on this version.
     public var input: DraftInput {
-        DraftInput(id: id, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html, attachmentIds: attachments.map(\.id),
+        var d = DraftInput(id: id, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html, attachmentIds: attachments.map(\.id),
                    replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
                    includeOriginalAttachments: includeOriginalAttachments ? true : nil, inReplyToHeader: inReplyToHeader,
                    referencesHeader: referencesHeader.isEmpty ? nil : referencesHeader, baseUpdatedAt: updatedAtRaw)
+        d.requestReadReceipt = requestReadReceipt ? true : nil
+        return d
     }
 
     public var isEmpty: Bool {
@@ -260,20 +275,24 @@ public struct SendRequest: Encodable, Sendable, Hashable {
     public var sendAt: Date?
     public var undoSeconds: Int?
     public var followUpAt: Date?
+    /// Send and archive: the engine archives the conversation once the message has gone out.
+    public var archive: Bool
 
-    public init(sendAt: Date? = nil, undoSeconds: Int? = nil, followUpAt: Date? = nil) {
+    public init(sendAt: Date? = nil, undoSeconds: Int? = nil, followUpAt: Date? = nil, archive: Bool = false) {
         self.sendAt = sendAt
         self.undoSeconds = undoSeconds
         self.followUpAt = followUpAt
+        self.archive = archive
     }
 
-    enum CodingKeys: String, CodingKey { case sendAt, undoSeconds, followUpAt }
+    enum CodingKeys: String, CodingKey { case sendAt, undoSeconds, followUpAt, archive }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(sendAt.map(APIJSON.formatDate), forKey: .sendAt)
         try c.encodeIfPresent(undoSeconds, forKey: .undoSeconds)
         try c.encodeIfPresent(followUpAt.map(APIJSON.formatDate), forKey: .followUpAt)
+        if archive { try c.encode(true, forKey: .archive) }
     }
 }
 
@@ -293,8 +312,10 @@ public struct OutboxItem: Decodable, Sendable, Hashable, Identifiable {
     public var error: String?
     public var sentMessageId: ID?
     public var createdAt: Date
+    /// The conversation is archived once this is sent.
+    public var archive: Bool
 
-    enum CodingKeys: String, CodingKey { case id, owner, draftId, identityId, subject, to, status, sendAt, isUndoWindow, error, sentMessageId, createdAt }
+    enum CodingKeys: String, CodingKey { case id, owner, draftId, identityId, subject, to, status, sendAt, isUndoWindow, error, sentMessageId, createdAt, archive }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -310,6 +331,7 @@ public struct OutboxItem: Decodable, Sendable, Hashable, Identifiable {
         error = try c.decodeIfPresent(String.self, forKey: .error).flatMap { $0.isEmpty ? nil : $0 }
         sentMessageId = try c.decodeIfPresent(String.self, forKey: .sentMessageId).flatMap { $0.isEmpty ? nil : $0 }
         createdAt = try c.date(.createdAt) ?? sendAt
+        archive = try c.bool(.archive)
     }
 
     /// Still waiting to go out (scheduled or failed), and not just inside the undo window.
@@ -327,8 +349,19 @@ public struct Contact: Decodable, Sendable, Hashable, Identifiable {
     public var messageCount: Int
     public var sentCount: Int
     public var lastContactedAt: Date?
+    /// Provider address-book data (capability "providerContacts"): "mail", "google", "microsoft", "carddav".
+    public var sources: [String]
+    public var phones: [ContactPhone]
+    public var company: String?
+    public var jobTitle: String?
+    public var addresses: [ContactPostalAddress]
+    public var birthday: String?
+    public var webUrl: String?
 
-    enum CodingKeys: String, CodingKey { case id, name, emails, vip, blocked, allowImages, screening, messageCount, sentCount, lastContactedAt }
+    enum CodingKeys: String, CodingKey {
+        case id, name, emails, vip, blocked, allowImages, screening, messageCount, sentCount, lastContactedAt
+        case sources, phones, company, jobTitle, addresses, birthday, webUrl
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -342,6 +375,13 @@ public struct Contact: Decodable, Sendable, Hashable, Identifiable {
         messageCount = try c.int(.messageCount)
         sentCount = try c.int(.sentCount)
         lastContactedAt = try c.date(.lastContactedAt)
+        sources = (try? c.list(.sources)) ?? []
+        phones = (try? c.list(.phones)) ?? []
+        company = try c.decodeIfPresent(String.self, forKey: .company).flatMap { $0.isEmpty ? nil : $0 }
+        jobTitle = try c.decodeIfPresent(String.self, forKey: .jobTitle).flatMap { $0.isEmpty ? nil : $0 }
+        addresses = (try? c.list(.addresses)) ?? []
+        birthday = try c.decodeIfPresent(String.self, forKey: .birthday).flatMap { $0.isEmpty ? nil : $0 }
+        webUrl = try c.decodeIfPresent(String.self, forKey: .webUrl).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 
@@ -452,8 +492,10 @@ public struct MailTemplate: Decodable, Sendable, Hashable, Identifiable {
     public var subject: String?
     public var html: String
     public var sortOrder: Int
+    /// Files that come with the template (capability "templateAttachments").
+    public var attachments: [Upload]
 
-    enum CodingKeys: String, CodingKey { case id, name, shortcut, subject, html, sortOrder }
+    enum CodingKeys: String, CodingKey { case id, name, shortcut, subject, html, sortOrder, attachments }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -463,6 +505,7 @@ public struct MailTemplate: Decodable, Sendable, Hashable, Identifiable {
         subject = try c.decodeIfPresent(String.self, forKey: .subject).flatMap { $0.isEmpty ? nil : $0 }
         html = try c.string(.html)
         sortOrder = try c.int(.sortOrder)
+        attachments = (try? c.list(.attachments)) ?? []
     }
 }
 

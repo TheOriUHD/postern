@@ -113,6 +113,7 @@ public sealed partial class ComposeWindow
             _loading.Visibility = Visibility.Collapsed;
             UpdateRecipientChecks();
             _ = LoadOriginalRecipientsAsync();
+            UpdateSendArchive();
             // Inline, a reply goes under its conversation: no subject to write (web: only a forward has one).
             if (IsInline && IsReply && _replyMode != "forward")
             {
@@ -323,6 +324,7 @@ public sealed partial class ComposeWindow
         _inReplyToHeader = (string?)d["inReplyToHeader"];
         _references = (d["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
         _includeOriginalAttachments = (bool?)d["includeOriginalAttachments"] == true;
+        ReadReceiptFrom(d);
         _attachments.Clear();
         foreach (var u in (d["attachments"] as JsonArray ?? []).OfType<JsonObject>())
             _attachments.Add(new Upload((string?)u["id"] ?? "", (string?)u["filename"] ?? "", (string?)u["contentType"] ?? "", (long?)u["size"] ?? 0, (string?)u["contentId"]));
@@ -655,6 +657,7 @@ public sealed partial class ComposeWindow
         if (_includeOriginalAttachments) o["includeOriginalAttachments"] = true;
         if (_inReplyToHeader is not null) o["inReplyToHeader"] = _inReplyToHeader;
         if (_references is { Count: > 0 }) o["referencesHeader"] = new JsonArray(_references.Select(r => (JsonNode)r).ToArray());
+        AddReceiptField(o);
         return o;
     }
 

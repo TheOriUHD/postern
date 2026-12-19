@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Compose;
 using Postern.Core.Models;
 using Postern.Core.Settings;
 using Postern.Core.Localization;
@@ -14,7 +15,7 @@ namespace Postern.App.Views.Settings;
 /// update sign-in and remove; "Add mailbox" opens the add flow. Targets: "add",
 /// "reconnect:&lt;mailbox id&gt;".
 /// </summary>
-public sealed class MailboxesPage : SettingsPage, ISettingsTarget
+public sealed partial class MailboxesPage : SettingsPage, ISettingsTarget
 {
     private readonly ContentControl _body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly StackPanel _list = new() { Spacing = 24 };
@@ -119,7 +120,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
             AutomationProperties.SetName(Root, mb.Email);
             Parts.Sync(
             [
-                ("head", $"{mb.Email}|{mb.ProviderLabel}|{mb.Status}|{mb.StatusMessage}|{mb.LastSyncAt:O}|{Math.Round(mb.Backfill.Progress * 100)}|{mb.Color}", () => _page.Head(mb)),
+                ("head", $"{mb.Email}|{mb.ProviderLabel}|{mb.Status}|{mb.StatusMessage}|{mb.LastSyncAt:O}|{Math.Round(mb.Backfill.Progress * 100)}|{mb.Color}|{mb.SharedVia}", () => _page.Head(mb)),
                 ("color", mb.Color, () => _page.ColorRow(mb)),
                 ("name", mb.DisplayName, () => _page.NameRow(mb)),
                 ("notify", mb.Notify, () => _page.NotifyRow(mb)),
@@ -127,6 +128,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
                 ("ooo", mb.Email, () => _page.OutOfOfficeRow(mb)),
                 ("grants", $"{mb.Calendar}|{mb.MailSettings}|{mb.ProviderLabel}", () => _page.GrantsRow(mb)),
                 ("actions", $"{mb.Status == "paused"}|{index}|{count}|{mb.Email}", () => _page.ActionsRow(mb, index, count)),
+                .. _page.ExtrasRows(mb),
             ]);
         }
     }
@@ -169,6 +171,12 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
             line = g;
         }
         var texts = SettingsUi.VStack(2, email, line);
+        if (FeatureRules.SharedSubtitle(mb, Ctx.State.Mailboxes) is { } shared)
+        {
+            var sub = SettingsUi.Caption(shared);
+            AutomationProperties.SetAutomationId(sub, "mailboxes-shared-" + id);
+            texts.Children.Insert(1, sub);
+        }
         if (st.Details is { } details)
         {
             var mono = SettingsUi.Mono(details, 12);

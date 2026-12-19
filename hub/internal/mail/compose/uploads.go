@@ -355,6 +355,7 @@ func (s *Service) gcUploads(ctx context.Context) (int, error) {
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, user_id FROM compose_uploads u
 			WHERE created_at < ? AND kind <> 'signature' AND NOT EXISTS (SELECT 1 FROM compose_draft_uploads du WHERE du.upload_id = u.id)
+			AND NOT EXISTS (SELECT 1 FROM compose_template_uploads tu WHERE tu.upload_id = u.id)
 			LIMIT 500`, cutoff)
 		if err != nil {
 			return err

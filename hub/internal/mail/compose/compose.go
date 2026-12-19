@@ -111,8 +111,10 @@ func (s *Service) Routes(srv *api.Server) {
 	if s.client() {
 		srv.Handle("POST /api/v1/compose/prefill", api.Authed, s.handlePrefill)
 		srv.Handle("POST /api/v1/compose/identity", api.Authed, s.handleSuggestIdentity)
+		s.messageRoutes(srv)
 		return
 	}
+	s.messageRoutes(srv)
 	srv.Handle("POST /api/v1/uploads", api.Authed, s.handleUpload)
 	srv.Handle("GET /api/v1/uploads/{id}", api.Authed, s.handleDownload)
 
@@ -134,6 +136,7 @@ func (s *Service) Routes(srv *api.Server) {
 	srv.Handle("POST /api/v1/templates", api.Authed, s.handleCreateTemplate)
 	srv.Handle("PATCH /api/v1/templates/{id}", api.Authed, s.handleUpdateTemplate)
 	srv.Handle("DELETE /api/v1/templates/{id}", api.Authed, s.handleDeleteTemplate)
+	srv.Handle("POST /api/v1/templates/{id}/use", api.Authed, s.handleUseTemplate)
 
 	srv.AddBootstrap("templates", func(ctx context.Context, p *hubcore.Principal) (any, error) {
 		return s.listTemplates(ctx, p.UserID)
@@ -144,6 +147,14 @@ func (s *Service) Routes(srv *api.Server) {
 	srv.AddBootstrap("outbox", func(ctx context.Context, p *hubcore.Principal) (any, error) {
 		return s.listOutbox(ctx, p.UserID)
 	})
+}
+
+// messageRoutes are the mail-plane routes compose serves on every engine:
+// they send from the engine's own outbox (a device sends with its own
+// adapters, like any send).
+func (s *Service) messageRoutes(srv *api.Server) {
+	srv.Handle("POST /api/v1/messages/{id}/react", api.Authed, s.handleReact)
+	srv.Handle("POST /api/v1/messages/{id}/read-receipt", api.Authed, s.handleReadReceipt)
 }
 
 // Run runs the send scheduler (and upload/outbox housekeeping) until ctx is
@@ -161,6 +172,7 @@ func (s *Service) deleteUserData(ctx context.Context, userID string) error {
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		for _, q := range []string{
 			`DELETE FROM compose_draft_uploads WHERE draft_id IN (SELECT id FROM compose_drafts WHERE user_id = ?)`,
+			`DELETE FROM compose_template_uploads WHERE template_id IN (SELECT id FROM compose_templates WHERE user_id = ?)`,
 			`DELETE FROM compose_drafts WHERE user_id = ?`,
 			`DELETE FROM compose_uploads WHERE user_id = ?`,
 			`DELETE FROM compose_outbox WHERE user_id = ?`,

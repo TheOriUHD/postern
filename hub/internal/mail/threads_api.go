@@ -496,6 +496,12 @@ func (s *Service) ThreadDetail(ctx context.Context, userID, threadID string) (ma
 		out.Messages = append(out.Messages, m.api(atts[m.ID]))
 	}
 	s.addBrands(ctx, userID, reps, out.Messages)
+	if err := s.decorateReactions(ctx, s.d.Store.R, userID, out.Messages); err != nil {
+		return out, err
+	}
+	if err := s.addOutlookReactions(ctx, s.d.Store.R, out.Messages); err != nil {
+		return out, err
+	}
 	s.noteBare(userID, out.Messages)
 	return out, nil
 }
@@ -553,9 +559,15 @@ func (s *Service) Message(ctx context.Context, userID, messageID string) (mailap
 	if err != nil {
 		return mailapi.Message{}, err
 	}
-	out := m.api(atts[m.ID])
-	s.noteBare(userID, []mailapi.Message{out})
-	return out, nil
+	list := []mailapi.Message{m.api(atts[m.ID])}
+	if err := s.decorateReactions(ctx, s.d.Store.R, userID, list); err != nil {
+		return mailapi.Message{}, err
+	}
+	if err := s.addOutlookReactions(ctx, s.d.Store.R, list); err != nil {
+		return mailapi.Message{}, err
+	}
+	s.noteBare(userID, list)
+	return list[0], nil
 }
 
 func (s *Service) hMessage(w http.ResponseWriter, r *http.Request) error {

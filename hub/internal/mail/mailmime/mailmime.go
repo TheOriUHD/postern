@@ -47,6 +47,9 @@ type Parsed struct {
 	HTML        string               // text/html body (UTF-8), unsanitized; "" if none
 	ICS         string               // first text/calendar (or application/ics) part
 	Attachments []Part               // every non-body leaf, in tree order
+	// Reaction: the message is an email reaction (a valid
+	// text/vnd.google.email-reaction+json part that isn't an attachment).
+	Reaction *Reaction
 }
 
 // Limits protecting against hostile input.
@@ -707,12 +710,13 @@ type assembler struct {
 	atts     []*node
 	inlineOK map[int]bool // parts inside multipart/related with a Content-ID
 	ics      string
+	reaction *Reaction
 }
 
 func assemble(root *node) *Parsed {
 	a := &assembler{inlineOK: map[int]bool{}}
 	a.walk(root, false)
-	p := &Parsed{Headers: root.header.mimeHeader(), ICS: a.ics, Attachments: []Part{}}
+	p := &Parsed{Headers: root.header.mimeHeader(), ICS: a.ics, Attachments: []Part{}, Reaction: a.reaction}
 
 	var textB, htmlB strings.Builder
 	anyHTML, anyText := false, false
@@ -942,6 +946,11 @@ func (a *assembler) walk(n *node, inRelated bool) {
 		switch {
 		case isBodyText(n):
 			a.segs = append(a.segs, a.leafText(n))
+		case n.mediaType == ReactionContentType && n.disp != "attachment":
+			// A reaction part is neither body text nor a file.
+			if a.reaction == nil {
+				a.reaction = parseReaction(decodeText(n.body, n.params["charset"], "text/plain"))
+			}
 		case isCalendar(n):
 			a.noteCalendar(n)
 			if n.disp == "attachment" || rawFilename(n) != "" {
@@ -999,6 +1008,9 @@ func (a *assembler) walkAlternative(n *node) {
 		sub := &assembler{inlineOK: map[int]bool{}}
 		sub.walk(c, false)
 		alts = append(alts, alt{sub.segs, sub.atts, sub.inlineOK, sub.ics})
+		if a.reaction == nil && sub.reaction != nil {
+			a.reaction = sub.reaction
+		}
 		if a.ics == "" && sub.ics != "" {
 			a.ics = sub.ics
 		}

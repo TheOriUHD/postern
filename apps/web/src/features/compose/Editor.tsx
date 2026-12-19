@@ -10,6 +10,7 @@ import { t } from "../../lib/i18n";
 import { MailImage } from "./editorImage";
 import { normalizeLink } from "./links";
 import { pasteTakesFiles } from "./paste";
+import { placeCaretAtMark } from "./templateInsert";
 
 export interface EditorSelection {
   from: number;
@@ -37,7 +38,8 @@ interface Props {
   initialHTML: string;
   placeholder?: string;
   onChange: (html: string) => void;
-  onSend: () => void;
+  /** `shift`: ⌘⇧↩ / Ctrl+Shift+Enter (send and archive, where the composer offers it). */
+  onSend: (opts?: { shift?: boolean }) => void;
   /**
    * Pasted or dropped files. Leave it out for editors that take no attachments (signatures,
    * templates): files are then left to the browser instead of being swallowed.
@@ -45,6 +47,8 @@ interface Props {
   onFiles?: (files: File[], inline: boolean) => void;
   templates: Template[];
   onTemplate: (t: Template) => void;
+  /** The HTML a template inserts (placeholders filled, {cursor} as CARET_MARK); default its own. */
+  fillTemplate?: (t: Template) => string;
   sendOnEnter?: boolean;
   /** true / "start": caret at the top; "end": after the existing text. */
   autoFocus?: boolean | "start" | "end";
@@ -56,12 +60,12 @@ interface Props {
 }
 
 /** Rich text editor (TipTap) with markdown shortcuts, pasted images, and ;shortcut templates. */
-export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ initialHTML, placeholder, onChange, onSend, onFiles, templates, onTemplate, sendOnEnter, autoFocus, initialSelection, onSelection, onReady }, ref) {
+export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ initialHTML, placeholder, onChange, onSend, onFiles, templates, onTemplate, fillTemplate, sendOnEnter, autoFocus, initialSelection, onSelection, onReady }, ref) {
   const [templateHit, setTemplateHit] = useState<Template | null>(null);
   const hitRef = useRef<Template | null>(null);
   hitRef.current = templateHit;
-  const handlers = useRef({ onSend, onFiles, onChange, onTemplate, templates, sendOnEnter, onSelection, onReady });
-  handlers.current = { onSend, onFiles, onChange, onTemplate, templates, sendOnEnter, onSelection, onReady };
+  const handlers = useRef({ onSend, onFiles, onChange, onTemplate, fillTemplate, templates, sendOnEnter, onSelection, onReady });
+  handlers.current = { onSend, onFiles, onChange, onTemplate, fillTemplate, templates, sendOnEnter, onSelection, onReady };
   const applyRef = useRef<(tpl: Template) => void>(() => undefined);
 
   const extensions = useMemo(
@@ -82,7 +86,7 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
         // Returning true makes the editor call preventDefault: the composer around it sees that
         // and does not send a second time.
         if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-          handlers.current.onSend();
+          handlers.current.onSend({ shift: event.shiftKey });
           return true;
         }
         if (handlers.current.sendOnEnter && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -143,7 +147,8 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
     if (!editor) return;
     const { from } = editor.state.selection;
     const len = (tpl.shortcut?.length ?? 0) + 1;
-    editor.chain().focus().deleteRange({ from: from - len, to: from }).insertContent(tpl.html).run();
+    editor.chain().focus().deleteRange({ from: from - len, to: from }).insertContent(handlers.current.fillTemplate?.(tpl) ?? tpl.html).run();
+    placeCaretAtMark(editor);
     setTemplateHit(null);
     handlers.current.onTemplate(tpl);
   };

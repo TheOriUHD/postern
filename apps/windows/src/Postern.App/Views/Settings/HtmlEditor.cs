@@ -105,6 +105,9 @@ public sealed class HtmlEditor : UserControl
         return html is "<p></p>" or "<br>" or "<p><br></p>" ? "" : html;
     }
 
+    /// <summary>Types text where the caret was (the template editor's "Insert placeholder").</summary>
+    public void InsertText(string text) => Exec($"restoreSel();document.execCommand('insertText', false, {JsonSerializer.Serialize(text)})");
+
     public void SetHtml(string html)
     {
         _html = _pictures ? SignaturePictures.ToDisplay(html, PictureHost) : html;

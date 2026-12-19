@@ -42,6 +42,9 @@ type VaultMailbox struct {
 	Token          string        `json:"token,omitempty"`
 	OAuth          *VaultOAuth   `json:"oauth,omitempty"`
 	UpdatedAt      string        `json:"updatedAt"`
+	// GraphUser: a Microsoft shared mailbox, opened with the oauth of the
+	// mailbox it is shared through (/users/{graphUser}).
+	GraphUser string `json:"graphUser,omitempty"`
 }
 
 func vaultClient(p *core.Principal) bool {
@@ -80,6 +83,19 @@ func (s *Service) hVaultMailboxes(w http.ResponseWriter, r *http.Request) error 
 		}
 		vm := VaultMailbox{MailboxID: m.ID, Provider: m.Provider, Email: m.Email}
 		_ = s.d.Store.R.QueryRowContext(ctx, `SELECT updated_at FROM mail_mailboxes WHERE id = ?`, m.ID).Scan(&vm.UpdatedAt)
+		if m.SharedVia != "" {
+			// A shared mailbox: the parent's sign-in with its extras' scopes (shared.go).
+			vm.GraphUser = m.Email
+			if parent, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, m.SharedVia); err == nil {
+				if pc, err := s.loadCreds(ctx, p.UserID, parent.ID); err == nil && pc.OAuth != nil {
+					vm.OAuth = s.vaultOAuth(r, provider.KindMicrosoft, pc.OAuth.RefreshToken)
+					vm.OAuth.Scopes = microsoftScopesFor(parent.Grants)
+					vm.OAuth.IMAPScopes = nil
+				}
+			}
+			out = append(out, vm)
+			continue
+		}
 		switch provider.Kind(m.Provider) {
 		case provider.KindIMAP:
 			vm.IMAP, vm.SMTP, vm.Username, vm.Password = m.Config.IMAP, m.Config.SMTP, m.Config.Username, creds.Password

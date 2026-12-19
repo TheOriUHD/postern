@@ -1070,7 +1070,7 @@ public sealed partial class MailPage : ICommandContext
         var reply = _s.Setting("defaultReply", "reply");
         var blockable = _detail.Messages.LastOrDefault(m => !m.IsDraft && m.From.Email.Length > 0 && !IsOwnAddress(m.From.Email))?.From.Email;
         var key = string.Join("|", id, t.Flagged, t.Pinned, t.Muted, t.NotifyReplies, t.FollowUpAt, t.SnoozedUntil, string.Join(",", t.TagIds), string.Join(",", _s.State.Tags.Select(x => x.Id + x.Name)),
-            InTrashOrSpam, _query.View, reply, blockable, _keys.SingleKeysOff, QuickStepsKey);
+            InTrashOrSpam, _query.View, reply, blockable, _keys.SingleKeysOff, QuickStepsKey, ShownMessages(_detail).Count, string.Join(",", Caps()));
         if (key == _readerBarKey) return;
         _readerBarKey = key;
         RescueFocusFrom(ReaderBar);
@@ -1098,6 +1098,7 @@ public sealed partial class MailPage : ICommandContext
 
         // The rest of the conversation menu: pin, mute, follow-up, tags, spam, new window, print, block.
         var menu = ThreadMenu(ids, includeQuick: false);
+        if (CleanUpItem(id) is { } cleanUp) menu.Items.Add(cleanUp);
         if (blockable is not null)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -1381,7 +1382,7 @@ public sealed partial class MailPage : ICommandContext
     private Task ComposeFromThreadAsync(string threadId, string mode)
     {
         // The reply goes to the newest message that isn't a draft (web: reply bar / toolbar).
-        var target = _detail?.Thread.Id == threadId ? _detail.Messages.LastOrDefault(m => !m.IsDraft) : null;
+        var target = _detail?.Thread.Id == threadId ? _detail.Messages.LastOrDefault(m => !m.IsDraft && m.IsReaction != true) : null;
         if (target is not null) return ComposeFromMessageAsync(target.Id, mode);
         return ComposeForThreadAsync(threadId, mode);
     }
@@ -1391,7 +1392,7 @@ public sealed partial class MailPage : ICommandContext
         try
         {
             var d = await _s.Api!.GetThreadAsync(threadId);
-            if (d.Messages.LastOrDefault(m => !m.IsDraft) is { } m) await ComposeFromMessageAsync(m.Id, mode);
+            if (d.Messages.LastOrDefault(m => !m.IsDraft && m.IsReaction != true) is { } m) await ComposeFromMessageAsync(m.Id, mode);
         }
         catch (PosternApiException e)
         {

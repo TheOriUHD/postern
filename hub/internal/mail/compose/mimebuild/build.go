@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"mime"
@@ -44,7 +45,9 @@ type Calendar struct {
 
 // Message is everything needed to build an outgoing message.
 type Message struct {
-	From       Address
+	From Address
+	// Sender: who actually sends when it isn't From (sending on behalf of From).
+	Sender     *Address
 	To, Cc     []Address
 	ReplyTo    []Address
 	Subject    string
@@ -63,6 +66,17 @@ type Message struct {
 
 	Inline      []Part // multipart/related parts referenced by cid: from HTML
 	Attachments []Part
+
+	// DispositionNotificationTo asks for a read receipt (RFC 8098).
+	DispositionNotificationTo *Address
+	// Reaction makes the message an email reaction in Gmail's format: a
+	// text/vnd.google.email-reaction+json part between the plain-text and
+	// HTML fallbacks.
+	Reaction *Reaction
+	// Report makes the message a read receipt (RFC 8098 MDN): a
+	// multipart/report with Text as the human-readable part. HTML, Inline
+	// and Attachments are ignored.
+	Report *Report
 
 	// Boundary returns a multipart boundary; nil uses random boundaries.
 	// The n-th call (0-based) is for the n-th multipart container created.
@@ -104,6 +118,9 @@ func Build(m *Message) ([]byte, error) {
 	add("MIME-Version", "1.0")
 	add("Date", date.UTC().Format("Mon, 02 Jan 2006 15:04:05 -0700"))
 	add("From", formatAddress(m.From))
+	if m.Sender != nil && m.Sender.Email != "" && !strings.EqualFold(m.Sender.Email, m.From.Email) {
+		add("Sender", formatAddress(*m.Sender))
+	}
 	if len(m.ReplyTo) > 0 {
 		add("Reply-To", formatAddressList(m.ReplyTo))
 	}
@@ -127,6 +144,9 @@ func Build(m *Message) ([]byte, error) {
 	}
 	if m.UserAgent != "" {
 		add("User-Agent", m.UserAgent)
+	}
+	if m.DispositionNotificationTo != nil && m.DispositionNotificationTo.Email != "" {
+		add("Disposition-Notification-To", formatAddress(*m.DispositionNotificationTo))
 	}
 	for _, x := range m.Headers {
 		add(x[0], x[1])
@@ -192,8 +212,15 @@ func (b *builder) bodyTree() (*node, error) {
 	}
 	text = normalizeNewlines(text)
 
+	if m.Report != nil {
+		return b.reportTree(text), nil
+	}
+
 	var alts []*node
 	alts = append(alts, textLeaf("text/plain", text))
+	if m.Reaction != nil {
+		alts = append(alts, reactionLeaf(m.Reaction.Emoji))
+	}
 	if m.HTML != "" {
 		alts = append(alts, textLeaf("text/html", WrapHTMLDocument(m.HTML)))
 	}
@@ -443,4 +470,43 @@ func normalizeNewlines(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	return s
+}
+
+// Reaction is an email reaction (Gmail's format).
+type Reaction struct {
+	Emoji string
+}
+
+// ReactionContentType is the media type of the reaction part.
+const ReactionContentType = "text/vnd.google.email-reaction+json"
+
+func reactionLeaf(emoji string) *node {
+	data, _ := json.Marshal(struct {
+		Version int    `json:"version"`
+		Emoji   string `json:"emoji"`
+	}{1, emoji})
+	return &node{
+		header: []field{{"Content-Type", ReactionContentType + "; charset=UTF-8"}, {"Content-Transfer-Encoding", "quoted-printable"}},
+		data:   data,
+	}
+}
+
+// Report is the machine-readable part of a read receipt (RFC 8098
+// message/disposition-notification): its fields in order.
+type Report struct {
+	Fields [][2]string
+}
+
+func (b *builder) reportTree(text string) *node {
+	var buf strings.Builder
+	for _, f := range b.m.Report.Fields {
+		v := strings.NewReplacer("\r", " ", "\n", " ").Replace(f[1])
+		buf.WriteString(f[0] + ": " + v + "\r\n")
+	}
+	data := []byte(buf.String())
+	ct := mime.FormatMediaType("multipart/report", map[string]string{"report-type": "disposition-notification", "boundary": b.boundary()})
+	return &node{header: []field{{"Content-Type", ct}}, children: []*node{
+		textLeaf("text/plain", text),
+		{header: []field{{"Content-Type", "message/disposition-notification"}, {"Content-Transfer-Encoding", lineSafeEncoding(data)}}, data: data},
+	}}
 }

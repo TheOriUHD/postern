@@ -36,6 +36,8 @@ type adoptRequest struct {
 	MessageIDHeader string             `json:"messageIdHeader"`
 	SendAt          string             `json:"sendAt"`
 	FollowUpAt      string             `json:"followUpAt,omitempty"`
+	// Archive: send and archive (SendRequest.archive of the original send).
+	Archive bool `json:"archive,omitempty"`
 }
 
 func (s *Service) handleAdopt(w http.ResponseWriter, r *http.Request) error {
@@ -75,7 +77,7 @@ func (s *Service) adopt(ctx context.Context, userID, deviceID string, req adoptR
 	}
 	zero := 0
 	plan := &draftRow{ID: req.Draft.ID, UserID: userID, IdentityID: v.IdentityID, ThreadID: v.ThreadID, Data: v.Data}
-	item, err := s.planSend(ctx, userID, plan, sendRequest{SendAt: req.SendAt, UndoSeconds: &zero, FollowUpAt: req.FollowUpAt, messageIDHeader: mid})
+	item, err := s.planSend(ctx, userID, plan, sendRequest{SendAt: req.SendAt, UndoSeconds: &zero, FollowUpAt: req.FollowUpAt, Archive: req.Archive, messageIDHeader: mid})
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +194,7 @@ type LocalSend struct {
 	SendAt      string
 	UndoSeconds *int
 	FollowUpAt  string
+	Archive     bool
 }
 
 // draftInputOf turns a (mirrored) Draft back into its input.
@@ -200,7 +203,7 @@ func draftInputOf(d mailapi.Draft) mailapi.DraftInput {
 		ID: d.ID, IdentityID: d.IdentityID, To: d.To, Cc: d.Cc, Bcc: d.Bcc, Subject: d.Subject, HTML: d.HTML, Text: d.Text,
 		AttachmentIDs: []string{}, ReplyMode: d.ReplyMode, InReplyToMessageID: d.InReplyToMessageID,
 		ForwardOfMessageID: d.ForwardOfMessageID, IncludeOriginalAttachments: d.IncludeOriginalAttachments,
-		InReplyToHeader: d.InReplyToHeader, ReferencesHeader: d.ReferencesHeader,
+		InReplyToHeader: d.InReplyToHeader, ReferencesHeader: d.ReferencesHeader, RequestReadReceipt: d.RequestReadReceipt,
 	}
 	for _, a := range d.Attachments {
 		in.AttachmentIDs = append(in.AttachmentIDs, a.ID)
@@ -268,7 +271,7 @@ func (s *Service) QueueLocal(ctx context.Context, userID, deviceID string, d mai
 	if err != nil {
 		return nil, txErr(err)
 	}
-	item, err := s.queueDraft(ctx, userID, d.ID, sendRequest{SendAt: opt.SendAt, UndoSeconds: opt.UndoSeconds, FollowUpAt: opt.FollowUpAt})
+	item, err := s.queueDraft(ctx, userID, d.ID, sendRequest{SendAt: opt.SendAt, UndoSeconds: opt.UndoSeconds, FollowUpAt: opt.FollowUpAt, Archive: opt.Archive})
 	if err != nil {
 		_ = s.d.Store.Tx(context.WithoutCancel(ctx), func(tx *store.Tx) error {
 			return deleteLocalDraft(tx, userID, d.ID)
@@ -400,6 +403,7 @@ type Handoff struct {
 	MessageIDHeader string
 	SendAt          string
 	FollowUpAt      string
+	Archive         bool
 }
 
 // ClaimHandoffs claims the local scheduled sends that are due later than
@@ -468,7 +472,7 @@ func (s *Service) ClaimHandoffs(ctx context.Context, userID string, minLead time
 		}
 		ident := it.IdentityID
 		in.IdentityID = &ident
-		out = append(out, Handoff{OutboxID: it.ID, Draft: in, MessageIDHeader: it.MessageIDHeader, SendAt: it.SendAt, FollowUpAt: it.FollowUpAt})
+		out = append(out, Handoff{OutboxID: it.ID, Draft: in, MessageIDHeader: it.MessageIDHeader, SendAt: it.SendAt, FollowUpAt: it.FollowUpAt, Archive: it.Archive})
 	}
 	return out, nil
 }

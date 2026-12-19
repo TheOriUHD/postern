@@ -170,6 +170,8 @@ type newMailbox struct {
 	Config      mailboxConfig
 	Creds       mailboxCreds
 	Caps        provider.Caps
+	// SharedVia: the mailbox whose sign-in opens this one (shared.go).
+	SharedVia string
 }
 
 // createMailbox stores a verified mailbox with its default identity and
@@ -215,9 +217,9 @@ func (s *Service) createMailbox(ctx context.Context, userID string, nm newMailbo
 		}
 		now := store.FormatTime(s.nowUTC())
 		if _, err := tx.Exec(`INSERT INTO mail_mailboxes(id, user_id, email, display_name, provider, provider_label, color, status,
-			sort_order, config, credentials, caps, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			sort_order, config, credentials, caps, created_at, updated_at, shared_via) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			id, userID, nm.Email, name, string(nm.Kind), label, color, StatusConnecting, n, jsonString(nm.Config), sealed,
-			jsonString(nm.Caps), now, now); err != nil {
+			jsonString(nm.Caps), now, now, nm.SharedVia); err != nil {
 			return err
 		}
 		if nm.IdentityID != "" {
@@ -226,7 +228,11 @@ func (s *Service) createMailbox(ctx context.Context, userID string, nm newMailbo
 				nm.IdentityID = "" // taken: use a new one
 			}
 		}
-		if _, err := s.createIdentity(ctx, tx, userID, mailapi.Identity{ID: nm.IdentityID, MailboxID: id, Email: nm.Email, Name: name, IsDefault: true}); err != nil {
+		ident := mailapi.Identity{ID: nm.IdentityID, MailboxID: id, Email: nm.Email, Name: name, IsDefault: true}
+		if nm.SharedVia != "" {
+			ident.Delegation = delegationSendAs // a shared mailbox sends as its own address
+		}
+		if _, err := s.createIdentity(ctx, tx, userID, ident); err != nil {
 			return err
 		}
 		if err := s.emitMailbox(ctx, tx, userID, id); err != nil {
@@ -381,6 +387,7 @@ func (s *Service) hAddMailbox(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	s.kickContactSync(m.ID) // look for its address book (provcontacts.go)
 	s.securityEvent(ctx, r, p.UserID, "mailbox_added", email)
 	return httpx.OK(w, m.api())
 }
@@ -481,10 +488,17 @@ func (s *Service) hDeleteMailbox(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NotFound("Mailbox")
 	}
-	if err := s.deleteMailbox(r.Context(), m); err != nil {
+	// Shared mailboxes opened with its sign-in go with it (shared.go).
+	kids, err := s.sharedChildren(r.Context(), p.UserID, m.ID)
+	if err != nil {
 		return err
 	}
-	s.securityEvent(r.Context(), r, p.UserID, "mailbox_removed", m.Email)
+	for _, k := range append(kids, m) {
+		if err := s.deleteMailbox(r.Context(), k); err != nil {
+			return err
+		}
+		s.securityEvent(r.Context(), r, p.UserID, "mailbox_removed", k.Email)
+	}
 	return httpx.NoContent(w)
 }
 
@@ -516,11 +530,15 @@ func (s *Service) deleteMailbox(ctx context.Context, m *mailboxRow) error {
 		if err := s.rememberRemovedMailbox(tx, m); err != nil {
 			return err
 		}
+		if err := deleteProviderContacts(tx, m.ID); err != nil {
+			return err
+		}
 		for _, q := range []string{
 			`DELETE FROM mail_fts WHERE rowid IN (SELECT n FROM mail_messages WHERE mailbox_id = ?)`,
 			`DELETE FROM mail_message_folders WHERE message_id IN (SELECT id FROM mail_messages WHERE mailbox_id = ?)`,
 			`DELETE FROM mail_message_tags WHERE message_id IN (SELECT id FROM mail_messages WHERE mailbox_id = ?)`,
 			`DELETE FROM mail_attachments WHERE message_id IN (SELECT id FROM mail_messages WHERE mailbox_id = ?)`,
+			`DELETE FROM mail_outlook_reactions WHERE message_id IN (SELECT id FROM mail_messages WHERE mailbox_id = ?)`,
 			`DELETE FROM mail_messages WHERE mailbox_id = ?`,
 			`DELETE FROM mail_folders WHERE mailbox_id = ?`,
 			`DELETE FROM mail_identities WHERE mailbox_id = ?`,
@@ -709,10 +727,13 @@ func (s *Service) persistToken(ctx context.Context, userID, mailboxID string, to
 	if err != nil {
 		return err
 	}
-	return s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+	if err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		_, err := tx.Exec(`UPDATE mail_mailboxes SET credentials = ? WHERE id = ?`, sealed, mailboxID)
 		return err
-	})
+	}); err != nil {
+		return err
+	}
+	return nil
 }
 
 // hCheckMail serves POST /api/v1/mailboxes/check {mailboxId?}: "check for

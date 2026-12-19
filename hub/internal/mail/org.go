@@ -51,7 +51,7 @@ func slugify(name string) string {
 // ─── identities ───
 
 const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order,
-	signatures, signature_new, signature_reply, signature_placement`
+	signatures, signature_new, signature_reply, signature_placement, delegation`
 
 func scanIdentities(ctx context.Context, q querier, where string, args ...any) ([]mailapi.Identity, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+identityCols+` FROM mail_identities WHERE `+where+` ORDER BY sort_order, created_at`, args...)
@@ -64,7 +64,7 @@ func scanIdentities(ctx context.Context, q querier, where string, args ...any) (
 		var i mailapi.Identity
 		var sigs string
 		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder,
-			&sigs, &i.SignatureNewID, &i.SignatureReplyID, &i.SignaturePlacement); err != nil {
+			&sigs, &i.SignatureNewID, &i.SignatureReplyID, &i.SignaturePlacement, &i.Delegation); err != nil {
 			return nil, err
 		}
 		legacy := sigs == ""
@@ -122,10 +122,10 @@ func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID strin
 	}
 	in.NormalizeSignatures(false)
 	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at,
-		signatures, signature_new, signature_reply, signature_placement)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo,
+		signatures, signature_new, signature_reply, signature_placement, delegation)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo,
 		b2i(in.IsDefault), in.SortOrder, store.Now(), signaturesJSON(in.Signatures), in.SignatureNewID, in.SignatureReplyID,
-		in.SignaturePlacement); err != nil {
+		in.SignaturePlacement, in.Delegation); err != nil {
 		return in, err
 	}
 	return in, s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
@@ -163,6 +163,7 @@ type identityInput struct {
 	SignatureNewID     *string              `json:"signatureNewId"`
 	SignatureReplyID   *string              `json:"signatureReplyId"`
 	SignaturePlacement *string              `json:"signaturePlacement"`
+	Delegation         *string              `json:"delegation"`
 }
 
 const (
@@ -264,6 +265,27 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 	if in.SortOrder != nil {
 		i.SortOrder = *in.SortOrder
 	}
+	if in.Delegation != nil {
+		switch *in.Delegation {
+		case "", delegationSendAs, delegationOnBehalf:
+			i.Delegation = *in.Delegation
+		default:
+			return httpx.BadRequest(`delegation must be "sendAs" or "onBehalf"`)
+		}
+	}
+	return nil
+}
+
+const (
+	delegationSendAs   = "sendAs"
+	delegationOnBehalf = "onBehalf"
+)
+
+// checkDelegation: only Microsoft mailboxes send for someone else.
+func checkDelegation(m *mailboxRow, i mailapi.Identity) error {
+	if i.Delegation != "" && m.Provider != string(provider.KindMicrosoft) {
+		return httpx.BadRequest("Sending for someone else works with Microsoft mailboxes only.")
+	}
 	return nil
 }
 
@@ -302,14 +324,17 @@ func (s *Service) hCreateIdentity(w http.ResponseWriter, r *http.Request) error 
 				return err
 			}
 		}
-		if _, err := s.loadMailbox(r.Context(), tx, p.UserID, *in.MailboxID); err != nil {
+		mb, err := s.loadMailbox(r.Context(), tx, p.UserID, *in.MailboxID)
+		if err != nil {
 			return httpx.NotFound("Mailbox")
 		}
 		id := mailapi.Identity{ID: in.ID, MailboxID: *in.MailboxID}
 		if err := in.apply(&id); err != nil {
 			return err
 		}
-		var err error
+		if err := checkDelegation(mb, id); err != nil {
+			return err
+		}
 		out, err = s.createIdentity(r.Context(), tx, p.UserID, id)
 		return err
 	})
@@ -342,15 +367,24 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 		if in.MailboxID != nil && *in.MailboxID != id.MailboxID {
 			return httpx.BadRequest("An identity can't be moved to another mailbox")
 		}
+		if in.Delegation != nil {
+			mb, err := s.loadMailbox(r.Context(), tx, p.UserID, id.MailboxID)
+			if err != nil {
+				return httpx.NotFound("Mailbox")
+			}
+			if err := checkDelegation(mb, id); err != nil {
+				return err
+			}
+		}
 		if id.IsDefault && !wasDefault {
 			if err := s.clearDefaultIdentity(r.Context(), tx, p.UserID, id.MailboxID); err != nil {
 				return err
 			}
 		}
 		if _, err := tx.Exec(`UPDATE mail_identities SET email = ?, name = ?, signature_html = ?, reply_to = ?, is_default = ?, sort_order = ?,
-			signatures = ?, signature_new = ?, signature_reply = ?, signature_placement = ?
+			signatures = ?, signature_new = ?, signature_reply = ?, signature_placement = ?, delegation = ?
 			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder,
-			signaturesJSON(id.Signatures), id.SignatureNewID, id.SignatureReplyID, id.SignaturePlacement, id.ID); err != nil {
+			signaturesJSON(id.Signatures), id.SignatureNewID, id.SignatureReplyID, id.SignaturePlacement, id.Delegation, id.ID); err != nil {
 			return err
 		}
 		out = id

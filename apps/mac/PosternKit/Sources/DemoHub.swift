@@ -23,6 +23,7 @@ public final class DemoHub: @unchecked Sendable {
     private var drafts: [Object] = []
     private var uploads: [String: Object] = [:]
     private var cursor: Int64
+    private var dismissedNudges: Set<String> = []
 
     /// `snapshot`: the bundled demo.json. Its dates move so that it was captured just now.
     public init?(snapshot: Data, now: Date = Date()) {
@@ -155,7 +156,7 @@ public final class DemoHub: @unchecked Sendable {
         let body = raw.flatMap { try? JSONSerialization.jsonObject(with: $0) as? Object } ?? [:]
 
         switch (method, path.first ?? "", path.count) {
-        case ("GET", "info", 1): return ok(bootstrap["hub"] ?? [:])
+        case ("GET", "info", 1): return ok(hubInfo)
         case ("GET", "proxy", 2) where path[1] == "bimi": return (200, Data(Self.demoLogo.utf8))
         case ("PATCH", "folders", 2):
             var all = bootstrap["folders"] as? [Object] ?? []
@@ -173,6 +174,7 @@ public final class DemoHub: @unchecked Sendable {
             return ok(all[i])
         case ("GET", "sync", 2) where path[1] == "bootstrap":
             var b = bootstrap
+            b["hub"] = hubInfo
             b["cursor"] = cursor
             b["drafts"] = drafts
             b["settings"] = settings
@@ -278,6 +280,30 @@ public final class DemoHub: @unchecked Sendable {
         case ("GET", "attachments", 2):
             return file(path[1]).map { (200, $0) } ?? fail(404, "not_found", "This attachment is gone.")
         case ("POST", "uploads", 1): return ok(upload(raw ?? Data()))
+        case ("GET", "nudges", 1): return ok(["nudges": nudges()])
+        case ("POST", "nudges", 3) where path[2] == "dismiss":
+            dismissedNudges.insert(path[1])
+            return (204, Data())
+        case ("POST", "threads", 3) where path[2] == "cleanup":
+            // The demo's conversations quote nothing worth cleaning up.
+            return ok(["messageIds": [String]()])
+        case ("POST", "messages", 3) where path[2] == "react":
+            let now = APIJSON.formatDate(Date())
+            return ok(["id": "out_demo_reaction", "draftId": "drf_demo_reaction", "identityId": "", "subject": "", "to": [Any](), "status": "sent", "sendAt": now, "isUndoWindow": false, "createdAt": now])
+        case ("POST", "messages", 3) where path[2] == "read-receipt":
+            return ok(["state": body["send"] as? Bool == true ? "sent" : "declined"])
+        case ("GET", "contacts", 2) where path[1] == "lookup":
+            let email = (query["email"] ?? "").lowercased()
+            let all = (contacts as? Object)?["contacts"] as? [Object] ?? []
+            guard let c = all.first(where: { ($0["emails"] as? [String] ?? []).contains { $0.lowercased() == email } }) else {
+                return fail(404, "not_found", "Nobody has this address.")
+            }
+            let emails = Set((c["emails"] as? [String] ?? []).map { $0.lowercased() })
+            let recent = threads.filter { t in
+                (t["participants"] as? [Object] ?? []).contains { emails.contains(($0["email"] as? String ?? "").lowercased()) }
+            }.prefix(10)
+            return ok(["contact": c, "recentThreads": Array(recent), "recentFiles": [Any]()])
+        case ("POST", "templates", 3) where path[2] == "use": return ok(["attachments": [Any]()])
         default:
             return fail(409, "demo", "This isn’t part of the demo. Connect your own Hub to use it.")
         }
@@ -308,6 +334,26 @@ public final class DemoHub: @unchecked Sendable {
     }
 
     // MARK: Mail
+
+    /// The snapshot's HubInfo, with the features the demo can show.
+    private var hubInfo: Object {
+        var hub = bootstrap["hub"] as? Object ?? [:]
+        var caps = hub["capabilities"] as? [String] ?? []
+        for c in [MailCapability.nudges, MailCapability.threadCleanup, MailCapability.readReceipts, MailCapability.providerContacts, MailCapability.sendAndArchive]
+        where !caps.contains(c) { caps.append(c) }
+        hub["capabilities"] = caps
+        return hub
+    }
+
+    /// "No reply yet": the two newest conversations in Sent that ended with your message.
+    private func nudges() -> [Object] {
+        let roles = folderRoles
+        let sent = threads.filter { contains($0, view: "sent", roles: roles) && !dismissedNudges.contains($0["id"] as? String ?? "") }
+        return sent.prefix(2).map { t in
+            let msgs = messages[t["id"] as? String ?? ""] ?? []
+            return ["thread": t, "sentAt": t["lastMessageAt"] ?? APIJSON.formatDate(Date()), "to": msgs.last?["to"] ?? []]
+        }
+    }
 
     private var folderRoles: [String: String] {
         Dictionary((bootstrap["folders"] as? [Object] ?? []).compactMap { f in

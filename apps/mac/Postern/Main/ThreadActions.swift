@@ -87,6 +87,10 @@ struct ThreadActionsMenu: View {
                 let notifying = ts.allSatisfy(\.notifyReplies)
                 Button(notifying ? "Stop Notifying" : "Notify Me About Replies", systemImage: notifying ? "bell.slash" : "bell.badge") { model.toggleNotifyReplies(ids) }
             }
+            if ids.count == 1, let id = ids.first, model.canCleanUp(id) {
+                Divider()
+                Button("Clean Up Conversation…", systemImage: "sparkles") { model.startCleanUp(id) }
+            }
         }
     }
 }

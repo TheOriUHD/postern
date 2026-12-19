@@ -175,7 +175,7 @@ struct MailboxesView: View {
         case .backfilling: String(localized: "Downloading \(Int(m.backfillProgress * 100)) %")
         case .connecting: String(localized: "Connecting…")
         case .paused: String(localized: "Paused")
-        default: m.providerLabel
+        default: m.sharedVia.map { parent in String(localized: "Shared · via \(store.mailbox(parent)?.email ?? parent)") } ?? m.providerLabel
         }
     }
 

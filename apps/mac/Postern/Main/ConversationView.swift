@@ -147,7 +147,7 @@ struct ConversationView: View {
 
     /// Runs of three or more folded messages become one "N earlier messages" line.
     private var items: [ThreadDetailStore.Item] {
-        let shown = detail.messages.filter { !$0.isDraft }
+        let shown = detail.messages.filter { !$0.isDraft && !$0.isReaction }
         return ThreadDetailStore.items(shown, foldRead: !showFolded && store.settings.conversationView, isExpanded: detail.isExpanded)
     }
 
@@ -319,11 +319,18 @@ struct MessageView: View {
                     if let invite = message.invite {
                         InviteCardView(message: message, invite: invite, model: model).id(message.id)
                     }
+                    if case .loaded(let b) = detail.bodies[message.id], let rr = b.readReceipt, rr.isPending,
+                       store.settings.readReceipts != "never", store.hub?.has(MailCapability.readReceipts) == true {
+                        ReadReceiptBanner(message: message, api: store.api)
+                    }
                     bodyView
                     if !message.visibleAttachments.isEmpty {
                         AttachmentStrip(attachments: message.visibleAttachments, api: store.api,
                                         replyWith: { url in model.compose(ComposeRequest(kind: .reply(mode: .reply, messageId: message.id, threadId: detail.threadId), files: [url])) },
                                         newMessageWith: { url in model.compose(.new(files: [url])) })
+                    }
+                    if !message.reactions.isEmpty {
+                        ReactionChips(message: message, model: model)
                     }
                 }
                 .padding(.leading, 20 + 36 + 12)
@@ -430,6 +437,9 @@ struct MessageView: View {
             iconButton("arrowshape.turn.up.left", "Reply") { model.reply(.reply, to: message) }
             iconButton("arrowshape.turn.up.left.2", "Reply All") { model.reply(.replyAll, to: message) }
             iconButton("arrowshape.turn.up.right", "Forward") { model.reply(.forward, to: message) }
+            if model.canReact(to: message) {
+                ReactButton(message: message, model: model)
+            }
             if isDesigned && scheme == .dark {
                 iconButton(isDarkened ? "sun.max" : "moon", isDarkened ? "Show Original Colors" : "Show in Dark") { darkened = !isDarkened }
             }
@@ -646,6 +656,13 @@ struct MessageMenu: View {
         Button("Reply", systemImage: "arrowshape.turn.up.left") { model.reply(.reply, to: message) }
         Button(String(localized: "Reply All"), systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
         Button("Forward", systemImage: "arrowshape.turn.up.right") { model.reply(.forward, to: message) }
+        if model.canReact(to: message) {
+            Menu("React", systemImage: "face.smiling") {
+                ForEach(MessageReaction.palette, id: \.self) { e in
+                    Button(e) { model.react(e, to: message) }
+                }
+            }
+        }
         Divider()
         Button("Mark as Unread from Here", systemImage: "envelope.badge") { model.markUnreadFromHere(message) }
         Button("Copy Sender Address", systemImage: "doc.on.doc") {

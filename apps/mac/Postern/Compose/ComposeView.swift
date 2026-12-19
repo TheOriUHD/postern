@@ -95,6 +95,8 @@ struct ComposeView: View {
         case noSubject, attachment, confirmSend
         var id: Self { self }
     }
+    /// The send the confirmation dialog would continue is Send and archive.
+    @State private var pendingArchive = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -150,7 +152,7 @@ struct ComposeView: View {
         }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
             // Each answer is remembered, so every check is asked once, one after the other.
-            Button(c == .confirmSend ? "Send" : "Send Anyway") { startSend(skipping: answered.union([c])) }
+            Button(c == .confirmSend ? "Send" : "Send Anyway") { startSend(skipping: answered.union([c]), archive: pendingArchive) }
             Button("Cancel", role: .cancel) { answered = [] }
         } message: { c in
             switch c {
@@ -166,6 +168,7 @@ struct ComposeView: View {
             model.menuAction = nil
             switch a {
             case .send: startSend()
+            case .sendAndArchive: if model.canSendAndArchive { startSend(archive: true) }
             case .attach: importing = true
             case .link: openLinkSheet()
             case .sendLater: laterSheet = true
@@ -178,9 +181,17 @@ struct ComposeView: View {
                     laterSheet = false
                     startSend()
                 }
-                Button("Cancel", role: .cancel) { laterSheet = false }
-                    .keyboardShortcut(.cancelAction)
-                    .padding([.horizontal, .bottom], 14)
+                HStack {
+                    if model.canSendAndArchive {
+                        Toggle("Archive after sending", isOn: $model.archiveAfterSend)
+                            .toggleStyle(.checkbox)
+                            .accessibilityIdentifier("compose.archiveAfterSending")
+                    }
+                    Spacer()
+                    Button("Cancel", role: .cancel) { laterSheet = false }
+                        .keyboardShortcut(.cancelAction)
+                }
+                .padding([.horizontal, .bottom], 14)
             }
         }
         .disabled(model.phase == .sending)
@@ -286,7 +297,7 @@ struct ComposeView: View {
                         Button {
                             model.chooseIdentity(i.id)
                         } label: {
-                            if i.id == model.identityId { Label(i.label, systemImage: "checkmark") } else { Text(i.label) }
+                            if i.id == model.identityId { Label(Self.fromLabel(i), systemImage: "checkmark") } else { Text(Self.fromLabel(i)) }
                         }
                     }
                 }
@@ -296,11 +307,16 @@ struct ComposeView: View {
                 if let mb = model.identity.flatMap({ model.store.mailbox($0.mailboxId) }) {
                     Circle().fill(mb.swiftColor).frame(width: 8, height: 8)
                 }
-                Text(model.identity?.label ?? String(localized: "Choose a sender"))
+                Text(model.identity.map(Self.fromLabel) ?? String(localized: "Choose a sender"))
             }
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+    }
+
+    /// "Pat Doe <team@example.com> (on behalf)" for addresses sent on behalf of someone else.
+    static func fromLabel(_ i: Identity) -> String {
+        i.isOnBehalf ? String(localized: "\(i.label) (on behalf)") : i.label
     }
 
     /// Mail's Signature pop-up: None, or the signature of any of your addresses.
@@ -363,8 +379,14 @@ struct ComposeView: View {
         ToolbarItem(placement: .navigation) {
             SendSplitButton(model: model, send: { startSend() })
         }
+        if model.canSendAndArchive {
+            ToolbarItem(placement: .navigation) {
+                SendAndArchiveButton(model: model) { startSend(archive: true) }
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             formatBarToggle
+            ComposeOptionsMenu(model: model)
             TemplatesMenu(model: model)
             RemindMenu(model: model)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
@@ -390,6 +412,10 @@ struct ComposeView: View {
     private var inlineBar: some View {
         HStack(spacing: 14) {
             SendSplitButton(model: model, send: { startSend() })
+            if model.canSendAndArchive {
+                SendAndArchiveButton(model: model) { startSend(archive: true) }
+                    .labelStyle(.titleAndIcon)
+            }
             if let at = model.sendAt {
                 Text(at.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption)
@@ -402,6 +428,8 @@ struct ComposeView: View {
                 .help("Attach Files (⇧⌘A)")
             DeviceImportButton(editor: model.editor)
             TemplatesMenu(model: model)
+                .menuStyle(.borderlessButton)
+            ComposeOptionsMenu(model: model)
                 .menuStyle(.borderlessButton)
             formatBarToggle
             Spacer()
@@ -491,7 +519,8 @@ struct ComposeView: View {
 
     // MARK: Send
 
-    func startSend(skipping: Set<ConfirmSend> = []) {
+    func startSend(skipping: Set<ConfirmSend> = [], archive: Bool = false) {
+        pendingArchive = archive
         let problems = model.problems()
         if problems.contains(.noRecipients) {
             blocking = String(localized: "Add at least one recipient.")
@@ -513,9 +542,14 @@ struct ComposeView: View {
         if model.confirmsBeforeSend, !skipping.contains(.confirmSend) { confirm = .confirmSend; return }
         answered = []
         Task {
-            guard let item = await model.send() else { return }
+            guard let item = await model.send(archive: archive) else { return }
             close()
             Self.announce(item, model: model)
+            // Send and archive: the window moves on from the conversation now, as after Archive
+            // (the Hub archives it once the message has gone out).
+            if item.archive, item.isUndoWindow || item.sendAt <= Date().addingTimeInterval(60), let threadId = model.threadId {
+                WindowModel.active?.archivedBySending(threadId)
+            }
         }
     }
 
@@ -529,6 +563,8 @@ struct ComposeView: View {
                 let d = try await store.api.cancelOutbox(item.id)
                 store.noteDraft(d)
                 ComposeRouter.shared.open(.init(kind: .draft(id: d.id)))
+                // Send and archive called back: the conversation stays where it was.
+                if item.archive { await WindowModel.active?.list.refresh() }
             } catch {
                 ToastCenter.shared.show(String(localized: "Too late to call it back: \(error.localizedDescription)"))
             }
@@ -582,6 +618,9 @@ struct SendSplitButton: View {
                     Button("\(p.label) — \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") { model.sendAt = p.date }
                 }
                 Button("Pick a Date and Time…") { custom = true }
+                if model.canSendAndArchive {
+                    Toggle("Archive after sending", isOn: $model.archiveAfterSend)
+                }
             }
             if model.sendAt != nil {
                 Divider()
@@ -606,6 +645,40 @@ struct SendSplitButton: View {
                 model.sendAt = d
                 custom = false
             }
+        }
+    }
+}
+
+/// Send and archive (⌘⇧↩, Message menu): for replies and forwards when the setting is on.
+struct SendAndArchiveButton: View {
+    @Bindable var model: ComposeModel
+    let send: () -> Void
+
+    var body: some View {
+        Button(action: send) {
+            Label("Send and Archive", systemImage: "archivebox")
+        }
+        .help("Send and archive the conversation (⇧⌘↩)")
+        .accessibilityIdentifier("compose.sendAndArchive")
+        .disabled(model.phase == .sending || model.phase == .loading)
+    }
+}
+
+/// Options for this message: Request Read Receipt.
+struct ComposeOptionsMenu: View {
+    @Bindable var model: ComposeModel
+
+    var body: some View {
+        if model.canRequestReadReceipt {
+            Menu {
+                Toggle("Request Read Receipt", isOn: $model.requestReadReceipt)
+                    .accessibilityIdentifier("compose.requestReadReceipt")
+            } label: {
+                Label("Options", systemImage: model.requestReadReceipt ? "checkmark.seal.fill" : "checkmark.seal")
+            }
+            .menuIndicator(.hidden)
+            .help(model.requestReadReceipt ? "Options: a read receipt is requested" : "Options")
+            .accessibilityIdentifier("compose.options")
         }
     }
 }
@@ -974,7 +1047,9 @@ private struct AttachmentTray: View {
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))
                     }
                     ForEach(model.attachments) { a in
-                        AttachmentTile(attachment: a, retry: { model.retry(a.id) }, remove: { model.remove(a.id) })
+                        AttachmentTile(attachment: a, retry: { model.retry(a.id) }, remove: { model.remove(a.id) },
+                                       shareLink: model.canShareAsLink ? { model.shareAsLink(a.id) } : nil,
+                                       allowLinks: model.canAllowLinks ? (model.allowLinksTitle, { model.allowLinks() }) : nil)
                     }
                 }
                 .padding(.vertical, 2)
@@ -1000,6 +1075,10 @@ private struct AttachmentTile: View {
     let attachment: ComposeAttachment
     let retry: () -> Void
     let remove: () -> Void
+    /// The mailbox can put files in OneDrive / Google Drive: send this one as a link.
+    var shareLink: (() -> Void)?
+    /// The mailbox could, once allowed: "Allow OneDrive links…".
+    var allowLinks: (String, () -> Void)?
     @State private var hover = false
 
     var body: some View {
@@ -1011,14 +1090,25 @@ private struct AttachmentTile: View {
                 Text(attachment.filename).lineLimit(1).truncationMode(.middle)
                 switch attachment.state {
                 case .uploading: Text("Uploading…").foregroundStyle(.secondary)
+                case .sharing: Text("Sharing as a link…").foregroundStyle(.secondary)
                 case .done: Text(attachment.size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
-                case .failed(let m): Text(m).foregroundStyle(.red).lineLimit(1)
+                case .failed(let m): Text(m).foregroundStyle(.red).lineLimit(2).help(m)
                 }
             }
             .font(.caption)
-            .frame(maxWidth: 170, alignment: .leading)
-            if case .uploading = attachment.state { ProgressView().controlSize(.mini) }
-            if case .failed = attachment.state {
+            .frame(maxWidth: 190, alignment: .leading)
+            if attachment.state == .uploading || attachment.state == .sharing { ProgressView().controlSize(.mini) }
+            if attachment.tooLarge, attachment.state != .sharing {
+                if let shareLink {
+                    Button("Share as Link", action: shareLink)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("compose.attachment.shareLink")
+                } else if let allowLinks {
+                    Button(allowLinks.0, action: allowLinks.1)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("compose.attachment.allowLinks")
+                }
+            } else if case .failed = attachment.state {
                 Button(action: retry) { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
                     .help("Try Again")
@@ -1037,6 +1127,12 @@ private struct AttachmentTile: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.06)))
         .contrastEdge(cornerRadius: 8)
         .onHover { hover = $0 }
+        .contextMenu {
+            if let shareLink, !attachment.tooLarge, attachment.upload != nil || attachment.data != nil, attachment.state != .sharing {
+                Button("Share as Link Instead", systemImage: "link", action: shareLink)
+            }
+            Button("Remove", systemImage: "xmark", action: remove)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("compose.attachment")
     }

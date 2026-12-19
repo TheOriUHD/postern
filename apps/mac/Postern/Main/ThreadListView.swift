@@ -147,11 +147,19 @@ struct ThreadListView: View {
         return out
     }
 
+    /// "No reply yet" sits on the unfiltered Inbox only.
+    private var showsNudges: Bool {
+        model.sidebar == .inbox && model.activeSearch == nil && model.split == nil && model.nudges.enabled && !model.nudges.nudges.isEmpty
+    }
+
     @ViewBuilder
     private func threadList(_ list: ThreadListStore) -> some View {
         let extras = model.searchExtras
         let top = extras?.top ?? []
         List(selection: $model.selection) {
+            if showsNudges {
+                NudgesSection(model: model, nudges: model.nudges)
+            }
             if !top.isEmpty {
                 let topIds = Set(top.map(\.id))
                 let rest = list.threads.filter { !topIds.contains($0.id) }

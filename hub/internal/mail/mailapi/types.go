@@ -44,6 +44,8 @@ type Identity struct {
 	// SignaturePlacement: "above" (default) or "below" the quoted text in
 	// replies and forwards.
 	SignaturePlacement string `json:"signaturePlacement"`
+	// Delegation: "sendAs" | "onBehalf" (Microsoft shared mailboxes); "" = own address.
+	Delegation string `json:"delegation,omitempty"`
 }
 
 // Signature is one named signature of an identity.
@@ -195,12 +197,25 @@ type Message struct {
 	BodyState       string            `json:"bodyState"` // available | fetchable | unavailable
 	// Brand: the sender's BIMI logo, only on mail that passed DMARC.
 	Brand *Brand `json:"brand,omitempty"`
+	// Reactions to this message (reaction mails in the conversation and,
+	// on Microsoft mailboxes, Outlook reactions).
+	Reactions []MessageReaction `json:"reactions,omitempty"`
+	// IsReaction: this message is itself a reaction to another one.
+	IsReaction bool `json:"isReaction,omitempty"`
 }
 
 // Brand is protocol Message.brand.
 type Brand struct {
 	Logo     string `json:"logo"`
 	Verified bool   `json:"verified"`
+}
+
+// MessageReaction is protocol MessageReaction.
+type MessageReaction struct {
+	Emoji string    `json:"emoji"`
+	From  []Address `json:"from"`
+	Count int       `json:"count"`
+	Mine  bool      `json:"mine"`
 }
 
 // ThreadSummary is protocol ThreadSummary.
@@ -274,7 +289,10 @@ type DraftInput struct {
 	// can build it without having the original (direct mode).
 	InReplyToHeader  string   `json:"inReplyToHeader,omitempty"`
 	ReferencesHeader []string `json:"referencesHeader,omitempty"`
-	BaseUpdatedAt    string   `json:"baseUpdatedAt,omitempty"`
+	// RequestReadReceipt asks the recipients for a read receipt
+	// (Disposition-Notification-To: the sender).
+	RequestReadReceipt bool   `json:"requestReadReceipt,omitempty"`
+	BaseUpdatedAt      string `json:"baseUpdatedAt,omitempty"`
 }
 
 // Draft is protocol Draft.
@@ -294,6 +312,7 @@ type Draft struct {
 	IncludeOriginalAttachments bool      `json:"includeOriginalAttachments,omitempty"`
 	InReplyToHeader            string    `json:"inReplyToHeader,omitempty"`
 	ReferencesHeader           []string  `json:"referencesHeader,omitempty"`
+	RequestReadReceipt         bool      `json:"requestReadReceipt,omitempty"`
 	ThreadID                   string    `json:"threadId,omitempty"`
 	CreatedAt                  string    `json:"createdAt"`
 	UpdatedAt                  string    `json:"updatedAt"`
@@ -315,6 +334,8 @@ type OutboxItem struct {
 	Error         string    `json:"error,omitempty"`
 	SentMessageID string    `json:"sentMessageId,omitempty"`
 	CreatedAt     string    `json:"createdAt"`
+	// Archive: the conversation is archived once this is sent.
+	Archive bool `json:"archive,omitempty"`
 }
 
 // Template is protocol Template.
@@ -325,6 +346,8 @@ type Template struct {
 	Subject   string `json:"subject,omitempty"`
 	HTML      string `json:"html"`
 	SortOrder int    `json:"sortOrder"`
+	// Attachments are the template's files (capability "templateAttachments").
+	Attachments []Upload `json:"attachments,omitempty"`
 }
 
 // RuleActions is protocol RuleActions.

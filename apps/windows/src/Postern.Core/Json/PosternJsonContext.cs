@@ -67,6 +67,14 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(RuleRunResult))]
 [JsonSerializable(typeof(ServerFilterList))]
 [JsonSerializable(typeof(OutOfOffice))]
+[JsonSerializable(typeof(NudgeList))]
+[JsonSerializable(typeof(CloudLink))]
+[JsonSerializable(typeof(AliasList))]
+[JsonSerializable(typeof(PersonCard))]
+[JsonSerializable(typeof(Contact))]
+[JsonSerializable(typeof(ThreadCleanupResult))]
+[JsonSerializable(typeof(TemplateUseResult))]
+[JsonSerializable(typeof(ReadReceiptAnswer))]
 public sealed partial class PosternJsonContext : JsonSerializerContext;
 
 /// <summary>{"mailboxes":[…]} (GET /api/v1/mailboxes).</summary>

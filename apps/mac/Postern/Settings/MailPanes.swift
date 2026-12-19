@@ -1,5 +1,6 @@
 import PosternKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Identities & signatures
 
@@ -12,6 +13,7 @@ struct IdentitiesPane: View {
     @State private var newName = ""
     @State private var action = SettingsAction()
     @State private var deleting: SettingsIdentity?
+    @State private var finding: AccountsMailbox?
 
     var body: some View {
         Form {
@@ -30,7 +32,7 @@ struct IdentitiesPane: View {
                     let mine = list.filter { $0.mailboxId == mb.id }.sorted { ($0.isDefault ? 0 : 1, $0.sortOrder) < ($1.isDefault ? 0 : 1, $1.sortOrder) }
                     Section {
                         ForEach(mine) { i in
-                            IdentityEditor(identity: i, canDelete: mine.count > 1, onChange: { await load() }, onDelete: { deleting = i })
+                            IdentityEditor(identity: i, mailbox: mb, canDelete: mine.count > 1, onChange: { await load() }, onDelete: { deleting = i })
                         }
                         if addingTo == mb.id {
                             HStack {
@@ -41,8 +43,15 @@ struct IdentitiesPane: View {
                                     .disabled(newEmail.trimmingCharacters(in: .whitespaces).isEmpty || action.busy)
                             }
                         } else {
-                            Button { newEmail = ""; newName = ""; addingTo = mb.id } label: { Label("Add an Address", systemImage: "plus") }
-                                .buttonStyle(.borderless)
+                            HStack(spacing: 16) {
+                                Button { newEmail = ""; newName = ""; addingTo = mb.id } label: { Label("Add an Address", systemImage: "plus") }
+                                    .buttonStyle(.borderless)
+                                if store.hub?.has(MailCapability.aliasDiscovery) == true {
+                                    Button { finding = mb } label: { Label("Find Addresses…", systemImage: "magnifyingglass") }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityIdentifier("identities.findAddresses")
+                                }
+                            }
                         }
                     } header: {
                         HStack(spacing: 6) {
@@ -55,6 +64,7 @@ struct IdentitiesPane: View {
         }
         .formStyle(.grouped)
         .task { await load() }
+        .sheet(item: $finding) { mb in FindAddressesSheet(mailbox: mb) { await load() } }
         .confirmationDialog("Delete \(deleting?.email ?? "")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { i in
             Button("Delete Address", role: .destructive) {
                 action.run(fallback: String(localized: "The address wasn't deleted. Try again.")) {
@@ -87,6 +97,7 @@ struct IdentitiesPane: View {
 
 private struct IdentityEditor: View {
     var identity: SettingsIdentity
+    var mailbox: AccountsMailbox
     var canDelete: Bool
     var onChange: () async -> Void
     var onDelete: () -> Void
@@ -119,6 +130,20 @@ private struct IdentityEditor: View {
                        validate: { v in v.isEmpty || SettingsEmail.isValid(v) ? nil : String(localized: "Enter a full email address, or leave it empty.") }) { v in
                 _ = try await store.api.updateIdentity(identity.id, replyTo: v)
                 await onChange()
+            }
+            if delegates {
+                Picker("Send", selection: Binding(get: { identity.delegation ?? "sendAs" }, set: { v in
+                    action.run(fallback: String(localized: "That wasn't saved. Try again.")) {
+                        _ = try await store.api.setIdentityDelegation(identity.id, v)
+                        await onChange()
+                    }
+                })) {
+                    Text("Send as").tag("sendAs")
+                    Text("Send on behalf of").tag("onBehalf")
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .help("Send as: the mail shows only this address. On behalf of: it shows that you sent it for this address.")
             }
             SignaturesEditor(identity: identity, onChange: onChange)
         }
@@ -258,6 +283,14 @@ private struct SignaturesEditor: View {
             savedNote = true
             await onChange()
         }
+    }
+
+    /// Someone else's address (a shared mailbox, or a Microsoft address that isn't the
+    /// mailbox's own): sent as it, or on its behalf.
+    private var delegates: Bool {
+        guard store.hub?.has(MailCapability.sharedMailboxes) == true else { return identity.delegation != nil }
+        return mailbox.sharedVia != nil || (mailbox.provider == "microsoft" && identity.email.caseInsensitiveCompare(mailbox.email) != .orderedSame)
+            || identity.delegation != nil
     }
 }
 
@@ -807,7 +840,29 @@ private struct TemplateEditor: View {
     @State private var subject = ""
     @State private var body_: SignatureEditorModel?
     @State private var action = SettingsAction()
+    /// The template's files (capability "templateAttachments"), uploaded as they are added.
+    @State private var files: [Upload] = []
+    @State private var uploading = 0
+    @State private var addingFiles = false
 
+    private var hasFiles: Bool { store.hub?.has(MailCapability.templateAttachments) == true }
+
+    /// The placeholders, by name: filled in when the template is inserted (TemplateFill).
+    private static var placeholders: [(String, String)] {
+        [
+            (String(localized: "First name"), String(localized: "{first name}")),
+            (String(localized: "Last name"), String(localized: "{last name}")),
+            (String(localized: "Full name"), String(localized: "{full name}")),
+            (String(localized: "Email address"), String(localized: "{email}")),
+            (String(localized: "My name"), String(localized: "{my name}")),
+            (String(localized: "My first name"), String(localized: "{my first name}")),
+            (String(localized: "My email address"), String(localized: "{my email}")),
+            (String(localized: "Date"), String(localized: "{date}")),
+            (String(localized: "Weekday"), String(localized: "{weekday}")),
+            (String(localized: "Time"), String(localized: "{time}")),
+            (String(localized: "Cursor position"), "{cursor}"),
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -821,31 +876,105 @@ private struct TemplateEditor: View {
             }
             .formStyle(.columns)
             if let body_ { SignatureEditorView(model: body_, minHeight: 200) } else { Spacer(minLength: 200) }
+            HStack(alignment: .firstTextBaseline) {
+                Text("Placeholders like {first name} are filled in when you insert the template.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Menu("Insert Placeholder") {
+                    ForEach(Self.placeholders, id: \.1) { p in
+                        Button { body_?.insertText(p.1) } label: { Text(verbatim: "\(p.0)  \(p.1)") }
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityIdentifier("template.placeholders")
+            }
+            if hasFiles { filesList }
             SettingsFieldError(message: action.error)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") {
                     action.run(fallback: String(localized: "The template wasn't saved. Try again.")) {
-                        _ = try await store.api.saveTemplate(id: template?.id, name: name.trimmingCharacters(in: .whitespaces),
-                                                             shortcut: shortcut.hasPrefix(";") ? String(shortcut.dropFirst()) : shortcut,
-                                                             subject: subject.trimmingCharacters(in: .whitespaces), html: body_?.html ?? "")
+                        let saved = try await store.api.saveTemplate(id: template?.id, name: name.trimmingCharacters(in: .whitespaces),
+                                                                     shortcut: shortcut.hasPrefix(";") ? String(shortcut.dropFirst()) : shortcut,
+                                                                     subject: subject.trimmingCharacters(in: .whitespaces), html: body_?.html ?? "")
+                        if hasFiles, files.map(\.id) != saved.attachments.map(\.id) {
+                            _ = try await store.api.setTemplateFiles(saved.id, uploadIds: files.map(\.id))
+                        }
                         done(true)
                         dismiss()
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || action.busy)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || action.busy || uploading > 0)
             }
         }
         .padding(20)
-        .frame(width: 560, height: 480)
+        .frame(width: 560, height: hasFiles ? 590 : 510)
         .onAppear {
             name = template?.name ?? ""
             shortcut = template?.shortcut ?? ""
             subject = template?.subject ?? ""
             if body_ == nil {
                 body_ = SignatureEditorModel(html: template?.html ?? "", api: store.api, placeholder: String(localized: "The text of the template"), pictures: false)
+            }
+            files = template?.attachments ?? []
+        }
+        .fileImporter(isPresented: $addingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { add(urls) }
+        }
+    }
+
+    /// Files that come with the template: added to the message each time it is inserted.
+    private var filesList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Files").font(.callout).foregroundStyle(.secondary)
+                if uploading > 0 { ProgressView().controlSize(.mini) }
+                Spacer()
+                Button("Add Files…") { addingFiles = true }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("template.addFiles")
+            }
+            if files.isEmpty {
+                Text("No files. Files you add here are attached each time you insert the template.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(files) { f in
+                HStack(spacing: 6) {
+                    Image(systemName: "paperclip").foregroundStyle(.secondary)
+                    Text(f.filename).lineLimit(1).truncationMode(.middle)
+                    Text(f.size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { files.removeAll { $0.id == f.id } } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help("Remove")
+                        .accessibilityLabel("Remove \(f.filename)")
+                }
+                .font(.callout)
+            }
+        }
+    }
+
+    private func add(_ urls: [URL]) {
+        for url in urls {
+            let access = url.startAccessingSecurityScopedResource()
+            let data = try? Data(contentsOf: url)
+            if access { url.stopAccessingSecurityScopedResource() }
+            guard let data else { continue }
+            let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
+            uploading += 1
+            Task {
+                defer { uploading -= 1 }
+                do {
+                    files.append(try await store.api.upload(data: data, filename: url.lastPathComponent, contentType: type))
+                } catch {
+                    action.error = String(localized: "Couldn't add \(url.lastPathComponent): \(SettingsErrorText.describe(error))")
+                }
             }
         }
     }

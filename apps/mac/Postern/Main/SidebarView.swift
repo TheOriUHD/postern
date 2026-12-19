@@ -168,6 +168,12 @@ struct SidebarView: View {
         }
     }
 
+    /// "team@example.com — Shared · via pat@example.com" for shared mailboxes.
+    private func sharedHelp(_ mb: Mailbox) -> String {
+        guard let via = mb.sharedVia else { return mb.email }
+        return "\(mb.email) — " + String(localized: "Shared · via \(store.mailbox(via)?.email ?? via)")
+    }
+
     @ViewBuilder
     private func mailboxRow(_ mb: Mailbox) -> some View {
         let tree = folderNodes(mb.id)
@@ -177,7 +183,7 @@ struct SidebarView: View {
             .modifier(ThreadDropTarget(model: model, action: { ids in model.moveToInbox(ids, of: mb) },
                                        folderAction: { id in model.nest(folder: id, into: nil) }))
             .contextMenu { MailboxFolderMenu(model: model, mailbox: mb) }
-            .help(mb.status == .authError ? (mb.statusMessage ?? String(localized: "This mailbox needs you to sign in again on your Hub.")) : mb.email)
+            .help(mb.status == .authError ? (mb.statusMessage ?? String(localized: "This mailbox needs you to sign in again on your Hub.")) : sharedHelp(mb))
         if tree.isEmpty {
             label
         } else {

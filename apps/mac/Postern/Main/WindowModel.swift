@@ -79,6 +79,8 @@ enum PendingConfirmation: Identifiable {
     case reportPhishing(Set<ID>, reported: Bool)
     /// Empty Trash / Empty Junk: the view and how many conversations are in it (nil: more than loaded).
     case empty(view: String, count: Int?)
+    /// Conversation clean up: move this many messages of the thread to Trash.
+    case cleanUp(ID, Int)
 
     var id: String {
         switch self {
@@ -87,6 +89,7 @@ enum PendingConfirmation: Identifiable {
         case .block: "block"
         case .reportPhishing: "phishing"
         case .empty: "empty"
+        case .cleanUp: "cleanUp"
         }
     }
 }
@@ -170,6 +173,8 @@ final class WindowModel {
     var sourceMessage: Message?
     /// The reply being written under the open conversation.
     private(set) var inlineReply: ComposeModel?
+    /// "No reply yet" at the top of the Inbox.
+    let nudges: NudgeStore
 
     @ObservationIgnored weak var undoManager: UndoManager?
     @ObservationIgnored private var markReadTask: Task<Void, Never>?
@@ -181,6 +186,7 @@ final class WindowModel {
         let start = restore ?? .inbox
         sidebar = start
         list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))
+        nudges = NudgeStore(store: store)
         let q = query
         if q != list.query { list = ThreadListStore(store: store, query: q) }
     }
@@ -193,6 +199,7 @@ final class WindowModel {
         started = true
         QuickStepCenter.shared.attach(store.api)
         let l = list
+        nudges.start()
         Task {
             await l.load()
             #if DEBUG
@@ -215,6 +222,7 @@ final class WindowModel {
     func close() {
         list.close()
         searchExtras?.close()
+        nudges.close()
         detail?.close()
         markReadTask?.cancel()
     }
@@ -381,6 +389,7 @@ final class WindowModel {
         try? await store.api.checkMail()
         await store.pull()
         await list.refresh()
+        await nudges.load()
     }
 
     // MARK: Titles

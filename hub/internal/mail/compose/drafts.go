@@ -30,6 +30,14 @@ type draftData struct {
 	// Reply headers from the engine that created the reply (direct mode).
 	InReplyToHeader  string   `json:"inReplyToHeader,omitempty"`
 	ReferencesHeader []string `json:"referencesHeader,omitempty"`
+	// RequestReadReceipt adds Disposition-Notification-To (the sender).
+	RequestReadReceipt bool `json:"requestReadReceipt,omitempty"`
+
+	// Kind marks a message the Hub writes itself ("reaction", "receipt"):
+	// it goes straight to the outbox and is never shown as a draft.
+	Kind    string       `json:"kind,omitempty"`
+	Emoji   string       `json:"emoji,omitempty"`   // kind "reaction"
+	Receipt *receiptData `json:"receipt,omitempty"` // kind "receipt"
 }
 
 type draftRow struct {
@@ -61,6 +69,7 @@ func (r *draftRow) toAPI() mailapi.Draft {
 		IncludeOriginalAttachments: r.Data.IncludeOriginalAttachments,
 		InReplyToHeader:            r.Data.InReplyToHeader,
 		ReferencesHeader:           r.Data.ReferencesHeader,
+		RequestReadReceipt:         r.Data.RequestReadReceipt,
 		ThreadID:                   r.ThreadID,
 		CreatedAt:                  r.CreatedAt,
 		UpdatedAt:                  r.UpdatedAt,
@@ -223,6 +232,8 @@ func (s *Service) validateDraftInput(ctx context.Context, userID string, in *mai
 		Subject: cleanHeaderText(in.Subject),
 		HTML:    in.HTML,
 		Text:    in.Text,
+
+		RequestReadReceipt: in.RequestReadReceipt,
 	}
 	if len(d.To)+len(d.Cc)+len(d.Bcc) > maxRecipients {
 		return nil, httpx.BadRequest("Too many recipients (at most %d)", maxRecipients)

@@ -15,7 +15,7 @@ namespace Postern.App.Views.Settings;
 /// drawn signature, saved with "Save signature"); make one the default, delete the others, add
 /// an alias.
 /// </summary>
-public sealed class IdentitiesPage : SettingsPage
+public sealed partial class IdentitiesPage : SettingsPage
 {
     private readonly ContentControl _body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly Loader<List<JsonObject>> _load;
@@ -222,6 +222,7 @@ public sealed class IdentitiesPage : SettingsPage
             ("name", S(i, "name"), () => NameRow(id, S(i, "name"))),
             ("reply", S(i, "replyTo"), () => ReplyRow(id, S(i, "replyTo"))),
             ("signature", "", () => SignatureRow(id, S(i, "signatureHtml"))),
+            .. DelegationRows(i),
         ]);
         // A signature changed elsewhere shows here, unless this one has unsaved changes.
         if (_signatures.TryGetValue(id, out var sig) && !sig.Dirty && sig.Shown != S(i, "signatureHtml"))
@@ -509,8 +510,14 @@ public sealed class IdentitiesPage : SettingsPage
             _addBusy = false;
             if (_load.Data is not null) _load.Render();
         }, ButtonKind.Standard, Glyphs.Add, "identities-add-" + mb.Id);
-        b.HorizontalAlignment = HorizontalAlignment.Right;
-        return b;
+        if (FindButton(mb) is not { } find)
+        {
+            b.HorizontalAlignment = HorizontalAlignment.Right;
+            return b;
+        }
+        var row = SettingsUi.HStack(8, find, b);
+        row.HorizontalAlignment = HorizontalAlignment.Right;
+        return row;
     }
 
     private FrameworkElement AddForm(Mailbox mb)

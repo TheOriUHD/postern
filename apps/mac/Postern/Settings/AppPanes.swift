@@ -416,6 +416,18 @@ struct ReadingPane: View {
                     Text("Screener")
                     Text("Holds mail from first-time senders until you let them in.")
                 }
+                if store.hub?.has(MailCapability.nudges) == true {
+                    Toggle(isOn: store.binding(\.nudges, .nudges)) {
+                        Text("Suggest following up on mail without a reply")
+                        Text("Shows “No reply yet” at the top of your Inbox.")
+                    }
+                }
+                if store.hub?.has(MailCapability.readReceipts) == true {
+                    Picker("Read receipts", selection: store.binding(\.readReceipts, .readReceipts)) {
+                        Text("Ask me").tag(SettingsAccount.ReadReceipts.ask)
+                        Text("Never send").tag(SettingsAccount.ReadReceipts.never)
+                    }
+                }
             }
             Section {
                 Picker("Swipe left", selection: store.binding(\.swipeLeft, .swipeLeft)) {
@@ -475,6 +487,15 @@ struct ReadingPane: View {
                 Toggle(isOn: store.binding(\.confirmBeforeSend, .confirmBeforeSend)) {
                     Text("Confirm before sending")
                     Text("Asks “Send this message?” with the recipients first.")
+                }
+                if store.hub?.has(MailCapability.sendAndArchive) == true {
+                    Toggle(isOn: store.binding(\.sendAndArchive, .sendAndArchive)) {
+                        Text("Send and archive")
+                        Text("Show a Send and archive button when you reply or forward. The conversation is archived once the message has gone out.")
+                    }
+                }
+                if store.hub?.has(MailCapability.readReceipts) == true {
+                    Toggle("Request read receipts for new messages", isOn: store.binding(\.requestReadReceipts, .requestReadReceipts))
                 }
             }
             PhishingReportSection()

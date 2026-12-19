@@ -62,6 +62,15 @@ type AccountSettings struct {
 	WarnExternalRecipients bool   `json:"warnExternalRecipients"`
 	ConfirmBeforeSend      bool   `json:"confirmBeforeSend"`
 	PhishingReportAddress  string `json:"phishingReportAddress"`
+	// SendAndArchive: replies and forwards offer "Send and archive".
+	SendAndArchive bool `json:"sendAndArchive"`
+	// ReadReceipts: "ask" shows a prompt for read-receipt requests, "never"
+	// ignores them. Receipts are never sent automatically.
+	ReadReceipts string `json:"readReceipts"`
+	// RequestReadReceipts: new messages start with a read receipt requested.
+	RequestReadReceipts bool `json:"requestReadReceipts"`
+	// Nudges: "No reply yet" suggestions for sent mail (GET /nudges).
+	Nudges bool `json:"nudges"`
 }
 
 // DeviceSettings mirrors the protocol DeviceSettings.
@@ -115,6 +124,10 @@ func DefaultAccountSettings() AccountSettings {
 		StripLinkTracking:     true,
 		// On: a cheap check that catches the most common misdirected mail.
 		WarnExternalRecipients: true,
+		SendAndArchive:         false,
+		ReadReceipts:           "ask",
+		RequestReadReceipts:    false,
+		Nudges:                 true,
 	}
 }
 
@@ -285,6 +298,10 @@ func accountValidators(cur AccountSettings) map[string]validator {
 		"warnExternalRecipients": boolean,
 		"confirmBeforeSend":      boolean,
 		"phishingReportAddress":  optionalEmail,
+		"sendAndArchive":         boolean,
+		"readReceipts":           enumOf("ask", "never"),
+		"requestReadReceipts":    boolean,
+		"nudges":                 boolean,
 	}
 }
 

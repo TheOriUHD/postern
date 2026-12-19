@@ -6,6 +6,7 @@ import "./styles/base.css";
 import "./styles/app.css";
 import "./styles/compose.css";
 import "./styles/pages.css";
+import "./styles/extras.css";
 import { Fragment, StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";

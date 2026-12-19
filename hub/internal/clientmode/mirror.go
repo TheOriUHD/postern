@@ -642,7 +642,8 @@ const defaultAccountSettings = `{"theme":"system","accent":"#3b6cf6","density":"
 	`"screener":false,"swipeLeft":"archive","swipeRight":"read","shortcuts":"default","customShortcuts":{},"notifyMode":"all",` +
 	`"quietHours":{"enabled":false,"start":"22:00","end":"07:00"},"notifyPreviewOnMobile":false,"defaultReply":"reply",` +
 	`"sendShortcut":"mod+enter","afterArchive":"next","language":"system","timeFormat":"system","aiEnabled":false,"hubMailCopy":"auto","timeZone":"",` +
-	`"stripLinkTracking":true,"warnExternalRecipients":true,"confirmBeforeSend":false,"phishingReportAddress":""}`
+	`"stripLinkTracking":true,"warnExternalRecipients":true,"confirmBeforeSend":false,"phishingReportAddress":"",` +
+	`"sendAndArchive":false,"readReceipts":"ask","requestReadReceipts":false,"nudges":true}`
 
 const defaultDeviceSettings = `{"notifications":true,"sound":true,"cacheDays":90,"appLock":false,"imagesThroughHub":false}`
 

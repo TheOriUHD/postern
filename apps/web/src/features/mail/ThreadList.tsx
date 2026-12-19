@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useCollection, useConnection, useDateFormat, useHasCapability, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { clearSelection, setSidebarCollapsed, toggleQuickFilter, ui, useMailRoute, type AnyView } from "../../app/ui";
+import { NudgesSection } from "./Nudges";
 import { cx, IconButton, Keys, Menu, MenuChips, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
 import { useConfirm } from "../../components/confirm";
 import { useUpdateSettings } from "../settings/common";
@@ -809,6 +810,7 @@ export function ThreadList() {
         )}
         {isInbox && !route.split && sortedMailboxes.length > 1 && <UnreadSpectrum mailboxes={sortedMailboxes} counts={counts} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
         {isInbox && settings.splitInbox && <SplitTabs counts={listCounts} split={route.split} onPick={(s) => route.setFilter({ split: s })} />}
+        {isInbox && !route.split && !route.mailbox && <NudgesSection refreshKey={`${ids.length}:${ids[0] ?? ""}`} />}
       </header>
       <div
         ref={parentRef}

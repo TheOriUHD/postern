@@ -17,7 +17,7 @@ struct MailboxSettingsList: View {
                         Circle().fill(Color(hex: m.color)).frame(width: 10, height: 10)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.email).lineLimit(1)
-                            Text(m.status == .authError ? m.statusMessage ?? String(localized: "Sign in again") : m.providerLabel)
+                            Text(m.status == .authError ? m.statusMessage ?? String(localized: "Sign in again") : model.sharedSubtitle(m) ?? m.providerLabel)
                                 .font(.footnote)
                                 .foregroundStyle(m.status == .authError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                         }
@@ -39,6 +39,8 @@ private struct MailboxDetail: View {
     @State private var name = ""
     @State private var confirmRemove = false
     @State private var signingIn = false
+    /// The provider's page asking for more access.
+    @State private var consent: URL?
     @Environment(\.dismiss) private var dismiss
 
     private var mailbox: AccountsMailbox? { model.mailboxes.first { $0.id == id } }
@@ -49,15 +51,24 @@ private struct MailboxDetail: View {
                 Section {
                     LabeledContent("Address", value: m.email)
                     LabeledContent("Provider", value: m.providerLabel)
+                    if let shared = model.sharedSubtitle(m) { Text(shared).foregroundStyle(.secondary) }
                     TextField("Name", text: $name)
                         .onSubmit { Task { await model.rename(id, name) } }
                 }
                 Section {
                     LabeledContent("Mail", value: m.statusText.text)
                     if let d = m.lastSyncAt { LabeledContent("Last updated", value: MailDate.long(d)) }
-                    if m.status == .authError { Button("Sign In Again", systemImage: "key") { signingIn = true } }
+                    // A shared mailbox opens with its parent's sign-in.
+                    if m.status == .authError && m.sharedVia == nil { Button("Sign In Again", systemImage: "key") { signingIn = true } }
                 } footer: {
                     if let details = m.statusText.details { Text(details) }
+                }
+                MoreAccessSection(model: model, mailbox: m, consent: $consent)
+                Section {
+                    NavigationLink("Addresses") { MailboxAddresses(model: model, mailbox: m) }
+                    if m.provider == "microsoft", m.sharedVia == nil, m.extras.has(MailboxExtras.sharedMailboxes), model.store.can(MailCapability.sharedMailboxes) {
+                        AddSharedMailboxButton(model: model, mailbox: m)
+                    }
                 }
                 Section {
                     Toggle("Pause this mailbox", isOn: Binding(get: { m.status == .paused }, set: { on in Task { await model.setPaused(id, on) } }))
@@ -92,6 +103,7 @@ private struct MailboxDetail: View {
         }
         .navigationTitle(mailbox?.title ?? String(localized: "Mailbox"))
         .onAppear { name = mailbox?.displayName ?? "" }
+        .sheet(item: $consent, onDismiss: { Task { await model.load(); await model.store.pull() } }) { SafariView(url: $0).ignoresSafeArea() }
         .sheet(isPresented: $signingIn, onDismiss: { Task { await model.store.pull(); await model.load() } }) {
             AddMailboxView(store: model.store, again: mailbox)
         }

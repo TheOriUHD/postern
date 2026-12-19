@@ -31,6 +31,8 @@ struct PersonCard: View {
     let close: () -> Void
 
     @State private var contact: Contact?
+    /// From GET /contacts/lookup: recent conversations and files with this person.
+    @State private var card: PosternKit.PersonCard?
     @State private var loadedContact = false
     @State private var headers: MessageHeaders?
     @State private var headersFailed = false
@@ -55,6 +57,8 @@ struct PersonCard: View {
                 actions
                 together
                 addresses
+                details
+                recent
                 if sentThis, let message { origin(message) }
                 if !isMe { manage }
             }
@@ -64,7 +68,13 @@ struct PersonCard: View {
         .frame(maxHeight: 620)
         .fixedSize(horizontal: false, vertical: true)
         .task(id: email) {
-            contact = try? await store.api.contact(email: email)
+            // The person card (address book and mail together); older Hubs: the contacts search.
+            if let c = try? await store.api.personCard(email: email) {
+                card = c
+                contact = c.contact
+            } else {
+                contact = try? await store.api.contact(email: email)
+            }
             loadedContact = true
         }
         .task(id: message?.id) {
@@ -89,6 +99,9 @@ struct PersonCard: View {
                 if contact?.vip == true {
                     Image(systemName: "crown.fill").foregroundStyle(.yellow).help("VIP").accessibilityLabel("VIP")
                 }
+            }
+            if let work = workLine {
+                Text(work).font(.callout).multilineTextAlignment(.center)
             }
             if name != email {
                 Text(email).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
@@ -157,12 +170,172 @@ struct PersonCard: View {
         }
     }
 
+    /// "Designer at Example Inc."
+    private var workLine: String? {
+        switch (contact?.jobTitle, contact?.company) {
+        case let (t?, c?): String(localized: "\(t) at \(c)")
+        case let (t?, nil): t
+        case let (nil, c?): c
+        default: nil
+        }
+    }
+
+    /// Every other address: a click writes to it, the menu copies it.
     @ViewBuilder
     private var addresses: some View {
         let others = (contact?.emails ?? []).filter { $0.caseInsensitiveCompare(email) != .orderedSame }
         if !others.isEmpty {
             section("Other addresses") {
-                ForEach(others, id: \.self) { Text($0).textSelection(.enabled) }
+                ForEach(others, id: \.self) { e in
+                    GridRow {
+                        Button(e) {
+                            close()
+                            model.compose(ComposeRequest(kind: .mailto(MailtoLink(to: [Address(name: person.name, email: e)]))))
+                        }
+                        .buttonStyle(.link)
+                        .help("New Message to \(e)")
+                        .contextMenu {
+                            Button("New Message") {
+                                close()
+                                model.compose(ComposeRequest(kind: .mailto(MailtoLink(to: [Address(name: person.name, email: e)]))))
+                            }
+                            Button("Copy Address") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(e, forType: .string)
+                            }
+                        }
+                        .gridCellColumns(2)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Phones, postal addresses, birthday and where the person is known from (provider address books).
+    @ViewBuilder
+    private var details: some View {
+        if let c = contact, !c.phones.isEmpty || !c.addresses.isEmpty || c.birthday != nil {
+            section("Details") {
+                ForEach(Array(c.phones.enumerated()), id: \.offset) { _, p in
+                    GridRow {
+                        Text(p.label ?? String(localized: "Phone")).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                        if let url = URL(string: "tel:" + p.number.filter { !$0.isWhitespace }) {
+                            Link(p.number, destination: url).textSelection(.enabled)
+                        } else {
+                            Text(p.number).textSelection(.enabled)
+                        }
+                    }
+                }
+                ForEach(Array(c.addresses.enumerated()), id: \.offset) { _, a in
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text(a.label ?? String(localized: "Address")).foregroundStyle(.secondary)
+                        Text(a.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if let b = c.birthday {
+                    row("Birthday", Self.birthdayText(b))
+                }
+            }
+        }
+        if let card, !card.sourceTexts.isEmpty || contact?.webUrl != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(card.sourceTexts, id: \.self) { t in
+                    Label(t, systemImage: "person.crop.rectangle.stack").font(.caption).foregroundStyle(.secondary)
+                }
+                if let w = contact?.webUrl, let url = URL(string: w), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                    Link(url.host?.contains("google") == true ? String(localized: "Open in Google Contacts") : String(localized: "Open in Outlook"), destination: url)
+                        .font(.caption)
+                }
+            }
+        }
+    }
+
+    /// "1990-05-17" → "17 May 1990"; "--05-17" (no year) → "17 May".
+    static func birthdayText(_ s: String) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        if s.hasPrefix("--") {
+            f.dateFormat = "--MM-dd"
+            guard let d = f.date(from: s) else { return s }
+            return d.formatted(.dateTime.day().month(.wide).locale(.current))
+        }
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: String(s.prefix(10))) else { return s }
+        return d.formatted(.dateTime.day().month(.wide).year())
+    }
+
+    /// Recent conversations (open) and files (open) with this person.
+    @ViewBuilder
+    private var recent: some View {
+        if let card, !card.recentThreads.isEmpty {
+            section("Recent conversations") {
+                ForEach(card.recentThreads.prefix(5)) { t in
+                    GridRow {
+                        Button {
+                            close()
+                            model.openThread(t.id)
+                        } label: {
+                            HStack {
+                                Text(t.subject.isEmpty ? String(localized: "(No Subject)") : t.subject).lineLimit(1)
+                                Spacer(minLength: 6)
+                                Text(MailDate.short(t.lastMessageAt)).foregroundStyle(.secondary).fixedSize()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .gridCellColumns(2)
+                    }
+                }
+            }
+        }
+        if let card, !card.recentFiles.isEmpty {
+            section("Recent files") {
+                ForEach(card.recentFiles.prefix(5)) { f in
+                    GridRow {
+                        Button {
+                            openFile(f.attachment)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: f.fromMe ? "arrow.up.doc" : "doc").foregroundStyle(.secondary)
+                                Text(f.attachment.filename).lineLimit(1).truncationMode(.middle)
+                                Spacer(minLength: 6)
+                                Text(MailDate.short(f.date)).foregroundStyle(.secondary).fixedSize()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(f.fromMe ? String(localized: "You sent \(f.attachment.filename)") : f.attachment.filename)
+                        .contextMenu {
+                            Button("Open") { openFile(f.attachment) }
+                            Button("Save to Downloads") {
+                                Task {
+                                    do {
+                                        let u = try await AttachmentFiles.shared.saveToDownloads(f.attachment, api: store.api)
+                                        NSWorkspace.shared.activateFileViewerSelecting([u])
+                                    } catch {
+                                        ToastCenter.shared.show(String(localized: "Couldn't download \(f.attachment.filename): \(error.localizedDescription)"))
+                                    }
+                                }
+                            }
+                            Button("Show Conversation") {
+                                close()
+                                model.openThread(f.threadId)
+                            }
+                        }
+                        .gridCellColumns(2)
+                    }
+                }
+            }
+        }
+    }
+
+    private func openFile(_ a: Attachment) {
+        Task {
+            do {
+                NSWorkspace.shared.open(try await AttachmentFiles.shared.file(for: a, api: store.api))
+            } catch {
+                ToastCenter.shared.show(String(localized: "Couldn't download \(a.filename): \(error.localizedDescription)"))
             }
         }
     }

@@ -42,6 +42,12 @@ final class SignatureEditorModel {
         controller.load(html)
     }
 
+    /// Plain text at the caret (template placeholders).
+    func insertText(_ text: String) {
+        let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+        controller.insertPicture(escaped)
+    }
+
     func addLink() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Add a link")

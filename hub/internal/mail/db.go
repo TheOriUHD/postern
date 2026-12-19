@@ -191,26 +191,33 @@ type mailboxRow struct {
 	// Grants: extra OAuth permissions (provider.GrantCalendar,
 	// provider.GrantMailSettings; grants.go).
 	Grants []string
+	// Provider address books and shared mailboxes (provcontacts.go, shared.go).
+	SharedVia                                       string
+	ContactsSource, ContactsSyncedAt, ContactsError string
+	ContactsCount                                   int
 }
 
 const mailboxCols = `id, user_id, email, display_name, provider, provider_label, color, status, status_message,
 	last_sync_at, backfill_done, backfill_progress, live_since, notify, sort_order, paused, config, creds_version,
 	sync_state, caps, resyncing, last_error, last_error_at, auth_notified, created_at, sync_mode,
-	bulk_since, watch_since, full_sync_state IS NOT NULL, sound, oauth_grants`
+	bulk_since, watch_since, full_sync_state IS NOT NULL, sound, oauth_grants,
+	shared_via, contacts_source, contacts_count, contacts_synced_at, contacts_error`
 
 func scanMailbox(sc scanner) (*mailboxRow, error) {
 	var m mailboxRow
-	var lastSync, liveSince, lastErrAt, bulkSince, watchSince sql.NullString
+	var lastSync, liveSince, lastErrAt, bulkSince, watchSince, contactsSynced sql.NullString
 	var cfg, caps, grants string
 	err := sc.Scan(&m.ID, &m.UserID, &m.Email, &m.DisplayName, &m.Provider, &m.ProviderLabel, &m.Color, &m.Status,
 		&m.StatusMessage, &lastSync, &m.BackfillDone, &m.BackfillProgress, &liveSince, &m.Notify, &m.SortOrder,
 		&m.Paused, &cfg, &m.CredsVersion, &m.SyncState, &caps, &m.Resyncing, &m.LastError, &lastErrAt,
-		&m.AuthNotified, &m.CreatedAt, &m.SyncMode, &bulkSince, &watchSince, &m.FullStateKept, &m.Sound, &grants)
+		&m.AuthNotified, &m.CreatedAt, &m.SyncMode, &bulkSince, &watchSince, &m.FullStateKept, &m.Sound, &grants,
+		&m.SharedVia, &m.ContactsSource, &m.ContactsCount, &contactsSynced, &m.ContactsError)
 	if err != nil {
 		return nil, err
 	}
 	m.LastSyncAt, m.LiveSince, m.LastErrorAt = strOrEmpty(lastSync), strOrEmpty(liveSince), strOrEmpty(lastErrAt)
 	m.BulkSince, m.WatchSince = strOrEmpty(bulkSince), strOrEmpty(watchSince)
+	m.ContactsSyncedAt = strOrEmpty(contactsSynced)
 	m.Config = parseJSON[mailboxConfig](cfg)
 	m.Caps = parseJSON[provider.Caps](caps)
 	m.Grants = strings.Fields(grants)
@@ -280,6 +287,7 @@ func (m *mailboxRow) api() Mailbox {
 			out.Username = m.Email
 		}
 	}
+	m.apiMoreAccess(&out)
 	return out
 }
 

@@ -12,6 +12,8 @@ final class SettingsModel {
     private(set) var device = SettingsDevice.defaults
     private(set) var mailboxes: [AccountsMailbox] = []
     private(set) var devices: [DevicesDevice] = []
+    /// Sending addresses, per mailbox (Mailboxes ▸ a mailbox ▸ Addresses).
+    var identities: [SettingsIdentity] = []
     private(set) var loaded = false
 
     init(store: MailStore, toasts: Toasts) {
@@ -373,12 +375,16 @@ private struct ReadingSettings: View {
     /// This iPhone runs its own engine (direct mode).
     let onDevice: Bool
     @State private var reportTo: String?
+    private var store: MailStore { model.store }
 
     var body: some View {
         Form {
             Section("Inbox") {
                 Toggle("Split inbox", isOn: model.binding(\.splitInbox, .splitInbox) { .bool($0) })
                 Toggle("Screen new senders", isOn: model.binding(\.screener, .screener) { .bool($0) })
+                if store.can(MailCapability.nudges) {
+                    Toggle("Suggest following up on mail without a reply", isOn: model.binding(\.nudges, .nudges) { .bool($0) })
+                }
             }
             Section("Reading") {
                 Picker("Mark as read", selection: model.binding(\.markReadOnOpen, .markReadOnOpen) { .string($0.rawValue) }) {
@@ -434,6 +440,22 @@ private struct ReadingSettings: View {
                 }
                 Toggle("Warn about recipients outside my organisation", isOn: model.binding(\.warnExternalRecipients, .warnExternalRecipients) { .bool($0) })
                 Toggle("Confirm before sending", isOn: model.binding(\.confirmBeforeSend, .confirmBeforeSend) { .bool($0) })
+            }
+            if store.can(MailCapability.sendAndArchive) {
+                Section {
+                    Toggle("Send and archive", isOn: model.binding(\.sendAndArchive, .sendAndArchive) { .bool($0) })
+                } footer: {
+                    Text("Show a Send and archive button when you reply or forward. The conversation is archived once the message has gone out.")
+                }
+            }
+            if store.can(MailCapability.readReceipts) {
+                Section {
+                    Picker("Read receipts", selection: model.binding(\.readReceipts, .readReceipts) { .string($0.rawValue) }) {
+                        Text("Ask me").tag(SettingsAccount.ReadReceipts.ask)
+                        Text("Never send").tag(SettingsAccount.ReadReceipts.never)
+                    }
+                    Toggle("Request read receipts for new messages", isOn: model.binding(\.requestReadReceipts, .requestReadReceipts) { .bool($0) })
+                }
             }
         }
         .navigationTitle("Reading and Writing")

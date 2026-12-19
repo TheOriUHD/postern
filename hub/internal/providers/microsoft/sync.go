@@ -91,6 +91,8 @@ type gMessage struct {
 	BodyPreview            string    `json:"bodyPreview"`
 	ParentFolderID         string    `json:"parentFolderId"`
 	InternetMessageHeaders []gHeader `json:"internetMessageHeaders"`
+	// Outlook reactions (reactions.go), with the headers only.
+	SingleValueExtendedProperties []gExtProp `json:"singleValueExtendedProperties"`
 }
 
 type deltaPage struct {
@@ -571,7 +573,7 @@ func (a *Adapter) enrichHeaders(ctx context.Context, msgs []*provider.Message) e
 	}
 	reqs := make([]batchRequest, len(msgs))
 	for i, m := range msgs {
-		reqs[i] = newBatchRequest(http.MethodGet, "/me/messages/"+url.PathEscape(m.Ref.RemoteID)+"?$select=internetMessageHeaders", nil)
+		reqs[i] = newBatchRequest(http.MethodGet, "/me/messages/"+url.PathEscape(m.Ref.RemoteID)+"?$select=internetMessageHeaders&"+reactionsExpand(), nil)
 	}
 	res, err := a.batch(ctx, reqs)
 	if err != nil {
@@ -589,6 +591,9 @@ func (a *Adapter) enrichHeaders(ctx context.Context, msgs []*provider.Message) e
 			continue
 		}
 		applyHeaders(msgs[i], g.InternetMessageHeaders)
+		if v := reactionsValue(g.SingleValueExtendedProperties); v != "" {
+			msgs[i].Headers.Set(ReactionsHeader, v)
+		}
 	}
 	return nil
 }

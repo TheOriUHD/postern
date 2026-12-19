@@ -1,17 +1,18 @@
 import type { MailClient } from "@postern/core";
-import type { Mailbox } from "@postern/protocol";
+import type { Mailbox, MailboxGrant } from "@postern/protocol";
 import { toast } from "sonner";
 import { errorText } from "../../lib/errors";
 import { t } from "../../lib/i18n";
 
-export type Grant = "calendar" | "mailSettings";
+export type Grant = "calendar" | "mailSettings" | MailboxGrant;
 
 /** Remembers which mailbox went to Google or Microsoft for an extra permission (read back in App's OAuthReturn). */
 export const GRANT_KEY = "mc-grant";
 
 /** Gmail and Outlook can be asked for this extra permission (and don't have it yet). */
-export function canGrant(mb: Pick<Mailbox, "calendar" | "mailSettings">, grant: Grant): boolean {
-  return mb[grant] === "available";
+export function canGrant(mb: Pick<Mailbox, "calendar" | "mailSettings" | "grants">, grant: Grant): boolean {
+  if (grant === "calendar" || grant === "mailSettings") return mb[grant] === "available";
+  return !!mb.grants?.available.includes(grant) && !mb.grants.granted.includes(grant);
 }
 
 /**

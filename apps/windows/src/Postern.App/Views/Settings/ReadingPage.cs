@@ -82,6 +82,14 @@ public sealed class ReadingPage : SettingsPage
         reading.Children.Add(SettingsUi.Card(Loc.Get("Reading_Screener"), Loc.Get("Reading_ScreenerDesc"),
             _live.Switch(() => Ctx.ABool("screener"), v => _ = Ctx.SetAccountAsync("screener", v), Loc.Get("Reading_Screener"), "reading-screener"),
             Glyphs.Filter, "reading-screener-card"));
+        if (Ctx.Has(Postern.Core.Models.Caps.Nudges))
+            reading.Children.Add(SettingsUi.Card(Loc.Get("Reading_Nudges"), Loc.Get("Reading_NudgesDesc"),
+                _live.Switch(() => Ctx.ABool("nudges", true), v => _ = Ctx.SetAccountAsync("nudges", v), Loc.Get("Reading_Nudges"), "reading-nudges"),
+                Glyphs.Of(0xE823), "reading-nudges-card"));
+        if (Ctx.Has(Postern.Core.Models.Caps.ReadReceipts))
+            reading.Children.Add(SettingsUi.Card(Loc.Get("Reading_Receipts"), Loc.Get("Reading_ReceiptsDesc"),
+                _live.Choice([("ask", Loc.Get("Reading_ReceiptsAsk")), ("never", Loc.Get("Reading_ReceiptsNever"))], () => Ctx.A("readReceipts", "ask"), v => Set("readReceipts", v), Loc.Get("Reading_Receipts"), "reading-read-receipts"),
+                Glyphs.Of(0xE8C3), "reading-read-receipts-card"));
 
         // Privacy and safety: links, pictures in direct mode, phishing reports.
         var privacy = SettingsUi.Section(_page.Body, Loc.Get("Reading_SectionPrivacy"), id: "reading-section-privacy");
@@ -142,6 +150,14 @@ public sealed class ReadingPage : SettingsPage
             _live.Caption(() => Ctx.A("sendShortcut", "mod+enter") == "enter" ? Loc.Get("Reading_EnterSends") : Loc.Get("Reading_EnterNewLine")),
             _live.Choice([("mod+enter", ShortcutModel.Display("mod+enter")), ("enter", ShortcutModel.Display("enter"))], () => Ctx.A("sendShortcut", "mod+enter"), v => Set("sendShortcut", v), Loc.Get("Reading_SendWith"), "reading-send-with"),
             Glyphs.Send, "reading-send-with-card"));
+        if (Ctx.Has(Postern.Core.Models.Caps.SendAndArchive))
+            sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_SendArchive"), Loc.Get("Reading_SendArchiveDesc"),
+                _live.Switch(() => Ctx.ABool("sendAndArchive"), v => _ = Ctx.SetAccountAsync("sendAndArchive", v), Loc.Get("Reading_SendArchive"), "reading-send-and-archive"),
+                Glyphs.Archive, "reading-send-and-archive-card"));
+        if (Ctx.Has(Postern.Core.Models.Caps.ReadReceipts))
+            sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_RequestReceipts"), null,
+                _live.Switch(() => Ctx.ABool("requestReadReceipts"), v => _ = Ctx.SetAccountAsync("requestReadReceipts", v), Loc.Get("Reading_RequestReceipts"), "reading-request-receipts"),
+                Glyphs.Of(0xE8C3), "reading-request-receipts-card"));
 
         sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_WarnExternal"), Loc.Get("Reading_WarnExternalDesc"),
             _live.Switch(() => Ctx.ABool("warnExternalRecipients", true), v => _ = Ctx.SetAccountAsync("warnExternalRecipients", v), Loc.Get("Reading_WarnExternal"), "reading-warn-external"),

@@ -37,6 +37,24 @@ type Mailbox struct {
 	// Calendar / MailSettings: "connected" | "available" | "" (grants.go).
 	Calendar     string `json:"calendar,omitempty"`
 	MailSettings string `json:"mailSettings,omitempty"`
+	// Grants: more access beyond calendar and mailSettings (contacts,
+	// cloudFiles, sharedMailboxes; grants.go). Contacts: the address book copy.
+	Grants    *MailboxGrants   `json:"grants,omitempty"`
+	Contacts  *MailboxContacts `json:"contacts,omitempty"`
+	SharedVia string           `json:"sharedVia,omitempty"`
+}
+
+// MailboxGrants is protocol Mailbox.grants.
+type MailboxGrants struct {
+	Available []string `json:"available"`
+	Granted   []string `json:"granted"`
+}
+
+// MailboxContacts is protocol Mailbox.contacts.
+type MailboxContacts struct {
+	Count    int    `json:"count"`
+	SyncedAt string `json:"syncedAt,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 // Backfill is protocol Mailbox.backfill.
@@ -197,6 +215,26 @@ type Contact struct {
 	LastContactedAt string   `json:"lastContactedAt,omitempty"`
 	MessageCount    int      `json:"messageCount"`
 	SentCount       int      `json:"sentCount"`
+	// Provider address books (pcontacts.go).
+	Sources   []string       `json:"sources,omitempty"`
+	Phones    []ContactPhone `json:"phones,omitempty"`
+	Company   string         `json:"company,omitempty"`
+	JobTitle  string         `json:"jobTitle,omitempty"`
+	Addresses []ContactAddr  `json:"addresses,omitempty"`
+	Birthday  string         `json:"birthday,omitempty"`
+	WebURL    string         `json:"webUrl,omitempty"`
+}
+
+// ContactPhone is protocol Contact.phones[].
+type ContactPhone struct {
+	Label  string `json:"label,omitempty"`
+	Number string `json:"number"`
+}
+
+// ContactAddr is protocol Contact.addresses[].
+type ContactAddr struct {
+	Label string `json:"label,omitempty"`
+	Text  string `json:"text"`
 }
 
 // MessageBody is protocol MessageBody.
@@ -215,6 +253,13 @@ type MessageBody struct {
 	// Trackers names the companies behind the blocked trackers.
 	Trackers     []string `json:"trackers,omitempty"`
 	LinksCleaned int      `json:"linksCleaned,omitempty"`
+	// ReadReceipt: the sender asked for a read receipt (absent for own,
+	// list, Spam and Trash mail and with readReceipts "never").
+	ReadReceipt *ReadReceipt `json:"readReceipt,omitempty"`
+
+	// receiptTo is the Disposition-Notification-To address (cached with the
+	// body; ReadReceipt is worked out per request).
+	receiptTo string
 }
 
 // ThreadPage is protocol ThreadPage.

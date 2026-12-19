@@ -149,6 +149,12 @@ public sealed record Mailbox
     public ServerConfig? Imap { get; init; }
     public ServerConfig? Smtp { get; init; }
     public string? Username { get; init; }
+    /// <summary>More access beyond calendar and mailSettings (Mailbox.grants: contacts, cloud files, shared mailboxes): what is offered and what is allowed. Null on older Hubs.</summary>
+    public MailboxExtras? Grants { get; init; }
+    /// <summary>Provider address book state, when "contacts" is granted.</summary>
+    public MailboxContactsState? Contacts { get; init; }
+    /// <summary>A Microsoft shared or delegated mailbox: the id of the mailbox whose sign-in opens it.</summary>
+    public string? SharedVia { get; init; }
     /// <summary>
     /// What deleting a folder does with its mail: "trash" (moved to the trash) or "keep" (Gmail: only
     /// the label goes, the conversations stay in All Mail). Missing means "trash".
@@ -465,6 +471,10 @@ public sealed record Message
     public CalendarInvite? Invite { get; init; }
     /// <summary>"available" | "fetchable" | "unavailable".</summary>
     public string BodyState { get; init; } = "";
+    /// <summary>Emoji reactions to this message (capability "reactions").</summary>
+    public List<MessageReaction>? Reactions { get; init; }
+    /// <summary>This message is itself a reaction to another one: shown as a chip on that one, not as a card.</summary>
+    public bool? IsReaction { get; init; }
     /// <summary>The sender's brand logo (BIMI): present only when the message passed DMARC for its From domain.</summary>
     public MessageBrand? Brand { get; init; }
 }
@@ -485,6 +495,8 @@ public sealed record MessageBody
     /// <summary>"none" | "blocked" | "loaded".</summary>
     public string RemoteContent { get; init; } = "";
     public int TrackersBlocked { get; init; }
+    /// <summary>The sender asked for a read receipt (capability "readReceipts"); "pending" shows "Send receipt" / "Don't send".</summary>
+    public ReadReceiptInfo? ReadReceipt { get; init; }
     /// <summary>Text bodies: 0-based line (split on "\n") where the trailing quoted history starts; null when none.</summary>
     public int? QuoteLine { get; init; }
     /// <summary>The PGP or S/MIME signature, when the message is signed.</summary>
@@ -727,9 +739,11 @@ public sealed record Identity
     public string? SignatureReplyHtml { get; init; }
     /// <summary>"above" (default) or "below" the quoted text in replies and forwards.</summary>
     public string? SignaturePlacement { get; init; }
+    /// <summary>"sendAs" or "onBehalf" for an address of someone else's (shared) mailbox; null = your own.</summary>
+    public string? Delegation { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Label => string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>";
+    public string Label => Postern.Core.Compose.FeatureRules.FromLabel(string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>", Delegation);
 }
 
 /// <summary>One named signature of an identity. Ids are [a-z0-9_]{1,40}, made on the client.</summary>

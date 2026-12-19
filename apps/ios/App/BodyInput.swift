@@ -15,6 +15,13 @@ final class BodyEditor {
         view.becomeFirstResponder()
     }
 
+    /// New text with the caret at a character offset (a template's {cursor}).
+    func place(_ text: String, caret: Int) {
+        guard view != nil else { return }
+        show((text, caret))
+        view?.becomeFirstResponder()
+    }
+
     fileprivate func show(_ edit: (text: String, caret: Int)) {
         guard let view else { return }
         view.text = edit.text

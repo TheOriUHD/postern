@@ -19,10 +19,14 @@ struct ConversationView: View {
     /// A message attached to a message (a forwarded .eml), open in a sheet.
     @State private var embedded: PosternKit.Attachment?
     @Environment(AppSession.self) private var session
+    /// Clean up: how many messages would go to Trash (0 = nothing to clean up).
+    @State private var cleanUp: Int?
 
     private var store: MailStore { model.store }
     private var thread: ThreadSummary? { detail.thread }
     private var ids: Set<ID> { [detail.threadId] }
+    /// Reaction mails show as chips on the message they answer, not as cards of their own.
+    private var messages: [Message] { detail.messages.withoutReactionMails }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -33,7 +37,7 @@ struct ConversationView: View {
                     ScreenerBanner(model: model, sender: thread.lastFrom)
                 }
                 Divider()
-                ForEach(ThreadDetailStore.items(detail.messages, foldRead: !showFolded && store.settings.conversationView, isExpanded: detail.isExpanded)) { item in
+                ForEach(ThreadDetailStore.items(messages, foldRead: !showFolded && store.settings.conversationView, isExpanded: detail.isExpanded)) { item in
                     switch item {
                     case .message(let message):
                         MessageView(model: model, detail: detail, message: message, opening: opening, open: { open($0) },
@@ -54,7 +58,7 @@ struct ConversationView: View {
                     }
                     Divider()
                 }
-                if let last = detail.messages.last(where: { !$0.isDraft }) {
+                if let last = messages.last(where: { !$0.isDraft }) {
                     replyRow(last)
                 }
             }
@@ -106,6 +110,17 @@ struct ConversationView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("The sender is asked to stop sending you these emails. Postern sends the request itself, by web or by email.")
+        }
+        .alert("Nothing to clean up", isPresented: Binding(get: { cleanUp == 0 }, set: { if !$0 { cleanUp = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Nothing to clean up — every message has text that isn’t quoted later.")
+        }
+        .alert("Clean Up Conversation", isPresented: Binding(get: { (cleanUp ?? 0) > 0 }, set: { if !$0 { cleanUp = nil } })) {
+            Button("Move to Trash", role: .destructive) { runCleanUp() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Move \(cleanUp ?? 0) messages to Trash? Their text is quoted in later messages.")
         }
         .onChange(of: detail.messages.isEmpty && !detail.isLoading) { _, gone in
             if gone, detail.error == nil { model.openThread = nil }
@@ -209,7 +224,7 @@ struct ConversationView: View {
                         }
                     }
                 }
-                if detail.messages.count > 1 {
+                if messages.count > 1 {
                     Button("Expand All", systemImage: "arrow.up.and.down") { detail.expandAll() }
                 }
                 Section {
@@ -217,6 +232,9 @@ struct ConversationView: View {
                         Button("Summarize", systemImage: "apple.intelligence") { summarizing = true }
                     }
                     Button("Print Conversation…", systemImage: "printer.filled.and.paper") { Printing.print(detail, model: model) }
+                }
+                if store.can(MailCapability.threadCleanup), messages.filter({ !$0.isDraft }).count >= 3 {
+                    Button("Clean Up Conversation", systemImage: "sparkles") { checkCleanUp() }
                 }
             }
         }
@@ -230,9 +248,33 @@ struct ConversationView: View {
             Button("Snooze", systemImage: "clock") { model.picker = .snooze(ids) }
             Spacer()
             Button("Reply", systemImage: "arrowshape.turn.up.left") {
-                if let last = detail.messages.last(where: { !$0.isDraft }) {
+                if let last = messages.last(where: { !$0.isDraft }) {
                     model.reply(store.settings.defaultReply == .replyAll ? .replyAll : .reply, to: last)
                 }
+            }
+        }
+    }
+
+    /// Asks the Hub first which messages are only quoted later; nothing moves yet.
+    private func checkCleanUp() {
+        Task {
+            do {
+                cleanUp = try await store.api.cleanUpThread(detail.threadId, dryRun: true).count
+            } catch {
+                model.toasts.show(String(localized: "Couldn’t clean up: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    private func runCleanUp() {
+        cleanUp = nil
+        Task {
+            do {
+                let moved = try await store.api.cleanUpThread(detail.threadId, dryRun: false)
+                model.toasts.show(moved.count == 1 ? String(localized: "Moved 1 message to Trash") : String(localized: "Moved \(moved.count) messages to Trash"))
+                await detail.load()
+            } catch {
+                model.toasts.show(String(localized: "Couldn’t clean up: \(error.localizedDescription)"))
             }
         }
     }
@@ -283,6 +325,21 @@ private struct MessageView: View {
     @State private var savingAll = false
 
     private var expanded: Bool { detail.isExpanded(message.id) }
+
+    private var fromMe: Bool {
+        model.store.identities.contains { $0.email.caseInsensitiveCompare(message.from.email) == .orderedSame }
+    }
+
+    /// Not for list mail, drafts or your own messages.
+    private var canReact: Bool { model.store.can(MailCapability.reactions) && message.canReact && !fromMe }
+
+    /// The sender asked for a read receipt and it isn't answered yet (never answered on its own).
+    private var askingReceipt: Bool {
+        guard model.store.can(MailCapability.readReceipts), model.store.settings.readReceipts != "never",
+              !model.answeredReceipts.contains(message.id),
+              case .loaded(let body) = detail.bodies[message.id] else { return false }
+        return body.readReceipt?.isPending == true
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -349,6 +406,9 @@ private struct MessageView: View {
                 if let invite = message.invite {
                     InviteCard(model: model, message: message, invite: invite).id(message.id)
                 }
+                if askingReceipt {
+                    ReadReceiptBanner(model: model, message: message)
+                }
                 MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin, stripLinks: model.store.settings.stripLinkTracking,
                                 translating: $translating, translationDismissed: $translationDismissed) {
                     let email = message.from.email
@@ -356,6 +416,7 @@ private struct MessageView: View {
                     detail.loadRemoteImages(message.id)
                 }
                 attachments
+                ReactionBar(model: model, message: message, canReact: canReact)
             }
         }
         .padding(.horizontal, 16)

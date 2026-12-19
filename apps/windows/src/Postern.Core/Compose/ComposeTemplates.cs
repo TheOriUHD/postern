@@ -3,7 +3,8 @@ using System.Text.Json.Nodes;
 namespace Postern.Core.Compose;
 
 /// <summary>A saved reply (GET /api/v1/templates), as the composer offers it.</summary>
-public sealed record ComposeTemplate(string Id, string Name, string? Shortcut, string? Subject, string Html, int SortOrder);
+/// <param name="HasFiles">The template comes with files (POST /templates/{id}/use copies them for the draft).</param>
+public sealed record ComposeTemplate(string Id, string Name, string? Shortcut, string? Subject, string Html, int SortOrder, bool HasFiles = false);
 
 /// <summary>Templates in the composer: the Templates menu and ";shortcut" (web: Composer.tsx insertTemplate, Editor.tsx).</summary>
 public static class ComposeTemplates
@@ -17,7 +18,8 @@ public static class ComposeTemplates
                 (string?)t["shortcut"] is { Length: > 0 } s ? s : null,
                 (string?)t["subject"] is { Length: > 0 } sub ? sub : null,
                 (string?)t["html"] ?? "",
-                t["sortOrder"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 0))
+                t["sortOrder"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 0,
+                t["attachments"] is JsonArray { Count: > 0 }))
             .Where(t => t.Id.Length > 0)
             .OrderBy(t => t.SortOrder)
             .ToList();

@@ -249,7 +249,7 @@ function OAuthReturn() {
     if (grant) reconnect = grant.id;
     if (added && grant) {
       const email = mailboxes.get(added)?.email ?? "";
-      toast(grant.grant === "calendar" ? t("Calendar connected for {email}.", { email }) : t("Postern may now read and change the settings of {email}.", { email }), { id: "oauth-return" });
+      toast(grant.grant === "calendar" ? t("Calendar connected for {email}.", { email }) : grant.grant === "mailSettings" ? t("Postern may now read and change the settings of {email}.", { email }) : t("Access for {email} is updated.", { email }), { id: "oauth-return" });
     } else if (added) {
       const email = mailboxes.get(added)?.email;
       if (reconnect) toast(email ? t("{email} is connected again.", { email }) : t("The mailbox is connected again."), { id: "oauth-return" });
@@ -257,7 +257,7 @@ function OAuthReturn() {
     }
     if (err)
       toast.error(
-        reconnect
+        reconnect || grant
           ? t("Couldn't reconnect the mailbox. {reason}", { reason: readable(err) ?? t("Try signing in again.") })
           : t("Couldn't connect the mailbox. {reason}", { reason: readable(err) ?? t("Try adding it again.") }),
         { id: "oauth-return" },

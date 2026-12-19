@@ -33,6 +33,9 @@ type vaultMailbox struct {
 	Token          string                 `json:"token,omitempty"`
 	OAuth          *vaultOAuth            `json:"oauth,omitempty"`
 	UpdatedAt      string                 `json:"updatedAt"`
+	// GraphUser: a Microsoft shared mailbox, opened with the oauth of the
+	// mailbox it is shared through.
+	GraphUser string `json:"graphUser,omitempty"`
 }
 
 type vaultOAuth struct {
@@ -280,6 +283,7 @@ func (e *Engine) MailboxConfig(ctx context.Context, mailboxID string) (provider.
 		IMAP:           ent.IMAP,
 		SMTP:           ent.SMTP,
 		JMAPSessionURL: ent.JMAPSessionURL,
+		GraphUser:      ent.GraphUser,
 		Creds: provider.Credentials{
 			Username: ent.Username,
 			Password: ent.Password,

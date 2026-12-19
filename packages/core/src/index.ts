@@ -33,3 +33,4 @@ export * from "./util/quote";
 export * from "./importer";
 export * from "./util/dateGroups";
 export * from "./util/contrast";
+export * from "./util/templateFill";

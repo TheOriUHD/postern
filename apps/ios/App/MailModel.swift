@@ -141,6 +141,10 @@ final class MailModel {
     var confirmPhishing: PhishingReport?
     /// "trash" or "spam" while Empty Trash / Empty Spam asks to be sure.
     var confirmEmpty: String?
+    /// "No reply yet": conversations where your message is still unanswered (Inbox only).
+    var nudges: [Nudge] = []
+    /// Read-receipt requests answered in this session (the banner goes away at once).
+    var answeredReceipts: Set<ID> = []
     /// Counts finished actions on mail, so a list can leave selection mode after one.
     private(set) var finished = 0
     /// ⌘K and "?" on a hardware keyboard (KeyCommands.swift).
@@ -296,6 +300,7 @@ final class MailModel {
             try? await store.api.checkMail()
             await store.pull()
             await list.refresh()
+            await loadNudges()
             return
         }
         let current = list
@@ -309,6 +314,7 @@ final class MailModel {
             await store.pull()
             await current.refresh()
         }
+        await loadNudges()
     }
 
     var title: String {

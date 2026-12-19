@@ -114,6 +114,8 @@ const SWIPES: Array<{ value: SwipeAction; label: string }> = [
 
 export function ReadingSettings() {
   const s = useSettings();
+  const hub = useSingleton("hub");
+  const has = (c: string) => !!hub?.capabilities.includes(c as never);
   const update = useUpdateSettings();
   const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
   return (
@@ -153,6 +155,19 @@ export function ReadingSettings() {
         <Row label={t("Screener")} description={t("Holds mail from first-time senders until you let them in.")}>
           <Switch checked={s.screener} onChange={(v) => set({ screener: v })} label={t("Screener")} />
         </Row>
+        {has("readReceipts") && (
+          <Row label={t("Read receipts")} description={t("When a sender asks for one. Postern never sends a receipt by itself.")} htmlFor="read-receipts">
+            <select id="read-receipts" className="select select-sm" value={s.readReceipts ?? "ask"} onChange={(e) => set({ readReceipts: e.target.value as AccountSettings["readReceipts"] })}>
+              <option value="ask">{t("Ask me")}</option>
+              <option value="never">{t("Never send")}</option>
+            </select>
+          </Row>
+        )}
+        {has("nudges") && (
+          <Row label={t("Suggest following up on mail without a reply")} description={t("Shows mail you sent a few days ago that nobody answered at the top of your Inbox.")}>
+            <Switch checked={s.nudges !== false} onChange={(v) => set({ nudges: v })} label={t("Suggest following up on mail without a reply")} />
+          </Row>
+        )}
       </Section>
       <Section title={t("Privacy and safety")}>
         <Row label={t("Remove tracking from links")} description={t("Takes tags like utm_source and fbclid out of links in your mail, so the sender can't follow where you came from.")}>
@@ -238,6 +253,16 @@ export function ReadingSettings() {
         <Row label={t("Confirm before sending")} description={t("Shows who a message goes to and asks before it's sent.")}>
           <Switch checked={!!s.confirmBeforeSend} onChange={(v) => set({ confirmBeforeSend: v })} label={t("Confirm before sending")} />
         </Row>
+        {has("sendAndArchive") && (
+          <Row label={t("Send and archive")} description={t("Show a Send and archive button when you reply or forward. The conversation is archived once the message has gone out.")}>
+            <Switch checked={!!s.sendAndArchive} onChange={(v) => set({ sendAndArchive: v })} label={t("Send and archive")} />
+          </Row>
+        )}
+        {has("readReceipts") && (
+          <Row label={t("Request read receipts for new messages")} description={t("You can still change it per message under More options.")}>
+            <Switch checked={!!s.requestReadReceipts} onChange={(v) => set({ requestReadReceipts: v })} label={t("Request read receipts for new messages")} />
+          </Row>
+        )}
       </Section>
       <Section title={t("Where your mail is kept")}>
         <Row

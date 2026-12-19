@@ -58,9 +58,11 @@ public struct HubInfo: Decodable, Sendable, Hashable {
     public var engineVersion: String?
     public var hubOnline: Bool?
     public var pendingChanges: Int?
+    /// Largest file, and the most all files of one message may add up to (nil: an older Hub, 25 MB).
+    public var maxUploadBytes: Int64?
 
     enum CodingKeys: String, CodingKey {
-        case name, version, apiVersion, capabilities, setupRequired, publicUrl, mode, hubUrl, engineVersion, hubOnline, pendingChanges
+        case name, version, apiVersion, capabilities, setupRequired, publicUrl, mode, hubUrl, engineVersion, hubOnline, pendingChanges, maxUploadBytes
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,9 +78,13 @@ public struct HubInfo: Decodable, Sendable, Hashable {
         engineVersion = try c.decodeIfPresent(String.self, forKey: .engineVersion)
         hubOnline = try c.decodeIfPresent(Bool.self, forKey: .hubOnline)
         pendingChanges = try c.decodeIfPresent(Int.self, forKey: .pendingChanges)
+        maxUploadBytes = (try? c.decodeIfPresent(Int64.self, forKey: .maxUploadBytes)) ?? nil
     }
 
     public func has(_ capability: String) -> Bool { capabilities.contains(capability) }
+
+    /// The upload limit, with the protocol's default for Hubs that don't say.
+    public var uploadLimit: Int64 { maxUploadBytes.flatMap { $0 > 0 ? $0 : nil } ?? 25 * 1024 * 1024 }
 }
 
 public struct User: Decodable, Sendable, Hashable {
@@ -162,6 +168,14 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var warnExternalRecipients: Bool = true
     /// Compose: ask "Send this message?" before every send.
     public var confirmBeforeSend: Bool = false
+    /// Replies and forwards show a "Send and archive" button.
+    public var sendAndArchive: Bool = false
+    /// "ask" or "never": how read-receipt requests are answered (never automatically).
+    public var readReceipts: String = "ask"
+    /// New messages start with "Request read receipt" on.
+    public var requestReadReceipts: Bool = false
+    /// "No reply yet" suggestions in the Inbox.
+    public var nudges: Bool = true
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -179,6 +193,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts, sendShortcut
         case stripLinkTracking, warnExternalRecipients, confirmBeforeSend
         case swipeLeftLong, swipeRightLong, sortBy, sortOrder, dateGroups, previewLines, showAvatars, snoozeTimes
+        case sendAndArchive, readReceipts, requestReadReceipts, nudges
     }
 
     public init(from decoder: Decoder) throws {
@@ -213,6 +228,10 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         previewLines = min(3, max(0, (try? c.decodeIfPresent(Int.self, forKey: .previewLines)) ?? nil ?? d.previewLines))
         showAvatars = (try? c.decodeIfPresent(Bool.self, forKey: .showAvatars)) ?? nil ?? d.showAvatars
         snoozeTimes = (try? c.decodeIfPresent(SnoozeTimes.self, forKey: .snoozeTimes)) ?? nil ?? d.snoozeTimes
+        sendAndArchive = (try? c.decodeIfPresent(Bool.self, forKey: .sendAndArchive)) ?? nil ?? d.sendAndArchive
+        readReceipts = (try? c.decodeIfPresent(String.self, forKey: .readReceipts)) ?? nil ?? d.readReceipts
+        requestReadReceipts = (try? c.decodeIfPresent(Bool.self, forKey: .requestReadReceipts)) ?? nil ?? d.requestReadReceipts
+        nudges = (try? c.decodeIfPresent(Bool.self, forKey: .nudges)) ?? nil ?? d.nudges
     }
 
     /// The action a swipe performs: `right` = a swipe to the right (the row's leading edge);
@@ -256,8 +275,14 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
     /// The same for the provider's mailbox settings (out-of-office, server filters).
     public var mailSettings: String?
 
+    /// Optional provider features (contacts, cloud files, shared mailboxes).
+    public var extras: MailboxExtras
+    /// A Microsoft shared or delegated mailbox: the mailbox whose sign-in opens it.
+    public var sharedVia: ID?
+
     enum CodingKeys: String, CodingKey {
         case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder, folderDelete, calendar, mailSettings
+        case extras = "grants", sharedVia
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -284,6 +309,8 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
         folderDelete = try c.lenient(.folderDelete, fallback: FolderDeleteMail.trash)
         calendar = try c.decodeIfPresent(String.self, forKey: .calendar)
         mailSettings = try c.decodeIfPresent(String.self, forKey: .mailSettings)
+        extras = (try? c.decodeIfPresent(MailboxExtras.self, forKey: .extras)) ?? nil ?? MailboxExtras()
+        sharedVia = try c.decodeIfPresent(String.self, forKey: .sharedVia).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// The name shown in the sidebar: the account's address (display names repeat across accounts).
@@ -609,11 +636,15 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
     public var invite: CalendarInvite?
     /// BIMI logo: only when the message passed DMARC for its From domain.
     public var brand: BrandLogo?
+    /// Emoji reactions to this message (capability "reactions").
+    public var reactions: [MessageReaction]
+    /// This message is itself a reaction to another one: show it as a chip there, not as a card.
+    public var isReaction: Bool
 
     enum CodingKeys: String, CodingKey {
         case id, threadId, mailboxId, folderIds, from, to, cc, bcc, replyTo, subject, date, snippet, seen, flagged, answered
         case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState
-        case inReplyTo, references, size, listUnsubscribe, invite, brand
+        case inReplyTo, references, size, listUnsubscribe, invite, brand, reactions, isReaction
     }
 
     public init(from decoder: Decoder) throws {
@@ -646,6 +677,8 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
         invite = try? c.decodeIfPresent(CalendarInvite.self, forKey: .invite)
         brand = (try? c.decodeIfPresent(BrandLogo.self, forKey: .brand)) ?? nil
         if brand?.logo.isEmpty == true { brand = nil }
+        reactions = (try? c.list(.reactions)) ?? []
+        isReaction = try c.bool(.isReaction)
     }
 
     /// Attachments a reader sees as files (inline images are part of the body).
@@ -671,8 +704,10 @@ public struct MessageBody: Decodable, Sendable, Hashable {
     public var trackers: [String]
     /// Links whose tracking parameters the engine removed.
     public var linksCleaned: Int
+    /// The sender asked for a read receipt (capability "readReceipts"); nil = no request to answer.
+    public var readReceipt: ReadReceiptRequestState?
 
-    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked, quoteLine, signature, trackers, linksCleaned }
+    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked, quoteLine, signature, trackers, linksCleaned, readReceipt }
 
     public init(messageId: ID, html: String?, text: String?, remoteContent: RemoteContent = .none, trackersBlocked: Int = 0, quoteLine: Int? = nil, signature: MessageSignature? = nil, trackers: [String] = [], linksCleaned: Int = 0) {
         self.messageId = messageId
@@ -699,6 +734,7 @@ public struct MessageBody: Decodable, Sendable, Hashable {
         signature = try? c.decodeIfPresent(MessageSignature.self, forKey: .signature)
         trackers = ((try? c.decodeIfPresent([String].self, forKey: .trackers)) ?? nil ?? []).filter { !$0.isEmpty }
         linksCleaned = (try? c.decodeIfPresent(Int.self, forKey: .linksCleaned)) ?? nil ?? 0
+        readReceipt = try? c.decodeIfPresent(ReadReceiptRequestState.self, forKey: .readReceipt)
     }
 }
 

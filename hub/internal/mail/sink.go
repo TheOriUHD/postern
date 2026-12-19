@@ -445,6 +445,12 @@ func (w *worker) upsertBatch(ctx context.Context, msgs []provider.Message) error
 			if r == nil {
 				continue
 			}
+			if changed, err := s.storeOutlookReactions(tx, env, &msgs[i], r.row); err != nil {
+				return err
+			} else if changed && !r.changed {
+				r.changed = true // shows on the message (outlookreactions.go)
+				r.threads = append(r.threads, r.row.ThreadID)
+			}
 			threads = append(threads, r.threads...)
 			if r.live {
 				liveThreads = append(liveThreads, r.threads...)
@@ -1305,6 +1311,7 @@ func (s *Service) deleteMessageRows(ctx context.Context, tx *store.Tx, userID st
 			`DELETE FROM mail_message_folders WHERE message_id = ?`,
 			`DELETE FROM mail_message_tags WHERE message_id = ?`,
 			`DELETE FROM mail_attachments WHERE message_id = ?`,
+			`DELETE FROM mail_outlook_reactions WHERE message_id = ?`,
 			`DELETE FROM mail_messages WHERE id = ?`,
 		} {
 			if _, err := tx.Exec(q, m.ID); err != nil {

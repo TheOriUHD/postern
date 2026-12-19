@@ -260,6 +260,7 @@ struct MailWindow: View {
             case (false, let n?): String(localized: "Permanently delete all \(n) conversations in Junk?")
             case (false, nil): String(localized: "Permanently delete everything in Junk?")
             }
+        case .cleanUp(_, let n): n == 1 ? String(localized: "Move 1 message to Trash?") : String(localized: "Move \(n) messages to Trash?")
         }
     }
 
@@ -270,6 +271,7 @@ struct MailWindow: View {
         case .block: String(localized: "Their mail goes straight to Junk from now on. You can unblock them in Settings.")
         case .reportPhishing(_, let reported):
             reported ? String(localized: "It moves to Junk and is reported.") : String(localized: "It moves to Junk.")
+        case .cleanUp(_, let n): n == 1 ? String(localized: "Its text is quoted in a later message.") : String(localized: "Their text is quoted in later messages.")
         }
     }
 
@@ -289,6 +291,8 @@ struct MailWindow: View {
             Button("Report Phishing", role: .destructive) { model.reportPhishing(ids) }
         case .empty(let view, _):
             Button(view == "trash" ? "Empty Trash" : "Empty Junk", role: .destructive) { model.empty(view) }
+        case .cleanUp(let id, _):
+            Button("Move to Trash", role: .destructive) { model.cleanUp(id) }
         }
         Button("Cancel", role: .cancel) {}
     }

@@ -296,9 +296,13 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/attachments", a, s.hListAttachments)
 	h("POST /api/v1/commands", a, s.hCommands)
 	h("GET /api/v1/contacts", a, s.hListContacts)
+	h("GET /api/v1/contacts/lookup", a, s.hLookupContact)
 	h("GET /api/v1/contacts/{id}", a, s.hGetContact)
 	h("PATCH /api/v1/contacts/{id}", a, s.hPatchContact)
 	h("GET /api/v1/subscriptions", a, s.hSubscriptions)
+	h("GET /api/v1/nudges", a, s.hNudges)
+	h("POST /api/v1/nudges/{threadId}/dismiss", a, s.hDismissNudge)
+	h("POST /api/v1/threads/{id}/cleanup", a, s.hThreadCleanup)
 
 	if hub {
 		h("POST /api/v1/mailboxes/discover", a, s.hDiscover)
@@ -309,6 +313,10 @@ func (s *Service) routes(srv *api.Server) {
 		h("GET /api/v1/mailboxes/{id}/out-of-office", a, s.hGetOutOfOffice) // outofoffice.go
 		h("PUT /api/v1/mailboxes/{id}/out-of-office", a, s.hPutOutOfOffice)
 		h("GET /api/v1/mailboxes/{id}/server-filters", a, s.hServerFilters)
+		h("POST /api/v1/mailboxes/{id}/contacts/sync", a, s.hSyncContacts)
+		h("POST /api/v1/mailboxes/{id}/shared", a, s.hAddSharedMailbox)
+		h("GET /api/v1/mailboxes/{id}/aliases", a, s.hAliases)
+		h("POST /api/v1/cloud-links", a, s.hCloudLink)
 		h("POST /api/v1/mailboxes/oauth/start", a, s.hOAuthStart)
 		srv.HandleHTTP("GET /api/v1/oauth/callback/google", pub, http.HandlerFunc(s.hOAuthCallback))
 		srv.HandleHTTP("GET /api/v1/oauth/callback/microsoft", pub, http.HandlerFunc(s.hOAuthCallbackMicrosoft))
@@ -432,7 +440,9 @@ func (s *Service) deleteUser(ctx context.Context, userID string) error {
 			"mail_contacts", "mail_identities", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands",
 			"mail_pending_followups", "mail_oauth_flows", "mail_sent_log", "mail_mailboxes", "mail_marks", "mail_senders",
 			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes", "mail_pgp_keys",
-			"mail_out_of_office", "mail_out_of_office_replied"} {
+			"mail_out_of_office", "mail_out_of_office_replied",
+			"mail_read_receipts", "mail_reactions", "mail_nudge_dismissals",
+			"mail_provider_contacts", "mail_provider_contact_emails", "mail_outlook_reactions"} {
 			stmts = append(stmts, `DELETE FROM `+t+` WHERE user_id = ?`)
 		}
 		for _, q := range stmts {

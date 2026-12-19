@@ -294,6 +294,9 @@ internal sealed class ComposeEditor : Grid
 
     public void InsertHtml(string html) => Run($"insertHtml({J(Display(html))})");
 
+    /// <summary>A filled-in template where the caret is; the caret goes to <paramref name="marker"/> (its {cursor}) or after the text.</summary>
+    public void InsertTemplate(string html, string marker) => Run($"insertTemplate({J(html)},{J(marker)})");
+
     private string _templatesJson = "[]";
 
     /// <summary>The templates ";shortcut" can insert (their HTML cleaned like a paste).</summary>
@@ -470,6 +473,13 @@ internal sealed class ComposeEditor : Grid
           function toggleHeading(level){ restoreSel(); const h = closest('h' + level); document.execCommand('formatBlock', false, h ? 'p' : 'h' + level); saveSel(); notify(); queueState(); }
           function clearFormat(){ restoreSel(); document.execCommand('removeFormat'); document.execCommand('unlink'); const h = closest('h1,h2,h3,h4,h5,h6,pre'); if (h) document.execCommand('formatBlock', false, 'p'); saveSel(); notify(); queueState(); }
           function insertHtml(h){ restoreSel(); document.execCommand('insertHTML', false, h); saveSel(); notify(); }
+          function insertTemplate(h, marker){
+            restoreSel(); document.execCommand('insertHTML', false, h);
+            const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let n, at = null;
+            while ((n = w.nextNode())) { const i = n.data.indexOf(marker); if (i < 0) continue;
+              n.data = n.data.slice(0, i) + n.data.slice(i + marker.length); if (!at) at = [n, i]; w.currentNode = n; }
+            if (at) { const r = document.createRange(); r.setStart(at[0], at[1]); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+            saveSel(); notify(); }
           function appendHtml(h){ ed.insertAdjacentHTML('beforeend', h); focusEnd(); notify(); }
           function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
           function insertImage(src, alt){ insertHtml('<img src="' + esc(src) + '" alt="' + esc(alt) + '">'); }
@@ -660,7 +670,8 @@ internal sealed class ComposeEditor : Grid
             const block = blockOf(c.startContainer), off = offsetIn(block, c.startContainer, c.startOffset);
             const len = (tpl.shortcut || '').length + 1;
             select(block, Math.max(0, off - len), off);
-            document.execCommand('insertHTML', false, tpl.html);
+            // The shortcut goes; the app fills the template's placeholders and puts it in here.
+            document.execCommand('delete');
             saveSel(); notify(); post({t:'template', id: tpl.id});
           }
 
@@ -688,7 +699,7 @@ internal sealed class ComposeEditor : Grid
           document.addEventListener('keydown', e => {
             const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
             const cmd = c => { e.preventDefault(); e.stopPropagation(); post({t:'cmd', c}); };
-            if (mod && k === 'enter') return cmd('send');
+            if (mod && k === 'enter') return cmd(e.shiftKey ? 'sendArchive' : 'send');
             if (sendOnEnter && k === 'enter' && !mod && !e.shiftKey && !e.altKey && e.target === ed) return cmd('send');
             if (hit && e.target === ed && (k === 'tab' || k === 'enter') && !mod && !e.altKey) { e.preventDefault(); e.stopPropagation(); applyHit(); return; }
             if (k === 'escape') { if (hit) { clearHit(); } return cmd('escape'); }

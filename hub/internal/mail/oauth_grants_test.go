@@ -96,7 +96,7 @@ func TestGoogleCalendarGrant(t *testing.T) {
 		t.Fatalf("new mailbox: %+v %v", api, m.Grants)
 	}
 
-	if resp, _ := e.do("POST", "/api/v1/mailboxes/oauth/start", userA, map[string]any{"provider": "gmail", "mailboxId": id, "grants": []string{"contacts"}}); resp.StatusCode != 400 {
+	if resp, _ := e.do("POST", "/api/v1/mailboxes/oauth/start", userA, map[string]any{"provider": "gmail", "mailboxId": id, "grants": []string{"bogus"}}); resp.StatusCode != 400 {
 		t.Errorf("unknown grant: %d", resp.StatusCode)
 	}
 	fo.set("https://mail.google.com/ openid email https://www.googleapis.com/auth/calendar.events")

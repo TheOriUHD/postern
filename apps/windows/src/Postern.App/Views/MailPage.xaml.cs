@@ -103,6 +103,7 @@ public sealed partial class MailPage : UserControl
         InitSearchDepth();
         InitSavedSearches();
         InitQuickSteps();
+        InitFeatures();
 #if DEBUG
         AddDropHook();
 #endif
@@ -475,6 +476,7 @@ public sealed partial class MailPage : UserControl
         ThreadList.Visibility = Visibility.Visible;
         UpdateListChrome();
         UpdateListPowerChrome();
+        _ = LoadNudgesAsync();
         var selectedId = keepSelection ? (ThreadList.SelectedItem as ThreadItem)?.Key : null;
         if (!keepSelection || _threads is null)
         {
@@ -715,7 +717,8 @@ public sealed partial class MailPage : UserControl
             ReaderMailbox.Text = mb?.Email ?? "";
             ReaderMailboxChip.Background = Ui.Brush(mb?.Color);
             ReaderMailboxChip.Visibility = mb is null ? Visibility.Collapsed : Visibility.Visible;
-            ReaderCount.Text = d.Messages.Count > 1 ? Loc.Plural("MailRead_MessageCount", d.Messages.Count) : "";
+            var shownMessages = ShownMessages(d);
+            ReaderCount.Text = shownMessages.Count > 1 ? Loc.Plural("MailRead_MessageCount", shownMessages.Count) : "";
 
             UpdateReaderChrome();
             if (!keepMessage)
@@ -723,7 +726,7 @@ public sealed partial class MailPage : UserControl
                 _ = MarkReadOnOpenAsync(d);
                 ThreadOpened?.Invoke(threadId, d.Thread.Subject);
             }
-            var items = d.Messages.Select(m => new MessageItem(m, Ui.Brush(_s.State.Mailbox(m.MailboxId)?.Color))).ToList();
+            var items = shownMessages.Select(m => new MessageItem(m, Ui.Brush(_s.State.Mailbox(m.MailboxId)?.Color))).ToList();
             var pick = items.FirstOrDefault(i => i.Message.Id == keepId)
                 ?? items.LastOrDefault(i => !i.Message.IsDraft)
                 ?? items.LastOrDefault();
@@ -796,6 +799,7 @@ public sealed partial class MailPage : UserControl
         ShowTrackers(null);
         ShowAttachments(m);
         ShowInvite(m);
+        ShowMessageExtras(m, null);
         _ = LoadSenderVipAsync(m.From.Email);
         ImagesShown = false;
 
@@ -809,6 +813,7 @@ public sealed partial class MailPage : UserControl
             var body = cached ?? await api.GetMessageBodyAsync(m.Id, remote, cts.Token);
             if (cts.IsCancellationRequested || _shownMessage?.Id != m.Id) return;
             ShowSignature(body.Signature);
+            ShowMessageExtras(m, body);
             ImagesShown = body.RemoteContent == "blocked";
             if (ImagesShown) BuildImagesBar(m);
             ShowTrackers(body);

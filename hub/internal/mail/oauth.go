@@ -50,6 +50,8 @@ type oauthEndpoints struct {
 	Microsoft       func(tenant string) oauth2.Endpoint
 	GmailProfileURL string
 	GraphMeURL      string
+	// API bases for the extras ("" = the provider's; tests point them at fakes).
+	PeopleBase, GraphBase, GmailBase, DriveUploadBase, DriveBase string
 }
 
 func defaultOAuthEndpoints() oauthEndpoints {
@@ -233,11 +235,26 @@ func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.To
 		// Microsoft may return a token for the IMAP resource (same consent),
 		// which Graph rejects ("Invalid audience"). No cached access token:
 		// a stored one may be such a wrong-audience token (Hubs before 0.5.6).
-		remake = func(rt string) oauth2.TokenSource {
+		// Granted extras are named too, or Graph refuses their calls; a
+		// withdrawn extra falls back to the mail scopes (extras.go).
+		scopes := microsoftScopesFor(m.Grants)
+		userID, mailboxID := m.UserID, m.ID
+		mk := func(rt string, sc []string) oauth2.TokenSource {
 			return oauth2.ReuseTokenSource(nil, microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
 				TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, RefreshToken: rt,
-				HTTPClient: s.httpClient, Scopes: microsoftScopesFor(m.Grants), // + Calendars / MailboxSettings when granted (grants.go)
+				HTTPClient: s.httpClient, Scopes: sc,
 			}))
+		}
+		remake = func(rt string) oauth2.TokenSource {
+			if len(scopes) == len(microsoftScopes) {
+				return mk(rt, microsoftScopes)
+			}
+			return &fallbackSource{primary: mk(rt, scopes), fallback: mk(rt, microsoftScopes), onFallback: func() {
+				s.log.Warn("Microsoft no longer allows an extra; using the mail access only", "mailbox", mailboxID)
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				s.dropGrants(ctx, userID, mailboxID)
+			}}
 		}
 		base = remake(tok.RefreshToken)
 	default:
@@ -395,13 +412,13 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 	}
 	for _, g := range req.Grants {
 		if len(cleanGrants([]string{g})) == 0 {
-			return httpx.BadRequest(`grants must be "calendar" or "mailSettings"`)
+			return httpx.BadRequest("Unknown grant %q.", g)
 		}
 	}
 	grants := cleanGrants(req.Grants)
 	if req.MailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, req.MailboxID)
-		if err != nil || m.Provider != string(kind) {
+		if err != nil || m.Provider != string(kind) || m.SharedVia != "" {
 			return httpx.NotFound("Mailbox")
 		}
 		// Re-consent keeps the mailbox's other grants.
@@ -697,6 +714,10 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 		if err := s.saveCredentials(ctx, existing, existing.Config, creds); err != nil {
 			return nil, err
 		}
+		if existing.hasGrant(provider.GrantContacts) {
+			s.kickContactSync(existing.ID)
+		}
+		s.wakeShared(ctx, existing)
 		return existing, nil
 	}
 	if tok.RefreshToken == "" {
@@ -719,6 +740,9 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 		if err := s.setMailboxGrants(ctx, m, g); err != nil {
 			return nil, err
 		}
+	}
+	if m.hasGrant(provider.GrantContacts) {
+		s.kickContactSync(m.ID)
 	}
 	s.securityEvent(ctx, r, userID, "mailbox_added", email)
 	return m, nil
@@ -743,7 +767,7 @@ func (s *Service) hDeviceStart(w http.ResponseWriter, r *http.Request) error {
 	var grants []string
 	if req.MailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, req.MailboxID)
-		if err != nil || m.Provider != string(provider.KindMicrosoft) {
+		if err != nil || m.Provider != string(provider.KindMicrosoft) || m.SharedVia != "" {
 			return httpx.NotFound("Mailbox")
 		}
 		grants = m.Grants // a reconnect keeps the mailbox's calendar / settings grants

@@ -1,0 +1,24 @@
+{
+  "about": "Shared test vectors for template placeholders (protocol TEMPLATE_PLACEHOLDERS). Every app's implementation must pass all cases. Rules: a placeholder is {key} or {{key}} (key 1-40 chars, no braces or line breaks). The key is normalized by lower-casing it and removing spaces, '_' and '-'. Recognized keys: firstname|vorname, lastname|nachname, name|fullname|vollständigername, email|emailadresse, myname|meinname, myfirstname|meinvorname, myemail|meineemail, date|datum, weekday|day|wochentag|tag, time|uhrzeit|zeit, cursor. Unknown keys and known keys without a value stay exactly as written. {cursor} is removed (the app puts the caret there). In HTML input, values are HTML-escaped. Recipient names: display name trimmed of whitespace and surrounding quotes; empty or equal to the address -> from the local part if it is letters[._]letters (each part capitalized: first letter upper, rest lower), else first/last/name unknown. 'Last, First' -> first = text after the comma, last = text before it, name = 'First Last'. Otherwise first = first word, last = last word when there are two or more words, name = the display name. Identity: myName = identity name, myFirstName = its first name by the same rules (no local-part fallback), myEmail = identity email. Dates use 'now' (local time) and 'lang': en date 'MMMM d, yyyy', de 'd. MMMM yyyy'; weekday = full name; en time 'h:mm AM/PM' (12 h, no leading zero), de time 'HH:mm'.",
+  "now": "2026-12-19T14:05:00",
+  "cases": [
+    { "in": "Hi {first name},", "to": { "name": "Anna Schmidt", "email": "anna@example.com" }, "lang": "en", "html": false, "out": "Hi Anna," },
+    { "in": "Hi {First_Name}, {{last name}}!", "to": { "name": "Anna Schmidt", "email": "anna@example.com" }, "lang": "en", "html": false, "out": "Hi Anna, Schmidt!" },
+    { "in": "Hallo {Vorname} {Nachname}", "to": { "name": "Schmidt, Anna Lena", "email": "a@example.com" }, "lang": "de", "html": false, "out": "Hallo Anna Lena Schmidt" },
+    { "in": "{name} <{email}>", "to": { "name": "Schmidt, Anna", "email": "a@example.com" }, "lang": "en", "html": false, "out": "Anna Schmidt <a@example.com>" },
+    { "in": "Hi {firstName} {lastName}", "to": { "name": "", "email": "jan.de-vries@example.com" }, "lang": "en", "html": false, "out": "Hi {firstName} {lastName}" },
+    { "in": "Hi {firstName} {lastName}", "to": { "name": "", "email": "JAN.VRIES@example.com" }, "lang": "en", "html": false, "out": "Hi Jan Vries" },
+    { "in": "Hi {first name}", "to": { "name": "info@example.com", "email": "info@example.com" }, "lang": "en", "html": false, "out": "Hi {first name}" },
+    { "in": "Hi {first name} {last name}", "to": { "name": "\"Cher\"", "email": "cher@example.com" }, "lang": "en", "html": false, "out": "Hi Cher {last name}" },
+    { "in": "Hi {first name}", "to": null, "lang": "en", "html": false, "out": "Hi {first name}" },
+    { "in": "Best, {my first name} ({my name}, {my email})", "to": null, "identity": { "name": "Philipp Muster", "email": "me@example.org" }, "lang": "en", "html": false, "out": "Best, Philipp (Philipp Muster, me@example.org)" },
+    { "in": "Grüße, {Mein Vorname}", "to": null, "identity": { "name": "", "email": "me@example.org" }, "lang": "de", "html": false, "out": "Grüße, {Mein Vorname}" },
+    { "in": "{date} {weekday} {time}", "to": null, "lang": "en", "html": false, "out": "December 19, 2026 Saturday 2:05 PM" },
+    { "in": "{Datum}, {Wochentag}, {Uhrzeit}", "to": null, "lang": "de", "html": false, "out": "19. Dezember 2026, Samstag, 14:05" },
+    { "in": "Dear {unknown thing}, {first name}{cursor}.", "to": { "name": "Bo", "email": "bo@example.com" }, "lang": "en", "html": false, "out": "Dear {unknown thing}, Bo." },
+    { "in": "<p>Hi {first name},</p><p>{cursor}</p>", "to": { "name": "Tom & Jerry <x>", "email": "t@example.com" }, "lang": "en", "html": true, "out": "<p>Hi Tom,</p><p></p>" },
+    { "in": "<p>{name}</p>", "to": { "name": "Tom & Jerry", "email": "t@example.com" }, "lang": "en", "html": true, "out": "<p>Tom &amp; Jerry</p>" },
+    { "in": "{ first   name }", "to": { "name": "Ann Lee", "email": "a@example.com" }, "lang": "en", "html": false, "out": "Ann" },
+    { "in": "{e-mail} {E-Mail-Adresse}", "to": { "name": "Ann", "email": "a@example.com" }, "lang": "de", "html": false, "out": "a@example.com a@example.com" }
+  ]
+}

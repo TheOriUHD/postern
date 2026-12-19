@@ -25,6 +25,12 @@ var ErrNeedsPermission = errors.New("provider: this needs an extra permission")
 const (
 	GrantCalendar     = "calendar"
 	GrantMailSettings = "mailSettings"
+	// Provider contacts (and Google's "other contacts"), read only.
+	GrantContacts = "contacts"
+	// A Drive / OneDrive folder for large attachments sent as links.
+	GrantCloudFiles = "cloudFiles"
+	// Microsoft shared and delegated mailboxes.
+	GrantShared = "sharedMailboxes"
 )
 
 // Vacation is a provider's out-of-office responder (protocol OutOfOffice).

@@ -2,11 +2,13 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
 	"golang.org/x/oauth2"
 
+	"postern/hub/internal/httpx"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
 )
@@ -27,11 +29,44 @@ var grantScopes = map[provider.Kind]map[string][]string{
 	provider.KindGmail: {
 		provider.GrantCalendar:     {"https://www.googleapis.com/auth/calendar.events"},
 		provider.GrantMailSettings: {"https://www.googleapis.com/auth/gmail.settings.basic"},
+		provider.GrantContacts:     {"https://www.googleapis.com/auth/contacts.readonly", "https://www.googleapis.com/auth/contacts.other.readonly"},
+		provider.GrantCloudFiles:   {"https://www.googleapis.com/auth/drive.file"},
 	},
 	provider.KindMicrosoft: {
 		provider.GrantCalendar:     {"https://graph.microsoft.com/Calendars.ReadWrite"},
 		provider.GrantMailSettings: {"https://graph.microsoft.com/MailboxSettings.ReadWrite"},
+		provider.GrantContacts:     {graphScope + "Contacts.Read"},
+		provider.GrantCloudFiles:   {graphScope + "Files.ReadWrite"},
+		provider.GrantShared:       {graphScope + "Mail.ReadWrite.Shared", graphScope + "Mail.Send.Shared"},
 	},
+}
+
+const graphScope = "https://graph.microsoft.com/"
+
+// grantOrder is the order grants are listed in; the first two are the
+// calendar and mailbox-settings grants (own Mailbox fields), the rest "more
+// access" (Mailbox.grants).
+var grantOrder = []string{provider.GrantCalendar, provider.GrantMailSettings, provider.GrantContacts, provider.GrantCloudFiles, provider.GrantShared}
+
+// validGrant: a known grant name.
+func validGrant(g string) bool { return slices.Contains(grantOrder, g) }
+
+// validGrants checks requested grants against what the provider offers.
+func validGrants(kind provider.Kind, in []string) ([]string, error) {
+	var out []string
+	for _, g := range in {
+		g = strings.TrimSpace(g)
+		if !validGrant(g) {
+			return nil, httpx.BadRequest("Unknown grant %q.", g)
+		}
+		if _, ok := grantScopes[kind][g]; !ok {
+			return nil, httpx.BadRequest("This provider doesn't offer %q.", g)
+		}
+		if !slices.Contains(out, g) {
+			out = append(out, g)
+		}
+	}
+	return out, nil
 }
 
 // grantsPossible: the provider kinds with extra grants (OAuth mailboxes).
@@ -42,7 +77,7 @@ func cleanGrants(in []string) []string {
 	var out []string
 	for _, g := range in {
 		g = strings.TrimSpace(g)
-		if (g == provider.GrantCalendar || g == provider.GrantMailSettings) && !slices.Contains(out, g) {
+		if validGrant(g) && !slices.Contains(out, g) {
 			out = append(out, g)
 		}
 	}
@@ -67,7 +102,100 @@ func microsoftScopesFor(grants []string) []string {
 }
 
 // hasGrant reports whether the mailbox granted g.
-func (m *mailboxRow) hasGrant(g string) bool { return slices.Contains(m.Grants, g) }
+// An IMAP / JMAP mailbox has "contacts" when the Hub found its address book.
+func (m *mailboxRow) hasGrant(g string) bool {
+	if g == provider.GrantContacts && m.hasAddressBook() {
+		k := provider.Kind(m.Provider)
+		return k == provider.KindIMAP || k == provider.KindJMAP
+	}
+	return slices.Contains(m.Grants, g)
+}
+
+// hasAddressBook: an IMAP/JMAP mailbox whose address book was found.
+func (m *mailboxRow) hasAddressBook() bool {
+	return m.ContactsSource != "" && m.ContactsSource != "none"
+}
+
+// moreAccess lists the grants beyond calendar and mailSettings this mailbox
+// can have (Mailbox.grants.available) and has (.granted).
+func (m *mailboxRow) moreAccess() (available, granted []string) {
+	available, granted = []string{}, []string{}
+	if m.SharedVia != "" {
+		return // opened with another mailbox's sign-in
+	}
+	kind := provider.Kind(m.Provider)
+	for _, g := range grantOrder[2:] {
+		_, offered := grantScopes[kind][g]
+		if kind == provider.KindIMAP || kind == provider.KindJMAP {
+			offered = g == provider.GrantContacts && m.hasAddressBook()
+		}
+		if offered {
+			available = append(available, g)
+			if m.hasGrant(g) {
+				granted = append(granted, g)
+			}
+		}
+	}
+	return
+}
+
+// apiMoreAccess fills Mailbox.grants, .contacts and .sharedVia.
+func (m *mailboxRow) apiMoreAccess(out *Mailbox) {
+	out.SharedVia = m.SharedVia
+	av, gr := m.moreAccess()
+	out.Grants = &MailboxGrants{Available: av, Granted: gr}
+	if slices.Contains(gr, provider.GrantContacts) {
+		out.Contacts = &MailboxContacts{Count: m.ContactsCount, SyncedAt: m.ContactsSyncedAt, Error: m.ContactsError}
+	}
+}
+
+// dropGrants forgets the grants of a mailbox whose provider no longer allows
+// them (a Microsoft refresh fell back to the mail scopes).
+func (s *Service) dropGrants(ctx context.Context, userID, mailboxID string) {
+	m, err := s.loadMailbox(ctx, s.d.Store.R, userID, mailboxID)
+	if err == nil {
+		err = s.setMailboxGrants(ctx, m, nil)
+	}
+	if err != nil {
+		s.log.Warn("drop grants", "mailbox", mailboxID, "err", err)
+	}
+}
+
+// fallbackSource refreshes with the grants' scopes and, when Microsoft says
+// one of them is no longer consented (an admin withdrew it), with the mail
+// scopes alone: losing a grant must not cost the mailbox its mail.
+type fallbackSource struct {
+	primary, fallback oauth2.TokenSource
+	onFallback        func()
+	usedFallback      bool
+}
+
+func (f *fallbackSource) Token() (*oauth2.Token, error) {
+	if f.usedFallback {
+		return f.fallback.Token()
+	}
+	t, err := f.primary.Token()
+	var re *oauth2.RetrieveError
+	if err == nil || !errors.As(err, &re) || !consentMissing(re) {
+		return t, err
+	}
+	t, err = f.fallback.Token()
+	if err == nil {
+		f.usedFallback = true
+		if f.onFallback != nil {
+			f.onFallback()
+		}
+	}
+	return t, err
+}
+
+// consentMissing: Microsoft's answer when a named scope isn't consented
+// (AADSTS65001) or no longer valid for the app.
+func consentMissing(re *oauth2.RetrieveError) bool {
+	d := re.ErrorDescription
+	return re.ErrorCode == "consent_required" || re.ErrorCode == "invalid_scope" ||
+		strings.Contains(d, "AADSTS65001") || strings.Contains(d, "AADSTS70011") || strings.Contains(d, "AADSTS650057")
+}
 
 // grantState is the protocol Mailbox.calendar / mailSettings value:
 // "connected" when granted, "available" for Google and Microsoft mailboxes
@@ -191,5 +319,12 @@ func mirrorGrants(in Mailbox) []string {
 	if in.MailSettings == "connected" {
 		out = append(out, provider.GrantMailSettings)
 	}
-	return out
+	if in.Grants != nil {
+		for _, g := range in.Grants.Granted {
+			if validGrant(g) {
+				out = append(out, g)
+			}
+		}
+	}
+	return cleanGrants(out)
 }
