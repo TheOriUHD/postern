@@ -36,9 +36,10 @@ extension APIClient {
         try await send("POST", "/api/v1/drafts/\(Self.escape(id))/send", json: request)
     }
 
-    public func prefill(mode: ReplyMode, messageId: ID) async throws -> DraftInput {
-        struct Body: Encodable { var mode: String; var messageId: String }
-        return try await send("POST", "/api/v1/compose/prefill", json: Body(mode: mode.rawValue, messageId: messageId))
+    /// `plainText`: the answer's `text` holds the quote and signature as plain text, `html` is "" (COMPOSE-HTML.md §7).
+    public func prefill(mode: ReplyMode, messageId: ID, plainText: Bool = false) async throws -> DraftInput {
+        struct Body: Encodable { var mode: String; var messageId: String; var plainText: Bool? }
+        return try await send("POST", "/api/v1/compose/prefill", json: Body(mode: mode.rawValue, messageId: messageId, plainText: plainText ? true : nil))
     }
 
     /// Smart From: the identity you usually write to these people from (nil: no opinion).

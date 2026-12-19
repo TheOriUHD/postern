@@ -7,8 +7,13 @@ struct ComposeSheet: View {
     private let mail: MailModel
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var editor = BodyEditor()
+    private var editor: BodyEditor { model.editor }
     @State private var takingPhoto = false
+    /// Photos and camera from the format bar go into the text, not the attachments.
+    @State private var photosInline = false
+    @State private var editingLink = false
+    @State private var linkAddress = ""
+    @State private var confirmPlain = false
     @Environment(\.dismiss) private var dismiss
     @Environment(Toasts.self) private var toasts
     @State private var showCc = false
@@ -30,7 +35,7 @@ struct ComposeSheet: View {
 
     init(mail: MailModel, request: ComposeRequest, owner: String?) {
         self.mail = mail
-        _model = State(initialValue: ComposeModel(store: mail.store, request: request, owner: owner))
+        _model = State(wrappedValue: ComposeModel(store: mail.store, request: request, owner: owner))
     }
 
     var body: some View {
@@ -52,11 +57,9 @@ struct ComposeSheet: View {
                         .padding(.vertical, 12)
                     Divider()
                     notices
-                    BodyInput(text: $model.text, editor: editor, wantsFocus: addressFocus == .body) { began in
-                        if began { addressFocus = .body } else if addressFocus == .body { addressFocus = nil }
-                    }
+                    BodyInput(editor: editor, wantsFocus: addressFocus == .body)
                     .overlay(alignment: .topLeading) {
-                        if model.text.isEmpty {
+                        if editor.isEmpty && !editor.textView.hasText {
                             Text("Write your message")
                                 .foregroundStyle(Color(uiColor: .placeholderText))
                                 .padding(.top, 8)
@@ -82,20 +85,58 @@ struct ComposeSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let trigger = editor.trigger {
+                    TemplateSuggestions(trigger: trigger) { editor.insertTemplate($0) }
+                } else if editor.isFocused && !editor.isPlain {
+                    FormatBar(editor: editor, showFormats: { editor.toggleFormats() }, editLink: startLink,
+                              insertPhoto: { photosInline = true; pickingPhotos = true },
+                              takePhoto: UIImagePickerController.isSourceTypeAvailable(.camera) ? { photosInline = true; takingPhoto = true } : nil)
+                }
+            }
+            .alert(editor.link == nil ? "Add Link" : "Edit Link", isPresented: $editingLink) {
+                TextField("Address", text: $linkAddress)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("OK") { finishLink() }
+                if editor.link != nil {
+                    Button("Remove Link", role: .destructive) { editor.removeLink() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if !editor.selectedText.isEmpty { Text(editor.selectedText) }
+            }
+            .alert("Make Plain Text?", isPresented: $confirmPlain) {
+                Button("Make Plain Text") { model.makePlainText() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Formatting, pictures and links will be removed.")
+            }
             .disabled(model.phase == .loading || model.phase == .sending)
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }
         .interactiveDismissDisabled()
-        .onAppear { model.appeared() }
+        .onAppear {
+            model.appeared()
+            editor.onFocus = { began in
+                if began { addressFocus = .body } else if addressFocus == .body { addressFocus = nil }
+            }
+            editor.onLinkRequest = { startLink() }
+            editor.useFormatPanel()
+        }
         .onDisappear { model.disappeared() }
         .onChange(of: scenePhase) { if scenePhase != .active { model.keepCopy() } }
         .onChange(of: [model.typedTo, model.typedCc, model.typedBcc]) { model.changed() }
         .fullScreenCover(isPresented: $takingPhoto) {
             CameraPicker { data in
                 takingPhoto = false
-                if let data { model.attach(data: data, filename: "Photo.jpg", contentType: "image/jpeg") }
+                let inline = photosInline
+                photosInline = false
+                guard let data else { return }
+                if inline { editor.insertImage(data, filename: "Photo.jpg") } else { model.attach(data: data, filename: "Photo.jpg", contentType: "image/jpeg") }
             }
             .ignoresSafeArea()
         }
@@ -109,14 +150,21 @@ struct ComposeSheet: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] { model.attach(url: url) }
         }
-        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]))
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: photosInline ? .images : .any(of: [.images, .videos]))
+        .onChange(of: pickingPhotos) { if !pickingPhotos && photos.isEmpty { photosInline = false } }
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
             photos = []
+            let inline = photosInline
+            photosInline = false
             Task {
                 for (i, item) in items.enumerated() {
                     guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
                     let type = item.supportedContentTypes.first
+                    if inline, type?.conforms(to: .image) != false {
+                        editor.insertImage(data, filename: "\(String(localized: "Photo")) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")")
+                        continue
+                    }
                     let kind = type?.conforms(to: .movie) == true ? String(localized: "Video") : String(localized: "Photo")
                     model.attach(data: data, filename: "\(kind) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")", contentType: type?.preferredMIMEType)
                 }
@@ -174,7 +222,7 @@ struct ComposeSheet: View {
             }
             .accessibilityHint("Edit or remove the signature")
             .padding(.bottom, 12)
-        } else if model.removedSignature != nil {
+        } else if model.removedSignature != nil && !model.isPlain {
             HStack {
                 Text("No signature on this message").foregroundStyle(.secondary)
                 Spacer()
@@ -186,24 +234,58 @@ struct ComposeSheet: View {
     }
 
     private var from: some View {
-        VStack(spacing: 0) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
                 Text("From").foregroundStyle(.secondary)
                 Menu {
-                    Picker("From", selection: $model.identityId) {
-                        ForEach(mail.store.identities) { i in
-                            Text(i.email).tag(Optional(i.id))
+                    ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
+                        Section(group.mailbox?.title ?? "") {
+                            ForEach(group.identities) { i in
+                                Button {
+                                    model.chooseIdentity(i.id)
+                                } label: {
+                                    if i.id == model.identityId {
+                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "checkmark")
+                                    } else if i.id == model.smartFromHint?.id {
+                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "lightbulb")
+                                    } else {
+                                        Text(i.name.isEmpty ? i.email : i.name)
+                                    }
+                                    // The menu's second line.
+                                    Text(i.id == model.smartFromHint?.id ? String(localized: "\(i.email) · Suggested") : i.email)
+                                }
+                            }
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Text(model.identity?.email ?? String(localized: "Choose")).lineLimit(1)
+                    HStack(spacing: 6) {
+                        if let mb = model.identity.flatMap({ mail.store.mailbox($0.mailboxId) }), mail.store.mailboxes.count > 1 {
+                            Circle().fill(Color(hex: mb.color)).frame(width: 8, height: 8)
+                        }
+                        if let i = model.identity {
+                            Text(i.name.isEmpty ? i.email : i.name).foregroundStyle(.primary).lineLimit(1)
+                            if !i.name.isEmpty { Text(i.email).foregroundStyle(.secondary).lineLimit(1) }
+                        } else {
+                            Text("Choose")
+                        }
                         Image(systemName: "chevron.up.chevron.down").font(.caption2)
                     }
                 }
-                Spacer()
+                .accessibilityLabel("From")
+                .accessibilityValue(model.identity?.label ?? "")
+                Spacer(minLength: 0)
             }
             .padding(.vertical, 12)
+            if let hint = model.smartFromHint {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "lightbulb")
+                    Text("You usually write to these people from \(hint.email).")
+                    Button("Switch") { model.chooseIdentity(hint.id) }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 10)
+            }
             Divider()
         }
     }
@@ -213,9 +295,8 @@ struct ComposeSheet: View {
         Group {
             if let d = model.sendAt { Chip(text: String(localized: "Sends \(MailDate.long(d))"), color: .accentColor, symbol: "clock") }
             if let d = model.followUpAt { Chip(text: String(localized: "Reminds you \(MailDate.long(d)) if nobody replies"), color: .orange, symbol: "bell") }
-            if model.hasFormatting {
-                Text("This draft has formatting. Changing the text here turns it into plain text.")
-                    .font(.footnote).foregroundStyle(.secondary)
+            if model.isPlain {
+                Label("Plain text", systemImage: "text.alignleft").font(.footnote).foregroundStyle(.secondary)
             }
             if model.conflict != nil {
                 VStack(alignment: .leading, spacing: 8) {
@@ -241,6 +322,25 @@ struct ComposeSheet: View {
 
     @ViewBuilder
     private var attachments: some View {
+        if model.replyMode == .forward && model.forwardHasAttachments {
+            HStack(spacing: 10) {
+                Image(systemName: "paperclip")
+                if model.includeOriginalAttachments {
+                    Text("The original attachments will be included.").font(.subheadline)
+                    Spacer()
+                    Button("Leave Them Out") { model.includeOriginalAttachments = false }
+                        .font(.subheadline)
+                } else {
+                    Text("The original attachments are left out.").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Include Them") { model.includeOriginalAttachments = true }
+                        .font(.subheadline)
+                }
+            }
+            .padding(12)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .padding(.top, 8)
+        }
         ForEach(model.attachments) { a in
             HStack(spacing: 10) {
                 if a.state == .uploading { ProgressView() } else { Image(systemName: "doc") }
@@ -296,17 +396,25 @@ struct ComposeSheet: View {
                     Button("Take Photo", systemImage: "camera") { takingPhoto = true }
                 }
                 Button("Files", systemImage: "folder") { importing = true }
-                Divider()
-                Button("Bulleted List", systemImage: "list.bullet") { editor.toggleBullet() }
+            }
+            Menu("More", systemImage: "ellipsis") {
                 if !mail.store.templates.isEmpty {
                     Menu("Insert Template", systemImage: "text.badge.plus") {
                         ForEach(mail.store.templates) { t in
-                            Button(t.name) { model.insert(t) }
+                            Button(t.name) { editor.insertTemplate(t) }
                         }
                     }
                 }
                 Button("Send Later…", systemImage: "clock") { scheduling = .sendLater }
                 Button("Remind Me If No Reply…", systemImage: "bell") { scheduling = .followUp }
+                Divider()
+                if model.isPlain {
+                    Button("Make Rich Text", systemImage: "textformat") { model.makeRichText() }
+                } else {
+                    Button("Make Plain Text", systemImage: "text.alignleft") {
+                        if model.plainTextLosesFormatting { confirmPlain = true } else { model.makePlainText() }
+                    }
+                }
             }
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -318,6 +426,25 @@ struct ComposeSheet: View {
             }
             .disabled(!model.canSend)
         }
+    }
+
+    /// ⌘K and the link button: the address of the link at the caret, or a new one.
+    private func startLink() {
+        guard !editor.isPlain else { return }
+        let selected = editor.selectedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        linkAddress = editor.link?.absoluteString ?? (selected.contains("@") && !selected.contains(" ") ? "mailto:\(selected)" : selected.hasPrefix("http") ? selected : "")
+        editingLink = true
+    }
+
+    private func finishLink() {
+        var address = linkAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return }
+        if !address.contains(":") { address = address.contains("@") ? "mailto:\(address)" : "https://\(address)" }
+        guard let url = URL(string: address), ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") else {
+            toasts.show(String(localized: "That isn’t a web, email or phone address."))
+            return
+        }
+        editor.setLink(url)
     }
 
     /// "Send" on one question: the next one, or sending once all are answered.
@@ -588,5 +715,42 @@ private struct AddressInput: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: Field, context: Context) -> CGSize? {
         CGSize(width: proposal.width ?? 160, height: uiView.intrinsicContentSize.height)
+    }
+}
+
+/// Above the keyboard while a `;shortcut` is typed: the templates it could mean. Tap one, or
+/// press Tab or Return once the whole shortcut is typed.
+private struct TemplateSuggestions: View {
+    let trigger: TemplateTrigger
+    let insert: (MailTemplate) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(trigger.suggestions) { t in
+                    Button { insert(t) } label: {
+                        HStack(spacing: 6) {
+                            Text(t.name).lineLimit(1)
+                            if let s = t.shortcut {
+                                Text(verbatim: ";\(s)").font(.footnote.monospaced()).foregroundStyle(.secondary)
+                            }
+                            if t.id == trigger.exact?.id {
+                                Image(systemName: "arrow.right.to.line").font(.caption).foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel(String(localized: "Insert template \(t.name)"))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Templates")
     }
 }

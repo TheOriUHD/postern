@@ -216,6 +216,16 @@ struct SettingsView: View {
                     Label("Reading and Writing", systemImage: "text.alignleft")
                 }
                 NavigationLink {
+                    ComposeSettings(model: model)
+                } label: {
+                    Label("Composing", systemImage: "textformat")
+                }
+                NavigationLink {
+                    TemplateSettings(model: model)
+                } label: {
+                    Label("Templates", systemImage: "text.badge.plus")
+                }
+                NavigationLink {
                     SwipeSettings(model: model)
                 } label: {
                     Label("Swipe Actions", systemImage: "hand.draw")
