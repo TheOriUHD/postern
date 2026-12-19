@@ -1,6 +1,6 @@
-import { attachmentSize, attachmentsTotal, thumbSize } from "@postern/core";
+import { attachmentKind, attachmentSize, attachmentsTotal, thumbSize } from "@postern/core";
 import type { Attachment } from "@postern/protocol";
-import { Download, ExternalLink, File, FileArchive, FileImage, FileSpreadsheet, FileText, ImageOff, X } from "lucide-react";
+import { Download, ExternalLink, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, ImageOff, Presentation, X } from "lucide-react";
 import { Dialog as RDialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -47,18 +47,31 @@ export function useAttachmentUrl(id: string | null, kind: "attachment" | "upload
 const THUMB_TILE_PX = 132;
 
 /** "2.4 MB", or "about 2.4 MB" while the server only has an estimate (D-010). */
-const sizeText = (a: Pick<Attachment, "size" | "sizeEstimated">) => attachmentSize(a, (size) => t("about {size}", { size }));
+export const sizeText = (a: Pick<Attachment, "size" | "sizeEstimated">) => attachmentSize(a, (size) => t("about {size}", { size }));
 
-function iconFor(a: Attachment) {
-  const ct = a.contentType;
-  if (ct.startsWith("image/")) return <FileImage />;
-  if (ct === "application/pdf" || ct.startsWith("text/")) return <FileText />;
-  if (/zip|compressed|tar/.test(ct)) return <FileArchive />;
-  if (/sheet|excel|csv/.test(ct)) return <FileSpreadsheet />;
-  return <File />;
+export function iconFor(a: Pick<Attachment, "filename" | "contentType">) {
+  switch (attachmentKind(a.filename, a.contentType)) {
+    case "image":
+      return <FileImage />;
+    case "pdf":
+    case "document":
+      return <FileText />;
+    case "spreadsheet":
+      return <FileSpreadsheet />;
+    case "presentation":
+      return <Presentation />;
+    case "archive":
+      return <FileArchive />;
+    case "audio":
+      return <FileAudio />;
+    case "video":
+      return <FileVideo />;
+    default:
+      return <File />;
+  }
 }
 
-const previewable = (a: Attachment) => a.contentType.startsWith("image/") || a.contentType === "application/pdf";
+export const previewable = (a: Attachment) => a.contentType.startsWith("image/") || a.contentType === "application/pdf";
 const isCalendar = (a: Attachment) => /calendar|ics/i.test(a.contentType) || /\.ics$/i.test(a.filename);
 
 function Thumb({ a, onOpen }: { a: Attachment; onOpen: () => void }) {
@@ -80,7 +93,7 @@ function useDownloadHref(a: Attachment): string | null {
   return new URL(mc.api.attachments.url(a.id, true), location.href).href;
 }
 
-function DownloadLink({ a, className, children, label }: { a: Attachment; className?: string; children: React.ReactNode; label?: string }) {
+export function DownloadLink({ a, className, children, label }: { a: Attachment; className?: string; children: React.ReactNode; label?: string }) {
   const href = useDownloadHref(a);
   return (
     <a className={className} href={href ?? undefined} download={a.filename} aria-label={label ?? t("Download {name}", { name: a.filename })} onClick={(e) => e.stopPropagation()} aria-disabled={!href}>
@@ -90,7 +103,7 @@ function DownloadLink({ a, className, children, label }: { a: Attachment; classN
 }
 
 /** Desktop app: open the file in the program that handles it. */
-function OpenButton({ a }: { a: Attachment }) {
+export function OpenButton({ a }: { a: Attachment }) {
   const href = useDownloadHref(a);
   const [busy, setBusy] = useState(false);
   const open = desktop as (typeof desktop & { openAttachment?: (url: string, filename?: string) => Promise<{ ok: boolean; error?: string }> }) | undefined;
@@ -180,7 +193,7 @@ export function AttachmentList({ attachments, hasInvite = false }: { attachments
   );
 }
 
-function AttachmentPreview({ a, onClose }: { a: Attachment | null; onClose: () => void }) {
+export function AttachmentPreview({ a, onClose }: { a: Attachment | null; onClose: () => void }) {
   const url = useAttachmentUrl(a?.id ?? null);
   const [failed, setFailed] = useState<string | null>(null);
   return (

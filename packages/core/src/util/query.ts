@@ -9,7 +9,13 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; example: string; desc
   { op: "to:", example: "to:me@example.com", description: "Recipient" },
   { op: "cc:", example: "cc:bob", description: "Copied recipient" },
   { op: "subject:", example: "subject:invoice", description: "Words in the subject" },
+  { op: "body:", example: "body:invoice", description: "Words in the message text" },
   { op: "has:attachment", example: "has:attachment", description: "Has attachments" },
+  { op: "has:pdf", example: "has:pdf", description: "Has a PDF" },
+  { op: "has:document", example: "has:document", description: "Has a document (Word, Pages, OpenDocument)" },
+  { op: "has:spreadsheet", example: "has:spreadsheet", description: "Has a spreadsheet" },
+  { op: "has:presentation", example: "has:presentation", description: "Has a presentation" },
+  { op: "has:image", example: "has:image", description: "Has a picture" },
   { op: "has:invite", example: "has:invite", description: "Calendar invitations" },
   { op: "has:link", example: "has:link", description: "Contains links" },
   { op: "filename:", example: "filename:pdf", description: "Attachment name or type" },
@@ -132,10 +138,13 @@ export function buildQuery(parts: QueryParts): string {
   return out.join(" ");
 }
 
-/** Free-text words of a query, for highlighting matches in results. */
+/**
+ * Words of a query to mark in results: positive free text and the values of subject: and body:.
+ * Operators, OR / AND and negated terms are never marked.
+ */
 export function queryHighlightTerms(q: string): string[] {
   return tokenizeQuery(q)
-    .filter((t) => !t.negated && !t.or && (!t.op || t.op === "subject" || t.op === "from"))
+    .filter((t) => !t.negated && !t.or && (!t.op || t.op === "subject" || t.op === "body") && !(!t.op && /^(or|and)$/i.test(t.value)))
     .map((t) => t.value)
     .filter((v) => v.length > 1);
 }

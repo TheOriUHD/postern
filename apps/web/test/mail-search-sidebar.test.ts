@@ -23,7 +23,9 @@ describe("search box", () => {
   });
 
   it("R-13: marks the words of a query, not its filters", () => {
-    expect(searchTerms('budget from:anna "next week" has:attachment -spam older_than:30d')).toEqual(["next week", "budget", "anna"]);
+    expect(searchTerms('budget from:anna "next week" has:attachment -spam older_than:30d')).toEqual(["next week", "budget"]);
+    // subject: and body: values are marked; OR / AND, negated terms and other operators never.
+    expect(searchTerms('subject:review OR body:"draft plan" AND -subject:old to:bob has:pdf')).toEqual(["draft plan", "review"]);
     expect(highlightParts("The Budget for next week", ["next week", "budget"])).toEqual([
       { text: "The ", hit: false },
       { text: "Budget", hit: true },

@@ -473,6 +473,12 @@ export class SyncEngine {
           this.cache?.invalidate({ mailboxId: data.mailboxId });
           countsDirty = true;
         } else if (c.id === "counts") countsDirty = true;
+      } else if (c.entity === "split") {
+        // A split's query or placement changed (here or on another device): its list (inbox tab
+        // or saved search "saved:<id>") holds other conversations now, and its count moved.
+        const id = c.id;
+        this.cache?.invalidate({ replace: true, match: (q) => q.view === `saved:${id}` || q.split === id });
+        countsDirty = true;
       } else if (c.entity === "device" && c.op === "delete" && c.id === this.store.getSingleton("device")?.id) {
         void this.handleRevoked();
         return;

@@ -95,11 +95,11 @@ export function clearLocalTraces(): void {
 export const RECONNECT_KEY = "mc-reconnect";
 
 /** Views that aren't Hub thread lists. */
-export type LocalView = "drafts" | "scheduled";
+export type LocalView = "drafts" | "scheduled" | "attachments";
 export type AnyView = ViewId | LocalView;
 
 export function isLocalView(v: string): v is LocalView {
-  return v === "drafts" || v === "scheduled";
+  return v === "drafts" || v === "scheduled" || v === "attachments";
 }
 
 export function viewPath(view: AnyView, opts: { threadId?: ID; q?: string; mailbox?: ID; split?: string } = {}): string {

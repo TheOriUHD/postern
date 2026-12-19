@@ -10,6 +10,9 @@ import {
   type AddMailboxRequest,
   type ApiErrorBody,
   type AuthResult,
+  type AttachmentKind,
+  type AttachmentListItem,
+  type AttachmentPage,
   type HubUpdateStatus,
   type Bootstrap,
   type Change,
@@ -49,6 +52,8 @@ import {
   type Subscription,
   type UnsubscribeResult,
   type SenderUpdate,
+  type ServerSearchRequest,
+  type ServerSearchResult,
   type ServerWsMessage,
   type Space,
   type Split,
@@ -56,6 +61,7 @@ import {
   type Template,
   type ThreadListQuery,
   type ThreadSummary,
+  type TopResults,
   type VaultMailbox,
   type Upload,
   type User,
@@ -66,6 +72,7 @@ import { domainOf } from "../util/address";
 import { htmlToText } from "../util/mailto";
 import { normalizeMessageIdHeader } from "../notifications";
 import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
+import { attachmentKind } from "../util/queryEdit";
 import { compareThreads, hasRole, isSnoozed, matchesQuery, queryMailboxIds, threadSortKey, type PredicateContext } from "../views";
 import { FakeRules } from "./rules";
 import { demoImageDataUri, demoImageSvg, generateDemoData, rng, type AttachmentData, type BodyRecord, type ThreadMeta } from "./data";
@@ -227,6 +234,8 @@ export class FakeHub {
    * `/commands` cursor: the route answers 404 and the fields are absent.
    */
   older = false;
+  /** How long POST /search/server takes (the providers are slow). */
+  serverSearchDelayMs = 900;
   /** Mail that sits at the provider until the next check (`POST /mailboxes/check`) fetches it. */
   readonly atProvider: Array<Parameters<FakeHub["deliver"]>[0]> = [];
   /** Mailbox ids of every "check for new mail" request, in order. */
@@ -270,6 +279,10 @@ export class FakeHub {
         "microsoftOAuth",
         "sendWithDraft",
         "mailboxSets",
+        "searchTop",
+        "searchServer",
+        "savedSearches",
+        "attachmentList",
       ],
       setupRequired: start === "setup",
       publicUrl: "https://mail.ellis.family",
@@ -863,7 +876,8 @@ export class FakeHub {
     const v = tok.value.toLowerCase();
     const addrMatch = (a: { name?: string; email: string }) => a.email.toLowerCase().includes(v) || (a.name ?? "").toLowerCase().includes(v);
     const text = () =>
-      [t.subject, t.snippet, ...msgs.flatMap((m) => [m.from.name ?? "", m.from.email, ...m.to.map((x) => `${x.name ?? ""} ${x.email}`), this.bodies.get(m.id)?.text ?? ""])].join(" ").toLowerCase();
+      [t.subject, t.snippet, ...msgs.flatMap((m) => [m.from.name ?? "", m.from.email, ...m.to.map((x) => `${x.name ?? ""} ${x.email}`), this.bodies.get(m.id)?.text ?? "", ...m.attachments.map((a) => a.filename)])].join(" ").toLowerCase();
+    const files = () => msgs.flatMap((m) => m.attachments.filter((a) => !a.inline && !/calendar/i.test(a.contentType)));
     const days = (s: string) => {
       const m = /^(\d+)([dwmy])$/.exec(s);
       if (!m) return 0;
@@ -885,8 +899,11 @@ export class FakeHub {
         return msgs.some((m) => m.cc.some(addrMatch));
       case "subject":
         return t.subject.toLowerCase().includes(v);
+      case "body":
+        return msgs.some((m) => (this.bodies.get(m.id)?.text ?? m.snippet).toLowerCase().includes(v));
       case "has":
         if (v === "attachment" || v === "attachments") return t.hasAttachments;
+        if (v === "pdf" || v === "document" || v === "spreadsheet" || v === "presentation" || v === "image") return files().some((a) => attachmentKind(a.filename, a.contentType) === v);
         if (v === "invite") return msgs.some((m) => !!m.invite);
         if (v === "link") return msgs.some((m) => (this.bodies.get(m.id)?.html ?? "").includes("<a "));
         return false;
@@ -967,9 +984,145 @@ export class FakeHub {
     return clauses.every((cl) => cl.some((tok) => this.tokenMatches(t, tok, msgs) !== tok.negated));
   }
 
+  /** The conversations of a saved search (view "saved:<id>"): all matching mail in the scope. */
+  private savedMatches(s: Split, scope: { space?: ID; mailbox?: string }): ThreadSummary[] {
+    const ctx = this.ctx();
+    return this.allSummaries().filter((t) => matchesQuery(t, { view: "search", space: scope.space, mailbox: scope.mailbox }, ctx) !== false && this.matchesSearch(t, s.query ?? ""));
+  }
+
+  /** GET /search/top: the best matches, subject hits first, then people, then the rest. */
+  private searchTop(q: string, scope: { space?: ID; mailbox?: string }, limit: number): ThreadSummary[] {
+    const words = tokenizeQuery(q).filter((tok) => !tok.op && !tok.negated && !tok.or && !/^(and)$/i.test(tok.value)).map((tok) => tok.value.toLowerCase());
+    if (!words.length) return [];
+    const ctx = this.ctx();
+    const scored: Array<{ t: ThreadSummary; score: number }> = [];
+    for (const t of this.allSummaries()) {
+      if (matchesQuery(t, { view: "search", space: scope.space, mailbox: scope.mailbox }, ctx) === false || !this.matchesSearch(t, q)) continue;
+      const subject = t.subject.toLowerCase();
+      const people = t.participants.map((p) => `${p.name ?? ""} ${p.email}`).join(" ").toLowerCase();
+      let score = 0;
+      for (const w of words) score += (subject.includes(w) ? 4 : 0) + (people.includes(w) ? 2 : 0) + (t.snippet.toLowerCase().includes(w) ? 1 : 0);
+      scored.push({ t, score });
+    }
+    return scored
+      .sort((a, b) => b.score - a.score || compareThreads(a.t, b.t, "all"))
+      .slice(0, limit)
+      .map((x) => x.t);
+  }
+
+  /**
+   * POST /search/server: the providers answer slowly (`serverSearchDelayMs`). Their matches are
+   * what the demo stores already. The JMAP mailbox answers with an error, so the UI's note for a
+   * mailbox that couldn't be searched can be seen.
+   */
+  private searchServer(q: string, scope: { space?: ID; mailbox?: string }, limit: number): ServerSearchResult {
+    const ctx = this.ctx();
+    const ids = queryMailboxIds(scope.mailbox);
+    const space = scope.space ? this.spaces.get(scope.space) : undefined;
+    const boxes = [...this.mailboxes.values()].filter((mb) => (!ids.length || ids.includes(mb.id)) && (!space || space.mailboxIds.includes(mb.id)));
+    const matches = this.allSummaries()
+      .filter((t) => matchesQuery(t, { view: "search", space: scope.space, mailbox: scope.mailbox }, ctx) !== false && this.matchesSearch(t, q))
+      .sort((a, b) => compareThreads(a, b, "all"));
+    const mailboxes: ServerSearchResult["mailboxes"] = boxes.map((mb) => {
+      if (mb.provider === "jmap" || mb.status === "auth_error") return { mailboxId: mb.id, status: "failed", error: mb.status === "auth_error" ? "Sign in again to search this mailbox" : "The server took too long to answer" };
+      if (mb.provider === "imap" && /pop/i.test(mb.providerLabel)) return { mailboxId: mb.id, status: "unsupported" };
+      return { mailboxId: mb.id, status: "searched", matches: matches.filter((t) => t.mailboxIds.includes(mb.id)).length };
+    });
+    const searched = new Set(mailboxes.filter((m) => m.status === "searched").map((m) => m.mailboxId));
+    // Like an old mail the engine never downloaded: the provider finds it, the engine stores it.
+    const words = tokenizeQuery(q).filter((tok) => !tok.op && !tok.negated && !tok.or).map((tok) => tok.value);
+    const first = mailboxes.find((m) => m.status === "searched");
+    let found: ThreadSummary[] = [];
+    if (words.length && first) {
+      const key = `${first.mailboxId}|${words.join(" ").toLowerCase()}`;
+      let tid = this.serverOnly.get(key);
+      if (!tid) {
+        tid = this.storeOld(first.mailboxId, words.join(" "));
+        this.serverOnly.set(key, tid);
+      }
+      const s = this.summary(tid);
+      if (s) found = [s];
+      first.matches = (first.matches ?? 0) + 1;
+    }
+    const known = matches.filter((t) => t.mailboxIds.some((m) => searched.has(m)) && !found.some((f) => f.id === t.id));
+    return { threads: [...known, ...found].sort((a, b) => compareThreads(a, b, "all")).slice(0, limit), mailboxes };
+  }
+
+  /** Conversations "Search on server" brought in, by mailbox and words (asked again: the same one). */
+  private serverOnly = new Map<string, ID>();
+
+  /** Store an archived message from years ago that mentions `words` (what a provider search finds). */
+  private storeOld(mailboxId: ID, words: string): ID {
+    const mb = this.mailboxes.get(mailboxId)!;
+    const tid = this.nid("thr");
+    const mid = this.nid("msg");
+    const archive = this.folderByRole(mailboxId, "archive") ?? this.folderByRole(mailboxId, "all");
+    const date = new Date(this.now() - 3 * 365 * 86400_000);
+    const from = { name: "Records Office", email: `records@${domainOf(mb.email)}` };
+    const text = `Hi,\n\nDigging this out of the archive: everything we had on ${words} back then, for your files.\n\nBest,\nRecords Office`;
+    this.messages.set(mid, {
+      id: mid,
+      threadId: tid,
+      mailboxId,
+      folderIds: archive ? [archive.id] : [],
+      from,
+      to: [{ name: mb.displayName, email: mb.email }],
+      cc: [],
+      bcc: [],
+      replyTo: [],
+      subject: `${words.charAt(0).toUpperCase()}${words.slice(1)}: records from ${date.getFullYear()}`,
+      date: iso(date.getTime()),
+      snippet: text.replace(/\s+/g, " ").slice(0, 160),
+      seen: true,
+      flagged: false,
+      answered: false,
+      isDraft: false,
+      tagIds: [],
+      attachments: [],
+      size: 2000 + text.length,
+      messageIdHeader: `<${mid}@${domainOf(from.email)}>`,
+      references: [],
+      warnings: [],
+      bodyState: "available",
+    });
+    this.bodies.set(mid, { html: `<div><p>${text.replace(/</g, "&lt;").replace(/\n\n/g, "</p><p>")}</p></div>`, text, remoteImages: 0, trackers: 0 });
+    this.meta.set(tid, { id: tid, pinned: false, muted: false, category: "people", screened: false });
+    this.recountFolders();
+    this.emitThread(tid);
+    return tid;
+  }
+
+  /** GET /attachments: every real file (no inline pictures, no invites), newest message first. */
+  private attachmentList(q: { get(k: string): string | null }): AttachmentPage {
+    const kind = (q.get("kind") ?? "all") as AttachmentKind;
+    const from = (q.get("from") ?? "").toLowerCase().trim();
+    const name = (q.get("q") ?? "").toLowerCase().trim();
+    const limit = Math.max(1, Math.min(200, Number(q.get("limit") ?? 50) || 50));
+    const offset = Math.max(0, Number(q.get("cursor") ?? 0) || 0);
+    const ids = queryMailboxIds(q.get("mailbox") ?? undefined);
+    const space = q.get("space") ? this.spaces.get(q.get("space")!) : undefined;
+    const out: AttachmentListItem[] = [];
+    const msgs = [...this.messages.values()].filter((m) => !m.isDraft).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    for (const m of msgs) {
+      if (m.folderIds.some((f) => this.roleIs(f, "trash", "spam"))) continue;
+      if (ids.length && !ids.includes(m.mailboxId)) continue;
+      if (space && !space.mailboxIds.includes(m.mailboxId)) continue;
+      if (from && !m.from.email.toLowerCase().includes(from) && !(m.from.name ?? "").toLowerCase().includes(from)) continue;
+      for (const a of m.attachments) {
+        if (a.inline || /calendar/i.test(a.contentType)) continue;
+        const k = attachmentKind(a.filename, a.contentType);
+        if (kind !== "all" && k !== kind) continue;
+        if (name && !a.filename.toLowerCase().includes(name)) continue;
+        out.push({ ...a, kind: k, messageId: m.id, threadId: m.threadId, mailboxId: m.mailboxId, from: m.from, subject: m.subject, date: m.date });
+      }
+    }
+    const page = out.slice(offset, offset + limit);
+    return { attachments: page, nextCursor: offset + limit < out.length ? String(offset + limit) : null };
+  }
+
   // ───────────────────────────── counts ──
 
-  counts(scope: { space?: ID; mailbox?: ID }): Counts {
+  counts(scope: { space?: ID; mailbox?: string }): Counts {
     const ctx = this.ctx();
     const all = this.allSummaries();
     const views: Counts["views"] = {};
@@ -985,7 +1138,8 @@ export class FakeHub {
     }
     for (const s of this.splits.values()) {
       if (s.builtin || !s.query) continue;
-      const list = all.filter((t) => matchesQuery(t, q("inbox"), ctx) === true && this.matchesSearch(t, s.query!));
+      // A saved search counts every matching conversation, like its view; an inbox split its inbox part.
+      const list = s.placement === "sidebar" ? this.savedMatches(s, scope) : all.filter((t) => matchesQuery(t, q("inbox"), ctx) === true && this.matchesSearch(t, s.query!));
       splits[s.id] = { total: list.length, unread: list.filter((t) => t.unreadCount > 0).length };
     }
     const mailboxes: Counts["mailboxes"] = {};
@@ -1392,6 +1546,7 @@ export class FakeHub {
       return { blob: makeBlob(svg, "image/svg+xml"), type: "image/svg+xml" };
     }
     if (a.kind === "pdf") return { blob: makeBlob(minimalPdf(a.filename), "application/pdf"), type: "application/pdf" };
+    if (!/calendar/i.test(a.contentType)) return { blob: makeBlob(`${a.filename}\n\nA demo file.\n`, a.contentType), type: a.contentType };
     return { blob: makeBlob(`BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n`, a.contentType), type: a.contentType };
   }
 
@@ -2053,7 +2208,11 @@ export class FakeHub {
     if (seg[0] === "spaces") return this.crud(this.spaces, "space", method, seg[1], B, "spc", "spaces");
     if (seg[0] === "tags") return this.crud(this.tags, "tag", method, seg[1], B, "tag", "tags");
     if (seg[0] === "templates") return this.crud(this.templates, "template", method, seg[1], B, "tpl", "templates");
-    if (seg[0] === "splits") return this.crud(this.splits, "split", method, seg[1], { builtin: false, enabled: true, ...B }, "spl", "splits");
+    if (seg[0] === "splits") {
+      if (B && "placement" in B && B.placement !== "inbox" && B.placement !== "sidebar" && B.placement !== undefined) throw new HttpError(400, "invalid_request", "placement must be inbox or sidebar");
+      if (method === "PATCH" && seg[1] && this.splits.get(seg[1])?.builtin && B?.placement === "sidebar") throw new HttpError(400, "invalid_request", "Built-in splits stay in the inbox");
+      return this.crud(this.splits, "split", method, seg[1], method === "POST" ? { builtin: false, enabled: true, ...B } : B, "spl", "splits");
+    }
     if (seg[0] === "folders") {
       if (method === "GET") return ok({ folders: [...this.folders.values()] });
       if (method === "POST" && !seg[1]) {
@@ -2165,7 +2324,11 @@ export class FakeHub {
       const cursor = q.get("cursor");
       const ctx = this.ctx();
       let list = this.allSummaries();
-      if (query.view === "search") {
+      if (query.view.startsWith("saved:")) {
+        const saved = this.splits.get(query.view.slice("saved:".length));
+        if (!saved || saved.placement !== "sidebar") throw new HttpError(404, "not_found", "Saved search not found");
+        list = this.savedMatches(saved, query);
+      } else if (query.view === "search") {
         const scoped = { ...query, view: "all" as ViewId };
         list = list.filter((t) => matchesQuery(t, { ...scoped, view: "search" }, ctx) !== false && this.matchesSearch(t, query.q ?? ""));
         if (query.mailbox) list = list.filter((t) => queryMailboxIds(query.mailbox).some((m) => t.mailboxIds.includes(m)));
@@ -2230,6 +2393,18 @@ export class FakeHub {
       if (!a) throw new HttpError(404, "not_found", "Attachment not found");
       return { status: 200, body: a.blob, contentType: a.type };
     }
+    if (path === "/search/top" && method === "GET") {
+      const limit = Math.max(1, Math.min(10, Number(q.get("limit") ?? 3) || 3));
+      return ok({ threads: this.searchTop(q.get("q") ?? "", { space: q.get("space") ?? undefined, mailbox: q.get("mailbox") ?? undefined }, limit) } satisfies TopResults);
+    }
+    if (path === "/search/server" && method === "POST") {
+      const req = B as unknown as ServerSearchRequest;
+      if (!req.q?.trim()) throw new HttpError(400, "invalid_request", "q is required");
+      // Asking every provider takes a while.
+      await new Promise((r) => setTimeout(r, this.serverSearchDelayMs));
+      return ok(this.searchServer(req.q, { space: req.space, mailbox: req.mailbox }, Math.max(1, Math.min(200, req.limit ?? 50))));
+    }
+    if (path === "/attachments" && method === "GET") return ok(this.attachmentList(q));
     if (path === "/search/suggest" && method === "GET") {
       const term = (q.get("q") ?? "").toLowerCase();
       const last = term.split(/\s+/).pop() ?? "";
