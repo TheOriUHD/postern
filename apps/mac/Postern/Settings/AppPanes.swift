@@ -379,6 +379,18 @@ struct ReadingPane: View {
                     Text("Screener")
                     Text("Holds mail from first-time senders until you let them in.")
                 }
+                if store.hub?.has(MailCapability.nudges) == true {
+                    Toggle(isOn: store.binding(\.nudges, .nudges)) {
+                        Text("Suggest following up on mail without a reply")
+                        Text("Shows “No reply yet” at the top of your Inbox.")
+                    }
+                }
+                if store.hub?.has(MailCapability.readReceipts) == true {
+                    Picker("Read receipts", selection: store.binding(\.readReceipts, .readReceipts)) {
+                        Text("Ask me").tag(SettingsAccount.ReadReceipts.ask)
+                        Text("Never send").tag(SettingsAccount.ReadReceipts.never)
+                    }
+                }
             }
             Section {
                 Picker("Swipe left", selection: store.binding(\.swipeLeft, .swipeLeft)) {
@@ -415,6 +427,15 @@ struct ReadingPane: View {
                     Text(store.account.sendShortcut == .enter ? "Return sends; Shift-Return starts a new line." : "Return starts a new line.")
                 }
                 .pickerStyle(.segmented)
+                if store.hub?.has(MailCapability.sendAndArchive) == true {
+                    Toggle(isOn: store.binding(\.sendAndArchive, .sendAndArchive)) {
+                        Text("Send and archive")
+                        Text("Show a Send and archive button when you reply or forward. The conversation is archived once the message has gone out.")
+                    }
+                }
+                if store.hub?.has(MailCapability.readReceipts) == true {
+                    Toggle("Request read receipts for new messages", isOn: store.binding(\.requestReadReceipts, .requestReadReceipts))
+                }
             }
             Section("Where your mail is kept") {
                 Toggle(isOn: Binding(get: { store.account.hubMailCopy == .always }, set: { v in Task { await store.setAccount(.hubMailCopy, JSONValue.of(v ? SettingsAccount.HubMailCopy.always : .auto)) } })) {
