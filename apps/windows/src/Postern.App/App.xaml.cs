@@ -36,6 +36,7 @@ public partial class App : Application
         Toasts.Invoked += a => _ui.TryEnqueue(() => _window?.HandleToast(a));
         Toasts.Register();
         Registration.RegisterMailto();
+        Registration.RegisterPosternLinks();
         try
         {
             var first = Program.FirstActivation;
@@ -92,10 +93,10 @@ public partial class App : Application
                     // The first start's own launch was read from the command line already; it only matters when redirected.
                     if (ReferenceEquals(e, Program.FirstActivation))
                     {
-                        if (req.Mailto is not null || req.Compose || req.Inbox) _window.HandleLaunch(req, redirected: false);
+                        if (req.Mailto is not null || req.Compose || req.Inbox || req.PlusCallback is not null) _window.HandleLaunch(req, redirected: false);
                         break;
                     }
-                    Log.Info($"activation: launch (mailto={req.Mailto is not null}, compose={req.Compose}, inbox={req.Inbox})");
+                    Log.Info($"activation: launch (mailto={req.Mailto is not null}, compose={req.Compose}, inbox={req.Inbox}, postern+={req.PlusCallback is not null})");
                     _window.HandleLaunch(req, redirected: true);
                     break;
                 default:

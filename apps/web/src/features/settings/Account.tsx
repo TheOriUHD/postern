@@ -13,6 +13,7 @@ import { withCompanionsBelow } from "../../lib/devices";
 import { inSentence, N_, t } from "../../lib/i18n";
 import { QrCode } from "../mailboxes/PairDevice";
 import { EncryptionSection } from "./Encryption";
+import { PlusAccountSection, usePlusStatus } from "../plus/PlusAccount";
 import { deviceName } from "../auth/AuthPages";
 import { Empty, errorMessage, HubOffline, Loaded, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack } from "./common";
 
@@ -30,6 +31,8 @@ export function AccountSettings() {
   const [delPw, setDelPw] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const hubOffline = useHubOffline();
+  // A Postern+ Hub: the plan, and deleting the account goes through Postern+ (it ends the plan too).
+  const plus = usePlusStatus();
 
   useEffect(() => {
     setName(user?.name ?? "");
@@ -121,6 +124,7 @@ export function AccountSettings() {
 
   return (
     <Page title={t("Account")} description={description}>
+      {plus && <PlusAccountSection status={plus} />}
       <Section title={t("Profile")}>
         <form
           onSubmit={(e) => {
@@ -180,13 +184,15 @@ export function AccountSettings() {
         </Row>
         {signOutRow}
       </Section>
-      <Section title={t("Delete account")} danger>
-        <Row label={t("Delete your account and everything in it")} description={t("Removes your account, mailbox sign-ins and settings from your Hub and signs out every device. Nothing is deleted at your mail providers.")}>
-          <button type="button" className="btn btn-sm btn-danger" onClick={() => setDel(true)}>
-            {t("Delete account…")}
-          </button>
-        </Row>
-      </Section>
+      {!plus && (
+        <Section title={t("Delete account")} danger>
+          <Row label={t("Delete your account and everything in it")} description={t("Removes your account, mailbox sign-ins and settings from your Hub and signs out every device. Nothing is deleted at your mail providers.")}>
+            <button type="button" className="btn btn-sm btn-danger" onClick={() => setDel(true)}>
+              {t("Delete account…")}
+            </button>
+          </Row>
+        </Section>
+      )}
       <Dialog
         open={del}
         onOpenChange={(o) => {

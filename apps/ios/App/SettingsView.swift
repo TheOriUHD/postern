@@ -156,6 +156,8 @@ struct SettingsView: View {
             model = m
             await m.load()
             if isAdmin { hubUpdate = try? await mail.store.api.adminUpdates() }
+            // Postern+ Hubs show their account; a self-hosted Hub answers 404 and shows nothing.
+            if !session.isDemo { await session.refreshPlus() }
         }
     }
 
@@ -183,6 +185,9 @@ struct SettingsView: View {
 
     private func form(_ model: SettingsModel) -> some View {
         Form {
+            if !session.isDemo, let plus = session.plus {
+                PlusAccountSection(status: plus)
+            }
             Section {
                 NavigationLink {
                     MailboxSettingsList(model: model)

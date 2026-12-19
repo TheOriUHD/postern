@@ -16,6 +16,9 @@ import {
   type AppCodeResponse,
   type AppTokenRequest,
   type AuthResult,
+  type PlusDeleteAccountRequest,
+  type PlusDeleteAccountResponse,
+  type PlusStatus,
   type AccountEncryption,
   type EnableEncryptionRequest,
   type EncryptionKDF,
@@ -628,6 +631,12 @@ export class ApiClient {
     recoverBegin: (email: string, recoveryAuth: string) =>
       this.post<{ token: string; userId: string; wrappedKRecovery: string }>("/auth/recover/begin", { email, recoveryAuth }),
     recoverFinish: (req: { token: string; authKey: string; kdf: EncryptionKDF; wrappedK: string }) => this.post<void>("/auth/recover/finish", req),
+  };
+
+  /** Postern+ (hosted Hubs). `status` answers 404 on a self-hosted Hub (see plusStatusOrNull). */
+  readonly plus = {
+    status: (signal?: AbortSignal) => this.get<PlusStatus>("/plus", undefined, { signal, retries: 0 }),
+    deleteAccount: (req: PlusDeleteAccountRequest = {}) => this.post<PlusDeleteAccountResponse>("/plus/delete-account", req),
   };
 
   readonly pairing = {

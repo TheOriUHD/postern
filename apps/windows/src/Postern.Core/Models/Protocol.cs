@@ -49,6 +49,9 @@ public sealed record HubInfo
     public string? EngineVersion { get; init; }
     public bool? HubOnline { get; init; }
     public int? PendingChanges { get; init; }
+    /// <summary>Postern+ (hosted) Hubs only: true, and the Postern+ portal's address.</summary>
+    public bool? Hosted { get; init; }
+    public string? PlusPortal { get; init; }
 }
 
 public sealed record HubAuthInfo
@@ -403,6 +406,40 @@ public sealed record ThreadLookup
 // ─────────────────────────────────────────────── Request bodies ──
 
 public sealed record AppTokenRequest(string Code, string CodeVerifier);
+
+// ─────────────────────────────────────────────── Postern+ (hosted) ──
+
+/// <summary>GET /api/v1/plus (session): Postern+ Hubs only; 404 on a self-hosted Hub.</summary>
+public sealed record PlusStatus
+{
+    public bool Hosted { get; init; }
+    public string PortalUrl { get; init; } = "";
+    /// <summary>"plus" or "family".</summary>
+    public string Plan { get; init; } = "plus";
+    /// <summary>"trial", "active", "past_due", "canceled" or "read_only".</summary>
+    public string Status { get; init; } = "";
+    public DateTimeOffset? TrialEndsAt { get; init; }
+    public DateTimeOffset? PeriodEndsAt { get; init; }
+    /// <summary>"owner" (the Postern+ account holder) or "member" (a family member on the owner's Hub).</summary>
+    public string Role { get; init; } = "owner";
+
+    public bool IsMember => Role == "member";
+}
+
+/// <summary>POST /api/v1/plus/delete-account: step-up with the password or a 2FA code unless the session proved one recently.</summary>
+public sealed record PlusDeleteAccountRequest
+{
+    public string? Password { get; init; }
+    public string? Code { get; init; }
+}
+
+/// <summary>202 answer of delete-account.</summary>
+public sealed record PlusDeleteAccountResponse
+{
+    public DateTimeOffset DeletesAt { get; init; }
+    /// <summary>The portal page that shows the deletion.</summary>
+    public string ManageUrl { get; init; } = "";
+}
 
 public sealed record CheckMailRequest
 {

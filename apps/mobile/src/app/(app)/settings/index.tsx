@@ -3,6 +3,7 @@ import * as LocalAuthentication from "expo-local-authentication";
 import { useRouter } from "expo-router";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
+import { PlusAccountSection } from "@/components/PlusAccountSection";
 import { Avatar, Row, Section, SwitchRow, Text } from "@/components/ui";
 import { useIsDemo, useSession } from "@/data/ClientProvider";
 import { mailboxNeedsAttention } from "@/data/health";
@@ -57,6 +58,18 @@ export default function SettingsHome() {
     void update.device({ appLock: on });
   };
 
+  // Close the settings sheet first, then sign out once it is gone. Flipping the root
+  // Stack.Protected guard while the sheet is still presented makes expo-router send POP_TO_TOP
+  // to the sheet's own stack, which can't handle it (dev warning + abrupt transition).
+  const leaveAndSignOut = (opts?: { remote?: boolean }) => {
+    if (router.canGoBack()) {
+      router.back();
+      setTimeout(() => void signOut(opts), 350);
+    } else {
+      void signOut(opts);
+    }
+  };
+
   const confirmSignOut = () => {
     Alert.alert(
       demo ? t("Leave the demo?") : t("Sign out of this {device}?", { device: deviceNoun() }),
@@ -72,16 +85,7 @@ export default function SettingsHome() {
           style: "destructive",
           onPress: () => {
             haptic.medium();
-            // Close the settings sheet first, then sign out once it is gone.
-            // Flipping the root Stack.Protected guard while the sheet is still
-            // presented makes expo-router send POP_TO_TOP to the sheet's own
-            // stack, which can't handle it (dev warning + abrupt transition).
-            if (router.canGoBack()) {
-              router.back();
-              setTimeout(() => void signOut(), 350);
-            } else {
-              void signOut();
-            }
+            leaveAndSignOut();
           },
         },
       ],
@@ -104,6 +108,10 @@ export default function SettingsHome() {
           onPress={() => go("/settings/account")}
         />
       </Section>
+
+      {/* Postern+ only: plan, status, managing and deleting the account. The account is gone after
+          a deletion, so there is no session to revoke. */}
+      {!demo && hubUrl ? <PlusAccountSection onSignOut={() => leaveAndSignOut({ remote: false })} /> : null}
 
       <Section title={t("Mail")}>
         <Row

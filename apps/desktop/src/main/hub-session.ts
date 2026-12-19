@@ -17,6 +17,8 @@ import { app, dialog, net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { signInThroughHub } from "./app-login";
+import { PLUS_SETTING_UP, PLUS_WAITING } from "./plus-policy";
+import { cancelPlusSignIn, signInWithPlus } from "./plus-sign-in";
 import { forgetHub, loadConfig, rememberHub, saveConfig, type DesktopConfig, type HubMode } from "./config";
 import {
   CONNECT_PROGRESS,
@@ -546,6 +548,7 @@ const cancelledStarts = new WeakSet<EngineSupervisor>();
 /** "Cancel" on the connect screen while signing in or starting. */
 export function cancelConnect(): void {
   attempt++;
+  cancelPlusSignIn();
   const signIn = state.signInWindow;
   if (signIn && !signIn.isDestroyed()) signIn.close();
   // A start that belongs to the cancelled attempt (never the app the user is already in).
@@ -609,6 +612,52 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
   const r = await startDirect(hubUrl, name, { token: signIn.token, edgeHeaders: signIn.edgeHeaders, accountKey: signIn.accountKey });
   if (cancelled()) return CANCELLED;
   return r.ok ? result : r;
+}
+
+/**
+ * "Continue with Postern+": signs in through the browser (the portal leads to the user's
+ * Postern+ Hub), then opens that Hub like any other: mail kept on this computer (direct), or
+ * the Hub's web app when the user chose not to keep mail here.
+ */
+export async function connectWithPlus(mode: ConnectMode = "direct"): Promise<CheckResult> {
+  const mine = ++attempt;
+  const cancelled = () => mine !== attempt;
+  progress({ phase: "signing-in", title: PLUS_WAITING, detail: "" });
+  const signIn = await signInWithPlus({ onFinishing: () => progress({ phase: "starting", title: PLUS_SETTING_UP, detail: "" }) });
+  if (cancelled()) return CANCELLED;
+  if (!signIn.ok) {
+    if (signIn.cancelled) return CANCELLED;
+    return fail(signIn.failure === "denied" ? "sign_in_cancelled" : signIn.failure === "offline" ? "offline" : "sign_in_failed", signIn.title, signIn.detail, signIn.raw);
+  }
+  const hubUrl = signIn.hubUrl;
+  // The Hub's name and API version, with the headers the sign-in handed over.
+  const res = await checkHub(hubUrl, { edgeHeaders: signIn.edgeHeaders });
+  if (cancelled()) return CANCELLED;
+  if (!res.ok) return res;
+  const name = res.info.name || hostOf(hubUrl);
+  if (mode === "direct" && directModeAvailable()) {
+    saveToken(hubUrl, signIn.token, signIn.edgeHeaders, { deviceKey: signIn.deviceKey, accountKey: signIn.accountKey });
+    progress({ phase: "starting", title: PLUS_SETTING_UP, detail: "" });
+    const r = await startDirect(hubUrl, name, { token: signIn.token, edgeHeaders: signIn.edgeHeaders, accountKey: signIn.accountKey });
+    if (cancelled()) return CANCELLED;
+    return r.ok ? res : r;
+  }
+  // The Hub's web app signs this window in itself (Postern+ again, one click): the device
+  // sign-in made for keeping mail here isn't needed, so the Hub doesn't list it.
+  try {
+    await hubRequest(`${hubUrl}/api/v1/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${signIn.token}`, "X-MC-Client": "desktop", Accept: "application/json" },
+      edgeHeaders: signIn.edgeHeaders,
+      hubUrl,
+      timeoutMs: 5000,
+    });
+  } catch {
+    // best effort: the Hub's device list keeps the entry until it is removed there
+  }
+  if (cancelled()) return CANCELLED;
+  await useHub(hubUrl, name, "remote");
+  return res;
 }
 
 /** Validates and connects (from the connect screen). */

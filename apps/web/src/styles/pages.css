@@ -2266,3 +2266,51 @@
 .rp-unit-word {
   min-width: 62px;
 }
+
+/* ───────────────────────────── Postern+ ── */
+
+/* The wordmark: "Postern" in the surrounding font, the plus in yellow (tokens.css --plus-yellow). */
+.plus-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.plus-wordmark-plus {
+  color: var(--plus-yellow);
+}
+
+/* "Continue with Postern+": the first way in on a Postern+ Hub, above the Hub's own sign-in. */
+.plus-signin {
+  display: grid;
+  gap: 6px;
+}
+
+.plus-signin .btn {
+  gap: 0.35em;
+  font-weight: 600;
+}
+
+.plus-signin-sub {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
+/* The account section's title is the wordmark itself. */
+.set-section-title .plus-wordmark {
+  font-family: inherit;
+  font-weight: inherit;
+  letter-spacing: 0;
+}
+
+.plus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

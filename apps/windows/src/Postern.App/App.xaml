@@ -19,6 +19,19 @@
             <Color x:Key="SystemAccentColorDark3">#163282</Color>
 
             <SolidColorBrush x:Key="PosternAccentBrush" Color="#2F5FE8" />
+
+            <!-- The yellow "+" of the Postern+ wordmark (Views/PlusWordmark.cs). -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="PosternPlusBrush" Color="#F5C518" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PosternPlusBrush" Color="#B38600" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="PosternPlusBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

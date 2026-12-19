@@ -23,3 +23,4 @@ export * from "./util/version";
 export * from "./engine";
 export * from "./attachments";
 export * from "./zeroaccess";
+export * from "./plus";

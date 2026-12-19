@@ -67,6 +67,64 @@ public sealed class HubClient(HttpClient http)
         return auth with { EdgeHeaders = EdgeHeaders.Usable(auth.EdgeHeaders) ?? EdgeHeaders.Usable(redirectEdgeHeaders) };
     }
 
+    /// <summary>
+    /// GET {hub}/api/v1/plus with this device's token: the Postern+ plan, or null on a self-hosted Hub
+    /// (404, or 405 from a Hub too old to know the route). Other failures throw. Asked of the Hub
+    /// itself, not the local engine, which serves only mail and the account routes it knows.
+    /// </summary>
+    public async Task<PlusStatus?> GetPlusStatusAsync(Uri hub, string token, IReadOnlyDictionary<string, string>? edgeHeaders, CancellationToken ct = default)
+    {
+        using var req = SessionRequest(HttpMethod.Get, hub, "/api/v1/plus", token, edgeHeaders, null);
+        using var res = await SendAsync(req, ct).ConfigureAwait(false);
+        ThrowIfGateway(req.RequestUri!, res);
+        if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+        if (!res.IsSuccessStatusCode) throw await PosternApiClient.ErrorFromAsync(res, ct).ConfigureAwait(false);
+        var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var s = JsonSerializer.Deserialize(text, PosternJsonContext.Default.PlusStatus);
+            return s is { Hosted: true } ? s : null;
+        }
+        catch (JsonException e)
+        {
+            throw new PosternApiException(res.StatusCode, "invalid_response", "Your Hub answered, but not with your Postern+ plan.", e);
+        }
+    }
+
+    /// <summary>
+    /// POST {hub}/api/v1/plus/delete-account. A 403 reauth_required (see <see cref="PlusSignIn.StepUp"/>)
+    /// asks for the password or a 2FA code in <paramref name="request"/>.
+    /// </summary>
+    public async Task<PlusDeleteAccountResponse> DeletePlusAccountAsync(Uri hub, string token, IReadOnlyDictionary<string, string>? edgeHeaders, PlusDeleteAccountRequest request, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(request, PosternJsonContext.Default.PlusDeleteAccountRequest);
+        using var req = SessionRequest(HttpMethod.Post, hub, "/api/v1/plus/delete-account", token, edgeHeaders, body);
+        using var res = await SendAsync(req, ct).ConfigureAwait(false);
+        ThrowIfGateway(req.RequestUri!, res);
+        if (!res.IsSuccessStatusCode) throw await PosternApiClient.ErrorFromAsync(res, ct).ConfigureAwait(false);
+        var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return JsonSerializer.Deserialize(text, PosternJsonContext.Default.PlusDeleteAccountResponse)
+                ?? throw new JsonException("empty");
+        }
+        catch (JsonException e)
+        {
+            throw new PosternApiException(res.StatusCode, "invalid_response", "Your Hub answered, but didn't confirm the deletion.", e);
+        }
+    }
+
+    private static HttpRequestMessage SessionRequest(HttpMethod method, Uri hub, string path, string token, IReadOnlyDictionary<string, string>? edgeHeaders, string? jsonBody)
+    {
+        var req = new HttpRequestMessage(method, new Uri(hub, path));
+        req.Headers.TryAddWithoutValidation("Accept", "application/json");
+        req.Headers.TryAddWithoutValidation("X-MC-Client", PosternApiClient.ClientKind);
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        if (jsonBody is not null) req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+        AddEdge(req, hub, edgeHeaders);
+        return req;
+    }
+
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
         try

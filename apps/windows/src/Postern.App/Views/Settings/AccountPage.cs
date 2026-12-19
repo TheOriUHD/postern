@@ -31,6 +31,8 @@ public sealed class AccountPage : SettingsPage
     private readonly PasswordBox _next;
     private readonly Button _changePw;
     private readonly Button _export;
+    private readonly PlusAccountSection _plus;
+    private readonly FrameworkElement? _deleteSection;
     private bool _busyProfile, _busyPw, _busyExport;
 
     public AccountPage(SettingsContext ctx) : base(ctx)
@@ -38,6 +40,10 @@ public sealed class AccountPage : SettingsPage
         var p = NewPage(Loc.Get("Account_Title"), Description);
         _savedName = Ctx.State.User?.Name ?? "";
         _savedEmail = Ctx.State.User?.Email ?? "";
+
+        // ── Postern+ (only on a hosted Hub): plan, status, manage, delete or leave.
+        _plus = new PlusAccountSection(Ctx);
+        _online.Children.Add(_plus.View);
 
         // ── Profile
         var profile = SettingsUi.Section(_online, Loc.Get("Account_Profile"), id: "account-profile");
@@ -81,6 +87,10 @@ public sealed class AccountPage : SettingsPage
         del.Children.Add(SettingsUi.Card(Loc.Get("Account_DeleteTitle"),
             Loc.Get("Account_DeleteDescription"),
             SettingsUi.Button(Loc.Get("Account_DeleteButton"), () => _ = DeleteAccountAsync(), ButtonKind.Danger, id: "account-delete"), Glyphs.Delete, danger: true));
+        // A Postern+ account is deleted (or a family plan left) in the Postern+ section instead.
+        _deleteSection = del.Parent as FrameworkElement;
+        _plus.HostedChanged += OnHostedChanged;
+        OnHostedChanged(_plus.Status is not null);
 
         // ── Hub away (this computer gets mail itself): only signing out works.
         var off = SettingsUi.Section(_offline, null);
@@ -109,7 +119,16 @@ public sealed class AccountPage : SettingsPage
         _offline.Visibility = _wasOffline ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    public override void OnShown() => ShowOffline();
+    public override void OnShown()
+    {
+        ShowOffline();
+        _plus.Reload();
+    }
+
+    private void OnHostedChanged(bool hosted)
+    {
+        if (_deleteSection is not null) _deleteSection.Visibility = hosted ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     // ───────────────────────────── profile ──
 

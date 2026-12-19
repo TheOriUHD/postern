@@ -145,6 +145,7 @@ function exposeLocal(): void {
     check: (url: string) => ipcRenderer.invoke(Channels.check, String(url)),
     use: (url: string, allowInsecure: boolean, mode: "direct" | "remote") =>
       ipcRenderer.invoke(Channels.use, String(url), allowInsecure === true, mode === "remote" ? "remote" : "direct"),
+    plusSignIn: (mode: "direct" | "remote") => ipcRenderer.invoke(Channels.plusSignIn, mode === "remote" ? "remote" : "direct"),
     onProgress: (cb: (p: ConnectProgress) => void) => {
       if (typeof cb !== "function") return;
       ipcRenderer.on(Channels.progress, (_e, p: ConnectProgress) => cb(p));

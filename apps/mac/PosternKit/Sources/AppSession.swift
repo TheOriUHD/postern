@@ -23,6 +23,10 @@ public final class AppSession {
     /// False while mail comes straight from the Hub because the engine couldn't start.
     public private(set) var onDevice = true
 
+    /// Postern+: the hosted account behind this Hub; nil on a self-hosted Hub (or not known yet).
+    /// The last answer is kept while the Hub can't be reached.
+    public private(set) var plus: PlusStatus?
+
     /// iPhone and iPad keep working through the Hub when the engine can't start.
     @ObservationIgnored public var allowsHubFallback = false
     @ObservationIgnored private var reviving = false
@@ -53,6 +57,7 @@ public final class AppSession {
         #endif
         saved = s
         phase = s.map { .starting(hub: $0.hubURL) } ?? .signedOut(notice: nil)
+        plus = s.flatMap { Self.savedPlus(for: $0.hubURL) }
     }
 
     /// True when a sign-in is saved (the app then opens the mail window, not the welcome window).
@@ -105,6 +110,8 @@ public final class AppSession {
         }
         try keychain.save(s)
         saved = s
+        plus = nil
+        UserDefaults.standard.removeObject(forKey: Self.plusDefault)
         // Its own task: the screen that asked (the QR pairing, the welcome page) goes away as soon
         // as the phase changes, and its cancellation must not stop the first start half way.
         await Task { await self.connect(s, firstStart: true) }.value
@@ -188,6 +195,47 @@ public final class AppSession {
         self.store = store
         phase = .ready
         Task { await self.registerDeviceKey(api) }
+    }
+
+    // MARK: Postern+
+
+    /// UserDefaults: the last Postern+ status, `{hub, status}`.
+    static let plusDefault = "plusStatus"
+
+    private struct SavedPlus: Codable {
+        var hub: String
+        var status: PlusStatus
+    }
+
+    private static func savedPlus(for hub: String) -> PlusStatus? {
+        guard let data = UserDefaults.standard.data(forKey: plusDefault),
+              let s = try? APIJSON.decoder().decode(SavedPlus.self, from: data), s.hub == hub else { return nil }
+        return s.status
+    }
+
+    /// The Hub itself, with this device's sign-in (nil in the demo or signed out). For the calls
+    /// the engine doesn't forward, like Postern+.
+    public func hubClient() -> APIClient? {
+        guard !isDemo, let s = saved, let hub = URL(string: s.hubURL) else { return nil }
+        return APIClient(baseURL: hub, token: s.token, edgeHeaders: s.edgeHeaders ?? [:])
+    }
+
+    /// Asks the Hub whether it is a Postern+ Hub. A self-hosted Hub (404) clears it; other
+    /// failures (offline) keep the last known answer.
+    public func refreshPlus() async {
+        guard let api = hubClient(), let hub = saved?.hubURL else { return }
+        do {
+            let status = try await api.plusStatus()
+            guard saved?.hubURL == hub else { return }
+            plus = status
+            if let status, let data = try? APIJSON.encoder().encode(SavedPlus(hub: hub, status: status)) {
+                UserDefaults.standard.set(data, forKey: Self.plusDefault)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.plusDefault)
+            }
+        } catch {
+            Self.log.info("Postern+ status: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: Zero-access
@@ -306,6 +354,8 @@ public final class AppSession {
         keychain.delete()
         keys.deleteAll()
         UserDefaults.standard.removeObject(forKey: Self.registeredKeyDefault)
+        UserDefaults.standard.removeObject(forKey: Self.plusDefault)
+        plus = nil
         saved = nil
         phase = .signedOut(notice: notice)
     }

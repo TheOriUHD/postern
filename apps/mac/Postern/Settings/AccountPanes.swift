@@ -60,6 +60,11 @@ struct AccountPane: View {
                 .padding(.vertical, 4)
             }
 
+            // Postern+ Hubs: the hosted account (a self-hosted Hub answers 404 and shows nothing).
+            if let plus = session.plus {
+                PlusAccountSection(status: plus)
+            }
+
             Section {
                 TextField("Name", text: $name, prompt: Text("Your name"))
                 TextField("Sign-in email", text: $email, prompt: Text("you@example.com"))
@@ -122,16 +127,20 @@ struct AccountPane: View {
                     Text("Sign out on this Mac")
                     Text("Removes this Mac from your Hub and deletes the mail stored on it.")
                 }
-                LabeledContent {
-                    Button("Delete Account…", role: .destructive) { deleting = true }
-                } label: {
-                    Text("Delete your account")
-                    Text("Deletes your account, mailboxes, rules and settings from this Hub. Mail on your mail servers isn't touched.")
+                // On Postern+ the account is deleted with the Postern+ account (above).
+                if session.plus == nil {
+                    LabeledContent {
+                        Button("Delete Account…", role: .destructive) { deleting = true }
+                    } label: {
+                        Text("Delete your account")
+                        Text("Deletes your account, mailboxes, rules and settings from this Hub. Mail on your mail servers isn't touched.")
+                    }
                 }
             }
         }
         .formStyle(.grouped)
         .onAppear(perform: reset)
+        .task { await session.refreshPlus() }
         .onChange(of: user) { reset() }
         .confirmationDialog("Sign out of your Hub on this Mac?", isPresented: $confirmSignOut) {
             Button("Sign Out", role: .destructive) { Task { await session.signOut() } }

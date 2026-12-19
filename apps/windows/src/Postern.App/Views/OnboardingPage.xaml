@@ -5,28 +5,65 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid>
-        <Border MaxWidth="480" Padding="40,36" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="{ThemeResource LayerFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12">
-            <StackPanel Spacing="16">
-                <Image Source="ms-appx:///Assets/Postern-256.png" Width="56" Height="56" HorizontalAlignment="Left" />
-                <TextBlock x:Uid="Onboarding_Title" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock x:Uid="Onboarding_Intro" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+            <Border MaxWidth="480" Margin="0,24" Padding="40,36" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12">
+                <StackPanel Spacing="16">
+                    <Image Source="ms-appx:///Assets/Postern-256.png" Width="56" Height="56" HorizontalAlignment="Left" />
+                    <TextBlock x:Uid="Onboarding_Title" Style="{StaticResource TitleTextBlockStyle}" />
 
-                <InfoBar x:Name="Message" IsClosable="True" IsOpen="False" />
+                    <InfoBar x:Name="Message" IsClosable="True" IsOpen="False" />
 
-                <TextBox x:Name="HubBox" x:Uid="Onboarding_HubBox"
-                         InputScope="Url" IsSpellCheckEnabled="False" TextChanged="OnHubTextChanged" KeyDown="OnHubKeyDown" />
+                    <!-- Postern+: we host the Hub; sign-in happens in the browser. -->
+                    <StackPanel x:Name="PlusPanel" Spacing="10">
+                        <ContentControl x:Name="PlusMark" IsTabStop="False" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="PlusSubtitle" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Button x:Name="PlusButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
+                                MinHeight="36" Click="OnContinueWithPlus" AutomationProperties.AutomationId="PlusContinue" />
+                        <StackPanel x:Name="PlusWaitingPanel" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+                            <ProgressRing IsActive="True" Width="20" Height="20" />
+                            <TextBlock x:Name="PlusWaitingText" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="290"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <Button x:Name="PlusCancelButton" Click="OnCancelPlus" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="PlusCancel" />
+                        </StackPanel>
+                    </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Button x:Name="ContinueButton" x:Uid="Onboarding_Continue" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="OnContinue" MinWidth="120" />
-                    <Button x:Name="CancelButton" x:Uid="Onboarding_Cancel" Visibility="Collapsed" Click="OnCancel" />
-                    <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
-                    <TextBlock x:Name="BusyText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid x:Name="OrRow" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Rectangle Height="1" VerticalAlignment="Center" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <TextBlock x:Name="OrText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Rectangle Grid.Column="2" Height="1" VerticalAlignment="Center" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    </Grid>
+
+                    <!-- Your own Hub: its address, then the Hub's own sign-in page in a separate window. -->
+                    <Button x:Name="OwnHubButton" HorizontalAlignment="Stretch" MinHeight="36" Click="OnShowOwnHub"
+                            AutomationProperties.AutomationId="UseOwnHub" />
+                    <StackPanel x:Name="OwnHubPanel" Spacing="16" Visibility="Collapsed">
+                        <TextBlock x:Name="OwnHubTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Uid="Onboarding_Intro" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                        <TextBox x:Name="HubBox" x:Uid="Onboarding_HubBox"
+                                 InputScope="Url" IsSpellCheckEnabled="False" TextChanged="OnHubTextChanged" KeyDown="OnHubKeyDown" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button x:Name="ContinueButton" x:Uid="Onboarding_Continue" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="OnContinue" MinWidth="120" />
+                            <Button x:Name="CancelButton" x:Uid="Onboarding_Cancel" Visibility="Collapsed" Click="OnCancel" />
+                            <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
+                            <TextBlock x:Name="BusyText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <HyperlinkButton x:Name="OpenHubLink" x:Uid="Onboarding_OpenHub" Visibility="Collapsed" Click="OnOpenHub" Padding="0" />
+                    </StackPanel>
                 </StackPanel>
-
-                <HyperlinkButton x:Name="OpenHubLink" x:Uid="Onboarding_OpenHub" Visibility="Collapsed" Click="OnOpenHub" Padding="0" />
-            </StackPanel>
-        </Border>
+            </Border>
+        </ScrollViewer>
     </Grid>
 </UserControl>

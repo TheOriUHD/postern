@@ -29,7 +29,7 @@ const SAME_EVERYWHERE = new Set([
   "XXXX-XXXX-XXXX", "K7QF-2M9X", "XXXX-XXXX-XXXX-…", "Aa", "Tab", "imap.example.com", "TLS", "STARTTLS", "Google", "Microsoft", "Other",
   "Google (Gmail)", "Microsoft (Outlook, Microsoft 365)", "common", "Anthropic", "from:@client.com", ";thanks", "List-Id", "KB",
   "name@example.com, other@example.com", "https://example.com/hook", "from:@acme.com OR subject:invoice", "my-mail-alerts",
-  "Android", "Mac", "Windows", "Linux", "iPhone", "English", "Deutsch",
+  "Android", "Mac", "Windows", "Linux", "iPhone", "English", "Deutsch", "Postern", "Postern+",
 ]);
 
 // Core packages cannot import the web app's i18n; their texts are looked up with t() on screen.

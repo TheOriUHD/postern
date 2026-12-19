@@ -20,6 +20,8 @@ export interface LocalApi {
   state(): Promise<LocalState>;
   check(url: string): Promise<CheckResult>;
   use(url: string, allowInsecure: boolean, mode: ConnectMode): Promise<CheckResult>;
+  /** "Continue with Postern+": signs in through the browser and opens the user's Postern+ Hub. */
+  plusSignIn(mode: ConnectMode): Promise<CheckResult>;
   onProgress(cb: (p: ConnectProgress) => void): void;
   /** Asks first; resolves with the list as it is afterwards. */
   removeRecent(url: string): Promise<RecentHub[]>;

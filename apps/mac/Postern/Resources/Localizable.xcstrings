@@ -901,6 +901,16 @@
         }
       }
     },
+    "2FA code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2FA-Code"
+          }
+        }
+      }
+    },
     ";thanks" : {
       "localizations" : {
         "de" : {
@@ -1141,12 +1151,42 @@
         }
       }
     },
+    "Account deleted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto gelöscht"
+          }
+        }
+      }
+    },
+    "Active" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        }
+      }
+    },
     "Active now" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jetzt aktiv"
+          }
+        }
+      }
+    },
+    "Active, renews on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv, verlängert sich am %@"
           }
         }
       }
@@ -2691,6 +2731,16 @@
         }
       }
     },
+    "Check your internet connection and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüf deine Internetverbindung und versuch es noch einmal."
+          }
+        }
+      }
+    },
     "Checked %@." : {
       "localizations" : {
         "de" : {
@@ -3001,6 +3051,26 @@
         }
       }
     },
+    "Confirm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen"
+          }
+        }
+      }
+    },
+    "Confirm it’s you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätige, dass du es bist"
+          }
+        }
+      }
+    },
     "Connect" : {
       "localizations" : {
         "de" : {
@@ -3091,12 +3161,32 @@
         }
       }
     },
+    "Continue in browser" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Browser fortfahren"
+          }
+        }
+      }
+    },
     "Continue to %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weiter zu %@"
+          }
+        }
+      }
+    },
+    "Continue with Postern+" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter mit Postern+"
           }
         }
       }
@@ -3461,6 +3551,16 @@
         }
       }
     },
+    "Couldn’t delete your account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto konnte nicht gelöscht werden"
+          }
+        }
+      }
+    },
     "Couldn’t finish signing in" : {
       "localizations" : {
         "de" : {
@@ -3487,6 +3587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ nicht erreichbar"
+          }
+        }
+      }
+    },
+    "Couldn’t reach Postern+" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern+ ist nicht erreichbar"
           }
         }
       }
@@ -3811,6 +3921,16 @@
         }
       }
     },
+    "Delete account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen"
+          }
+        }
+      }
+    },
     "Delete for good instead of moving to Trash" : {
       "localizations" : {
         "de" : {
@@ -3947,6 +4067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Vorlage löschen"
+          }
+        }
+      }
+    },
+    "Delete your Postern+ account?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Postern+-Konto löschen?"
           }
         }
       }
@@ -4451,6 +4581,26 @@
         }
       }
     },
+    "Ends on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet am %@"
+          }
+        }
+      }
+    },
+    "Enter a code from your authenticator app, or finish in your browser." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib einen Code aus deiner Authenticator-App ein oder schließ den Vorgang im Browser ab."
+          }
+        }
+      }
+    },
     "Enter a full email address" : {
       "localizations" : {
         "de" : {
@@ -4567,6 +4717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib das Passwort oder ein neues App-Passwort ein."
+          }
+        }
+      }
+    },
+    "Enter your password to continue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib dein Passwort ein, um fortzufahren."
           }
         }
       }
@@ -4727,6 +4887,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tag suchen oder erstellen"
+          }
+        }
+      }
+    },
+    "Finish deleting your account in your browser." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließ das Löschen deines Kontos im Browser ab."
           }
         }
       }
@@ -4987,6 +5157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Freier Speicherplatz"
+          }
+        }
+      }
+    },
+    "Free trial until %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostenloser Testzeitraum bis %@"
           }
         }
       }
@@ -6171,12 +6351,42 @@
         }
       }
     },
+    "Leave" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlassen"
+          }
+        }
+      }
+    },
     "Leave Off This Message" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aus dieser Nachricht entfernen"
+          }
+        }
+      }
+    },
+    "Leave family plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Familientarif verlassen"
+          }
+        }
+      }
+    },
+    "Leave the family plan?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Familientarif verlassen?"
           }
         }
       }
@@ -6541,6 +6751,16 @@
         }
       }
     },
+    "Manage account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto verwalten"
+          }
+        }
+      }
+    },
     "Mark" : {
       "localizations" : {
         "de" : {
@@ -6687,6 +6907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitglied"
+          }
+        }
+      }
+    },
+    "Member of a family plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitglied eines Familientarifs"
           }
         }
       }
@@ -8541,6 +8771,16 @@
         }
       }
     },
+    "Opens your Postern+ account in the browser." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet dein Postern+-Konto im Browser."
+          }
+        }
+      }
+    },
     "Optional" : {
       "localizations" : {
         "de" : {
@@ -8811,6 +9051,16 @@
         }
       }
     },
+    "Payment due" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlung ausstehend"
+          }
+        }
+      }
+    },
     "People" : {
       "localizations" : {
         "de" : {
@@ -9047,6 +9297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "An den Anfang des Posteingangs angeheftet"
+          }
+        }
+      }
+    },
+    "Plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarif"
           }
         }
       }
@@ -9487,6 +9747,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gelesen"
+          }
+        }
+      }
+    },
+    "Read-only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur lesen"
           }
         }
       }
@@ -11651,6 +11921,16 @@
         }
       }
     },
+    "Sign In" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmelden"
+          }
+        }
+      }
+    },
     "Sign In…" : {
       "localizations" : {
         "de" : {
@@ -11837,6 +12117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anmeldung abgelehnt"
+          }
+        }
+      }
+    },
+    "Sign-in didn’t finish" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung nicht abgeschlossen"
           }
         }
       }
@@ -12601,6 +12891,16 @@
         }
       }
     },
+    "Syncing is paused. Manage your account to continue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung ist pausiert. Verwalte dein Konto, um weiterzumachen."
+          }
+        }
+      }
+    },
     "System" : {
       "localizations" : {
         "de" : {
@@ -13091,6 +13391,16 @@
         }
       }
     },
+    "The answer from the browser didn’t match this request. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort aus dem Browser passt nicht zu dieser Anfrage. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "The answer from the sign-in page didn’t match this request. Try again." : {
       "localizations" : {
         "de" : {
@@ -13107,6 +13417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Apps auf deinen Geräten holen Mails direkt von deinen Mail-Anbietern. Dein Hub hält Konto, Postfach-Anmeldungen und Einstellungen synchron und liefert sofortige Mitteilungen; Mails holt er nur selbst ab, solange du die Web-App oder die Apple Watch nutzt. Aktiviere die Option, damit er zusätzlich eine vollständige Kopie speichert."
+          }
+        }
+      }
+    },
+    "The browser didn’t answer in time. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Browser hat nicht rechtzeitig geantwortet. Versuch es noch einmal."
           }
         }
       }
@@ -13457,6 +13777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Anmeldeseite hat eine unvollständige Antwort gesendet. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "The sign-in pointed to an unknown Hub. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung verweist auf einen unbekannten Hub. Versuch es noch einmal."
           }
         }
       }
@@ -14027,6 +14357,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Regel wurde gelöscht."
+          }
+        }
+      }
+    },
+    "This sign-in has expired. Start again from the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Anmeldung ist abgelaufen. Starte sie noch einmal in der App."
           }
         }
       }
@@ -14871,6 +15211,16 @@
         }
       }
     },
+    "Use my own Hub" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigenen Hub verwenden"
+          }
+        }
+      }
+    },
     "Use the rule %@" : {
       "localizations" : {
         "de" : {
@@ -15031,6 +15381,16 @@
         }
       }
     },
+    "Waiting for you to sign in in your browser…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte auf deine Anmeldung im Browser …"
+          }
+        }
+      }
+    },
     "Waiting for you to sign in…" : {
       "localizations" : {
         "de" : {
@@ -15067,6 +15427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wir konnten nicht bestätigen, ob die E-Mail gesendet wurde. Sieh in „Gesendet“ nach oder frag einen Empfänger. „Erneut versuchen“ sendet sie noch einmal."
+          }
+        }
+      }
+    },
+    "We host your Hub. Sign in with your browser." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir hosten deinen Hub. Melde dich im Browser an."
           }
         }
       }
@@ -15421,6 +15791,16 @@
         }
       }
     },
+    "You didn’t allow Postern on this device. Sign in again whenever you like." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast Postern auf diesem Gerät nicht zugelassen. Du kannst dich jederzeit erneut anmelden."
+          }
+        }
+      }
+    },
     "You have the newest version." : {
       "localizations" : {
         "de" : {
@@ -15437,6 +15817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ihr habt euch noch nie geschrieben."
+          }
+        }
+      }
+    },
+    "You left the family plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast den Familientarif verlassen"
           }
         }
       }
@@ -15591,6 +15981,16 @@
         }
       }
     },
+    "Your Hub has stopped and everything is deleted by %@. We’ve emailed you a confirmation. You’re now signed out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub ist gestoppt, und bis zum %@ wird alles gelöscht. Wir haben dir eine Bestätigung per E-Mail geschickt. Du bist jetzt abgemeldet."
+          }
+        }
+      }
+    },
     "Your Hub is restarting…" : {
       "localizations" : {
         "de" : {
@@ -15677,6 +16077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Hub hat %@ abgemeldet. Melde dich erneut an, um fortzufahren."
+          }
+        }
+      }
+    },
+    "Your Hub stops right away. Your mailboxes, settings and the mail stored on it are deleted, and backups are erased within 30 days. Family members lose access too. Your mail at your providers, like Gmail, isn’t touched." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub wird sofort gestoppt. Deine Postfächer, Einstellungen und die dort gespeicherten E-Mails werden gelöscht, Backups innerhalb von 30 Tagen. Auch Familienmitglieder verlieren den Zugang. Deine E-Mails bei deinen Anbietern, etwa Gmail, bleiben unberührt."
           }
         }
       }
@@ -15847,6 +16257,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Einstellungen konnten nicht geladen werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "Your user is deleted by %@. You’re now signed out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Benutzer wird bis zum %@ gelöscht. Du bist jetzt abgemeldet."
+          }
+        }
+      }
+    },
+    "Your user on this Hub is deleted with its mailboxes and settings. The rest of the family keeps using Postern+. Your mail at your providers isn’t touched." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Benutzer auf diesem Hub wird mit seinen Postfächern und Einstellungen gelöscht. Der Rest der Familie nutzt Postern+ weiter. Deine E-Mails bei deinen Anbietern bleiben unberührt."
           }
         }
       }

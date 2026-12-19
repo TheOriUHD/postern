@@ -102,6 +102,13 @@ public final class APIClient: Sendable {
     }
 
     func perform(_ req: URLRequest) async throws -> Data {
+        let (data, http) = try await performRaw(req)
+        try check(data, http)
+        return data
+    }
+
+    /// The answer, whatever its status (callers that read an error's details themselves).
+    func performRaw(_ req: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
@@ -116,6 +123,11 @@ public final class APIClient: Sendable {
             // The API never redirects; a redirect is a gateway's sign-in page.
             throw APIError.gateway
         }
+        return (data, http)
+    }
+
+    /// Throws the error an answer that isn't a success carries.
+    func check(_ data: Data, _ http: HTTPURLResponse) throws {
         guard (200...299).contains(http.statusCode) else {
             if let e = try? JSONDecoder().decode(APIErrorBody.self, from: data) {
                 if http.statusCode == 423, e.error.code == "locked" {
@@ -125,7 +137,6 @@ public final class APIClient: Sendable {
             }
             throw APIError.server(status: http.statusCode, code: "http_\(http.statusCode)", message: HTTPURLResponse.localizedString(forStatusCode: http.statusCode).capitalized)
         }
-        return data
     }
 
     // MARK: Endpoints

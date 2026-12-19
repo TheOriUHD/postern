@@ -13,7 +13,7 @@ import { embeddedHubAvailable, embeddedHubUrl } from "./embedded-hub";
 import { directModeAvailable } from "./engine";
 import { handleFind } from "./find";
 import { frameForSender } from "./frame";
-import { cancelConnect, checkForConnect, connectToEmbeddedHub, connectToHub, currentEngine, openLastHub, removeHub, retryApp, showSignInWindow } from "./hub-session";
+import { cancelConnect, checkForConnect, connectToEmbeddedHub, connectToHub, connectWithPlus, currentEngine, openLastHub, removeHub, retryApp, showSignInWindow } from "./hub-session";
 import { sealAccountKeyFor, unlockAccount } from "./account-key";
 import { openLogsFolder } from "./log";
 import { isDefaultMailApp, makeDefaultMailApp } from "./mail-handler";
@@ -185,6 +185,7 @@ export function registerIpc(actions: BridgeActions): void {
   handleLocal(Channels.use, (_e, url, allowInsecure, mode) =>
     connectToHub(String(url ?? ""), allowInsecure === true, mode === "remote" ? "remote" : "direct"),
   );
+  handleLocal(Channels.plusSignIn, (_e, mode) => connectWithPlus(mode === "remote" ? "remote" : "direct"));
   // Removing a Hub from the list also signs this computer out of it and deletes the mail kept here (asked first).
   handleLocal(Channels.removeRecent, async (_e, url) => {
     await removeHub(String(url ?? ""));

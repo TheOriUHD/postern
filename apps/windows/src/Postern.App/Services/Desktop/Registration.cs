@@ -14,6 +14,11 @@ namespace Postern.App.Services.Desktop;
 ///   Software\Postern\Capabilities\URLAssociations   mailto "Postern.mailto"
 ///   Software\RegisteredApplications                Postern "Software\Postern\Capabilities"
 ///   Software\Microsoft\Windows\CurrentVersion\Run   Postern "&lt;exe&gt;" --background  (only while "Open at sign-in" is on)
+///   Software\Classes\postern                       (default) "URL:Postern", "URL Protocol" ""
+///   Software\Classes\postern\shell\open\command    (default) "&lt;exe&gt;" "%1"
+///
+/// postern: links are how the browser hands a Postern+ sign-in back (postern://plus-callback?…);
+/// a second Postern started with one passes it to the running one (Program.cs).
 ///
 /// The mailto entries make Postern one of the choices for email links in Windows Settings → Default
 /// apps; Windows does not let apps make themselves the default, the user picks it there.
@@ -67,6 +72,32 @@ public static class Registration
         }
     }
 
+    /// <summary>
+    /// Registers the postern: link scheme for this user (the Postern+ sign-in comes back through it).
+    /// Test runs never do: the scheme has no test name, and the real one belongs to the installed Postern. Never throws.
+    /// </summary>
+    public static void RegisterPosternLinks()
+    {
+        if (!Allowed || TestScope) return;
+        try
+        {
+            var exe = Exe;
+            var changed = 0;
+            changed += Set($@"Software\Classes\{LinkScheme}", "", "URL:Postern");
+            changed += Set($@"Software\Classes\{LinkScheme}", "URL Protocol", "");
+            changed += Set($@"Software\Classes\{LinkScheme}\DefaultIcon", "", $"\"{exe}\",0");
+            changed += Set($@"Software\Classes\{LinkScheme}\shell\open\command", "", DesktopRules.Command(exe, "\"%1\""));
+            Log.Info(changed > 0 ? $"registration: postern: links registered ({changed} values written)" : "registration: postern: links up to date");
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            Log.Info("registration: postern: links: " + e.Message);
+        }
+    }
+
+    /// <summary>The link scheme Postern answers (postern://plus-callback).</summary>
+    public const string LinkScheme = "postern";
+
     /// <summary>Writes a string value when it differs; 1 when written.</summary>
     private static int Set(string key, string name, string value)
     {
@@ -97,6 +128,7 @@ public static class Registration
         {
             var cu = Registry.CurrentUser;
             cu.DeleteSubKeyTree($@"Software\Classes\{ProgId}", throwOnMissingSubKey: false);
+            if (!TestScope) DeleteLinkSchemeIfOurs(cu);
             cu.DeleteSubKeyTree($@"Software\{AppName}", throwOnMissingSubKey: false);
             using (var k = cu.OpenSubKey(@"Software\RegisteredApplications", writable: true)) k?.DeleteValue(AppName, throwOnMissingValue: false);
             using (var k = cu.OpenSubKey(RunKey, writable: true)) k?.DeleteValue(AppName, throwOnMissingValue: false);
@@ -104,6 +136,15 @@ public static class Registration
         catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
         {
         }
+    }
+
+    /// <summary>Removes the postern: scheme when it opens this Postern (not another copy's registration).</summary>
+    private static void DeleteLinkSchemeIfOurs(RegistryKey cu)
+    {
+        string? command;
+        using (var k = cu.OpenSubKey($@"Software\Classes\{LinkScheme}\shell\open\command")) command = k?.GetValue("") as string;
+        if (command is null || command.Contains(Exe, StringComparison.OrdinalIgnoreCase))
+            cu.DeleteSubKeyTree($@"Software\Classes\{LinkScheme}", throwOnMissingSubKey: false);
     }
 
     // ───────────────────────────────────────── open at sign-in ──

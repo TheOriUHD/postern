@@ -2,7 +2,8 @@ import AuthenticationServices
 import PosternKit
 import SwiftUI
 
-/// First run: the Hub's address, then the Hub's own sign-in page in a browser sheet.
+/// First run: Postern+ (the hosted Hub, signed in through the browser), or the address of the
+/// user's own Hub and then that Hub's sign-in page in a browser sheet.
 struct WelcomeView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.webAuthenticationSession) private var webAuth
@@ -14,8 +15,15 @@ struct WelcomeView: View {
     @State private var step: Step = .idle
     @State private var problem: Problem?
     @FocusState private var fieldFocused: Bool
+    /// "Use my own Hub" opened the address form (open from the start for a remembered address).
+    @State private var ownHub = false
+    /// The Postern+ sign-in while the browser is open (Cancel and the time limit stop it).
+    @State private var plusTask: Task<Void, Never>?
 
-    enum Step: Equatable { case idle, checking, browser, finishing }
+    enum Step: Equatable { case idle, checking, browser, finishing, plusBrowser, plusFinishing }
+
+    /// The browser gets this long to come back with the Postern+ sign-in.
+    static let plusTimeout: Duration = .seconds(15 * 60)
 
     struct Problem: Equatable {
         var title: String
@@ -27,13 +35,13 @@ struct WelcomeView: View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 96, height: 96)
-                .padding(.top, 36)
+                .frame(width: 84, height: 84)
+                .padding(.top, 30)
                 .accessibilityHidden(true)
 
             Text("Welcome to Postern")
                 .font(.largeTitle.weight(.semibold))
-                .padding(.top, 14)
+                .padding(.top, 10)
             Text("Connect this Mac to your Postern Hub. Your mailboxes, settings and Spaces come with it.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
@@ -41,26 +49,74 @@ struct WelcomeView: View {
                 .padding(.top, 6)
                 .padding(.horizontal, 44)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Hub address")
-                    .font(.callout.weight(.medium))
-                TextField("mail.example.com", text: $address)
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.large)
-                    .textContentType(.URL)
-                    .autocorrectionDisabled()
-                    .focused($fieldFocused)
-                    .disabled(step != .idle)
-                    .onSubmit(connect)
-                    .onChange(of: address) { problem = nil }
+            VStack(spacing: 10) {
+                VStack(spacing: 3) {
+                    PlusWordmark(size: 24, weight: .bold)
+                    Text("We host your Hub. Sign in with your browser.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                Button(action: continueWithPlus) {
+                    Text("Continue with Postern+").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(ownHub ? nil : .defaultAction)
+                .disabled(step != .idle)
             }
             .padding(.horizontal, 56)
-            .padding(.top, 26)
+            .padding(.top, 22)
+
+            HStack(spacing: 10) {
+                VStack { Divider() }
+                Text("or").font(.callout).foregroundStyle(.secondary)
+                VStack { Divider() }
+            }
+            .accessibilityHidden(true)
+            .padding(.horizontal, 56)
+            .padding(.vertical, 14)
+
+            Group {
+                if ownHub {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Hub address")
+                            .font(.callout.weight(.medium))
+                        HStack(spacing: 8) {
+                            TextField("mail.example.com", text: $address)
+                                .textFieldStyle(.roundedBorder)
+                                .controlSize(.large)
+                                .textContentType(.URL)
+                                .autocorrectionDisabled()
+                                .focused($fieldFocused)
+                                .disabled(step != .idle)
+                                .onSubmit(connect)
+                                .onChange(of: address) { problem = nil }
+                            Button(action: connect) {
+                                Text("Sign In…").frame(minWidth: 70)
+                            }
+                            .keyboardShortcut(.defaultAction)
+                            .controlSize(.large)
+                            .disabled(step != .idle || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                    }
+                } else {
+                    Button {
+                        ownHub = true
+                        Task { fieldFocused = true }
+                    } label: {
+                        Text("Use my own Hub").frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.large)
+                    .disabled(step != .idle)
+                }
+            }
+            .padding(.horizontal, 56)
 
             problemView
                 .frame(minHeight: 64, alignment: .top)
                 .padding(.horizontal, 56)
-                .padding(.top, 10)
+                .padding(.top, 12)
 
             Spacer(minLength: 0)
 
@@ -72,20 +128,22 @@ struct WelcomeView: View {
                         .font(.callout)
                 }
                 Spacer()
-                Button(action: connect) {
-                    Text("Sign In…").frame(minWidth: 80)
+                if step == .plusBrowser {
+                    Button("Cancel") { plusTask?.cancel() }
+                        .controlSize(.large)
                 }
-                .keyboardShortcut(.defaultAction)
-                .controlSize(.large)
-                .disabled(step != .idle || address.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .frame(minHeight: 28)
             .padding(.horizontal, 24)
-            .padding(.vertical, 18)
+            .padding(.vertical, 14)
             .background(.bar)
         }
-        .frame(width: 500, height: 520)
+        .frame(width: 500, height: 600)
         .onAppear {
-            fieldFocused = true
+            if !address.isEmpty {
+                ownHub = true
+                fieldFocused = true
+            }
             if case .signedOut(let notice?) = session.phase {
                 problem = Problem(title: String(localized: "Signed out"), detail: notice)
             }
@@ -97,8 +155,56 @@ struct WelcomeView: View {
         case .idle: ""
         case .checking: String(localized: "Looking for your Hub…")
         case .browser: String(localized: "Waiting for you to sign in…")
-        case .finishing: String(localized: "Setting up your mail…")
+        case .finishing, .plusFinishing: String(localized: "Setting up your mail…")
+        case .plusBrowser: String(localized: "Waiting for you to sign in in your browser…")
         }
+    }
+
+    private func continueWithPlus() {
+        guard step == .idle else { return }
+        problem = nil
+        step = .plusBrowser
+        plusTask = Task {
+            await signInWithPlus()
+            plusTask = nil
+        }
+    }
+
+    /// Postern+: the portal signs the user in (or up) in the browser and hands over to their Hub,
+    /// which answers with `postern://plus-callback`; then the same exchange as the Hub's own sign-in.
+    private func signInWithPlus() async {
+        defer { if step != .plusFinishing || session.saved == nil { step = .idle } }
+        let pkce = HubSignIn.PKCE.make()
+        let portal = PlusSignIn.portal
+        let url = PlusSignIn.connectURL(portal: portal, deviceName: DeviceName.current, pkce: pkce,
+                                        publicKey: session.deviceKeyForSignIn()?.publicKeyBase64URL)
+        let outer = plusTask
+        let timedOut = TimeoutFlag()
+        let timer = Task {
+            try? await Task.sleep(for: Self.plusTimeout)
+            guard !Task.isCancelled else { return }
+            timedOut.set()
+            outer?.cancel()
+        }
+        defer { timer.cancel() }
+        do {
+            // Not ephemeral: the browser's own Postern+ sign-in is used again.
+            let callback = try await webAuth.authenticate(using: url, callbackURLScheme: PlusSignIn.callbackScheme, preferredBrowserSession: .shared)
+            try await PlusSignIn.finish(callback: callback, pkce: pkce, portal: portal, session: session) { step = .plusFinishing }
+            openWindow(id: WindowID.main)
+            dismissWindow(id: WindowID.welcome)
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            if timedOut.value { show(PlusCopy.timedOut) }
+        } catch let failure as PlusSignIn.Failure {
+            show(PlusCopy.problem(failure))
+        } catch {
+            if timedOut.value { show(PlusCopy.timedOut) }
+            else if !(error is CancellationError) { show((String(localized: "Sign-in didn’t finish"), error.localizedDescription)) }
+        }
+    }
+
+    private func show(_ p: (title: String, detail: String)) {
+        problem = Problem(title: p.title, detail: p.detail)
     }
 
     @ViewBuilder

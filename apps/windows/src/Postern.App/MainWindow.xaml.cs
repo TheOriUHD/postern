@@ -318,9 +318,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>A start of Postern asked for something: write to a mailto: link, a new message, the Inbox.</summary>
+    /// <summary>A start of Postern asked for something: finish a Postern+ sign-in, write to a mailto: link, a new message, the Inbox.</summary>
     public void HandleLaunch(DesktopRules.LaunchRequest req, bool redirected)
     {
+        if (req.PlusCallback is { } callback)
+        {
+            // The browser finished a Postern+ sign-in: the waiting onboarding page takes it from here.
+            PlusConnect.Deliver(callback);
+            BringToFront();
+            return;
+        }
         if (req.Mailto is { } url)
         {
             var parts = Addresses.ParseMailto(url);
