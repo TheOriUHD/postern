@@ -481,6 +481,16 @@
         }
       }
     },
+    "Add a mailbox to choose the font you write in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge ein Postfach hinzu, um die Schrift zum Schreiben auszuwählen."
+          }
+        }
+      }
+    },
     "Add Link" : {
       "localizations" : {
         "de" : {
@@ -1551,6 +1561,16 @@
         }
       }
     },
+    "Composing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfassen"
+          }
+        }
+      }
+    },
     "Confirm" : {
       "localizations" : {
         "de" : {
@@ -1917,6 +1937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Liste konnte nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Couldn’t load your addresses: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Adressen konnten nicht geladen werden: %@"
           }
         }
       }
@@ -5091,6 +5121,16 @@
         }
       }
     },
+    "Other Addresses" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Adressen"
+          }
+        }
+      }
+    },
     "Outdent" : {
       "localizations" : {
         "de" : {
@@ -5477,6 +5517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Postern auf deinem iPhone ist nicht angemeldet."
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau"
           }
         }
       }
@@ -7567,6 +7617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die ursprünglichen Anhänge werden mitgesendet."
+          }
+        }
+      }
+    },
+    "The quick brown fox jumps over the lazy dog." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich."
           }
         }
       }

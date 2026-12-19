@@ -7,8 +7,9 @@ import UIKit
 struct FormatBar: View {
     let editor: BodyEditor
     let showFormats: () -> Void
-    let editLink: () -> Void
-    let insertPhoto: () -> Void
+    let editLink: (() -> Void)?
+    /// nil: pictures can't go in here (a template).
+    let insertPhoto: (() -> Void)?
     let takePhoto: (() -> Void)?
 
     var body: some View {
@@ -29,7 +30,9 @@ struct FormatBar: View {
                     FormatButton(title: "Indent", symbol: "increase.indent", on: false, action: editor.indent)
                     FormatButton(title: "Quote", symbol: "text.quote", on: editor.quoteLevel > 0, action: editor.toggleQuote)
                     Divider().frame(height: 22).padding(.horizontal, 4)
-                    FormatButton(title: editor.link == nil ? "Add Link" : "Edit Link", symbol: "link", on: editor.link != nil, action: editLink)
+                    if let editLink {
+                        FormatButton(title: editor.link == nil ? "Add Link" : "Edit Link", symbol: "link", on: editor.link != nil, action: editLink)
+                    }
                     if let img = editor.selectedImage {
                         Menu {
                             ForEach(BodyEditor.imageSizes, id: \.name) { s in
@@ -45,7 +48,9 @@ struct FormatBar: View {
                         }
                         .accessibilityLabel("Picture Size")
                     }
-                    FormatButton(title: "Insert Photo", symbol: "photo", on: false, action: insertPhoto)
+                    if let insertPhoto {
+                        FormatButton(title: "Insert Photo", symbol: "photo", on: false, action: insertPhoto)
+                    }
                     if let takePhoto {
                         FormatButton(title: "Take Photo", symbol: "camera", on: false, action: takePhoto)
                     }

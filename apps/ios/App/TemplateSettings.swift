@@ -100,7 +100,8 @@ private struct TemplateEditor: View {
     @State private var name = ""
     @State private var shortcut = ""
     @State private var subject = ""
-    @State private var body_ = TemplateBody()
+    /// The text, formatted like a message (no pictures: those belong to a message's uploads).
+    @State private var editor = BodyEditor()
     @State private var saving = false
 
     var body: some View {
@@ -123,8 +124,12 @@ private struct TemplateEditor: View {
                     }
                 }
                 Section("Text") {
-                    TemplateBodyField(body: body_)
-                        .frame(minHeight: 180)
+                    BodyInput(editor: editor, wantsFocus: false, minHeight: 180)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if editor.isFocused {
+                    FormatBar(editor: editor, showFormats: { editor.toggleFormats() }, editLink: nil, insertPhoto: nil, takePhoto: nil)
                 }
             }
             .navigationTitle(template == nil ? "New Template" : "Edit Template")
@@ -142,11 +147,12 @@ private struct TemplateEditor: View {
         }
         .interactiveDismissDisabled(changed)
         .onAppear {
+            editor.useFormatPanel()
             guard let template else { return }
             name = template.name
             shortcut = template.shortcut ?? ""
             subject = template.subject ?? ""
-            body_.load(html: template.html)
+            editor.setHTML(template.html)
         }
     }
 
@@ -168,11 +174,11 @@ private struct TemplateEditor: View {
     }
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && shortcutProblem == nil && !body_.isEmpty && !saving
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && shortcutProblem == nil && !editor.isEmpty && !saving
     }
 
     private var changed: Bool {
-        name != (template?.name ?? "") || shortcut != (template?.shortcut ?? "") || subject != (template?.subject ?? "") || body_.edited
+        name != (template?.name ?? "") || shortcut != (template?.shortcut ?? "") || subject != (template?.subject ?? "") || editor.edited
     }
 
     private func save() async {
@@ -182,44 +188,12 @@ private struct TemplateEditor: View {
             let s = trimmedShortcut
             let subj = subject.trimmingCharacters(in: .whitespaces)
             let t = try await model.store.api.saveTemplate(id: template?.id, name: name.trimmingCharacters(in: .whitespaces),
-                                                           shortcut: s.isEmpty ? nil : s, subject: subj.isEmpty ? nil : subj, html: body_.html())
+                                                           shortcut: s.isEmpty ? nil : s, subject: subj.isEmpty ? nil : subj, html: editor.edited || template == nil ? editor.html() : template?.html ?? "")
             saved(t)
             await model.store.pull()
             dismiss()
         } catch {
             model.report(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
         }
-    }
-}
-
-/// A template's text being edited.
-@MainActor
-@Observable
-final class TemplateBody {
-    var text = ""
-    private var loadedHTML = ""
-    private var loadedText = ""
-
-    func load(html: String) {
-        loadedHTML = html
-        loadedText = ComposeModel.plainText(html)
-        text = loadedText
-    }
-
-    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    var edited: Bool { text != loadedText }
-
-    func html() -> String {
-        if !loadedHTML.isEmpty && text == loadedText { return loadedHTML }
-        return MailtoLink.textToHTML(text)
-    }
-}
-
-private struct TemplateBodyField: View {
-    @Bindable var body_: TemplateBody
-    init(body: TemplateBody) { body_ = body }
-
-    var body: some View {
-        TextEditor(text: $body_.text)
     }
 }
