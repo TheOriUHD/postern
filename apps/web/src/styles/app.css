@@ -439,6 +439,11 @@
   text-overflow: ellipsis;
 }
 
+.me-status svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
 .me-status.is-offline {
   color: var(--warn);
 }
@@ -899,6 +904,7 @@
 .list-locked p {
   margin: 0;
   max-width: 30ch;
+  text-wrap: balance;
 }
 .list-locked .list-locked-title {
   color: var(--ink);
