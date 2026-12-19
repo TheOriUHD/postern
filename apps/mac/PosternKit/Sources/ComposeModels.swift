@@ -13,10 +13,15 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
     public var replyTo: String?
     public var isDefault: Bool
     public var sortOrder: Int
+    /// Default compose font (a `ComposeFonts` key); nil = the app's default (COMPOSE-HTML.md §5).
+    public var composeFont: String?
+    /// Default compose size in px (12, 18, 24); nil = normal.
+    public var composeFontSize: Int?
 
-    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder }
+    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder, composeFont, composeFontSize }
 
-    public init(id: ID, mailboxId: ID, email: String, name: String, signatureHtml: String = "", replyTo: String? = nil, isDefault: Bool = false, sortOrder: Int = 0) {
+    public init(id: ID, mailboxId: ID, email: String, name: String, signatureHtml: String = "", replyTo: String? = nil, isDefault: Bool = false, sortOrder: Int = 0,
+                composeFont: String? = nil, composeFontSize: Int? = nil) {
         self.id = id
         self.mailboxId = mailboxId
         self.email = email
@@ -25,6 +30,8 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
         self.replyTo = replyTo
         self.isDefault = isDefault
         self.sortOrder = sortOrder
+        self.composeFont = composeFont
+        self.composeFontSize = composeFontSize
     }
 
     public init(from decoder: Decoder) throws {
@@ -37,6 +44,13 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
         replyTo = try c.decodeIfPresent(String.self, forKey: .replyTo).flatMap { $0.isEmpty ? nil : $0 }
         isDefault = try c.bool(.isDefault)
         sortOrder = try c.int(.sortOrder)
+        composeFont = try? c.decodeIfPresent(String.self, forKey: .composeFont).flatMap { $0.isEmpty ? nil : $0 }
+        composeFontSize = (try? c.decodeIfPresent(Int.self, forKey: .composeFontSize)).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// The composer's base font for this identity (§5), from the platform's own.
+    public func composeBaseFont(system: PlatformFont) -> PlatformFont {
+        ComposeFonts.baseFont(key: composeFont, px: composeFontSize, system: system)
     }
 
     public var address: Address { Address(name: name.isEmpty ? nil : name, email: email) }
@@ -85,6 +99,10 @@ public struct DraftInput: Codable, Sendable, Hashable {
     public var bcc: [Address]
     public var subject: String
     public var html: String
+    /// The body of a plain-text draft (`plainText`), or nil (the Hub derives it from `html`).
+    public var text: String?
+    /// A plain-text draft: `text` is the body, `html` is "" (COMPOSE-HTML.md §7).
+    public var plainText: Bool?
     public var attachmentIds: [ID]
     public var replyMode: ReplyMode?
     public var inReplyToMessageId: ID?
@@ -96,8 +114,11 @@ public struct DraftInput: Codable, Sendable, Hashable {
 
     public init(id: ID? = nil, identityId: ID? = nil, to: [Address] = [], cc: [Address] = [], bcc: [Address] = [], subject: String = "", html: String = "",
                 attachmentIds: [ID] = [], replyMode: ReplyMode? = nil, inReplyToMessageId: ID? = nil, forwardOfMessageId: ID? = nil,
-                includeOriginalAttachments: Bool? = nil, inReplyToHeader: String? = nil, referencesHeader: [String]? = nil, baseUpdatedAt: String? = nil) {
+                includeOriginalAttachments: Bool? = nil, inReplyToHeader: String? = nil, referencesHeader: [String]? = nil, baseUpdatedAt: String? = nil,
+                text: String? = nil, plainText: Bool? = nil) {
         self.id = id
+        self.text = text
+        self.plainText = plainText
         self.identityId = identityId
         self.to = to
         self.cc = cc
@@ -115,7 +136,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, identityId, to, cc, bcc, subject, html, attachmentIds, replyMode, inReplyToMessageId, forwardOfMessageId
+        case id, identityId, to, cc, bcc, subject, html, text, plainText, attachmentIds, replyMode, inReplyToMessageId, forwardOfMessageId
         case includeOriginalAttachments, inReplyToHeader, referencesHeader, baseUpdatedAt
     }
 
@@ -128,6 +149,8 @@ public struct DraftInput: Codable, Sendable, Hashable {
         bcc = try c.list(.bcc)
         subject = try c.string(.subject)
         html = try c.string(.html)
+        text = try? c.decodeIfPresent(String.self, forKey: .text)
+        plainText = try? c.decodeIfPresent(Bool.self, forKey: .plainText)
         attachmentIds = try c.list(.attachmentIds)
         replyMode = try? c.decodeIfPresent(ReplyMode.self, forKey: .replyMode)
         inReplyToMessageId = try c.decodeIfPresent(ID.self, forKey: .inReplyToMessageId).flatMap { $0.isEmpty ? nil : $0 }
@@ -148,6 +171,8 @@ public struct DraftInput: Codable, Sendable, Hashable {
         try c.encode(bcc, forKey: .bcc)
         try c.encode(subject, forKey: .subject)
         try c.encode(html, forKey: .html)
+        try c.encodeIfPresent(text, forKey: .text)
+        if plainText == true { try c.encode(true, forKey: .plainText) }
         try c.encode(attachmentIds, forKey: .attachmentIds)
         try c.encodeIfPresent(replyMode, forKey: .replyMode)
         try c.encodeIfPresent(inReplyToMessageId, forKey: .inReplyToMessageId)
@@ -168,6 +193,9 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
     public var bcc: [Address]
     public var subject: String
     public var html: String
+    /// Body of a plain-text draft (COMPOSE-HTML.md §7).
+    public var text: String
+    public var plainText: Bool
     public var attachments: [Upload]
     public var replyMode: ReplyMode?
     public var inReplyToMessageId: ID?
@@ -182,7 +210,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
     public var createdAt: Date
 
     enum CodingKeys: String, CodingKey {
-        case id, identityId, to, cc, bcc, subject, html, attachments, replyMode, inReplyToMessageId, forwardOfMessageId
+        case id, identityId, to, cc, bcc, subject, html, text, plainText, attachments, replyMode, inReplyToMessageId, forwardOfMessageId
         case includeOriginalAttachments, inReplyToHeader, referencesHeader, threadId, updatedAt, createdAt
     }
 
@@ -195,6 +223,8 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
         bcc = try c.list(.bcc)
         subject = try c.string(.subject)
         html = try c.string(.html)
+        text = (try? c.decodeIfPresent(String.self, forKey: .text)) ?? ""
+        plainText = (try? c.decodeIfPresent(Bool.self, forKey: .plainText)) ?? false
         attachments = try c.list(.attachments)
         replyMode = try? c.decodeIfPresent(ReplyMode.self, forKey: .replyMode)
         inReplyToMessageId = try c.decodeIfPresent(ID.self, forKey: .inReplyToMessageId).flatMap { $0.isEmpty ? nil : $0 }
@@ -213,12 +243,13 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
         DraftInput(id: id, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html, attachmentIds: attachments.map(\.id),
                    replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
                    includeOriginalAttachments: includeOriginalAttachments ? true : nil, inReplyToHeader: inReplyToHeader,
-                   referencesHeader: referencesHeader.isEmpty ? nil : referencesHeader, baseUpdatedAt: updatedAtRaw)
+                   referencesHeader: referencesHeader.isEmpty ? nil : referencesHeader, baseUpdatedAt: updatedAtRaw,
+                   text: plainText ? text : nil, plainText: plainText ? true : nil)
     }
 
     public var isEmpty: Bool {
         to.isEmpty && cc.isEmpty && bcc.isEmpty && subject.isEmpty && attachments.isEmpty
-            && DraftHTML.split(html, reply: replyMode != nil).bodyIsEmpty
+            && (plainText ? text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : DraftHTML.split(html, reply: replyMode != nil).bodyIsEmpty)
     }
 }
 

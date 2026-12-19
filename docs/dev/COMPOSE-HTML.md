@@ -62,8 +62,10 @@ differs from the default:
 | `background-color` | `#rrggbb`, lowercase (highlight) |
 
 Readers convert `rgb()`, 3-digit hex and named colours to `#rrggbb`, `pt` to px (× 4/3, rounded),
-and `font-family` values that match a stack's **first family** (case-insensitive, quotes
-ignored) to that stack. An unknown family is **kept as written** (it round-trips; the editor
+and `font-family` values to a stack of §4: a value that **is** a stack (case-insensitive, quotes
+and spaces ignored) stays that stack; otherwise a value whose **first family** is a stack's first
+family becomes that stack, the named font winning where two share it (`Arial` → `arial`,
+`Georgia` → `georgia`, not `sans`/`serif`). An unknown family is **kept as written** (it round-trips; the editor
 shows it in its nearest font or the default). The default text colour (black, or the editor's own
 text colour in dark mode) is never written as `color`.
 
@@ -114,8 +116,9 @@ The font menu in every editor, in this order. `key` is what an identity stores (
 | `trebuchet` | Trebuchet MS | `'Trebuchet MS', sans-serif` |
 | `verdana` | Verdana | `Verdana, Geneva, sans-serif` |
 
-The first family of each stack is unique, so a reader matches on it. Single quotes inside the
-value (the attribute uses double quotes).
+`sans` and `arial` share their first family (Arial), as do `serif` and `georgia` (Georgia): a
+reader matches the whole stack first, then the first family with the named font winning (§2).
+Single quotes inside the value (the attribute uses double quotes).
 
 Sizes (menu name en / de, px): Small / Klein `12`, Normal / Normal — (no `font-size`), Large /
 Groß `18`, Huge / Riesig `24`. Readers keep any other px size as written (it round-trips) and

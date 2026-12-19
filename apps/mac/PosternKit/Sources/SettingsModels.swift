@@ -319,8 +319,12 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
     public var replyTo: String?
     public var isDefault: Bool
     public var sortOrder: Int
+    /// Default compose font key (ComposeFonts), nil = app default.
+    public var composeFont: String?
+    /// Default compose size in px, nil = normal.
+    public var composeFontSize: Int?
 
-    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder }
+    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder, composeFont, composeFontSize }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -332,6 +336,8 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
         replyTo = try c.decodeIfPresent(String.self, forKey: .replyTo).flatMap { $0.isEmpty ? nil : $0 }
         isDefault = try c.bool(.isDefault)
         sortOrder = try c.int(.sortOrder)
+        composeFont = try? c.decodeIfPresent(String.self, forKey: .composeFont).flatMap { $0.isEmpty ? nil : $0 }
+        composeFontSize = (try? c.decodeIfPresent(Int.self, forKey: .composeFontSize)).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
