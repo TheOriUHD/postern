@@ -13,6 +13,7 @@
 package mailapi
 
 import (
+	"encoding/json"
 	"strings"
 
 	"postern/hub/internal/core"
@@ -253,6 +254,13 @@ type ThreadSummary struct {
 	// brought it back. Clients must sort on it (not on LastMessageAt) to
 	// agree with the server's order.
 	SortKey string `json:"sortKey,omitempty"`
+	// FlagColor 0–6 while flagged (capability "listPower"); FlagDueAt the flag's due date.
+	FlagColor *int   `json:"flagColor,omitempty"`
+	FlagDueAt string `json:"flagDueAt,omitempty"`
+	// Size is the bytes of all messages (of this message in message lists).
+	Size int64 `json:"size,omitempty"`
+	// MessageID is set only in message lists (unit=message).
+	MessageID string `json:"messageId,omitempty"`
 }
 
 // ThreadDetail is protocol ThreadDetail.
@@ -475,7 +483,77 @@ type Command struct {
 	// invite.propose: the proposed new time (ISO dates).
 	Start string `json:"start,omitempty"`
 	End   string `json:"end,omitempty"`
+	// thread.flag: Color 0–6 (absent = keep), DueAt (absent = keep, null clears).
+	Color OptInt    `json:"color,omitzero"`
+	DueAt OptString `json:"dueAt,omitzero"`
+	// view.empty: "trash" or "spam" (View), Mailbox as in a thread list query.
+	// message.move uses FolderID.
 }
+
+// OptInt is an optional integer that tells absent from null: Set is true when
+// the key was present, V is nil for null.
+type OptInt struct {
+	Set bool
+	V   *int
+}
+
+func (o *OptInt) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.V = nil
+		return nil
+	}
+	var n int
+	if err := json.Unmarshal(b, &n); err != nil {
+		return err
+	}
+	o.V = &n
+	return nil
+}
+
+func (o OptInt) MarshalJSON() ([]byte, error) {
+	if o.V == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(*o.V)
+}
+
+func (o OptInt) IsZero() bool { return !o.Set }
+
+// IntOpt returns a set OptInt (nil = null).
+func IntOpt(v *int) OptInt { return OptInt{Set: true, V: v} }
+
+// OptString is OptInt for strings.
+type OptString struct {
+	Set bool
+	V   *string
+}
+
+func (o *OptString) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.V = nil
+		return nil
+	}
+	var v string
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	o.V = &v
+	return nil
+}
+
+func (o OptString) MarshalJSON() ([]byte, error) {
+	if o.V == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(*o.V)
+}
+
+func (o OptString) IsZero() bool { return !o.Set }
+
+// StringOpt returns a set OptString (nil = null).
+func StringOpt(v *string) OptString { return OptString{Set: true, V: v} }
 
 // CommandError is protocol CommandResult.error.
 type CommandError struct {

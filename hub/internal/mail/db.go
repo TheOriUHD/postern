@@ -65,6 +65,35 @@ func nullStr(s string) any {
 	return s
 }
 
+func nullInt(p *int) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+// optIntOf converts an internal flag colour update (nil = unchanged, -1 clears).
+func optIntOf(p *int) mailapi.OptInt {
+	switch {
+	case p == nil:
+		return mailapi.OptInt{}
+	case *p < 0:
+		return mailapi.IntOpt(nil)
+	}
+	return mailapi.IntOpt(p)
+}
+
+// optStringOf converts an internal update (nil = unchanged, "" clears).
+func optStringOf(p *string) mailapi.OptString {
+	switch {
+	case p == nil:
+		return mailapi.OptString{}
+	case *p == "":
+		return mailapi.StringOpt(nil)
+	}
+	return mailapi.StringOpt(p)
+}
+
 func strOrEmpty(ns sql.NullString) string {
 	if ns.Valid {
 		return ns.String
@@ -797,20 +826,27 @@ type threadRow struct {
 const threadCols = `t.id, t.subject, t.snippet, t.participants, t.last_from, t.message_count, t.unread_count,
 	t.draft_count, t.last_message_at, t.sort_key, t.mailbox_ids, t.folder_ids, t.tag_ids, t.flagged,
 	t.has_attachments, t.in_inbox, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.bumped_at,
-	t.in_sent, t.in_trash, t.in_spam, t.in_archive, t.in_all, t.follow_up_set_at, t.notify_replies`
+	t.in_sent, t.in_trash, t.in_spam, t.in_archive, t.in_all, t.follow_up_set_at, t.notify_replies,
+	t.flag_color, t.flag_due_at, t.size`
 
 func scanThread(sc scanner) (*threadRow, error) {
 	var t threadRow
 	var parts, last, mbx, fld, tags string
-	var snoozed, follow, bumped, followSet sql.NullString
+	var snoozed, follow, bumped, followSet, flagDue sql.NullString
+	var flagColor sql.NullInt64
 	err := sc.Scan(&t.ID, &t.Subject, &t.Snippet, &parts, &last, &t.MessageCount, &t.UnreadCount, &t.DraftCount,
 		&t.LastMessageAt, &t.SortKey, &mbx, &fld, &tags, &t.Flagged, &t.HasAttachments, &t.InInbox, &t.Pinned,
 		&t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP, &t.Screened, &bumped,
-		&t.InSent, &t.InTrash, &t.InSpam, &t.InArchive, &t.InAll, &followSet, &t.NotifyReplies)
+		&t.InSent, &t.InTrash, &t.InSpam, &t.InArchive, &t.InAll, &followSet, &t.NotifyReplies, &flagColor, &flagDue, &t.Size)
 	t.BumpedAt, t.FollowUpSetAt = strOrEmpty(bumped), strOrEmpty(followSet)
 	if err != nil {
 		return nil, err
 	}
+	if flagColor.Valid {
+		c := int(flagColor.Int64)
+		t.FlagColor = &c
+	}
+	t.FlagDueAt = strOrEmpty(flagDue)
 	t.Participants = nonNil(parseJSON[[]mailapi.Address](parts))
 	t.LastFrom = parseJSON[mailapi.Address](last)
 	t.MailboxIDs = nonNil(parseJSON[[]string](mbx))

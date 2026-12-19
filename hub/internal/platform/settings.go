@@ -39,6 +39,8 @@ type AccountSettings struct {
 	Screener              bool              `json:"screener"`
 	SwipeLeft             string            `json:"swipeLeft"`
 	SwipeRight            string            `json:"swipeRight"`
+	SwipeLeftLong         string            `json:"swipeLeftLong"`
+	SwipeRightLong        string            `json:"swipeRightLong"`
 	Shortcuts             string            `json:"shortcuts"`
 	CustomShortcuts       map[string]string `json:"customShortcuts"`
 	NotifyMode            string            `json:"notifyMode"`
@@ -71,6 +73,21 @@ type AccountSettings struct {
 	RequestReadReceipts bool `json:"requestReadReceipts"`
 	// Nudges: "No reply yet" suggestions for sent mail (GET /nudges).
 	Nudges bool `json:"nudges"`
+	// List power (capability "listPower").
+	SortBy       string      `json:"sortBy"`
+	SortOrder    string      `json:"sortOrder"`
+	DateGroups   bool        `json:"dateGroups"`
+	PreviewLines int         `json:"previewLines"`
+	ShowAvatars  bool        `json:"showAvatars"`
+	SnoozeTimes  SnoozeTimes `json:"snoozeTimes"`
+}
+
+// SnoozeTimes is AccountSettings.snoozeTimes.
+type SnoozeTimes struct {
+	Morning     string `json:"morning"`
+	Evening     string `json:"evening"`
+	Weekend     string `json:"weekend"`
+	WeekendTime string `json:"weekendTime"`
 }
 
 // DeviceSettings mirrors the protocol DeviceSettings.
@@ -105,6 +122,8 @@ func DefaultAccountSettings() AccountSettings {
 		Screener:         false,
 		SwipeLeft:        "archive",
 		SwipeRight:       "read",
+		SwipeLeftLong:    "same",
+		SwipeRightLong:   "same",
 		Shortcuts:        "default",
 		CustomShortcuts:  map[string]string{},
 		NotifyMode:       "all",
@@ -128,6 +147,12 @@ func DefaultAccountSettings() AccountSettings {
 		ReadReceipts:           "ask",
 		RequestReadReceipts:    false,
 		Nudges:                 true,
+		SortBy:                 "date",
+		SortOrder:              "desc",
+		DateGroups:             true,
+		PreviewLines:           2,
+		ShowAvatars:            true,
+		SnoozeTimes:            SnoozeTimes{Morning: "08:00", Evening: "18:00", Weekend: "sat", WeekendTime: "09:00"},
 	}
 }
 
@@ -267,6 +292,23 @@ func timeZone(raw json.RawMessage) (json.RawMessage, error) {
 	return json.Marshal(s)
 }
 
+// snoozeTimes validates {morning, evening, weekend, weekendTime}; missing keys keep their current value.
+func snoozeTimes(current SnoozeTimes) validator {
+	return func(raw json.RawMessage) (json.RawMessage, error) {
+		st := current
+		if err := json.Unmarshal(raw, &st); err != nil {
+			return nil, fmt.Errorf("must be {morning, evening, weekend, weekendTime}")
+		}
+		if !reClock.MatchString(st.Morning) || !reClock.MatchString(st.Evening) || !reClock.MatchString(st.WeekendTime) {
+			return nil, fmt.Errorf("times must be HH:MM (24h)")
+		}
+		if st.Weekend != "sat" && st.Weekend != "sun" {
+			return nil, fmt.Errorf("weekend must be sat or sun")
+		}
+		return json.Marshal(st)
+	}
+}
+
 func accountValidators(cur AccountSettings) map[string]validator {
 	return map[string]validator{
 		"theme":                  enumOf("system", "light", "dark"),
@@ -281,7 +323,15 @@ func accountValidators(cur AccountSettings) map[string]validator {
 		"screener":               boolean,
 		"swipeLeft":              enumOf(swipeActions...),
 		"swipeRight":             enumOf(swipeActions...),
-		"shortcuts":              enumOf("default", "off"),
+		"swipeLeftLong":          enumOf(append([]string{"same"}, swipeActions...)...),
+		"swipeRightLong":         enumOf(append([]string{"same"}, swipeActions...)...),
+		"shortcuts":              enumOf("default", "outlook", "off"),
+		"sortBy":                 enumOf("date", "from", "subject", "size"),
+		"sortOrder":              enumOf("desc", "asc"),
+		"dateGroups":             boolean,
+		"previewLines":           intOneOf(0, 1, 2, 3),
+		"showAvatars":            boolean,
+		"snoozeTimes":            snoozeTimes(cur.SnoozeTimes),
 		"customShortcuts":        customShortcuts,
 		"notifyMode":             enumOf("all", "vip", "people", "none"),
 		"quietHours":             quietHours(cur.QuietHours),
