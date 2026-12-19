@@ -156,7 +156,7 @@ struct MailWindow: View {
                             presenting: model.confirmation) { c in
             confirmActions(c)
         } message: { c in
-            Text(confirmMessage(c))
+            Text(Self.confirmMessage(c))
         }
         .focusedSceneValue(\.windowModel, model)
         .background(WindowAccessor { window in
@@ -226,16 +226,17 @@ struct MailWindow: View {
         }
     }
 
-    private var confirmTitle: String {
-        switch model.confirmation {
+    private var confirmTitle: String { model.confirmation.map(Self.confirmTitle) ?? "" }
+
+    static func confirmTitle(_ c: PendingConfirmation) -> String {
+        switch c {
         case .deleteForever(let ids): ids.count == 1 ? String(localized: "Delete this conversation forever?") : String(localized: "Delete \(ids.count) conversations forever?")
         case .unsubscribe: String(localized: "Unsubscribe from this mailing list?")
         case .block(let email): String(localized: "Block \(email)?")
-        case nil: ""
         }
     }
 
-    private func confirmMessage(_ c: PendingConfirmation) -> String {
+    static func confirmMessage(_ c: PendingConfirmation) -> String {
         switch c {
         case .deleteForever: String(localized: "This can't be undone.")
         case .unsubscribe(_, let m): String(localized: "Postern asks \(m.from.email) to stop sending to you, and archives this conversation.")
@@ -244,7 +245,10 @@ struct MailWindow: View {
     }
 
     @ViewBuilder
-    private func confirmActions(_ c: PendingConfirmation) -> some View {
+    private func confirmActions(_ c: PendingConfirmation) -> some View { Self.confirmActions(c, model: model) }
+
+    @ViewBuilder
+    static func confirmActions(_ c: PendingConfirmation, model: WindowModel) -> some View {
         switch c {
         case .deleteForever(let ids):
             Button("Delete Forever", role: .destructive) { model.deleteForever(ids) }
@@ -301,7 +305,7 @@ private struct MultiSelectionView: View {
 }
 
 /// The message's original text (headers and MIME), with Copy and Save as .eml.
-private struct SourceView: View {
+struct SourceView: View {
     let message: Message
     let api: APIClient
     @Environment(\.dismiss) private var dismiss

@@ -133,6 +133,8 @@ struct ThreadListView: View {
             ThreadActionsMenu(model: model, ids: ids)
         } primaryAction: { ids in
             model.selection = ids
+            // Double-click opens the conversation in its own window, as in Mail.
+            if ids.count == 1, let id = ids.first, model.query.view != "drafts" { MessageWindows.open(.thread(id)) }
         }
         .onDeleteCommand {
             if model.canTrash { model.trash() }
@@ -157,7 +159,16 @@ struct ThreadListView: View {
                 .swipeActions(edge: .leading, allowsFullSwipe: true) { swipe(model.store.settings.swipeRight, t) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) { swipe(model.store.settings.swipeLeft, t) }
                 .itemProvider {
-                    NSItemProvider(object: ThreadDrag.encode(t.id) as NSString)
+                    let provider = NSItemProvider(object: ThreadDrag.encode(t.id) as NSString)
+                    // Dropped on Finder or another app: the newest message as an .eml file.
+                    let api = model.store.api
+                    let threadId = t.id
+                    MessageFiles.register(provider, subject: t.subject, api: api) {
+                        let d = try await api.thread(threadId)
+                        guard let m = d.messages.last(where: { !$0.isDraft }) ?? d.messages.last else { throw CancellationError() }
+                        return m.id
+                    }
+                    return provider
                 }
                 .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                 .onAppear { model.visibleThreadIds.insert(t.id) }

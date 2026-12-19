@@ -171,9 +171,14 @@ private struct AttachmentTile: View {
         .shadow(color: .black.opacity(hover ? 0.08 : 0), radius: 4, y: 1)
         .onHover { hover = $0 }
         .contentShape(Rectangle())
-        .onTapGesture { run { quickLook($0) } }
+        .onTapGesture {
+            if attachment.message { openAsMessage() } else { run { quickLook($0) } }
+        }
         .onDrag { dragProvider() }
         .contextMenu {
+            if attachment.message {
+                Button("Open as Message", systemImage: "envelope.open") { openAsMessage() }
+            }
             Button("Quick Look", systemImage: "eye") { run { quickLook($0) } }
             Button("Open", systemImage: "arrow.up.forward.app") { run { NSWorkspace.shared.open($0) } }
             Button("Save to Downloads", systemImage: "arrow.down.circle") { saveToDownloads() }
@@ -186,7 +191,7 @@ private struct AttachmentTile: View {
                 }
             }
         }
-        .help("\(attachment.filename) — click for Quick Look, drag to save")
+        .help(attachment.message ? Text("\(attachment.filename) — click to open the message, drag to save") : Text("\(attachment.filename) — click for Quick Look, drag to save"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(attachment.filename), \(ByteCountFormatter.string(fromByteCount: attachment.size, countStyle: .file))")
         .accessibilityAddTraits(.isButton)
@@ -198,6 +203,11 @@ private struct AttachmentTile: View {
     }
 
     private var ext: String { (attachment.filename as NSString).pathExtension }
+
+    /// A forwarded message (.eml): opens in a message window, like any other message.
+    private func openAsMessage() {
+        MessageWindows.open(.attachment(id: attachment.id, title: attachment.filename))
+    }
 
     private func loadThumb() async {
         guard hasThumb, thumb == nil else { return }
@@ -258,38 +268,58 @@ private struct AttachmentTile: View {
     }
 }
 
-/// Prints a conversation: the subject, then each message's header and text.
+/// Prints messages, or saves them as a PDF: each with its headers over its full body (pictures
+/// included; bodies not opened yet are fetched first), laid out by WebKit like the reading pane.
 @MainActor
 enum Printing {
     /// The web view being printed, kept until its print panel closes.
     private static var printing: PrintJob?
 
-    /// Every message of the conversation in full, pictures included (the bodies not opened yet
-    /// are fetched first), printed through WebKit like the reading pane shows them.
+    enum Output {
+        case printPanel
+        case pdf(URL)
+    }
+
+    /// File ▸ Print…: the whole conversation.
     static func printConversation(_ detail: ThreadDetailStore, model: WindowModel) {
-        guard printing == nil else { return }
-        let messages = detail.messages.filter { !$0.isDraft }
+        run(detail.messages.filter { !$0.isDraft }, detail: detail, model: model, output: .printPanel)
+    }
+
+    /// One message ("Print…" in its menu).
+    static func printMessage(_ message: Message, detail: ThreadDetailStore, model: WindowModel) {
+        run([message], detail: detail, model: model, output: .printPanel)
+    }
+
+    /// "Save as PDF…": asks where, then writes the PDF without the print panel.
+    static func savePDF(_ messages: [Message], detail: ThreadDetailStore, model: WindowModel) {
+        guard let first = messages.first else { return }
+        let panel = NSSavePanel()
+        let subject = messages.count == 1 ? first.subject : (detail.thread?.subject ?? first.subject)
+        panel.nameFieldStringValue = MessageExport.fileName(subject: subject, ext: "pdf")
+        panel.allowedContentTypes = [.pdf]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        run(messages, detail: detail, model: model, output: .pdf(url))
+    }
+
+    private static func run(_ messages: [Message], detail: ThreadDetailStore, model: WindowModel, output: Output) {
+        guard printing == nil, !messages.isEmpty else { return }
         let window = NSApp.keyWindow
         Task { @MainActor in
             for m in messages {
                 if case .loaded = detail.bodies[m.id] { continue }
                 await detail.loadBody(m.id)
             }
-            let parts = messages.map { m -> PrintDocument.Part in
-                var html: String?
-                var text: String? = m.snippet
-                if case .loaded(let b) = detail.bodies[m.id] {
-                    html = b.html
-                    text = b.text ?? m.snippet
+            let parts = messages.map { m -> MessageExport.PrintPart in
+                let plain = detail.isPlainText(m.id)
+                if case .loaded(let b) = detail.shownBody(m.id) ?? detail.bodies[m.id] {
+                    return .init(message: m, body: b, plainText: plain)
                 }
-                let from = m.from.displayName == m.from.email ? m.from.email : "\(m.from.displayName) <\(m.from.email)>"
-                return .init(from: from, date: m.date.formatted(date: .complete, time: .shortened),
-                             to: m.to.map(\.displayName).joined(separator: ", "), html: html, text: text)
+                return .init(subject: m.subject, from: m.from, to: m.to, cc: m.cc, date: m.date, html: EmailDocument.textAsHTML(m.snippet))
             }
-            let subject = detail.thread?.subject ?? String(localized: "Mail")
-            let doc = PrintDocument.conversation(subject: subject, parts: parts, imageOrigin: model.engineOrigin,
-                                                 toLabel: String(localized: "To:"))
-            let job = PrintJob(title: subject, window: window) { printing = nil }
+            let title = messages.count == 1 ? messages[0].subject : (detail.thread?.subject ?? String(localized: "Mail"))
+            let doc = MessageExport.printDocument(parts, imageOrigin: model.engineOrigin)
+            let job = PrintJob(title: title, window: window, output: output) { printing = nil }
             printing = job
             job.start(doc)
         }
@@ -300,9 +330,10 @@ enum Printing {
         let web: WKWebView
         let title: String
         weak var window: NSWindow?
+        let output: Output
         let done: () -> Void
 
-        init(title: String, window: NSWindow?, done: @escaping () -> Void) {
+        init(title: String, window: NSWindow?, output: Output, done: @escaping () -> Void) {
             let config = WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
             config.defaultWebpagePreferences.allowsContentJavaScript = false
@@ -311,6 +342,7 @@ enum Printing {
             web = WKWebView(frame: NSRect(x: 0, y: 0, width: max(width, 400), height: 800), configuration: config)
             self.title = title
             self.window = window
+            self.output = output
             self.done = done
             super.init()
             web.navigationDelegate = self
@@ -328,12 +360,28 @@ enum Printing {
             info.horizontalPagination = .fit
             info.verticalPagination = .automatic
             info.isVerticallyCentered = false
+            if case .pdf(let url) = output {
+                info.jobDisposition = .save
+                info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = url
+            }
             let op = webView.printOperation(with: info)
             op.jobTitle = title
-            op.showsPrintPanel = true
+            op.showsPrintPanel = { if case .printPanel = output { true } else { false } }()
             op.showsProgressPanel = true
             // An off-screen web view prints blank pages without a frame of its own.
             op.view?.frame = webView.bounds
+            if case .pdf(let url) = output {
+                let ok = op.run()
+                done()
+                if ok {
+                    ToastCenter.shared.show(String(localized: "Saved \(url.lastPathComponent)"), actionTitle: String(localized: "Show")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                } else {
+                    ToastCenter.shared.show(String(localized: "Couldn't save the PDF."))
+                }
+                return
+            }
             if let w = window ?? NSApp.keyWindow {
                 op.runModal(for: w, delegate: self, didRun: #selector(printed(_:success:contextInfo:)), contextInfo: nil)
             } else {

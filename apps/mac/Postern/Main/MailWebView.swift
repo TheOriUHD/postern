@@ -12,6 +12,9 @@ struct MailWebView: NSViewRepresentable {
     let engineOrigin: String?
     @Binding var height: CGFloat
     @Environment(\.colorScheme) private var colorScheme
+    /// View ▸ Make Text Bigger / Smaller: the whole page zooms, as in Safari and Mail.
+    @AppStorage(TextZoom.defaultsKey) private var zoom = 1.0
+    @Environment(\.linkHover) private var linkHover
 
     func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
 
@@ -38,6 +41,16 @@ struct MailWebView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: MailBodyWebView, context: Context) {
+        let z = TextZoom.clamp(zoom)
+        context.coordinator.hover = linkHover
+        context.coordinator.mismatched = EmailDocument.mismatchedLinks(in: html)
+        if abs(view.pageZoom - z) > 0.001 {
+            // The content reports its height in page pixels; the frame is in points.
+            context.coordinator.zoom = z
+            view.pageZoom = z
+            let c = context.coordinator
+            if let h = c.lastCSSHeight { DispatchQueue.main.async { c.report(h) } }
+        }
         let dark = colorScheme == .dark && appearance == .themed
         let key = "\(html.hashValue)|\(colorScheme == .dark)|\(appearance)|\(engineOrigin ?? "")"
         guard context.coordinator.loadedKey != key else { return }
@@ -71,14 +84,28 @@ struct MailWebView: NSViewRepresentable {
         @Binding var height: CGFloat
         var loadedKey: String?
         var allowNextLoad = false
+        var zoom = 1.0
+        var lastCSSHeight: Double?
+        var hover: (LinkInfo?) -> Void = { _ in }
+        /// Links whose text shows another domain (in case the app script didn't stop the click).
+        var mismatched: [String: String] = [:]
 
         init(height: Binding<CGFloat>) {
             _height = height
         }
 
         func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let n = message.body as? NSNumber else { return }
-            let h = CGFloat(truncating: n)
+            switch EmailDocument.ScriptMessage(message.body) {
+            case .height(let h): report(h)
+            case .hover(let link, _): hover(link)
+            case .openChecked(let link): LinkCheck.confirm(link, in: message.webView?.window)
+            case .unknown: break
+            }
+        }
+
+        func report(_ cssHeight: Double) {
+            lastCSSHeight = cssHeight
+            let h = CGFloat(cssHeight * zoom)
             if h > 0, abs(h - height) >= 1 { height = min(h, 200_000) }
         }
 
@@ -89,7 +116,11 @@ struct MailWebView: NSViewRepresentable {
                 return .allow
             }
             if action.navigationType == .linkActivated, let url = action.request.url {
-                Self.openExternally(url)
+                if let shown = mismatched[url.absoluteString] {
+                    LinkCheck.confirm(LinkInfo(url: url, shown: shown), in: webView.window)
+                } else {
+                    Self.openExternally(url)
+                }
             }
             return .cancel
         }

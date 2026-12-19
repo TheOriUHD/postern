@@ -43,6 +43,14 @@ struct PosternApp: App {
         .restorationBehavior(.disabled)
         .commands { ComposeCommands() }
 
+        // A conversation (double-click, Open in New Window) or an attached message on its own.
+        WindowGroup("Message", id: WindowID.message, for: MessageWindowTarget.self) { $target in
+            MessageWindowRoot(target: target)
+                .environment(session)
+        }
+        .defaultSize(width: 820, height: 760)
+        .restorationBehavior(.disabled)
+
         Window("Welcome to Postern", id: WindowID.welcome) {
             WelcomeView()
                 .environment(session)

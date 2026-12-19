@@ -10,15 +10,20 @@ struct MailCommands: Commands {
     @AppStorage("listDensity") private var density: ListDensity = .standard
     @AppStorage("listAvatars") private var avatars = false
     @AppStorage("darkenDesignedMail") private var darkenDesigned = false
+    @AppStorage(TextZoom.defaultsKey) private var zoom = 1.0
+    @Environment(\.openWindow) private var openWindow
 
     private var has: Bool { model?.hasSelection ?? false }
+    /// The newest message of the open conversation (what Save as .eml and plain text act on).
+    private var newest: Message? { model?.detail?.messages.last { !$0.isDraft } }
+    private var newestIsPlain: Bool { newest.map { model?.detail?.isPlainText($0.id) ?? false } ?? false }
     private var open: Bool { model?.detail != nil }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Message") { newMessage() }
                 .keyboardShortcut("n", modifiers: .command)
-            Button("New Viewer Window") { ComposeRouter.shared.openWindow?(id: WindowID.main) }
+            Button("New Viewer Window") { openWindow(id: WindowID.main, value: model?.sidebar ?? SidebarItem.inbox) }
                 .keyboardShortcut("n", modifiers: [.option, .command])
             Button("Open in New Tab") { model?.openInNewTab(model?.sidebar ?? .inbox) }
                 .keyboardShortcut("t", modifiers: .command)
@@ -29,6 +34,15 @@ struct MailCommands: Commands {
             Button("Print…") { if let m = model, let d = m.detail { Printing.printConversation(d, model: m) } }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(!open || compose != nil)
+            Button("Save as PDF…") {
+                if let m = model, let d = m.detail { Printing.savePDF(d.messages.filter { !$0.isDraft }, detail: d, model: m) }
+            }
+            .keyboardShortcut("p", modifiers: [.option, .command])
+            .disabled(!open || compose != nil)
+            Button("Save as .eml…") {
+                if let m = model, let msg = newest { MessageFiles.saveEML(msg, api: m.store.api) }
+            }
+            .disabled(newest == nil || compose != nil)
         }
 
         CommandGroup(replacing: .undoRedo) {
@@ -54,6 +68,20 @@ struct MailCommands: Commands {
             }
             Toggle("Show Sender Pictures", isOn: $avatars)
             Toggle("Show Designed Mail in Dark", isOn: $darkenDesigned)
+            Divider()
+            Button("Make Text Bigger") { zoom = TextZoom.larger(than: zoom); TextZoom.store(zoom) }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(zoom >= TextZoom.steps.last!)
+            Button("Make Text Smaller") { zoom = TextZoom.smaller(than: zoom); TextZoom.store(zoom) }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(zoom <= TextZoom.steps.first!)
+            Button("Actual Size") { zoom = 1; TextZoom.store(1) }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(abs(zoom - 1) < 0.001)
+            Button(newestIsPlain ? String(localized: "Show Formatted") : String(localized: "Show as Plain Text")) {
+                if let d = model?.detail, let m = newest { d.setPlainText(m.id, !d.isPlainText(m.id)) }
+            }
+            .disabled(newest == nil)
             Divider()
             Button("Show All Messages") { model?.detail?.expandAll() }
                 .keyboardShortcut("e", modifiers: [.option, .command])
