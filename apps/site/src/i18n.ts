@@ -194,7 +194,7 @@ const de: typeof en = {
   home: {
     title: 'Postern: Postfächer einmal hinzufügen, auf jedem Gerät lesen',
     description: 'Postern ist ein selbst gehosteter Mail-Client. Verbinde jedes Postfach einmal mit deinem eigenen Hub und melde dich auf jedem Gerät an. Kostenlos für deine eigene Mail, ohne Telemetrie.',
-    h1: ['Deine ganze Mail.', 'Eine Anmeldung.'],
+    h1: ['All deine Mail.', 'Eine Anmeldung.'],
     lead: 'Postern ist ein selbst gehosteter Mail-Client. Verbinde deine Postfächer einmal und nutze sie auf jedem Gerät.',
     how: 'So funktioniert’s',
     worksWith: 'Funktioniert mit', anyImap: 'Jedem IMAP-Server',
