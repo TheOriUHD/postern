@@ -180,7 +180,8 @@ struct ThreadDropTarget: ViewModifier {
         if let action {
             content
                 .dropDestination(for: String.self) { items, _ in
-                    guard let ids = items.lazy.compactMap(ThreadDrag.decode).first else { return false }
+                    let ids = ThreadDrag.decode(items)
+                    guard !ids.isEmpty else { return false }
                     action(ids)
                     return true
                 } isTargeted: { targeted = $0 }
