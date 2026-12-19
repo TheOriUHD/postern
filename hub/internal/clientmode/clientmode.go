@@ -156,6 +156,26 @@ func runCLI(ctx context.Context, cfg *config.Config, args []string, stdout io.Wr
 			accountKey = k
 		}
 	}
+	// The key for this device's copy of the mail index (base64, 32 bytes; empty
+	// = a plain file) and the keys it may have been encrypted with before.
+	cacheKey, err := envKey(lookupEnv, "POSTERN_CACHE_KEY")
+	if err != nil {
+		return 1, err
+	}
+	var previousKeys [][]byte
+	if v, ok := lookupEnv("POSTERN_CACHE_KEY_PREVIOUS"); ok {
+		envx.Unset("POSTERN_CACHE_KEY_PREVIOUS")
+		for _, part := range strings.Split(v, ",") {
+			if part = strings.TrimSpace(part); part == "" {
+				continue
+			}
+			k, err := base64.StdEncoding.DecodeString(part)
+			if err != nil || len(k) != 32 {
+				return 1, errors.New("POSTERN_CACHE_KEY_PREVIOUS must be 32-byte keys, base64, separated by commas")
+			}
+			previousKeys = append(previousKeys, k)
+		}
+	}
 	// The global --data-dir defaults to ./data (the Hub's); the engine wipes
 	// its directory on sign-out, so it must be given explicitly.
 	if _, ok := lookupEnv("POSTERN_DATA_DIR"); !ok {
@@ -187,7 +207,10 @@ func runCLI(ctx context.Context, cfg *config.Config, args []string, stdout io.Wr
 		EdgeHeaders: edgeHeaders,
 		AccountKey:  accountKey,
 		Config:      cfg,
-		Log:         log,
+
+		CacheKey:          cacheKey,
+		CachePreviousKeys: previousKeys,
+		Log:               log,
 	})
 	if errors.Is(err, ErrSignedOut) {
 		writeEvent(stdout, map[string]string{"event": "signedOut"})
@@ -249,4 +272,22 @@ func newLogger(cfg *config.Config) *slog.Logger {
 		return slog.New(slog.NewJSONHandler(os.Stderr, opts))
 	}
 	return slog.New(slog.NewTextHandler(os.Stderr, opts))
+}
+
+// envKey reads a 32-byte base64 key from the environment and unsets it; an
+// empty or missing value is nil.
+func envKey(lookupEnv func(string) (string, bool), name string) ([]byte, error) {
+	v, ok := lookupEnv(name)
+	if !ok {
+		return nil, nil
+	}
+	envx.Unset(name)
+	if v = strings.TrimSpace(v); v == "" {
+		return nil, nil
+	}
+	k, err := base64.StdEncoding.DecodeString(v)
+	if err != nil || len(k) != 32 {
+		return nil, errors.New(name + " must be 32 bytes, base64")
+	}
+	return k, nil
 }
