@@ -506,6 +506,13 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 		fail(returnTo, name+" rejected the sign-in. Check the app registration and try again.")
 		return
 	}
+	if kind == provider.KindGmail && !grantsScope(tok, "https://mail.google.com/") {
+		// Google's consent page lets the person untick the mail permission; IMAP then refuses
+		// the token with a plain "invalid credentials".
+		s.log.Warn("oauth: Google granted no mail access", "scope", truncate(fmt.Sprint(tok.Extra("scope")), 300))
+		fail(returnTo, "Google didn't give Postern access to your mail. Try again, and on Google's page tick the box that lets Postern read, send and delete your email.")
+		return
+	}
 	var email string
 	if kind == provider.KindMicrosoft {
 		email, err = microsoft.MailboxAddress(xctx, s.httpClient, tok, s.oauthEP.GraphMeURL)
@@ -529,11 +536,31 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 		msg := "Couldn't add the mailbox."
 		if errors.As(err, &he) {
 			msg = he.Message
+			if he.Code == httpx.CodeAuthFailed {
+				// Not a password problem: the mail server refused the token the sign-in gave us.
+				msg = "Signed in with " + name + ", but the mail server didn't accept it. Try adding the mailbox again."
+			}
 		}
+		s.log.Warn("oauth: connecting the mailbox failed", "provider", name, "err", err)
 		fail(returnTo, msg)
 		return
 	}
 	http.Redirect(w, r, withQuery(returnTo, "mailboxAdded", m.ID), http.StatusFound)
+}
+
+// grantsScope: the token response lists the scope (space-separated); without the list, assume
+// what was asked for was granted.
+func grantsScope(tok *oauth2.Token, want string) bool {
+	granted, ok := tok.Extra("scope").(string)
+	if !ok || granted == "" {
+		return true
+	}
+	for _, sc := range strings.Fields(granted) {
+		if sc == want {
+			return true
+		}
+	}
+	return false
 }
 
 // emailFromIDToken reads the email claim of the ID token returned by the

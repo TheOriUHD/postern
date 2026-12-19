@@ -40,6 +40,12 @@ func newFakeOAuth(t *testing.T, email string) *fakeOAuth {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Form.Get("grant_type") {
 		case "authorization_code":
+			if r.Form.Get("code") == "nomail" {
+				// The person unticked the mail permission on Google's consent page.
+				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "at-x", "refresh_token": "rt-x", "expires_in": 3600,
+					"token_type": "Bearer", "id_token": idToken(f.email), "scope": "openid https://www.googleapis.com/auth/userinfo.email"})
+				return
+			}
 			if r.Form.Get("code") != "good" || r.Form.Get("code_verifier") == "" {
 				w.WriteHeader(400)
 				_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
@@ -129,6 +135,12 @@ func TestGoogleOAuthFlow(t *testing.T) {
 	// A consumed state can't be replayed.
 	if resp = callback(userA, q.Get("state"), "good"); !strings.Contains(resp.Header.Get("Location"), "mailboxError=") {
 		t.Fatal("replayed state accepted")
+	}
+	// Mail access unticked at Google: say so, instead of a refused IMAP sign-in.
+	q = start()
+	resp = callback(userA, q.Get("state"), "nomail")
+	if l := resp.Header.Get("Location"); !strings.Contains(l, "mailboxError=Google+didn%27t+give+Postern+access+to+your+mail") {
+		t.Fatalf("no mail scope: %s", l)
 	}
 	q = start()
 	resp = callback(userA, q.Get("state"), "good")
