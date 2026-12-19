@@ -881,7 +881,13 @@ export interface Attachment {
 }
 
 export interface SecurityWarning {
-  kind: "display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender";
+  kind:
+    | "display_name_spoof"
+    | "lookalike_domain"
+    | "link_mismatch"
+    | "auth_failed"
+    | "first_time_sender"
+    | "reply_to_mismatch";
   message: string;
 }
 

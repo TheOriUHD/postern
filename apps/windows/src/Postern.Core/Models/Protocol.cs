@@ -233,7 +233,7 @@ public sealed record Attachment
 
 public sealed record SecurityWarning
 {
-    /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender".</summary>
+    /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender" | "reply_to_mismatch".</summary>
     public string Kind { get; init; } = "";
     public string Message { get; init; } = "";
 }
