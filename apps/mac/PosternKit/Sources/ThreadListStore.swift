@@ -75,6 +75,22 @@ public final class ThreadListStore {
         }
     }
 
+    /// Loads pages until `done` says so, the list ends or `maxPages` are in; stops when a page
+    /// fails (Select the First n, Select All).
+    public func loadPages(until done: () -> Bool = { false }, maxPages: Int) async {
+        var pages = 0
+        while !done(), hasMore, pages < maxPages {
+            if isLoading || isLoadingMore {
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            let before = threads.count
+            await loadMore()
+            pages += 1
+            if threads.count == before { break }
+        }
+    }
+
     /// Re-reads as many threads as are loaded (up to 200), keeping the place in the list.
     public func refresh() async {
         let limit = min(200, max(Self.pageSize, threads.count))

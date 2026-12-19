@@ -9,6 +9,9 @@ struct ThreadListView: View {
     @State private var picked: Set<ID> = []
     @State private var longOffline = false
     @State private var narrowed: (scope: String, counts: Counts)?
+    /// Rows on screen now, for Select Visible.
+    @State private var onScreen: Set<ID> = []
+    @State private var selectingAll = false
 
     private var store: MailStore { model.store }
     private var list: ThreadListStore { model.list }
@@ -68,8 +71,10 @@ struct ThreadListView: View {
                 .swipeActions(edge: .leading) { swipeButton(store.settings.swipeRight, thread) }
                 .contextMenu { ThreadMenu(model: model, ids: [thread.id]) }
                 .onAppear {
+                    onScreen.insert(thread.id)
                     if thread.id == list.threads.suffix(5).first?.id { Task { await list.loadMore() } }
                 }
+                .onDisappear { onScreen.remove(thread.id) }
         }
         if list.isLoadingMore {
             ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
@@ -206,6 +211,7 @@ struct ThreadListView: View {
                 .animation(.snappy(duration: 0.25), value: [longOffline && store.connection != .online, store.hubOnline, store.locked])
         }
         if selecting {
+            ToolbarItem(placement: .topBarLeading) { selectMenu }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { finishSelecting() }
             }
@@ -236,6 +242,45 @@ struct ThreadListView: View {
             ToolbarItem(placement: .bottomBar) {
                 Button("New Message", systemImage: "square.and.pencil") { model.compose() }
             }
+        }
+    }
+
+    /// Select the First 10/25/50/100, Select Visible, Select All (web and Mac: the select menu).
+    @ViewBuilder
+    private var selectMenu: some View {
+        if selectingAll {
+            ProgressView()
+        } else {
+            Menu("Select", systemImage: "checklist") {
+                Menu("Select the First") {
+                    ForEach([10, 25, 50, 100], id: \.self) { n in
+                        Button { selectFirst(n) } label: { Text(verbatim: "\(n)") }
+                    }
+                }
+                Button("Select Visible", systemImage: "rectangle.dashed") {
+                    picked = Set(list.threads.map(\.id).filter { onScreen.contains($0) })
+                }
+                Button("Select All", systemImage: "checkmark.circle.fill") { selectAll() }
+                if !picked.isEmpty {
+                    Button("Deselect All", systemImage: "circle") { picked = [] }
+                }
+            }
+        }
+    }
+
+    private func selectFirst(_ n: Int) {
+        Task {
+            await list.loadPages(until: { list.threads.count >= n }, maxPages: 20)
+            picked = Set(list.threads.prefix(n).map(\.id))
+        }
+    }
+
+    private func selectAll() {
+        selectingAll = true
+        Task {
+            await list.loadPages(maxPages: 100)
+            selectingAll = false
+            picked = Set(list.threads.map(\.id))
         }
     }
 

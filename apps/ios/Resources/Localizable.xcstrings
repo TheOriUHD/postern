@@ -1991,6 +1991,16 @@
         }
       }
     },
+    "Deselect All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl aufheben"
+          }
+        }
+      }
+    },
     "Details" : {
       "localizations" : {
         "de" : {
@@ -5441,6 +5451,26 @@
         }
       }
     },
+    "Select All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle auswählen"
+          }
+        }
+      }
+    },
+    "Select Visible" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichtbare auswählen"
+          }
+        }
+      }
+    },
     "Select all" : {
       "localizations" : {
         "de" : {
@@ -5457,6 +5487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unterhaltung auswählen"
+          }
+        }
+      }
+    },
+    "Select the First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten auswählen"
           }
         }
       }
