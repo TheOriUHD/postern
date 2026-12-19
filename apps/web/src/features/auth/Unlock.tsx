@@ -17,7 +17,7 @@ import { t } from "../../lib/i18n";
  */
 export function UnlockGate() {
   const mc = useMC();
-  const { status, engine } = useSession();
+  const { status, engine, hub } = useSession();
   const viaEngine = engine !== null;
   const [ask, setAsk] = useState(false);
   const [pw, setPw] = useState("");
@@ -98,7 +98,7 @@ export function UnlockGate() {
       outsideClose={false}
       onSubmit={() => void unlock()}
       title={t("Unlock your data")}
-      description={t("Your Hub restarted, and your data is locked with your password. Enter it once to unlock it on the Hub.")}
+      description={hub?.hosted ? t("Your Hub restarted, and your data is locked with your encryption password. Enter it once to unlock it on the Hub.") : t("Your Hub restarted, and your data is locked with your password. Enter it once to unlock it on the Hub.")}
       footer={
         <>
           <button type="button" className="btn" onClick={() => setAsk(false)} disabled={busy}>
@@ -116,7 +116,7 @@ export function UnlockGate() {
         </p>
       )}
       <div className="field">
-        <label htmlFor="unlock-pw">{t("Password")}</label>
+        <label htmlFor="unlock-pw">{hub?.hosted ? t("Encryption password") : t("Password")}</label>
         <input id="unlock-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
       </div>
     </Dialog>

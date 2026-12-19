@@ -1875,4 +1875,5 @@ export const de: Record<string, string> = {
   "Your user is deleted by {date}. You're now signed out.": "Dein Benutzer wird bis zum {date} gelöscht. Du bist jetzt abgemeldet.",
   "Couldn't delete your account": "Konto konnte nicht gelöscht werden",
   "Your Hub is hosted by Postern+. Sign in with your Postern+ account.": "Dein Hub wird von Postern+ gehostet. Melde dich mit deinem Postern+-Konto an.",
+  "Your Hub restarted, and your data is locked with your encryption password. Enter it once to unlock it on the Hub.": "Dein Hub wurde neu gestartet, und deine Daten sind mit deinem Verschlüsselungspasswort gesperrt. Gib es einmal ein, um sie auf dem Hub zu entsperren.",
 };
