@@ -3404,3 +3404,81 @@ mark.hl {
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+/* invite card: conflicts, note, proposal */
+.invite-conflicts.is-busy {
+  color: var(--danger);
+}
+
+.invite-conflicts.is-free {
+  color: var(--ok);
+}
+
+.invite-conflicts .link-btn {
+  margin-left: 2px;
+  font-size: inherit;
+}
+
+.invite-day-events {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.invite-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+
+.invite-more .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: inherit;
+}
+
+.invite-more svg {
+  width: 13px;
+  height: 13px;
+}
+
+.invite-silent {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.invite-note,
+.invite-propose {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.invite-propose {
+  padding: 10px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.invite-propose-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.invite-propose-times .field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.invite-propose-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
