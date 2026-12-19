@@ -153,6 +153,11 @@ func (s *Service) serveWebmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h, ok := s.webmailRoute(r)
+	if !ok && (r.Method == http.MethodGet || r.Method == http.MethodHead) && webmailShellFile(r.URL.Path) {
+		// The web app's own files are the same public files on every Hub, and some fetches
+		// (the service worker script and its update checks) don't carry the routing cookie.
+		h, ok = s.webmailShellHub(r)
+	}
 	if !ok {
 		if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") {
 			s.webmailToPortal(w, r, r.URL.RequestURI())
@@ -165,6 +170,32 @@ func (s *Service) serveWebmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.webmailProxy(h).ServeHTTP(w, r)
+}
+
+// webmailShellFile: the web app's static files (apps/web/dist), served without sign-in.
+func webmailShellFile(p string) bool {
+	switch p {
+	case "/sw.js", "/manifest.webmanifest", "/favicon.svg", "/theme-boot.js":
+		return true
+	}
+	return strings.HasPrefix(p, "/assets/") || strings.HasPrefix(p, "/icons/")
+}
+
+// webmailShellHub is any running Hub, to serve the web app's static files from.
+func (s *Service) webmailShellHub(r *http.Request) (*hubRow, bool) {
+	if h, ok := webmailCache.get("shell", s.now()); ok {
+		return h, true
+	}
+	var id string
+	if s.db.QueryRowContext(r.Context(), `SELECT id FROM hubs WHERE status = 'running' ORDER BY created_at LIMIT 1`).Scan(&id) != nil {
+		return nil, false
+	}
+	h, err := s.getHub(r.Context(), id)
+	if err != nil {
+		return nil, false
+	}
+	webmailCache.put("shell", h, s.now().Add(time.Minute))
+	return h, true
 }
 
 func (s *Service) webmailToPortal(w http.ResponseWriter, r *http.Request, next string) {

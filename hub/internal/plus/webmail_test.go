@@ -93,6 +93,10 @@ func TestWebmail(t *testing.T) {
 		t.Fatalf("webmail without route: %d %q", res.StatusCode, loc)
 	}
 
+	// The web app's own files load without a route (service worker script fetches carry no cookie).
+	e.want(newWebBrowser().do("GET", cfg.WebmailURL+"/sw.js", nil, nil), 200, "sw.js without route")
+	e.want(newWebBrowser().do("GET", cfg.WebmailURL+"/manifest.webmanifest", nil, nil), 200, "manifest without route")
+
 	// Following the address signs in through the portal session and lands on the Hub.
 	r = owner.do("GET", cfg.WebmailURL+"/settings", nil, nil)
 	if r.code >= 400 {
