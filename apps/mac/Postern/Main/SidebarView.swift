@@ -236,16 +236,16 @@ struct ThreadDropTarget: ViewModifier {
         if action != nil || folderAction != nil {
             content
                 .dropDestination(for: String.self) { items, _ in
-                    switch items.lazy.compactMap(SidebarDrag.init).first {
-                    case .threads(let ids):
-                        guard let action else { return false }
-                        action(ids)
-                        return true
-                    case .folder(let id):
-                        return folderAction?(id) ?? false
-                    case nil:
-                        return false
+                    // A folder dragged onto a folder nests it; conversations come one per dragged
+                    // row (or several in one item, from older drags).
+                    let drags = items.compactMap(SidebarDrag.init)
+                    if let folder = drags.lazy.compactMap({ if case .folder(let id) = $0 { id } else { nil } }).first {
+                        return folderAction?(folder) ?? false
                     }
+                    let ids = ThreadDrag.decode(items)
+                    guard !ids.isEmpty, let action else { return false }
+                    action(ids)
+                    return true
                 } isTargeted: { targeted = $0 }
                 .listRowBackground(targeted ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25)).padding(.horizontal, 10) : nil)
         } else {

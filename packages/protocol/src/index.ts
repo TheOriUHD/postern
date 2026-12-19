@@ -643,6 +643,7 @@ export interface Mailbox {
   status: MailboxStatus;
   statusMessage?: string; // last error, user-facing
   lastSyncAt?: ISODate;
+  checkPending?: boolean; // GET /mailboxes: a manual check is queued or still syncing
   backfill: { done: boolean; progress: number }; // progress 0..1
   notify: "default" | "all" | "vip" | "none"; // default = AccountSettings.notifyMode
   sortOrder: number;

@@ -146,6 +146,24 @@ func TestMsgIDs(t *testing.T) {
 	}
 }
 
+func TestLoginConnectionLimit(t *testing.T) {
+	for _, code := range []goimap.ResponseCode{goimap.ResponseCodeAlert, ""} {
+		err := mapAuthError(&goimap.Error{Type: goimap.StatusResponseTypeNo, Code: code,
+			Text: "Too many simultaneous connections. (Failure)"})
+		if err == nil || provider.IsAuthError(err) || provider.IsPermanent(err) {
+			t.Errorf("connection limit [%s] should be retryable, got %v", code, err)
+		}
+		if _, rejected := doorbellRejection(err); rejected {
+			t.Errorf("connection limit [%s] stopped the IMAP watch", code)
+		}
+	}
+	err := mapAuthError(&goimap.Error{Type: goimap.StatusResponseTypeNo, Code: goimap.ResponseCodeAlert,
+		Text: "Application-specific password required"})
+	if !provider.IsAuthError(err) {
+		t.Errorf("expected a sign-in error, got %v", err)
+	}
+}
+
 func TestMapErrors(t *testing.T) {
 	no := func(code goimap.ResponseCode) error {
 		return &goimap.Error{Type: goimap.StatusResponseTypeNo, Code: code, Text: "x"}

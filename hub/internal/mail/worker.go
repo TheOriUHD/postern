@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"postern/hub/internal/vault"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -26,6 +27,12 @@ type worker struct {
 	userID string
 	sem    chan struct{}
 	wakeCh chan struct{}
+
+	// Manual checks coalesce. A check requested during a sync must survive
+	// the end of that sync, even if it has several pages.
+	pendingChecks atomic.Uint64
+	roundChecks   uint64
+	continuing    bool
 
 	mu           sync.Mutex
 	adapter      provider.Adapter
@@ -426,6 +433,7 @@ func (w *worker) loop(ctx context.Context) {
 	defer close(w.done)
 	backoff := time.Duration(0)
 	for ctx.Err() == nil {
+		checks := w.pendingChecks.Load()
 		m, err := w.s.loadMailbox(ctx, w.s.d.Store.R, "", w.id)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
@@ -449,8 +457,10 @@ func (w *worker) loop(ctx context.Context) {
 			}
 			continue
 		}
-		if m.Paused || m.Status == StatusAuthError && !w.s.authRetryDue(m) || w.s.locked(ctx, w.userID) {
+		if m.Paused || m.waitingForCredentials() && !w.s.authRetryDue(m) || w.s.locked(ctx, w.userID) {
 			// Wait for credentials / unpause (both wake the worker); no push connection meanwhile.
+			w.pendingChecks.CompareAndSwap(checks, 0)
+			w.continuing = false
 			w.mu.Lock()
 			if w.watchCancel != nil {
 				w.watchCancel()
@@ -506,6 +516,20 @@ const (
 	failSurfaceCount = 3
 	failSurfaceAfter = 5 * time.Minute
 )
+
+// Older engines saved IMAP connection limits as auth_error. Let those
+// mailboxes run again with the existing credentials, even after a restart.
+func (m *mailboxRow) waitingForCredentials() bool {
+	if m.Status != StatusAuthError {
+		return false
+	}
+	if provider.Kind(m.Provider) != provider.KindIMAP {
+		return true
+	}
+	last := strings.ToLower(m.LastError)
+	return !strings.HasPrefix(last, "authentication failed: login rejected [alert]: too many simultaneous connections") &&
+		!strings.HasPrefix(last, "authentication failed: login rejected: too many simultaneous connections")
+}
 
 // authRetryEvery: a Google or Microsoft mailbox whose sign-in was rejected
 // is tried again this often. A rejection is not always final (a token the
@@ -769,6 +793,9 @@ func (w *worker) step(ctx context.Context) (more bool, err error) {
 			}
 		}
 	}
+	if !w.continuing {
+		w.roundChecks = w.pendingChecks.Load()
+	}
 	res, err := a.Sync(ctx, m.SyncState, w, opts)
 	if err == nil && len(res.Relisted) > 0 && !w.watch {
 		err = w.sweepRelisted(ctx, res.Relisted)
@@ -814,6 +841,11 @@ func (w *worker) step(ctx context.Context) (more bool, err error) {
 	}
 	if err := w.runOps(ctx); err != nil {
 		return false, err
+	}
+	w.continuing = res.More
+	if !res.More && !w.pendingChecks.CompareAndSwap(w.roundChecks, 0) {
+		// A newer check arrived. A retry delay may have consumed its wake.
+		w.wake()
 	}
 	return res.More, nil
 }

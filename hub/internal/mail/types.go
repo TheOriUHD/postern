@@ -22,6 +22,7 @@ type Mailbox struct {
 	Status        string        `json:"status"`
 	StatusMessage string        `json:"statusMessage,omitempty"`
 	LastSyncAt    string        `json:"lastSyncAt,omitempty"`
+	CheckPending  bool          `json:"checkPending,omitempty"`
 	Backfill      Backfill      `json:"backfill"`
 	Notify        string        `json:"notify"`
 	SortOrder     int           `json:"sortOrder"`

@@ -144,7 +144,9 @@ the protocol mirrors in `packages/protocol` (owned elsewhere).
   `{"mailboxIds": ID[]}` at once (the mailboxes being checked; paused ones and
   ones waiting for new credentials are left out), 404 for a mailbox that is not
   the user's. Results arrive through the change feed. The device engine serves it
-  locally.
+  locally. On `GET /mailboxes`, `checkPending` is true until the worker finishes
+  all pages of the requested check or stops for a pause or rejected sign-in.
+  `lastSyncAt` advances on each page.
 - `GET /threads` and `GET /counts` answer `Cache-Control: private, no-cache`
   with a weak `ETag` (a hash of the exact body, so per user and per query by
   construction) and 304 to a matching `If-None-Match`.

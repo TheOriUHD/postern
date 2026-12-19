@@ -30,14 +30,16 @@ enum ListDensity: String, CaseIterable, Identifiable {
     }
 }
 
-/// Text dragged from the list: "postern:threads:<id>,<id>". The sidebar reads it on drop.
+/// List supplies one item per dragged row. Also accept older items containing several IDs.
 enum ThreadDrag {
     static let prefix = "postern:threads:"
-    static func encode(_ ids: Set<ID>) -> String { prefix + ids.sorted().joined(separator: ",") }
-    static func decode(_ s: String) -> Set<ID>? {
-        guard s.hasPrefix(prefix) else { return nil }
-        let ids = s.dropFirst(prefix.count).split(separator: ",").map(String.init)
-        return ids.isEmpty ? nil : Set(ids)
+    static func encode(_ id: ID) -> String { prefix + id }
+    static func decode(_ items: [String]) -> Set<ID> {
+        var ids = Set<ID>()
+        for item in items where item.hasPrefix(prefix) {
+            ids.formUnion(item.dropFirst(prefix.count).split(separator: ",").map(String.init))
+        }
+        return ids
     }
 }
 
@@ -154,9 +156,8 @@ struct ThreadListView: View {
                 .listRowSeparator(.visible)
                 .swipeActions(edge: .leading, allowsFullSwipe: true) { swipe(model.store.settings.swipeRight, t) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) { swipe(model.store.settings.swipeLeft, t) }
-                .onDrag {
-                    let ids = model.selection.contains(t.id) ? model.selection : [t.id]
-                    return NSItemProvider(object: ThreadDrag.encode(ids) as NSString)
+                .itemProvider {
+                    NSItemProvider(object: ThreadDrag.encode(t.id) as NSString)
                 }
                 .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                 .onAppear { model.visibleThreadIds.insert(t.id) }
