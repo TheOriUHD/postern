@@ -1,4 +1,4 @@
-; Postern for Windows: the per-user installer (Inno Setup 6.3+). Built by scripts/package.ps1, which passes:
+﻿; Postern for Windows: the per-user installer (Inno Setup 6.3+). Built by scripts/package.ps1, which passes:
 ;   /DAppVersion=0.9.0          the version (semver; a prerelease such as 0.9.1-beta.1 is fine)
 ;   /DFileVersion=0.9.0.0       numeric, for the Windows version resource
 ;   /DArch=x64 | arm64
@@ -93,12 +93,24 @@ SetupMutex=PosternSetupRunning
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+
+[CustomMessages]
+en.DesktopIcon=Create a desktop shortcut
+en.ShortcutsGroup=Shortcuts:
+en.AppComment=Mail for all your mailboxes
+en.OpenPostern=Open Postern
+de.DesktopIcon=Verknüpfung auf dem Desktop erstellen
+de.ShortcutsGroup=Verknüpfungen:
+de.AppComment=E-Mails für alle deine Postfächer
+de.OpenPostern=Postern öffnen
 
 [Messages]
 en.WelcomeLabel2=This will install [name/ver] on your computer, for you only. It doesn't need administrator rights.
+de.WelcomeLabel2=[name/ver] wird nur für dich auf diesem Computer installiert. Dafür sind keine Administratorrechte nötig.
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:ShortcutsGroup}"; Flags: unchecked
 
 [InstallDelete]
 ; The previous version's files: everything the app ships is replaced as a whole.
@@ -113,7 +125,7 @@ Type: files; Name: "{app}\*.winmd"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "Mail for all your mailboxes"
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "{cm:AppComment}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
@@ -126,7 +138,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Interactive install: offer to open Postern at the end.
-Filename: "{app}\{#AppExe}"; Description: "Open Postern"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:OpenPostern}"; Flags: nowait postinstall skipifsilent
 ; Silent update from "Restart to update" (/RELAUNCH=1): start the new version.
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
 
