@@ -4446,6 +4446,12 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="RuleEditor_Applied_Other" xml:space="preserve">
     <value>Rule saved and applied to {0} conversations you already have.</value>
   </data>
+  <data name="RuleEditor_NothingToApply" xml:space="preserve">
+    <value>Rule saved. Its actions run only on new mail, so mail you already have wasn't changed.</value>
+  </data>
+  <data name="RuleEditor_SomeNewOnly" xml:space="preserve">
+    <value>Some of its actions run only on new mail.</value>
+  </data>
   <data name="RuleEditor_AppliedTest_One" xml:space="preserve">
     <value>Rule saved. It's in Test, so nothing was changed: {0} conversation you already have matches.</value>
   </data>

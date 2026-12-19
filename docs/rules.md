@@ -111,10 +111,21 @@ This example tags receipts from one shop and archives them.
 ### Apply a rule to mail you already have
 
 **Save and apply to mail I already have** saves the rule and runs it on the newest 10,000
-matching conversations you already have. Only the simple actions run: tag, mark as read, star,
-archive, move, Spam, Trash. Steps such as redirect, forward, reply, copy, capture, delete or
-calling a web address never run on old mail. A rule in Test mode only counts: "Rule saved. It's
-in Test, so nothing was changed: 12 conversations you already have match."
+matching conversations you already have. What runs:
+
+- the simple actions: tag, mark as read, star, archive, move, Spam, Trash;
+- the steps that only change your mailbox: Mark as unread, Remove star, Delete (to Trash) and
+  Copy to folder. They show in **Rule activity** with **Undo**, like on new mail. A message
+  that was already copied when it arrived isn't copied again.
+
+Steps that send mail or reach outside your mailbox never run on old mail: redirect, forward,
+reply, capture, delete for good, calling a web address and notifications. **Inbox tab** and
+**Notify me** don't either. When a rule has some of these, the message says "Some of its
+actions run only on new mail." When it has nothing else, nothing changes: "Rule saved. Its
+actions run only on new mail, so mail you already have wasn't changed."
+
+A rule in Test mode only counts: "Rule saved. It's in Test, so nothing was changed: 12
+conversations you already have match."
 
 ## How Postern keeps rule actions safe
 

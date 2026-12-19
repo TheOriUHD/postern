@@ -79,6 +79,7 @@ import {
   type RuleActivity,
   type RuleActivityOutcome,
   type RuleActivityPage,
+  type RuleApplyResult,
   type RuleCustodyDetail,
   type RuleCustodyItem,
   type RuleCustodyKind,
@@ -901,7 +902,7 @@ export class ApiClient {
     remove: (id: ID) => this.del(`/rules/${enc(id)}`),
     /** Test a (saved or unsaved) rule against existing and the newest 50 messages; changes nothing. */
     test: (req: RuleTestRequest, signal?: AbortSignal) => this.request<RuleTestResult>("POST", "/rules/test", { body: req, signal }),
-    apply: (id: ID) => this.post<{ matched: number; simulated?: boolean }>(`/rules/${enc(id)}/apply`),
+    apply: (id: ID) => this.post<RuleApplyResult>(`/rules/${enc(id)}/apply`),
     activity: (q: { ruleId?: ID; mailboxId?: ID; messageId?: ID; outcome?: RuleActivityOutcome[]; cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
       this.get<RuleActivityPage>("/rules/activity", { ...q, outcome: q.outcome?.join(",") }, { signal }),
     undo: (activityId: ID) => this.post<RuleActivity>(`/rules/activity/${enc(activityId)}/undo`),

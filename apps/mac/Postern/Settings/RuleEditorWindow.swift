@@ -208,7 +208,7 @@ struct RuleEditorView: View {
                 if let saveError {
                     Label(saveError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).font(.callout).lineLimit(2)
                 } else if let savedNote {
-                    Label(savedNote, systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout).lineLimit(2)
+                    Label(savedNote, systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout).lineLimit(3)
                 }
                 Spacer()
                 if saving { ProgressView().controlSize(.small) }
@@ -331,11 +331,14 @@ struct RuleEditorView: View {
             if apply {
                 let res = try await store.api.applyRule(saved.id)
                 let n = res.matched
-                if res.simulated == true {
+                if res.nothingToApply == true {
+                    savedNote = String(localized: "Rule saved. Its actions run only on new mail, so mail you already have wasn't changed.")
+                } else if res.simulated == true {
                     savedNote = n == 1 ? String(localized: "Rule saved. It's in Test, so nothing was changed: 1 conversation you already have matches.")
                         : String(localized: "Rule saved. It's in Test, so nothing was changed: \(n) conversations you already have match.")
                 } else {
                     savedNote = n == 1 ? String(localized: "Rule saved and applied to 1 conversation you already have.") : String(localized: "Rule saved and applied to \(n) conversations you already have.")
+                    if !(res.notRun ?? []).isEmpty { savedNote = (savedNote ?? "") + " " + String(localized: "Some of its actions run only on new mail.") }
                 }
                 try? await Task.sleep(for: .seconds(2.5))
             }

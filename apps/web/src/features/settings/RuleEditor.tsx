@@ -626,8 +626,10 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
       mc.store.upsert("rule", saved);
       if (apply) {
         const res = await mc.api.rules.apply(saved.id);
-        if (res.simulated) toast(plural(res.matched, "Rule saved. It's in Test, so nothing was changed: {n} conversation you already have matches.", "Rule saved. It's in Test, so nothing was changed: {n} conversations you already have match."));
-        else toast(plural(res.matched, "Rule saved and applied to {n} conversation you already have.", "Rule saved and applied to {n} conversations you already have."));
+        const newOnly = res.notRun?.length ? " " + t("Some of its actions run only on new mail.") : "";
+        if (res.nothingToApply) toast(t("Rule saved. Its actions run only on new mail, so mail you already have wasn't changed."));
+        else if (res.simulated) toast(plural(res.matched, "Rule saved. It's in Test, so nothing was changed: {n} conversation you already have matches.", "Rule saved. It's in Test, so nothing was changed: {n} conversations you already have match."));
+        else toast(plural(res.matched, "Rule saved and applied to {n} conversation you already have.", "Rule saved and applied to {n} conversations you already have.") + newOnly);
       } else savedToast(t("Rule saved"));
       onClose();
     } catch (e) {

@@ -1111,6 +1111,16 @@
         }
       }
     },
+    "Some of its actions run only on new mail." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche ihrer Aktionen laufen nur bei neuer Mail."
+          }
+        }
+      }
+    },
     "Still Subscribed" : {
       "localizations" : {
         "de" : {
@@ -11027,6 +11037,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Regelmail ist unterwegs."
+          }
+        }
+      }
+    },
+    "Rule saved. Its actions run only on new mail, so mail you already have wasn't changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regel gesichert. Ihre Aktionen laufen nur bei neuer Mail, deshalb wurde an vorhandener Mail nichts geändert."
           }
         }
       }

@@ -1430,13 +1430,26 @@ export type RuleActivityAction =
   | "archive" | "markRead" | "flag" | "trash" | "spam" | "addTag" | "move" | "category" | "notify" | "match"
   | RuleStepType;
 export type RuleActivityOutcome = "done" | "simulated" | "skipped" | "failed";
+/** POST /api/v1/rules/{id}/apply: the rule's mailbox actions and local steps ran on existing matching mail. */
+export interface RuleApplyResult {
+  /** Conversations the rule matched. */
+  matched: number;
+  /** The rule is in Test: nothing was changed. */
+  simulated?: boolean;
+  /** Actions and step types that run only on new mail (sending, web addresses, notifications, delete for good,
+   *  capture, inbox tab), in rule order. */
+  notRun?: string[];
+  /** Nothing of the rule runs on existing mail: nothing was matched or changed. */
+  nothingToApply?: boolean;
+}
 /** One action of a matched rule on one message. */
 export interface RuleActivity {
   id: ID; // "rac_…", sortable by time
   ruleId?: ID;
   ruleName: string;
   mode: RuleMode;
-  trigger: "newMail";
+  /** newMail: the rule ran as the mail arrived; existingMail: "Save and apply to mail I already have". */
+  trigger: "newMail" | "existingMail";
   mailboxId: ID;
   messageId?: ID;
   threadId?: ID;

@@ -242,6 +242,10 @@ type evalBatch struct {
 	device  bool // device engine: Hub-only steps are skipped, nothing is logged
 	late    bool // deferred body pass: outcomes (notify/category) come too late
 	preview bool // "test against recent mail": everything is simulated
+	// existing: "apply to mail I already have": steps that don't run on old
+	// mail (runsOnExistingMail) are left out without an activity entry.
+	existing bool
+	runID    string // existing: this run's id (step run keys)
 
 	cmds    []mailapi.Command
 	cmdSeen map[string]bool
@@ -493,8 +497,19 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 	}
 	for _, i := range order {
 		st := r.Steps[i]
+		if b.existing && !runsOnExistingMail(st) {
+			continue
+		}
 		key := rulematch.StepKey(st)
-		e := s.entry(b, r, rm, st.Type, "step:"+itoa(i), rulematch.SummarizeStep(st))
+		// The run key makes a step idempotent per message. Applying to
+		// existing mail runs the local steps again (the user may have read
+		// or starred the message since), so they get a key of this run;
+		// a copy keeps the message's key and is never made twice.
+		runKey := "step:" + itoa(i)
+		if b.existing && st.Type != mailapi.StepCopy {
+			runKey += ":" + b.runID
+		}
+		e := s.entry(b, r, rm, st.Type, runKey, rulematch.SummarizeStep(st))
 		if p.gone {
 			e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, detailGone
 			continue
@@ -514,7 +529,7 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 			e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, detailNotAvailable
 			continue
 		}
-		sc := &StepContext{UserID: b.userID, Rule: r, Step: st, Index: i, Message: rm, Key: "rules:" + m.ID + ":" + r.ID + ":step:" + itoa(i),
+		sc := &StepContext{UserID: b.userID, Rule: r, Step: st, Index: i, Message: rm, Key: "rules:" + m.ID + ":" + r.ID + ":" + runKey,
 			Trigger: b.trigger, Device: b.device, content: content}
 		res := runner.Run(ctx, sc)
 		if res.Outcome != "" {

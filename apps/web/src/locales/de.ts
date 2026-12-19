@@ -1460,6 +1460,8 @@ export const de: Record<string, string> = {
   "Show all {n} messages": "Alle {n} Nachrichten anzeigen",
   "Rule saved. It's in Test, so nothing was changed: {n} conversation you already have matches.": "Regel gespeichert. Sie ist im Test, deshalb wurde nichts geändert: {n} Unterhaltung, die du schon hast, passt.",
   "Rule saved. It's in Test, so nothing was changed: {n} conversations you already have match.": "Regel gespeichert. Sie ist im Test, deshalb wurde nichts geändert: {n} Unterhaltungen, die du schon hast, passen.",
+  "Some of its actions run only on new mail.": "Manche ihrer Aktionen laufen nur bei neuer Mail.",
+  "Rule saved. Its actions run only on new mail, so mail you already have wasn't changed.": "Regel gespeichert. Ihre Aktionen laufen nur bei neuer Mail, deshalb wurde an Mail, die du schon hast, nichts geändert.",
   "Rule saved and applied to {n} conversation you already have.": "Regel gespeichert und auf {n} Unterhaltung angewendet, die du schon hast.",
   "Rule saved and applied to {n} conversations you already have.": "Regel gespeichert und auf {n} Unterhaltungen angewendet, die du schon hast.",
   "Rule saved": "Regel gespeichert",
