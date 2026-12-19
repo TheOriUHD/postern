@@ -1181,10 +1181,10 @@
     <value>Der Dateidialog konnte nicht geöffnet werden. {0}</value>
   </data>
   <data name="Compose_FileTooLarge" xml:space="preserve">
-    <value>{0} ist zu groß zum Anhängen ({1}; höchstens 25 MB).</value>
+    <value>{0} ist zu groß zum Anhängen ({1}; höchstens {2}).</value>
   </data>
   <data name="Compose_FileTooLargeHere" xml:space="preserve">
-    <value>{0} ist zu groß zum Anhängen (höchstens 25 MB).</value>
+    <value>{0} ist zu groß zum Anhängen (höchstens {1}).</value>
   </data>
   <data name="Compose_FmtBold" xml:space="preserve">
     <value>Fett</value>

@@ -10,7 +10,7 @@ public sealed record SendProblem(string Field, string Message);
 /// <summary>
 /// The composer's small rules, ported from the web app so both behave alike:
 /// links (apps/web/src/features/compose/links.ts), the checks before sending (actions.ts
-/// sendProblem) and the "forgot an attachment?" hint (packages/core mailto.ts mentionsAttachment).
+/// sendProblem) and the "forgot an attachment?" hint (packages/core util/compose.ts mentionsAttachment).
 /// </summary>
 public static partial class ComposeRules
 {
@@ -38,15 +38,55 @@ public static partial class ComposeRules
         return "https://" + v;
     }
 
-    [GeneratedRegex(@"<blockquote[\s\S]*?</blockquote>", RegexOptions.IgnoreCase)] private static partial Regex Blockquote();
-    [GeneratedRegex(@"\b(attach(ed|ment|ments|ing)?|enclosed|see the file|i've included the file|anbei|im anhang|ci-joint|pièce jointe|adjunto)\b")] private static partial Regex AttachmentWords();
+    /// <summary>
+    /// Words and phrases that mean "there is a file with this message", whole words in any case.
+    /// The same list as packages/core util/compose.ts (web) and PosternKit ComposeText.swift
+    /// (Mac, iPhone): change all three together.
+    /// </summary>
+    public static readonly IReadOnlyList<string> AttachmentWords =
+    [
+        // English
+        "attach", "attached", "attaching", "attachment", "attachments", "enclosed", "see the file", "i've included the file",
+        // German
+        "anbei", "angehängt", "anhang", "anhänge", "beigefügt", "beiliegend",
+        // French
+        "ci-joint", "ci-jointe", "pièce jointe", "pièces jointes",
+        // Spanish
+        "adjunto", "adjunta", "adjuntos", "archivo adjunto",
+        // Italian
+        "allegato", "allegati", "in allegato",
+        // Dutch
+        "bijgevoegd", "bijlage",
+        // Portuguese
+        "anexo", "anexado", "em anexo",
+    ];
+
+    private static readonly Regex AttachmentRegex = new(
+        @"(?<![\p{L}\p{N}])(?:" + string.Join("|", AttachmentWords.OrderByDescending(w => w.Length).Select(w => Regex.Escape(w).Replace("\\ ", "\\s+", StringComparison.Ordinal))) + @")(?![\p{L}\p{N}])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    [GeneratedRegex(@"<(/?)blockquote\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex BlockquoteTag();
+
+    /// <summary>The HTML without any &lt;blockquote&gt; and what is in it, nested ones included.</summary>
+    public static string StripQuotes(string html)
+    {
+        var o = new System.Text.StringBuilder(html.Length);
+        int depth = 0, last = 0;
+        foreach (Match m in BlockquoteTag().Matches(html))
+        {
+            if (depth == 0) o.Append(html, last, m.Index - last);
+            depth = m.Groups[1].Value == "/" ? Math.Max(0, depth - 1) : depth + 1;
+            last = m.Index + m.Length;
+        }
+        if (depth == 0) o.Append(html, last, html.Length - last);
+        return o.ToString();
+    }
+
+    /// <summary>True when plain text mentions an attachment.</summary>
+    public static bool TextMentionsAttachment(string text) => AttachmentRegex.IsMatch(text);
 
     /// <summary>True when the text mentions an attachment ("attached", "see attachment", …) outside quoted text.</summary>
-    public static bool MentionsAttachment(string html)
-    {
-        var text = DraftHtml.ToText(Blockquote().Replace(html, "")).ToLowerInvariant();
-        return AttachmentWords().IsMatch(text);
-    }
+    public static bool MentionsAttachment(string html) => TextMentionsAttachment(DraftHtml.ToText(StripQuotes(html)));
 
     /// <summary>The first thing that stops this message from being sent, or null (web sendProblem).</summary>
     public static SendProblem? Check(IReadOnlyList<Address> to, IReadOnlyList<Address> cc, IReadOnlyList<Address> bcc, string? replyMode = null, bool quoteFailed = false)

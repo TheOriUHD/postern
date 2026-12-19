@@ -52,6 +52,8 @@ public sealed record HubInfo
     /// <summary>Postern+ (hosted) Hubs only: true, and the Postern+ portal's address.</summary>
     public bool? Hosted { get; init; }
     public string? PlusPortal { get; init; }
+    /// <summary>Largest file, and the most the files of one message may add up to (POSTERN_MAX_UPLOAD_MB); null on older Hubs (25 MB).</summary>
+    public long? MaxUploadBytes { get; init; }
 }
 
 public sealed record HubAuthInfo
