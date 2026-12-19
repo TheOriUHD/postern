@@ -237,7 +237,9 @@ export function useThreadActions() {
           note(t("{email} can reach your Inbox", { email }));
           return;
         }
-        // Screening out has no command that takes it back; letting the sender in again does.
+        // Screening out has no inverse command. It blocks the sender and moves their mail to
+        // Spam, so undo lets them in, unblocks them and brings these conversations back (as on
+        // Mac, iPhone and Windows).
         const undoId = `screen:${email}:${Date.now()}`;
         let undone = false;
         const undo = () => {
@@ -246,6 +248,8 @@ export function useThreadActions() {
           dropUndo(undoId);
           toast.dismiss(ACTION_TOAST);
           mc.commands.screen(email, "allow");
+          mc.commands.block(email, false);
+          if (ids.length) mc.commands.spam(ids, false);
           reopen(left)();
         };
         pushUndo({ id: undoId, label: t("Screened out"), undo });
