@@ -186,7 +186,7 @@ runs in.
 below. A message received exactly at the limit counts as older.
 
 **Older than** only makes sense for a rule that runs on mail you already have: a rule that runs
-[every so often](triggers.md#every-so-often) or [when you run it](triggers.md#when-you-run-it).
+[every so often](triggers.md#every-so-often) or [when you run it](triggers.md#when-i-run-it).
 On a rule for new mail or mail you send, saving says "Mail is never older than that when it
 arrives or is sent: let the rule run every so often (periodic) or only when you run it". As an
 exception (**Except when**) it is allowed everywhere.
