@@ -90,7 +90,6 @@ export const de: Record<string, string> = {
   "Legal": "Rechtliches",
   "Imprint": "Impressum",
   "Privacy": "Datenschutz",
-  "Terms": "Nutzungsbedingungen",
   "Skip to content": "Zum Inhalt springen",
   "Can't reach Postern+": "Postern+ nicht erreichbar",
   "Check your connection. If it works, Postern+ may be down for a moment.": "Prüfe deine Verbindung. Wenn sie funktioniert, ist Postern+ vielleicht kurz nicht verfügbar.",
@@ -628,7 +627,6 @@ export const de: Record<string, string> = {
   "{name} invited you to their Postern+ Family plan. Your own Hub account and data stay private to you.": "{name} hat dich zu seinem Postern+ Family Tarif eingeladen. Dein eigenes Hub-Konto und deine Daten bleiben nur für dich sichtbar.",
   "The invite is for this address.": "Die Einladung gilt für diese Adresse.",
   "We'll send a code to check it's yours.": "Wir senden dir einen Code, um zu prüfen, dass sie dir gehört.",
-  "By creating an account you accept the terms and the privacy policy.": "Mit dem Erstellen eines Kontos akzeptierst du die Nutzungsbedingungen und die Datenschutzerklärung.",
   "Verify": "Bestätigen",
   "Use a different email": "Andere E-Mail-Adresse verwenden",
   "Send again in {n} s": "Erneut senden in {n} s",
@@ -679,4 +677,5 @@ export const de: Record<string, string> = {
   "New access code": "Neuer Zugangscode",
   "There's no free place on this Hub. Remove someone or cancel an invite first.": "Auf diesem Hub ist kein Platz frei. Entferne jemanden oder ziehe erst eine Einladung zurück.",
   "Your account came from a family invite. To get your own Hub, delete it and sign up with an access code.": "Dein Konto stammt aus einer Familieneinladung. Für einen eigenen Hub lösche es und registriere dich mit einem Zugangscode.",
+  "The privacy policy says what Postern+ stores about you.": "Was Postern+ über dich speichert, steht in der Datenschutzerklärung.",
 };

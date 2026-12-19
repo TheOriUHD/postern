@@ -39,15 +39,21 @@ export function LanguageSwitch({ compact }: { compact?: boolean }) {
   );
 }
 
+/** The website's legal pages in the portal's language. */
+export function useLegal(): { imprint?: string; privacy?: string } | null {
+  const { config, lang } = useSession();
+  const l = config?.legal;
+  if (!l) return null;
+  return lang === "de" ? { imprint: l.imprintDe ?? l.imprint, privacy: l.privacyDe ?? l.privacy } : { imprint: l.imprint, privacy: l.privacy };
+}
+
 function LegalLinks() {
-  const { config } = useSession();
-  const legal = config?.legal;
+  const legal = useLegal();
   if (!legal) return null;
   return (
     <nav className="legal" aria-label={t("Legal")}>
       {legal.imprint && <a href={legal.imprint}>{t("Imprint")}</a>}
       {legal.privacy && <a href={legal.privacy}>{t("Privacy")}</a>}
-      {legal.terms && <a href={legal.terms}>{t("Terms")}</a>}
     </nav>
   );
 }

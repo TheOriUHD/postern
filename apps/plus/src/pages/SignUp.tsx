@@ -5,7 +5,7 @@ import { go } from "../app/navigation";
 import { useFree, useSession } from "../app/session";
 import { Downloads, OpenWebApp } from "../components/downloads";
 import { EncryptionExplainer, NewEncryptionPassword, RecoveryKeyView, unlockHub } from "../components/encryption";
-import { AuthLayout } from "../components/layout";
+import { AuthLayout, useLegal } from "../components/layout";
 import { PeriodToggle, PlanPicker } from "../components/plans";
 import { Turnstile } from "../components/Turnstile";
 import { Alert, Button, CodeInput, Field, PasswordInput, Spinner, cx } from "../components/ui";
@@ -271,6 +271,7 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [turnstileBroken, setTurnstileBroken] = useState(false);
   const [busy, setBusy] = useState(false);
+  const legal = useLegal();
   const [inviteInfo, setInviteInfo] = useState<InviteInfo | null | "error">(null);
 
   useEffect(() => {
@@ -355,10 +356,9 @@ function EmailStep({ initialEmail, invite, onError, onStarted }: { initialEmail:
         {t("Continue")}
       </Button>
       <p className="fine-print">
-        {t("By creating an account you accept the terms and the privacy policy.")}{" "}
-        {config?.legal?.terms && <a href={config.legal.terms}>{t("Terms")}</a>}
-        {config?.legal?.terms && config.legal.privacy && " · "}
-        {config?.legal?.privacy && <a href={config.legal.privacy}>{t("Privacy")}</a>}
+        {t("The privacy policy says what Postern+ stores about you.")} {legal?.privacy && <a href={legal.privacy}>{t("Privacy")}</a>}
+        {legal?.privacy && legal.imprint && " · "}
+        {legal?.imprint && <a href={legal.imprint}>{t("Imprint")}</a>}
       </p>
     </form>
   );

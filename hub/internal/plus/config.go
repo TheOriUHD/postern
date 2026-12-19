@@ -76,7 +76,7 @@ type Config struct {
 	TurnstileSecret  string // POSTERN_PLUS_TURNSTILE_SECRET
 
 	Downloads map[string]string // POSTERN_PLUS_DOWNLOAD_<IOS|MAC|WINDOWS|ANDROID|LINUX>
-	Legal     map[string]string // POSTERN_PLUS_LEGAL_<IMPRINT|PRIVACY|TERMS>
+	Legal     map[string]string // POSTERN_PLUS_LEGAL_<IMPRINT|PRIVACY>[_DE]
 }
 
 // Dev reports development mode (relaxed cookies, dev endpoints, no 2FA rule for operators).
@@ -157,8 +157,12 @@ func LoadConfig() (*Config, error) {
 	for k, def := range defaults {
 		c.Downloads[k] = env("POSTERN_PLUS_DOWNLOAD_"+strings.ToUpper(k), def)
 	}
-	for _, k := range []string{"imprint", "privacy", "terms"} {
-		c.Legal[k] = env("POSTERN_PLUS_LEGAL_"+strings.ToUpper(k), c.SiteURL+"/"+k)
+	// The website's legal pages, per language (there is no terms page).
+	for _, l := range [][3]string{
+		{"imprint", "IMPRINT", "/imprint/"}, {"privacy", "PRIVACY", "/privacy/"},
+		{"imprintDe", "IMPRINT_DE", "/de/impressum/"}, {"privacyDe", "PRIVACY_DE", "/de/privacy/"},
+	} {
+		c.Legal[l[0]] = env("POSTERN_PLUS_LEGAL_"+l[1], c.SiteURL+l[2])
 	}
 	return c, c.finalize()
 }

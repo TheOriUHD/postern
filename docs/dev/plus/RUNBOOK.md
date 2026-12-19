@@ -161,4 +161,4 @@ Logs never contain mail content, passwords or keys. The journal keeps 14 days an
 Billing is off by default (`POSTERN_PLUS_BILLING=off`: free, no plans or invoices, nothing is
 suspended for not paying). The fake test provider is ignored in production. Charging needs a merchant of record implementing the `Billing` interface
 (`hub/internal/plus/billing.go`), backups as above, and the legal pages (imprint, privacy,
-terms) linked through `POSTERN_PLUS_LEGAL_*`.
+privacy) linked through `POSTERN_PLUS_LEGAL_*`.
