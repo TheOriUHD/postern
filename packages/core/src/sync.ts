@@ -512,6 +512,10 @@ export class SyncEngine {
    */
   applyInfo(info: HubInfo): void {
     this.infoApplied = true;
+    // The same document the bootstrap carries as "hub": a resumed session (cursor, no bootstrap) learns
+    // what an updated Hub offers now (capabilities, version) without signing in again.
+    const cur = this.store.getSingleton("hub");
+    if (cur && JSON.stringify(cur) !== JSON.stringify(info)) this.store.setSingleton("hub", info);
     const next = engineStatusFromInfo(info);
     const prev = this.store.getSingleton("engineStatus");
     if (next && prev?.lastSyncAt && !next.lastSyncAt) next.lastSyncAt = prev.lastSyncAt;
@@ -710,8 +714,9 @@ export class SyncEngine {
         else this.cache?.revalidateActive({ minAgeMs: 10_000 });
         if (!this.countsLoaded) void this.refreshCounts();
         if (!this.infoApplied) void this.refreshEngineStatus();
-        // Reconnected to a device engine: engine.status messages may have been missed meanwhile.
-        if (this.helloSeen && this.store.getSingleton("engineStatus")) void this.refreshEngineStatus();
+        // Reconnected: the Hub may have restarted into a new version (new capabilities), and a device
+        // engine's engine.status messages may have been missed meanwhile.
+        if (this.helloSeen) void this.refreshEngineStatus();
         this.helloSeen = true;
         break;
       case "engine.status": {

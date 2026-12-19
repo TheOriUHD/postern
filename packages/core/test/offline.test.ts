@@ -237,3 +237,20 @@ describe("engine status (offline-first)", () => {
     expect(store.getSingleton("engineStatus")).toEqual({ hubOnline: false, pendingChanges: 4 });
   });
 });
+
+describe("what the Hub offers", () => {
+  it("learns new capabilities from /info after an update, without a new bootstrap", async () => {
+    const { hub, client, store, api } = setup({});
+    try {
+      await client.start();
+      await until(() => !!store.getSingleton("hub"));
+      const info = await api.info();
+      expect(store.getSingleton("hub")?.capabilities).not.toContain("brandNew");
+      client.sync.applyInfo({ ...info, capabilities: [...info.capabilities, "brandNew" as never] });
+      expect(store.getSingleton("hub")?.capabilities).toContain("brandNew");
+    } finally {
+      client.stop();
+      hub.dispose();
+    }
+  });
+});
