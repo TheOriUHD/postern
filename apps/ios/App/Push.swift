@@ -233,7 +233,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
             await notifyFailure(e)
             return
         }
-        m.text = text
+        m.editor.setHTML(MailtoLink.textToHTML(text))
         if await m.send() == nil {
             if case .failed(let e) = m.phase { await notifyFailure(e) } else { await notifyFailure(String(localized: "It is in your drafts.")) }
         } else {

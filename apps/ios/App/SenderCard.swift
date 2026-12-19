@@ -298,7 +298,7 @@ struct SenderCard: View {
         Task {
             defer { openingFile = nil }
             do {
-                preview = try await AttachmentFile.download(store.api, a)
+                preview = try await AttachmentFile.download(a, api: store.api)
             } catch {
                 model.toasts.show(String(localized: "Couldn’t open the attachment: \(error.localizedDescription)"))
             }

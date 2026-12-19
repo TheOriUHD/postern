@@ -75,11 +75,11 @@ public class FeatureRulesTests
     [Fact]
     public void CloudLinkOfferFollowsTheMailboxExtras()
     {
-        var mb = new Mailbox { Provider = "microsoft", Extras = new MailboxExtras { Available = [MailboxExtra.CloudFiles], Granted = [] } };
+        var mb = new Mailbox { Provider = "microsoft", Grants = new MailboxExtras { Available = [MailboxExtra.CloudFiles], Granted = [] } };
         Assert.Equal(FeatureRules.CloudOffer.Allow, FeatureRules.CloudLinkOffer(All, mb));
-        Assert.Equal(FeatureRules.CloudOffer.Share, FeatureRules.CloudLinkOffer(All, mb with { Extras = new MailboxExtras { Available = [MailboxExtra.CloudFiles], Granted = [MailboxExtra.CloudFiles] } }));
+        Assert.Equal(FeatureRules.CloudOffer.Share, FeatureRules.CloudLinkOffer(All, mb with { Grants = new MailboxExtras { Available = [MailboxExtra.CloudFiles], Granted = [MailboxExtra.CloudFiles] } }));
         Assert.Equal(FeatureRules.CloudOffer.None, FeatureRules.CloudLinkOffer([], mb));
-        Assert.Equal(FeatureRules.CloudOffer.None, FeatureRules.CloudLinkOffer(All, mb with { Extras = null }));
+        Assert.Equal(FeatureRules.CloudOffer.None, FeatureRules.CloudLinkOffer(All, mb with { Grants = null }));
         Assert.Equal("Allow OneDrive links…", FeatureRules.AllowCloudLabel(mb));
     }
 
@@ -94,7 +94,7 @@ public class FeatureRulesTests
     [Fact]
     public void ExtrasAndDelegation()
     {
-        var mb = new Mailbox { Id = "m1", Email = "me@contoso.com", Provider = "microsoft", Extras = new MailboxExtras { Available = MailboxExtra.All.ToList(), Granted = [MailboxExtra.Contacts] } };
+        var mb = new Mailbox { Id = "m1", Email = "me@contoso.com", Provider = "microsoft", Grants = new MailboxExtras { Available = MailboxExtra.All.ToList(), Granted = [MailboxExtra.Contacts] } };
         Assert.Equal([MailboxExtra.Contacts, MailboxExtra.SharedMailboxes], FeatureRules.ExtrasWith(mb, MailboxExtra.SharedMailboxes));
         Assert.Equal("OneDrive links for large files", FeatureRules.ExtraLabel(MailboxExtra.CloudFiles, "microsoft"));
         Assert.True(FeatureRules.DelegationApplies(All, mb, "sales@contoso.com"));
@@ -121,8 +121,8 @@ public class FeatureRulesTests
     [Fact]
     public void NewFieldsDecode()
     {
-        var mb = JsonSerializer.Deserialize("""{"id":"m","extras":{"available":["contacts","cloudFiles"],"granted":["contacts"]},"contacts":{"count":12,"syncedAt":"2026-12-19T10:00:00Z"},"sharedVia":"p"}""", PosternJsonContext.Default.Mailbox)!;
-        Assert.Equal(["contacts"], mb.Extras!.Granted);
+        var mb = JsonSerializer.Deserialize("""{"id":"m","grants":{"available":["contacts","cloudFiles"],"granted":["contacts"]},"contacts":{"count":12,"syncedAt":"2026-12-19T10:00:00Z"},"sharedVia":"p"}""", PosternJsonContext.Default.Mailbox)!;
+        Assert.Equal(["contacts"], mb.Grants!.Granted);
         Assert.Equal(12, mb.Contacts!.Count);
         Assert.Equal("p", mb.SharedVia);
         var msg = JsonSerializer.Deserialize("""{"id":"x","reactions":[{"emoji":"👍","from":[{"email":"a@x"}],"count":1,"mine":false}],"isReaction":false}""", PosternJsonContext.Default.Message)!;
@@ -163,7 +163,7 @@ public class FeatureRulesTests
         var api3 = new PosternApiClient(new HttpClient(consent), new Uri("http://127.0.0.1:1"), "t");
         var url = await api3.StartExtrasConsentAsync(new Mailbox { Id = "m", Provider = "gmail", Email = "a@gmail.com" }, ["contacts", "cloudFiles"]);
         Assert.Equal("https://login.example/x", url);
-        Assert.Contains("\"extras\":[\"contacts\",\"cloudFiles\"]", consent.Seen[0].Body);
+        Assert.Contains("\"grants\":[\"contacts\",\"cloudFiles\"]", consent.Seen[0].Body);
         Assert.Contains("\"mailboxId\":\"m\"", consent.Seen[0].Body);
     }
 }

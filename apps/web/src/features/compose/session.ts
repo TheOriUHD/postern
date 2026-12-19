@@ -452,7 +452,7 @@ export class ComposeSession {
   }
 
   /** A stored draft's parts; the text is set in the session as a side effect. */
-  private partsOf(draft: Draft): { signature: string | null; signatureRemoved?: boolean; quote: string } {
+  private partsOf(draft: Draft): { signature: string | null; signatureRemoved?: boolean; signatureBelow?: boolean; quote: string } {
     if (draft.plainText) return this.plainParts(draft.text ?? "", !!draft.replyMode);
     const parts = splitDraftHtml(draft.html, { reply: !!draft.replyMode });
     this._plain = "";
@@ -641,7 +641,7 @@ export class ComposeSession {
   // ───────────────────────────── editing ──
 
   /** A plain-text draft's text, opened: the user's text, signature (kept as HTML) and plain quote. */
-  private plainParts(text: string, reply: boolean): { signature: string | null; signatureRemoved: boolean; quote: string } {
+  private plainParts(text: string, reply: boolean): { signature: string | null; signatureRemoved: boolean; signatureBelow?: boolean; quote: string } {
     const parts = splitPlainDraft(text, { reply });
     this.setPlainQuietly(parts.body);
     const sig = parts.signature.replace(/^-- \n?/, "");

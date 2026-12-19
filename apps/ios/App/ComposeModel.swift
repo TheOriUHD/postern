@@ -922,6 +922,7 @@ final class ComposeModel {
 
     /// Nothing written yet, or a reply nobody has touched: closing needn't ask.
     var nothingToKeep: Bool {
+        isEmpty || (!created && replyMode != nil && !editor.edited && attachments.isEmpty && links.isEmpty)
     }
 
     /// Closing keeps the draft; an empty new one is dropped. Returns true when one was kept.

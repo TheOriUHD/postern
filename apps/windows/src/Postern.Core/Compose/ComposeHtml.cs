@@ -403,7 +403,8 @@ public static partial class ComposeHtml
         var v = src.Trim();
         if (v.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || v.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) return true;
         if (v.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)) return !v.StartsWith("data:image/svg", StringComparison.OrdinalIgnoreCase);
-        if (pictures == Pictures.Paste) return false;
+        // A signature picture (an upload of the Hub, /api/v1/uploads/upl_…) may be pasted into a signature.
+        if (pictures == Pictures.Paste) return SignaturePictures.IsUploadSrc(v);
         return v.StartsWith("cid:", StringComparison.OrdinalIgnoreCase) || v.StartsWith("/api/v1/uploads/", StringComparison.Ordinal)
             || v.StartsWith("postern-asset:", StringComparison.OrdinalIgnoreCase);
     }

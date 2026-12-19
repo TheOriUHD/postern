@@ -43,7 +43,7 @@ internal static class SignaturePadDialog
         {
             Width = PadWidth,
             Height = PadHeight,
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             // Not System: a finger drawing here must not scroll the dialog.
             ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.TranslateY,
         };
@@ -73,7 +73,7 @@ internal static class SignaturePadDialog
         paper.Children.Add(canvas);
         var sheet = new Border
         {
-            Background = new SolidColorBrush(Colors.White),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.White),
             BorderBrush = SettingsUi.Res("ControlStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),

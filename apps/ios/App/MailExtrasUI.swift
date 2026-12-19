@@ -56,20 +56,6 @@ enum MoreAccess {
     }
 }
 
-/// Downloads an attachment into a temporary file for Quick Look.
-enum AttachmentFile {
-    static func download(_ api: APIClient, _ a: PosternKit.Attachment) async throws -> URL {
-        let data = try await api.attachmentData(a.id)
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("attachments/\(a.id)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // The name comes from the mail: keep only its last part.
-        let name = (a.filename as NSString).lastPathComponent
-        let url = folder.appendingPathComponent(name.isEmpty || name == ".." || name == "." ? "attachment" : name)
-        try data.write(to: url)
-        return url
-    }
-}
-
 // MARK: - Read receipts
 
 /// "Anna asked for a read receipt." Never answered on its own.

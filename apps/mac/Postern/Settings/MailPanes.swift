@@ -149,6 +149,14 @@ private struct IdentityEditor: View {
         }
         .padding(.vertical, 6)
     }
+
+    /// Someone else's address (a shared mailbox, or a Microsoft address that isn't the
+    /// mailbox's own): sent as it, or on its behalf.
+    private var delegates: Bool {
+        guard store.hub?.has(MailCapability.sharedMailboxes) == true else { return identity.delegation != nil }
+        return mailbox.sharedVia != nil || (mailbox.provider == "microsoft" && identity.email.caseInsensitiveCompare(mailbox.email) != .orderedSame)
+            || identity.delegation != nil
+    }
 }
 
 /// An address's signatures (Mail's Signatures pane): a list to add, rename and remove, the
@@ -283,14 +291,6 @@ private struct SignaturesEditor: View {
             savedNote = true
             await onChange()
         }
-    }
-
-    /// Someone else's address (a shared mailbox, or a Microsoft address that isn't the
-    /// mailbox's own): sent as it, or on its behalf.
-    private var delegates: Bool {
-        guard store.hub?.has(MailCapability.sharedMailboxes) == true else { return identity.delegation != nil }
-        return mailbox.sharedVia != nil || (mailbox.provider == "microsoft" && identity.email.caseInsensitiveCompare(mailbox.email) != .orderedSame)
-            || identity.delegation != nil
     }
 }
 

@@ -75,7 +75,7 @@ public class SignaturePictureTests
     public void PasteSanitizer_KeepsSignaturePictures()
     {
         var clean = PasteSanitizer.Sanitize("<p><img src=\"/api/v1/uploads/upl_7\" width=\"100\" height=\"30\" alt=\"Me\" onerror=\"x()\"></p><img src=\"/etc/passwd\"><img src=\"/api/v1/attachments/att_1\">");
-        Assert.Equal("<p><img src=\"/api/v1/uploads/upl_7\" width=\"100\" height=\"30\" alt=\"Me\"></p>", clean);
+        Assert.Equal("<p><img src=\"/api/v1/uploads/upl_7\" alt=\"Me\" width=\"100\" height=\"30\"></p>", clean);
     }
 
     [Fact]

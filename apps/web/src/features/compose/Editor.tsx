@@ -59,8 +59,6 @@ interface Props {
   /** The sender's default compose font (a COMPOSE_FONTS key) and size in px: shown, never written. */
   composeFont?: string;
   composeFontSize?: number;
-  /** The sender's default compose font (a COMPOSE_FONTS key) and size in px: shown, never written. */
-  composeFont?: string;
 }
 
 /** Rich text editor (TipTap) with markdown shortcuts, pasted images, and ;shortcut templates. */
