@@ -96,6 +96,7 @@ public sealed partial class MailPage : UserControl
         InitReading();
         InitList();
         InitThread();
+        InitDepth();
 #if DEBUG
         AddDropHook();
 #endif
@@ -714,6 +715,7 @@ public sealed partial class MailPage : UserControl
         var api = _s.Api;
         if (api is null) return;
         _shownMessage = m;
+        ResetMessageView(m);
         MsgFrom.Text = string.IsNullOrEmpty(m.From.Name) ? m.From.Email : $"{m.From.Name} <{m.From.Email}>";
         MsgAvatar.Address = m.From;
         var to = new List<string>();
@@ -743,6 +745,7 @@ public sealed partial class MailPage : UserControl
             if (cached is null) await DevReadingHookAsync("body", cts.Token);
             var body = cached ?? await api.GetMessageBodyAsync(m.Id, remote, cts.Token);
             if (cts.IsCancellationRequested || _shownMessage?.Id != m.Id) return;
+            ShowSignature(body.Signature);
             ImagesShown = body.RemoteContent == "blocked";
             if (ImagesShown) BuildImagesBar(m);
             if (ShowsWholeConversation) await RenderConversationAsync(remote, cts.Token);
@@ -798,7 +801,12 @@ public sealed partial class MailPage : UserControl
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (_, e) =>
             {
-                if (e.ResourceContext == CoreWebView2WebResourceContext.Document) return; // navigations are checked in NavigationStarting
+                if (e.ResourceContext == CoreWebView2WebResourceContext.Document)
+                {
+                    // Navigations are checked in NavigationStarting; a long message is served from memory.
+                    if (ServedDocument(env, e.Request.Uri) is { } served) e.Response = served;
+                    return;
+                }
                 var engine = _s.Api?.BaseUrl;
                 if (engine is null || !MailDocument.IsAllowedResource(e.Request.Uri, engine))
                     e.Response = env.CreateWebResourceResponse(null, 403, "Blocked", "");
@@ -832,6 +840,7 @@ public sealed partial class MailPage : UserControl
                 for (var i = items.Count - 1; i >= 0; i--)
                     if (!keep.Contains(items[i].Name)) items.RemoveAt(i);
             };
+            InitDepthBody(core);
             _bodyReady = true;
             Log.Info("reading pane: WebView2 " + env.BrowserVersionString + " ready");
         }
@@ -853,17 +862,23 @@ public sealed partial class MailPage : UserControl
         return CoreWebView2Environment.CreateWithOptionsAsync(null, AppPaths.WebViewData, options).AsTask();
     }
 
-    private async Task RenderAsync(MessageBody body)
+    /// <summary>The message body as formatted (not the plain-text view or a translation of it).</summary>
+    private MessageBody? _renderedBody;
+
+    /// <param name="keepView">The plain-text view or a translation: the formatted body stays what "Show formatted" returns to.</param>
+    private async Task RenderAsync(MessageBody body, bool keepView = false)
     {
         await InitBodyAsync();
         if (!_bodyReady) return;
+        if (!keepView) _renderedBody = body;
         var dark = ActualTheme == ElementTheme.Dark;
-        var doc = MailDocument.Build(body, _s.Api?.BaseUrl, dark);
+        var doc = BuildBody(body, dark);
         if (doc is null)
         {
-            ShowBodyMessage(body.Text is { Length: > 0 } t ? t : Loc.Get("MailRead_TooLarge"));
+            ShowLargeMessage(body);
             return;
         }
+        _servedDoc = null;
         BodyMessagePanel.Visibility = Visibility.Collapsed;
         Body.Visibility = Visibility.Visible;
         Body.DefaultBackgroundColor = string.IsNullOrEmpty(body.Html) && dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Microsoft.UI.Colors.White;
@@ -877,10 +892,11 @@ public sealed partial class MailPage : UserControl
         ShowBodySkeleton(false);
         BodyMessage.Text = text;
         BodyRetry.Visibility = Visibility.Collapsed;
+        if (_largeButton is not null) _largeButton.Visibility = Visibility.Collapsed;
         BodyMessagePanel.Visibility = Visibility.Visible;
     }
 
-    private void OpenExternal(string uri) => MailLinks.Open(_s, uri);
+    private void OpenExternal(string uri) => OpenLink(uri);
 
     // ─────────────────────────────────────────────── account ──
 

@@ -283,3 +283,19 @@ public class MailImportTests
         Assert.Contains("\"format\":\"eml\"", h.Bodies[0]);
     }
 }
+
+public class TextZoomTests
+{
+    [Fact]
+    public void StepsUpDownAndReset()
+    {
+        Assert.Equal(1.1, TextZoom.Step(1, 1));
+        Assert.Equal(0.9, TextZoom.Step(1, -1));
+        Assert.Equal(3, TextZoom.Step(3, 1));
+        Assert.Equal(0.5, TextZoom.Step(0.5, -1));
+        Assert.Equal(1.25, TextZoom.Step(1.2, 1));
+        Assert.Equal(1, TextZoom.Step(2, 0));
+        Assert.Equal(1, TextZoom.Clamp(9));
+        Assert.Equal("125 %", TextZoom.Percent(1.25));
+    }
+}

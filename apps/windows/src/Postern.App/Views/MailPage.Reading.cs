@@ -140,6 +140,7 @@ public sealed partial class MailPage
             }
         }));
         if (ct.IsCancellationRequested || _detail != d) return;
+        _links = LinkSafety.Index(string.Concat(bodies.Select(b => b?.Html)));
         ImagesShown = remote is null && bodies.Any(b => b?.RemoteContent == "blocked");
         if (ImagesShown && _shownMessage is { } sm) BuildImagesBar(sm);
         string F(Address a) => string.IsNullOrWhiteSpace(a.Name) ? a.Email : $"{a.Name} <{a.Email}>";
@@ -580,8 +581,10 @@ public sealed partial class MailPage
     private async void OnAttachmentClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not AttachmentItem item) return;
-        // Pictures and PDFs are previewed here (web AttachmentPreview); other files open in their app.
-        if (item.IsPreviewable) await ShowPreviewAsync(item.Attachment);
+        // An attached message opens as a message; pictures and PDFs are previewed here (web
+        // AttachmentPreview); other files open in their app.
+        if (item.Attachment.IsMessage) OpenAttachedMessage(item.Attachment);
+        else if (item.IsPreviewable) await ShowPreviewAsync(item.Attachment);
         else await OpenAttachmentAsync(item.Attachment);
     }
 
@@ -685,10 +688,15 @@ public sealed partial class MailPage
         if ((e.OriginalSource as FrameworkElement)?.DataContext is not AttachmentItem item) return;
         e.Handled = true;
         var f = new MenuFlyout();
-        f.Items.Add(Item(Loc.Get("MailRead_AttachmentOpen"), Glyph.NewWindow, () => OpenAttachmentAsync(item.Attachment), auto: "AttachmentOpen"));
+        if (item.Attachment.IsMessage)
+            f.Items.Add(Item(Loc.Get("MailRead_AttachmentOpen"), Glyph.NewWindow, () => { OpenAttachedMessage(item.Attachment); return Task.CompletedTask; }, auto: "AttachmentOpen"));
+        else
+            f.Items.Add(Item(Loc.Get("MailRead_AttachmentOpen"), Glyph.NewWindow, () => OpenAttachmentAsync(item.Attachment), auto: "AttachmentOpen"));
         f.Items.Add(Item(Loc.Get("MailRead_AttachmentSaveAs"), Glyph.Save, () => SaveAttachmentAsAsync(item.Attachment), auto: "AttachmentSaveAs"));
         if (_shownAttachments.Count > 1)
             f.Items.Add(Item(Loc.Get("MailRead_AttachmentSaveAll"), Glyph.Save, () => { OnSaveAllAttachments(this, new RoutedEventArgs()); return Task.CompletedTask; }, auto: "AttachmentSaveAll"));
+        if (_shownMessage is { } shown && !ShowsWholeConversation && shown.Attachments.Any(a => !a.Inline))
+            f.Items.Add(Item(Loc.Get("MailRead_SaveZip"), "\uF012", () => SaveZipAsync(shown), auto: "AttachmentSaveZip"));
         if (e.TryGetPosition(sender, out var p)) f.ShowAt(sender, p);
         else f.ShowAt(e.OriginalSource as FrameworkElement ?? sender as FrameworkElement);
     }
