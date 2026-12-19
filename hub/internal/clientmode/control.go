@@ -55,7 +55,7 @@ var ctlEntities = map[string]ctlEntity{
 	"space": {prefix: ids.Space, listKey: "spaces", mail: true, required: []string{"name"},
 		keys: []string{"name", "color", "icon", "mailboxIds", "sortOrder"}},
 	"tag":   {prefix: ids.Tag, listKey: "tags", mail: true, required: []string{"name"}, keys: []string{"name", "color", "sortOrder"}},
-	"split": {prefix: ids.Split, listKey: "splits", mail: true, required: []string{"name", "query"}, keys: []string{"name", "query", "enabled", "sortOrder"}},
+	"split": {prefix: ids.Split, listKey: "splits", mail: true, required: []string{"name", "query"}, keys: []string{"name", "query", "enabled", "sortOrder", "placement"}},
 	entRule: {prefix: ids.Rule, listKey: "rules", required: []string{"name"},
 		keys: []string{"name", "enabled", "query", "mailboxIds", "conditions", "exceptions", "match", "mode", "actions", "steps",
 			"stopProcessing", "sortOrder"}},

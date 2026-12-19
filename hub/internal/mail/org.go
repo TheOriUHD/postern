@@ -529,6 +529,20 @@ type tagInput struct {
 	SortOrder *int    `json:"sortOrder"`
 }
 
+// placementOf validates a placement from a client ("" = inbox).
+func placementOf(p *string) (string, error) {
+	if p == nil {
+		return "", nil
+	}
+	switch *p {
+	case "", "inbox":
+		return "", nil
+	case "sidebar":
+		return "sidebar", nil
+	}
+	return "", httpx.BadRequest("placement must be inbox or sidebar")
+}
+
 func (s *Service) hListTags(w http.ResponseWriter, r *http.Request) error {
 	t, err := s.listTags(r.Context(), httpx.MustPrincipal(r).UserID)
 	if err != nil {
@@ -772,7 +786,7 @@ var builtinSplits = []Split{
 }
 
 func (s *Service) listSplits(ctx context.Context, userID string) ([]Split, error) {
-	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT id, name, builtin, query, enabled, sort_order FROM mail_splits WHERE user_id = ?`, userID)
+	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT id, name, builtin, query, enabled, sort_order, placement FROM mail_splits WHERE user_id = ?`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -781,8 +795,11 @@ func (s *Service) listSplits(ctx context.Context, userID string) ([]Split, error
 	var custom []Split
 	for rows.Next() {
 		var sp Split
-		if err := rows.Scan(&sp.ID, &sp.Name, &sp.Builtin, &sp.Query, &sp.Enabled, &sp.SortOrder); err != nil {
+		if err := rows.Scan(&sp.ID, &sp.Name, &sp.Builtin, &sp.Query, &sp.Enabled, &sp.SortOrder, &sp.Placement); err != nil {
 			return nil, err
+		}
+		if sp.Placement != "sidebar" || sp.Builtin {
+			sp.Placement = ""
 		}
 		if sp.Builtin {
 			sp.Query = ""
@@ -826,12 +843,19 @@ type splitInput struct {
 	Query     *string `json:"query"`
 	Enabled   *bool   `json:"enabled"`
 	SortOrder *int    `json:"sortOrder"`
+	Placement *string `json:"placement"`
 }
 
 func (s *Service) saveSplit(ctx context.Context, tx *store.Tx, userID string, sp Split) error {
-	if _, err := tx.Exec(`INSERT INTO mail_splits(user_id, id, name, builtin, query, enabled, sort_order, created_at) VALUES (?,?,?,?,?,?,?,?)
+	placement := "inbox"
+	if sp.Sidebar() && !sp.Builtin {
+		placement = "sidebar"
+	} else {
+		sp.Placement = ""
+	}
+	if _, err := tx.Exec(`INSERT INTO mail_splits(user_id, id, name, builtin, query, enabled, sort_order, placement, created_at) VALUES (?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(user_id, id) DO UPDATE SET name = excluded.name, query = excluded.query, enabled = excluded.enabled,
-		sort_order = excluded.sort_order`, userID, sp.ID, sp.Name, b2i(sp.Builtin), sp.Query, b2i(sp.Enabled), sp.SortOrder, store.Now()); err != nil {
+		sort_order = excluded.sort_order, placement = excluded.placement`, userID, sp.ID, sp.Name, b2i(sp.Builtin), sp.Query, b2i(sp.Enabled), sp.SortOrder, placement, store.Now()); err != nil {
 		return err
 	}
 	return s.d.Changes.Upsert(tx, userID, entSplit, sp.ID, sp)
@@ -873,7 +897,11 @@ func (s *Service) hCreateSplit(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}
-	sp := Split{ID: in.ID, Name: strings.TrimSpace(*in.Name), Query: *in.Query, Enabled: true, SortOrder: len(existing)}
+	placement, err := placementOf(in.Placement)
+	if err != nil {
+		return err
+	}
+	sp := Split{ID: in.ID, Name: strings.TrimSpace(*in.Name), Query: *in.Query, Enabled: true, SortOrder: len(existing), Placement: placement}
 	if sp.ID == "" {
 		sp.ID = ids.New(ids.Split)
 	}
@@ -916,6 +944,16 @@ func (s *Service) hPatchSplit(w http.ResponseWriter, r *http.Request) error {
 	}
 	if in.SortOrder != nil {
 		sp.SortOrder = *in.SortOrder
+	}
+	if in.Placement != nil {
+		pl, err := placementOf(in.Placement)
+		if err != nil {
+			return err
+		}
+		if sp.Builtin && pl != "" {
+			return httpx.BadRequest("Built-in splits stay in the inbox")
+		}
+		sp.Placement = pl
 	}
 	if in.Query != nil {
 		if sp.Builtin {
