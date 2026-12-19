@@ -1116,8 +1116,19 @@ export interface Upload {
   contentType: string;
   size: number;
   contentId?: string; // set for inline images referenced as cid: in html
+  /** Signature pictures only: the size to show it at (CSS pixels; the bitmap may be up to 2×). */
+  width?: number;
+  height?: number;
 }
 /** POST /api/v1/uploads (multipart/form-data, field "file", optional field "inline=1") → Upload */
+/** POST /api/v1/uploads with field "signature=picture|handwriting" → a signature picture: PNG,
+ *  GIF or JPEG, re-encoded without metadata and scaled down; "handwriting" also gets a transparent
+ *  background, trimmed margins and a thin white edge (readable on dark backgrounds). It is kept
+ *  (never collected) and signatures refer to it as <img src="/api/v1/uploads/{id}" width height>;
+ *  sending turns that into a cid: part. */
+export type SignaturePictureKind = "picture" | "handwriting";
+/** The path a signature refers to a signature picture by. */
+export const signaturePicturePath = (uploadId: ID): string => `/api/v1/uploads/${uploadId}`;
 /** GET /api/v1/uploads/{id} → the file (owner only) */
 
 export interface DraftInput {

@@ -88,8 +88,13 @@ func cleanSignature(html string) string {
 	if strings.TrimSpace(html) == "" {
 		return ""
 	}
-	return sanitize.HTML(html, sanitize.Options{Remote: true, ProxyURL: func(u string) string { return u }}).HTML
+	return sanitize.HTML(html, sanitize.Options{Remote: true, ProxyURL: func(u string) string { return u },
+		LocalImage: signatureImageRe.MatchString}).HTML
 }
+
+// signatureImageRe matches a signature picture stored on the Hub (an upload
+// kept for signatures; sending makes it a cid: part).
+var signatureImageRe = regexp.MustCompile(`^/api/v1/uploads/` + ids.Upload + `_[0-9a-z]+$`)
 
 func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID string, in mailapi.Identity) (mailapi.Identity, error) {
 	if in.ID == "" {

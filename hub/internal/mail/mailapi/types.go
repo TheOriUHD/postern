@@ -149,6 +149,10 @@ type Upload struct {
 	ContentType string `json:"contentType"`
 	Size        int64  `json:"size"`
 	ContentID   string `json:"contentId,omitempty"`
+	// Width and Height: the size to show a signature picture at (POST
+	// /uploads with "signature" only).
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
 }
 
 // DraftInput is protocol DraftInput (also UpdateDraftRequest with BaseUpdatedAt).
