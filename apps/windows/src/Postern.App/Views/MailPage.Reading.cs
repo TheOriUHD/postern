@@ -24,7 +24,7 @@ namespace Postern.App.Views;
 public sealed partial class MailPage
 {
     private string _paneMode = "";
-    private string _swipeLeft = "", _swipeRight = "";
+    private string _swipeKey = "";
     private SwipeItems? _leftItems, _rightItems;
     private List<(string Id, string Name)> _splits = [];
     private bool _splitsLoaded;
@@ -50,13 +50,17 @@ public sealed partial class MailPage
     {
         if (!_readingInit) return;
         ApplyPaneMode(_s.Setting("readingPane", "right"));
-        ApplySwipe(_s.Setting("swipeLeft", "archive"), _s.Setting("swipeRight", "read"));
+        ApplySwipe(Postern.Core.Settings.ListSettings.From(_s.AccountSettings));
         if (_s.SettingBool("splitInbox", false) && !_splitsLoaded) _ = LoadSplitsAsync();
         UpdateSplitTabs();
     }
 
     /// <summary>"Fold messages you've read" off: every message of the conversation open in the reading pane.</summary>
-    private bool ShowsWholeConversation => !_s.SettingBool("conversationView", true) && (_detail?.Messages.Count(m => !m.IsDraft) ?? 0) > 1;
+    /// <remarks>
+    /// On a Hub with "listPower", conversations off means message lists instead (each row a message,
+    /// which opens in its conversation): the reading pane then lists the messages as usual.
+    /// </remarks>
+    private bool ShowsWholeConversation => !_s.SettingBool("conversationView", true) && !HasListPower && (_detail?.Messages.Count(m => !m.IsDraft) ?? 0) > 1;
 
     // ───────────────────────────────────────────── reading pane layout ──
 
@@ -180,25 +184,45 @@ public sealed partial class MailPage
 
     /// <summary>
     /// Swipes on rows (touch and pen), per the account's swipe settings: swiping left runs
-    /// "swipeLeft" (its item shows on the right), swiping right runs "swipeRight".
+    /// "swipeLeft" (its items show on the right), swiping right runs "swipeRight". Each side has a
+    /// short and a long (full) swipe (swipeLeftLong / swipeRightLong, "same" = the short one's action).
+    /// A SwipeControl either runs one action on a full swipe (Execute) or reveals buttons (Reveal):
+    /// one action per side runs on the full swipe, as before; a full swipe of its own with no short
+    /// one runs too; two different actions are revealed side by side, the long one outermost, to tap.
     /// </summary>
-    private void ApplySwipe(string left, string right)
+    private void ApplySwipe(Postern.Core.Settings.ListSettings ls)
     {
-        if (left == _swipeLeft && right == _swipeRight && _leftItems is not null) return;
-        _swipeLeft = left;
-        _swipeRight = right;
-        _rightItems = BuildSwipe(left);
-        _leftItems = BuildSwipe(right);
-        Log.Info($"swipe: left={left} right={right}");
+        var key = string.Join("|", ls.SwipeLeft, ls.LongLeft, ls.SwipeRight, ls.LongRight);
+        if (key == _swipeKey && _leftItems is not null) return;
+        _swipeKey = key;
+        _rightItems = BuildSwipe(ls.SwipeLeft, ls.LongLeft);
+        _leftItems = BuildSwipe(ls.SwipeRight, ls.LongRight);
+        Log.Info($"swipe: left={ls.SwipeLeft}/{ls.LongLeft} right={ls.SwipeRight}/{ls.LongRight}");
         if (ThreadList.ItemsPanelRoot is { } panel)
             foreach (var c in panel.Children.OfType<ListViewItem>())
                 if (c.ContentTemplateRoot is SwipeControl sc) ConfigureSwipe(sc);
     }
 
-    private SwipeItems BuildSwipe(string action)
+    private SwipeItems BuildSwipe(string shortAction, string longAction)
     {
-        var items = new SwipeItems { Mode = SwipeMode.Execute };
-        if (SwipeLook(action) is not { } look) return items;
+        var hasShort = SwipeLook(shortAction) is not null;
+        var hasLong = SwipeLook(longAction) is not null;
+        // One action (or only a long one): a full swipe runs it. A short one alone, or two: revealed.
+        var execute = shortAction == longAction || !hasShort;
+        var items = new SwipeItems { Mode = execute ? SwipeMode.Execute : SwipeMode.Reveal };
+        if (execute)
+        {
+            if (hasLong) items.Add(SwipeButton(longAction));
+            return items;
+        }
+        items.Add(SwipeButton(shortAction));
+        if (hasLong) items.Add(SwipeButton(longAction));
+        return items;
+    }
+
+    private SwipeItem SwipeButton(string action)
+    {
+        var look = SwipeLook(action)!.Value;
         var item = new SwipeItem
         {
             Text = look.Label,
@@ -208,8 +232,7 @@ public sealed partial class MailPage
             BehaviorOnInvoked = SwipeBehaviorOnInvoked.Close,
         };
         item.Invoked += (sender, e) => _ = OnSwipeAsync(action, e.SwipeControl);
-        items.Add(item);
-        return items;
+        return item;
     }
 
     private void ConfigureSwipe(SwipeControl sc)
@@ -232,8 +255,8 @@ public sealed partial class MailPage
     private async Task OnSwipeAsync(string action, SwipeControl sc)
     {
         if (sc.DataContext is not ThreadItem t) return;
-        Log.Info($"swipe: {action} on a conversation");
-        IReadOnlyList<string> ids = [t.Id];
+        Log.Info($"swipe: {action} on a {(t.IsMessage ? "message" : "conversation")}");
+        IReadOnlyList<string> ids = [t.Key];
         switch (action)
         {
             case "archive": await Archive(ids); break;

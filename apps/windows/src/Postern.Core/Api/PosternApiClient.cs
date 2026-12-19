@@ -45,6 +45,14 @@ public sealed record ThreadListQuery
     public string? Split { get; init; }
     public string? Cursor { get; init; }
     public int? Limit { get; init; }
+    /// <summary>"date" | "from" | "subject" | "size" (capability "listPower"); null or "date" is the default and is not sent.</summary>
+    public string? Sort { get; init; }
+    /// <summary>"desc" | "asc"; null or "desc" is the default and is not sent.</summary>
+    public string? Order { get; init; }
+    /// <summary>Quick filters, comma separated (unread, flagged, attachments, tome, vip).</summary>
+    public string? Filter { get; init; }
+    /// <summary>"message": one row per message (conversations off); null = conversations.</summary>
+    public string? Unit { get; init; }
 
     public string ToQueryString()
     {
@@ -59,6 +67,10 @@ public sealed record ThreadListQuery
         Add("split", Split);
         Add("cursor", Cursor);
         if (Limit is { } l) parts.Add("limit=" + l);
+        if (Sort is not (null or "date")) Add("sort", Sort);
+        if (Order is not (null or "desc")) Add("order", Order);
+        Add("filter", Filter);
+        if (Unit is not (null or "thread")) Add("unit", Unit);
         return string.Join("&", parts);
     }
 }

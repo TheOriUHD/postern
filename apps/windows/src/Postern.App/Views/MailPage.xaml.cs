@@ -374,8 +374,14 @@ public sealed partial class MailPage : UserControl
     private void OnFindAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        FocusSearch();
+        // The Outlook set has Ctrl+F for Forward (search: Ctrl+E, F3); in a text field it still finds.
+        if (OwnAccelerator("mod+f", "nav.search") is { } id) _ = RunShortcutAsync(id);
+        else FocusSearch();
     }
+
+    /// <summary>The action bound to a combo that is also a window accelerator, when it is another one than the accelerator's own.</summary>
+    private string? OwnAccelerator(string combo, string own) =>
+        XamlRoot is not null && !Typing(FocusManager.GetFocusedElement(XamlRoot)) && _keys.Lookup(combo) is { } id && id != own ? id : null;
 
     private bool _searchFocusRequested;
 
@@ -413,8 +419,14 @@ public sealed partial class MailPage : UserControl
         var tags = t.TagIds.Select(_s.State.Tag).Where(x => x is not null).Take(2)
             .Select(x => new TagChip(x!.Name, Ui.Brush(x.Color, 0.18), Ui.Brush(x.Color))).ToList();
         // In Snoozed, the time column says when it comes back.
-        var item = new ThreadItem(t, Ui.Brush(_s.State.ColorFor(t.MailboxIds)), mb?.Email ?? "") { TagChips = tags };
+        var item = new ThreadItem(t, Ui.Brush(_s.State.ColorFor(t.MailboxIds)), mb?.Email ?? "")
+        {
+            TagChips = tags,
+            PreviewLines = _ls.ShownPreviewLines,
+            ShowAvatar = _ls.ShowAvatars,
+        };
         if (_query.View == "snoozed" && t.SnoozedUntil is { } su) item.DateOverride = Postern.Core.Commands.Presets.Describe(su.LocalDateTime, DateTime.Now);
+        else if (DateSlot(t) is { } size) item.DateOverride = size;
         return item;
     }
 
@@ -438,11 +450,17 @@ public sealed partial class MailPage : UserControl
         SpecialList.Visibility = Visibility.Collapsed;
         ThreadList.Visibility = Visibility.Visible;
         UpdateListChrome();
-        var selectedId = keepSelection ? (ThreadList.SelectedItem as ThreadItem)?.Id : null;
+        UpdateListPowerChrome();
+        var selectedId = keepSelection ? (ThreadList.SelectedItem as ThreadItem)?.Key : null;
         if (!keepSelection || _threads is null)
         {
             _terms = query.View == "search" ? SearchModel.SearchTerms(query.Q) : [];
-            _threads = new ThreadCollection((cursor, ct) => LoadPageAsync(api, query, cursor, ct), Wrap, sections: query.View == "inbox");
+            // The Hub gets the list's order, quick filters and unit (messages when conversations are off).
+            var asked = EffectiveQuery(query);
+            _threads = new ThreadCollection((cursor, ct) => LoadPageAsync(api, asked, cursor, ct), Wrap, GroupsFor(query))
+            {
+                ByDateDesc = asked.Sort is null && asked.Order is null,
+            };
             _threads.LoadFailed += e => Log.Info("threads: " + e.Message);
             _threads.PagingChanged += UpdatePaging;
             // A different list: it starts at its top with nothing selected (web ThreadList placeKey).
@@ -480,10 +498,11 @@ public sealed partial class MailPage : UserControl
             }
             UpdateEmpty();
             UpdatePaging();
+            UpdateEmptyViewButton();
             if (selectedId is not null)
             {
                 _suppressThread = true;
-                ThreadList.SelectedItem = _threads.FirstOrDefault(t => t.Id == selectedId);
+                ThreadList.SelectedItem = _threads.FirstOrDefault(t => t.Key == selectedId);
                 _suppressThread = false;
             }
         }
@@ -601,9 +620,8 @@ public sealed partial class MailPage : UserControl
         if (ThreadList.SelectedItem is ThreadItem t)
         {
             if (t.IsHeader) return;
-            _anchorId = t.Id;
-            if (t.Id == _shownThreadId) return;
-            _ = LoadThreadAsync(t.Id, keepMessage: false);
+            _anchorId = t.Key;
+            OpenRow(t);
         }
     }
 
@@ -622,13 +640,39 @@ public sealed partial class MailPage : UserControl
         UpdatePaneVisibility();
     }
 
-    private async Task LoadThreadAsync(string threadId, bool keepMessage)
+    /// <summary>
+    /// Opens a row: its conversation, and in message lists that message in it (or, when its
+    /// conversation is already open, just that message).
+    /// </summary>
+    private void OpenRow(ThreadItem t)
+    {
+        if (t.Summary.MessageId is { } mid)
+        {
+            if (t.Id == _shownThreadId && _detail is not null)
+            {
+                if (_shownMessage?.Id != mid && MessageList.Items.OfType<MessageItem>().FirstOrDefault(m => m.Message.Id == mid) is { } mi)
+                {
+                    MessageList.SelectedItem = mi;
+                    MessageList.ScrollIntoView(mi);
+                }
+                else if (_shownMessage?.Id != mid) _ = LoadThreadAsync(t.Id, keepMessage: false, focusMessage: mid);
+                return;
+            }
+            _ = LoadThreadAsync(t.Id, keepMessage: false, focusMessage: mid);
+            return;
+        }
+        if (t.Id == _shownThreadId) return;
+        _ = LoadThreadAsync(t.Id, keepMessage: false);
+    }
+
+    /// <param name="focusMessage">The message to show in the conversation (a message list's row); else the newest, or the one shown before with <paramref name="keepMessage"/>.</param>
+    private async Task LoadThreadAsync(string threadId, bool keepMessage, string? focusMessage = null)
     {
         var api = _s.Api;
         if (api is null) return;
         _readerCts?.Cancel();
         var cts = _readerCts = new CancellationTokenSource();
-        var keepId = keepMessage ? _shownMessage?.Id : null;
+        var keepId = focusMessage ?? (keepMessage ? _shownMessage?.Id : null);
         _shownThreadId = threadId;
         if (_inline is not null && _inlineThreadId != threadId) CloseInline();
         try
@@ -915,7 +959,8 @@ public sealed partial class MailPage : UserControl
     private void OnNewMessageAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        NewMessage();
+        if (OwnAccelerator("mod+n", "compose.new") is { } id) _ = RunShortcutAsync(id);
+        else NewMessage();
     }
 
     /// <summary>What a compose window says here: "Sending… Undo", "Saved to Drafts", errors.</summary>

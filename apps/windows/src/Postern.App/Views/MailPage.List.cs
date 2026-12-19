@@ -49,8 +49,13 @@ public sealed partial class MailPage
         Unloaded += (_, _) => _ruleTimer?.Stop();
         _s.ConnectionChanged += OnListConnectionChanged;
         Unloaded += (_, _) => _s.ConnectionChanged -= OnListConnectionChanged;
+        // The Hub's capabilities (sorting, filters, message lists) can arrive after the window: the list follows.
+        _s.NavigationChanged += ApplyListSettingsOnUi;
+        Unloaded += (_, _) => _s.NavigationChanged -= ApplyListSettingsOnUi;
         _ = LoadRuleAttentionAsync();
     }
+
+    private void ApplyListSettingsOnUi() => OnUi(ApplyListSettings);
 
     private void OnListConnectionChanged() => OnUi(() =>
     {
@@ -438,12 +443,19 @@ public sealed partial class MailPage
         Mark(root.FindName("SenderText") as TextBlock, (item.Sender, 0));
         Mark(root.FindName("SubjectText") as TextBlock, (item.Subject, 0));
         Mark(root.FindName("SnippetText") as TextBlock, (item.Snippet, 0));
-        // Compact rows: subject, two spaces, snippet in one line.
-        Mark(root.FindName("CompactText") as TextBlock, (item.Subject, 0), (item.Snippet, item.Subject.Length + 2));
+        // Compact rows: subject, two spaces, snippet in one line (the snippet only with preview lines).
+        if (item.CompactSnippet.Length > 0) Mark(root.FindName("CompactText") as TextBlock, (item.Subject, 0), (item.Snippet, item.Subject.Length + 2));
+        else Mark(root.FindName("CompactText") as TextBlock, (item.Subject, 0));
+        // The sender's initials (Settings → Appearance → Sender pictures).
+        if (root.FindName("RowAvatar") is AvatarView avatar && item.ShowAvatar)
+        {
+            avatar.Size = root.FindName("CompactText") is null ? 32 : 20;
+            avatar.Address = item.AvatarAddress;
+        }
         // A row that is re-created or re-used under the pointer keeps (or loses) its quick actions by conversation.
         if (root.FindName("RowHover") is FrameworkElement hover)
         {
-            var over = item.Id == _hoverId;
+            var over = item.Key == _hoverId;
             if (over && FindRowGrid(hover) is { } grid) _hoverRow = grid;
             if (over) ShowHover(root, true);
             else hover.Visibility = Visibility.Collapsed;
@@ -476,7 +488,7 @@ public sealed partial class MailPage
         if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || sender is not FrameworkElement row || row.DataContext is not ThreadItem { IsHeader: false } t) return;
         if (_hoverRow is not null && !ReferenceEquals(_hoverRow, row)) ShowHover(_hoverRow, false);
         _hoverRow = row;
-        _hoverId = t.Id;
+        _hoverId = t.Key;
         ShowHover(row, true);
         _hoverTimer ??= DispatcherQueue.CreateTimer();
         _hoverTimer.Stop();
@@ -504,7 +516,7 @@ public sealed partial class MailPage
         // says "exited" too: the new row under the pointer keeps the quick actions (PrepareRow).
         if (!row.IsLoaded || row.ActualWidth <= 0) return;
         ShowHover(row, false);
-        if (ReferenceEquals(row, _hoverRow) || (row.DataContext as ThreadItem)?.Id == _hoverId)
+        if (ReferenceEquals(row, _hoverRow) || (row.DataContext as ThreadItem)?.Key == _hoverId)
         {
             _hoverRow = null;
             _hoverId = null;
@@ -536,7 +548,7 @@ public sealed partial class MailPage
     private async void OnRowQuickAction(object sender, RoutedEventArgs e)
     {
         if (sender is not Button b || b.DataContext is not ThreadItem { IsHeader: false } t) return;
-        IReadOnlyList<string> ids = [t.Id];
+        IReadOnlyList<string> ids = [t.Key];
         Log.Info($"list: quick action {b.Tag}");
         switch (b.Tag as string)
         {
@@ -717,7 +729,7 @@ public sealed partial class MailPage
             ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
             ThreadList.SelectedItems.Clear();
             SelectRanges(rows);
-            _anchorId = _threads?[rows[0]].Id;
+            _anchorId = _threads?[rows[0]].Key;
         }
         finally
         {
@@ -733,14 +745,14 @@ public sealed partial class MailPage
         if (_threads is null) return;
         var row = FocusedThread(FocusManager.GetFocusedElement(XamlRoot)) ?? ThreadList.SelectedItem as ThreadItem;
         if (row is null || row.IsHeader) return;
-        var ids = _threads.Rows.Select(t => t.Id).ToList();
-        var next = ListModel.ExtendSelection(ids, SelectedThreads.Select(t => t.Id), _anchorId ?? _shownThreadId, row.Id);
-        _anchorId ??= row.Id;
+        var ids = _threads.Rows.Select(t => t.Key).ToList();
+        var next = ListModel.ExtendSelection(ids, SelectedThreads.Select(t => t.Key), _anchorId ?? _shownThreadId, row.Key);
+        _anchorId ??= row.Key;
         _suppressThread = true;
         try
         {
             ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
-            foreach (var t in _threads.Rows.Where(t => next.Contains(t.Id) && !ThreadList.SelectedItems.Contains(t)).ToList())
+            foreach (var t in _threads.Rows.Where(t => next.Contains(t.Key) && !ThreadList.SelectedItems.Contains(t)).ToList())
                 ThreadList.SelectedItems.Add(t);
         }
         finally

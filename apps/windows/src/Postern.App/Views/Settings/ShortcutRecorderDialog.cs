@@ -104,7 +104,7 @@ internal static class ShortcutRecorderDialog
         {
             timer?.Stop();
             first = null;
-            var other = ShortcutModel.FindConflict(id, keys, custom);
+            var other = ShortcutModel.FindConflict(id, keys, custom, ShortcutModel.SetOf(ctx.A("shortcuts", "default")));
             if (other is not null)
             {
                 Show(keys, Loc.Format("Shortcuts_UsedBy", ShortcutModel.Label(other)), true);

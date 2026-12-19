@@ -41,6 +41,28 @@ public static class ListModel
     }
 
     /// <summary>
+    /// All the headers of a list, as (row index, key, label): the header goes right before that row.
+    /// <paramref name="pinnedSections"/> (the inbox): "Pinned" over the pinned rows at the top; the rest
+    /// gets date headers when <paramref name="dateGroups"/>, else "Everything else" (only when there
+    /// are pinned rows). Without pinned sections: date headers or none.
+    /// </summary>
+    public static List<(int Row, string Key, string Label)> Groups(IReadOnlyList<ThreadSummary> rows, bool pinnedSections, bool dateGroups, DateTime now, DayOfWeek firstDay)
+    {
+        var o = new List<(int, string, string)>();
+        if (rows.Count == 0) return o;
+        var pinned = pinnedSections ? PinnedPrefix(rows, r => r.Pinned) : 0;
+        if (pinned > 0) o.Add((0, "pinned", Loc.Get("MailList_Pinned")));
+        if (pinned >= rows.Count) return o;
+        if (dateGroups)
+        {
+            var dates = rows.Skip(pinned).Select(DateGroups.KeyOf).ToList();
+            foreach (var (row, b) in DateGroups.Headers(dates, now, firstDay)) o.Add((row + pinned, "date:" + b.Key, b.Label));
+        }
+        else if (pinned > 0) o.Add((pinned, "rest", Loc.Get("MailList_EverythingElse")));
+        return o;
+    }
+
+    /// <summary>
     /// Which empty state an empty list deserves. The celebration ("Nothing left to sort") is only
     /// for an inbox that really was sorted: not for an account without mailboxes, a mailbox that is
     /// still downloading or cannot sign in, or a view narrowed to one mailbox.
