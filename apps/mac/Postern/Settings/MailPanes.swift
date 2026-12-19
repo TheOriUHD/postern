@@ -57,7 +57,7 @@ struct IdentitiesPane: View {
         .task { await load() }
         .confirmationDialog("Delete \(deleting?.email ?? "")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { i in
             Button("Delete Address", role: .destructive) {
-                action.run(fallback: "The address wasn't deleted. Try again.") {
+                action.run(fallback: String(localized: "The address wasn't deleted. Try again.")) {
                     try await store.api.deleteIdentity(i.id)
                     await load()
                 }
@@ -74,10 +74,10 @@ struct IdentitiesPane: View {
     private func add(_ mb: AccountsMailbox) {
         let e = newEmail.trimmingCharacters(in: .whitespaces)
         guard SettingsEmail.isValid(e) else {
-            action.error = "Enter a full email address, for example name@example.com."
+            action.error = String(localized: "Enter a full email address, for example name@example.com.")
             return
         }
-        action.run(fallback: "The address wasn't added. Try again.") {
+        action.run(fallback: String(localized: "The address wasn't added. Try again.")) {
             _ = try await store.api.createIdentity(mailboxId: mb.id, email: e, name: newName.trimmingCharacters(in: .whitespaces))
             addingTo = nil
             await load()
@@ -99,7 +99,7 @@ private struct IdentityEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Text(identity.email).font(.headline)
-                if identity.isDefault { SettingsChip(text: "Default", tint: .brand) }
+                if identity.isDefault { SettingsChip(text: String(localized: "Default"), tint: .brand) }
                 Spacer()
                 if !identity.isDefault {
                     Button("Make Default") {
@@ -113,12 +113,12 @@ private struct IdentityEditor: View {
                         .help("Delete this address")
                 }
             }
-            SettingsSavedField(title: "Name", value: identity.name, prompt: "Your name") { v in
+            SettingsSavedField(title: "Name", value: identity.name, prompt: String(localized: "Your name")) { v in
                 _ = try await store.api.updateIdentity(identity.id, name: v)
                 await onChange()
             }
-            SettingsSavedField(title: "Reply-to", value: identity.replyTo ?? "", prompt: "Optional. Replies go to this address instead.",
-                       validate: { v in v.isEmpty || SettingsEmail.isValid(v) ? nil : "Enter a full email address, or leave it empty." }) { v in
+            SettingsSavedField(title: "Reply-to", value: identity.replyTo ?? "", prompt: String(localized: "Optional. Replies go to this address instead."),
+                       validate: { v in v.isEmpty || SettingsEmail.isValid(v) ? nil : String(localized: "Enter a full email address, or leave it empty.") }) { v in
                 _ = try await store.api.updateIdentity(identity.id, replyTo: v)
                 await onChange()
             }
@@ -131,7 +131,7 @@ private struct IdentityEditor: View {
                 Button("Revert") { signature.load(identity.signatureHtml) }.disabled(!signature.edited)
                 Button("Save Signature") {
                     savedNote = false
-                    action.run(fallback: "The signature wasn't saved. Try again.") {
+                    action.run(fallback: String(localized: "The signature wasn't saved. Try again.")) {
                         let next = try await store.api.updateIdentity(identity.id, signatureHtml: signature.html)
                         signature.load(next.signatureHtml)
                         savedNote = true
@@ -180,7 +180,7 @@ struct SpacesPane: View {
                             SettingsColorDot(hex: s.color, size: 12)
                             VStack(alignment: .leading) {
                                 Text(s.name)
-                                Text(s.mailboxIds.compactMap { id in store.mailboxes.first { $0.id == id }?.email }.joined(separator: ", ").ifEmpty("No mailboxes in this space yet"))
+                                Text(s.mailboxIds.compactMap { id in store.mailboxes.first { $0.id == id }?.email }.joined(separator: ", ").ifEmpty(String(localized: "No mailboxes in this space yet")))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -208,7 +208,7 @@ struct SpacesPane: View {
         }
         .confirmationDialog("Delete the space “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { s in
             Button("Delete Space", role: .destructive) {
-                action.run(fallback: "The space wasn't deleted. Try again.") {
+                action.run(fallback: String(localized: "The space wasn't deleted. Try again.")) {
                     try await store.api.deleteSpace(s.id)
                     await load()
                 }
@@ -257,7 +257,7 @@ private struct SpaceEditor: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { done(false) }.keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    action.run(fallback: "The space wasn't saved. Try again.") {
+                    action.run(fallback: String(localized: "The space wasn't saved. Try again.")) {
                         _ = try await store.api.saveSpace(id: draft.id, name: draft.name.trimmingCharacters(in: .whitespaces), color: draft.color,
                                                           mailboxIds: store.mailboxes.map(\.id).filter { draft.mailboxIds.contains($0) })
                         done(true)
@@ -334,7 +334,7 @@ struct TagsPane: View {
         .task { await load() }
         .confirmationDialog("Delete the tag “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { tg in
             Button("Delete Tag", role: .destructive) {
-                action.run(fallback: "The tag wasn't deleted. Try again.") {
+                action.run(fallback: String(localized: "The tag wasn't deleted. Try again.")) {
                     try await store.api.deleteTag(tg.id)
                     await load()
                 }
@@ -348,8 +348,8 @@ struct TagsPane: View {
     private func count(_ tg: Tag) -> Int { session.store?.counts.tags[tg.id]?.total ?? 0 }
 
     private func colorName(_ hex: String) -> String {
-        let names = ["#e0623f": "Orange", "#d9467a": "Pink", "#8b5cf6": "Purple", "#4b63e6": "Indigo", "#0ea5e9": "Sky",
-                     "#169873": "Green", "#65a30d": "Lime", "#c98a06": "Amber", "#64748b": "Slate"]
+        let names = ["#e0623f": String(localized: "Orange"), "#d9467a": String(localized: "Pink"), "#8b5cf6": String(localized: "Purple"), "#4b63e6": String(localized: "Indigo"), "#0ea5e9": String(localized: "Sky"),
+                     "#169873": String(localized: "Green"), "#65a30d": String(localized: "Lime"), "#c98a06": String(localized: "Amber"), "#64748b": String(localized: "Slate")]
         return names[hex.lowercased()] ?? hex
     }
 
@@ -373,7 +373,7 @@ struct TagsPane: View {
     private func add() {
         let n = newName.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return }
-        action.run(fallback: "The tag wasn't added. Try again.") {
+        action.run(fallback: String(localized: "The tag wasn't added. Try again.")) {
             let count = tags.value?.count ?? 0
             _ = try await store.api.createTag(name: String(n.prefix(60)), color: SettingsPalette.swatches[count % SettingsPalette.swatches.count])
             newName = ""
@@ -402,9 +402,9 @@ struct SendersPane: View {
                     let c = SenderFilter.counts(senders.value ?? [])
                     Text("All").tag(SenderFilter.all)
                     Text(label("VIP", c[.vip] ?? 0)).tag(SenderFilter.vip)
-                    Text(label("Blocked", c[.blocked] ?? 0)).tag(SenderFilter.blocked)
-                    Text(label("Images", c[.images] ?? 0)).tag(SenderFilter.images)
-                    Text(label("Screener", c[.screened] ?? 0)).tag(SenderFilter.screened)
+                    Text(label(String(localized: "Blocked"), c[.blocked] ?? 0)).tag(SenderFilter.blocked)
+                    Text(label(String(localized: "Images"), c[.images] ?? 0)).tag(SenderFilter.images)
+                    Text(label(String(localized: "Screener"), c[.screened] ?? 0)).tag(SenderFilter.screened)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -450,29 +450,29 @@ struct SendersPane: View {
     private func label(_ text: String, _ n: Int) -> String { n > 0 ? "\(text) \(n)" : text }
 
     private func row(_ s: SettingsSender) -> some View {
-        let states = [s.vip ? "VIP" : nil, s.blocked ? "Blocked" : nil, s.allowImages ? "Always show images" : nil,
-                      s.screenDecision == true ? "Let in" : nil, s.screenDecision == false ? "Screened out" : nil].compactMap { $0 }
+        let states = [s.vip ? "VIP" : nil, s.blocked ? String(localized: "Blocked") : nil, s.allowImages ? String(localized: "Always show images") : nil,
+                      s.screenDecision == true ? String(localized: "Let in") : nil, s.screenDecision == false ? String(localized: "Screened out") : nil].compactMap { $0 }
         return HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(s.email).lineLimit(1).truncationMode(.middle)
-                Text(states.isEmpty ? "Nothing set" : states.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                Text(states.isEmpty ? String(localized: "Nothing set") : states.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            toggle("VIP", "crown", s.vip) { change(s, vip: !s.vip, message: s.vip ? "\(s.email) is no longer a VIP" : "\(s.email) is now a VIP") }
-            toggle("Blocked", "nosign", s.blocked, onSymbol: "nosign") {
-                change(s, blocked: !s.blocked, message: s.blocked ? "Unblocked \(s.email). Their mail comes to your Inbox again." : "Blocked \(s.email). Their mail goes to Spam from now on.")
+            toggle("VIP", "crown", s.vip) { change(s, vip: !s.vip, message: s.vip ? String(localized: "\(s.email) is no longer a VIP") : String(localized: "\(s.email) is now a VIP")) }
+            toggle(String(localized: "Blocked"), "nosign", s.blocked, onSymbol: "nosign") {
+                change(s, blocked: !s.blocked, message: s.blocked ? String(localized: "Unblocked \(s.email). Their mail comes to your Inbox again.") : String(localized: "Blocked \(s.email). Their mail goes to Spam from now on."))
             }
-            toggle("Images", "photo", s.allowImages) {
-                change(s, images: !s.allowImages, message: s.allowImages ? "Images from \(s.email) are no longer shown by themselves" : "Images from \(s.email) are always shown")
+            toggle(String(localized: "Images"), "photo", s.allowImages) {
+                change(s, images: !s.allowImages, message: s.allowImages ? String(localized: "Images from \(s.email) are no longer shown by themselves") : String(localized: "Images from \(s.email) are always shown"))
             }
             if let d = s.screenDecision {
                 Button(d ? "Screen Out" : "Let In") {
-                    change(s, screening: d ? .blocked : .allowed, message: d ? "\(s.email) is screened out" : "\(s.email) can reach your Inbox")
+                    change(s, screening: d ? .blocked : .allowed, message: d ? String(localized: "\(s.email) is screened out") : String(localized: "\(s.email) can reach your Inbox"))
                 }
             }
             if s.vip || s.blocked || s.allowImages {
                 Button("Clear") {
-                    change(s, vip: s.vip ? false : nil, blocked: s.blocked ? false : nil, images: s.allowImages ? false : nil, message: "Cleared the settings for \(s.email)")
+                    change(s, vip: s.vip ? false : nil, blocked: s.blocked ? false : nil, images: s.allowImages ? false : nil, message: String(localized: "Cleared the settings for \(s.email)"))
                 }
                 .buttonStyle(.borderless)
             }
@@ -493,7 +493,7 @@ struct SendersPane: View {
     private func change(_ s: SettingsSender, vip: Bool? = nil, blocked: Bool? = nil, images: Bool? = nil, screening: SettingsSender.Screening? = nil, message: String, isUndo: Bool = false) {
         keep.insert(s.id)
         let before = s
-        action.run(fallback: "That wasn't saved. Try again.") {
+        action.run(fallback: String(localized: "That wasn't saved. Try again.")) {
             let next = try await store.api.updateSender(email: s.email, vip: vip, blocked: blocked, allowImages: images, screening: screening)
             if case .loaded(var all) = senders {
                 if let i = all.firstIndex(where: { $0.id == next.id || $0.email.lowercased() == next.email.lowercased() }) { all[i] = next } else { all.append(next) }
@@ -598,7 +598,7 @@ struct SplitInboxPane: View {
         .task { await load() }
         .confirmationDialog("Delete the tab “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { s in
             Button("Delete Tab", role: .destructive) {
-                action.run(fallback: "The tab wasn't deleted. Try again.") { try await store.api.deleteSplit(s.id); await load() }
+                action.run(fallback: String(localized: "The tab wasn't deleted. Try again.")) { try await store.api.deleteSplit(s.id); await load() }
             }
         } message: { _ in
             Text("Only the tab is deleted. Its mail stays in your Inbox.")
@@ -610,7 +610,7 @@ struct SplitInboxPane: View {
     }
 
     private func add() {
-        action.run(fallback: "The tab wasn't added. Try again.") {
+        action.run(fallback: String(localized: "The tab wasn't added. Try again.")) {
             _ = try await store.api.createSplit(name: String(name.trimmingCharacters(in: .whitespaces).prefix(40)), query: query.trimmingCharacters(in: .whitespaces))
             name = ""; query = ""
             await load()
@@ -669,7 +669,7 @@ struct TemplatesPane: View {
         .sheet(isPresented: $creating) { TemplateEditor(template: nil) { if $0 { Task { await load() } } } }
         .confirmationDialog("Delete the template “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { tp in
             Button("Delete Template", role: .destructive) {
-                action.run(fallback: "The template wasn't deleted. Try again.") { try await store.api.deleteTemplate(tp.id); await load() }
+                action.run(fallback: String(localized: "The template wasn't deleted. Try again.")) { try await store.api.deleteTemplate(tp.id); await load() }
             }
         } message: { _ in
             Text("Its text is gone for good. Messages you already wrote with it stay as they are.")
@@ -710,7 +710,7 @@ private struct TemplateEditor: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    action.run(fallback: "The template wasn't saved. Try again.") {
+                    action.run(fallback: String(localized: "The template wasn't saved. Try again.")) {
                         _ = try await store.api.saveTemplate(id: template?.id, name: name.trimmingCharacters(in: .whitespaces),
                                                              shortcut: shortcut.hasPrefix(";") ? String(shortcut.dropFirst()) : shortcut,
                                                              subject: subject.trimmingCharacters(in: .whitespaces), html: body_.html)

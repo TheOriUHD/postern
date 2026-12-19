@@ -7,7 +7,7 @@ import UIKit
 // backgrounds and type, the account's accent colour, tinted initials and soft chips.
 
 enum DeviceName {
-    @MainActor static var current: String { "Postern on \(UIDevice.current.name)" }
+    @MainActor static var current: String { String(localized: "Postern on \(UIDevice.current.name)") }
 }
 
 extension Color {
@@ -171,7 +171,7 @@ final class Toasts {
     struct Toast: Identifiable {
         let id = UUID()
         let text: String
-        var action = "Undo"
+        var action = String(localized: "Undo")
         let undo: (@MainActor () -> Void)?
     }
 

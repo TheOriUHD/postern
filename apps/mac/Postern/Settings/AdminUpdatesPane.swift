@@ -49,7 +49,7 @@ struct AdminUpdatesPane: View {
                         if v.canUpdateNow {
                             Button("Update Now") {
                                 let from = st.current
-                                act(fallback: "The update didn't start.") {
+                                act(fallback: String(localized: "The update didn't start.")) {
                                     let next = try await store.api.adminInstallUpdate()
                                     installingFrom = from
                                     return next
@@ -73,13 +73,13 @@ struct AdminUpdatesPane: View {
             }
             Section {
                 if v.showAuto {
-                    Toggle(isOn: Binding(get: { st.auto }, set: { on in act(fallback: "That wasn't saved.") { try await store.api.adminSetUpdates(auto: on) } })) {
+                    Toggle(isOn: Binding(get: { st.auto }, set: { on in act(fallback: String(localized: "That wasn't saved.")) { try await store.api.adminSetUpdates(auto: on) } })) {
                         Text("Update automatically")
                         Text("New versions install when nobody is sending mail. Apps show that the Hub is updating.")
                     }
                     .disabled(!st.canInstall || action.busy)
                 }
-                Picker(selection: Binding(get: { st.channel }, set: { c in act(fallback: "That wasn't saved.") { try await store.api.adminSetUpdates(channel: c) } })) {
+                Picker(selection: Binding(get: { st.channel }, set: { c in act(fallback: String(localized: "That wasn't saved.")) { try await store.api.adminSetUpdates(channel: c) } })) {
                     Text("Stable").tag("stable")
                     Text("Beta").tag("beta")
                 } label: {
@@ -104,7 +104,7 @@ struct AdminUpdatesPane: View {
         .formStyle(.grouped)
     }
 
-    private func act(fallback: String = "Couldn't check for updates.", _ work: @escaping @MainActor () async throws -> HubUpdateStatus) {
+    private func act(fallback: String = String(localized: "Couldn't check for updates."), _ work: @escaping @MainActor () async throws -> HubUpdateStatus) {
         note = nil
         action.run(fallback: fallback) { status = .loaded(try await work()) }
     }
@@ -116,7 +116,7 @@ struct AdminUpdatesPane: View {
             if let from = installingFrom {
                 if st.current != from {
                     installingFrom = nil
-                    note = "Your Hub now runs version \(st.current)."
+                    note = String(localized: "Your Hub now runs version \(st.current).")
                     // The restarted Hub hasn't read the feed yet: ask, so it says "Up to date."
                     if st.latest == nil, let checked = try? await store.api.adminCheckUpdates() { st = checked }
                 } else if st.state == "failed" || (st.state == "idle" && !st.available) {

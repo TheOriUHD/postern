@@ -14,27 +14,27 @@ public enum SettingsErrorText {
         return nil
     }
 
-    public static func describe(_ e: Error, fallback: String = "Something went wrong. Try again.") -> String {
-        if isHubUnreachable(e) { return "Your Hub can't be reached right now. Try again once it's back." }
+    public static func describe(_ e: Error, fallback: String = String(localized: "Something went wrong. Try again.")) -> String {
+        if isHubUnreachable(e) { return String(localized: "Your Hub can't be reached right now. Try again once it's back.") }
         if let api = e as? APIError {
             switch api {
-            case .transport: return "Can't connect right now. Check your connection and try again."
-            case .gateway: return "The access check in front of your Hub turned this request away. Sign in again."
+            case .transport: return String(localized: "Can't connect right now. Check your connection and try again.")
+            case .gateway: return String(localized: "The access check in front of your Hub turned this request away. Sign in again.")
             case .decoding: return fallback
             case let .server(status, code, message):
                 switch code {
-                case "unauthorized": return "You've been signed out. Sign in again to continue."
-                case "rate_limited": return "Too many tries. Wait a minute, then try again."
-                case "too_large": return "That's too large to send. Try something smaller."
-                case "csrf", "gone": return "This is out of date. Close Settings and try again."
+                case "unauthorized": return String(localized: "You've been signed out. Sign in again to continue.")
+                case "rate_limited": return String(localized: "Too many tries. Wait a minute, then try again.")
+                case "too_large": return String(localized: "That's too large to send. Try something smaller.")
+                case "csrf", "gone": return String(localized: "This is out of date. Close Settings and try again.")
                 default: break
                 }
-                if status == 429 { return "Too many tries. Wait a minute, then try again." }
-                if status >= 500 || code == "internal" { return "Something went wrong on your Hub. Try again in a moment." }
+                if status == 429 { return String(localized: "Too many tries. Wait a minute, then try again.") }
+                if status >= 500 || code == "internal" { return String(localized: "Something went wrong on your Hub. Try again in a moment.") }
                 return readable(message) ?? fallback
             }
         }
-        if e is CancellationError { return "That was canceled." }
+        if e is CancellationError { return String(localized: "That was canceled.") }
         return readable(e.localizedDescription) ?? fallback
     }
 

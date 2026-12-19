@@ -56,10 +56,10 @@ struct UnlockSheet: View {
                 try await session.unlock(password: password)
                 password = ""
             } catch let e as APIError where e.status == 403 {
-                problem = "That password doesn’t unlock your mail. Try again."
+                problem = String(localized: "That password doesn’t unlock your mail. Try again.")
                 password = ""
             } catch {
-                problem = SettingsErrorText.describe(error, fallback: "Couldn’t unlock your mail. Try again.")
+                problem = SettingsErrorText.describe(error, fallback: String(localized: "Couldn’t unlock your mail. Try again."))
             }
         }
     }

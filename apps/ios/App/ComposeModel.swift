@@ -104,9 +104,9 @@ final class ComposeModel {
         let s = subject.trimmingCharacters(in: .whitespaces)
         if !s.isEmpty { return s }
         return switch replyMode {
-        case .reply, .replyAll: "Reply"
-        case .forward: "Forward"
-        case nil: "New Message"
+        case .reply, .replyAll: String(localized: "Reply")
+        case .forward: String(localized: "Forward")
+        case nil: String(localized: "New Message")
         }
     }
 
@@ -153,7 +153,7 @@ final class ComposeModel {
                 var found = store.drafts.first { $0.id == id }
                 if found == nil { found = try await store.api.drafts().first { $0.id == id } }
                 guard let d = found else {
-                    phase = .failed("This draft is gone.")
+                    phase = .failed(String(localized: "This draft is gone."))
                     return
                 }
                 created = true
@@ -400,12 +400,12 @@ final class ComposeModel {
     /// A reason not to send without asking.
     var warning: String? {
         let bad = (to + cc + bcc).map(\.email).filter { !Recipients.isAddress($0) }
-        if !bad.isEmpty { return "\(bad.joined(separator: ", ")) doesn’t look like an email address." }
-        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { return "A file couldn’t be uploaded and won’t be sent." }
-        if subject.trimmingCharacters(in: .whitespaces).isEmpty { return "This message has no subject." }
+        if !bad.isEmpty { return String(localized: "\(bad.joined(separator: ", ")) doesn’t look like an email address.") }
+        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { return String(localized: "A file couldn’t be uploaded and won’t be sent.") }
+        if subject.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "This message has no subject.") }
         let lower = text.lowercased()
         if attachments.isEmpty && !includeOriginalAttachments && ["attached", "attachment", "enclosed", "anbei", "angehängt", "im anhang"].contains(where: lower.contains) {
-            return "You mention an attachment, but none is added."
+            return String(localized: "You mention an attachment, but none is added.")
         }
         return nil
     }
@@ -413,7 +413,7 @@ final class ComposeModel {
     func send() async -> OutboxItem? {
         phase = .sending
         guard await save(force: true) else {
-            phase = .failed(saveError ?? "The draft couldn’t be saved.")
+            phase = .failed(saveError ?? String(localized: "The draft couldn’t be saved."))
             return nil
         }
         do {

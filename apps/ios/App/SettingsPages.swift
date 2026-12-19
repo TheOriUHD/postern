@@ -7,8 +7,8 @@ struct AppearanceSettings: View {
     let model: SettingsModel
 
     private static let accents = [
-        ("Blue", "#3B6CF6"), ("Violet", "#6B4DF2"), ("Red", "#E5484D"), ("Orange", "#F76B15"),
-        ("Green", "#30A46C"), ("Teal", "#12A594"), ("Pink", "#D6409F"), ("Graphite", "#646E82"),
+        (String(localized: "Blue"), "#3B6CF6"), (String(localized: "Violet"), "#6B4DF2"), (String(localized: "Red"), "#E5484D"), (String(localized: "Orange"), "#F76B15"),
+        (String(localized: "Green"), "#30A46C"), (String(localized: "Teal"), "#12A594"), (String(localized: "Pink"), "#D6409F"), (String(localized: "Graphite"), "#646E82"),
     ]
 
     var body: some View {
@@ -103,8 +103,8 @@ struct AccountScreen: View {
             Section {
                 LabeledContent("Email", value: user?.email ?? model.store.user?.email ?? "")
                 if let user {
-                    LabeledContent("Role", value: user.isAdmin ? "Administrator" : "Member")
-                    LabeledContent("Two-step sign-in", value: user.totpEnabled ? "On" : "Off")
+                    LabeledContent("Role", value: user.isAdmin ? String(localized: "Administrator") : String(localized: "Member"))
+                    LabeledContent("Two-step sign-in", value: user.totpEnabled ? "On" : String(localized: "Off"))
                     LabeledContent("Passkeys", value: String(user.passkeyCount))
                 }
                 if let hubURL {
@@ -129,9 +129,9 @@ struct AccountScreen: View {
             do {
                 user = try await model.store.api.updateAccount(name: name.trimmingCharacters(in: .whitespaces), email: nil, currentPassword: nil)
                 await model.store.pull()
-                model.report("Name updated")
+                model.report(String(localized: "Name updated"))
             } catch {
-                model.report("Your name couldn’t be saved: \(error.localizedDescription)")
+                model.report(String(localized: "Your name couldn’t be saved: \(error.localizedDescription)"))
             }
         }
     }
@@ -143,23 +143,23 @@ struct SecurityLogScreen: View {
     @State private var problem: String?
 
     private static let labels = [
-        "login": "Signed in", "login_failed": "Sign-in failed", "logout": "Signed out",
-        "device_paired": "Device connected", "device_revoked": "Device signed out",
-        "password_changed": "Password changed", "totp_enabled": "Two-step sign-in turned on",
-        "totp_disabled": "Two-step sign-in turned off", "passkey_added": "Passkey added",
-        "passkey_removed": "Passkey removed", "mailbox_added": "Mailbox added",
-        "mailbox_removed": "Mailbox removed", "export": "Data exported",
-        "vault_access": "Mailbox sign-ins sent to one of your devices",
-        "encryption_enabled": "Encryption password turned on",
-        "encryption_disabled": "Encryption password turned off",
-        "password_recovered": "New password set with the recovery key",
-        "recovery_failed": "Failed attempt with a recovery key",
+        "login": String(localized: "Signed in"), "login_failed": String(localized: "Sign-in failed"), "logout": String(localized: "Signed out"),
+        "device_paired": String(localized: "Device connected"), "device_revoked": String(localized: "Device signed out"),
+        "password_changed": String(localized: "Password changed"), "totp_enabled": String(localized: "Two-step sign-in turned on"),
+        "totp_disabled": String(localized: "Two-step sign-in turned off"), "passkey_added": String(localized: "Passkey added"),
+        "passkey_removed": String(localized: "Passkey removed"), "mailbox_added": String(localized: "Mailbox added"),
+        "mailbox_removed": String(localized: "Mailbox removed"), "export": String(localized: "Data exported"),
+        "vault_access": String(localized: "Mailbox sign-ins sent to one of your devices"),
+        "encryption_enabled": String(localized: "Encryption password turned on"),
+        "encryption_disabled": String(localized: "Encryption password turned off"),
+        "password_recovered": String(localized: "New password set with the recovery key"),
+        "recovery_failed": String(localized: "Failed attempt with a recovery key"),
     ]
 
     var body: some View {
         List(events ?? []) { e in
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.labels[e.kind] ?? "Account activity")
+                Text(Self.labels[e.kind] ?? String(localized: "Account activity"))
                     .foregroundStyle(e.kind == "login_failed" ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                 Text([e.at.map(MailDate.long), e.deviceName, e.ip].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.footnote)
@@ -205,9 +205,9 @@ struct AboutScreen: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Mail is loaded", value: onDevice ? "On \(EngineHost.thisDevice)" : "Through your Hub")
+                LabeledContent("Mail is loaded", value: onDevice ? String(localized: "On \(EngineHost.thisDevice)") : String(localized: "Through your Hub"))
                 if onDevice, !store.hubOnline {
-                    LabeledContent("Your Hub", value: "Can’t be reached")
+                    LabeledContent("Your Hub", value: String(localized: "Can’t be reached"))
                 }
             } header: {
                 Text("Your mail")
@@ -218,13 +218,13 @@ struct AboutScreen: View {
             }
             Section("Your Hub") {
                 LabeledContent("Name", value: store.hub?.name ?? "—")
-                LabeledContent("Address", value: hubURL?.host() ?? "Demo")
+                LabeledContent("Address", value: hubURL?.host() ?? String(localized: "Demo"))
                 LabeledContent("Version", value: store.hub?.version ?? "—")
                 if let hubURL { Button("Open Your Hub in a Browser", systemImage: "safari") { openURL(hubURL) } }
             }
             Section("Details") {
                 LabeledContent("App version", value: "\(info("CFBundleShortVersionString")) (\(info("CFBundleVersion")))")
-                LabeledContent("Connection", value: store.connection == .online ? "Connected" : store.connection == .offline ? "Not connected" : "Connecting…")
+                LabeledContent("Connection", value: store.connection == .online ? String(localized: "Connected") : store.connection == .offline ? String(localized: "Not connected") : String(localized: "Connecting…"))
             }
         }
         .navigationTitle("About")

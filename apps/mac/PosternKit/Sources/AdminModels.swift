@@ -41,8 +41,9 @@ public struct AdminStatus: Decodable, Sendable, Hashable {
     public var uptimeText: String {
         let d = uptimeSeconds / 86400
         let h = (uptimeSeconds % 86400) / 3600
-        func n(_ v: Int, _ one: String, _ many: String) -> String { v == 1 ? "1 \(one)" : "\(v) \(many)" }
-        return d > 0 ? "\(n(d, "day", "days")), \(n(h, "hour", "hours"))" : h > 0 ? n(h, "hour", "hours") : "Less than an hour"
+        func days(_ v: Int) -> String { String(localized: "\(v) days") }
+        func hours(_ v: Int) -> String { String(localized: "\(v) hours") }
+        return d > 0 ? "\(days(d)), \(hours(h))" : h > 0 ? hours(h) : String(localized: "Less than an hour")
     }
 }
 

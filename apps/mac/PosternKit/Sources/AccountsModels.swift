@@ -77,25 +77,25 @@ public struct AccountsSecurityEvent: Codable, Sendable, Hashable, Identifiable {
     /// The web's EVENT_LABEL, word for word.
     public var label: String {
         switch kind {
-        case "login": "Signed in"
-        case "login_failed": "Failed sign-in attempt"
-        case "logout": "Signed out"
-        case "device_paired": "Device connected"
-        case "device_revoked": "Device signed out"
-        case "password_changed": "Password changed"
-        case "totp_enabled": "Two-step verification turned on"
-        case "totp_disabled": "Two-step verification turned off"
-        case "passkey_added": "Passkey added"
-        case "passkey_removed": "Passkey removed"
-        case "mailbox_added": "Mailbox added"
-        case "mailbox_removed": "Mailbox removed"
-        case "export": "Settings exported"
-        case "vault_access": "Mailbox sign-ins sent to one of your devices"
-        case "encryption_enabled": "Encryption password turned on"
-        case "encryption_disabled": "Encryption password turned off"
-        case "password_recovered": "New password set with the recovery key"
-        case "recovery_failed": "Failed attempt with a recovery key"
-        default: "Account activity"
+        case "login": String(localized: "Signed in")
+        case "login_failed": String(localized: "Failed sign-in attempt")
+        case "logout": String(localized: "Signed out")
+        case "device_paired": String(localized: "Device connected")
+        case "device_revoked": String(localized: "Device signed out")
+        case "password_changed": String(localized: "Password changed")
+        case "totp_enabled": String(localized: "Two-step verification turned on")
+        case "totp_disabled": String(localized: "Two-step verification turned off")
+        case "passkey_added": String(localized: "Passkey added")
+        case "passkey_removed": String(localized: "Passkey removed")
+        case "mailbox_added": String(localized: "Mailbox added")
+        case "mailbox_removed": String(localized: "Mailbox removed")
+        case "export": String(localized: "Settings exported")
+        case "vault_access": String(localized: "Mailbox sign-ins sent to one of your devices")
+        case "encryption_enabled": String(localized: "Encryption password turned on")
+        case "encryption_disabled": String(localized: "Encryption password turned off")
+        case "password_recovered": String(localized: "New password set with the recovery key")
+        case "recovery_failed": String(localized: "Failed attempt with a recovery key")
+        default: String(localized: "Account activity")
         }
     }
 
@@ -230,23 +230,22 @@ public struct AccountsMailboxStatusText: Sendable, Hashable {
 
     public init(status: MailboxStatus, message: String?, progress: Double) {
         switch status {
-        case .live: (text, tone, details) = ("Up to date", .ok, nil)
-        case .backfilling: (text, tone, details) = ("Downloading mail, \(Int((progress * 100).rounded()))% done", .muted, nil)
-        case .connecting: (text, tone, details) = ("Connecting…", .muted, nil)
-        case .degraded: (text, tone, details) = ("Having trouble getting new mail. Trying again automatically.", .warn, message)
-        case .authError: (text, tone, details) = ("The sign-in no longer works. Reconnect to keep getting mail.", .error, message)
-        case .paused: (text, tone, details) = ("Paused. No new mail is fetched.", .muted, nil)
-        case .unknown: (text, tone, details) = ("Checking…", .muted, nil)
+        case .live: (text, tone, details) = (String(localized: "Up to date"), .ok, nil)
+        case .backfilling: (text, tone, details) = (String(localized: "Downloading mail, \(Int((progress * 100).rounded()))% done"), .muted, nil)
+        case .connecting: (text, tone, details) = (String(localized: "Connecting…"), .muted, nil)
+        case .degraded: (text, tone, details) = (String(localized: "Having trouble getting new mail. Trying again automatically."), .warn, message)
+        case .authError: (text, tone, details) = (String(localized: "The sign-in no longer works. Reconnect to keep getting mail."), .error, message)
+        case .paused: (text, tone, details) = (String(localized: "Paused. No new mail is fetched."), .muted, nil)
+        case .unknown: (text, tone, details) = (String(localized: "Checking…"), .muted, nil)
         }
     }
 
     /// "under a minute", "5 minutes", "3 hours", "2 days" (web formatLag).
     public static func lag(_ seconds: Int) -> String {
-        func n(_ v: Int, _ one: String, _ many: String) -> String { v == 1 ? "1 \(one)" : "\(v) \(many)" }
-        if seconds < 60 { return "under a minute" }
-        if seconds < 3600 { return n(Int((Double(seconds) / 60).rounded()), "minute", "minutes") }
-        if seconds < 86400 { return n(Int((Double(seconds) / 3600).rounded()), "hour", "hours") }
-        return n(Int((Double(seconds) / 86400).rounded()), "day", "days")
+        if seconds < 60 { return String(localized: "under a minute") }
+        if seconds < 3600 { return String(localized: "\(Int((Double(seconds) / 60).rounded())) minutes") }
+        if seconds < 86400 { return String(localized: "\(Int((Double(seconds) / 3600).rounded())) hours") }
+        return String(localized: "\(Int((Double(seconds) / 86400).rounded())) days")
     }
 }
 
@@ -295,14 +294,14 @@ public struct AccountsDiscoverResult: Decodable, Sendable, Hashable {
     /// The web's methodLabel.
     public func label(for m: AccountsAuthMethod) -> String {
         if provider == "microsoft" {
-            if m == .oauth { return "Sign in with Microsoft" }
-            if m == .oauthDevice, authMethods.contains(.oauth) { return "Sign in with Microsoft using a code" }
+            if m == .oauth { return String(localized: "Sign in with Microsoft") }
+            if m == .oauthDevice, authMethods.contains(.oauth) { return String(localized: "Sign in with Microsoft using a code") }
         }
         switch m {
-        case .oauth: return "Sign in with Google"
-        case .oauthDevice: return "Sign in with Microsoft"
-        case .password: return "Use a password"
-        case .token: return "Use an API token"
+        case .oauth: return String(localized: "Sign in with Google")
+        case .oauthDevice: return String(localized: "Sign in with Microsoft")
+        case .password: return String(localized: "Use a password")
+        case .token: return String(localized: "Use an API token")
         case .unknown: return ""
         }
     }
@@ -374,23 +373,23 @@ public enum AccountsProviderPick: String, CaseIterable, Sendable, Identifiable {
         case .google: "Google"
         case .microsoft: "Microsoft"
         case .icloud: "iCloud"
-        case .other: "Other"
+        case .other: String(localized: "Other")
         }
     }
     public var examples: String {
         switch self {
-        case .google: "Gmail, Google Workspace"
-        case .microsoft: "Outlook, Microsoft 365"
-        case .icloud: "iCloud Mail, me.com"
-        case .other: "Fastmail, Yahoo, any IMAP"
+        case .google: String(localized: "Gmail, Google Workspace")
+        case .microsoft: String(localized: "Outlook, Microsoft 365")
+        case .icloud: String(localized: "iCloud Mail, me.com")
+        case .other: String(localized: "Fastmail, Yahoo, any IMAP")
         }
     }
     public var field: String {
         switch self {
-        case .google: "Your Google address"
-        case .microsoft: "Your Microsoft address"
-        case .icloud: "Your iCloud address"
-        case .other: "Email address"
+        case .google: String(localized: "Your Google address")
+        case .microsoft: String(localized: "Your Microsoft address")
+        case .icloud: String(localized: "Your iCloud address")
+        case .other: String(localized: "Email address")
         }
     }
     public var placeholder: String {

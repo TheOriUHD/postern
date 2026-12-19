@@ -61,7 +61,7 @@ struct BodyInput: UIViewRepresentable {
         view.isScrollEnabled = false
         view.textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         view.textContainer.lineFragmentPadding = 0
-        view.accessibilityLabel = "Message"
+        view.accessibilityLabel = String(localized: "Message")
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         editor.view = view
         return view

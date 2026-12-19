@@ -8,6 +8,8 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  developmentLanguage: en
+  knownRegions: [en, de]
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -16,6 +18,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "3"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: NO
 targets:
   Postern:
     type: application
@@ -25,6 +30,8 @@ targets:
       - path: Resources/Assets.xcassets
       - path: Resources/PrivacyInfo.xcprivacy
       - path: Resources/demo.json
+      - path: Resources/Localizable.xcstrings
+      - path: Resources/InfoPlist.xcstrings
     dependencies:
       - target: PosternKit
       - target: PosternNotificationService

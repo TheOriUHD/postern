@@ -15,49 +15,60 @@ public enum SettingsShortcuts {
 
     public static let groups = ["Navigation", "Conversation", "Compose", "Go to", "App"]
 
+    /// The group's name for display (the ids above are what the definitions use).
+    public static func groupTitle(_ group: String) -> String {
+        switch group {
+        case "Navigation": String(localized: "Navigation")
+        case "Conversation": String(localized: "Conversation")
+        case "Compose": String(localized: "Compose")
+        case "Go to": String(localized: "Go to")
+        default: String(localized: "App")
+        }
+    }
+
     public static let all: [Def] = [
-        Def(id: "nav.next", label: "Next conversation", group: "Navigation", keys: "j"),
-        Def(id: "nav.prev", label: "Previous conversation", group: "Navigation", keys: "k"),
-        Def(id: "nav.open", label: "Open conversation", group: "Navigation", keys: "o"),
-        Def(id: "nav.back", label: "Back to list", group: "Navigation", keys: "u"),
-        Def(id: "nav.search", label: "Search", group: "Navigation", keys: "/"),
-        Def(id: "select.toggle", label: "Select conversation", group: "Navigation", keys: "x"),
-        Def(id: "select.all", label: "Select all", group: "Navigation", keys: "mod+a"),
-        Def(id: "thread.archive", label: "Archive", group: "Conversation", keys: "e"),
+        Def(id: "nav.next", label: String(localized: "Next conversation"), group: "Navigation", keys: "j"),
+        Def(id: "nav.prev", label: String(localized: "Previous conversation"), group: "Navigation", keys: "k"),
+        Def(id: "nav.open", label: String(localized: "Open conversation"), group: "Navigation", keys: "o"),
+        Def(id: "nav.back", label: String(localized: "Back to list"), group: "Navigation", keys: "u"),
+        Def(id: "nav.search", label: String(localized: "Search"), group: "Navigation", keys: "/"),
+        Def(id: "select.toggle", label: String(localized: "Select conversation"), group: "Navigation", keys: "x"),
+        Def(id: "select.all", label: String(localized: "Select all"), group: "Navigation", keys: "mod+a"),
+        Def(id: "thread.archive", label: String(localized: "Archive"), group: "Conversation", keys: "e"),
         Def(id: "thread.trash", label: "Move to Trash", group: "Conversation", keys: "#"),
-        Def(id: "thread.spam", label: "Report spam", group: "Conversation", keys: "!"),
-        Def(id: "thread.star", label: "Star or unstar", group: "Conversation", keys: "s"),
-        Def(id: "thread.snooze", label: "Snooze", group: "Conversation", keys: "h"),
-        Def(id: "thread.followUp", label: "Set a follow-up", group: "Conversation", keys: "shift+h"),
-        Def(id: "thread.pin", label: "Pin or unpin", group: "Conversation", keys: "p"),
-        Def(id: "thread.mute", label: "Mute", group: "Conversation", keys: "m"),
-        Def(id: "thread.move", label: "Move to folder", group: "Conversation", keys: "v"),
-        Def(id: "thread.tag", label: "Tag", group: "Conversation", keys: "l"),
-        Def(id: "thread.read", label: "Mark as read", group: "Conversation", keys: "shift+i"),
-        Def(id: "thread.unread", label: "Mark as unread", group: "Conversation", keys: "shift+u"),
-        Def(id: "app.undo", label: "Undo the last action", group: "Conversation", keys: "z", alt: ["mod+z"]),
-        Def(id: "thread.reply", label: "Reply", group: "Compose", keys: "r"),
-        Def(id: "thread.replyAll", label: "Reply all", group: "Compose", keys: "a"),
-        Def(id: "thread.forward", label: "Forward", group: "Compose", keys: "f"),
-        Def(id: "compose.new", label: "New message", group: "Compose", keys: "c"),
-        Def(id: "compose.send", label: "Send", group: "Compose", keys: "mod+enter", rebindable: false),
-        Def(id: "go.inbox", label: "Go to Inbox", group: "Go to", keys: "g i"),
-        Def(id: "go.starred", label: "Go to Starred", group: "Go to", keys: "g s"),
-        Def(id: "go.snoozed", label: "Go to Snoozed", group: "Go to", keys: "g z"),
-        Def(id: "go.sent", label: "Go to Sent", group: "Go to", keys: "g t"),
-        Def(id: "go.drafts", label: "Go to Drafts", group: "Go to", keys: "g d"),
-        Def(id: "go.archive", label: "Go to Archive", group: "Go to", keys: "g e"),
-        Def(id: "go.all", label: "Go to All mail", group: "Go to", keys: "g a"),
-        Def(id: "go.settings", label: "Open settings", group: "Go to", keys: "g ,"),
-        Def(id: "app.palette", label: "Command palette", group: "App", keys: "mod+k"),
-        Def(id: "app.help", label: "Keyboard shortcuts", group: "App", keys: "?"),
-        Def(id: "app.sidebar", label: "Show or hide the sidebar", group: "App", keys: "mod+.", alt: ["mod+\\"]),
+        Def(id: "thread.spam", label: String(localized: "Report spam"), group: "Conversation", keys: "!"),
+        Def(id: "thread.star", label: String(localized: "Star or unstar"), group: "Conversation", keys: "s"),
+        Def(id: "thread.snooze", label: String(localized: "Snooze"), group: "Conversation", keys: "h"),
+        Def(id: "thread.followUp", label: String(localized: "Set a follow-up"), group: "Conversation", keys: "shift+h"),
+        Def(id: "thread.pin", label: String(localized: "Pin or unpin"), group: "Conversation", keys: "p"),
+        Def(id: "thread.mute", label: String(localized: "Mute"), group: "Conversation", keys: "m"),
+        Def(id: "thread.move", label: String(localized: "Move to folder"), group: "Conversation", keys: "v"),
+        Def(id: "thread.tag", label: String(localized: "Tag"), group: "Conversation", keys: "l"),
+        Def(id: "thread.read", label: String(localized: "Mark as read"), group: "Conversation", keys: "shift+i"),
+        Def(id: "thread.unread", label: String(localized: "Mark as unread"), group: "Conversation", keys: "shift+u"),
+        Def(id: "app.undo", label: String(localized: "Undo the last action"), group: "Conversation", keys: "z", alt: ["mod+z"]),
+        Def(id: "thread.reply", label: String(localized: "Reply"), group: "Compose", keys: "r"),
+        Def(id: "thread.replyAll", label: String(localized: "Reply all"), group: "Compose", keys: "a"),
+        Def(id: "thread.forward", label: String(localized: "Forward"), group: "Compose", keys: "f"),
+        Def(id: "compose.new", label: String(localized: "New message"), group: "Compose", keys: "c"),
+        Def(id: "compose.send", label: String(localized: "Send"), group: "Compose", keys: "mod+enter", rebindable: false),
+        Def(id: "go.inbox", label: String(localized: "Go to Inbox"), group: "Go to", keys: "g i"),
+        Def(id: "go.starred", label: String(localized: "Go to Starred"), group: "Go to", keys: "g s"),
+        Def(id: "go.snoozed", label: String(localized: "Go to Snoozed"), group: "Go to", keys: "g z"),
+        Def(id: "go.sent", label: String(localized: "Go to Sent"), group: "Go to", keys: "g t"),
+        Def(id: "go.drafts", label: String(localized: "Go to Drafts"), group: "Go to", keys: "g d"),
+        Def(id: "go.archive", label: String(localized: "Go to Archive"), group: "Go to", keys: "g e"),
+        Def(id: "go.all", label: String(localized: "Go to All mail"), group: "Go to", keys: "g a"),
+        Def(id: "go.settings", label: String(localized: "Open settings"), group: "Go to", keys: "g ,"),
+        Def(id: "app.palette", label: String(localized: "Command palette"), group: "App", keys: "mod+k"),
+        Def(id: "app.help", label: String(localized: "Keyboard shortcuts"), group: "App", keys: "?"),
+        Def(id: "app.sidebar", label: String(localized: "Show or hide the sidebar"), group: "App", keys: "mod+.", alt: ["mod+\\"]),
     ]
 
     /// Keys that always do the same thing and can't be changed.
     public static let fixed: [Def] = [
-        Def(id: "fixed.enter", label: "Open the highlighted conversation", group: "Navigation", keys: "enter", rebindable: false),
-        Def(id: "fixed.esc", label: "Clear the selection, then close the conversation", group: "Navigation", keys: "esc", rebindable: false),
+        Def(id: "fixed.enter", label: String(localized: "Open the highlighted conversation"), group: "Navigation", keys: "enter", rebindable: false),
+        Def(id: "fixed.esc", label: String(localized: "Clear the selection, then close the conversation"), group: "Navigation", keys: "esc", rebindable: false),
     ]
 
     public static func steps(_ keys: String) -> [String] { keys.split(whereSeparator: \.isWhitespace).map(String.init) }
@@ -103,8 +114,8 @@ public enum SettingsShortcuts {
 
     /// Display tokens: "mod+k" → ["⌘", "K"]; "g i" → ["G", "then", "I"].
     public static func display(_ keys: String) -> [String] {
-        let names = ["mod": "⌘", "shift": "⇧", "alt": "⌥", "enter": "↩", "esc": "Esc", "arrowup": "↑", "arrowdown": "↓",
-                     "arrowleft": "←", "arrowright": "→", "backspace": "⌫", "delete": "⌦", "space": "Space"]
+        let names = ["mod": "⌘", "shift": "⇧", "alt": "⌥", "enter": "↩", "esc": String(localized: "Esc"), "arrowup": "↑", "arrowdown": "↓",
+                     "arrowleft": "←", "arrowright": "→", "backspace": "⌫", "delete": "⌦", "space": String(localized: "Space")]
         var out: [String] = []
         for (i, step) in steps(keys).enumerated() {
             if i > 0 { out.append("then") }

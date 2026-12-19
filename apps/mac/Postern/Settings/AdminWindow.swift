@@ -19,7 +19,7 @@ struct HubSummaryPane: View {
                         .frame(width: 52, height: 52)
                         .background(Color.brand.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(store.hub?.name ?? "Your Hub").font(.title3.weight(.semibold))
+                        Text(store.hub?.name ?? String(localized: "Your Hub")).font(.title3.weight(.semibold))
                         Text("Settings for everyone on your Hub. Only admins see this.").foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -70,10 +70,10 @@ struct AdminStatusSections: View {
             LabeledContent("Database", value: SettingsBytes.of(status.dbSizeBytes))
             LabeledContent("Mail storage", value: SettingsBytes.of(status.blobSizeBytes))
             LabeledContent("Free disk space", value: SettingsBytes.of(status.freeDiskBytes))
-            LabeledContent("Web address") { Text(status.publicUrl ?? "Not set").font(.body.monospaced()).textSelection(.enabled) }
-            LabeledContent("Secure connection (https)", value: status.tls ? "Yes" : "No")
-            LabeledContent("Phone notifications", value: status.relay.configured ? (status.relay.ok ? "Working" : "Can't be reached") : "Not set up")
-            LabeledContent("Last backup", value: status.lastBackupAt.map { SettingsDate.short($0) } ?? "Never")
+            LabeledContent("Web address") { Text(status.publicUrl ?? String(localized: "Not set")).font(.body.monospaced()).textSelection(.enabled) }
+            LabeledContent("Secure connection (https)", value: status.tls ? String(localized: "Yes") : "No")
+            LabeledContent("Phone notifications", value: status.relay.configured ? (status.relay.ok ? String(localized: "Working") : String(localized: "Can't be reached")) : String(localized: "Not set up"))
+            LabeledContent("Last backup", value: status.lastBackupAt.map { SettingsDate.short($0) } ?? String(localized: "Never"))
         }
     }
 }
@@ -85,13 +85,13 @@ enum AdminPane: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .status: "Status"
-        case .updates: "Updates"
-        case .hub: "Your Hub"
-        case .people: "People"
-        case .invites: "Invites"
-        case .signIn: "Google & Microsoft"
-        case .mailboxes: "Mailboxes"
+        case .status: String(localized: "Status")
+        case .updates: String(localized: "Updates")
+        case .hub: String(localized: "Your Hub")
+        case .people: String(localized: "People")
+        case .invites: String(localized: "Invites")
+        case .signIn: String(localized: "Google & Microsoft")
+        case .mailboxes: String(localized: "Mailboxes")
         }
     }
     var symbol: String {
@@ -194,7 +194,7 @@ private struct AdminHubPane: View {
                     Text("Shown on the sign-in page and in notifications.")
                 }
                 Picker(selection: Binding(get: { store.hub?.auth.registration ?? "invite" }, set: { v in
-                    action.run(fallback: "That wasn't saved. Try again.") { store.noteHub(try await store.api.adminUpdateHub(registration: v)); saved = true }
+                    action.run(fallback: String(localized: "That wasn't saved. Try again.")) { store.noteHub(try await store.api.adminUpdateHub(registration: v)); saved = true }
                 })) {
                     Text("By invite").tag("invite")
                     Text("Closed").tag("closed")
@@ -214,7 +214,7 @@ private struct AdminHubPane: View {
         let n = name.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty, n != store.hub?.name else { return }
         saved = false
-        action.run(fallback: "That wasn't saved. Try again.") { store.noteHub(try await store.api.adminUpdateHub(name: n)); saved = true }
+        action.run(fallback: String(localized: "That wasn't saved. Try again.")) { store.noteHub(try await store.api.adminUpdateHub(name: n)); saved = true }
     }
 }
 
@@ -281,12 +281,12 @@ private struct AdminPeoplePane: View {
         }
         .confirmationDialog("Disable \(disabling?.name ?? "")?", isPresented: Binding(get: { disabling != nil }, set: { if !$0 { disabling = nil } }), presenting: disabling) { u in
             Button("Disable", role: .destructive) {
-                action.run { _ = try await store.api.adminUpdateUser(u.id, disabled: true); note = "\(u.name) is disabled"; await load() }
+                action.run { _ = try await store.api.adminUpdateUser(u.id, disabled: true); note = String(localized: "\(u.name) is disabled"); await load() }
             }
         } message: { _ in Text("They are signed out everywhere and can't sign in until you enable them again. Their mailboxes and settings are kept.") }
         .confirmationDialog("Delete \(deleting?.name ?? "")'s account?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { u in
             Button("Delete Account", role: .destructive) {
-                action.run { try await store.api.adminDeleteUser(u.id); note = "\(u.name)'s account was deleted."; await load() }
+                action.run { try await store.api.adminDeleteUser(u.id); note = String(localized: "\(u.name)'s account was deleted."); await load() }
             }
         } message: { _ in Text("Their account, mailboxes, rules and settings are removed from this Hub. This can't be undone. Mail on their mail servers isn't touched.") }
     }
@@ -297,19 +297,19 @@ private struct AdminPeoplePane: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(u.name.ifEmpty(u.email))
-                    if u.isAdmin { SettingsChip(text: "Admin", tint: .brand) }
-                    if u.disabled { SettingsChip(text: "Disabled", tint: .red) }
-                    if u.id == store.user?.id { SettingsChip(text: "You") }
+                    if u.isAdmin { SettingsChip(text: String(localized: "Admin"), tint: .brand) }
+                    if u.disabled { SettingsChip(text: String(localized: "Disabled"), tint: .red) }
+                    if u.id == store.user?.id { SettingsChip(text: String(localized: "You")) }
                 }
-                Text([u.email, u.mailboxCount == 1 ? "1 mailbox" : "\(u.mailboxCount) mailboxes", u.totpEnabled ? "two-step verification on" : nil,
-                      u.lastSeenAt.map { "last seen \(SettingsDate.relative($0))" }].compactMap { $0 }.joined(separator: " · "))
+                Text([u.email, u.mailboxCount == 1 ? String(localized: "1 mailbox") : "\(u.mailboxCount) mailboxes", u.totpEnabled ? "two-step verification on" : nil,
+                      u.lastSeenAt.map { String(localized: "last seen \(SettingsDate.relative($0))") }].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if u.id != store.user?.id {
                 if u.disabled {
                     Button("Enable") {
-                        action.run { _ = try await store.api.adminUpdateUser(u.id, disabled: false); note = "\(u.name) can sign in again"; await load() }
+                        action.run { _ = try await store.api.adminUpdateUser(u.id, disabled: false); note = String(localized: "\(u.name) can sign in again"); await load() }
                     }
                 }
                 Menu {
@@ -348,7 +348,7 @@ private struct SettingsInviteSheet: View {
                 Text(invite.url).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-                HStack { SettingsCopyButton(text: invite.url, label: "Copy Link"); Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+                HStack { SettingsCopyButton(text: invite.url, label: String(localized: "Copy Link")); Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
             } else {
                 TextField("Their email (optional)", text: $email, prompt: Text("name@example.com"))
                 Text("With an address, only that person can use the link.").font(.caption).foregroundStyle(.secondary)
@@ -363,8 +363,8 @@ private struct SettingsInviteSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                     Button("Create Invite Link") {
                         let e = email.trimmingCharacters(in: .whitespaces)
-                        if !e.isEmpty && !SettingsEmail.isValid(e) { action.error = "Enter a full email address, or leave it empty."; return }
-                        action.run(fallback: "The invite wasn't created. Try again.") { invite = try await store.api.adminCreateInvite(email: e, role: role) }
+                        if !e.isEmpty && !SettingsEmail.isValid(e) { action.error = String(localized: "Enter a full email address, or leave it empty."); return }
+                        action.run(fallback: String(localized: "The invite wasn't created. Try again.")) { invite = try await store.api.adminCreateInvite(email: e, role: role) }
                     }
                     .keyboardShortcut(.defaultAction)
                     .disabled(action.busy)
@@ -395,11 +395,11 @@ private struct AdminInvitesPane: View {
                     ForEach(open) { i in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(i.email ?? "Anyone with the link")
-                                Text("\(i.role == "admin" ? "Admin" : "Member") · expires \(SettingsDate.relative(i.expiresAt))").font(.caption).foregroundStyle(.secondary)
+                                Text(i.email ?? String(localized: "Anyone with the link"))
+                                Text("\(i.role == "admin" ? String(localized: "Admin") : String(localized: "Member")) · expires \(SettingsDate.relative(i.expiresAt))").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            SettingsCopyButton(text: i.url, label: "Copy Link")
+                            SettingsCopyButton(text: i.url, label: String(localized: "Copy Link"))
                             Button(role: .destructive) { revoking = i } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Revoke invite")
                         }
                     }
@@ -443,17 +443,17 @@ private struct AdminProvidersPane: View {
                     SettingsExplainer("Lets people add Gmail and Outlook mailboxes by signing in. Without this they can still use an app password.")
                 }
                 Section {
-                    step(1, "In Google Cloud Console, create a project and enable the Gmail API.")
-                    step(2, "Configure the OAuth consent screen: user type External, then Publish app so its status is “In production”.",
-                         hint: "Unverified is fine for personal use (up to 100 people). Don't leave it in Testing: Google then ends the sign-in after 7 days and every Gmail mailbox asks to sign in again each week.")
-                    step(3, "Under Data Access, add the scope https://mail.google.com/.")
-                    step(4, "Create an OAuth client ID of type “Web application” with exactly this redirect URI:")
+                    step(1, String(localized: "In Google Cloud Console, create a project and enable the Gmail API."))
+                    step(2, String(localized: "Configure the OAuth consent screen: user type External, then Publish app so its status is “In production”."),
+                         hint: String(localized: "Unverified is fine for personal use (up to 100 people). Don't leave it in Testing: Google then ends the sign-in after 7 days and every Gmail mailbox asks to sign in again each week."))
+                    step(3, String(localized: "Under Data Access, add the scope https://mail.google.com/."))
+                    step(4, String(localized: "Create an OAuth client ID of type “Web application” with exactly this redirect URI:"))
                     HStack {
                         Text(pr.google.redirectUri).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         Spacer()
                         SettingsCopyButton(text: pr.google.redirectUri)
                     }
-                    step(5, "Paste the client ID and secret here.")
+                    step(5, String(localized: "Paste the client ID and secret here."))
                     TextField("Client ID", text: $gId).disabled(pr.google.source == "env")
                     SecureField("Client secret", text: $gSecret, prompt: Text(pr.google.hasSecret ? "••••••••" : "")).disabled(pr.google.source == "env")
                     HStack {
@@ -461,7 +461,7 @@ private struct AdminProvidersPane: View {
                         Spacer()
                         Button("Save") {
                             gSaved = false
-                            google.run(fallback: "Google sign-in wasn't saved. Try again.") {
+                            google.run(fallback: String(localized: "Google sign-in wasn't saved. Try again.")) {
                                 providers = .loaded(try await store.api.adminSetGoogle(clientId: gId.trimmingCharacters(in: .whitespaces), clientSecret: gSecret))
                                 gSecret = ""
                                 gSaved = true
@@ -473,9 +473,9 @@ private struct AdminProvidersPane: View {
                     HStack { Text("Google (Gmail)"); Spacer(); sourceChip(pr.google.source) }
                 }
                 Section {
-                    step(1, "In the Azure portal, register an app (“Accounts in any organizational directory and personal Microsoft accounts”).")
-                    step(2, "Under Authentication, enable “Allow public client flows”. People sign in with a code on Microsoft's page, so no redirect URI is needed.")
-                    step(3, "Add delegated permissions: IMAP.AccessAsUser.All, SMTP.Send, offline_access (or Mail.ReadWrite + Mail.Send for Graph).")
+                    step(1, String(localized: "In the Azure portal, register an app (“Accounts in any organizational directory and personal Microsoft accounts”)."))
+                    step(2, String(localized: "Under Authentication, enable “Allow public client flows”. People sign in with a code on Microsoft's page, so no redirect URI is needed."))
+                    step(3, String(localized: "Add delegated permissions: IMAP.AccessAsUser.All, SMTP.Send, offline_access (or Mail.ReadWrite + Mail.Send for Graph)."))
                     TextField("Application (client) ID", text: $msId).disabled(pr.microsoft.source == "env")
                     TextField("Tenant", text: $msTenant, prompt: Text("common")).disabled(pr.microsoft.source == "env")
                     HStack {
@@ -483,7 +483,7 @@ private struct AdminProvidersPane: View {
                         Spacer()
                         Button("Save") {
                             msSaved = false
-                            microsoft.run(fallback: "Microsoft sign-in wasn't saved. Try again.") {
+                            microsoft.run(fallback: String(localized: "Microsoft sign-in wasn't saved. Try again.")) {
                                 providers = .loaded(try await store.api.adminSetMicrosoft(clientId: msId.trimmingCharacters(in: .whitespaces), tenant: msTenant.trimmingCharacters(in: .whitespaces)))
                                 msSaved = true
                             }
@@ -510,7 +510,7 @@ private struct AdminProvidersPane: View {
     }
 
     private func sourceChip(_ source: String) -> some View {
-        SettingsChip(text: source == "none" ? "Not set up" : source == "env" ? "Set in the Hub's configuration" : "Set up", tint: source == "none" ? .secondary : .green)
+        SettingsChip(text: source == "none" ? String(localized: "Not set up") : source == "env" ? String(localized: "Set in the Hub's configuration") : String(localized: "Set up"), tint: source == "none" ? .secondary : .green)
     }
 
     private func load() async {

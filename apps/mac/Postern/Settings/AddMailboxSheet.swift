@@ -86,9 +86,9 @@ struct AddMailboxSheet: View {
 
     private var title: String {
         switch step {
-        case .email: provider.map { "Connect \($0.name)" } ?? "Add a mailbox"
-        case .done: "Mailbox added"
-        case .method(let d), .password(let d), .token(let d), .browser(let d, _), .device(let d, _): "Connect \(d.providerLabel)"
+        case .email: provider.map { String(localized: "Connect \($0.name)") } ?? String(localized: "Add a mailbox")
+        case .done: String(localized: "Mailbox added")
+        case .method(let d), .password(let d), .token(let d), .browser(let d, _), .device(let d, _): String(localized: "Connect \(d.providerLabel)")
         }
     }
 
@@ -184,7 +184,7 @@ struct AddMailboxSheet: View {
                         Image(systemName: m == .password || m == .token ? "key.fill" : "person.badge.shield.checkmark.fill").frame(width: 24)
                         Text(d.label(for: m))
                         Spacer()
-                        if i == 0 { SettingsChip(text: "Recommended", tint: .brand) }
+                        if i == 0 { SettingsChip(text: String(localized: "Recommended"), tint: .brand) }
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                     }
                     .padding(12)
@@ -217,8 +217,8 @@ struct AddMailboxSheet: View {
             }
             Section(isExpanded: $advanced) {
                 TextField("Username", text: $username)
-                serverFields("Incoming (IMAP)", $imap)
-                serverFields("Outgoing (SMTP)", $smtp)
+                serverFields(String(localized: "Incoming (IMAP)"), $imap)
+                serverFields(String(localized: "Outgoing (SMTP)"), $smtp)
             } header: {
                 Text("Server settings")
             }
@@ -316,7 +316,7 @@ struct AddMailboxSheet: View {
                 .padding(.vertical, 8)
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
             HStack {
-                SettingsCopyButton(text: f.userCode, label: "Copy Code")
+                SettingsCopyButton(text: f.userCode, label: String(localized: "Copy Code"))
                 Button {
                     if let url = URL(string: f.verificationUri) { NSWorkspace.shared.open(url) }
                 } label: { Label("Open \(URL(string: f.verificationUri).map { ($0.host ?? "") + $0.path } ?? f.verificationUri)", systemImage: "arrow.up.forward.app") }
@@ -338,7 +338,7 @@ struct AddMailboxSheet: View {
         let mb = store.mailboxes.first { $0.id == id }
         let done = mb?.backfillDone == true || mb?.status == .live && mb?.backfillProgress ?? 0 >= 1
         return VStack(alignment: .leading, spacing: 12) {
-            Label("\(mb?.email ?? "Your mailbox") is connected", systemImage: "checkmark.circle.fill")
+            Label("\(mb?.email ?? String(localized: "Your mailbox")) is connected", systemImage: "checkmark.circle.fill")
                 .font(.headline).foregroundStyle(.green)
             Text(done ? "All caught up. New mail arrives here and on your other devices." : "Your mail is downloading. You can start now; older messages keep arriving.")
                 .foregroundStyle(.secondary)
@@ -375,18 +375,18 @@ struct AddMailboxSheet: View {
 
     private func explain(_ e: Error) -> (String, String) {
         if SettingsErrorText.isHubUnreachable(e) {
-            return ("Your Hub can't be reached", "This step needs your Hub. Mail keeps working on this Mac. Try again once it's back.")
+            return (String(localized: "Your Hub can't be reached"), String(localized: "This step needs your Hub. Mail keeps working on this Mac. Try again once it's back."))
         }
         switch SettingsErrorText.code(e) {
         case "auth_failed":
-            return ("The sign-in was rejected", readableMessage(e) ?? "Check the password. Many providers need an app password when two-step verification is on.")
+            return (String(localized: "The sign-in was rejected"), readableMessage(e) ?? String(localized: "Check the password. Many providers need an app password when two-step verification is on."))
         case "provider_error":
-            return ("The mail server didn't answer", readableMessage(e) ?? "Check the server settings below and try again.")
+            return (String(localized: "The mail server didn't answer"), readableMessage(e) ?? String(localized: "Check the server settings below and try again."))
         case "not_configured":
-            return ("This way of signing in isn't set up on your Hub",
-                    store.isAdmin ? "Add the Google or Microsoft app details in Hub Administration, then try again." : "Ask the admin of your Hub to set it up, or use an app password instead.")
+            return (String(localized: "This way of signing in isn't set up on your Hub"),
+                    store.isAdmin ? String(localized: "Add the Google or Microsoft app details in Hub Administration, then try again.") : String(localized: "Ask the admin of your Hub to set it up, or use an app password instead."))
         default:
-            return ("That didn't work", SettingsErrorText.describe(e))
+            return (String(localized: "That didn't work"), SettingsErrorText.describe(e))
         }
     }
 
@@ -398,7 +398,7 @@ struct AddMailboxSheet: View {
     private func discover(prefer: [AccountsAuthMethod]) async {
         let addr = email.trimmingCharacters(in: .whitespaces)
         guard SettingsEmail.isValid(addr) else {
-            problem = ("Enter a full email address", "For example name@example.com.")
+            problem = (String(localized: "Enter a full email address"), String(localized: "For example name@example.com."))
             return
         }
         busy = true
@@ -423,7 +423,7 @@ struct AddMailboxSheet: View {
     private func offlineManual(_ address: String) {
         let domain = String(address.split(separator: "@").last ?? "").lowercased()
         if domain == "gmail.com" || domain == "googlemail.com" {
-            problem = ("Your Hub can't be reached", "Google sign-in needs your Hub to be reachable.")
+            problem = (String(localized: "Your Hub can't be reached"), String(localized: "Google sign-in needs your Hub to be reachable."))
             return
         }
         imap = AccountsServerConfig(host: "imap.\(domain)", port: 993, security: .tls)
@@ -431,7 +431,7 @@ struct AddMailboxSheet: View {
         username = address
         advanced = true
         step = .password(AccountsDiscoverResult(email: address, provider: "imap", providerLabel: domain, authMethods: [.password],
-                                                help: "Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This Mac connects to the mail server itself and passes the sign-in on to your Hub later."))
+                                                help: String(localized: "Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This Mac connects to the mail server itself and passes the sign-in on to your Hub later.")))
     }
 
     private func choose(_ d: AccountsDiscoverResult, _ m: AccountsAuthMethod) async {
@@ -514,10 +514,10 @@ struct AddMailboxSheet: View {
                     if let mb = s.mailbox { store.noteMailbox(mb); step = .done(mb.id) }
                     return
                 case "expired":
-                    deviceStatus = "The code expired. Start again to get a new one."
+                    deviceStatus = String(localized: "The code expired. Start again to get a new one.")
                     return
                 case "error":
-                    deviceStatus = SettingsErrorText.readable(s.message) ?? "Microsoft didn't allow access. Start again to get a new code."
+                    deviceStatus = SettingsErrorText.readable(s.message) ?? String(localized: "Microsoft didn't allow access. Start again to get a new code.")
                     return
                 default: continue
                 }

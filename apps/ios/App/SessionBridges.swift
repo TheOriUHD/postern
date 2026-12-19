@@ -67,7 +67,7 @@ struct SessionBridges: ViewModifier {
                     Task { try? await store.api.denyPairing(r.claimId) }
                 }
             } message: { r in
-                Text("“\(r.deviceName)” wants to sign in to your account\(r.code.map { " with code \($0)" } ?? ""). Approve only if that is you.")
+                Text("“\(r.deviceName)” wants to sign in to your account\(r.code.map { String(localized: " with code \($0)") } ?? ""). Approve only if that is you.")
             }
             .alert("Enter your password", isPresented: Binding(get: { needsPassword != nil }, set: { if !$0 { needsPassword = nil } }), presenting: needsPassword) { r in
                 SecureField("Password", text: $password)
@@ -144,25 +144,25 @@ struct SessionBridges: ViewModifier {
         let left = safe.all(owner: owner).filter { !ComposeModel.open.contains($0.key) }
         let saved = await store.recover(left, from: safe)
         guard let last = saved.last else { return }
-        model.toasts.show(saved.count == 1 ? "Unsent message saved to Drafts" : "\(saved.count) unsent messages saved to Drafts",
-                          action: "Open") { model.open(draft: last) }
+        model.toasts.show(saved.count == 1 ? String(localized: "Unsent message saved to Drafts") : String(localized: "\(saved.count) unsent messages saved to Drafts"),
+                          action: String(localized: "Open")) { model.open(draft: last) }
     }
 
     private func answer(_ r: DevicesPairingRequest, password given: String?) {
         password = ""
         if let expires = r.expiresAt, expires < Date() {
-            model.toasts.show("That request has expired.")
+            model.toasts.show(String(localized: "That request has expired."))
             return
         }
         Task {
             do {
                 // The account key goes along, sealed to the new device: it opens the mail without the password.
                 try await store.api.approvePairing(r.claimId, password: given, sealedAccountKey: session.sealedAccountKey(for: r))
-                model.toasts.show("\(r.deviceName) can sign in now")
+                model.toasts.show(String(localized: "\(r.deviceName) can sign in now"))
             } catch APIError.server(_, "reauth_required", _) {
                 needsPassword = r
             } catch {
-                model.toasts.show("Couldn’t approve it: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Couldn’t approve it: \(error.localizedDescription)"))
             }
         }
     }
@@ -177,7 +177,7 @@ struct SessionBridges: ViewModifier {
                 model.openThread = id
                 showConversation()
             } else {
-                model.toasts.show("That message isn’t on this device yet.")
+                model.toasts.show(String(localized: "That message isn’t on this device yet."))
             }
         }
     }
@@ -189,7 +189,7 @@ struct SessionBridges: ViewModifier {
         guard UIApplication.shared.applicationState == .active else { return }
         switch n.kind {
         case "sendFailed":
-            model.toasts.show(n.title.isEmpty ? "A message couldn’t be sent." : n.title, action: "View") {
+            model.toasts.show(n.title.isEmpty ? String(localized: "A message couldn’t be sent.") : n.title, action: String(localized: "View")) {
                 model.place = .scheduled
             }
         case "mail", "followup", "snooze":
@@ -210,7 +210,7 @@ struct SessionBridges: ViewModifier {
         if let target = MailTarget(threadId: n.threadId, messageIdHeader: n.messageIdHeader) {
             open = { push.target = target }
         }
-        let fallback = mail ? "New mail" : "Reminder"
+        let fallback = mail ? String(localized: "New mail") : String(localized: "Reminder")
         return MailBanners.Banner(
             sender: mail ? (n.from ?? Address(name: n.title, email: "")) : nil,
             title: n.title.isEmpty ? fallback : n.title,

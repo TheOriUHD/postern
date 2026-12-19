@@ -172,7 +172,7 @@ private struct CodeEntry: View {
             } header: {
                 Text("Code")
             } footer: {
-                Text(problem ?? "The code is shown under Settings, Devices, Connect a Device.")
+                Text(problem ?? String(localized: "The code is shown under Settings, Devices, Connect a Device."))
             }
             Section {
                 Button("Continue", action: go)
@@ -185,7 +185,7 @@ private struct CodeEntry: View {
 
     private func go() {
         guard let hub = PairingLink.hub(address) else {
-            problem = "That isn’t a Hub address. Over the internet it has to use HTTPS."
+            problem = String(localized: "That isn’t a Hub address. Over the internet it has to use HTTPS.")
             return
         }
         done(PairingLink(hub: hub, code: code.trimmingCharacters(in: .whitespaces).uppercased()))
@@ -274,23 +274,23 @@ private struct PairingView: View {
                                                sealedAccountKey: status.sealedAccountKey)
                     return
                 case "denied":
-                    phase = .failed("The request was declined on your other device.")
+                    phase = .failed(String(localized: "The request was declined on your other device."))
                     return
                 case "expired":
-                    phase = .failed("The request ran out of time before it was approved.")
+                    phase = .failed(String(localized: "The request ran out of time before it was approved."))
                     return
                 default:
                     continue
                 }
             }
-            if !Task.isCancelled { phase = .failed("The request ran out of time before it was approved.") }
+            if !Task.isCancelled { phase = .failed(String(localized: "The request ran out of time before it was approved.")) }
         } catch is CancellationError {
         } catch let e as APIError where e.status == 404 || e.status == 410 {
-            phase = .failed("This code has expired or was already used. Make a new one on your other device.")
+            phase = .failed(String(localized: "This code has expired or was already used. Make a new one on your other device."))
         } catch APIError.gateway {
-            phase = .failed("Your Hub has an extra access check in front of it. Scan the QR code from the Hub’s web page: it lets \(EngineHost.thisDevice) through.")
+            phase = .failed(String(localized: "Your Hub has an extra access check in front of it. Scan the QR code from the Hub’s web page: it lets \(EngineHost.thisDevice) through."))
         } catch APIError.transport {
-            phase = .failed("Can’t reach \(host). Is \(EngineHost.thisDevice) on a network that can reach your Hub?")
+            phase = .failed(String(localized: "Can’t reach \(host). Is \(EngineHost.thisDevice) on a network that can reach your Hub?"))
         } catch {
             phase = .failed(error.localizedDescription)
         }

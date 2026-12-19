@@ -47,7 +47,7 @@ struct MailboxesPane: View {
             Button("Download Again") {
                 action.run {
                     try await store.api.resyncMailbox(mb.id)
-                    notice = "Downloading \(mb.email) again."
+                    notice = String(localized: "Downloading \(mb.email) again.")
                     await store.reloadMailboxes()
                 }
             }
@@ -56,10 +56,10 @@ struct MailboxesPane: View {
         }
         .confirmationDialog("Remove \(removing?.email ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { mb in
             Button("Remove Mailbox", role: .destructive) {
-                action.run(fallback: "The mailbox wasn't removed. Try again.") {
+                action.run(fallback: String(localized: "The mailbox wasn't removed. Try again.")) {
                     try await store.api.removeMailbox(mb.id)
                     store.forgetMailbox(mb.id)
-                    notice = "\(mb.email) was removed."
+                    notice = String(localized: "\(mb.email) was removed.")
                 }
             }
         } message: { mb in
@@ -105,7 +105,7 @@ struct MailboxesPane: View {
             LabeledContent("Color") {
                 SettingsSwatches(selection: Binding(get: { mb.color }, set: { c in update(mb) { try await store.api.updateMailbox(mb.id, color: c) } }), size: 16)
             }
-            SettingsSavedField(title: "Sender name", value: mb.displayName, prompt: "Your name") { v in
+            SettingsSavedField(title: "Sender name", value: mb.displayName, prompt: String(localized: "Your name")) { v in
                 store.noteMailbox(try await store.api.updateMailbox(mb.id, displayName: v))
             }
             Picker("Notifications", selection: Binding(get: { mb.notify }, set: { n in update(mb) { try await store.api.updateMailbox(mb.id, notify: n) } })) {
@@ -119,7 +119,7 @@ struct MailboxesPane: View {
                 Button {
                     update(mb) {
                         let next = try await store.api.updateMailbox(mb.id, paused: !paused)
-                        notice = paused ? "\(mb.email) is getting mail again." : "\(mb.email) is paused. No new mail is fetched."
+                        notice = paused ? String(localized: "\(mb.email) is getting mail again.") : String(localized: "\(mb.email) is paused. No new mail is fetched.")
                         return next
                     }
                 } label: { Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill") }
@@ -136,14 +136,14 @@ struct MailboxesPane: View {
 
     private func update(_ mb: AccountsMailbox, _ work: @escaping @MainActor () async throws -> AccountsMailbox) {
         notice = nil
-        action.run(fallback: "That wasn't saved. Try again.") {
+        action.run(fallback: String(localized: "That wasn't saved. Try again.")) {
             store.noteMailbox(try await work())
         }
     }
 
     private func statusLine(_ mb: AccountsMailbox, _ st: AccountsMailboxStatusText) -> String {
         var s = "\(mb.providerLabel) · \(st.text)"
-        if mb.status == .live, let at = mb.lastSyncAt { s += " · checked \(SettingsDate.relative(at))" }
+        if mb.status == .live, let at = mb.lastSyncAt { s += String(localized: " · checked \(SettingsDate.relative(at))") }
         return s
     }
 
@@ -211,7 +211,7 @@ struct ReconnectSheet: View {
 
     private func submit() {
         guard !action.busy, oauth || !secret.isEmpty else { return }
-        action.run(fallback: "\(mailbox.email) is not reconnected.") {
+        action.run(fallback: String(localized: "\(mailbox.email) is not reconnected.")) {
             if oauth {
                 do {
                     let r = try await store.api.mailboxOAuthStart(provider: mailbox.provider == "microsoft" ? "microsoft" : "gmail",

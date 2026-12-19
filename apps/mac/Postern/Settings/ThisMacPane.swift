@@ -34,7 +34,7 @@ struct ThisMacPane: View {
             Section {
                 Toggle(isOn: Binding(get: { openAtLogin }, set: setOpenAtLogin)) {
                     Text("Open at login")
-                    Text(loginNote ?? "Postern starts when you log in, so mail and notifications arrive right away.")
+                    Text(loginNote ?? String(localized: "Postern starts when you log in, so mail and notifications arrive right away."))
                 }
             } header: {
                 Text("Startup")
@@ -56,7 +56,7 @@ struct ThisMacPane: View {
                 .accessibilityIdentifier("thisMac.menuBar")
                 Toggle(isOn: $quickCompose) {
                     Text("Quick compose shortcut")
-                    Text(hotKeyNote ?? "Press \(combo.display) in any app to write a new message.")
+                    Text(hotKeyNote ?? String(localized: "Press \(combo.display) in any app to write a new message."))
                 }
                 .accessibilityIdentifier("thisMac.quickCompose")
                 if quickCompose {
@@ -118,9 +118,9 @@ struct ThisMacPane: View {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginNote = SMAppService.mainApp.status == .requiresApproval
-                ? "Allow Postern in System Settings ▸ General ▸ Login Items to finish." : nil
+                ? String(localized: "Allow Postern in System Settings ▸ General ▸ Login Items to finish.") : nil
         } catch {
-            loginNote = "macOS didn't allow this: \(error.localizedDescription)"
+            loginNote = String(localized: "macOS didn't allow this: \(error.localizedDescription)")
         }
         openAtLogin = SMAppService.mainApp.status == .enabled || SMAppService.mainApp.status == .requiresApproval
     }

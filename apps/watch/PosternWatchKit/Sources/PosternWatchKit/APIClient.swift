@@ -14,9 +14,9 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
         switch self {
         case .server(423, "locked", _): String(localized: "Open Postern on your iPhone to unlock your mail.")
         case .server(_, _, let message): message
-        case .transport: "Can't reach your Hub."
-        case .decoding: "Your Hub sent an answer this watch can't read."
-        case .gateway: "An access gateway in front of your Hub turned the watch away."
+        case .transport: String(localized: "Can't reach your Hub.")
+        case .decoding: String(localized: "Your Hub sent an answer this watch can't read.")
+        case .gateway: String(localized: "An access gateway in front of your Hub turned the watch away.")
         }
     }
 
@@ -96,7 +96,7 @@ public final class URLSessionTransport: HubTransport {
         } catch {
             throw APIError.transport(error.localizedDescription)
         }
-        guard let http = response as? HTTPURLResponse else { throw APIError.transport("No HTTP answer") }
+        guard let http = response as? HTTPURLResponse else { throw APIError.transport(String(localized: "No HTTP answer")) }
         return HubResponse(status: http.statusCode, body: data, route: .direct)
     }
 }
@@ -227,7 +227,7 @@ public final class APIClient: Sendable {
         let batch = Batch(commands: commands.enumerated().map { i, c in c.json(id: ids?[safe: i] ?? UUID().uuidString.lowercased()) })
         let (result, route) = try await send("POST", "/api/v1/commands", json: batch, as: CommandBatchResult.self)
         if let failed = result.results.first(where: { !$0.ok }) {
-            throw APIError.server(status: 200, code: failed.error?.code ?? "internal", message: failed.error?.message ?? "The change couldn't be made.")
+            throw APIError.server(status: 200, code: failed.error?.code ?? "internal", message: failed.error?.message ?? String(localized: "The change couldn't be made."))
         }
         return route
     }

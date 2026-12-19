@@ -137,6 +137,6 @@ public enum RelayEnvelope {
         if let status = m["status"] as? Int {
             return HubResponse(status: status, body: (m["body"] as? Data) ?? Data(), route: .phone)
         }
-        throw APIError.transport((m["error"] as? String) ?? "The iPhone couldn't pass the request on.")
+        throw APIError.transport((m["error"] as? String) ?? String(localized: "The iPhone couldn't pass the request on."))
     }
 }

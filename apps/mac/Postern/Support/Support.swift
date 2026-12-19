@@ -34,7 +34,7 @@ enum DeviceName {
         let raw = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         let host = raw.replacingOccurrences(of: #"\.(local|lan|home|localdomain)$"#, with: "", options: [.regularExpression, .caseInsensitive])
             .trimmingCharacters(in: .whitespaces)
-        return host.isEmpty ? "Postern on macOS" : "Postern on \(host)"
+        return host.isEmpty ? String(localized: "Postern on macOS") : String(localized: "Postern on \(host)")
     }
 }
 

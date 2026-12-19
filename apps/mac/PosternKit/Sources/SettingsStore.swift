@@ -53,7 +53,7 @@ public final class SettingsStore {
             loadError = nil
         } catch {
             Self.log.error("settings load failed: \(String(describing: error), privacy: .public)")
-            if !loaded { loadError = SettingsErrorText.describe(error, fallback: "Your settings couldn't be loaded. Try again.") }
+            if !loaded { loadError = SettingsErrorText.describe(error, fallback: String(localized: "Your settings couldn't be loaded. Try again.")) }
         }
         await reloadMailboxes()
     }
@@ -86,7 +86,7 @@ public final class SettingsStore {
             if !patch.device.isEmpty { NotificationCenter.default.post(name: Self.deviceSettingsChanged, object: saved.device) }
         } catch {
             doc = before
-            changeError = SettingsErrorText.describe(error, fallback: "That change wasn't saved. Try again.")
+            changeError = SettingsErrorText.describe(error, fallback: String(localized: "That change wasn't saved. Try again."))
         }
     }
 

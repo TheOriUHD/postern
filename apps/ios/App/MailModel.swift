@@ -20,16 +20,16 @@ struct SmartView: Identifiable {
     let symbol: String
 
     static let all: [SmartView] = [
-        .init(id: "inbox", title: "Inbox", symbol: "tray"),
-        .init(id: "starred", title: "Starred", symbol: "star"),
-        .init(id: "snoozed", title: "Snoozed", symbol: "clock"),
-        .init(id: "followups", title: "Follow-ups", symbol: "bell.badge"),
-        .init(id: "screener", title: "Screener", symbol: "person.crop.circle.badge.questionmark"),
-        .init(id: "sent", title: "Sent", symbol: "paperplane"),
-        .init(id: "all", title: "All mail", symbol: "tray.full"),
-        .init(id: "archive", title: "Archive", symbol: "archivebox"),
-        .init(id: "spam", title: "Spam", symbol: "xmark.bin"),
-        .init(id: "trash", title: "Trash", symbol: "trash"),
+        .init(id: "inbox", title: String(localized: "Inbox"), symbol: "tray"),
+        .init(id: "starred", title: String(localized: "Starred"), symbol: "star"),
+        .init(id: "snoozed", title: String(localized: "Snoozed"), symbol: "clock"),
+        .init(id: "followups", title: String(localized: "Follow-ups"), symbol: "bell.badge"),
+        .init(id: "screener", title: String(localized: "Screener"), symbol: "person.crop.circle.badge.questionmark"),
+        .init(id: "sent", title: String(localized: "Sent"), symbol: "paperplane"),
+        .init(id: "all", title: String(localized: "All mail"), symbol: "tray.full"),
+        .init(id: "archive", title: String(localized: "Archive"), symbol: "archivebox"),
+        .init(id: "spam", title: String(localized: "Spam"), symbol: "xmark.bin"),
+        .init(id: "trash", title: String(localized: "Trash"), symbol: "trash"),
     ]
 
     static func named(_ id: String) -> SmartView? { all.first { $0.id == id } }
@@ -156,12 +156,12 @@ final class MailModel {
     var title: String {
         switch shown {
         case .view(let v): SmartView.named(v)?.title ?? v
-        case .space(let id): store.space(id)?.name ?? "Space"
-        case .mailbox(let id): store.mailbox(id)?.title ?? "Inbox"
-        case .folder(let id): store.folder(id)?.name ?? "Folder"
-        case .tag(let id): store.tag(id)?.name ?? "Tag"
-        case .drafts: "Drafts"
-        case .scheduled: "Scheduled"
+        case .space(let id): store.space(id)?.name ?? String(localized: "Space")
+        case .mailbox(let id): store.mailbox(id)?.title ?? String(localized: "Inbox")
+        case .folder(let id): store.folder(id)?.name ?? String(localized: "Folder")
+        case .tag(let id): store.tag(id)?.name ?? String(localized: "Tag")
+        case .drafts: String(localized: "Drafts")
+        case .scheduled: String(localized: "Scheduled")
         }
     }
 
@@ -225,7 +225,7 @@ final class MailModel {
             do {
                 try await store.run(commands)
             } catch {
-                toasts.show("Couldn’t change the conversation: \(error.localizedDescription)")
+                toasts.show(String(localized: "Couldn’t change the conversation: \(error.localizedDescription)"))
                 await list.refresh()
             }
         }
@@ -238,16 +238,16 @@ final class MailModel {
         }
     }
 
-    private func note(_ ids: Set<ID>, _ one: String, _ many: String) -> String {
-        ids.count == 1 ? one : "\(many) \(ids.count) conversations"
+    private func note(_ ids: Set<ID>, _ one: String, _ many: (Int) -> String) -> String {
+        ids.count == 1 ? one : many(ids.count)
     }
 
     func archive(_ ids: Set<ID>) {
-        act([.archive(threadIds: Array(ids))], note: note(ids, "Archived", "Archived"))
+        act([.archive(threadIds: Array(ids))], note: note(ids, String(localized: "Archived"), { String(localized: "Archived \($0) conversations") }))
     }
 
     func moveToInbox(_ ids: Set<ID>) {
-        act([view == "spam" ? .spam(threadIds: Array(ids), spam: false) : .moveToInbox(threadIds: Array(ids))], note: "Moved to Inbox")
+        act([view == "spam" ? .spam(threadIds: Array(ids), spam: false) : .moveToInbox(threadIds: Array(ids))], note: String(localized: "Moved to Inbox"))
     }
 
     func trash(_ ids: Set<ID>) {
@@ -255,22 +255,22 @@ final class MailModel {
             confirmDelete = ids
             return
         }
-        act([.trash(threadIds: Array(ids))], note: note(ids, "Moved to Trash", "Trashed"))
+        act([.trash(threadIds: Array(ids))], note: note(ids, String(localized: "Moved to Trash"), { String(localized: "Trashed \($0) conversations") }))
     }
 
     func deleteForever(_ ids: Set<ID>) {
         act([.delete(threadIds: Array(ids))])
-        toasts.show("Deleted forever")
+        toasts.show(String(localized: "Deleted forever"))
     }
 
     func spam(_ ids: Set<ID>) {
         let notSpam = view == "spam"
-        act([.spam(threadIds: Array(ids), spam: !notSpam)], note: notSpam ? "Moved to Inbox" : "Moved to Spam")
+        act([.spam(threadIds: Array(ids), spam: !notSpam)], note: notSpam ? String(localized: "Moved to Inbox") : String(localized: "Moved to Spam"))
     }
 
     func setRead(_ ids: Set<ID>, _ read: Bool) {
         markReadTask?.cancel()
-        act([.markRead(threadIds: Array(ids), read: read)], note: read ? "Marked as read" : "Marked as unread")
+        act([.markRead(threadIds: Array(ids), read: read)], note: read ? String(localized: "Marked as read") : String(localized: "Marked as unread"))
     }
 
     func toggleRead(_ ids: Set<ID>) {
@@ -279,29 +279,29 @@ final class MailModel {
 
     func toggleFlag(_ ids: Set<ID>) {
         let flag = !ids.compactMap(thread).allSatisfy(\.flagged)
-        act([.flag(threadIds: Array(ids), flagged: flag)], note: flag ? "Starred" : "Unstarred")
+        act([.flag(threadIds: Array(ids), flagged: flag)], note: flag ? String(localized: "Starred") : String(localized: "Unstarred"))
     }
 
     func togglePin(_ ids: Set<ID>) {
         let pin = !ids.compactMap(thread).allSatisfy(\.pinned)
-        act([.pin(threadIds: Array(ids), pinned: pin)], note: pin ? "Pinned" : "Unpinned")
+        act([.pin(threadIds: Array(ids), pinned: pin)], note: pin ? String(localized: "Pinned") : String(localized: "Unpinned"))
     }
 
     func toggleMute(_ ids: Set<ID>) {
         let mute = !ids.compactMap(thread).allSatisfy(\.muted)
         if mute {
-            act([.mute(threadIds: Array(ids), muted: true), .archive(threadIds: Array(ids))], note: "Muted. New replies skip your Inbox.")
+            act([.mute(threadIds: Array(ids), muted: true), .archive(threadIds: Array(ids))], note: String(localized: "Muted. New replies skip your Inbox."))
         } else {
-            act([.mute(threadIds: Array(ids), muted: false)], note: "Unmuted")
+            act([.mute(threadIds: Array(ids), muted: false)], note: String(localized: "Unmuted"))
         }
     }
 
     func snooze(_ ids: Set<ID>, until: Date?) {
-        act([.snooze(threadIds: Array(ids), until: until)], note: until.map { "Snoozed until \(MailDate.long($0))" } ?? "Back in your Inbox")
+        act([.snooze(threadIds: Array(ids), until: until)], note: until.map { String(localized: "Snoozed until \(MailDate.long($0))") } ?? String(localized: "Back in your Inbox"))
     }
 
     func followUp(_ ids: Set<ID>, at: Date?) {
-        act([.followUp(threadIds: Array(ids), at: at)], note: at.map { "Follow-up set for \(MailDate.long($0))" } ?? "Follow-up removed")
+        act([.followUp(threadIds: Array(ids), at: at)], note: at.map { String(localized: "Follow-up set for \(MailDate.long($0))") } ?? String(localized: "Follow-up removed"))
     }
 
     func move(_ ids: Set<ID>, to folder: Folder) {
@@ -313,7 +313,7 @@ final class MailModel {
         case .spam: .spam(threadIds: list, spam: true)
         default: .move(threadIds: list, folderId: folder.id)
         }
-        act([cmd], note: "Moved to \(folder.name)")
+        act([cmd], note: String(localized: "Moved to \(folder.name)"))
     }
 
     func perform(_ action: String, on t: ThreadSummary) {

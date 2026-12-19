@@ -12,14 +12,14 @@ struct PickerSheet: View {
             Group {
                 switch picker {
                 case .snooze(let ids):
-                    TimeList(title: "Snooze", presets: TimePresets.snooze(),
-                             remove: ids.compactMap(model.thread).contains { $0.snoozedUntil != nil } ? "Unsnooze" : nil) { date in
+                    TimeList(title: String(localized: "Snooze"), presets: TimePresets.snooze(),
+                             remove: ids.compactMap(model.thread).contains { $0.snoozedUntil != nil } ? String(localized: "Unsnooze") : nil) { date in
                         model.snooze(ids, until: date)
                         dismiss()
                     }
                 case .followUp(let ids):
-                    TimeList(title: "Follow Up", presets: TimePresets.followUp(),
-                             remove: ids.compactMap(model.thread).contains { $0.followUpAt != nil } ? "Remove Follow-up" : nil) { date in
+                    TimeList(title: String(localized: "Follow Up"), presets: TimePresets.followUp(),
+                             remove: ids.compactMap(model.thread).contains { $0.followUpAt != nil } ? String(localized: "Remove Follow-up") : nil) { date in
                         model.followUp(ids, at: date)
                         dismiss()
                     }
@@ -157,7 +157,7 @@ private struct TagList: View {
                 model.store.addTag(tag)
                 model.act([.tag(threadIds: Array(ids), tagId: tag.id, add: true)])
             } catch {
-                model.toasts.show("Couldn’t create the tag: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Couldn’t create the tag: \(error.localizedDescription)"))
             }
         }
     }

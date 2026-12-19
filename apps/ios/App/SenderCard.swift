@@ -90,7 +90,7 @@ struct SenderCard: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            action("Message", "square.and.pencil") {
+            action(String(localized: "Message"), "square.and.pencil") {
                 let to = Address(name: person.name, email: email)
                 dismiss()
                 // One sheet at a time: compose opens once the card is down.
@@ -99,18 +99,18 @@ struct SenderCard: View {
                     model.composing = ComposeRequest(kind: .mailto(MailtoLink(to: [to])))
                 }
             }
-            action("All mail", "tray.full") {
+            action(String(localized: "All mail"), "tray.full") {
                 dismiss()
                 model.showMail(from: email)
             }
-            action(copied ? "Copied" : "Copy", copied ? "checkmark" : "doc.on.doc") {
+            action(copied ? String(localized: "Copied") : String(localized: "Copy"), copied ? "checkmark" : "doc.on.doc") {
                 UIPasteboard.general.string = email
                 copied = true
                 Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
             }
             if !isMe {
                 let vip = contact?.vip == true
-                action(vip ? "VIP" : "Add VIP", vip ? "crown.fill" : "crown") { setVIP(!vip) }
+                action(vip ? "VIP" : String(localized: "Add VIP"), vip ? "crown.fill" : "crown") { setVIP(!vip) }
             }
         }
     }
@@ -236,12 +236,12 @@ struct SenderCard: View {
 
     private func setVIP(_ on: Bool) {
         contact?.vip = on
-        model.act([.senderVIP(email: email, vip: on)], note: on ? "\(name) is a VIP now" : "\(name) is no longer a VIP")
+        model.act([.senderVIP(email: email, vip: on)], note: on ? String(localized: "\(name) is a VIP now") : String(localized: "\(name) is no longer a VIP"))
     }
 
     private func setBlocked(_ on: Bool) {
         contact?.blocked = on
-        model.act([.senderBlock(email: email, blocked: on)], note: "\(on ? "Blocked" : "Unblocked") \(email)")
+        model.act([.senderBlock(email: email, blocked: on)], note: "\(on ? String(localized: "Blocked") : String(localized: "Unblocked")) \(email)")
     }
 }
 

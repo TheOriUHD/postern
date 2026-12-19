@@ -17,7 +17,7 @@ struct MailboxSettingsList: View {
                         Circle().fill(Color(hex: m.color)).frame(width: 10, height: 10)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.email).lineLimit(1)
-                            Text(m.status == .authError ? m.statusMessage ?? "Sign in again" : m.providerLabel)
+                            Text(m.status == .authError ? m.statusMessage ?? String(localized: "Sign in again") : m.providerLabel)
                                 .font(.footnote)
                                 .foregroundStyle(m.status == .authError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                         }
@@ -85,7 +85,7 @@ private struct MailboxDetail: View {
                 }
             }
         }
-        .navigationTitle(mailbox?.title ?? "Mailbox")
+        .navigationTitle(mailbox?.title ?? String(localized: "Mailbox"))
         .onAppear { name = mailbox?.displayName ?? "" }
         .sheet(isPresented: $signingIn, onDismiss: { Task { await model.store.pull(); await model.load() } }) {
             AddMailboxView(store: model.store, again: mailbox)
@@ -101,9 +101,9 @@ private extension AccountsMailbox {
 private enum ICloud {
     static let guide = URL(string: "https://docs.posternmail.app/providers/icloud/")!
     static let steps = [
-        "Tap “Create an app password” and sign in to your Apple Account.",
-        "Open Sign-In and Security → App-Specific Passwords, add one and name it Postern.",
-        "Copy the password Apple shows, come back and paste it below. Your normal Apple password won’t work.",
+        String(localized: "Tap “Create an app password” and sign in to your Apple Account."),
+        String(localized: "Open Sign-In and Security → App-Specific Passwords, add one and name it Postern."),
+        String(localized: "Copy the password Apple shows, come back and paste it below. Your normal Apple password won’t work."),
     ]
 }
 
@@ -295,7 +295,7 @@ struct AddMailboxView: View {
 
     private func server(_ label: String, _ v: Binding<AccountsServerConfig>) -> some View {
         VStack(alignment: .leading) {
-            TextField("\(label) server", text: v.host)
+            TextField(String(localized: "\(label) server"), text: v.host)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -344,7 +344,7 @@ struct AddMailboxView: View {
                 let known = Set(try await store.api.mailboxesFull().map(\.id))
                 let start = try await store.api.mailboxOAuthStart(provider: d.provider, loginHint: d.email, mailboxId: again?.id)
                 guard let url = URL(string: start.authUrl), url.scheme == "https" else {
-                    problem = "The Hub sent an address that can’t be opened."
+                    problem = String(localized: "The Hub sent an address that can’t be opened.")
                     return
                 }
                 step = .browser(url)
@@ -355,7 +355,7 @@ struct AddMailboxView: View {
                 step = .device(flow)
                 waitForDevice(flow)
             case .unknown:
-                problem = "Update Postern to use this way of signing in."
+                problem = String(localized: "Update Postern to use this way of signing in.")
             }
         } catch {
             problem = error.localizedDescription
@@ -420,7 +420,7 @@ struct AddMailboxView: View {
                     step = .done
                 } else if status.status != "pending" {
                     safari = nil
-                    problem = status.message ?? "The code expired. Start again."
+                    problem = status.message ?? String(localized: "The code expired. Start again.")
                     step = .provider
                 }
             }
