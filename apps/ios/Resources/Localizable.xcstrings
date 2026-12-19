@@ -1151,6 +1151,16 @@
         }
       }
     },
+    "Can’t send yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden noch nicht möglich"
+          }
+        }
+      }
+    },
     "Capture" : {
       "localizations" : {
         "de" : {
@@ -1177,6 +1187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cc/Bcc"
+          }
+        }
+      }
+    },
+    "Changed on another device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einem anderen Gerät geändert"
           }
         }
       }
@@ -3127,6 +3147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eine Kopie auf deinem Hub behalten und aus dem Postfach entfernen."
+          }
+        }
+      }
+    },
+    "Keep Mine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine behalten"
           }
         }
       }
@@ -6931,6 +6961,16 @@
         }
       }
     },
+    "This draft was changed on another device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Entwurf wurde auf einem anderen Gerät geändert."
+          }
+        }
+      }
+    },
     "This entry isn't in the activity log any more." : {
       "localizations" : {
         "de" : {
@@ -7667,6 +7707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eigenen Hub verwenden"
+          }
+        }
+      }
+    },
+    "Use Other Version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Version verwenden"
           }
         }
       }

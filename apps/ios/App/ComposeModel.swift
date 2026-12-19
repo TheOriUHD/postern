@@ -40,6 +40,8 @@ final class ComposeModel {
     private let request: ComposeRequest
     private(set) var phase: Phase = .loading
     private(set) var saveError: String?
+    /// A newer version of this draft was saved on another device: the user picks one.
+    private(set) var conflict: Draft?
 
     private var draftId: PosternKit.ID
     private var created = false
@@ -157,22 +159,26 @@ final class ComposeModel {
                     return
                 }
                 created = true
-                baseUpdatedAt = d.updatedAtRaw
-                identityId = d.identityId ?? store.defaultIdentity?.id
-                (to, cc, bcc, subject) = (d.to, d.cc, d.bcc, d.subject)
-                replyMode = d.replyMode
-                inReplyToMessageId = d.inReplyToMessageId
-                forwardOfMessageId = d.forwardOfMessageId
-                includeOriginalAttachments = d.includeOriginalAttachments
-                inReplyToHeader = d.inReplyToHeader
-                referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
-                take(html: d.html, reply: d.replyMode != nil)
-                attachments = d.attachments.filter { $0.contentId == nil }.map { ComposeAttachment(filename: $0.filename, size: $0.size, state: .done($0)) }
-                inlineIds = d.attachments.filter { $0.contentId != nil }.map(\.id)
+                apply(draft: d)
             } catch {
                 phase = .failed(error.localizedDescription)
             }
         }
+    }
+
+    private func apply(draft d: Draft) {
+        baseUpdatedAt = d.updatedAtRaw
+        identityId = d.identityId ?? store.defaultIdentity?.id
+        (to, cc, bcc, subject) = (d.to, d.cc, d.bcc, d.subject)
+        replyMode = d.replyMode
+        inReplyToMessageId = d.inReplyToMessageId
+        forwardOfMessageId = d.forwardOfMessageId
+        includeOriginalAttachments = d.includeOriginalAttachments
+        inReplyToHeader = d.inReplyToHeader
+        referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
+        take(html: d.html, reply: d.replyMode != nil)
+        attachments = d.attachments.filter { $0.contentId == nil }.map { ComposeAttachment(filename: $0.filename, size: $0.size, state: .done($0)) }
+        inlineIds = d.attachments.filter { $0.contentId != nil }.map(\.id)
     }
 
     private func take(html: String, reply: Bool) {
@@ -326,6 +332,8 @@ final class ComposeModel {
     private func save(force: Bool = false) async -> Bool {
         saveTask?.cancel()
         if !created && isEmpty && !force { return true }
+        // Waiting for the user to pick a version: autosaves would only hit the conflict again.
+        if conflict != nil && !force { return false }
         let saving = revision
         do {
             var body = input
@@ -336,7 +344,13 @@ final class ComposeModel {
                 } catch let e as APIError where e.isNotFound {
                     d = try await create(&body)
                 } catch let e as APIError where e.isConflict {
-                    // Changed on another device meanwhile: keep both, this one as a new draft.
+                    // Changed on another device meanwhile: ask which version to keep (as the Mac
+                    // and web do) instead of leaving two drafts. The copy on this device stays.
+                    if let other = try? await store.api.drafts().first(where: { $0.id == draftId }) {
+                        conflict = other
+                        saveError = String(localized: "Changed on another device")
+                        return false
+                    }
                     d = try await create(&body)
                 }
             } else {
@@ -352,6 +366,27 @@ final class ComposeModel {
             saveError = error.localizedDescription
             return false
         }
+    }
+
+    /// Conflict: this device's version is saved over the other one.
+    func keepMine() async {
+        guard let other = conflict else { return }
+        baseUpdatedAt = other.updatedAtRaw
+        conflict = nil
+        saveError = nil
+        await save(force: true)
+    }
+
+    /// Conflict: the other device's version replaces what is on screen.
+    func useOther() {
+        guard let other = conflict else { return }
+        conflict = nil
+        saveError = nil
+        saveTask?.cancel()
+        loadingContent = true
+        apply(draft: other)
+        loadingContent = false
+        dropCopy()
     }
 
     private func create(_ body: inout DraftInput) async throws -> Draft {
@@ -397,17 +432,22 @@ final class ComposeModel {
 
     var canSend: Bool { phase == .editing && (!(to + cc + bcc).isEmpty || [typedTo, typedCc, typedBcc].contains { $0.contains("@") }) && !attachments.contains { $0.state == .uploading } }
 
-    /// A reason not to send without asking.
-    var warning: String? {
+    /// Why the message can't go as it is (the Hub would refuse it): fixed before sending.
+    var blocker: String? {
         let bad = (to + cc + bcc).map(\.email).filter { !Recipients.isAddress($0) }
         if !bad.isEmpty { return String(localized: "\(bad.joined(separator: ", ")) doesn’t look like an email address.") }
-        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { return String(localized: "A file couldn’t be uploaded and won’t be sent.") }
-        if subject.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "This message has no subject.") }
-        let lower = text.lowercased()
-        if attachments.isEmpty && !includeOriginalAttachments && ["attached", "attachment", "enclosed", "anbei", "angehängt", "im anhang"].contains(where: lower.contains) {
-            return String(localized: "You mention an attachment, but none is added.")
-        }
         return nil
+    }
+
+    /// Every reason to ask before sending, in the order they are asked.
+    var warnings: [String] {
+        var out: [String] = []
+        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { out.append(String(localized: "A file couldn’t be uploaded and won’t be sent.")) }
+        if attachments.isEmpty && !includeOriginalAttachments && ComposeText.textMentionsAttachment(text) {
+            out.append(String(localized: "You mention an attachment, but none is added."))
+        }
+        if subject.trimmingCharacters(in: .whitespaces).isEmpty { out.append(String(localized: "This message has no subject.")) }
+        return out
     }
 
     func send() async -> OutboxItem? {
