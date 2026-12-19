@@ -252,6 +252,8 @@ const CONVERSATIONS: ThreadTpl[] = [
         { name: "Jordan Ellis", email: "jordan@northwind.studio", status: "needs-action" },
       ],
       myStatus: "needs-action",
+      description: "Walk through the new onboarding flow end to end, on a phone.",
+      timeZone: "Europe/Berlin",
       startDays: 3,
       startHour: 14,
       hours: 1,
@@ -507,6 +509,56 @@ const CONVERSATIONS: ThreadTpl[] = [
     loc: "inbox",
     followUpDays: -1,
     msgs: [{ from: "me", to: ["sofia"], body: "Hi Sofia,\n\nCould you confirm whether the January launch date is still firm? We need to lock the QA window this week." }],
+  },  {
+    mb: "personal",
+    subject: "Invitation: Family planning call (every Sunday)",
+    category: "people",
+    daysAgo: 1,
+    hour: 19,
+    invite: {
+      method: "REQUEST",
+      uid: "family-planning-sunday@ellis.family",
+      summary: "Family planning call",
+      allDay: false,
+      location: "Video call",
+      organizer: { name: "Ruth Ellis", email: "ruth.ellis@icloud.com" },
+      attendees: [
+        { name: "Ruth Ellis", email: "ruth.ellis@icloud.com", status: "accepted" },
+        { name: "Sam Ellis", email: "sam.ellis@gmail.com", status: "accepted" },
+        { name: "Jordan Ellis", email: "jordan.ellis@gmail.com", status: "needs-action" },
+      ],
+      myStatus: "needs-action",
+      recurring: true,
+      rrule: "FREQ=WEEKLY;BYDAY=SU",
+      timeZone: "Europe/Berlin",
+      description: "Our weekly half hour: who drives whom, birthdays, the cabin.",
+      startDays: 4,
+      startHour: 18,
+      hours: 0.5,
+    },
+    msgs: [{ from: "ruth", to: ["me", "sam"], body: "Let's make this a habit, every Sunday at six. Half an hour, I promise." }],
+  },
+  {
+    mb: "personal",
+    subject: "Canceled: Roof inspection",
+    category: "people",
+    daysAgo: 0,
+    hour: 8,
+    unread: true,
+    invite: {
+      method: "CANCEL",
+      uid: "roof-inspection@carterroofing.com",
+      summary: "Roof inspection",
+      allDay: false,
+      location: "Home",
+      organizer: { name: "Ben Carter", email: "ben@carterroofing.com" },
+      attendees: [{ name: "Jordan Ellis", email: "jordan.ellis@gmail.com", status: "accepted" }],
+      myStatus: "accepted",
+      startDays: 2,
+      startHour: 10,
+      hours: 2,
+    },
+    msgs: [{ from: "ben", to: ["me"], body: "Sorry, the rain moved our schedule. I'll send a new date once the forecast clears." }],
   },
 ];
 
@@ -686,6 +738,8 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     createdAt: iso(new Date(created.getTime() + i * 86400_000)),
     // Gmail deletes only the label; the other providers move a deleted folder's mail to the trash.
     folderDelete: mbDefs[k].provider === "gmail" ? "keep" : "trash",
+    // Outlook has calendar and settings access granted; Gmail can still ask for them ("Connect calendar").
+    ...(k === "work" ? { calendar: "connected" as const, mailSettings: "connected" as const } : k === "personal" ? { calendar: "available" as const, mailSettings: "available" as const } : {}),
   }));
 
   const folders: Folder[] = [];

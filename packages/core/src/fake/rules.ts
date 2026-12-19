@@ -269,6 +269,16 @@ function matchCondition(c: RuleCondition, m: Message): Tri {
       return (!!m.inReplyTo || /^(re|aw|sv|antw|wg):/i.test(m.subject)) === c.value;
     case "is_automated":
       return (!!m.listUnsubscribe || /no-?reply|notifications?@|newsletter/i.test(m.from.email)) === c.value;
+    case "age": {
+      const unit = { hours: HOUR, days: DAY, weeks: 7 * DAY, months: 30 * DAY }[c.unit];
+      const age = Date.now() - new Date(m.date).getTime();
+      return c.op === "older" ? age > c.count * unit : age < c.count * unit;
+    }
+    case "date_range": {
+      const d = new Date(m.date);
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return (!c.from || day >= c.from) && (!c.to || day <= c.to);
+    }
   }
 }
 
@@ -328,6 +338,69 @@ export class FakeRules {
   }
 
   // ── seeding
+
+  /** Quick Steps (manual rules) and a rule that runs every so often, with a little history each. */
+  private seedTriggers(work: Mailbox, home: Mailbox): void {
+    const now = this.ctx.now();
+    let order = this.ctx.rules.size;
+    const globex = [...this.ctx.folders()].find((f) => f.mailboxId === work.id && /globex/i.test(f.path));
+    const base = { enabled: true, query: "", conditions: [], exceptions: [], match: "all" as const, mode: "live" as const, steps: [] as RuleStep[], stopProcessing: false, matchCount: 0, createdAt: iso(now - 6 * DAY) };
+    const add = (r: Omit<Rule, keyof typeof base | "sortOrder"> & Partial<Rule>) => {
+      const rule = { ...base, ...r, sortOrder: order++ } as Rule;
+      this.ctx.rules.set(rule.id, rule);
+      return rule;
+    };
+    const quick: Rule[] = [
+      add({ id: "rul_qs_later", name: "Read later", mailboxIds: [], trigger: "manual", actions: { addTagIds: ["tag_later"], archive: true }, quickStep: { toolbar: true, shortcut: 1, icon: "clock" }, matchCount: 14, lastMatchedAt: iso(now - 2 * HOUR) }),
+      add({ id: "rul_qs_done", name: "Done", mailboxIds: [], trigger: "manual", actions: { markRead: true, archive: true }, quickStep: { toolbar: true, shortcut: 2, icon: "check" }, matchCount: 52, lastMatchedAt: iso(now - 40 * MIN) }),
+      ...(globex
+        ? [add({ id: "rul_qs_globex", name: "File to Globex", mailboxIds: [work.id], trigger: "manual", actions: { moveToFolderId: globex.id, addTagIds: ["tag_clients"] }, quickStep: { toolbar: false, shortcut: 3, icon: "folder" }, matchCount: 6 })]
+        : []),
+      add({ id: "rul_qs_books", name: "Send to bookkeeping", mailboxIds: [work.id], trigger: "manual", actions: {}, steps: [{ type: "forward", to: ["books@ellis-accounting.de"] }], quickStep: { toolbar: false, icon: "forward" } }),
+    ];
+    add({
+      id: "rul_periodic_newsletters",
+      name: "Archive old newsletters",
+      mailboxIds: [home.id],
+      trigger: "periodic",
+      intervalMinutes: 360,
+      folderIds: [],
+      conditions: [
+        { kind: "is_automated", value: true },
+        { kind: "age", op: "older", count: 2, unit: "weeks" },
+      ],
+      actions: { archive: true },
+      matchCount: 37,
+      lastRunAt: iso(now - 75 * MIN),
+      lastMatchedAt: iso(now - 75 * MIN),
+    });
+    // A few Quick Step runs in the activity log.
+    const msgs = [...this.ctx.messages()].filter((m) => !m.isDraft).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const extra: RuleActivity[] = [];
+    quick.slice(0, 2).forEach((r, i) => {
+      const m = msgs[i * 5 + 2];
+      if (!m) return;
+      extra.push({
+        id: `rac_${(2e9 + i).toString(36)}`,
+        ruleId: r.id,
+        ruleName: r.name,
+        mode: "live",
+        trigger: "manual",
+        mailboxId: m.mailboxId,
+        messageId: m.id,
+        threadId: m.threadId,
+        messageIdHeader: m.messageIdHeader,
+        subject: m.subject,
+        from: m.from.email,
+        action: "archive",
+        summary: "Archive",
+        outcome: "done",
+        undoable: true,
+        createdAt: iso(now - (i + 1) * 30 * MIN),
+      });
+    });
+    this.activity = [...extra.reverse(), ...this.activity].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  }
 
   /** Demo data: two rules that use the new parts, and a history for each page. */
   seed(): void {
@@ -429,6 +502,7 @@ export class FakeRules {
       t -= (1 + this.ctx.rand() * 5) * HOUR;
     }
     this.activity = entries;
+    this.seedTriggers(work, home);
 
     // Captured mail.
     const cap = (i: number, kind: RuleCustodyItem["kind"], r: Rule | undefined, ageH: number, extra: Partial<RuleCustodyItem> = {}) => {

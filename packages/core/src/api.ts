@@ -55,6 +55,14 @@ import {
   type IdentityInput,
   type Invite,
   type InviteInfo,
+  type InviteConflicts,
+  type OutOfOffice,
+  type OutOfOfficeInput,
+  type RuleImportRequest,
+  type RuleImportResult,
+  type RuleRunRequest,
+  type RuleRunResult,
+  type ServerFilterList,
   type LoginRequest,
   type Mailbox,
   type Message,
@@ -763,6 +771,10 @@ export class ApiClient {
     oauthStart: (req: OAuthStartRequest) => this.post<OAuthStartResponse>("/mailboxes/oauth/start", req),
     deviceStart: (req: DeviceFlowStartRequest) => this.post<DeviceFlowStart>("/mailboxes/oauth/device/start", req),
     deviceStatus: (flowId: ID) => this.get<DeviceFlowStatus>(`/mailboxes/oauth/device/${enc(flowId)}`, undefined, { retries: 0 }),
+    /** The mailbox's own filters at the provider (read-only). source "none" = nothing to show. */
+    serverFilters: (id: ID, signal?: AbortSignal) => this.get<ServerFilterList>(`/mailboxes/${enc(id)}/server-filters`, undefined, { signal }),
+    outOfOffice: (id: ID, signal?: AbortSignal) => this.get<OutOfOffice>(`/mailboxes/${enc(id)}/out-of-office`, undefined, { signal }),
+    setOutOfOffice: (id: ID, input: OutOfOfficeInput) => this.put<OutOfOffice>(`/mailboxes/${enc(id)}/out-of-office`, input),
   };
 
   readonly identities = {
@@ -844,6 +856,12 @@ export class ApiClient {
       this.get<MessageBody>(`/messages/${enc(id)}/body`, { remote }, { signal, timeoutMs: 120_000, retries: 1 }),
     rawUrl: (id: ID) => this.url(`/messages/${enc(id)}/raw`),
     raw: async (id: ID) => (await this.raw("GET", `/messages/${enc(id)}/raw`)).text(),
+    /** Busy times of the mailbox's own calendar around the invite. 404 without an invite. */
+    inviteConflicts: (id: ID, signal?: AbortSignal) =>
+      this.get<InviteConflicts>(`/messages/${enc(id)}/invite/conflicts`, undefined, { signal, retries: 0 }),
+    /** The invite as a .ics file ("Add to Calendar"). */
+    inviteIcsUrl: (id: ID) => this.url(`/messages/${enc(id)}/invite.ics`),
+    inviteIcs: async (id: ID) => (await this.raw("GET", `/messages/${enc(id)}/invite.ics`)).blob(),
   };
 
   readonly attachments = {
@@ -930,6 +948,10 @@ export class ApiClient {
     /** Test a (saved or unsaved) rule against existing and the newest 50 messages; changes nothing. */
     test: (req: RuleTestRequest, signal?: AbortSignal) => this.request<RuleTestResult>("POST", "/rules/test", { body: req, signal }),
     apply: (id: ID) => this.post<RuleApplyResult>(`/rules/${enc(id)}/apply`),
+    /** A Quick Step on the selection (threadIds / messageIds) or "Run on folder" (folderId). */
+    run: (id: ID, req: RuleRunRequest) => this.post<RuleRunResult>(`/rules/${enc(id)}/run`, req, { timeoutMs: 120_000 }),
+    /** "Switching to Postern": rules (and signatures) from another mail app's export. dryRun = preview. */
+    import: (req: RuleImportRequest) => this.post<RuleImportResult>("/rules/import", req, { timeoutMs: 60_000 }),
     activity: (q: { ruleId?: ID; mailboxId?: ID; messageId?: ID; outcome?: RuleActivityOutcome[]; cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
       this.get<RuleActivityPage>("/rules/activity", { ...q, outcome: q.outcome?.join(",") }, { signal }),
     undo: (activityId: ID) => this.post<RuleActivity>(`/rules/activity/${enc(activityId)}/undo`),

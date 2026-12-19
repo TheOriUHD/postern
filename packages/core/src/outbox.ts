@@ -223,6 +223,16 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
         messageIds: [cmd.messageId],
         message: (m) => (m.id === cmd.messageId && m.invite ? { ...m, invite: { ...m.invite, myStatus: cmd.response } } : m),
       };
+    case "invite.propose": {
+      const status = cmd.response ?? "tentative";
+      return {
+        id: cmd.id,
+        threadIds: [],
+        messageIds: [cmd.messageId],
+        message: (m) => (m.id === cmd.messageId && m.invite ? { ...m, invite: { ...m.invite, myStatus: status } } : m),
+      };
+    }
+    case "invite.removeEvent":
     case "thread.unsubscribe":
     case "sender.block":
     case "sender.allowImages":
@@ -729,8 +739,27 @@ export class Commands {
   block = (email: string, blocked = true) => this.outbox.enqueue({ type: "sender.block", email, blocked });
   allowImages = (email: string, allow = true) => this.outbox.enqueue({ type: "sender.allowImages", email, allow });
   screen = (email: string, decision: "allow" | "block") => this.outbox.enqueue({ type: "sender.screen", email, decision });
-  respondInvite = (messageId: ID, response: "accepted" | "tentative" | "declined") =>
-    this.outbox.enqueue({ type: "invite.respond", messageId, response });
+  /** comment: a note to the organizer; sendResponse false: record the answer without telling the organizer. */
+  respondInvite = (messageId: ID, response: "accepted" | "tentative" | "declined", opts: { comment?: string; sendResponse?: boolean } = {}) =>
+    this.outbox.enqueue({
+      type: "invite.respond",
+      messageId,
+      response,
+      ...(opts.comment?.trim() ? { comment: opts.comment.trim() } : {}),
+      ...(opts.sendResponse === false ? { sendResponse: false } : {}),
+    });
+  /** Propose a new time to the organizer (answer: Maybe unless `response` says Can't go). */
+  proposeInviteTime = (messageId: ID, start: ISODate, end: ISODate, opts: { comment?: string; response?: "tentative" | "declined" } = {}) =>
+    this.outbox.enqueue({
+      type: "invite.propose",
+      messageId,
+      start,
+      end,
+      ...(opts.comment?.trim() ? { comment: opts.comment.trim() } : {}),
+      ...(opts.response ? { response: opts.response } : {}),
+    });
+  /** A canceled invite: take the event out of the mailbox's calendar. */
+  removeInviteEvent = (messageId: ID) => this.outbox.enqueue({ type: "invite.removeEvent", messageId }, { undoable: false });
 }
 
 export type { Folder };
