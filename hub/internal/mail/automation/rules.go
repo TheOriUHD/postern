@@ -44,20 +44,27 @@ type rulePatch struct {
 	Steps          *[]mailapi.RuleStep      `json:"steps"`
 	StopProcessing *bool                    `json:"stopProcessing"`
 	SortOrder      *int                     `json:"sortOrder"`
+	// Batch 2I (triggers.go).
+	Trigger         *string      `json:"trigger"`
+	IntervalMinutes *int         `json:"intervalMinutes"`
+	FolderIDs       *[]string    `json:"folderIds"`
+	QuickStep       optQuickStep `json:"quickStep"`
 }
 
 const ruleCols = `id, name, enabled, query, mailbox_ids, actions, stop_processing, sort_order, match_count, last_matched_at, created_at,
-	conditions, exceptions, match_mode, mode, steps, updated_at`
+	conditions, exceptions, match_mode, mode, steps, updated_at, trigger_kind, interval_minutes, folder_ids, last_run_at, quick_step`
 
 func scanRule(sc interface{ Scan(...any) error }) (*mailapi.Rule, error) {
 	var r mailapi.Rule
 	var enabled, stop int
 	var mbx, acts, conds, excs, steps string
-	var last sql.NullString
+	var last, lastRun, quick sql.NullString
+	var folders string
 	if err := sc.Scan(&r.ID, &r.Name, &enabled, &r.Query, &mbx, &acts, &stop, &r.SortOrder, &r.MatchCount, &last, &r.CreatedAt,
-		&conds, &excs, &r.Match, &r.Mode, &steps, &r.UpdatedAt); err != nil {
+		&conds, &excs, &r.Match, &r.Mode, &steps, &r.UpdatedAt, &r.Trigger, &r.IntervalMinutes, &folders, &lastRun, &quick); err != nil {
 		return nil, err
 	}
+	scanTriggerCols(&r, folders, lastRun, quick)
 	r.Enabled, r.StopProcessing, r.LastMatchedAt = enabled != 0, stop != 0, last.String
 	_ = json.Unmarshal([]byte(mbx), &r.MailboxIDs)
 	_ = json.Unmarshal([]byte(acts), &r.Actions)
@@ -256,6 +263,9 @@ func (s *Service) validateRule(ctx context.Context, userID string, r *mailapi.Ru
 	if r.Mode == "" {
 		r.Mode = mailapi.RuleModeLive
 	}
+	if err := s.validateTrigger(ctx, userID, r); err != nil {
+		return err
+	}
 	if err := rulematch.ValidateRule(r); err != nil {
 		return httpx.BadRequest("%s", err.Error())
 	}
@@ -265,7 +275,8 @@ func (s *Service) validateRule(ctx context.Context, userID string, r *mailapi.Ru
 	if err := s.checkOwnTargets(ctx, userID, r); err != nil {
 		return err
 	}
-	return s.validateQuery(ctx, userID, r.Query, r.MailboxIDs, len(r.Conditions) > 0)
+	// Manual rules (Quick Steps) need no query or condition.
+	return s.validateQuery(ctx, userID, r.Query, r.MailboxIDs, len(r.Conditions) > 0 || r.Trigger == mailapi.TriggerManual)
 }
 
 func (s *Service) handleListRules(w http.ResponseWriter, r *http.Request) error {
@@ -307,7 +318,8 @@ func (s *Service) handleCreateRule(w http.ResponseWriter, r *http.Request) error
 	if in.Mode == nil {
 		// New rules that send start in test mode (RULES-PLAN.md §2.6).
 		rule.Mode = mailapi.RuleModeLive
-		if rulematch.HasSending(rule.Steps) {
+		if rulematch.HasSending(rule.Steps) && rule.Trigger != mailapi.TriggerManual {
+			// (New manual rules start live: the user starts them by hand.)
 			rule.Mode = mailapi.RuleModeTest
 		}
 	}
@@ -333,11 +345,14 @@ func (s *Service) insertRule(ctx context.Context, userID string, rule *mailapi.R
 			}
 		}
 		mbx, acts, conds, excs, steps := ruleJSONCols(rule)
+		folders, quick := triggerJSONCols(rule)
 		if _, err := tx.Exec(`INSERT INTO automation_rules(id, user_id, name, enabled, query, mailbox_ids, actions, stop_processing,
-			sort_order, match_count, last_matched_at, created_at, updated_at, conditions, exceptions, match_mode, mode, steps)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+			sort_order, match_count, last_matched_at, created_at, updated_at, conditions, exceptions, match_mode, mode, steps,
+			trigger_kind, interval_minutes, folder_ids, quick_step)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			rule.ID, userID, rule.Name, boolInt(rule.Enabled), rule.Query, mbx, acts, boolInt(rule.StopProcessing),
-			rule.SortOrder, rule.CreatedAt, rule.UpdatedAt, conds, excs, rule.Match, rule.Mode, steps); err != nil {
+			rule.SortOrder, rule.CreatedAt, rule.UpdatedAt, conds, excs, rule.Match, rule.Mode, steps,
+			rule.Trigger, rule.IntervalMinutes, folders, quick); err != nil {
 			return err
 		}
 		return s.d.Changes.Upsert(tx, userID, "rule", rule.ID, *rule)
@@ -383,6 +398,7 @@ func applyPatch(r *mailapi.Rule, in *rulePatch) {
 	if in.SortOrder != nil {
 		r.SortOrder = *in.SortOrder
 	}
+	applyTriggerPatch(r, in)
 }
 
 func (s *Service) handleUpdateRule(w http.ResponseWriter, r *http.Request) error {
@@ -397,7 +413,7 @@ func (s *Service) handleUpdateRule(w http.ResponseWriter, r *http.Request) error
 	}
 	wasSending := rulematch.HasSending(cur.Steps)
 	applyPatch(cur, &in)
-	if in.Mode == nil && !wasSending && rulematch.HasSending(cur.Steps) {
+	if in.Mode == nil && !wasSending && rulematch.HasSending(cur.Steps) && cur.Trigger != mailapi.TriggerManual {
 		// Adding a sending step puts the rule into test mode until the
 		// user switches it to live on purpose.
 		cur.Mode = mailapi.RuleModeTest
@@ -408,10 +424,12 @@ func (s *Service) handleUpdateRule(w http.ResponseWriter, r *http.Request) error
 	var out mailapi.Rule
 	err = s.d.Store.Tx(r.Context(), func(tx *store.Tx) error {
 		mbx, acts, conds, excs, steps := ruleJSONCols(cur)
+		folders, quick := triggerJSONCols(cur)
 		res, err := tx.Exec(`UPDATE automation_rules SET name = ?, enabled = ?, query = ?, mailbox_ids = ?, actions = ?, stop_processing = ?,
-			sort_order = ?, updated_at = ?, conditions = ?, exceptions = ?, match_mode = ?, mode = ?, steps = ? WHERE id = ? AND user_id = ?`,
+			sort_order = ?, updated_at = ?, conditions = ?, exceptions = ?, match_mode = ?, mode = ?, steps = ?,
+			trigger_kind = ?, interval_minutes = ?, folder_ids = ?, quick_step = ? WHERE id = ? AND user_id = ?`,
 			cur.Name, boolInt(cur.Enabled), cur.Query, mbx, acts, boolInt(cur.StopProcessing), cur.SortOrder, store.FormatTime(s.now()),
-			conds, excs, cur.Match, cur.Mode, steps, cur.ID, p.UserID)
+			conds, excs, cur.Match, cur.Mode, steps, cur.Trigger, cur.IntervalMinutes, folders, quick, cur.ID, p.UserID)
 		if err != nil {
 			return err
 		}

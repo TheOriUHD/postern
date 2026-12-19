@@ -252,6 +252,12 @@ type evalBatch struct {
 	// lateDetail explains why inbox tab and notification were skipped when
 	// late (default detailLate).
 	lateDetail string
+	// runTag prefixes the idempotency keys of a periodic, send or manual run
+	// (triggers.go); "" on the new-mail path. oldMail: the run is over mail
+	// already there (periodic, Run on folder): steps that send, call out or
+	// remove for good don't run (stepNotRun).
+	runTag  string
+	oldMail bool
 
 	cmds    []mailapi.Command
 	cmdSeen map[string]bool
@@ -315,6 +321,7 @@ var locPriority = map[string]int{rulematch.ActTrash: 4, rulematch.ActSpam: 3, ru
 func (s *Service) evalMessage(ctx context.Context, b *evalBatch, rules []*compiledRule, rm *mailapi.RuleMessage, loc *time.Location, o evalOpts) {
 	m := &rm.Message
 	in := rulematch.NewInput(rm, loc)
+	in.Now = s.now()
 	var content *mailapi.Content
 	bodyTried := false
 	if o.content != nil {
@@ -332,7 +339,7 @@ func (s *Service) evalMessage(ctx context.Context, b *evalBatch, rules []*compil
 		content = c
 		return c, nil
 	}
-	p := &msgPlan{prefix: "rules:" + m.ID + ":" + b.keyTag}
+	p := &msgPlan{prefix: "rules:" + b.runTag + m.ID + ":" + b.keyTag}
 	var deferred []string
 	blocked := false
 	for _, cr := range rules {
@@ -399,7 +406,7 @@ func (s *Service) entry(b *evalBatch, r *mailapi.Rule, rm *mailapi.RuleMessage, 
 		mode = mailapi.RuleModeTest
 	}
 	e := &actEntry{
-		runKey: m.ID + ":" + r.ID + ":" + key,
+		runKey: b.runTag + m.ID + ":" + r.ID + ":" + key,
 		row: mailapi.RuleActivity{
 			RuleID: r.ID, RuleName: r.Name, Mode: mode, Trigger: b.trigger, MailboxID: m.MailboxID, MessageID: m.ID,
 			ThreadID: m.ThreadID, MessageIDHeader: m.MessageIDHeader, Subject: m.Subject, From: m.From.Email,
@@ -527,6 +534,10 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 			e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, detailGone
 			continue
 		}
+		if why := stepNotRun(b, st); why != "" {
+			e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, why
+			continue
+		}
 		runner := s.stepRunner(key)
 		if !live {
 			if b.preview && r.Mode == mailapi.RuleModeLive && runner == nil {
@@ -542,7 +553,7 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 			e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, detailNotAvailable
 			continue
 		}
-		sc := &StepContext{UserID: b.userID, Rule: r, Step: st, Index: i, Message: rm, Key: "rules:" + m.ID + ":" + r.ID + ":" + runKey,
+		sc := &StepContext{UserID: b.userID, Rule: r, Step: st, Index: i, Message: rm, Key: "rules:" + b.runTag + m.ID + ":" + r.ID + ":" + runKey,
 			Trigger: b.trigger, Device: b.device, content: content}
 		res := runner.Run(ctx, sc)
 		if res.Outcome != "" {
@@ -752,6 +763,7 @@ func (s *Service) OnNewMessages(ctx context.Context, userID string, messageIDs [
 	if err != nil {
 		return map[string]mailapi.RuleOutcome{}, err
 	}
+	rules = arrivalRules(rules) // periodic, manual and send rules run elsewhere (triggers.go)
 	bounces := !s.client() && s.sentRecently(ctx, userID)
 	if len(rules) == 0 && !bounces {
 		return map[string]mailapi.RuleOutcome{}, nil

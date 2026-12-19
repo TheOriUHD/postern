@@ -350,6 +350,17 @@ type Rule struct {
 	CreatedAt      string          `json:"createdAt"`
 	UpdatedAt      string          `json:"updatedAt,omitempty"`
 
+	// Trigger: newMail (default) | periodic | manual | send (batch 2I).
+	Trigger string `json:"trigger"`
+	// IntervalMinutes: periodic, 15–10080.
+	IntervalMinutes int `json:"intervalMinutes,omitempty"`
+	// FolderIDs: periodic scope (empty = each mailbox's Inbox).
+	FolderIDs []string `json:"folderIds,omitempty"`
+	// LastRunAt: periodic, when it last ran.
+	LastRunAt string `json:"lastRunAt,omitempty"`
+	// QuickStep: manual rules shown as a Quick Step.
+	QuickStep *QuickStepOptions `json:"quickStep,omitempty"`
+
 	// Fingerprint identifies the matcher-relevant definition (match,
 	// conditions, exceptions) for the compiled-matcher cache; "" = compute.
 	Fingerprint string `json:"-"`
@@ -374,6 +385,9 @@ func (r *Rule) Normalize() {
 	}
 	if r.Mode != RuleModeTest {
 		r.Mode = RuleModeLive
+	}
+	if r.Trigger == "" {
+		r.Trigger = TriggerNewMail
 	}
 }
 
