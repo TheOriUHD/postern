@@ -51,6 +51,7 @@ import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { MailBody, TextBody } from "./MailBody";
+import { whenPrintable } from "./printReady";
 
 export function ReadingPane({ threadId }: { threadId: ID | null }) {
   if (!threadId) return <ReadingPlaceholder />;
@@ -742,11 +743,11 @@ function ThreadView({ threadId }: { threadId: ID }) {
       setExpanded(new Set(all.map((m) => m.id)));
       setShowAll(true);
       document.body.classList.add("is-printing");
-      // Give the bodies a moment to draw.
-      setTimeout(() => {
+      // Every body fetched and drawn, pictures included, then print.
+      void whenPrintable(document.querySelector(".reading-pane") ?? document).then(() => {
         window.print();
         document.body.classList.remove("is-printing");
-      }, 400);
+      });
     };
     window.addEventListener("mc:print-conversation", onPrint);
     return () => window.removeEventListener("mc:print-conversation", onPrint);

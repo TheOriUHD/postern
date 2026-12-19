@@ -72,3 +72,18 @@ struct FoldTests {
         #expect(ThreadDetailStore.items(ms, foldRead: false) { _ in false }.count == 6)
     }
 }
+
+@Suite struct PrintDocumentTests {
+    @Test func printsEveryMessageInFullAndKeepsStylesApart() {
+        let doc = PrintDocument.conversation(subject: "Plans & <ideas>", parts: [
+            .init(from: "Bob <bob@example.com>", date: "Mon", to: "You", html: "<style>p{color:red}</style><p>Hi <img src=\"/api/v1/proxy/image?u=1\"></p>", text: nil),
+            .init(from: "You", date: "Tue", to: "", html: nil, text: "Thanks <3"),
+        ], imageOrigin: "http://127.0.0.1:4100")
+        #expect(doc.contains("<title>Plans &amp; &lt;ideas&gt;</title>"))
+        #expect(doc.contains("img-src data: http://127.0.0.1:4100"))
+        #expect(doc.contains("src=\"http://127.0.0.1:4100/api/v1/proxy/image?u=1\""))
+        #expect(doc.contains("Thanks &lt;3"))
+        #expect(doc.components(separatedBy: "<template shadowrootmode=\"open\">").count - 1 == 2)
+        #expect(doc.contains("script-src 'none'"))
+    }
+}

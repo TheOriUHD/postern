@@ -143,3 +143,14 @@ describe("markAllReadPlan", () => {
     for (const view of ["search", "sent", "drafts", "scheduled"]) expect(markAllReadPlan({ view, viewCommand: true, inboxFolders })).toBeNull();
   });
 });
+
+describe("printing waits for the conversation", () => {
+  it("is ready only with every body fetched and every frame and picture done", async () => {
+    const { printable } = await import("../src/features/mail/printReady");
+    expect(printable({ loading: 0, frames: [] })).toBe(true);
+    expect(printable({ loading: 1, frames: [] })).toBe(false);
+    expect(printable({ loading: 0, frames: [{ loaded: false, images: [] }] })).toBe(false);
+    expect(printable({ loading: 0, frames: [{ loaded: true, images: [true, false] }] })).toBe(false);
+    expect(printable({ loading: 0, frames: [{ loaded: true, images: [true, true] }, { loaded: true, images: [] }] })).toBe(true);
+  });
+});
