@@ -246,7 +246,7 @@ export function MailboxSettings() {
                   onChange={(e) => {
                     const sound = e.target.value as MailboxSound;
                     // Hear it while choosing.
-                    playSound(sound);
+                    playSound(sound, { preview: true });
                     void update(mb, { sound }, { sound }).catch(() => undefined);
                   }}
                 >

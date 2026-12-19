@@ -1111,7 +1111,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     hour: 7,
     unread: true,
     warnings: [
-      { kind: "impersonation", message: "Priya Raman is in your contacts, but she has never written from priya.raman.office@gmail.com." },
+      { kind: "impersonation", message: "Priya Raman is in your contacts, but never wrote from priya.raman.office@gmail.com." },
       { kind: "reply_to_mismatch", message: "Replies go to payments@quick-settle.biz, not to the sender." },
     ],
     msgs: [{ from: "impostor", to: ["me"], body: "Jordan, I need you to send a payment to a new supplier today. I'm in meetings all afternoon, so reply here and I'll send the details." }],
