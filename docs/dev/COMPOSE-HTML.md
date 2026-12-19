@@ -114,8 +114,10 @@ The font menu in every editor, in this order. `key` is what an identity stores (
 | `trebuchet` | Trebuchet MS | `'Trebuchet MS', sans-serif` |
 | `verdana` | Verdana | `Verdana, Geneva, sans-serif` |
 
-The first family of each stack is unique, so a reader matches on it. Single quotes inside the
-value (the attribute uses double quotes).
+A reader matches a whole stack first (spaces and quote style ignored). Otherwise it matches the
+first family: `Arial` and `Georgia` each start two stacks, and then the named font wins (`arial`,
+`georgia`), not the generic one (`sans`, `serif`). Single quotes inside the value (the attribute
+uses double quotes).
 
 Sizes (menu name en / de, px): Small / Klein `12`, Normal / Normal — (no `font-size`), Large /
 Groß `18`, Huge / Riesig `24`. Readers keep any other px size as written (it round-trips) and
