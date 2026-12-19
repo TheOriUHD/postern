@@ -257,7 +257,7 @@ public enum DraftHTML {
                 return .go
             }
             if reply && sigEnd < 0 && attributed < 0 && node.tag == "blockquote" {
-                if let before = prev, before.end >= 0, stripTags(str(h, before.start, before.end)).contains(/(?i)wrote:|forwarded message/) {
+                if let before = prev, before.end >= 0, stripTags(str(h, before.start, before.end)).contains(/(?i)wrote:|\bschrieb\b.*:\s*$|forwarded message|weitergeleitete nachricht/) {
                     attributed = before.start
                 }
             }

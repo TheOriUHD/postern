@@ -147,7 +147,7 @@ public enum EmailDocument {
         let linked = escaped.replacing(/\bhttps?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/) { m in
             "<a href=\"\(m.output)\">\(m.output)</a>"
         }
-        return "<pre class=\"mc-text\">\(linked)</pre>"
+        return "<pre class=\"mc-text\" dir=\"auto\">\(linked)</pre>"
     }
 
     /// Message HTML refers to images by signed links relative to the API ("/api/v1/proxy/image?…",

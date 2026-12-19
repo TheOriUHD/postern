@@ -69,6 +69,16 @@ describe("draft HTML: text, signature, quoted original", () => {
     expect(splitDraftHtml(bare)).toEqual({ body: bare, signature: null, quote: "" });
   });
 
+  it("finds the German attribution line the Hub writes for German users", () => {
+    const bare = "<p>Gerne.</p><p>Am Mo., 2. Nov. 2026 um 11:04 schrieb Bob &lt;bob@b.test&gt;:</p><blockquote><p>Hallo</p></blockquote>";
+    const parts = splitDraftHtml(bare, { reply: true });
+    expect(parts.body).toBe("<p>Gerne.</p>");
+    expect(parts.quote).toContain("schrieb Bob");
+    // "schrieb" inside a sentence is the user's own text.
+    const own = "<p>Er schrieb mir gestern das hier</p><blockquote><p>Zitat</p></blockquote>";
+    expect(splitDraftHtml(own, { reply: true }).quote).toBe("");
+  });
+
   it("opens drafts from the phone app", () => {
     const parts = splitDraftHtml('<div data-mc-body="1"><div>Hi</div></div><div data-mc-signature="1"><br>-- <br>Alice</div><div data-mc-tail="1"><br><blockquote>old</blockquote></div>');
     expect(parts.body).toBe('<div data-mc-body="1"><div>Hi</div></div>');

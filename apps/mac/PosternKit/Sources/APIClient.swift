@@ -38,6 +38,13 @@ public final class APIClient: Sendable {
     public static let clientKind = "ios"
     #endif
 
+    /// The system's preferred languages as an Accept-Language header ("de-DE, en-US;q=0.9").
+    static let acceptLanguage: String = {
+        let langs = Locale.preferredLanguages.prefix(5)
+        guard !langs.isEmpty else { return "en" }
+        return langs.enumerated().map { i, l in i == 0 ? l : "\(l);q=0.\(9 - i)" }.joined(separator: ", ")
+    }()
+
     public let baseURL: URL
     public let token: String?
     let edgeHeaders: [String: String]
@@ -76,6 +83,10 @@ public final class APIClient: Sendable {
         r.httpMethod = method
         r.setValue(APIClient.clientKind, forHTTPHeaderField: "X-MC-Client")
         r.setValue("application/json", forHTTPHeaderField: "Accept")
+        // The Hub writes its own text (notifications, reply and forward headers) in this
+        // language and its dates in this time zone.
+        r.setValue(APIClient.acceptLanguage, forHTTPHeaderField: "Accept-Language")
+        r.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-MC-Time-Zone")
         if let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         for (k, v) in edgeHeaders { r.setValue(v, forHTTPHeaderField: k) }
         if let body {

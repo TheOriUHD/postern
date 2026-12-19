@@ -54,7 +54,7 @@ function markQuote(root: HTMLElement): boolean {
   let q: Element | null = root.querySelector("[data-quote], .gmail_quote, blockquote[type='cite']");
   if (!q) {
     for (const b of root.querySelectorAll("blockquote")) {
-      if (/wrote:\s*$|forwarded message/i.test(b.previousElementSibling?.textContent ?? "")) {
+      if (/wrote:\s*$|\bschrieb\b.*:\s*$|forwarded message|weitergeleitete nachricht/i.test(b.previousElementSibling?.textContent ?? "")) {
         q = b;
         break;
       }
@@ -62,7 +62,7 @@ function markQuote(root: HTMLElement): boolean {
   }
   if (!q) return false;
   const prev = q.previousElementSibling;
-  const head = prev && /wrote:\s*$/i.test(prev.textContent ?? "") ? prev : null;
+  const head = prev && /wrote:\s*$|\bschrieb\b.*:\s*$/i.test(prev.textContent ?? "") ? prev : null;
   const all = (root.textContent ?? "").replace(/\s+/g, "").length;
   const quoted = (q.textContent ?? "").replace(/\s+/g, "").length + (head?.textContent ?? "").replace(/\s+/g, "").length;
   // Nothing but the quote (a forward without a note): show it.
@@ -247,7 +247,7 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
 export const TextBody = memo(function TextBody({ text }: { text: string }) {
   const parts = useMemo(() => text.split(/(https?:\/\/[^\s<>()]+)/g), [text]);
   return (
-    <div className="text-body">
+    <div className="text-body" dir="auto">
       {parts.map((p, i) =>
         /^https?:\/\//.test(p) ? (
           <a key={i} href={p} target="_blank" rel="noopener noreferrer">
