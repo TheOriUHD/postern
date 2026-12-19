@@ -110,7 +110,10 @@ export type Capability =
   /** POST /devices/current/companions: a phone app signs in its watch directly (no pairing prompt). */
   | "companionDevices"
   /** `mailbox` of GET /threads and GET /counts takes several ids joined by commas. */
-  | "mailboxSets";
+  | "mailboxSets"
+  /** GET /threads takes sort, order, filter and unit (message lists); thread.flag takes color and
+   *  dueAt; the commands view.empty and message.archive / moveToInbox / move / spam exist. */
+  | "listPower";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -526,6 +529,21 @@ export type PushRegistration =
 // ────────────────────────────────────────────────────────── Settings ──
 
 export type SwipeAction = "archive" | "trash" | "read" | "flag" | "snooze" | "none";
+/** A long (full) swipe: an action, or "same" = the short swipe's action. */
+export type LongSwipeAction = SwipeAction | "same";
+
+/** How lists are ordered (GET /threads sort/order). */
+export type ListSort = "date" | "from" | "subject" | "size";
+export type ListOrder = "desc" | "asc";
+
+/** Times the snooze menu offers: "Tomorrow", "Next week" and "In a month" use `morning`,
+ *  "This evening" uses `evening`, "This weekend" is `weekend` at `weekendTime`. */
+export interface SnoozeTimes {
+  morning: string; // "08:00"
+  evening: string; // "18:00"
+  weekend: "sat" | "sun";
+  weekendTime: string; // "09:00"
+}
 
 export interface AccountSettings {
   theme: "system" | "light" | "dark";
@@ -540,7 +558,11 @@ export interface AccountSettings {
   screener: boolean; // hold first-time senders in the Screener
   swipeLeft: SwipeAction;
   swipeRight: SwipeAction;
-  shortcuts: "default" | "off";
+  /** Long (full) swipes; "same" = the short swipe's action. */
+  swipeLeftLong: LongSwipeAction;
+  swipeRightLong: LongSwipeAction;
+  /** "default" = the Gmail-style set; "outlook" = Outlook's keys (Ctrl/Cmd+R, Delete, Insert…). */
+  shortcuts: "default" | "outlook" | "off";
   customShortcuts: Record<string, string>; // actionId → key combo
   notifyMode: "all" | "vip" | "none";
   quietHours: { enabled: boolean; start: string; end: string }; // "22:00"
@@ -554,6 +576,16 @@ export interface AccountSettings {
   /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
    *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
   hubMailCopy: "auto" | "always";
+  /** List order. Pinned conversations stay on top of the Inbox in every order. */
+  sortBy: ListSort;
+  sortOrder: ListOrder;
+  /** "Today / Yesterday / This week…" headers in lists sorted by date. */
+  dateGroups: boolean;
+  /** Lines of preview text under the subject (0 = none). */
+  previewLines: 0 | 1 | 2 | 3;
+  /** Sender pictures (or initials) in lists. */
+  showAvatars: boolean;
+  snoozeTimes: SnoozeTimes;
 }
 
 export interface DeviceSettings {
@@ -576,6 +608,8 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   screener: false,
   swipeLeft: "archive",
   swipeRight: "read",
+  swipeLeftLong: "same",
+  swipeRightLong: "same",
   shortcuts: "default",
   customShortcuts: {},
   notifyMode: "all",
@@ -588,6 +622,12 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   timeFormat: "system",
   aiEnabled: false,
   hubMailCopy: "auto",
+  sortBy: "date",
+  sortOrder: "desc",
+  dateGroups: true,
+  previewLines: 2,
+  showAvatars: true,
+  snoozeTimes: { morning: "08:00", evening: "18:00", weekend: "sat", weekendTime: "09:00" },
 };
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -847,6 +887,14 @@ export type TagInput = Omit<Tag, "id" | "sortOrder"> & { sortOrder?: number; /**
 
 export type InboxCategory = "people" | "notifications" | "newsletters";
 
+/** Flag colours, Apple Mail's order and IMAP keywords ($MailFlagBit0–2 hold the number in binary):
+ *  0 red, 1 orange, 2 yellow, 3 green, 4 blue, 5 purple, 6 gray. */
+export type FlagColor = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const FLAG_COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de", "#8e8e93"] as const;
+
+/** Quick filters of a list (GET /threads filter=, comma separated; all must hold). */
+export type QuickFilter = "unread" | "flagged" | "attachments" | "tome" | "vip";
+
 export interface ThreadSummary {
   id: ID;
   subject: string;
@@ -875,6 +923,15 @@ export interface ThreadSummary {
   // first, then id) to agree with the server; absent on older engines, where
   // lastMessageAt is the fallback.
   sortKey?: ISODate;
+  /** Flag colour (present while flagged, on servers with "listPower"). */
+  flagColor?: FlagColor;
+  /** Due date of the flag, if one was set. */
+  flagDueAt?: ISODate;
+  /** Bytes of all messages (of this message in message lists). */
+  size?: number;
+  /** Message lists (unit=message, conversations off): the message this row stands for. Rows are
+   *  then keyed by messageId, `id` is still the conversation; counts are of this message only. */
+  messageId?: ID;
 }
 
 export interface Attachment {
@@ -963,8 +1020,10 @@ export interface ThreadDetail {
 /**
  * GET /api/v1/threads → ThreadPage.
  * Query params: view (ViewId, required), q (search query, view=search), space, mailbox,
- * split (InboxCategory or Split id; only for view=inbox), cursor, limit (default 50, max 200).
- * Ordering: pinned first (inbox only), then lastMessageAt desc.
+ * split (InboxCategory or Split id; only for view=inbox), cursor, limit (default 50, max 200),
+ * and with capability "listPower": sort (ListSort, default date), order (desc), filter
+ * (QuickFilter list, comma separated) and unit (thread | message).
+ * Ordering: pinned first (inbox only), then sortKey desc (or the chosen sort; ties by id).
  */
 export type ViewId =
   | "inbox"
@@ -990,6 +1049,12 @@ export interface ThreadListQuery {
   split?: string;
   cursor?: string;
   limit?: number;
+  sort?: ListSort;
+  order?: ListOrder;
+  /** Comma-separated QuickFilter values. */
+  filter?: string;
+  /** "message": one row per message (conversations off). */
+  unit?: "thread" | "message";
 }
 export interface ThreadPage {
   threads: ThreadSummary[];
@@ -1075,7 +1140,8 @@ export interface SearchSuggestion {
  */
 export type Command =
   | { id: string; type: "thread.markRead"; threadIds: ID[]; read: boolean }
-  | { id: string; type: "thread.flag"; threadIds: ID[]; flagged: boolean }
+  /** color / dueAt (capability "listPower"): set with flagged=true; absent = unchanged, dueAt null clears. */
+  | { id: string; type: "thread.flag"; threadIds: ID[]; flagged: boolean; color?: FlagColor; dueAt?: ISODate | null }
   | { id: string; type: "thread.archive"; threadIds: ID[] }
   | { id: string; type: "thread.moveToInbox"; threadIds: ID[] }
   | { id: string; type: "thread.trash"; threadIds: ID[] }
@@ -1091,6 +1157,12 @@ export type Command =
   | { id: string; type: "message.markRead"; messageIds: ID[]; read: boolean }
   | { id: string; type: "message.flag"; messageIds: ID[]; flagged: boolean }
   | { id: string; type: "message.trash"; messageIds: ID[] }
+  | { id: string; type: "message.archive"; messageIds: ID[] }
+  | { id: string; type: "message.moveToInbox"; messageIds: ID[] }
+  | { id: string; type: "message.move"; messageIds: ID[]; folderId: ID }
+  | { id: string; type: "message.spam"; messageIds: ID[]; spam: boolean }
+  /** Permanently deletes everything in Trash or Spam (of one mailbox, or of all). data: {count}. */
+  | { id: string; type: "view.empty"; view: "trash" | "spam"; mailbox?: ID }
   | { id: string; type: "folder.markAllRead"; folderId: ID }
   | { id: string; type: "sender.vip"; email: string; vip: boolean }
   | { id: string; type: "sender.block"; email: string; blocked: boolean } // future mail → spam
@@ -1752,6 +1824,9 @@ export interface Mark {
   snoozedUntil?: ISODate;
   followUpAt?: ISODate;
   followUpSetAt?: ISODate;
+  /** Flag colour chosen in Postern (providers without keywords keep it only here). */
+  flagColor?: FlagColor;
+  flagDueAt?: ISODate;
   updatedAt: ISODate;
 }
 /** POST /api/v1/marks {updates} → {marks}; GET /api/v1/marks → {marks}.
@@ -1763,6 +1838,8 @@ export interface MarkUpdate {
   screened?: boolean;
   snoozedUntil?: ISODate | null;
   followUpAt?: ISODate | null;
+  flagColor?: FlagColor | null;
+  flagDueAt?: ISODate | null;
 }
 
 /** Per-sender decisions (contact statistics stay local to each engine). */
