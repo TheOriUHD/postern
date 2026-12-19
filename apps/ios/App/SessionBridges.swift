@@ -34,6 +34,50 @@ struct SessionBridges: ViewModifier {
     private var unread: Int { store.counts.unread(view: "inbox") }
 
     func body(content: Content) -> some View {
+        second(first(content))
+            .onChange(of: store.hubOnline) {
+                if store.hubOnline, store.deviceSettings.notifications { Task { await push.enable(store, prompt: false) } }
+            }
+            .onChange(of: scenePhase) { scenePhaseChanged() }
+    }
+
+    private func scenePhaseChanged() {
+        guard scenePhase == .active else { return }
+        Task {
+            await push.refreshStatus()
+            await push.dismissStale(store, onDevice: session.onDevice)
+            // A photo may have changed in Contacts meanwhile.
+            if !session.isDemo { await SenderPictures.shared.loadContacts() }
+        }
+    }
+
+    private func second(_ content: some View) -> some View {
+        content
+            // Text left unsent when the app was closed or the Hub was away.
+            .task(id: store.user?.id) { await recoverDrafts() }
+            .onChange(of: store.hubOnline) { if store.hubOnline { Task { await recoverDrafts() } } }
+            .task(id: push.target) {
+                if let target = push.target { await open(target) }
+            }
+            // A late arrival must not interrupt navigation or a draft.
+            .onChange(of: model.openThread) { push.target = nil }
+            .onChange(of: model.picks) { push.target = nil }
+            .onChange(of: model.composing?.id) { push.target = nil }
+            .onChange(of: model.showingSettings) { push.target = nil }
+            // Focus ▸ Postern lists these mailboxes.
+            .onChange(of: store.mailboxes, initial: true) { if !session.isDemo, !store.mailboxes.isEmpty { FocusMailboxes.remember(store.mailboxes) } }
+            .onChange(of: push.openInbox, initial: true) {
+                guard push.openInbox else { return }
+                push.openInbox = false
+                showInbox()
+            }
+            .onChange(of: unread, initial: true) {
+                UNUserNotificationCenter.current().setBadgeCount(unread)
+                Task { await push.dismissStale(store, onDevice: session.onDevice) }
+            }
+    }
+
+    private func first(_ content: Content) -> some View {
         content
             .modifier(MailBannerOverlay(banners: banners))
             // Only what the Hub said: the built-in default must never open the lock.
@@ -113,41 +157,6 @@ struct SessionBridges: ViewModifier {
                 Button("Not Now", role: .cancel) {}
             } message: {
                 Text("Postern on your Apple Watch gets its own sign-in to your Hub. You can remove it any time in Settings, under Devices.")
-            }
-            // Text left unsent when the app was closed or the Hub was away.
-            .task(id: store.user?.id) { await recoverDrafts() }
-            .onChange(of: store.hubOnline) { if store.hubOnline { Task { await recoverDrafts() } } }
-            .task(id: push.target) {
-                if let target = push.target { await open(target) }
-            }
-            // A late arrival must not interrupt navigation or a draft.
-            .onChange(of: model.openThread) { push.target = nil }
-            .onChange(of: model.picks) { push.target = nil }
-            .onChange(of: model.composing?.id) { push.target = nil }
-            .onChange(of: model.showingSettings) { push.target = nil }
-            // Focus ▸ Postern lists these mailboxes.
-            .onChange(of: store.mailboxes, initial: true) { if !session.isDemo, !store.mailboxes.isEmpty { FocusMailboxes.remember(store.mailboxes) } }
-            .onChange(of: push.openInbox, initial: true) {
-                guard push.openInbox else { return }
-                push.openInbox = false
-                showInbox()
-            }
-            .onChange(of: unread, initial: true) {
-                UNUserNotificationCenter.current().setBadgeCount(unread)
-                Task { await push.dismissStale(store, onDevice: session.onDevice) }
-            }
-            // The registration needs the Hub: again once it is back.
-            .onChange(of: store.hubOnline) {
-                if store.hubOnline, store.deviceSettings.notifications { Task { await push.enable(store, prompt: false) } }
-            }
-            .onChange(of: scenePhase) {
-                guard scenePhase == .active else { return }
-                Task {
-                    await push.refreshStatus()
-                    await push.dismissStale(store, onDevice: session.onDevice)
-                    // A photo may have changed in Contacts meanwhile.
-                    if !session.isDemo { await SenderPictures.shared.loadContacts() }
-                }
             }
     }
 

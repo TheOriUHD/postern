@@ -79,11 +79,6 @@ struct QuickStepsMenu: View {
     }
 }
 
-extension FocusedValues {
-    /// The mail model of the window in front (iPad keyboard commands).
-    @Entry var mailModel: MailModel?
-}
-
 /// Quick Steps on ⌃⌘1–9 (iPad keyboard, and the iPad menu bar).
 struct QuickStepCommands: Commands {
     @FocusedValue(\.mailModel) private var model

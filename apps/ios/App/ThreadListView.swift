@@ -21,6 +21,39 @@ struct ThreadListView: View {
     private var selecting: Bool { editMode == .active }
 
     var body: some View {
+        mainList
+            .alert("Save Search", isPresented: $savingSearch) {
+                TextField("Name", text: $newSearchName)
+                Button("Save") {
+                    let n = newSearchName.trimmingCharacters(in: .whitespaces)
+                    if !n.isEmpty { Task { await model.saveSearch(named: n) } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("It shows in Mailboxes under Saved Searches, with its unread count.")
+            }
+            .onChange(of: model.shown) {
+                editMode = .inactive
+                picked = []
+            }
+    }
+
+    private var mainList: some View {
+        searchableList
+            .refreshable { await model.refresh() }
+            .toolbar { toolbar }
+            .task(id: store.connection == .online) {
+                longOffline = false
+                guard store.connection != .online else { return }
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled { longOffline = true }
+            }
+            .onChange(of: model.finished) { finishSelecting() }
+            // The order, conversations on or off, or the Hub's capabilities changed: another list.
+            .onChange(of: model.query) { model.syncList() }
+    }
+
+    private var searchableList: some View {
         // One list with a set for its selection: one open conversation, or several marked. A
         // two-finger swipe down the rows (or ⇧/⌘-click with a pointer) starts marking.
         List(selection: selection) { rows }
@@ -35,41 +68,11 @@ struct ThreadListView: View {
         .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
         .searchToolbarBehavior(wide ? .automatic : .minimize)
         .searchSuggestions { SearchSuggestionList(model: model) }
-        .searchScopes($model.searchAllMail, activation: .onSearchPresentation) {
-            if let place = model.searchPlace {
-                Text(place).tag(false)
-                Text("All Mail").tag(true)
-            }
-        }
+        .modifier(SearchScopes(model: model))
         .searchFocused($searchFocused)
         .onChange(of: model.searchRequests) { searchFocused = true }
         .onChange(of: searchFocused) { model.searchActive = searchFocused }
         .onSubmit(of: .search) { model.submitSearch() }
-        .refreshable { await model.refresh() }
-        .toolbar { toolbar }
-        .task(id: store.connection == .online) {
-            longOffline = false
-            guard store.connection != .online else { return }
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { longOffline = true }
-        }
-        .onChange(of: model.finished) { finishSelecting() }
-        // The order, conversations on or off, or the Hub's capabilities changed: another list.
-        .onChange(of: model.query) { model.syncList() }
-        .alert("Save Search", isPresented: $savingSearch) {
-            TextField("Name", text: $newSearchName)
-            Button("Save") {
-                let n = newSearchName.trimmingCharacters(in: .whitespaces)
-                if !n.isEmpty { Task { await model.saveSearch(named: n) } }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It shows in Mailboxes under Saved Searches, with its unread count.")
-        }
-        .onChange(of: model.shown) {
-            editMode = .inactive
-            picked = []
-        }
     }
 
     private var selection: Binding<Set<ID>> {
