@@ -26,6 +26,11 @@ phone are switched off.
 - Rules do not run again on mail you already have. To apply a rule's simple actions to existing
   mail, use **Save and apply to mail I already have** in the editor (see
   [below](#apply-a-rule-to-mail-you-already-have)).
+- A rule with an age in its query, such as `from:news older_than:30d`, also runs when mail
+  grows that old. The Hub checks every 10 minutes and handles each message once, from the
+  time you save the rule. Mail that was already that old is what **Save and apply to mail I
+  already have** is for. **Inbox tab** and **Notify me** don't apply to such mail. This needs
+  the Hub: in direct mode, age rules don't run.
 - A rule that needs the message text, an attachment name or an unusual header (see
   [Conditions](rules/conditions.md#conditions-that-need-the-message-text)) is decided a little
   later, after the Hub has fetched the message body. The editor says so under such a condition:

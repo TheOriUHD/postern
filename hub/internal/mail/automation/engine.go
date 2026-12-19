@@ -246,6 +246,12 @@ type evalBatch struct {
 	// mail (runsOnExistingMail) are left out without an activity entry.
 	existing bool
 	runID    string // existing: this run's id (step run keys)
+	// keyTag is added to the message's command id prefix, so commands of a
+	// later run (the age sweep) don't collide with the ones on arrival.
+	keyTag string
+	// lateDetail explains why inbox tab and notification were skipped when
+	// late (default detailLate).
+	lateDetail string
 
 	cmds    []mailapi.Command
 	cmdSeen map[string]bool
@@ -258,6 +264,13 @@ type evalBatch struct {
 func (s *Service) newBatch(userID string) *evalBatch {
 	return &evalBatch{userID: userID, trigger: triggerNewMail, device: s.client(), cmdSeen: map[string]bool{},
 		matches: map[string]int{}, out: map[string]mailapi.RuleOutcome{}}
+}
+
+func (b *evalBatch) lateText() string {
+	if b.lateDetail != "" {
+		return b.lateDetail
+	}
+	return detailLate
 }
 
 func (b *evalBatch) addCmd(c mailapi.Command) {
@@ -319,7 +332,7 @@ func (s *Service) evalMessage(ctx context.Context, b *evalBatch, rules []*compil
 		content = c
 		return c, nil
 	}
-	p := &msgPlan{prefix: "rules:" + m.ID + ":"}
+	p := &msgPlan{prefix: "rules:" + m.ID + ":" + b.keyTag}
 	var deferred []string
 	blocked := false
 	for _, cr := range rules {
@@ -464,7 +477,7 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 		e := s.entry(b, r, rm, rulematch.ActCategory, "category", rulematch.SummarizeAction(rulematch.ActCategory, a, ""))
 		if live {
 			if b.late {
-				e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, detailLate
+				e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, b.lateText()
 			} else {
 				p.oc.Category = a.Category
 			}
@@ -474,7 +487,7 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 		e := s.entry(b, r, rm, rulematch.ActNotify, "notify", rulematch.SummarizeAction(rulematch.ActNotify, a, ""))
 		if live {
 			if b.late {
-				e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, detailLate
+				e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, b.lateText()
 			} else {
 				p.oc.Notify = a.Notify
 			}

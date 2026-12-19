@@ -1448,8 +1448,9 @@ export interface RuleActivity {
   ruleId?: ID;
   ruleName: string;
   mode: RuleMode;
-  /** newMail: the rule ran as the mail arrived; existingMail: "Save and apply to mail I already have". */
-  trigger: "newMail" | "existingMail";
+  /** newMail: the rule ran as the mail arrived; existingMail: "Save and apply to mail I already have";
+   *  aged: the mail grew old enough for an age in the rule's query (older_than:30d). */
+  trigger: "newMail" | "existingMail" | "aged";
   mailboxId: ID;
   messageId?: ID;
   threadId?: ID;
