@@ -173,10 +173,9 @@ The body:
 
 `mutable-content` lets the app's notification extension change the notification before it
 is shown. With previews on, it uses `senderEmail` to show the sender's picture: a photo from
-the phone's contacts if there is one, otherwise the icon of the sender's domain, which it
-loads from DuckDuckGo's icon service (`icons.duckduckgo.com`). Only the domain name leaves the
-phone for that, and not for addresses on public mail services such as gmail.com. With
-previews off, there is no sender address and no lookup.
+the phone's contacts if there is one. It contacts no one for this; nothing about the sender
+leaves the phone. (Inside the app, company icons come from your Hub, which fetches them through
+its image proxy.) With previews off, there is no sender address and no lookup.
 
 ### Google (Android)
 

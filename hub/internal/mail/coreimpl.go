@@ -285,6 +285,7 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/mailboxes/{id}/snapshot", a, s.hMailboxSnapshot)
 	h("GET /api/v1/attachments/{id}", pub, s.hAttachment) // signed links work without a session
 	srv.HandleHTTP("GET /api/v1/proxy/image", pub, http.HandlerFunc(s.hProxy))
+	h("GET /api/v1/proxy/site-icon", a, s.hSiteIcon)
 	h("GET /api/v1/search/suggest", a, s.hSuggest)
 	h("POST /api/v1/commands", a, s.hCommands)
 	h("GET /api/v1/contacts", a, s.hListContacts)

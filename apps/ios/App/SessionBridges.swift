@@ -79,6 +79,7 @@ struct SessionBridges: ViewModifier {
             // Sender pictures: contact photos if allowed, company icons outside the demo.
             .task {
                 SenderPictures.shared.siteIcons = !session.isDemo
+                SenderPictures.shared.api = store.api
                 if !session.isDemo { await SenderPictures.shared.loadContacts() }
             }
             // The contacts question, once, well after the one about notifications.

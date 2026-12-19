@@ -1165,6 +1165,39 @@ func (s *Service) hProxy(w http.ResponseWriter, r *http.Request) {
 	s.proxy.ServeHTTP(w, r)
 }
 
+// hSiteIcon serves GET /api/v1/proxy/site-icon?site=amazon.de: the icon of a
+// company's site for sender pictures, fetched by the Hub (through the image
+// proxy, with its SSRF guard and cache) so the device never tells a third
+// party which sites its user hears from. Only a registrable domain that is
+// not a public mail service is accepted.
+func (s *Service) hSiteIcon(w http.ResponseWriter, r *http.Request) error {
+	site := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("site")))
+	if !validIconSite(site) {
+		return httpx.BadRequest("site must be a company's domain, like example.com")
+	}
+	remote := "https://icons.duckduckgo.com/ip3/" + site + ".ico"
+	signed := s.signer.URL(remote)
+	r2 := r.Clone(r.Context())
+	r2.URL.RawQuery = signed[strings.IndexByte(signed, '?')+1:]
+	s.proxy.ServeHTTP(w, r2)
+	return nil
+}
+
+func validIconSite(site string) bool {
+	if len(site) < 4 || len(site) > 253 || !strings.Contains(site, ".") || strings.HasPrefix(site, ".") || strings.HasSuffix(site, ".") {
+		return false
+	}
+	for _, c := range site {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.') {
+			return false
+		}
+	}
+	if tld := site[strings.LastIndexByte(site, '.')+1:]; strings.Trim(tld, "0123456789") == "" {
+		return false // an IP address
+	}
+	return phish.Registrable(site) == site && !phish.Freemail(site)
+}
+
 // downloadContentType is the Content-Type an attachment is downloaded with.
 // The sender chooses the declared type; one the browser would run as a
 // script or a stylesheet from this origin (script-src 'self' trusts it) or

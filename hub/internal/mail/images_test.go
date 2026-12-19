@@ -144,3 +144,23 @@ func TestNewMailBetweenOwnMailboxes(t *testing.T) {
 		t.Error("sent copy must not notify")
 	}
 }
+
+func TestSiteIconOnlyForCompanySites(t *testing.T) {
+	for site, want := range map[string]bool{
+		"amazon.de": true, "amazon.co.uk": true, "github.com": true,
+		"gmail.com": false, "gmx.at": false, // public mail services
+		"news.amazon.de": false, // not the registrable domain
+		"localhost": false, "127.0.0.1": false, "a.b/c": false, "": false, "evil.com?x=1": false,
+	} {
+		if got := validIconSite(site); got != want {
+			t.Errorf("%q: %v, want %v", site, got, want)
+		}
+	}
+	e := newTestEnv(t, imapAccount("me@example.com"))
+	if resp, _ := e.do("GET", "/api/v1/proxy/site-icon?site=gmail.com", userA, nil); resp.StatusCode != 400 {
+		t.Errorf("gmail.com: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("GET", "/api/v1/proxy/site-icon?site=amazon.de", "", nil); resp.StatusCode != 401 {
+		t.Errorf("without a session: %d", resp.StatusCode)
+	}
+}
