@@ -344,3 +344,12 @@ func TestPrefillPlainText(t *testing.T) {
 		t.Fatalf("rich prefill: %d %+v", c, in)
 	}
 }
+
+// A device engine queues a mirrored draft through draftInputOf: plain text
+// must survive the trip into its local outbox (it is then sent by the same
+// prepareSend as on the Hub).
+func TestDraftInputOfKeepsPlainText(t *testing.T) {
+	if in := draftInputOf(mailapi.Draft{PlainText: true, Text: "x"}); !in.PlainText || in.Text != "x" {
+		t.Fatalf("%+v", in)
+	}
+}

@@ -59,11 +59,12 @@ type Message struct {
 
 	Text     string // plain text body; derived from HTML when empty and HTML is set
 	HTML     string // HTML body (fragment or full document)
+	Calendar *Calendar
+
 	// PlainText sends Text only, as format=flowed text/plain (no HTML
 	// alternative); HTML and inline parts are not used (inline parts go
 	// out as attachments).
 	PlainText bool
-	Calendar *Calendar
 
 	Inline      []Part // multipart/related parts referenced by cid: from HTML
 	Attachments []Part

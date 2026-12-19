@@ -151,8 +151,9 @@ composeFontSize?: number;  // px from §4 (12, 18, 24); 0 or absent = normal
 ## 6. What the Hub does at send
 
 1. Compose font wrapper (§5).
-2. Tables without a `style` get `border-collapse:collapse`; their `td`/`th` without border
-   styles get `border:1px solid #d0d0d0;padding:4px 8px;vertical-align:top` (text-align kept).
+2. Tables in the user's text without a `style` get `border-collapse:collapse`; their `td`/`th`
+   without border styles get `border:1px solid #d0d0d0;padding:4px 8px;vertical-align:top`
+   (text-align kept). Tables in the signature and the quote (often layout tables) are left alone.
 3. Inline pictures downscaled (§3).
 4. The reading sanitizer (`hub/internal/mail/sanitize`) keeps every element and style in this
    subset, so a sent message reads back as written (tested in `sanitize_test.go`).

@@ -574,6 +574,9 @@ func (e *Engine) draftEntity(ctx context.Context, p *core.Principal, id string, 
 	if out.IdentityID != nil && *out.IdentityID == "" {
 		out.IdentityID = nil
 	}
+	if out.PlainText {
+		out.HTML = "" // as the Hub stores it (COMPOSE-HTML.md §7)
+	}
 	if d.InReplyToMessageID != "" {
 		if m, err := e.mail.Message(ctx, p.UserID, d.InReplyToMessageID); err == nil {
 			out.ThreadID = m.ThreadID
