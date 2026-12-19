@@ -87,6 +87,10 @@ func TestExecute(t *testing.T) {
 		if _, err := tx.Exec(`INSERT INTO mail_message_folders(message_id, folder_id) VALUES ('msg1', 'fldInbox'), ('msg1', 'fld1'), ('msg3', 'fld2')`); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(`INSERT INTO mail_attachments(id, user_id, message_id, part, filename, content_type) VALUES
+			('att1', 'u1', 'msg1', 2, 'report.pdf', 'application/pdf'), ('att2', 'u1', 'msg1', 3, 'logo.png', 'image/png')`); err != nil {
+			return err
+		}
 		_, err := tx.Exec(`INSERT INTO mail_message_tags(message_id, tag_id) VALUES ('msg1', 'tagA')`)
 		return err
 	})
@@ -118,6 +122,12 @@ func TestExecute(t *testing.T) {
 		{`cc:"Tom & Jerry"`, []string{"msg4"}},
 		{"-from:alice", []string{"msg2", "msg3", "msg4", "msg5", "msg6"}},
 		{"subject:lunch", []string{"msg4"}},
+		{"body:numbers", []string{"msg1"}},
+		{"body:quarterly", nil},
+		{`body:"looks great"`, []string{"msg2"}},
+		{"has:pdf", []string{"msg1"}},
+		{"has:image", []string{"msg1"}},
+		{"has:spreadsheet", nil},
 		{"subject:(quarterly re)", []string{"msg1", "msg2"}},
 		{"filename:REPORT", []string{"msg1"}},
 		{"is:unread", []string{"msg1", "msg3", "msg5"}},

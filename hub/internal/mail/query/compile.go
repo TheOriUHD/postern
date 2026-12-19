@@ -170,6 +170,9 @@ func DrivenByText(n Node) bool {
 	if s, ok := freeText(n); ok {
 		return s != ""
 	}
+	if bodyText(n) {
+		return true
+	}
 	var children []Node
 	switch v := n.(type) {
 	case And:
@@ -180,11 +183,28 @@ func DrivenByText(n Node) bool {
 		}
 	}
 	for _, ch := range children {
-		if s, ok := freeText(ch); ok && s != "" {
+		if s, ok := freeText(ch); ok && s != "" || bodyText(ch) {
 			return true
 		}
 	}
 	return false
+}
+
+// bodyText reports a body: term with indexable text.
+func bodyText(n Node) bool {
+	var t Term
+	switch v := n.(type) {
+	case Term:
+		t = v
+	case *Term:
+		if v == nil {
+			return false
+		}
+		t = *v
+	default:
+		return false
+	}
+	return t.Field == "body" && hasToken(t.Value)
 }
 
 // OnlyFrom reports whether n is a single from: term (answered from the
@@ -361,6 +381,13 @@ func (c *compiler) term(t Term) (string, error) {
 		return c.jsonLike([]string{"m.bcc_json"}, v), nil
 	case "subject":
 		return c.like("m.subject", "%"+escapeLike(v)+"%"), nil
+	case "body":
+		ft := ftsString(Term{Value: v, Quoted: t.Quoted})
+		if ft == "" {
+			return "1", nil
+		}
+		c.arg("body : " + ft)
+		return ftsClause, nil
 	case "filename":
 		return c.like("m.attachment_names", "%"+escapeLike(strings.ToLower(v))+"%"), nil
 	case "list":
@@ -375,6 +402,18 @@ func (c *compiler) term(t Term) (string, error) {
 			return "m.has_invite = 1", nil
 		case "link":
 			return "m.has_link = 1", nil
+		}
+		if pats, ok := attachmentKinds[v]; ok {
+			var ors []string
+			for _, p := range pats {
+				if strings.HasPrefix(p, ".") {
+					ors = append(ors, c.like("a.filename", "%"+escapeLike(p)))
+				} else {
+					ors = append(ors, c.like("a.content_type", escapeLike(p)+"%"))
+				}
+			}
+			return "(m.has_attachments = 1 AND EXISTS (SELECT 1 FROM mail_attachments a WHERE a.message_id = m.id AND a.inline = 0 AND (" +
+				strings.Join(ors, " OR ") + ")))", nil
 		}
 	case "is":
 		switch v {
@@ -466,6 +505,41 @@ func (c *compiler) term(t Term) (string, error) {
 		return "m.size " + op + " " + c.arg(size), nil
 	}
 	return "", errf("Unsupported search term %q", t.String())
+}
+
+// attachmentKinds maps has: values to file name endings (".x") and content
+// type prefixes. LIKE is case-insensitive for ASCII.
+var attachmentKinds = map[string][]string{
+	"pdf":          {".pdf", "application/pdf"},
+	"document":     {".doc", ".docx", ".odt", ".rtf", ".pages", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml", "application/vnd.oasis.opendocument.text", "application/rtf"},
+	"spreadsheet":  {".xls", ".xlsx", ".ods", ".csv", ".numbers", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml", "application/vnd.oasis.opendocument.spreadsheet", "text/csv"},
+	"presentation": {".ppt", ".pptx", ".odp", ".key", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml", "application/vnd.oasis.opendocument.presentation"},
+	"image":        {"image/", ".jpg", ".jpeg", ".png", ".gif", ".heic", ".webp"},
+	// Attachments view kinds (not has: values).
+	"archive": {".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", "application/zip", "application/x-zip", "application/x-7z", "application/x-rar", "application/gzip", "application/x-tar"},
+	"audio":   {"audio/", ".mp3", ".m4a", ".wav", ".aac", ".flac", ".ogg"},
+	"video":   {"video/", ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm"},
+}
+
+// AttachmentKinds lists the kinds of AttachmentKindPatterns in the order a
+// file is classified (the first that matches wins).
+var AttachmentKinds = []string{"pdf", "document", "spreadsheet", "presentation", "image", "archive", "audio", "video"}
+
+// AttachmentKindPatterns returns the file name endings (".x") and content
+// type prefixes of an attachment kind (nil for an unknown kind).
+func AttachmentKindPatterns(kind string) []string { return attachmentKinds[kind] }
+
+// AttachmentKind classifies a file: one of AttachmentKinds, or "other".
+func AttachmentKind(filename, contentType string) string {
+	name, ct := strings.ToLower(filename), strings.ToLower(contentType)
+	for _, k := range AttachmentKinds {
+		for _, p := range attachmentKinds[k] {
+			if strings.HasPrefix(p, ".") && strings.HasSuffix(name, p) || !strings.HasPrefix(p, ".") && strings.HasPrefix(ct, p) {
+				return k
+			}
+		}
+	}
+	return "other"
 }
 
 var dateLayouts = []string{"2006-01-02", "2006/01/02", "2006-1-2", "2006/1/2", "2006.01.02"}
