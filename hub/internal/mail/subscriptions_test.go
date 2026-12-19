@@ -96,7 +96,7 @@ func TestSubscriptionsAggregate(t *testing.T) {
 	}
 
 	// An unsubscribe the engine carried out is remembered for the list.
-	e.auto.result = map[string]string{"method": "mailto", "to": "leave@shop.test"}
+	e.auto.result = map[string]string{"method": "mailto_sent", "to": "leave@shop.test"}
 	e.mustOK(e.exec(userA, mailapi.Command{ID: "u1", Type: "thread.unsubscribe", ThreadID: deals.ThreadID}))
 	// Opening the sender's page is not.
 	e.auto.result = map[string]string{"method": "url", "url": "https://shop.test/u"}

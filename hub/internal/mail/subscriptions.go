@@ -33,8 +33,8 @@ type Subscription struct {
 	// ThreadID is the newest conversation carrying unsubscribe information
 	// ("" when the list offers none).
 	ThreadID string `json:"threadId,omitempty"`
-	// Unsubscribe is how the newest unsubscribe information works:
-	// oneclick | mailto | url, "" when there is none.
+	// Unsubscribe is what the newest unsubscribe information offers, in the
+	// order the engine uses it: oneclick | url | mailto, "" when there is none.
 	Unsubscribe    string   `json:"unsubscribe,omitempty"`
 	InboxThreadIDs []string `json:"inboxThreadIds"`
 	Blocked        bool     `json:"blocked"`
@@ -61,10 +61,10 @@ func unsubscribeMethod(lu *mailapi.ListUnsubscribe) string {
 		return ""
 	case lu.OneClick && lu.URL != "":
 		return "oneclick"
-	case lu.Mailto != "":
-		return "mailto"
 	case lu.URL != "":
 		return "url"
+	case lu.Mailto != "":
+		return "mailto"
 	}
 	return ""
 }
@@ -192,7 +192,7 @@ func (s *Service) noteUnsubscribed(ctx context.Context, userID, threadID string,
 	var res struct {
 		Method string `json:"method"`
 	}
-	if json.Unmarshal(b, &res) != nil || (res.Method != "oneclick" && res.Method != "mailto") {
+	if json.Unmarshal(b, &res) != nil || (res.Method != "oneclick" && res.Method != "mailto_sent") {
 		return
 	}
 	var listID, email string

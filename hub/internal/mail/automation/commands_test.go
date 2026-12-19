@@ -64,19 +64,17 @@ func TestUnsubscribeOneClick(t *testing.T) {
 		t.Errorf("request: hits=%d %s %q %q", hits.Load(), gotMethod, gotBody, gotCT)
 	}
 
-	// Failing endpoint falls back to mailto.
+	// A failing one-click endpoint falls back to the page, before any email.
 	fail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }))
 	defer fail.Close()
 	h.listMsg("msg_newest", "2026-11-03T00:00:00.000Z", &mailapi.ListUnsubscribe{URL: fail.URL, Mailto: "unsub@shop.test?subject=stop", OneClick: true})
 	data, err = h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
-	if err != nil || data.(UnsubscribeResult) != (UnsubscribeResult{Method: "mailto", To: "unsub@shop.test"}) {
+	if err != nil || data.(UnsubscribeResult) != (UnsubscribeResult{Method: "url", URL: fail.URL}) {
 		t.Errorf("fallback: %+v %v", data, err)
 	}
-	if sent := h.core.Adapter.Messages(); len(sent) != 1 || sent[0].Recipients[0] != "unsub@shop.test" ||
-		!bytes.Contains(sent[0].Raw, []byte("Subject: stop")) {
-		t.Errorf("fallback did not send the unsubscribe email: %+v", sent)
+	if sent := h.core.Adapter.Messages(); len(sent) != 0 {
+		t.Errorf("an email was sent although the list has a page: %+v", sent)
 	}
-
 	if _, err := h.svc.HandleCommand(context.Background(), user2, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"}); errCode(err) != "not_found" {
 		t.Errorf("foreign thread: %v", err)
 	}
@@ -147,7 +145,7 @@ func TestUnsubscribeMailtoSendsEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res := data.(UnsubscribeResult); res.Method != "mailto" || res.To != "leave-42@lists.shop.test" || res.URL != "" {
+	if res := data.(UnsubscribeResult); res.Method != "mailto_sent" || res.To != "leave-42@lists.shop.test" || res.URL != "" {
 		t.Errorf("result: %+v", res)
 	}
 	sent := h.core.Adapter.Messages()
@@ -177,6 +175,25 @@ func TestUnsubscribeMailtoSendsEmail(t *testing.T) {
 	_, err = h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
 	if errCode(err) != "provider_error" || !strings.Contains(err.Error(), "could not be sent") {
 		t.Errorf("failed send: %v", err)
+	}
+}
+
+func TestUnsubscribeWebPageOnlyHTTPS(t *testing.T) {
+	h := newHarness(t, false)
+	// A plain http page is not offered (outside dev Hubs); the email is sent instead.
+	h.listMsg("msg_1", "2026-11-01T00:00:00.000Z", &mailapi.ListUnsubscribe{URL: "http://shop.test/u", Mailto: "leave@shop.test"})
+	data, err := h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
+	if err != nil || data.(UnsubscribeResult).Method != "mailto_sent" {
+		t.Fatalf("http page: %+v %v", data, err)
+	}
+	// An https page wins over the email: nothing is sent.
+	h.listMsg("msg_2", "2026-11-02T00:00:00.000Z", &mailapi.ListUnsubscribe{URL: "https://shop.test/u", Mailto: "leave@shop.test"})
+	data, err = h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
+	if err != nil || data.(UnsubscribeResult) != (UnsubscribeResult{Method: "url", URL: "https://shop.test/u"}) {
+		t.Fatalf("https page: %+v %v", data, err)
+	}
+	if n := len(h.core.Adapter.Messages()); n != 1 {
+		t.Errorf("sent %d emails, want 1", n)
 	}
 }
 

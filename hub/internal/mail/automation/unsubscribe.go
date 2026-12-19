@@ -127,11 +127,13 @@ func checkHostLiteral(u *url.URL, allowPrivate bool) error {
 // UnsubscribeResult is the command data for "thread.unsubscribe".
 //
 //   - oneclick: the Hub posted the RFC 8058 request.
-//   - mailto: the Hub sent the unsubscribe email to To from the mailbox the
-//     list mail arrived at.
-//   - url: nothing was sent; the client opens URL (the sender's page).
+//   - url: nothing was sent; the client opens URL (the sender's https page).
+//   - mailto_sent: the Hub sent the unsubscribe email to To from the mailbox
+//     the list mail arrived at.
+//
+// Order: one-click POST, then the https page, then the email.
 type UnsubscribeResult struct {
-	Method string `json:"method"` // oneclick | mailto | url
+	Method string `json:"method"` // oneclick | url | mailto_sent
 	URL    string `json:"url,omitempty"`
 	To     string `json:"to,omitempty"`
 }
@@ -168,15 +170,18 @@ func (s *Service) unsubscribe(ctx context.Context, userID, threadID string) (any
 		}
 		s.log.Info("one-click unsubscribe failed", "thread", threadID, "err", oneClickErr)
 	}
+	// A web page the user finishes comes before sending an email: the page
+	// is what the sender asks for first (RFC 2369 lists it in order too),
+	// and opening it sends nothing on the user's behalf.
+	if webURL != "" {
+		return UnsubscribeResult{Method: "url", URL: webURL}, nil
+	}
 	var mailErr error
 	if req, ok := ParseUnsubscribeMailto(lu.Mailto); ok {
 		if mailErr = s.sendUnsubscribeMail(ctx, userID, src, req); mailErr == nil {
-			return UnsubscribeResult{Method: "mailto", To: strings.Join(req.To, ", ")}, nil
+			return UnsubscribeResult{Method: "mailto_sent", To: strings.Join(req.To, ", ")}, nil
 		}
 		s.log.Info("unsubscribe email failed", "thread", threadID, "err", mailErr)
-	}
-	if webURL != "" {
-		return UnsubscribeResult{Method: "url", URL: webURL}, nil
 	}
 	if mailErr != nil {
 		var he *httpx.Error
@@ -334,7 +339,7 @@ func (s *Service) sendUnsubscribeMail(ctx context.Context, userID string, src *m
 	return nil
 }
 
-// safeWebURL accepts http(s) URLs without credentials (https only outside dev).
+// safeWebURL accepts https URLs without credentials (http too on dev Hubs).
 func (s *Service) safeWebURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -347,6 +352,10 @@ func (s *Service) safeWebURL(raw string) string {
 	switch u.Scheme {
 	case "https":
 	case "http":
+		// Plain http only on dev Hubs (local test servers).
+		if !s.devMode() {
+			return ""
+		}
 	default:
 		return ""
 	}
