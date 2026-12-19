@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSCalendarsFullAccessUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern zeigt, ob eine Einladung mit deinen anderen Terminen kollidiert, trägt Einladungen in deinen Kalender ein und entfernt abgesagte. Dein Kalender bleibt auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "NSCalendarsWriteOnlyAccessUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern trägt Einladungen, die du auswählst, in deinen Kalender ein."
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "localizations" : {
         "de" : {

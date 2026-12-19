@@ -54,6 +54,8 @@ targets:
         NSFaceIDUsageDescription: Postern uses Face ID to unlock the app when App Lock is on.
         NSPhotoLibraryAddUsageDescription: Postern saves a picture from an email to your photo library when you choose to.
         NSContactsUsageDescription: Postern shows the photos of your contacts next to their mail. Your contacts stay on this device.
+        NSCalendarsFullAccessUsageDescription: Postern shows whether an invitation conflicts with your other events, adds invitations to your calendar and removes cancelled ones. Your calendar stays on this device.
+        NSCalendarsWriteOnlyAccessUsageDescription: Postern adds invitations you choose to your calendar.
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [INSendMessageIntent, app.postern.conversation]
         CFBundleURLTypes:
