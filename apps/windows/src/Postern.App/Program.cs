@@ -52,21 +52,36 @@ public static class Program
         {
             activation = AppInstance.GetCurrent().GetActivatedEventArgs();
             var key = DesktopRules.InstanceKey(AppPaths.DevDataFolder);
-            var main = AppInstance.FindOrRegisterForKey(key);
-            if (main.IsCurrent)
+            // A Postern that was ended (killed or crashed) can leave its registration behind while
+            // something still holds its process: then the key can't be taken over, and every later
+            // start would run on its own with nobody to hand a mailto: link to. So the running
+            // Postern may hold a spare key (key~1, key~2): hand over to whichever one is running,
+            // otherwise take the first key that is free.
+            var keys = new[] { key, key + "~1", key + "~2" };
+            var main = AppInstance.GetInstances().FirstOrDefault(x => !x.IsCurrent && keys.Contains(x.Key) && IsRunning(x.ProcessId));
+            if (main is null)
             {
-                FirstActivation = activation;
-                main.Activated += (_, e) => App.OnRedirected(e);
-                return false;
+                foreach (var k in keys)
+                {
+                    var owner = AppInstance.FindOrRegisterForKey(k);
+                    if (owner.IsCurrent)
+                    {
+                        FirstActivation = activation;
+                        owner.Activated += (_, e) => App.OnRedirected(e);
+                        return false;
+                    }
+                    if (IsRunning(owner.ProcessId)) { main = owner; break; }
+                    Log.Info($"--- start: the registered Postern (pid {owner.ProcessId}, key {k}) is gone");
+                }
+                if (main is null)
+                {
+                    // Start normally rather than hand over to nobody.
+                    Log.Info("--- start: no free instance key; starting anyway");
+                    FirstActivation = activation;
+                    return false;
+                }
             }
-            if (!IsRunning(main.ProcessId))
-            {
-                // The registered Postern was ended (killed or crashed) but its registration lingers:
-                // start normally rather than hand over to nobody.
-                Log.Info($"--- start: the registered Postern (pid {main.ProcessId}, key {key}) is gone; starting anyway");
-                FirstActivation = activation;
-                return false;
-            }
+            key = main.Key;
             Log.Info($"--- second start ({activation.Kind}): handing over to the running Postern (pid {main.ProcessId}, key {key})");
             // The running Postern may bring its window to the front.
             Services.Desktop.Native.AllowSetForegroundWindow((int)main.ProcessId);
