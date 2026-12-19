@@ -165,7 +165,7 @@ Nachricht), **Absenderadresse kopieren**, **Absender als VIP markieren**, **Quel
 
 Mit den Pfeilen **Neuer** und **Älter** in der Symbolleiste gehst du durch die Liste; die
 Position steht als **3 von 50** da. Kalendereinladungen zeigen eine Karte mit **Zusagen**,
-**Vielleicht** und **Absagen**.
+**Vielleicht** und **Absagen**; siehe [Kalendereinladungen](invites.md).
 
 Wann eine Nachricht als gelesen gilt, hängt von **Einstellungen → Lesen und Senden → Als gelesen
 markieren** ab: **Beim Öffnen** (Standard), **Nach 2 Sekunden** oder **Nur auf mein Zeichen**.

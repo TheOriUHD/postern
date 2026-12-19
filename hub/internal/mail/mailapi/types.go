@@ -147,6 +147,15 @@ type CalendarInvite struct {
 	Organizer *Address         `json:"organizer,omitempty"`
 	Attendees []InviteAttendee `json:"attendees"`
 	MyStatus  string           `json:"myStatus,omitempty"`
+	// RecurrenceID: the invite is about one occurrence of a repeating event
+	// (its original start, UTC).
+	RecurrenceID string `json:"recurrenceId,omitempty"`
+	Recurring    bool   `json:"recurring,omitempty"`
+	RRule        string `json:"rrule,omitempty"`
+	Description  string `json:"description,omitempty"`
+	TimeZone     string `json:"timeZone,omitempty"`
+	Counter      bool   `json:"counter,omitempty"`
+	Sequence     int    `json:"-"`
 }
 
 // ListUnsubscribe is protocol Message.listUnsubscribe.
@@ -353,6 +362,17 @@ type Rule struct {
 	CreatedAt      string          `json:"createdAt"`
 	UpdatedAt      string          `json:"updatedAt,omitempty"`
 
+	// Trigger: newMail (default) | periodic | manual | send (batch 2I).
+	Trigger string `json:"trigger"`
+	// IntervalMinutes: periodic, 15–10080.
+	IntervalMinutes int `json:"intervalMinutes,omitempty"`
+	// FolderIDs: periodic scope (empty = each mailbox's Inbox).
+	FolderIDs []string `json:"folderIds,omitempty"`
+	// LastRunAt: periodic, when it last ran.
+	LastRunAt string `json:"lastRunAt,omitempty"`
+	// QuickStep: manual rules shown as a Quick Step.
+	QuickStep *QuickStepOptions `json:"quickStep,omitempty"`
+
 	// Fingerprint identifies the matcher-relevant definition (match,
 	// conditions, exceptions) for the compiled-matcher cache; "" = compute.
 	Fingerprint string `json:"-"`
@@ -377,6 +397,9 @@ func (r *Rule) Normalize() {
 	}
 	if r.Mode != RuleModeTest {
 		r.Mode = RuleModeLive
+	}
+	if r.Trigger == "" {
+		r.Trigger = TriggerNewMail
 	}
 }
 
@@ -413,6 +436,13 @@ type Command struct {
 	Split   string `json:"split,omitempty"`
 	Space   string `json:"space,omitempty"`
 	Mailbox string `json:"mailbox,omitempty"`
+	// invite.respond / invite.propose: a note to the organizer;
+	// sendResponse false records the answer without telling the organizer.
+	Comment      string `json:"comment,omitempty"`
+	SendResponse *bool  `json:"sendResponse,omitempty"`
+	// invite.propose: the proposed new time (ISO dates).
+	Start string `json:"start,omitempty"`
+	End   string `json:"end,omitempty"`
 }
 
 // CommandError is protocol CommandResult.error.

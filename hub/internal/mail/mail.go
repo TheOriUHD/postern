@@ -239,6 +239,11 @@ func (s *Service) Run(ctx context.Context) error {
 			defer wg.Done()
 			s.modeLoop(ctx)
 		}()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.outOfOfficeLoop(ctx) // Sieve range edges (outofoffice.go)
+		}()
 	}
 	wg.Add(1)
 	go func() {

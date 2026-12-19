@@ -157,7 +157,9 @@ Encrypted messages cannot be read in Postern.
 ### Does Postern do calendars and contacts?
 
 No calendar and no contact sync (no CalDAV or CardDAV). Postern shows calendar invitations in a
-message, with **Going**, **Maybe** and **Can't go**. It keeps a list of the people you write
+message, with **Going**, **Maybe** and **Can't go**; for Gmail and Outlook mailboxes the answer
+also updates the mailbox's own calendar, and the card shows conflicts (see
+[Calendar invitations](using/invites.md)). It keeps a list of the people you write
 with, for address completion, VIPs, blocked senders and the screener, built from your mail. The
 phone apps show photos from the phone's own contacts, which never leave the device. See
 [Screener](using/screener.md).

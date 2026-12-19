@@ -43,7 +43,7 @@ func ParseInvite(icsText string, myEmails []string) (inv *mailapi.CalendarInvite
 		switch strings.ToUpper(p.IANAToken) {
 		case "METHOD":
 			switch m := strings.ToUpper(strings.TrimSpace(p.Value)); m {
-			case "REQUEST", "CANCEL", "REPLY", "PUBLISH":
+			case "REQUEST", "CANCEL", "REPLY", "PUBLISH", "COUNTER":
 				method = m
 			}
 		case "X-WR-TIMEZONE":
@@ -65,7 +65,7 @@ func ParseInvite(icsText string, myEmails []string) (inv *mailapi.CalendarInvite
 		}
 	}
 
-	inv = &mailapi.CalendarInvite{Method: method, Attendees: []mailapi.InviteAttendee{}}
+	inv = &mailapi.CalendarInvite{Method: method, Attendees: []mailapi.InviteAttendee{}, Counter: method == "COUNTER"}
 	if p := ev.GetProperty(ics.ComponentPropertyUniqueId); p != nil {
 		inv.UID = strings.TrimSpace(p.Value)
 	}
@@ -76,10 +76,25 @@ func ParseInvite(icsText string, myEmails []string) (inv *mailapi.CalendarInvite
 		inv.Location = strings.TrimSpace(p.Value)
 	}
 
-	start, allDay, ok := propTime(ev.GetProperty(ics.ComponentPropertyDtStart), floating)
+	if p := ev.GetProperty(ics.ComponentPropertyDescription); p != nil {
+		inv.Description = strings.TrimSpace(ics.FromText(p.Value))
+	}
+	if p := ev.GetProperty(ics.ComponentPropertySequence); p != nil {
+		inv.Sequence, _ = strconv.Atoi(strings.TrimSpace(p.Value))
+	}
+	if p := ev.GetProperty(ics.ComponentPropertyRrule); p != nil && strings.TrimSpace(p.Value) != "" {
+		inv.Recurring, inv.RRule = true, strings.TrimSpace(p.Value)
+	}
+	if rid, _, ok := propTime(ev.GetProperty(ics.ComponentPropertyRecurrenceId), floating); ok {
+		inv.RecurrenceID = rid.UTC().Format(timeLayout)
+	}
+
+	dtstart := ev.GetProperty(ics.ComponentPropertyDtStart)
+	start, allDay, ok := propTime(dtstart, floating)
 	if !ok {
 		return nil, errors.New("mailmime: event has no valid DTSTART")
 	}
+	inv.TimeZone = ianaZone(dtstart, floating)
 	inv.Start = start.UTC().Format(timeLayout)
 	inv.AllDay = allDay
 	if end, _, ok := propTime(ev.GetProperty(ics.ComponentPropertyDtEnd), floating); ok {
@@ -183,6 +198,29 @@ func propTime(p *ics.IANAProperty, floating *time.Location) (t time.Time, allDay
 		}
 	}
 	return time.Time{}, false, false
+}
+
+// ianaZone names the IANA zone of a DTSTART: its TZID, else the calendar's
+// X-WR-TIMEZONE; "" for UTC, floating or unknown zones.
+func ianaZone(p *ics.IANAProperty, floating *time.Location) string {
+	if p == nil {
+		return ""
+	}
+	loc := floating
+	if tz := param(p.ICalParameters, "TZID"); tz != "" {
+		loc = resolveTZ(tz)
+	}
+	if loc == nil || loc == time.UTC {
+		return ""
+	}
+	name := loc.String()
+	if name == "" || name == "UTC" || name == "Local" {
+		return ""
+	}
+	if _, err := time.LoadLocation(name); err != nil {
+		return "" // a fixed offset ("(UTC+01:00) ...")
+	}
+	return name
 }
 
 // windowsZones maps common Windows (Outlook/Exchange) zone names to IANA.

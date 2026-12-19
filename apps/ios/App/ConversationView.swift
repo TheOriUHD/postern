@@ -176,8 +176,16 @@ struct ConversationView: View {
                     model.toggleFlag(ids)
                 }
             }
+            if !QuickStepCenter.shared.quickSteps.isEmpty {
+                Menu("Quick Steps", systemImage: "bolt") {
+                    QuickStepsMenu(ids: ids, toasts: model.toasts)
+                }
+            }
             Menu("More", systemImage: "ellipsis") {
                 ThreadMenu(model: model, ids: ids)
+                if !QuickStepCenter.shared.quickSteps.isEmpty {
+                    Section("Quick Steps") { QuickStepsMenu(ids: ids, toasts: model.toasts) }
+                }
                 if let thread, !thread.lastFrom.email.isEmpty, store.identities.allSatisfy({ $0.email.caseInsensitiveCompare(thread.lastFrom.email) != .orderedSame }) {
                     let sender = thread.lastFrom
                     // The sender's own flag: the conversation's isVip only says one of its people is a VIP.
@@ -327,7 +335,7 @@ private struct MessageView: View {
                     .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
                 }
                 if let invite = message.invite {
-                    InviteCard(model: model, message: message, invite: invite)
+                    InviteCard(model: model, message: message, invite: invite).id(message.id)
                 }
                 MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin, stripLinks: model.store.settings.stripLinkTracking) {
                     let email = message.from.email
@@ -360,7 +368,7 @@ private struct MessageView: View {
                         .foregroundStyle(message.isDraft ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                         .lineLimit(1)
                     Spacer()
-                    if !message.attachments.isEmpty { Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary) }
+                    if !message.visibleAttachments.isEmpty { Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary) }
                     Text(MailDate.short(message.date)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Text(expanded ? String(localized: "to \((message.to + message.cc).map(\.displayName).joined(separator: ", "))") : message.snippet)
@@ -404,7 +412,7 @@ private struct MessageView: View {
 
     @ViewBuilder
     private var attachments: some View {
-        let files = message.attachments.filter { !$0.inline }
+        let files = message.visibleAttachments
         if !files.isEmpty {
             Flow(spacing: 8) {
                 ForEach(files) { a in

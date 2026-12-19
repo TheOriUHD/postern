@@ -109,6 +109,8 @@ export interface MenuInput {
   /** The density the "Density" item switches to. */
   compact: boolean;
   platform?: string;
+  /** Quick Steps, in the Message menu with ⌃⌘1–9 (Mac) or Ctrl+Shift+1–9. */
+  quickSteps?: ReadonlyArray<{ id: string; name: string; shortcut?: number }>;
 }
 
 export function menuCommands(o: MenuInput): DesktopMenuCommand[] {
@@ -123,5 +125,14 @@ export function menuCommands(o: MenuInput): DesktopMenuCommand[] {
     if (s.separatorBefore) item.separatorBefore = true;
     out.push(item);
   }
+  (o.quickSteps ?? []).forEach((q, i) => {
+    const id = `quickstep.${q.id}`;
+    if (!o.available(id)) return;
+    const item: DesktopMenuCommand = { id, label: t("Quick Step: {name}", { name: q.name }), menu: "message" };
+    if (q.shortcut) item.accelerator = `${o.platform === "darwin" ? "Control+Command" : "Control+Shift"}+${q.shortcut}`;
+    if (!o.hasTarget) item.enabled = false;
+    if (i === 0) item.separatorBefore = true;
+    out.push(item);
+  });
   return out;
 }

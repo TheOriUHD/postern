@@ -94,6 +94,9 @@ func (s *Service) hVaultMailboxes(w http.ResponseWriter, r *http.Request) error 
 		case provider.KindGmail, provider.KindMicrosoft:
 			if creds.OAuth != nil {
 				vm.OAuth = s.vaultOAuth(r, provider.Kind(m.Provider), creds.OAuth.RefreshToken)
+				if provider.Kind(m.Provider) == provider.KindMicrosoft {
+					vm.OAuth.Scopes = microsoftScopesFor(m.Grants) // the device refreshes with the granted extras too
+				}
 			}
 		}
 		out = append(out, vm)

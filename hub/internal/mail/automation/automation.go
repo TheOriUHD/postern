@@ -154,9 +154,11 @@ func (s *Service) client() bool { return s.control != nil }
 
 // Routes registers rules and AI routes and the "rules" bootstrap key.
 func (s *Service) Routes(srv *api.Server) {
+	s.inviteRoutes(srv) // invite_calendar.go (every engine)
 	if s.client() {
 		srv.Handle("POST /api/v1/rules/test", api.Authed, s.handleTestRule)
 		srv.Handle("POST /api/v1/rules/{id}/apply", api.Authed, s.handleApplyRule)
+		srv.Handle("POST /api/v1/rules/{id}/run", api.Authed, s.handleRunRule)
 		srv.Handle("POST /api/v1/ai/summarize", api.Authed, s.handleSummarize)
 		srv.Handle("POST /api/v1/ai/draft", api.Authed, s.handleAIDraft)
 		srv.Handle("POST /api/v1/ai/translate", api.Authed, s.handleTranslate)
@@ -168,6 +170,8 @@ func (s *Service) Routes(srv *api.Server) {
 	srv.Handle("PATCH /api/v1/rules/{id}", api.Authed, s.handleUpdateRule)
 	srv.Handle("DELETE /api/v1/rules/{id}", api.Authed, s.handleDeleteRule)
 	srv.Handle("POST /api/v1/rules/{id}/apply", api.Authed, s.handleApplyRule)
+	srv.Handle("POST /api/v1/rules/{id}/run", api.Authed, s.handleRunRule)
+	srv.Handle("POST /api/v1/rules/import", api.Authed, s.handleImportRules)
 	srv.Handle("GET /api/v1/rules/activity", api.Authed, s.handleListActivity)
 	srv.Handle("POST /api/v1/rules/activity/{id}/undo", api.Authed, s.handleUndoActivity)
 	srv.Handle("GET /api/v1/rules/settings", api.Authed, s.handleGetRuleSettings)
@@ -205,7 +209,7 @@ func (s *Service) Routes(srv *api.Server) {
 // and the sweep for rules with an age in their query (age.go).
 func (s *Service) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		s.runRuleMailLoop(ctx)
@@ -213,6 +217,10 @@ func (s *Service) Run(ctx context.Context) error {
 	go func() {
 		defer wg.Done()
 		s.runAgeLoop(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		s.runTriggerLoop(ctx) // periodic and send rules (triggers.go)
 	}()
 	go func() {
 		defer wg.Done()
@@ -231,7 +239,11 @@ func (s *Service) HandleCommand(ctx context.Context, userID string, cmd mailapi.
 	case "thread.unsubscribe":
 		return s.unsubscribe(ctx, userID, cmd.ThreadID)
 	case "invite.respond":
-		return s.respondInvite(ctx, userID, cmd.MessageID, cmd.Response)
+		return s.respondInvite(ctx, userID, cmd)
+	case "invite.propose":
+		return s.proposeInvite(ctx, userID, cmd)
+	case "invite.removeEvent":
+		return s.removeInviteEvent(ctx, userID, cmd)
 	default:
 		return nil, httpx.BadRequest("Unsupported command type %q", cmd.Type)
 	}
@@ -253,6 +265,7 @@ func (s *Service) deleteUserData(ctx context.Context, userID string) error {
 			`DELETE FROM rule_jobs WHERE user_id = ?`,
 			`DELETE FROM rule_alerts WHERE user_id = ?`,
 			`DELETE FROM rule_alert_channels WHERE user_id = ?`,
+			`DELETE FROM rule_trigger_state WHERE user_id = ?`,
 		} {
 			if _, err := tx.Exec(q, userID); err != nil {
 				return err

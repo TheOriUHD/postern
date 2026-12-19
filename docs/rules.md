@@ -31,6 +31,9 @@ phone are switched off.
   time you save the rule. Mail that was already that old is what **Save and apply to mail I
   already have** is for. **Inbox tab** and **Notify me** don't apply to such mail. This needs
   the Hub: in direct mode, age rules don't run.
+- A rule can also run [at other times](rules/triggers.md): every so often over your folders,
+  on mail you send, or only when you run it yourself (as a Quick Step on selected mail or on a
+  whole folder).
 - A rule that needs the message text, an attachment name or an unusual header (see
   [Conditions](rules/conditions.md#conditions-that-need-the-message-text)) is decided a little
   later, after the Hub has fetched the message body. The editor says so under such a condition:
@@ -49,6 +52,7 @@ phone are switched off.
 | Part | In the editor | What it means |
 |---|---|---|
 | Name | **Name** | Shown in the rule list, the activity log and the sending queue. Up to 200 characters. |
+| Runs | **Runs** | When the rule runs: on new mail (the default), every so often, on mail you send, or when you run it. See [When rules run](rules/triggers.md). |
 | Mode | **Mode**: **Live** or **Test** | Live rules act. Test rules only write what they would do into the activity log. See [Test mode](rules/test-mode.md). |
 | Mailboxes | **In mailboxes**: **All** or one or more mailboxes | Which mailboxes the rule watches. **All** includes mailboxes you add later. |
 | Conditions | **When**, with **all of these match** or **any of these matches** | What a message must look like. Up to 20 conditions. See [Conditions](rules/conditions.md). |

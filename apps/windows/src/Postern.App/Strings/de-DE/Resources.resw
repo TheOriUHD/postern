@@ -8533,4 +8533,829 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="ShellPreview_Failed" xml:space="preserve">
     <value>Windows konnte keine Vorschau dieser Datei anzeigen. Öffne sie stattdessen in ihrer App.</value>
   </data>
+  <data name="RuleEditor_NotPeriodic" xml:space="preserve">
+    <value>Läuft nicht bei Mail, die schon da ist</value>
+  </data>
+  <data name="RuleEditor_OnlyArriving" xml:space="preserve">
+    <value>Nur für Mail, wenn sie ankommt</value>
+  </data>
+  <data name="RuleEditor_NotOnSent" xml:space="preserve">
+    <value>Läuft nicht bei Mail, die du gesendet hast</value>
+  </data>
+  <data name="RuleTrigger_QuickStep" xml:space="preserve">
+    <value>Quick Step</value>
+  </data>
+  <data name="RuleTrigger_Manual" xml:space="preserve">
+    <value>Nur, wenn ich sie ausführe</value>
+  </data>
+  <data name="RuleTrigger_Send" xml:space="preserve">
+    <value>Nachdem ich Mail gesendet habe</value>
+  </data>
+  <data name="RuleTrigger_Periodic" xml:space="preserve">
+    <value>Regelmäßig</value>
+  </data>
+  <data name="RuleTrigger_NewMail" xml:space="preserve">
+    <value>Wenn Mail ankommt</value>
+  </data>
+  <data name="RuleInterval_Week" xml:space="preserve">
+    <value>Wöchentlich</value>
+  </data>
+  <data name="RuleInterval_Hour" xml:space="preserve">
+    <value>Stündlich</value>
+  </data>
+  <data name="RuleInterval_Days_One" xml:space="preserve">
+    <value>Täglich</value>
+  </data>
+  <data name="RuleInterval_Days_Other" xml:space="preserve">
+    <value>Alle {0} Tage</value>
+  </data>
+  <data name="RuleInterval_Hours" xml:space="preserve">
+    <value>Alle {0} Std.</value>
+  </data>
+  <data name="RuleInterval_Minutes" xml:space="preserve">
+    <value>Alle {0} Min.</value>
+  </data>
+  <data name="Rule_IntervalRange" xml:space="preserve">
+    <value>Wähle zwischen 15 Minuten und 1 Woche.</value>
+  </data>
+  <data name="Rule_TooManyFolders" xml:space="preserve">
+    <value>Wähle höchstens 50 Ordner.</value>
+  </data>
+  <data name="Rule_OlderNeedsPeriodic" xml:space="preserve">
+    <value>Mail ist nie so alt, wenn sie ankommt oder gesendet wird: Lass die Regel regelmäßig laufen oder nur, wenn du sie ausführst.</value>
+  </data>
+  <data name="Rule_AgeRange" xml:space="preserve">
+    <value>Gib eine Zahl von 1 bis 1.000 ein.</value>
+  </data>
+  <data name="Rule_NeedDate" xml:space="preserve">
+    <value>Wähle einen ersten Tag, einen letzten Tag oder beide.</value>
+  </data>
+  <data name="Rule_DateOrder" xml:space="preserve">
+    <value>Der letzte Tag kann nicht vor dem ersten liegen.</value>
+  </data>
+  <data name="RuleCond_age" xml:space="preserve">
+    <value>Alter</value>
+  </data>
+  <data name="RuleCond_date_range" xml:space="preserve">
+    <value>Empfangsdatum</value>
+  </data>
+  <data name="RuleUnit_hours" xml:space="preserve">
+    <value>Stunden</value>
+  </data>
+  <data name="RuleUnit_days" xml:space="preserve">
+    <value>Tage</value>
+  </data>
+  <data name="RuleUnit_weeks" xml:space="preserve">
+    <value>Wochen</value>
+  </data>
+  <data name="RuleUnit_months" xml:space="preserve">
+    <value>Monate</value>
+  </data>
+  <data name="RuleAgo_hours_One" xml:space="preserve">
+    <value>{0} Stunde</value>
+  </data>
+  <data name="RuleAgo_hours_Other" xml:space="preserve">
+    <value>{0} Stunden</value>
+  </data>
+  <data name="RuleAgo_days_One" xml:space="preserve">
+    <value>{0} Tag</value>
+  </data>
+  <data name="RuleAgo_days_Other" xml:space="preserve">
+    <value>{0} Tagen</value>
+  </data>
+  <data name="RuleAgo_weeks_One" xml:space="preserve">
+    <value>{0} Woche</value>
+  </data>
+  <data name="RuleAgo_weeks_Other" xml:space="preserve">
+    <value>{0} Wochen</value>
+  </data>
+  <data name="RuleAgo_months_One" xml:space="preserve">
+    <value>{0} Monat</value>
+  </data>
+  <data name="RuleAgo_months_Other" xml:space="preserve">
+    <value>{0} Monaten</value>
+  </data>
+  <data name="RuleText_Older" xml:space="preserve">
+    <value>Vor mehr als {0} empfangen</value>
+  </data>
+  <data name="RuleText_Newer" xml:space="preserve">
+    <value>Vor weniger als {0} empfangen</value>
+  </data>
+  <data name="RuleText_Between" xml:space="preserve">
+    <value>Empfangen vom {0} bis {1}</value>
+  </data>
+  <data name="RuleText_OnOrAfter" xml:space="preserve">
+    <value>Empfangen ab {0}</value>
+  </data>
+  <data name="RuleText_OnOrBefore" xml:space="preserve">
+    <value>Empfangen bis {0}</value>
+  </data>
+  <data name="QuickStep_Simulated" xml:space="preserve">
+    <value>{0}: im Testmodus ausprobiert, siehe Regelaktivität</value>
+  </data>
+  <data name="QuickStep_Nothing" xml:space="preserve">
+    <value>{0}: nichts zu tun</value>
+  </data>
+  <data name="QuickStep_Done" xml:space="preserve">
+    <value>{0}: erledigt</value>
+  </data>
+  <data name="QuickStep_NotRun" xml:space="preserve">
+    <value>Nicht ausgeführt: {0}.</value>
+  </data>
+  <data name="RuleRun_Ran_One" xml:space="preserve">
+    <value>Auf {0} Unterhaltung angewendet</value>
+  </data>
+  <data name="RuleRun_Ran_Other" xml:space="preserve">
+    <value>Auf {0} Unterhaltungen angewendet</value>
+  </data>
+  <data name="RuleRun_Simulated_One" xml:space="preserve">
+    <value>Testmodus: würde auf {0} Unterhaltung angewendet (simuliert)</value>
+  </data>
+  <data name="RuleRun_Simulated_Other" xml:space="preserve">
+    <value>Testmodus: würde auf {0} Unterhaltungen angewendet (simuliert)</value>
+  </data>
+  <data name="RuleRun_NotRun" xml:space="preserve">
+    <value>Nicht ausgeführt: {0}.</value>
+  </data>
+  <data name="RuleRun_DeletePermanent" xml:space="preserve">
+    <value>Endgültig löschen</value>
+  </data>
+  <data name="Invite_Repeats" xml:space="preserve">
+    <value>Wiederholt sich</value>
+  </data>
+  <data name="Invite_EveryDay_One" xml:space="preserve">
+    <value>Jeden Tag</value>
+  </data>
+  <data name="Invite_EveryDay_Other" xml:space="preserve">
+    <value>Alle {0} Tage</value>
+  </data>
+  <data name="Invite_EveryWeek_One" xml:space="preserve">
+    <value>Jede Woche</value>
+  </data>
+  <data name="Invite_EveryWeek_Other" xml:space="preserve">
+    <value>Alle {0} Wochen</value>
+  </data>
+  <data name="Invite_EveryMonth_One" xml:space="preserve">
+    <value>Jeden Monat</value>
+  </data>
+  <data name="Invite_EveryMonth_Other" xml:space="preserve">
+    <value>Alle {0} Monate</value>
+  </data>
+  <data name="Invite_EveryYear_One" xml:space="preserve">
+    <value>Jedes Jahr</value>
+  </data>
+  <data name="Invite_EveryYear_Other" xml:space="preserve">
+    <value>Alle {0} Jahre</value>
+  </data>
+  <data name="Invite_RepeatsOn" xml:space="preserve">
+    <value>{0} am {1}</value>
+  </data>
+  <data name="Invite_Busy" xml:space="preserve">
+    <value>Beschäftigt</value>
+  </data>
+  <data name="Invite_EventAllDay" xml:space="preserve">
+    <value>{0} (ganztägig)</value>
+  </data>
+  <data name="Invite_EventTime" xml:space="preserve">
+    <value>{0} {1}–{2}</value>
+  </data>
+  <data name="Invite_NoConflicts" xml:space="preserve">
+    <value>Keine Überschneidungen</value>
+  </data>
+  <data name="Invite_ConflictsWith" xml:space="preserve">
+    <value>Überschneidet sich mit: {0}</value>
+  </data>
+  <data name="Invite_AndMore" xml:space="preserve">
+    <value>und {0} weitere</value>
+  </data>
+  <data name="Invite_Answered" xml:space="preserve">
+    <value>Geantwortet: {0}</value>
+  </data>
+  <data name="Invite_Proposed" xml:space="preserve">
+    <value>Neue Zeit vorgeschlagen</value>
+  </data>
+  <data name="Invite_Removed" xml:space="preserve">
+    <value>Aus deinem Kalender entfernt</value>
+  </data>
+  <data name="Invite_RemoveNotFound" xml:space="preserve">
+    <value>Der Termin war nicht in deinem Kalender</value>
+  </data>
+  <data name="Invite_RemoveNotConnected" xml:space="preserve">
+    <value>Verbinde den Kalender, um den Termin dort zu entfernen</value>
+  </data>
+  <data name="Invite_RemoveUnsupported" xml:space="preserve">
+    <value>Dieses Postfach hat keinen Kalender, den Postern ändern kann</value>
+  </data>
+  <data name="Invite_CalendarFailed" xml:space="preserve">
+    <value>Der Kalender wurde nicht aktualisiert: {0}</value>
+  </data>
+  <data name="Invite_CalendarUpdated" xml:space="preserve">
+    <value>Kalender aktualisiert</value>
+  </data>
+  <data name="Ooo_ViaGmail" xml:space="preserve">
+    <value>Läuft bei Gmail</value>
+  </data>
+  <data name="Ooo_ViaOutlook" xml:space="preserve">
+    <value>Läuft bei Outlook</value>
+  </data>
+  <data name="Ooo_ViaProvider" xml:space="preserve">
+    <value>Läuft bei deinem Mailanbieter (Sieve)</value>
+  </data>
+  <data name="Ooo_ViaHub" xml:space="preserve">
+    <value>Der Postern-Hub antwortet für dieses Postfach (es hat keine eigene Abwesenheitsnotiz)</value>
+  </data>
+  <data name="Ooo_ContactsOnlyGmail" xml:space="preserve">
+    <value>Nur Personen in meinen Kontakten</value>
+  </data>
+  <data name="Ooo_ContactsOnlyOutlook" xml:space="preserve">
+    <value>Nur Personen in meiner Organisation</value>
+  </data>
+  <data name="Ooo_BannerUntil" xml:space="preserve">
+    <value>Abwesenheitsnotiz ist an für {0} bis {1}</value>
+  </data>
+  <data name="Ooo_Banner" xml:space="preserve">
+    <value>Abwesenheitsnotiz ist an für {0}</value>
+  </data>
+  <data name="Ooo_StatusOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Ooo_StatusOnUntil" xml:space="preserve">
+    <value>An bis {0}</value>
+  </data>
+  <data name="Ooo_StatusOn" xml:space="preserve">
+    <value>An</value>
+  </data>
+  <data name="Ooo_StatusScheduled" xml:space="preserve">
+    <value>Beginnt {0}</value>
+  </data>
+  <data name="Ooo_StatusEnded" xml:space="preserve">
+    <value>Beendet</value>
+  </data>
+  <data name="SettingsNav_OutOfOffice" xml:space="preserve">
+    <value>Abwesenheit</value>
+  </data>
+  <data name="SettingsNav_RuleImport" xml:space="preserve">
+    <value>Zu Postern wechseln</value>
+  </data>
+  <data name="Grant_Failed" xml:space="preserve">
+    <value>Das hat nicht geklappt: {0}</value>
+  </data>
+  <data name="Grant_NoSignIn" xml:space="preserve">
+    <value>Dein Hub hat die Anmeldung nicht gestartet. Versuch es gleich noch mal.</value>
+  </data>
+  <data name="Invite_AddFailed" xml:space="preserve">
+    <value>Konnte den Termin nicht zum Kalender hinzufügen: {0}</value>
+  </data>
+  <data name="Invite_AddNote" xml:space="preserve">
+    <value>Notiz hinzufügen</value>
+  </data>
+  <data name="Invite_AddToCalendar" xml:space="preserve">
+    <value>Zum Kalender hinzufügen</value>
+  </data>
+  <data name="Invite_ConflictsUnknown" xml:space="preserve">
+    <value>Überschneidungen unbekannt:</value>
+  </data>
+  <data name="Invite_ConnectCalendar" xml:space="preserve">
+    <value>Kalender verbinden</value>
+  </data>
+  <data name="Invite_CounterFrom" xml:space="preserve">
+    <value>{0} hat eine neue Zeit vorgeschlagen</value>
+  </data>
+  <data name="Invite_DontSend" xml:space="preserve">
+    <value>Keine Antwort senden</value>
+  </data>
+  <data name="Invite_EndAfterStart" xml:space="preserve">
+    <value>Das Ende muss nach dem Beginn liegen.</value>
+  </data>
+  <data name="Invite_EndDate" xml:space="preserve">
+    <value>Enddatum</value>
+  </data>
+  <data name="Invite_EndTime" xml:space="preserve">
+    <value>Endzeit</value>
+  </data>
+  <data name="Invite_Ends" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="Invite_More" xml:space="preserve">
+    <value>Weitere Antworten</value>
+  </data>
+  <data name="Invite_NoCalendarApp" xml:space="preserve">
+    <value>Keine Kalender-App hat die Einladung geöffnet. Installiere eine oder öffne die .ics-Datei in deinem Kalender.</value>
+  </data>
+  <data name="Invite_NotePlaceholder" xml:space="preserve">
+    <value>Eine Notiz an die Organisatorin oder den Organisator (optional)</value>
+  </data>
+  <data name="Invite_OneOccurrence" xml:space="preserve">
+    <value>Ein Termin der Serie</value>
+  </data>
+  <data name="Invite_ProposeIntro" xml:space="preserve">
+    <value>Die Organisatorin oder der Organisator bekommt deinen Vorschlag und kann ihn annehmen. Bis dahin hast du mit „Vielleicht“ geantwortet.</value>
+  </data>
+  <data name="Invite_ProposeSend" xml:space="preserve">
+    <value>Vorschlagen</value>
+  </data>
+  <data name="Invite_ProposeTime" xml:space="preserve">
+    <value>Neue Zeit vorschlagen</value>
+  </data>
+  <data name="Invite_RemoveFromCalendar" xml:space="preserve">
+    <value>Aus Kalender entfernen</value>
+  </data>
+  <data name="Invite_StartDate" xml:space="preserve">
+    <value>Startdatum</value>
+  </data>
+  <data name="Invite_StartTime" xml:space="preserve">
+    <value>Startzeit</value>
+  </data>
+  <data name="Invite_Starts" xml:space="preserve">
+    <value>Beginn</value>
+  </data>
+  <data name="Mailboxes_AllowMailSettings" xml:space="preserve">
+    <value>Erlauben</value>
+  </data>
+  <data name="Mailboxes_Calendar" xml:space="preserve">
+    <value>Kalender</value>
+  </data>
+  <data name="Mailboxes_CalendarDescription" xml:space="preserve">
+    <value>Einladungen in deinem {0}-Kalender beantworten und Überschneidungen sehen</value>
+  </data>
+  <data name="Mailboxes_GrantConnected" xml:space="preserve">
+    <value>Verbunden</value>
+  </data>
+  <data name="Mailboxes_MailSettings" xml:space="preserve">
+    <value>Postfach-Einstellungen</value>
+  </data>
+  <data name="Mailboxes_MailSettingsDescription" xml:space="preserve">
+    <value>Abwesenheitsnotiz ändern und Serverfilter bei {0} lesen</value>
+  </data>
+  <data name="Mailboxes_OooDescription" xml:space="preserve">
+    <value>Automatische Antworten, während du weg bist</value>
+  </data>
+  <data name="Ooo_Allow" xml:space="preserve">
+    <value>Postern erlauben, Postfach-Einstellungen zu ändern</value>
+  </data>
+  <data name="Ooo_BannerMore_One" xml:space="preserve">
+    <value>(und {0} weiteres Postfach)</value>
+  </data>
+  <data name="Ooo_BannerMore_Other" xml:space="preserve">
+    <value>(und {0} weitere Postfächer)</value>
+  </data>
+  <data name="Ooo_Enabled" xml:space="preserve">
+    <value>Automatische Antworten senden</value>
+  </data>
+  <data name="Ooo_EndAfterStart" xml:space="preserve">
+    <value>Das Ende muss nach dem Beginn liegen.</value>
+  </data>
+  <data name="Ooo_EndDate" xml:space="preserve">
+    <value>Enddatum</value>
+  </data>
+  <data name="Ooo_EndTime" xml:space="preserve">
+    <value>Endzeit</value>
+  </data>
+  <data name="Ooo_External" xml:space="preserve">
+    <value>Antwort an Personen außerhalb meiner Organisation</value>
+  </data>
+  <data name="Ooo_ExternalHint" xml:space="preserve">
+    <value>Leer lassen, um ihnen dieselbe Nachricht zu senden.</value>
+  </data>
+  <data name="Ooo_ExternalPlaceholder" xml:space="preserve">
+    <value>Dieselbe Nachricht</value>
+  </data>
+  <data name="Ooo_From" xml:space="preserve">
+    <value>Von</value>
+  </data>
+  <data name="Ooo_LoadWhat" xml:space="preserve">
+    <value>Abwesenheitsnotiz</value>
+  </data>
+  <data name="Ooo_Loading" xml:space="preserve">
+    <value>Wird geladen…</value>
+  </data>
+  <data name="Ooo_Message" xml:space="preserve">
+    <value>Nachricht</value>
+  </data>
+  <data name="Ooo_MessagePlaceholder" xml:space="preserve">
+    <value>Ich bin bis … nicht da und antworte, wenn ich zurück bin.</value>
+  </data>
+  <data name="Ooo_NeedMessage" xml:space="preserve">
+    <value>Schreib die Nachricht, die die Leute bekommen.</value>
+  </data>
+  <data name="Ooo_NeedsPermission" xml:space="preserve">
+    <value>Postern braucht eine weitere Berechtigung, um die Abwesenheitsnotiz dieses Postfachs zu lesen und zu ändern. Es wurde nichts geändert.</value>
+  </data>
+  <data name="Ooo_NeedsPermissionTitle" xml:space="preserve">
+    <value>Berechtigung nötig</value>
+  </data>
+  <data name="Ooo_NotSavedPermission" xml:space="preserve">
+    <value>Nicht gespeichert: Postern braucht die Berechtigung für die Postfach-Einstellungen</value>
+  </data>
+  <data name="Ooo_NotTurnedOff" xml:space="preserve">
+    <value>Die Abwesenheitsnotiz wurde nicht ausgeschaltet: {0}</value>
+  </data>
+  <data name="Ooo_Now" xml:space="preserve">
+    <value>Jetzt</value>
+  </data>
+  <data name="Ooo_OnlyBetween" xml:space="preserve">
+    <value>Nur in diesem Zeitraum</value>
+  </data>
+  <data name="Ooo_Period" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="Ooo_PeriodHint" xml:space="preserve">
+    <value>Ohne Zeitraum antwortet sie ab jetzt, bis du sie ausschaltest.</value>
+  </data>
+  <data name="Ooo_Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="Ooo_Saved" xml:space="preserve">
+    <value>Abwesenheitsnotiz gespeichert</value>
+  </data>
+  <data name="Ooo_SavedOn" xml:space="preserve">
+    <value>Abwesenheitsnotiz ist an</value>
+  </data>
+  <data name="Ooo_StartDate" xml:space="preserve">
+    <value>Startdatum</value>
+  </data>
+  <data name="Ooo_StartTime" xml:space="preserve">
+    <value>Startzeit</value>
+  </data>
+  <data name="Ooo_StatusNeedsPermission" xml:space="preserve">
+    <value>Braucht eine Berechtigung</value>
+  </data>
+  <data name="Ooo_Subject" xml:space="preserve">
+    <value>Betreff</value>
+  </data>
+  <data name="Ooo_SubjectPlaceholder" xml:space="preserve">
+    <value>Abwesend</value>
+  </data>
+  <data name="Ooo_Subtitle" xml:space="preserve">
+    <value>Mail automatisch beantworten, während du weg bist, für jedes Postfach.</value>
+  </data>
+  <data name="Ooo_Title" xml:space="preserve">
+    <value>Abwesenheitsnotiz</value>
+  </data>
+  <data name="Ooo_TurnOff" xml:space="preserve">
+    <value>Ausschalten</value>
+  </data>
+  <data name="Ooo_TurnedOff" xml:space="preserve">
+    <value>Abwesenheitsnotiz ist aus für {0}</value>
+  </data>
+  <data name="Ooo_Until" xml:space="preserve">
+    <value>Bis</value>
+  </data>
+  <data name="Ooo_UntilOff" xml:space="preserve">
+    <value>Bis ich sie ausschalte</value>
+  </data>
+  <data name="QuickIcon_archive" xml:space="preserve">
+    <value>Archiv</value>
+  </data>
+  <data name="QuickIcon_bolt" xml:space="preserve">
+    <value>Blitz</value>
+  </data>
+  <data name="QuickIcon_check" xml:space="preserve">
+    <value>Häkchen</value>
+  </data>
+  <data name="QuickIcon_clock" xml:space="preserve">
+    <value>Uhr</value>
+  </data>
+  <data name="QuickIcon_flag" xml:space="preserve">
+    <value>Fahne</value>
+  </data>
+  <data name="QuickIcon_folder" xml:space="preserve">
+    <value>Ordner</value>
+  </data>
+  <data name="QuickIcon_forward" xml:space="preserve">
+    <value>Weiterleiten</value>
+  </data>
+  <data name="QuickIcon_person" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="QuickIcon_read" xml:space="preserve">
+    <value>Gelesen</value>
+  </data>
+  <data name="QuickIcon_reply" xml:space="preserve">
+    <value>Antworten</value>
+  </data>
+  <data name="QuickIcon_star" xml:space="preserve">
+    <value>Stern</value>
+  </data>
+  <data name="QuickIcon_tag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="QuickIcon_trash" xml:space="preserve">
+    <value>Papierkorb</value>
+  </data>
+  <data name="QuickIcon_unread" xml:space="preserve">
+    <value>Ungelesen</value>
+  </data>
+  <data name="QuickStep_Activity" xml:space="preserve">
+    <value>Regelaktivität</value>
+  </data>
+  <data name="QuickStep_Failed" xml:space="preserve">
+    <value>{0} wurde nicht ausgeführt: {1}</value>
+  </data>
+  <data name="QuickStep_KeyHint" xml:space="preserve">
+    <value>Strg+Umschalt+{0}</value>
+  </data>
+  <data name="QuickStep_Manage" xml:space="preserve">
+    <value>Quick Steps verwalten…</value>
+  </data>
+  <data name="QuickStep_Menu" xml:space="preserve">
+    <value>Quick Steps</value>
+  </data>
+  <data name="QuickStep_New" xml:space="preserve">
+    <value>Neuer Quick Step…</value>
+  </data>
+  <data name="QuickStep_NoSelection" xml:space="preserve">
+    <value>Wähle zuerst eine Unterhaltung aus.</value>
+  </data>
+  <data name="QuickStep_None" xml:space="preserve">
+    <value>Noch keine Quick Steps</value>
+  </data>
+  <data name="QuickStep_Palette" xml:space="preserve">
+    <value>Quick Step: {0}</value>
+  </data>
+  <data name="RuleEditor_AgeCount" xml:space="preserve">
+    <value>Wie viele</value>
+  </data>
+  <data name="RuleEditor_AgeUnit" xml:space="preserve">
+    <value>Stunden, Tage, Wochen oder Monate</value>
+  </data>
+  <data name="RuleEditor_AnyDay" xml:space="preserve">
+    <value>Beliebiger Tag</value>
+  </data>
+  <data name="RuleEditor_DateFrom" xml:space="preserve">
+    <value>Erster Tag</value>
+  </data>
+  <data name="RuleEditor_DateFromWord" xml:space="preserve">
+    <value>vom</value>
+  </data>
+  <data name="RuleEditor_DateTo" xml:space="preserve">
+    <value>Letzter Tag</value>
+  </data>
+  <data name="RuleEditor_DateToWord" xml:space="preserve">
+    <value>bis</value>
+  </data>
+  <data name="RuleEditor_Every" xml:space="preserve">
+    <value>Wie oft</value>
+  </data>
+  <data name="RuleEditor_FoldersCount_One" xml:space="preserve">
+    <value>{0} Ordner</value>
+  </data>
+  <data name="RuleEditor_FoldersCount_Other" xml:space="preserve">
+    <value>{0} Ordner</value>
+  </data>
+  <data name="RuleEditor_FoldersInbox" xml:space="preserve">
+    <value>Posteingang jedes Postfachs</value>
+  </data>
+  <data name="RuleEditor_FoldersPick" xml:space="preserve">
+    <value>Wähle die Ordner, in denen sie nachsieht.</value>
+  </data>
+  <data name="RuleEditor_InFolders" xml:space="preserve">
+    <value>In Ordnern</value>
+  </data>
+  <data name="RuleEditor_InFoldersHint" xml:space="preserve">
+    <value>Bis zu 50 Ordner der Postfächer der Regel</value>
+  </data>
+  <data name="RuleEditor_LastRun" xml:space="preserve">
+    <value>Zuletzt gelaufen {0}</value>
+  </data>
+  <data name="RuleEditor_ManualConditions" xml:space="preserve">
+    <value>Ein Quick Step braucht keine Bedingung: Ohne eine wirkt er auf jede Unterhaltung, auf der du ihn ausführst.</value>
+  </data>
+  <data name="RuleEditor_ManualHint" xml:space="preserve">
+    <value>Läuft nur, wenn du sie startest: als Quick Step auf den Unterhaltungen, die du auswählst, oder mit „Auf Ordner anwenden…“.</value>
+  </data>
+  <data name="RuleEditor_NewMailHint" xml:space="preserve">
+    <value>Läuft einmal für jede neue Nachricht, wenn sie ankommt.</value>
+  </data>
+  <data name="RuleEditor_NewerThan" xml:space="preserve">
+    <value>Neuer als</value>
+  </data>
+  <data name="RuleEditor_OlderOrNewer" xml:space="preserve">
+    <value>Älter oder neuer</value>
+  </data>
+  <data name="RuleEditor_OlderThan" xml:space="preserve">
+    <value>Älter als</value>
+  </data>
+  <data name="RuleEditor_PeriodicHint" xml:space="preserve">
+    <value>Läuft regelmäßig über die Mail, die schon in den Ordnern unten liegt, zum Aufräumen wie „Newsletter archivieren, die älter als 2 Wochen sind“.</value>
+  </data>
+  <data name="RuleEditor_QuickIcon" xml:space="preserve">
+    <value>Symbol</value>
+  </data>
+  <data name="RuleEditor_QuickNoShortcut" xml:space="preserve">
+    <value>Kein Tastenkürzel</value>
+  </data>
+  <data name="RuleEditor_QuickShortcut" xml:space="preserve">
+    <value>Tastenkürzel</value>
+  </data>
+  <data name="RuleEditor_QuickShortcutHint" xml:space="preserve">
+    <value>Führt den Quick Step auf den geöffneten oder ausgewählten Unterhaltungen aus.</value>
+  </data>
+  <data name="RuleEditor_QuickShortcutKey" xml:space="preserve">
+    <value>Strg+Umschalt+{0}</value>
+  </data>
+  <data name="RuleEditor_QuickShortcutTaken" xml:space="preserve">
+    <value>Strg+Umschalt+{0} (belegt von {1})</value>
+  </data>
+  <data name="RuleEditor_QuickShortcutUsed" xml:space="preserve">
+    <value>Strg+Umschalt+{0} wird schon vom Quick Step „{1}“ verwendet.</value>
+  </data>
+  <data name="RuleEditor_QuickToolbar" xml:space="preserve">
+    <value>In der Symbolleiste zeigen</value>
+  </data>
+  <data name="RuleEditor_QuickToolbarHint" xml:space="preserve">
+    <value>Eine Schaltfläche über jeder Unterhaltung. Jeder Quick Step ist auch im Quick-Steps-Menü und in der Befehlspalette.</value>
+  </data>
+  <data name="RuleEditor_Runs" xml:space="preserve">
+    <value>Läuft</value>
+  </data>
+  <data name="RuleEditor_SendHint" xml:space="preserve">
+    <value>Läuft für jede Nachricht, die du sendest, sobald ihre Kopie in „Gesendet“ liegt.</value>
+  </data>
+  <data name="RuleImport_AllMailboxes" xml:space="preserve">
+    <value>Postfach auswählen</value>
+  </data>
+  <data name="RuleImport_AlsoSignatures" xml:space="preserve">
+    <value>Auch die Signaturen setzen</value>
+  </data>
+  <data name="RuleImport_AlsoSignaturesN_One" xml:space="preserve">
+    <value>Auch {0} Signatur setzen</value>
+  </data>
+  <data name="RuleImport_AlsoSignaturesN_Other" xml:space="preserve">
+    <value>Auch {0} Signaturen setzen</value>
+  </data>
+  <data name="RuleImport_CantRead" xml:space="preserve">
+    <value>Die Datei konnte nicht gelesen werden: {0}</value>
+  </data>
+  <data name="RuleImport_CardBody" xml:space="preserve">
+    <value>Übernimm deine Filter aus Gmail, Thunderbird oder einem Sieve-Skript und die Signaturen aus Thunderbird.</value>
+  </data>
+  <data name="RuleImport_CardTitle" xml:space="preserve">
+    <value>Wechselst du zu Postern? Regeln importieren</value>
+  </data>
+  <data name="RuleImport_Choose" xml:space="preserve">
+    <value>Datei auswählen…</value>
+  </data>
+  <data name="RuleImport_DoneSignatures_One" xml:space="preserve">
+    <value>{0} Signatur gesetzt.</value>
+  </data>
+  <data name="RuleImport_DoneSignatures_Other" xml:space="preserve">
+    <value>{0} Signaturen gesetzt.</value>
+  </data>
+  <data name="RuleImport_DoneTitle" xml:space="preserve">
+    <value>Importiert</value>
+  </data>
+  <data name="RuleImport_Done_One" xml:space="preserve">
+    <value>{0} Regel importiert.</value>
+  </data>
+  <data name="RuleImport_Done_Other" xml:space="preserve">
+    <value>{0} Regeln importiert.</value>
+  </data>
+  <data name="RuleImport_File" xml:space="preserve">
+    <value>Datei</value>
+  </data>
+  <data name="RuleImport_FileHint" xml:space="preserve">
+    <value>mailFilters.xml, ein .sieve-Skript, msgFilterRules.dat oder prefs.js</value>
+  </data>
+  <data name="RuleImport_FileTitle" xml:space="preserve">
+    <value>Deine Datei</value>
+  </data>
+  <data name="RuleImport_GmailTitle" xml:space="preserve">
+    <value>Gmail</value>
+  </data>
+  <data name="RuleImport_GmailWhere" xml:space="preserve">
+    <value>Einstellungen → Filter und blockierte Adressen → Filter auswählen → Exportieren</value>
+  </data>
+  <data name="RuleImport_Import" xml:space="preserve">
+    <value>Importieren</value>
+  </data>
+  <data name="RuleImport_ImportN_One" xml:space="preserve">
+    <value>{0} Regel importieren</value>
+  </data>
+  <data name="RuleImport_ImportN_Other" xml:space="preserve">
+    <value>{0} Regeln importieren</value>
+  </data>
+  <data name="RuleImport_ImportSignatures" xml:space="preserve">
+    <value>Signaturen setzen</value>
+  </data>
+  <data name="RuleImport_Mailbox" xml:space="preserve">
+    <value>Für Postfach</value>
+  </data>
+  <data name="RuleImport_MailboxHint" xml:space="preserve">
+    <value>Die Regeln und die Ordner, in die sie Mail verschieben, gehören zu diesem Postfach.</value>
+  </data>
+  <data name="RuleImport_NoFile" xml:space="preserve">
+    <value>Keine Datei ausgewählt</value>
+  </data>
+  <data name="RuleImport_Nothing" xml:space="preserve">
+    <value>In dieser Datei ist nichts, das sich importieren lässt.</value>
+  </data>
+  <data name="RuleImport_PreviewTitle" xml:space="preserve">
+    <value>Aus {0}</value>
+  </data>
+  <data name="RuleImport_SeeRules" xml:space="preserve">
+    <value>Regeln ansehen</value>
+  </data>
+  <data name="RuleImport_SieveTitle" xml:space="preserve">
+    <value>Sieve (Fastmail, Proton, Roundcube, Dovecot)</value>
+  </data>
+  <data name="RuleImport_SieveWhere" xml:space="preserve">
+    <value>Die Filterseite deines Anbieters → Skript herunterladen oder exportieren</value>
+  </data>
+  <data name="RuleImport_SignaturesNote" xml:space="preserve">
+    <value>Nur Adressen ohne Signatur in Postern bekommen eine.</value>
+  </data>
+  <data name="RuleImport_SignaturesTitle" xml:space="preserve">
+    <value>Signaturen</value>
+  </data>
+  <data name="RuleImport_Skipped_One" xml:space="preserve">
+    <value>{0} Filter ausgelassen</value>
+  </data>
+  <data name="RuleImport_Skipped_Other" xml:space="preserve">
+    <value>{0} Filter ausgelassen</value>
+  </data>
+  <data name="RuleImport_StartTest" xml:space="preserve">
+    <value>Importierte Regeln starten im Testmodus: Sieh in der Regelaktivität, was sie tun würden, und schalte sie dann auf Live.</value>
+  </data>
+  <data name="RuleImport_Subtitle" xml:space="preserve">
+    <value>Übernimm deine Filter und Signaturen aus einer anderen Mail-App.</value>
+  </data>
+  <data name="RuleImport_ThunderbirdTitle" xml:space="preserve">
+    <value>Thunderbird</value>
+  </data>
+  <data name="RuleImport_ThunderbirdWhere" xml:space="preserve">
+    <value>Dein Profilordner → ImapMail/&lt;Server&gt;/msgFilterRules.dat für Filter, prefs.js für Signaturen</value>
+  </data>
+  <data name="RuleImport_Title" xml:space="preserve">
+    <value>Zu Postern wechseln</value>
+  </data>
+  <data name="RuleImport_TooBig" xml:space="preserve">
+    <value>Die Datei ist zu groß: höchstens 2 MB.</value>
+  </data>
+  <data name="RuleImport_WhereTitle" xml:space="preserve">
+    <value>Wo du deine Datei findest</value>
+  </data>
+  <data name="RuleRun_Folder" xml:space="preserve">
+    <value>Ordner</value>
+  </data>
+  <data name="RuleRun_IncludeSubfolders" xml:space="preserve">
+    <value>Unterordner einbeziehen</value>
+  </data>
+  <data name="RuleRun_Intro" xml:space="preserve">
+    <value>Die Regel läuft über die neuesten 10.000 Nachrichten im Ordner, wie bei Mail, die schon da ist.</value>
+  </data>
+  <data name="RuleRun_NoFolders" xml:space="preserve">
+    <value>Keines der Postfächer dieser Regel hat schon einen Ordner.</value>
+  </data>
+  <data name="RuleRun_Run" xml:space="preserve">
+    <value>Ausführen</value>
+  </data>
+  <data name="RuleRun_SeeActivity" xml:space="preserve">
+    <value>Regelaktivität</value>
+  </data>
+  <data name="RuleRun_TestNote" xml:space="preserve">
+    <value>Diese Regel ist im Testmodus: Sie schreibt nur in die Regelaktivität, was sie tun würde.</value>
+  </data>
+  <data name="RuleRun_Title" xml:space="preserve">
+    <value>„{0}“ auf einen Ordner anwenden</value>
+  </data>
+  <data name="RuleRun_WontRun" xml:space="preserve">
+    <value>{0} läuft nicht bei Mail, die schon da ist.</value>
+  </data>
+  <data name="Rules_LastRan" xml:space="preserve">
+    <value>zuletzt gelaufen {0}</value>
+  </data>
+  <data name="Rules_MoreFor" xml:space="preserve">
+    <value>Mehr für {0}</value>
+  </data>
+  <data name="Rules_NewQuickStep" xml:space="preserve">
+    <value>Neuer Quick Step</value>
+  </data>
+  <data name="Rules_RunOnFolder" xml:space="preserve">
+    <value>Auf Ordner anwenden…</value>
+  </data>
+  <data name="Rules_ServerFilterOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Rules_ServerFilterUnnamed" xml:space="preserve">
+    <value>Filter ohne Namen</value>
+  </data>
+  <data name="Rules_ServerFiltersAllow" xml:space="preserve">
+    <value>Postern erlauben, sie zu lesen</value>
+  </data>
+  <data name="Rules_ServerFiltersCount_One" xml:space="preserve">
+    <value>Dieses Postfach hat auch {0} Serverfilter ({1})</value>
+  </data>
+  <data name="Rules_ServerFiltersCount_Other" xml:space="preserve">
+    <value>Dieses Postfach hat auch {0} Serverfilter ({1})</value>
+  </data>
+  <data name="Rules_ServerFiltersManage" xml:space="preserve">
+    <value>Bei {0} verwalten</value>
+  </data>
+  <data name="Rules_ServerFiltersNeedPermission" xml:space="preserve">
+    <value>Postern braucht eine weitere Berechtigung, um die Serverfilter dieses Postfachs zu zeigen.</value>
+  </data>
+  <data name="Rules_ServerFiltersNote" xml:space="preserve">
+    <value>Serverfilter laufen bei deinem Mailanbieter, bevor Postern die Mail sieht. Sie stehen hier, damit du weißt, dass es sie gibt.</value>
+  </data>
 </root>

@@ -58,7 +58,7 @@ var ctlEntities = map[string]ctlEntity{
 	"split": {prefix: ids.Split, listKey: "splits", mail: true, required: []string{"name", "query"}, keys: []string{"name", "query", "enabled", "sortOrder", "placement"}},
 	entRule: {prefix: ids.Rule, listKey: "rules", required: []string{"name"},
 		keys: []string{"name", "enabled", "query", "mailboxIds", "conditions", "exceptions", "match", "mode", "actions", "steps",
-			"stopProcessing", "sortOrder"}},
+			"stopProcessing", "sortOrder", "trigger", "intervalMinutes", "folderIds", "quickStep"}},
 	entTemplate: {prefix: ids.Template, listKey: "templates", required: []string{"name"}, keys: []string{"name", "shortcut", "subject", "html", "sortOrder"}},
 	entDraft:    {prefix: ids.Draft, listKey: "drafts"},
 }

@@ -1,6 +1,6 @@
 import { ApiError, isValidEmail } from "@postern/core";
 import { MAILBOX_SOUNDS, type ID, type Identity, type Mailbox, type MailboxSound, type Rule, type Split, type Space, type Tag, type Template } from "@postern/protocol";
-import { ArrowDown, ArrowUp, CircleAlert, PanelLeft, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleAlert, FileDown, MoreHorizontal, PanelLeft, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { openExternal, providerSignInInBrowser } from "../../app/client";
 import { useEngine, useMC } from "../../app/session";
 import { RECONNECT_KEY, setSpace, ui } from "../../app/ui";
 import { useConfirm } from "../../components/confirm";
-import { cx, Dialog, Spinner, Switch } from "../../components/ui";
+import { cx, Dialog, Menu, MenuContent, MenuItem, MenuTrigger, Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
 import { GOOGLE_NEEDS_HUB } from "../../lib/hubStatus";
 import { inSentence, N_, plural, t } from "../../lib/i18n";
@@ -17,9 +17,10 @@ import { playSound } from "../../lib/sounds";
 import { sanitizeHtml } from "../../lib/sanitize";
 import { COLOR_SWATCHES, ColorPicker, Empty, errorMessage, Page, Row, SavedInput, savedToast, Section, useLoad, useUpdateSettings } from "./common";
 import { RuleEditor } from "./RuleEditor";
-import { ruleMatchText } from "./ruleModel";
-import { OpenAlerts, RuleLimits } from "./RulePages";
+import { draftForQuickStep, ruleMatchText, triggerChip } from "./ruleModel";
+import { OpenAlerts, RuleLimits, RunOnFolderDialog, ServerFilters } from "./RulePages";
 import { mailboxStatusText } from "./mailboxStatus";
+import { startGrant } from "../mailboxes/grants";
 
 const SOUND_LABELS: Record<MailboxSound, string> = {
   default: N_("Default"),
@@ -144,6 +145,45 @@ function ReconnectDialog({ mb, onClose }: { mb: Mailbox; onClose: () => void }) 
   );
 }
 
+/** Out of office, and the extra permissions Gmail and Outlook can give (calendar, mailbox settings). */
+function MailboxExtras({ mb }: { mb: Mailbox }) {
+  const mc = useMC();
+  const engine = useEngine();
+  const ooo = useLoad(() => mc.api.mailboxes.outOfOffice(mb.id), [mc, mb.id]);
+  const o = ooo.data;
+  return (
+    <>
+      <Row label={t("Out of office")} description={o ? (o.active ? t("On: answering now.") : o.enabled ? t("Set, but outside its dates.") : t("Off.")) : undefined}>
+        <Link to={`/settings/out-of-office#ooo-${mb.id}`} className="btn btn-sm btn-ghost">
+          {t("Change…")}
+        </Link>
+      </Row>
+      {mb.calendar && (
+        <Row label={t("Calendar")} description={mb.calendar === "connected" ? t("Invitations you answer also change your {provider} calendar, and invitations show conflicts.", { provider: mb.providerLabel }) : t("Let Postern use the {provider} calendar: answers show in your calendar, and invitations show conflicts.", { provider: mb.providerLabel })}>
+          {mb.calendar === "connected" ? (
+            <span className="chip chip-ok">{t("Connected")}</span>
+          ) : (
+            <button type="button" className="btn btn-sm" onClick={() => void startGrant(mc, engine, mb, "calendar", "/settings/mailboxes")}>
+              {t("Connect calendar")}
+            </button>
+          )}
+        </Row>
+      )}
+      {mb.mailSettings && (
+        <Row label={t("Mailbox settings")} description={mb.mailSettings === "connected" ? t("Postern may change the out-of-office reply and read the server filters.") : t("Needed to change the out-of-office reply at {provider} and to show its server filters.", { provider: mb.providerLabel })}>
+          {mb.mailSettings === "connected" ? (
+            <span className="chip chip-ok">{t("Allowed")}</span>
+          ) : (
+            <button type="button" className="btn btn-sm" onClick={() => void startGrant(mc, engine, mb, "mailSettings", "/settings/mailboxes")}>
+              {t("Allow mailbox settings")}
+            </button>
+          )}
+        </Row>
+      )}
+    </>
+  );
+}
+
 export function MailboxSettings() {
   const mc = useMC();
   const mailboxes = useSorted("mailbox");
@@ -229,6 +269,7 @@ export function MailboxSettings() {
               <Row label={t("Sender name")} htmlFor={`dn-${mb.id}`} description={t("The name people see on mail you send from this mailbox.")}>
                 <SavedInput id={`dn-${mb.id}`} value={mb.displayName} onSave={(v) => mc.api.mailboxes.update(mb.id, { displayName: v }).then((next) => mc.store.upsert("mailbox", next))} />
               </Row>
+              <MailboxExtras mb={mb} />
               <Row label={t("Notifications")} htmlFor={`nt-${mb.id}`} description={mb.notify === "people" ? t("Not newsletters or automated mail.") : undefined}>
                 <select id={`nt-${mb.id}`} className="select select-sm" value={mb.notify} onChange={(e) => void update(mb, { notify: e.target.value as Mailbox["notify"] }, { notify: e.target.value as Mailbox["notify"] }).catch(() => undefined)}>
                   <option value="default">{t("Use my default")}</option>
@@ -691,9 +732,19 @@ export function RuleSettings() {
   const rules = useSorted("rule");
   const fmt = useDateFormat();
   const ruleSettings = useLoad(() => mc.api.rules.settings(), [mc]);
-  const [editing, setEditing] = useState<Rule | "new" | null>(null);
+  const [editing, setEditing] = useState<Rule | "new" | "quickstep" | null>(null);
+  const [running, setRunning] = useState<Rule | null>(null);
   const [moving, setMoving] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
+  // /settings/rules?new=quickstep (the reading toolbar's "New Quick Step…") opens the editor for one.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("new") !== "quickstep") return;
+    setEditing("quickstep");
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   /** Rules run top to bottom: swap places with the neighbour. */
   const move = async (index: number, by: 1 | -1) => {
@@ -724,9 +775,14 @@ export function RuleSettings() {
       title={t("Rules")}
       description={t("Sort new mail automatically, in all your mailboxes. Rules run on your Hub, from top to bottom.")}
       actions={
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => setEditing("new")}>
-          <Plus /> {t("New rule")}
-        </button>
+        <>
+          <Link to="/settings/rule-import" className="btn btn-sm">
+            <FileDown /> {t("Import")}
+          </Link>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => setEditing("new")}>
+            <Plus /> {t("New rule")}
+          </button>
+        </>
       }
     >
       <OpenAlerts />
@@ -740,8 +796,10 @@ export function RuleSettings() {
               description={
                 <>
                   {r.mode === "test" && <span className="chip chip-info rule-mode">{t("Test")}</span>}
-                  {r.query.trim() && !r.conditions?.length ? <code className="mono">{r.query}</code> : ruleMatchText(r)} · {plural(r.matchCount, "matched {n} time", "matched {n} times")}
+                  {triggerChip(r) && <span className="chip rule-mode rule-trigger">{triggerChip(r)}</span>}
+                  {r.query.trim() && !r.conditions?.length ? <code className="mono">{r.query}</code> : ruleMatchText(r) || t("Everything you run it on")} · {plural(r.matchCount, "matched {n} time", "matched {n} times")}
                   {r.lastMatchedAt ? ` · ${t("last {when}", { when: inSentence(fmt.list(r.lastMatchedAt)) })}` : ""}
+                  {r.trigger === "periodic" && r.lastRunAt ? ` · ${t("ran {when}", { when: inSentence(fmt.list(r.lastRunAt)) })}` : ""}
                 </>
               }
             >
@@ -769,6 +827,18 @@ export function RuleSettings() {
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(r)}>
                   {t("Edit")}
                 </button>
+                <Menu>
+                  <MenuTrigger asChild>
+                    <button type="button" className="icon-btn icon-btn-sm" aria-label={t("More for {name}", { name: r.name })} title={t("More")}>
+                      <MoreHorizontal />
+                    </button>
+                  </MenuTrigger>
+                  <MenuContent align="end">
+                    <MenuItem icon={<Play />} onSelect={() => setRunning(r)}>
+                      {t("Run on folder…")}
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
@@ -793,8 +863,10 @@ export function RuleSettings() {
           ))}
         </Section>
       </StoreList>
+      <ServerFilters />
       <RuleLimits load={ruleSettings} />
-      {editing && <RuleEditor rule={editing === "new" ? null : editing} settings={ruleSettings.data} onClose={() => setEditing(null)} />}
+      {editing && <RuleEditor rule={editing === "new" || editing === "quickstep" ? null : editing} initial={editing === "quickstep" ? draftForQuickStep() : undefined} settings={ruleSettings.data} onClose={() => setEditing(null)} />}
+      {running && <RunOnFolderDialog rule={running} onClose={() => setRunning(null)} />}
       {confirmDialog}
     </Page>
   );

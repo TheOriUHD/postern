@@ -115,6 +115,19 @@ Microsoft's guide: <https://learn.microsoft.com/en-us/entra/identity/enterprise-
 > **If it did not work:** without `IMAP.AccessAsUser.All` everything still works, but new mail
 > is only picked up by the regular checks (every 45 seconds).
 
+Two more permissions are optional. The Hub asks a mailbox for them only when someone uses the
+feature: **Connect calendar** on a [calendar invitation](../using/invites.md), and the
+[out-of-office reply](../using/out-of-office.md) and server filters.
+
+| Permission | Why |
+|---|---|
+| `Calendars.ReadWrite` | Answer invitations in the Outlook calendar (with a note or a proposed new time), remove cancelled events, and read your calendar for conflicts |
+| `MailboxSettings.ReadWrite` | Read and change Outlook's automatic replies and read the inbox rules |
+
+Add them the same way, and grant admin consent for them too where users may not consent
+themselves. Without them, invitations are answered by email and the out-of-office reply comes
+from your Hub.
+
 ## 4. Give the client ID to your Hub
 
 Either use the admin panel or the Hub's configuration. A value in the configuration wins: the

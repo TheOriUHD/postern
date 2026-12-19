@@ -195,6 +195,8 @@ function keyLabel(k: string): string | undefined {
   switch (k) {
     case "mod":
       return isMac ? "⌘" : t("Ctrl");
+    case "ctrl":
+      return isMac ? "⌃" : t("Ctrl");
     case "shift":
       return isMac ? "⇧" : t("Shift");
     case "alt":

@@ -57,6 +57,7 @@ import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
 import { FlagSubmenu } from "./flagMenu";
 import { tagChipStyle } from "./ThreadRow";
+import { QuickStepsToolbar } from "./QuickSteps";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { openRow, openRowKey, rowThreadId } from "./rows";
 import { MailBody, TextBody } from "./MailBody";
@@ -764,6 +765,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
           )}
         </MenuContent>
       </Menu>
+      <QuickStepsToolbar threadIds={ids} />
       <span className="grow" />
       {pos && (
         <span className="reading-pos tabular" aria-label={t("Conversation {at} of {of}", { at: formatCount(pos.at), of: pos.more ? `${formatCount(pos.of)}+` : formatCount(pos.of) })}>

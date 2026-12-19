@@ -15,6 +15,32 @@ const (
 	RuleModeTest = "test" // actions are only recorded as "simulated"
 )
 
+// Rule triggers (protocol RuleTrigger): when a rule runs.
+const (
+	TriggerNewMail  = "newMail"  // on each message as it arrives (default)
+	TriggerPeriodic = "periodic" // every IntervalMinutes over the mail already there (FolderIDs, default each Inbox)
+	TriggerManual   = "manual"   // only when the user runs it (Quick Step, Run on folder)
+	TriggerSend     = "send"     // on the user's own sent mail as its copy reaches Sent
+)
+
+// Periodic interval bounds and default (minutes).
+const (
+	MinRuleInterval     = 15
+	MaxRuleInterval     = 10080
+	DefaultRuleInterval = 60
+)
+
+// QuickStepIcons are protocol QUICK_STEP_ICONS.
+var QuickStepIcons = []string{"bolt", "archive", "folder", "tag", "flag", "read", "unread", "trash", "forward", "reply", "check",
+	"star", "person", "clock"}
+
+// QuickStepOptions is protocol QuickStepOptions (manual rules).
+type QuickStepOptions struct {
+	Toolbar  bool   `json:"toolbar"`
+	Shortcut int    `json:"shortcut,omitempty"` // 1–9, unique per user
+	Icon     string `json:"icon,omitempty"`
+}
+
 // Rule match modes.
 const (
 	RuleMatchAll = "all"
@@ -31,6 +57,8 @@ const (
 	CondReceivedTime   = "received_time"
 	CondIsReply        = "is_reply"
 	CondIsAutomated    = "is_automated"
+	CondAge            = "age"        // received more (older) or less (newer) than Count Units ago
+	CondDateRange      = "date_range" // received on or after From and/or on or before To (YYYY-MM-DD)
 )
 
 // RuleCondition is protocol RuleCondition (a union selected by Kind). The
@@ -53,6 +81,10 @@ type RuleCondition struct {
 	Days  []int  // received_time: 0 = Sunday … 6 = Saturday
 	From  string // received_time "HH:MM" (inclusive)
 	To    string // received_time "HH:MM" (inclusive; earlier than From wraps over midnight)
+	// age: Op older | newer, Count 1–1000 Units (hours | days | weeks | months).
+	// date_range: From / To are "YYYY-MM-DD" (inclusive).
+	Count int
+	Unit  string
 }
 
 // conditionJSON is the wire shape of RuleCondition.
@@ -66,6 +98,8 @@ type conditionJSON struct {
 	Days  []int           `json:"days,omitempty"`
 	From  string          `json:"from,omitempty"`
 	To    string          `json:"to,omitempty"`
+	Count int             `json:"count,omitempty"`
+	Unit  string          `json:"unit,omitempty"`
 }
 
 // IsFlagCondition reports kinds whose value is a boolean.
@@ -75,7 +109,8 @@ func IsFlagCondition(kind string) bool {
 
 // MarshalJSON implements json.Marshaler.
 func (c RuleCondition) MarshalJSON() ([]byte, error) {
-	out := conditionJSON{Kind: c.Kind, Part: c.Part, Op: c.Op, Name: c.Name, KB: c.KB, Days: c.Days, From: c.From, To: c.To}
+	out := conditionJSON{Kind: c.Kind, Part: c.Part, Op: c.Op, Name: c.Name, KB: c.KB, Days: c.Days, From: c.From, To: c.To,
+		Count: c.Count, Unit: c.Unit}
 	switch {
 	case IsFlagCondition(c.Kind):
 		out.Value, _ = json.Marshal(c.Flag)
@@ -94,7 +129,8 @@ func (c *RuleCondition) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &in); err != nil {
 		return err
 	}
-	*c = RuleCondition{Kind: in.Kind, Part: in.Part, Op: in.Op, Name: in.Name, KB: in.KB, Days: in.Days, From: in.From, To: in.To}
+	*c = RuleCondition{Kind: in.Kind, Part: in.Part, Op: in.Op, Name: in.Name, KB: in.KB, Days: in.Days, From: in.From, To: in.To,
+		Count: in.Count, Unit: in.Unit}
 	if len(in.Value) == 0 || string(in.Value) == "null" {
 		return nil
 	}
@@ -209,7 +245,7 @@ type RuleActivity struct {
 	RuleID          string `json:"ruleId,omitempty"`
 	RuleName        string `json:"ruleName"`
 	Mode            string `json:"mode"`    // live | test
-	Trigger         string `json:"trigger"` // newMail
+	Trigger         string `json:"trigger"` // newMail | periodic | manual | send
 	MailboxID       string `json:"mailboxId"`
 	MessageID       string `json:"messageId,omitempty"`
 	ThreadID        string `json:"threadId,omitempty"`

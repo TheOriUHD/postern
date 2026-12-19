@@ -1,17 +1,19 @@
 import { isValidEmail } from "@postern/core";
-import type { Alert, AlertChannelKind, AlertChannels, AlertChannelsInput, ID, RuleActivity, RuleActivityOutcome, RuleCustodyDetail, RuleCustodyItem, RuleCustodyKind, RuleOutboundItem, RuleOutboundStage, RuleOutboundStatus, RuleSettings } from "@postern/protocol";
-import { Download, Hourglass, RotateCcw, Undo2 } from "lucide-react";
+import type { Alert, AlertChannelKind, AlertChannels, AlertChannelsInput, ID, Mailbox, Rule, RuleActivity, RuleActivityOutcome, RuleCustodyDetail, RuleCustodyItem, RuleCustodyKind, RuleOutboundItem, RuleOutboundStage, RuleOutboundStatus, RuleSettings, ServerFilterList } from "@postern/protocol";
+import { ChevronRight, Download, ExternalLink, Hourglass, Play, RotateCcw, Undo2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useDateFormat, useSorted } from "../../app/hooks";
-import { useMC } from "../../app/session";
+import { openExternal } from "../../app/client";
+import { useEngine, useMC } from "../../app/session";
+import { canGrant, startGrant } from "../mailboxes/grants";
 import { useConfirm } from "../../components/confirm";
 import { cx, Dialog, Segmented, Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
 import { formatCount, inSentence, N_, plural, t } from "../../lib/i18n";
 import { Empty, HubOffline, LoadError, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack, type Load } from "./common";
-import { activitySummary, isNotImplemented, OUTCOME_LABEL, parseFieldError, undoFailure } from "./ruleModel";
+import { activitySummary, activityTriggerLabel, isNotImplemented, notRunLabel, notRunOnFolder, OUTCOME_LABEL, parseFieldError, runResultText, undoFailure } from "./ruleModel";
 import { pollQueueAttention, queueAttentionNow, setQueueAttention, useQueueAttention } from "./ruleQueueCount";
 
 // ───────────────────────────── shared bits ──
@@ -144,6 +146,7 @@ function ActivityRow({ a, onUndone, onFinal }: { a: RuleActivity; onUndone: (a: 
           <span className="rp-what">{activitySummary(a.summary)}</span>
           <span className={cx("chip", `rp-outcome-${a.outcome}`)}>{t(OUTCOME_LABEL[a.outcome])}</span>
           {a.mode === "test" && a.outcome !== "simulated" && <span className="chip">{t("Test")}</span>}
+          {activityTriggerLabel(a.trigger) && <span className="chip rp-trigger">{activityTriggerLabel(a.trigger)}</span>}
         </div>
         <div className="rp-meta">
           <span className="rp-subject">{a.subject || t("(no subject)")}</span>
@@ -179,7 +182,7 @@ export function RuleActivitySettings() {
   const filtered = !!ruleId || outcomes.length > 0;
 
   return (
-    <Page title={t("Rule activity")} description={t("What your rules did to new mail, newest first. Rules in Test show what they would have done.")}>
+    <Page title={t("Rule activity")} description={t("What your rules did, newest first. Rules in Test show what they would have done.")}>
       <Section>
         <div className="sender-tools rp-tools">
           <select className="select select-sm rp-rule" aria-label={t("Rule")} value={ruleId} onChange={(e) => setRuleId(e.target.value)}>
@@ -201,7 +204,7 @@ export function RuleActivitySettings() {
         <HubPart load={load} what={t("the rule activity")} notAvailable={t("the activity log")}>
           {(data) =>
             data.items.length === 0 ? (
-              <Empty>{filtered ? t("Nothing matches these filters.") : t("Nothing yet. When a rule acts on new mail, it shows up here.")}</Empty>
+              <Empty>{filtered ? t("Nothing matches these filters.") : t("Nothing yet. When a rule acts on mail, it shows up here.")}</Empty>
             ) : (
               <>
                 <ul className="rp-list" aria-label={t("Rule activity")}>
@@ -939,6 +942,150 @@ export function AlertChannelSettings() {
       ) : (
         (["ntfy", "discord", "gotify"] as const).map((k) => <ChannelCard key={k} kind={k} channels={load.data!} onSaved={(c) => load.setData(() => c)} />)
       )}
+    </Section>
+  );
+}
+
+// ───────────────────────────── run on folder ──
+
+/** Toast after a rule ran: what it did, with a way to the activity log. */
+export function runToast(name: string, res: { matched: number; simulated?: boolean; notRun?: string[] }, openActivity: () => void): void {
+  toast(runResultText(name, res), { action: { label: t("Rule activity"), onClick: openActivity }, duration: 6000 });
+}
+
+/** "Run on folder…": pick a folder of the rule's mailboxes (and its subfolders) and run the rule over the mail in it. */
+export function RunOnFolderDialog({ rule, onClose }: { rule: Rule; onClose: () => void }) {
+  const mc = useMC();
+  const navigate = useNavigate();
+  const mailboxes = useSorted("mailbox");
+  const folders = useSorted("folder");
+  const scope = rule.mailboxIds.length ? rule.mailboxIds : mailboxes.map((m) => m.id);
+  const options = folders.filter((f) => scope.includes(f.mailboxId) && f.selectable && f.role !== "drafts");
+  const [folderId, setFolderId] = useState<ID>(() => options.find((f) => f.role === "inbox")?.id ?? options[0]?.id ?? "");
+  const [subfolders, setSubfolders] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const left = notRunOnFolder(rule);
+  const hasChildren = options.some((f) => f.parentId === folderId || options.find((x) => x.id === folderId && f.path.startsWith(`${x.path}/`)));
+  const many = scope.length > 1;
+  const run = async () => {
+    if (!folderId || busy) return;
+    setBusy(true);
+    try {
+      const res = await mc.api.rules.run(rule.id, { folderId, ...(subfolders && hasChildren ? { includeSubfolders: true } : {}) });
+      runToast(rule.name, res, () => navigate("/settings/rule-activity"));
+      onClose();
+    } catch (e) {
+      toast.error(t("The rule didn't run. {reason}", { reason: errorText(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && !busy && onClose()}
+      onSubmit={() => void run()}
+      title={t("Run “{name}” on a folder", { name: rule.name })}
+      description={t("The rule looks at the newest 10,000 messages in the folder and acts on those that match.")}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+            {t("Cancel")}
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !folderId}>
+            {busy ? <Spinner size={12} /> : <Play />} {t("Run")}
+          </button>
+        </>
+      }
+    >
+      <div className="field">
+        <label htmlFor="rof-folder">{t("Folder")}</label>
+        <select id="rof-folder" className="select" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+          {options.map((f) => (
+            <option key={f.id} value={f.id}>
+              {many ? `${mailboxes.find((m) => m.id === f.mailboxId)?.email ?? ""} / ${f.path}` : f.path}
+            </option>
+          ))}
+        </select>
+      </div>
+      {hasChildren && (
+        <label className="check-row">
+          <input type="checkbox" className="checkbox" checked={subfolders} onChange={(e) => setSubfolders(e.target.checked)} /> {t("Include subfolders")}
+        </label>
+      )}
+      {rule.mode === "test" && <p className="rb-callout">{t("The rule is in Test: nothing is changed, the activity log shows what it would do.")}</p>}
+      {left.length > 0 && <p className="hint">{t("{steps} won't run on mail that's already there.", { steps: left.map(notRunLabel).join(", ") })}</p>}
+    </Dialog>
+  );
+}
+
+// ───────────────────────────── server filters ──
+
+const FILTER_SOURCE: Record<string, string> = { gmail: "Gmail", graph: "Outlook", sieve: "Sieve" };
+
+function ServerFilterRow({ mb, d }: { mb: Mailbox; d: ServerFilterList }) {
+  const mc = useMC();
+  const engine = useEngine();
+  const [open, setOpen] = useState(false);
+  const provider = FILTER_SOURCE[d.source] ?? mb.providerLabel;
+  if (d.needsPermission)
+    return (
+      <Row label={mb.email} description={t("{provider} may have server filters of its own that run before your rules. Postern needs your permission to show them.", { provider })}>
+        {canGrant(mb, "mailSettings") && (
+          <button type="button" className="btn btn-sm" onClick={() => void startGrant(mc, engine, mb, "mailSettings")}>
+            {t("Allow Postern to read them")}
+          </button>
+        )}
+      </Row>
+    );
+  return (
+    <div className="set-row is-stack sf-row">
+      <button type="button" className="sf-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <ChevronRight className={cx("sf-caret", open && "is-open")} aria-hidden />
+        <span className="sf-head">
+          <span className="set-row-label">{mb.email}</span>
+          <span className="set-row-desc">{plural(d.filters.length, "This mailbox also has {n} server filter ({provider}).", "This mailbox also has {n} server filters ({provider}).").replace("{provider}", provider)}</span>
+        </span>
+      </button>
+      {open && (
+        <ul className="sf-list">
+          {d.filters.map((f) => (
+            <li key={f.id} className={cx(!f.enabled && "is-off")}>
+              <span className="sf-name">
+                {f.name}
+                {!f.enabled && <span className="chip">{t("Off")}</span>}
+              </span>
+              <span className="sf-summary">{f.summary}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && d.manageUrl && (
+        <button type="button" className="link-btn sf-manage" onClick={() => openExternal(d.manageUrl!)}>
+          {t("Manage at {provider}", { provider })} <ExternalLink aria-hidden />
+        </button>
+      )}
+      {d.error && <p className="hint tone-error">{d.error}</p>}
+    </div>
+  );
+}
+
+/** On the Rules page: filters the mailboxes have at the provider, which run before Postern's rules. Hidden when none has any. */
+export function ServerFilters() {
+  const mc = useMC();
+  const mailboxes = useSorted("mailbox");
+  const key = mailboxes.map((m) => `${m.id}:${m.mailSettings ?? ""}`).join(",");
+  const load = useLoad(
+    () => Promise.all(mailboxes.map((mb) => mc.api.mailboxes.serverFilters(mb.id).then((d) => ({ mb, d }), () => null))),
+    [mc, key],
+  );
+  const shown = (load.data ?? []).filter((x): x is { mb: Mailbox; d: ServerFilterList } => !!x && x.d.source !== "none" && (x.d.filters.length > 0 || !!x.d.needsPermission));
+  if (!shown.length) return null;
+  return (
+    <Section title={t("Server filters")} description={t("Filters at your mail provider run before your rules, so a rule may never see mail they move. Change them at the provider.")}>
+      {shown.map(({ mb, d }) => (
+        <ServerFilterRow key={mb.id} mb={mb} d={d} />
+      ))}
     </Section>
   );
 }

@@ -54,7 +54,7 @@ func (s *Service) SweepAged(ctx context.Context) {
 		return
 	}
 	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT user_id, id, updated_at, COALESCE(age_swept_at, '') FROM automation_rules
-		WHERE enabled = 1 AND query LIKE '%\_than:%' ESCAPE '\'`)
+		WHERE enabled = 1 AND query LIKE '%\_than:%' ESCAPE '\' AND trigger_kind IN ('', 'newMail')`)
 	if err != nil {
 		s.log.Warn("rules: age sweep", "err", err)
 		return

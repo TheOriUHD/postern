@@ -124,6 +124,8 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
                 ("name", mb.DisplayName, () => _page.NameRow(mb)),
                 ("notify", mb.Notify, () => _page.NotifyRow(mb)),
                 ("sound", mb.Sound ?? "default", () => _page.SoundRow(mb)),
+                ("ooo", mb.Email, () => _page.OutOfOfficeRow(mb)),
+                ("grants", $"{mb.Calendar}|{mb.MailSettings}|{mb.ProviderLabel}", () => _page.GrantsRow(mb)),
                 ("actions", $"{mb.Status == "paused"}|{index}|{count}|{mb.Email}", () => _page.ActionsRow(mb, index, count)),
             ]);
         }
@@ -262,6 +264,32 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
             },
             Loc.Get("Mailboxes_Sound"), "mailboxes-sound-" + id);
         return SettingsUi.Card(Loc.Get("Mailboxes_Sound"), Ctx.DBool("sound", true) ? null : Loc.Get("Mailboxes_SoundDeviceOff"), choice, Glyphs.Of(0xE767));
+    }
+
+    private FrameworkElement OutOfOfficeRow(Mailbox mb) =>
+        SettingsUi.ClickCard(Loc.Get("Ooo_Title"), Loc.Get("Mailboxes_OooDescription"), () => OutOfOfficePage.Open(Ctx, Cur(mb.Id) ?? mb), Glyphs.Of(0xE709), "mailboxes-ooo-" + mb.Id);
+
+    /// <summary>Google and Outlook: the calendar (invites, conflicts) and the mailbox settings (out-of-office, server filters) Postern may use.</summary>
+    private FrameworkElement GrantsRow(Mailbox mb)
+    {
+        if (mb.Calendar is null && mb.MailSettings is null) return new StackPanel();
+        var id = mb.Id;
+        UIElement Control(string? state, string grant, string label, string auto) => state == "connected"
+            ? SettingsUi.Badge(Loc.Get("Mailboxes_GrantConnected"), Tone.Success)
+            : SettingsUi.AsyncButton(label, async () =>
+            {
+                if (Cur(id) is not { } m) return;
+                var (ok, note) = await Services.MailboxGrants.AskAsync(Ctx.Session.Api, m, grant);
+                Ctx.Toast(note, error: !ok);
+            }, ButtonKind.Standard, id: auto);
+        var panel = new StackPanel { Spacing = 4 };
+        if (mb.Calendar is { } cal)
+            panel.Children.Add(SettingsUi.Card(Loc.Get("Mailboxes_Calendar"), Loc.Format("Mailboxes_CalendarDescription", mb.ProviderLabel),
+                Control(cal, "calendar", Loc.Get("Invite_ConnectCalendar"), "mailboxes-calendar-" + id), Glyphs.Of(0xE787), "mailboxes-calendar-card-" + id));
+        if (mb.MailSettings is { } ms)
+            panel.Children.Add(SettingsUi.Card(Loc.Get("Mailboxes_MailSettings"), Loc.Format("Mailboxes_MailSettingsDescription", mb.ProviderLabel),
+                Control(ms, "mailSettings", Loc.Get("Mailboxes_AllowMailSettings"), "mailboxes-mailsettings-" + id), Glyphs.Settings, "mailboxes-mailsettings-card-" + id));
+        return panel;
     }
 
     private FrameworkElement ActionsRow(Mailbox mb, int index, int count)

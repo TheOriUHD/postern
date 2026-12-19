@@ -1,15 +1,28 @@
-import type { ID, Rule, RuleCondition, RuleConditionKind, RuleSettings, RuleTestResult } from "@postern/protocol";
+import type { ID, Rule, RuleCondition, RuleConditionKind, RuleSettings, RuleTestResult, RuleTrigger } from "@postern/protocol";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, FlaskConical, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useDateFormat, useSorted } from "../../app/hooks";
+import { isMac } from "../../lib/shortcuts";
+import { QUICK_STEP_ICON, QUICK_STEP_ICON_LABEL } from "../mail/quickStepIcons";
 import { useMC } from "../../app/session";
-import { cx, Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Segmented, Spinner } from "../../components/ui";
+import { cx, Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Segmented, Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { formatCount, N_, plural, t } from "../../lib/i18n";
+import { formatCount, inSentence, N_, plural, t } from "../../lib/i18n";
 import { errorMessage, savedToast } from "./common";
 import {
   addAction,
+  AGE_UNIT_LABEL,
+  AGE_UNITS,
+  INTERVALS,
+  intervalText,
+  QUICK_STEP_ICONS,
+  quickStepKeyLabel,
+  shortcutOwner,
+  stepSkippedBy,
+  TRIGGERS,
+  triggerLabel,
+  withTrigger,
   ADDRESS_OP_LABEL,
   ADDRESS_PART_LABEL,
   cannotAdd,
@@ -64,7 +77,7 @@ function FieldError({ text, id }: { text?: string; id?: string }) {
 
 // ───────────────────────────── conditions ──
 
-function ConditionRow({ item, path, errors, onChange, onRemove, label }: { item: ConditionItem; path: string; errors: FieldErrors; onChange: (c: RuleCondition) => void; onRemove: () => void; label: string }) {
+function ConditionRow({ item, path, errors, onChange, onRemove, label, trigger }: { item: ConditionItem; path: string; errors: FieldErrors; onChange: (c: RuleCondition) => void; onRemove: () => void; label: string; trigger: RuleTrigger }) {
   const c = item.c;
   const p = `${path}.${item.key}`;
   const err = (f: string) => errors[`${p}.${f}`];
@@ -162,6 +175,34 @@ function ConditionRow({ item, path, errors, onChange, onRemove, label }: { item:
         </>
       );
       break;
+    case "age":
+      controls = (
+        <>
+          <select className="select select-sm" aria-label={t("Older or newer")} value={c.op} onChange={(e) => onChange({ ...c, op: e.target.value as "older" | "newer" })} {...inv("op")}>
+            <option value="older">{t("Older than")}</option>
+            <option value="newer">{t("Newer than")}</option>
+          </select>
+          <input type="number" min={1} max={1000} className="input input-sm rb-num" aria-label={t("How many")} value={Number.isFinite(c.count) ? c.count : ""} onChange={(e) => onChange({ ...c, count: e.target.valueAsNumber })} {...inv("count")} />
+          <select className="select select-sm" aria-label={t("Unit")} value={c.unit} onChange={(e) => onChange({ ...c, unit: e.target.value as typeof c.unit })}>
+            {AGE_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {t(AGE_UNIT_LABEL[u])}
+              </option>
+            ))}
+          </select>
+        </>
+      );
+      break;
+    case "date_range":
+      controls = (
+        <span className="rb-unit">
+          {t("from")}
+          <input type="date" className="input input-sm" aria-label={t("First day")} value={c.from ?? ""} max={c.to || undefined} onChange={(e) => onChange({ kind: "date_range", ...(e.target.value ? { from: e.target.value } : {}), ...(c.to ? { to: c.to } : {}) })} {...inv("from")} />
+          {t("to")}
+          <input type="date" className="input input-sm" aria-label={t("Last day")} value={c.to ?? ""} min={c.from || undefined} onChange={(e) => onChange({ kind: "date_range", ...(c.from ? { from: c.from } : {}), ...(e.target.value ? { to: e.target.value } : {}) })} {...inv("to")} />
+        </span>
+      );
+      break;
     case "received_time":
       controls = (
         <div className="rb-time">
@@ -189,7 +230,7 @@ function ConditionRow({ item, path, errors, onChange, onRemove, label }: { item:
   return (
     <li className={cx("rb-row", rowErr && "is-invalid")}>
       <div className="rb-line">
-        <select className="select select-sm rb-kind" aria-label={label} value={c.kind} onChange={(e) => onChange(defaultCondition(e.target.value as RuleConditionKind))}>
+        <select className="select select-sm rb-kind" aria-label={label} value={c.kind} onChange={(e) => onChange(defaultCondition(e.target.value as RuleConditionKind, trigger))}>
           {CONDITION_KINDS.map((k) => (
             <option key={k} value={k}>
               {t(CONDITION_LABEL[k])}
@@ -203,12 +244,13 @@ function ConditionRow({ item, path, errors, onChange, onRemove, label }: { item:
       </div>
       {slow && !rowErr && <p className="hint rb-note">{t("This needs the message text, so the rule may run a little later.")}</p>}
       {c.kind === "received_time" && !rowErr && c.to < c.from && <p className="hint rb-note">{t("Runs over midnight.")}</p>}
+      {c.kind === "date_range" && !rowErr && <p className="hint rb-note">{t("Leave a day empty for no limit on that side.")}</p>}
       <FieldError text={rowErr} id={errId} />
     </li>
   );
 }
 
-function ConditionList({ path, items, errors, onChange, addLabel, rowLabel }: { path: "conditions" | "exceptions"; items: ConditionItem[]; errors: FieldErrors; onChange: (next: ConditionItem[]) => void; addLabel: string; rowLabel: string }) {
+function ConditionList({ path, items, errors, onChange, addLabel, rowLabel, trigger }: { path: "conditions" | "exceptions"; items: ConditionItem[]; errors: FieldErrors; onChange: (next: ConditionItem[]) => void; addLabel: string; rowLabel: string; trigger: RuleTrigger }) {
   return (
     <>
       {items.length > 0 && (
@@ -220,6 +262,7 @@ function ConditionList({ path, items, errors, onChange, addLabel, rowLabel }: { 
               path={path}
               errors={errors}
               label={rowLabel}
+              trigger={trigger}
               onChange={(c) => onChange(items.map((x, j) => (j === i ? { ...x, c } : x)))}
               onRemove={() => onChange(items.filter((_, j) => j !== i))}
             />
@@ -267,6 +310,7 @@ function ThenRow({
   onRemove,
   onMove,
   retentionDays,
+  trigger,
 }: {
   item: ThenItem;
   index: number;
@@ -276,6 +320,7 @@ function ThenRow({
   onRemove: () => void;
   onMove: (by: 1 | -1) => void;
   retentionDays: number;
+  trigger: RuleTrigger;
 }) {
   const mailboxes = useSorted("mailbox");
   const tags = useSorted("tag");
@@ -414,6 +459,7 @@ function ThenRow({
       break;
   }
   const hint = !controls && !extra ? thenHint(a.type) : undefined;
+  const skipped = stepSkippedBy(trigger, a);
   return (
     <li className={cx("rb-row rb-step", rowErr && "is-invalid")}>
       <div className="rb-line">
@@ -421,6 +467,7 @@ function ThenRow({
           {thenLabel(a.type)}
           {isSending(a) && <span className="chip chip-info">{t("Sends mail")}</span>}
         </span>
+        {skipped && <span className="chip chip-info rb-skipped">{skipped}</span>}
         {controls}
         {hint && <span className="hint rb-grow">{hint}</span>}
         <span className="rb-step-tools">
@@ -582,12 +629,133 @@ function TestPanel({ draft, onFieldErrors }: { draft: RuleDraft; onFieldErrors: 
   );
 }
 
+// ───────────────────────────── when the rule runs ──
+
+function FolderChips({ draft, onChange }: { draft: RuleDraft; onChange: (ids: ID[]) => void }) {
+  const mailboxes = useSorted("mailbox");
+  const folders = useSorted("folder");
+  const scope = draft.mailboxIds.length ? draft.mailboxIds : mailboxes.map((m) => m.id);
+  const options = folders.filter((f) => scope.includes(f.mailboxId) && f.selectable && f.role !== "drafts" && f.role !== "trash" && f.role !== "spam" && !f.hidden);
+  const many = scope.length > 1;
+  const name = (mbId: ID, path: string) => (many ? `${mailboxes.find((m) => m.id === mbId)?.email.split("@")[0] ?? ""} / ${path}` : path);
+  return (
+    <div className="chips-wrap" role="group" aria-label={t("In folders")}>
+      <button type="button" className={cx("pick-chip", !draft.folderIds.length && "is-on")} aria-pressed={!draft.folderIds.length} onClick={() => onChange([])}>
+        {many ? t("Inbox of each mailbox") : t("Inbox")}
+      </button>
+      {options.map((f) => {
+        const on = draft.folderIds.includes(f.id);
+        return (
+          <button key={f.id} type="button" className={cx("pick-chip", on && "is-on")} aria-pressed={on} onClick={() => onChange(on ? draft.folderIds.filter((x) => x !== f.id) : [...draft.folderIds, f.id])}>
+            {name(f.mailboxId, f.path)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function QuickStepOptionsField({ draft, ruleId, errors, onChange }: { draft: RuleDraft; ruleId?: ID; errors: FieldErrors; onChange: (qs: RuleDraft["quickStep"]) => void }) {
+  const rules = useSorted("rule");
+  const qs = draft.quickStep;
+  return (
+    <div className="rb-qs">
+      <div className="rb-sub">
+        <Switch id="rb-qs-toolbar" checked={qs.toolbar} onChange={(toolbar) => onChange({ ...qs, toolbar })} />
+        <label htmlFor="rb-qs-toolbar">{t("Show in the toolbar")}</label>
+      </div>
+      <div className="rb-sub">
+        <span className="label">{t("Icon")}</span>
+        <div className="rb-icons" role="radiogroup" aria-label={t("Icon")}>
+          {QUICK_STEP_ICONS.map((name) => {
+            const Icon = QUICK_STEP_ICON[name];
+            const on = (qs.icon ?? "bolt") === name;
+            return (
+              <button key={name} type="button" role="radio" aria-checked={on} aria-label={t(QUICK_STEP_ICON_LABEL[name])} title={t(QUICK_STEP_ICON_LABEL[name])} className={cx("icon-btn icon-btn-sm rb-icon", on && "is-on")} onClick={() => onChange({ ...qs, icon: name })}>
+                <Icon aria-hidden />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <label className="rb-sub">
+        <span className="label">{t("Shortcut")}</span>
+        <select className="select select-sm" value={qs.shortcut ?? ""} aria-invalid={errors["quickStep.shortcut"] ? true : undefined} onChange={(e) => onChange({ ...qs, shortcut: e.target.value ? Number(e.target.value) : undefined })}>
+          <option value="">{t("None")}</option>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+            const owner = shortcutOwner(rules, n, ruleId);
+            return (
+              <option key={n} value={n} disabled={!!owner}>
+                {owner ? t("{keys} (used by {name})", { keys: quickStepKeyLabel(n, isMac), name: owner.name }) : quickStepKeyLabel(n, isMac)}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+      <FieldError text={errors["quickStep.shortcut"] ?? errors.quickStep} />
+    </div>
+  );
+}
+
+function TriggerSection({ draft, rule, errors, onChange }: { draft: RuleDraft; rule: Rule | null; errors: FieldErrors; onChange: (fn: (d: RuleDraft) => RuleDraft) => void }) {
+  const fmt = useDateFormat();
+  const intervals = INTERVALS.includes(draft.intervalMinutes) ? INTERVALS : [...INTERVALS, draft.intervalMinutes].sort((a, b) => a - b);
+  return (
+    <section className="rb-section rb-runs" aria-labelledby="rb-runs">
+      <div className="rb-head">
+        <h3 id="rb-runs" className="rb-title">
+          {t("Runs")}
+        </h3>
+        <select className="select select-sm" aria-labelledby="rb-runs" value={draft.trigger} onChange={(e) => onChange((d) => withTrigger(d, e.target.value as RuleTrigger))}>
+          {TRIGGERS.map((tr) => (
+            <option key={tr} value={tr}>
+              {triggerLabel(tr)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {draft.trigger === "newMail" && <p className="hint">{t("On each new message, right after your Hub received it.")}</p>}
+      {draft.trigger === "send" && <p className="hint">{t("On each message you send, once its copy is in Sent. “To” is whom you sent it to.")}</p>}
+      {draft.trigger === "periodic" && (
+        <>
+          <label className="rb-sub">
+            <span className="label">{t("Every")}</span>
+            <select className="select select-sm" value={draft.intervalMinutes} aria-invalid={errors.intervalMinutes ? true : undefined} onChange={(e) => onChange((d) => ({ ...d, intervalMinutes: Number(e.target.value) }))}>
+              {intervals.map((m) => (
+                <option key={m} value={m}>
+                  {intervalText(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FieldError text={errors.intervalMinutes} />
+          <div className="rb-sub">
+            <span className="label">{t("In folders")}</span>
+          </div>
+          <FolderChips draft={draft} onChange={(folderIds) => onChange((d) => ({ ...d, folderIds }))} />
+          <FieldError text={errors.folderIds} />
+          <p className="hint">
+            {t("Looks at the mail already in these folders. Steps that send mail, call out or delete for good don't run.")}
+            {rule?.trigger === "periodic" && rule.lastRunAt ? ` ${t("Last ran {when}.", { when: inSentence(fmt.list(rule.lastRunAt)) })}` : ""}
+          </p>
+        </>
+      )}
+      {draft.trigger === "manual" && (
+        <>
+          <p className="hint">{t("Does nothing by itself. Start it as a Quick Step on the conversations you pick, or with “Run on folder…”. Without a condition it acts on everything you run it on.")}</p>
+          <QuickStepOptionsField draft={draft} ruleId={rule?.id} errors={errors} onChange={(quickStep) => onChange((d) => ({ ...d, quickStep }))} />
+        </>
+      )}
+    </section>
+  );
+}
+
 // ───────────────────────────── the editor ──
 
-export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; settings: RuleSettings | null; onClose: () => void }) {
+export function RuleEditor({ rule, settings, onClose, initial }: { rule: Rule | null; settings: RuleSettings | null; onClose: () => void; initial?: RuleDraft }) {
   const mc = useMC();
   const mailboxes = useSorted("mailbox");
-  const [d, setD] = useState<RuleDraft>(() => draftFromRule(rule));
+  const [d, setD] = useState<RuleDraft>(() => initial ?? draftFromRule(rule));
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
@@ -660,16 +828,18 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
       onSubmit={() => void save(false)}
       wide
       className="dialog-rule"
-      title={rule ? t("Edit rule") : t("New rule")}
-      description={t("Rules run on your Hub for every new message, even when all your devices are off.")}
+      title={rule ? t("Edit rule") : d.trigger === "manual" && initial ? t("New Quick Step") : t("New rule")}
+      description={d.trigger === "manual" ? t("A Quick Step runs on your Hub when you start it, on the conversations you pick.") : t("Rules run on your Hub for every new message, even when all your devices are off.")}
       footer={
         <>
           <button type="button" className="btn" onClick={onClose} disabled={saving}>
             {t("Cancel")}
           </button>
-          <button type="button" className="btn" onClick={() => void save(true)} disabled={saving}>
-            {t("Save and apply to mail I already have")}
-          </button>
+          {d.trigger === "newMail" && (
+            <button type="button" className="btn" onClick={() => void save(true)} disabled={saving}>
+              {t("Save and apply to mail I already have")}
+            </button>
+          )}
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? <Spinner size={12} /> : null} {t("Save")}
           </button>
@@ -689,6 +859,8 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
             <FieldError text={errors.name} id="rl-name-err" />
           </div>
 
+          <TriggerSection draft={d} rule={rule} errors={errors} onChange={update} />
+
           <div className="field">
             <span className="label">{t("Mode")}</span>
             <div className="rb-mode">
@@ -701,10 +873,10 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
                   { value: "test", label: t("Test") },
                 ]}
               />
-              <span className="hint">{d.mode === "live" ? t("Steps run on new mail.") : t("Nothing is changed or sent. Each step is written to the activity log as simulated.")}</span>
+              <span className="hint">{d.mode === "live" ? (d.trigger === "newMail" ? t("Steps run on new mail.") : t("Steps are carried out.")) : t("Nothing is changed or sent. Each step is written to the activity log as simulated.")}</span>
             </div>
-            {sending && d.mode === "test" && <p className="rb-callout">{t("This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live.")}</p>}
-            {sending && d.mode === "live" && <p className="rb-callout is-warn">{t("This rule sends mail as soon as you save it.")}</p>}
+            {sending && d.mode === "test" && d.trigger !== "manual" && <p className="rb-callout">{t("This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live.")}</p>}
+            {sending && d.mode === "live" && d.trigger !== "manual" && <p className="rb-callout is-warn">{t("This rule sends mail as soon as you save it.")}</p>}
           </div>
 
           <div className="field">
@@ -741,7 +913,8 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
                 </label>
               )}
             </div>
-            <ConditionList path="conditions" items={d.conditions} errors={errors} rowLabel={t("Condition")} addLabel={t("Add a condition")} onChange={(conditions) => update((x) => ({ ...x, conditions }))} />
+            {d.trigger === "manual" && !d.conditions.length && <p className="hint">{t("Optional for a rule you run yourself.")}</p>}
+            <ConditionList path="conditions" items={d.conditions} errors={errors} trigger={d.trigger} rowLabel={t("Condition")} addLabel={t("Add a condition")} onChange={(conditions) => update((x) => ({ ...x, conditions }))} />
             {sectionErr("conditions")}
           </section>
 
@@ -752,7 +925,7 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
               </h3>
               {d.exceptions.length > 0 && <span className="hint">{t("any of these matches")}</span>}
             </div>
-            <ConditionList path="exceptions" items={d.exceptions} errors={errors} rowLabel={t("Exception")} addLabel={t("Add an exception")} onChange={(exceptions) => update((x) => ({ ...x, exceptions }))} />
+            <ConditionList path="exceptions" items={d.exceptions} errors={errors} trigger={d.trigger} rowLabel={t("Exception")} addLabel={t("Add an exception")} onChange={(exceptions) => update((x) => ({ ...x, exceptions }))} />
             {sectionErr("exceptions")}
           </section>
 
@@ -782,6 +955,7 @@ export function RuleEditor({ rule, settings, onClose }: { rule: Rule | null; set
                     count={d.then.length}
                     errors={errors}
                     retentionDays={retentionDays}
+                    trigger={d.trigger}
                     onChange={(a) => setThen(d.then.map((x, j) => (j === i ? { ...x, a } : x)))}
                     onRemove={() => setThen(d.then.filter((_, j) => j !== i))}
                     onMove={(by) => {

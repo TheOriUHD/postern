@@ -33,6 +33,8 @@
       "using/search.md",
       "using/compose.md",
       "using/later.md",
+      "using/invites.md",
+      "using/out-of-office.md",
       "using/screener.md",
       "using/tags.md",
       "using/import-export.md",
@@ -45,6 +47,7 @@
     "label": "Rules",
     "pages": [
       "rules.md",
+      "rules/triggers.md",
       "rules/conditions.md",
       "rules/steps.md",
       "rules/test-mode.md",
@@ -54,6 +57,8 @@
       "rules/limits.md",
       "rules/alerts.md",
       "rules/webhooks.md",
+      "rules/server-filters.md",
+      "rules/import.md",
       "rules/mailmanager.md"
     ]
   },

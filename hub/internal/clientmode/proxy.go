@@ -38,8 +38,8 @@ func isProxied(method, p string) bool {
 			return true
 		case n == 2: // /mailboxes/{id}
 			return method == http.MethodPatch || method == http.MethodDelete
-		case n == 3 && segs[2] == "credentials":
-			return true
+		case n == 3 && (segs[2] == "credentials" || segs[2] == "out-of-office" || segs[2] == "server-filters"):
+			return true // out-of-office and server filters are Hub settings (provider calls, the Hub's responder)
 		}
 		return false // /mailboxes/{id}/resync
 	case "rules":
@@ -50,8 +50,8 @@ func isProxied(method, p string) bool {
 			return false
 		case n == 2: // /rules/{id} CRUD, /rules/activity, /rules/settings, /rules/queue, /rules/captured
 			return true
-		case n == 3 && segs[2] == "apply":
-			return false // /rules/{id}/apply runs against local mail
+		case n == 3 && (segs[2] == "apply" || segs[2] == "run"):
+			return false // /rules/{id}/apply and /run (Quick Steps, Run on folder) run against local mail
 		}
 		return true // activity undo, captured and queue items (Hub-owned)
 	case "ai":

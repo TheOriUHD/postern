@@ -168,7 +168,8 @@ lesen.
 
 Nein, es gibt keine Synchronisierung von Kalendern oder Kontakten (kein CalDAV, kein CardDAV).
 Postern zeigt Kalendereinladungen in einer Nachricht an, mit **Zusagen**, **Vielleicht** und
-**Absagen**. Es führt eine Liste der Menschen, mit denen du schreibst, aus deinen Mails: für die
+**Absagen**; bei Gmail- und Outlook-Postfächern landet die Antwort auch im Kalender des Postfachs,
+und die Karte zeigt Überschneidungen (siehe [Kalendereinladungen](using/invites.md)). Es führt eine Liste der Menschen, mit denen du schreibst, aus deinen Mails: für die
 Adressvervollständigung, VIPs, blockierte Absender und den Screener. Die Handy-Apps zeigen Fotos aus
 den eigenen Kontakten des Handys, die das Gerät nie verlassen. Siehe [Screener](using/screener.md).
 

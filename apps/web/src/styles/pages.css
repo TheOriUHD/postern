@@ -2515,3 +2515,210 @@
   margin: 0;
   min-width: 180px;
 }
+
+/* Rule editor: when the rule runs, Quick Step options */
+.rb-runs .rb-head .select {
+  width: auto;
+}
+
+.rb-qs {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.rb-qs .select {
+  width: auto;
+}
+
+.rb-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.rb-icon.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+.rb-skipped {
+  white-space: nowrap;
+}
+
+/* Rules page: server filters */
+.sf-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sf-head {
+  display: grid;
+  gap: 2px;
+}
+
+.sf-caret {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--faint);
+  transition: transform 160ms ease;
+}
+
+.sf-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.sf-list {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-list li {
+  display: grid;
+  gap: 1px;
+  font-size: 12.5px;
+}
+
+.sf-list li.is-off {
+  color: var(--faint);
+}
+
+.sf-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.sf-summary {
+  color: var(--ink-2);
+}
+
+.sf-manage {
+  justify-self: start;
+  margin-left: 20px;
+}
+
+.sf-manage svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rp-trigger {
+  --chip-bg: var(--surface-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-caret {
+    transition: none;
+  }
+}
+
+/* Settings → Out of office */
+.ooo-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.ooo-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.ooo-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ooo-via .hint,
+.ooo-error {
+  margin: 0;
+}
+
+.ooo-error {
+  padding: 0 16px 12px;
+}
+
+.ooo-grant {
+  justify-self: start;
+}
+
+/* Settings → Switching to Postern */
+.imp-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imp-list li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.imp-list li:first-child {
+  border-top: 0;
+}
+
+.imp-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.imp-desc {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.imp-notes {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.imp-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+.imp-error svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.imp-file {
+  font-size: 12px;
+  white-space: nowrap;
+}

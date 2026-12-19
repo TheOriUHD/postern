@@ -25,6 +25,7 @@ import { hasScope, resultCount, searchTerms, unscopedQuery } from "./searchModel
 import { ServerSearchFooter, useServerSearch, useTopResults } from "./SearchResults";
 import { outboxSummary } from "./sidebarModel";
 import { ThreadRow, type RowContext } from "./ThreadRow";
+import { OutOfOfficeBanner } from "../settings/OutOfOffice";
 
 export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollection<"folder">>, tags: ReturnType<typeof useCollection<"tag">>, q?: string): string {
   if (view.startsWith("folder:")) return folders.get(view.slice(7))?.name ?? t("Folder");
@@ -740,6 +741,7 @@ export function ThreadList() {
         </div>
         <FailedSends />
         {(route.view === "trash" || route.view === "spam") && <DeleteForeverPrompt />}
+        <OutOfOfficeBanner />
         {selection.size > 0 ? (
           <BulkBar ids={[...selection]} view={route.view} loaded={ids} complete={meta.complete} />
         ) : (

@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, ArrowUpDown, Bell, BookOpen, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUpDown, Bell, BookOpen, FileDown, Palmtree, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
 import { openExternal } from "../../app/client";
@@ -16,6 +16,8 @@ import { IdentitySettings, MailboxSettings, RuleSettings, SpaceSettings, SplitSe
 import { ImportExportSettings } from "./ImportExport";
 import { SETTINGS_SECTIONS } from "./sections";
 import { CapturedSettings, QueueSettings, RuleActivitySettings } from "./RulePages";
+import { OutOfOfficeSettings } from "./OutOfOffice";
+import { RuleImportSettings } from "./RuleImport";
 import { useQueueAttention } from "./ruleQueueCount";
 import { SenderSettings } from "./Senders";
 import { SubscriptionSettings } from "./Subscriptions";
@@ -38,6 +40,8 @@ const VIEW: Record<string, { icon: ReactNode; el: ReactNode }> = {
   splits: { icon: <Columns3 />, el: <SplitSettings /> },
   templates: { icon: <FileText />, el: <TemplateSettings /> },
   "import-export": { icon: <ArrowUpDown />, el: <ImportExportSettings /> },
+  "out-of-office": { icon: <Palmtree />, el: <OutOfOfficeSettings /> },
+  "rule-import": { icon: <FileDown />, el: <RuleImportSettings /> },
   notifications: { icon: <Bell />, el: <NotificationSettings /> },
   appearance: { icon: <Palette />, el: <AppearanceSettings /> },
   reading: { icon: <Wand2 />, el: <ReadingSettings /> },

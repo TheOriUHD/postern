@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8'?><feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'>
+	<title>Mail Filters</title>
+	<id>tag:mail.google.com,2008:filters:z0000001687512345678*0123456789012345678,z0000001687512399999*0123456789012345679</id>
+	<updated>2026-11-30T10:12:44Z</updated>
+	<author>
+		<name>Alice Example</name>
+		<email>alice.example@gmail.com</email>
+	</author>
+	<entry>
+		<category term='filter'></category>
+		<title>Mail Filter</title>
+		<id>tag:mail.google.com,2008:filter:z0000001687512345678*0123456789012345678</id>
+		<updated>2026-11-30T10:12:44Z</updated>
+		<content></content>
+		<apps:property name='from' value='newsletter@shop.example'/>
+		<apps:property name='label' value='Newsletters'/>
+		<apps:property name='shouldArchive' value='true'/>
+		<apps:property name='shouldMarkAsRead' value='true'/>
+		<apps:property name='sizeOperator' value='s_sl'/>
+		<apps:property name='sizeUnit' value='s_smb'/>
+	</entry>
+	<entry>
+		<category term='filter'></category>
+		<title>Mail Filter</title>
+		<id>tag:mail.google.com,2008:filter:z0000001687512399999*0123456789012345679</id>
+		<updated>2026-11-30T10:12:44Z</updated>
+		<content></content>
+		<apps:property name='from' value='boss@corp.example OR ceo@corp.example'/>
+		<apps:property name='shouldStar' value='true'/>
+		<apps:property name='shouldNeverSpam' value='true'/>
+		<apps:property name='sizeOperator' value='s_sl'/>
+		<apps:property name='sizeUnit' value='s_smb'/>
+	</entry>
+	<entry>
+		<category term='filter'></category>
+		<title>Mail Filter</title>
+		<id>tag:mail.google.com,2008:filter:z0000001687512400000*0123456789012345680</id>
+		<updated>2026-11-30T10:12:44Z</updated>
+		<content></content>
+		<apps:property name='subject' value='invoice'/>
+		<apps:property name='hasTheWord' value='list:billing.corp.example'/>
+		<apps:property name='hasAttachment' value='true'/>
+		<apps:property name='label' value='Finance/Invoices'/>
+		<apps:property name='forwardTo' value='bookkeeping@accountant.example'/>
+		<apps:property name='sizeOperator' value='s_sl'/>
+		<apps:property name='sizeUnit' value='s_smb'/>
+	</entry>
+	<entry>
+		<category term='filter'></category>
+		<title>Mail Filter</title>
+		<id>tag:mail.google.com,2008:filter:z0000001687512400001*0123456789012345681</id>
+		<updated>2026-11-30T10:12:44Z</updated>
+		<content></content>
+		<apps:property name='doesNotHaveTheWord' value='unsubscribe'/>
+		<apps:property name='size' value='5'/>
+		<apps:property name='sizeOperator' value='s_sl'/>
+		<apps:property name='sizeUnit' value='s_smb'/>
+		<apps:property name='shouldTrash' value='true'/>
+	</entry>
+	<entry>
+		<category term='filter'></category>
+		<title>Mail Filter</title>
+		<id>tag:mail.google.com,2008:filter:z0000001687512400002*0123456789012345682</id>
+		<updated>2026-11-30T10:12:44Z</updated>
+		<content></content>
+		<apps:property name='from' value='@social.example'/>
+		<apps:property name='smartLabelToApply' value='^smartlabel_social'/>
+		<apps:property name='sizeOperator' value='s_sl'/>
+		<apps:property name='sizeUnit' value='s_smb'/>
+	</entry>
+	<entry>
+		<category term='filter'></category>
+		<title>Mail Filter</title>
+		<id>tag:mail.google.com,2008:filter:z0000001687512400003*0123456789012345683</id>
+		<updated>2026-11-30T10:12:44Z</updated>
+		<content></content>
+		<apps:property name='to' value='alice.example+shop@gmail.com'/>
+		<apps:property name='shouldAlwaysMarkAsImportant' value='true'/>
+		<apps:property name='sizeOperator' value='s_sl'/>
+		<apps:property name='sizeUnit' value='s_smb'/>
+	</entry>
+</feed>

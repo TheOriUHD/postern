@@ -161,6 +161,27 @@ The Hub asks for these scopes when someone signs in:
 > user type **Internal**; that is fine for Workspace accounts only (see
 > [Google Workspace](google-workspace.md)).
 
+#### Optional: calendar and mailbox settings
+
+Two features ask each mailbox for one more permission, only when someone uses them: **Connect
+calendar** on a [calendar invitation](../using/invites.md) and the
+[out-of-office reply](../using/out-of-office.md) and server filters. To offer them:
+
+1. **APIs & Services → Library:** enable **Google Calendar API** (the Gmail API covers the
+   mailbox settings).
+2. **Data Access → Add or remove scopes:** add these two under **Manually add scopes**, then
+   **Update** and **Save**.
+
+| Scope | Why |
+|---|---|
+| `https://www.googleapis.com/auth/calendar.events` | Answer invitations in Google Calendar, add invitations that are not there yet, remove cancelled events, and read your events for conflicts. |
+| `https://www.googleapis.com/auth/gmail.settings.basic` | Read and change the Gmail vacation responder and read Gmail's filters. |
+
+Without them, mail works as before: invitations are answered by email, and the out-of-office
+reply comes from your Hub. Google lists `calendar.events` as sensitive and
+`gmail.settings.basic` as restricted, like `https://mail.google.com/`; a Hub for yourself and a
+few people does not need verification for them either.
+
 ### 3. Create the OAuth client
 
 1. In Postern, open **Settings → Admin** and find **Sign-in with Google and Microsoft**. Under

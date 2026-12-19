@@ -195,9 +195,14 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
     public var imap: AccountsServerConfig?
     public var smtp: AccountsServerConfig?
     public var username: String?
+    /// Google / Outlook: "connected" (Postern may use the provider calendar), "available" ("Connect
+    /// calendar" can ask for it), nil (not possible for this mailbox).
+    public var calendar: String?
+    /// The same for the provider's mailbox settings (out-of-office, server filters).
+    public var mailSettings: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, checkPending, backfill, notify, sound, sortOrder, createdAt, imap, smtp, username
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, checkPending, backfill, notify, sound, sortOrder, createdAt, imap, smtp, username, calendar, mailSettings
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -227,6 +232,8 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
         imap = try c.decodeIfPresent(AccountsServerConfig.self, forKey: .imap)
         smtp = try c.decodeIfPresent(AccountsServerConfig.self, forKey: .smtp)
         username = try c.decodeIfPresent(String.self, forKey: .username)
+        calendar = try c.decodeIfPresent(String.self, forKey: .calendar)
+        mailSettings = try c.decodeIfPresent(String.self, forKey: .mailSettings)
     }
 
     public var isOAuth: Bool { provider == "gmail" || provider == "microsoft" }

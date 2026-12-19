@@ -306,6 +306,9 @@ func (s *Service) routes(srv *api.Server) {
 		h("PATCH /api/v1/mailboxes/{id}", a, s.hPatchMailbox)
 		h("DELETE /api/v1/mailboxes/{id}", a, s.hDeleteMailbox)
 		h("PUT /api/v1/mailboxes/{id}/credentials", a, s.hUpdateCredentials)
+		h("GET /api/v1/mailboxes/{id}/out-of-office", a, s.hGetOutOfOffice) // outofoffice.go
+		h("PUT /api/v1/mailboxes/{id}/out-of-office", a, s.hPutOutOfOffice)
+		h("GET /api/v1/mailboxes/{id}/server-filters", a, s.hServerFilters)
 		h("POST /api/v1/mailboxes/oauth/start", a, s.hOAuthStart)
 		srv.HandleHTTP("GET /api/v1/oauth/callback/google", pub, http.HandlerFunc(s.hOAuthCallback))
 		srv.HandleHTTP("GET /api/v1/oauth/callback/microsoft", pub, http.HandlerFunc(s.hOAuthCallbackMicrosoft))
@@ -428,7 +431,8 @@ func (s *Service) deleteUser(ctx context.Context, userID string) error {
 		for _, t := range []string{"mail_attachments", "mail_messages", "mail_threads", "mail_thread_keys", "mail_folders",
 			"mail_contacts", "mail_identities", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands",
 			"mail_pending_followups", "mail_oauth_flows", "mail_sent_log", "mail_mailboxes", "mail_marks", "mail_senders",
-			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes", "mail_pgp_keys"} {
+			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes", "mail_pgp_keys",
+			"mail_out_of_office", "mail_out_of_office_replied"} {
 			stmts = append(stmts, `DELETE FROM `+t+` WHERE user_id = ?`)
 		}
 		for _, q := range stmts {

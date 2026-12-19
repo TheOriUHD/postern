@@ -76,6 +76,12 @@ public sealed class AppSession : IAsyncDisposable
     /// stays locked; false once, when unlocked.
     /// </summary>
     public event Action<bool>? AccountLockChanged;
+    /// <summary>A mailbox's out-of-office was changed in Settings: the mail list's banner looks again.</summary>
+    public event Action? OutOfOfficeChanged;
+    public void RaiseOutOfOfficeChanged() => OutOfOfficeChanged?.Invoke();
+    /// <summary>Rules were saved or deleted in Settings: the Quick Steps look again.</summary>
+    public event Action? RulesChanged;
+    public void RaiseRulesChanged() => RulesChanged?.Invoke();
     public bool AccountLocked { get; private set; }
     private bool _keyOffered;
     private bool _deviceKeyRegistered;

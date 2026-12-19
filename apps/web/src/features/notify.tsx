@@ -30,6 +30,9 @@ const VERB: Record<string, string> = {
   "thread.pin": N_("pin that"),
   "thread.mute": N_("mute that"),
   "thread.delete": N_("delete that"),
+  "invite.respond": N_("answer the invitation"),
+  "invite.propose": N_("propose a new time"),
+  "invite.removeEvent": N_("remove the event from your calendar"),
 };
 
 const VIEW_TITLE: Record<string, string> = {

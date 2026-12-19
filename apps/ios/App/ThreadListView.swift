@@ -27,6 +27,7 @@ struct ThreadListView: View {
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
         .overlay { emptyState }
+        .safeAreaInset(edge: .top, spacing: 0) { OutOfOfficeBanner(store: store) }
         .navigationTitle(selecting ? "\(picked.count) selected" : model.title)
         // Apple Mail's "Filtered by: Unread" under the title while a filter is on.
         .navigationSubtitle(selecting ? "" : QuickFilter.caption(model.filters) ?? "")

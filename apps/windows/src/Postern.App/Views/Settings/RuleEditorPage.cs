@@ -19,6 +19,8 @@ public sealed partial class RuleEditorPage : SettingsPage
 {
     private readonly int _retentionDays;
     private readonly Action<JsonObject> _onSaved;
+    /// <summary>The other rules (for Quick Step shortcuts already in use).</summary>
+    private readonly IReadOnlyList<JsonObject> _others;
     private readonly RuleDraft _d;
     private JsonObject? _rule;
     private string _initial;
@@ -41,12 +43,19 @@ public sealed partial class RuleEditorPage : SettingsPage
     /// <param name="rule">The rule as GET /rules has it; null for a new rule.</param>
     /// <param name="retentionDays">How long the Hub keeps mail deleted for good (rule settings).</param>
     /// <param name="onSaved">Gets the rule the Hub answered after a save.</param>
-    public RuleEditorPage(SettingsContext ctx, JsonObject? rule, int retentionDays, Action<JsonObject> onSaved) : base(ctx)
+    public RuleEditorPage(SettingsContext ctx, JsonObject? rule, int retentionDays, Action<JsonObject> onSaved, IReadOnlyList<JsonObject>? others = null, string? trigger = null) : base(ctx)
     {
+        _others = others ?? [];
         _rule = rule;
         _retentionDays = retentionDays;
         _onSaved = onSaved;
         _d = RuleModel.FromRule(rule);
+        // "New Quick Step…" starts a rule run by hand, shown in the toolbar.
+        if (rule is null && trigger is not null)
+        {
+            RuleModel.SetTrigger(_d, trigger);
+            if (trigger == "manual") _d.QuickToolbar = true;
+        }
         _initial = Snapshot();
 
         var p = NewPage(rule is null ? Loc.Get("Rules_New") : Loc.Get("RuleEditor_Edit"), Loc.Get("RuleEditor_Subtitle"));
@@ -314,6 +323,9 @@ public sealed partial class RuleEditorPage : SettingsPage
         // In mailboxes
         general.Children.Add(MailboxesCard());
 
+        // Runs: on new mail, every so often, after sending, or by hand (Quick Step)
+        BuildWhenSection();
+
         // When
         var match = Choice([("all", Loc.Get("RuleEditor_MatchAll")), ("any", Loc.Get("RuleEditor_MatchAny"))], _d.Match, v =>
         {
@@ -322,6 +334,10 @@ public sealed partial class RuleEditorPage : SettingsPage
         }, Loc.Get("RuleEditor_MatchName"), "rule-match", 180);
         _refreshers.Add(() => match.Visibility = _d.Conditions.Count > 1 ? Visibility.Visible : Visibility.Collapsed);
         BuildConditionSection("conditions", Loc.Get("RuleEditor_When"), match, Loc.Get("RuleEditor_Condition"), Loc.Get("RuleEditor_AddCondition"));
+        var manualNote = Caption(Loc.Get("RuleEditor_ManualConditions"));
+        manualNote.Margin = new Thickness(1, -16, 0, 0);
+        _refreshers.Add(() => manualNote.Visibility = _d.Trigger == "manual" ? Visibility.Visible : Visibility.Collapsed);
+        _form.Children.Add(manualNote);
 
         var anyHint = Caption(Loc.Get("RuleEditor_MatchAny"));
         _refreshers.Add(() => anyHint.Visibility = _d.Exceptions.Count > 0 ? Visibility.Visible : Visibility.Collapsed);

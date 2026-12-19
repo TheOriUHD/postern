@@ -43,12 +43,21 @@ struct RulesPane: View {
     @State private var limits: RuleSettings?
     @State private var limitsAction = SettingsAction()
     @State private var limitsSaved = false
+    @State private var running: Rule?
+    @State private var runNote: String?
 
     var body: some View {
         Form {
             Section {
                 SettingsExplainer("Sort new mail automatically, in all your mailboxes. Rules run on your Hub, from top to bottom.")
                 SettingsFieldError(message: action.error)
+                if let runNote {
+                    HStack {
+                        Label(runNote, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Spacer()
+                        Button("Open Rule Activity") { navigate(.ruleActivity) }.buttonStyle(.link)
+                    }
+                }
             }
             let open = alerts.filter { $0.dismissedAt == nil }
             if !open.isEmpty {
@@ -86,13 +95,28 @@ struct RulesPane: View {
                     }
                 }
             }
+            ServerFiltersSection()
+            Section {
+                Button("Switching to Postern: Import Rules…") { navigate(.importRules) }.buttonStyle(.link)
+            } footer: {
+                Text("Bring your filters from Gmail, Thunderbird or a Sieve script.").foregroundStyle(.secondary)
+            }
             limitsSection
         }
         .formStyle(.grouped)
         .settingsPaneBar {
-            Button { openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: nil)) } label: { Label("New Rule…", systemImage: "plus") }
-                .help("New rule")
+            Menu {
+                Button("New Rule…") { openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: nil)) }
+                Button("New Quick Step…") { openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: nil, quickStep: true)) }
+                Divider()
+                Button("Import Rules…") { navigate(.importRules) }
+            } label: { Label("New Rule…", systemImage: "plus") } primaryAction: {
+                openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: nil))
+            }
+            .fixedSize()
+            .help("New rule")
         }
+        .sheet(item: $running) { r in RunOnFolderSheet(rule: r) { runNote = $0 } }
         .task(id: store.rulesRevision) { await load() }
         .confirmationDialog("Delete the rule “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { r in
             Button("Delete Rule", role: .destructive) {
@@ -120,6 +144,9 @@ struct RulesPane: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(r.name).fontWeight(.medium)
+                    if r.trigger != .newMail {
+                        SettingsChip(text: RuleWords.triggerLabel(r), tint: r.trigger == .manual ? .orange : .secondary)
+                    }
                     if r.mode == .test { SettingsChip(text: String(localized: "Test"), tint: .brand) }
                 }
                 Text(subtitle(r)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -133,6 +160,11 @@ struct RulesPane: View {
             .controlGroupStyle(.navigation)
             .fixedSize()
             Button("Edit…") { openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: r.id)) }
+            Menu {
+                Button("Run on Folder…") { running = r }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help("More")
             Button(role: .destructive) { deleting = r } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).help("Delete this rule")
         }

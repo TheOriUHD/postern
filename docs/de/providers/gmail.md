@@ -120,6 +120,27 @@ Der Hub fragt bei der Anmeldung diese Bereiche an:
 
 > **Wenn es nicht geklappt hat:** Fehlt **App veröffentlichen**, bist du in einem Workspace-Projekt mit Nutzertyp **Intern**; das passt nur für Workspace-Konten (siehe [Google Workspace](google-workspace.md)).
 
+#### Optional: Kalender und Postfacheinstellungen
+
+Zwei Funktionen bitten ein Postfach um eine weitere Berechtigung, erst wenn jemand sie nutzt:
+**Kalender verbinden** bei einer [Kalendereinladung](../using/invites.md) sowie die
+[Abwesenheitsnotiz](../using/out-of-office.md) und Serverfilter. Um sie anzubieten:
+
+1. **APIs & Dienste → Bibliothek:** aktiviere die **Google Calendar API** (die Gmail API deckt
+   die Postfacheinstellungen ab).
+2. **Datenzugriff → Bereiche hinzufügen oder entfernen:** füge diese beiden unter **Bereiche
+   manuell hinzufügen** hinzu, dann **Aktualisieren** und **Speichern**.
+
+| Bereich | Wofür |
+|---|---|
+| `https://www.googleapis.com/auth/calendar.events` | Einladungen in Google Kalender beantworten, Einladungen eintragen, die dort noch fehlen, abgesagte Termine entfernen und deine Termine auf Überschneidungen prüfen. |
+| `https://www.googleapis.com/auth/gmail.settings.basic` | Gmails Abwesenheitsnotiz lesen und ändern und Gmails Filter lesen. |
+
+Ohne sie funktioniert E-Mail wie bisher: Einladungen werden per E-Mail beantwortet, und die
+Abwesenheitsnotiz kommt von deinem Hub. Google führt `calendar.events` als vertraulich und
+`gmail.settings.basic` als eingeschränkt, wie `https://mail.google.com/`; ein Hub für dich und
+einige Leute braucht auch dafür keine Überprüfung.
+
 ### 3. OAuth-Client erstellen
 
 1. Öffne in Postern **Einstellungen → Admin** und suche **Anmeldung mit Google und Microsoft**. Kopiere unter **Google (Gmail)** den Weiterleitungs-URI aus Schritt 4 (die Kopieren-Schaltfläche daneben).

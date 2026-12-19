@@ -36,10 +36,12 @@ struct MailRoot: View {
             let m = MailModel(store: store, engineOrigin: engineOrigin, toasts: toasts)
             m.start()
             model = m
+            QuickStepCenter.shared.attach(store.api)
             takeMailto()
         }
         .onChange(of: pendingMailto) { takeMailto() }
         .tint(Color(hex: store.settings.accent))
+        .focusedSceneValue(\.mailModel, model)
         .onChange(of: [store.settings.theme, store.settings.timeFormat], initial: true) { Appearance.apply(store.settings) }
     }
 

@@ -56,6 +56,8 @@ type session struct {
 
 	MailAccount       string // primary account for urn:ietf:params:jmap:mail
 	SubmissionAccount string // primary account for submission ("" if unsupported)
+	VacationAccount   string // account for urn:ietf:params:jmap:vacationresponse ("" if unsupported; vacation.go)
+	SieveAccount      string // account for urn:ietf:params:jmap:sieve ("" if unsupported; vacation.go)
 	ReadOnly          bool
 
 	MaxObjectsInGet   int
@@ -211,6 +213,8 @@ func (a *Adapter) parseSession(sj *sessionJSON, base *url.URL) (*session, error)
 			s.SubmissionAccount = s.MailAccount
 		}
 	}
+	s.VacationAccount = extraAccount(sj, capVacation, s.MailAccount)
+	s.SieveAccount = extraAccount(sj, capSieve, s.MailAccount)
 
 	var err error
 	if s.APIURL, err = a.resolveURL(base, sj.APIURL, true); err != nil {

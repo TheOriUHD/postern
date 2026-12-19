@@ -188,21 +188,24 @@ type mailboxRow struct {
 	// cursor is still stored (the full copy has not been pruned).
 	BulkSince, WatchSince string
 	FullStateKept         bool
+	// Grants: extra OAuth permissions (provider.GrantCalendar,
+	// provider.GrantMailSettings; grants.go).
+	Grants []string
 }
 
 const mailboxCols = `id, user_id, email, display_name, provider, provider_label, color, status, status_message,
 	last_sync_at, backfill_done, backfill_progress, live_since, notify, sort_order, paused, config, creds_version,
 	sync_state, caps, resyncing, last_error, last_error_at, auth_notified, created_at, sync_mode,
-	bulk_since, watch_since, full_sync_state IS NOT NULL, sound`
+	bulk_since, watch_since, full_sync_state IS NOT NULL, sound, oauth_grants`
 
 func scanMailbox(sc scanner) (*mailboxRow, error) {
 	var m mailboxRow
 	var lastSync, liveSince, lastErrAt, bulkSince, watchSince sql.NullString
-	var cfg, caps string
+	var cfg, caps, grants string
 	err := sc.Scan(&m.ID, &m.UserID, &m.Email, &m.DisplayName, &m.Provider, &m.ProviderLabel, &m.Color, &m.Status,
 		&m.StatusMessage, &lastSync, &m.BackfillDone, &m.BackfillProgress, &liveSince, &m.Notify, &m.SortOrder,
 		&m.Paused, &cfg, &m.CredsVersion, &m.SyncState, &caps, &m.Resyncing, &m.LastError, &lastErrAt,
-		&m.AuthNotified, &m.CreatedAt, &m.SyncMode, &bulkSince, &watchSince, &m.FullStateKept, &m.Sound)
+		&m.AuthNotified, &m.CreatedAt, &m.SyncMode, &bulkSince, &watchSince, &m.FullStateKept, &m.Sound, &grants)
 	if err != nil {
 		return nil, err
 	}
@@ -210,6 +213,7 @@ func scanMailbox(sc scanner) (*mailboxRow, error) {
 	m.BulkSince, m.WatchSince = strOrEmpty(bulkSince), strOrEmpty(watchSince)
 	m.Config = parseJSON[mailboxConfig](cfg)
 	m.Caps = parseJSON[provider.Caps](caps)
+	m.Grants = strings.Fields(grants)
 	return &m, nil
 }
 
@@ -268,6 +272,7 @@ func (m *mailboxRow) api() Mailbox {
 	if m.BackfillDone {
 		out.Backfill.Progress = 1
 	}
+	out.Calendar, out.MailSettings = m.grantState(provider.GrantCalendar), m.grantState(provider.GrantMailSettings)
 	if m.Provider == string(provider.KindIMAP) {
 		out.IMAP, out.SMTP = m.Config.IMAP, m.Config.SMTP
 		out.Username = m.Config.Username

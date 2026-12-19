@@ -317,11 +317,11 @@ struct MessageView: View {
                                    ? (String(localized: "Report Phishing…"), { model.askReportPhishing([message.threadId]) }) : nil)
                     }
                     if let invite = message.invite {
-                        InviteCard(invite: invite) { model.respond(message, $0) }
+                        InviteCardView(message: message, invite: invite, model: model).id(message.id)
                     }
                     bodyView
-                    if !message.fileAttachments.isEmpty {
-                        AttachmentStrip(attachments: message.fileAttachments, api: store.api,
+                    if !message.visibleAttachments.isEmpty {
+                        AttachmentStrip(attachments: message.visibleAttachments, api: store.api,
                                         replyWith: { url in model.compose(ComposeRequest(kind: .reply(mode: .reply, messageId: message.id, threadId: detail.threadId), files: [url])) },
                                         newMessageWith: { url in model.compose(.new(files: [url])) })
                     }
@@ -370,7 +370,7 @@ struct MessageView: View {
                         hoverActions
                     } else {
                         if message.flagged { Image(systemName: "star.fill").foregroundStyle(.orange).font(.caption) }
-                        if !message.fileAttachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
+                        if !message.visibleAttachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
                     }
                     if expanded, let sig = signature {
                         SignatureBadgeButton(signature: sig)
@@ -703,85 +703,6 @@ struct Banner: View {
         .padding(.vertical, 7)
         .background((tint == .red ? Color.red.opacity(0.08) : Color.primary.opacity(0.04)), in: RoundedRectangle(cornerRadius: 8))
         .contrastEdge(cornerRadius: 8)
-    }
-}
-
-/// A calendar invitation in the message: when, where, who, and Going / Maybe / Can't Go.
-private struct InviteCard: View {
-    let invite: CalendarInvite
-    let respond: (String) -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(spacing: 0) {
-                Text(invite.start.formatted(.dateTime.month(.abbreviated)).uppercased())
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 2)
-                    .background(Color.red)
-                Text(invite.start.formatted(.dateTime.day()))
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 2)
-            }
-            .frame(width: 48)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator))
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(invite.summary.isEmpty ? String(localized: "Invitation") : invite.summary).font(.headline)
-                    if invite.isCanceled {
-                        Text("Canceled").font(.caption.weight(.semibold)).foregroundStyle(.red)
-                            .padding(.horizontal, 6).background(Capsule().fill(Color.red.opacity(0.12)))
-                    }
-                }
-                Text(timeText).font(.callout).foregroundStyle(.secondary)
-                if let loc = invite.location { Label(loc, systemImage: "mappin.and.ellipse").font(.callout).foregroundStyle(.secondary) }
-                if let org = invite.organizer { Text("Organizer: \(org.displayName)").font(.caption).foregroundStyle(.secondary) }
-                if !invite.attendees.isEmpty {
-                    let going = invite.attendees.filter { $0.status == "accepted" }.count
-                    Text("\(invite.attendees.count) invited · \(going) going").font(.caption).foregroundStyle(.secondary)
-                }
-                if invite.canRespond && !invite.isCanceled {
-                    HStack(spacing: 6) {
-                        rsvp("Going", "accepted")
-                        rsvp("Maybe", "tentative")
-                        rsvp("Can't Go", "declined")
-                    }
-                    .padding(.top, 4)
-                }
-            }
-            Spacer()
-        }
-        .padding(12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
-        .contrastEdge(cornerRadius: 10)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("invite")
-    }
-
-    private func rsvp(_ label: LocalizedStringKey, _ value: String) -> some View {
-        Button { respond(value) } label: {
-            HStack(spacing: 4) {
-                if invite.myStatus == value { Image(systemName: "checkmark") }
-                Text(label)
-            }
-        }
-        .buttonStyle(.bordered)
-        .tint(invite.myStatus == value ? .accentColor : nil)
-        .controlSize(.small)
-        .accessibilityAddTraits(invite.myStatus == value ? .isSelected : [])
-        .accessibilityIdentifier("invite." + value)
-    }
-
-    private var timeText: String {
-        if invite.allDay { return invite.start.formatted(date: .complete, time: .omitted) }
-        let start = invite.start.formatted(date: .abbreviated, time: .shortened)
-        guard let end = invite.end else { return start }
-        let sameDay = Calendar.current.isDate(invite.start, inSameDayAs: end)
-        return "\(start) – \(sameDay ? end.formatted(date: .omitted, time: .shortened) : end.formatted(date: .abbreviated, time: .shortened))"
     }
 }
 

@@ -36,6 +36,18 @@ public sealed class RuleDraft
     public bool ModeTouched { get; set; }
     public List<ThenItem> Then { get; set; } = [];
     public bool StopProcessing { get; set; }
+    /// <summary>"newMail" | "periodic" | "manual" | "send".</summary>
+    public string Trigger { get; set; } = "newMail";
+    /// <summary>periodic: minutes between runs (15–10080).</summary>
+    public int IntervalMinutes { get; set; } = 60;
+    /// <summary>periodic: the folders it looks in (empty = each mailbox's Inbox).</summary>
+    public List<string> FolderIds { get; set; } = [];
+    /// <summary>manual: a button in the reading toolbar.</summary>
+    public bool QuickToolbar { get; set; }
+    /// <summary>manual: Ctrl+Shift+1–9, or null.</summary>
+    public int? QuickShortcut { get; set; }
+    /// <summary>manual: one of <see cref="RuleModel.QuickStepIcons"/>, or null.</summary>
+    public string? QuickIcon { get; set; }
 }
 
 /// <summary>
@@ -54,7 +66,14 @@ public static class RuleModel
     /// <summary>Kinds that may appear more than once (one row per tag).</summary>
     private static readonly string[] Repeatable = ["addTag", "copy", "forward", "webhook"];
 
-    public static readonly string[] ConditionKinds = ["address", "text", "header", "has_attachments", "size", "received_time", "is_reply", "is_automated"];
+    public static readonly string[] ConditionKinds = ["address", "text", "header", "has_attachments", "size", "received_time", "age", "date_range", "is_reply", "is_automated"];
+
+    public static readonly string[] Triggers = ["newMail", "periodic", "manual", "send"];
+    /// <summary>"Every …" choices in minutes: 15 min … 1 week.</summary>
+    public static readonly int[] Intervals = [15, 30, 60, 120, 360, 720, 1440, 10080];
+    /// <summary>packages/protocol QUICK_STEP_ICONS.</summary>
+    public static readonly string[] QuickStepIcons = ["bolt", "archive", "folder", "tag", "flag", "read", "unread", "trash", "forward", "reply", "check", "star", "person", "clock"];
+    public static readonly string[] AgeUnits = ["hours", "days", "weeks", "months"];
 
     /// <summary>The "Add a step" menu, grouped as in the web app.</summary>
     public static readonly (string Label, string[] Types)[] AddGroups =
@@ -99,7 +118,16 @@ public static class RuleModel
             Mode = Str(rule, "mode") is "test" ? "test" : "live",
             ModeTouched = true,
             StopProcessing = Bool(rule, "stopProcessing", false),
+            Trigger = Str(rule, "trigger") is { Length: > 0 } t ? t : "newMail",
+            IntervalMinutes = Num(rule["intervalMinutes"]) is { } iv ? (int)iv : 60,
+            FolderIds = StrList(rule["folderIds"]),
         };
+        if (rule["quickStep"] is JsonObject qs)
+        {
+            d.QuickToolbar = Bool(qs, "toolbar", false);
+            d.QuickShortcut = Num(qs["shortcut"]) is { } n && n is >= 1 and <= 9 ? (int)n : null;
+            d.QuickIcon = Str(qs, "icon") is { Length: > 0 } ic ? ic : null;
+        }
         d.Then.AddRange(LegacyItems(rule["actions"] as JsonObject));
         d.Then.AddRange(ObjList(rule["steps"]).Select(s => new ThenItem(NewKey(), s)));
         return d;
@@ -226,7 +254,26 @@ public static class RuleModel
     }
 
     /// <summary>What is sent to the Hub when the rule is saved (RuleInput).</summary>
-    public static JsonObject InputFromDraft(RuleDraft d) => new()
+    public static JsonObject InputFromDraft(RuleDraft d)
+    {
+        var o = BaseInput(d);
+        o["trigger"] = d.Trigger;
+        if (d.Trigger == "periodic")
+        {
+            o["intervalMinutes"] = d.IntervalMinutes;
+            o["folderIds"] = new JsonArray([.. d.FolderIds.Select(x => (JsonNode)x)]);
+        }
+        if (d.Trigger == "manual")
+        {
+            var q = new JsonObject { ["toolbar"] = d.QuickToolbar };
+            if (d.QuickShortcut is { } n) q["shortcut"] = n;
+            if (d.QuickIcon is { Length: > 0 } i) q["icon"] = i;
+            o["quickStep"] = q;
+        }
+        return o;
+    }
+
+    private static JsonObject BaseInput(RuleDraft d) => new()
     {
         ["name"] = d.Name.Trim(),
         ["enabled"] = d.Enabled,
@@ -250,6 +297,10 @@ public static class RuleModel
         var input = InputFromDraft(copy);
         input.Remove("name");
         input.Remove("enabled");
+        // The test only needs the trigger (it decides whether "older than" may be tried).
+        input.Remove("intervalMinutes");
+        input.Remove("folderIds");
+        input.Remove("quickStep");
         return input;
     }
 
@@ -257,12 +308,70 @@ public static class RuleModel
     {
         Name = d.Name, Enabled = d.Enabled, Query = d.Query, MailboxIds = [.. d.MailboxIds], Conditions = [.. d.Conditions], Exceptions = [.. d.Exceptions],
         Match = d.Match, Mode = d.Mode, ModeTouched = d.ModeTouched, Then = [.. d.Then], StopProcessing = d.StopProcessing,
+        Trigger = d.Trigger, IntervalMinutes = d.IntervalMinutes, FolderIds = [.. d.FolderIds], QuickToolbar = d.QuickToolbar, QuickShortcut = d.QuickShortcut, QuickIcon = d.QuickIcon,
+    };
+
+    /// <summary>
+    /// Picks when the rule runs. A rule run by hand needs no condition, so condition rows that were
+    /// never filled in go; a new rule run by hand starts Live (the user starts it).
+    /// </summary>
+    public static void SetTrigger(RuleDraft d, string trigger)
+    {
+        d.Trigger = trigger;
+        if (trigger != "manual") return;
+        d.Conditions.RemoveAll(c => Str(c.C, "kind") is "address" or "text" && Str(c.C, "value").Trim().Length == 0);
+        if (!d.ModeTouched) d.Mode = "live";
+    }
+
+    /// <summary>Why a step doesn't run with the rule's trigger (a note on its row), or null.</summary>
+    public static string? NotRunNote(string trigger, JsonObject a)
+    {
+        var type = Str(a, "type");
+        var permanent = type == "delete" && Bool(a, "permanent", false);
+        return trigger switch
+        {
+            "periodic" when type is "redirect" or "forward" or "reply" or "webhook" or "notifyMessage" or "capture" || permanent => Loc.Get("RuleEditor_NotPeriodic"),
+            "periodic" when IsLegacy(a) && type is "category" or "notify" => Loc.Get("RuleEditor_OnlyArriving"),
+            "send" when type is "redirect" or "reply" or "capture" || permanent => Loc.Get("RuleEditor_NotOnSent"),
+            "send" when IsLegacy(a) && type is "category" or "notify" => Loc.Get("RuleEditor_OnlyArriving"),
+            _ => null,
+        };
+    }
+
+    /// <summary>The short label of a rule's trigger for the list ("Every 2 h", "Quick Step"); null for new mail (the usual case).</summary>
+    public static string? TriggerBadge(JsonObject rule) => Str(rule, "trigger") switch
+    {
+        "periodic" => IntervalLabel(Num(rule["intervalMinutes"]) is { } n ? (int)n : 60),
+        "manual" => rule["quickStep"] is JsonObject ? Loc.Get("RuleTrigger_QuickStep") : Loc.Get("RuleTrigger_Manual"),
+        "send" => Loc.Get("RuleTrigger_Send"),
+        _ => null,
+    };
+
+    public static string TriggerLabel(string trigger) => trigger switch
+    {
+        "periodic" => Loc.Get("RuleTrigger_Periodic"),
+        "manual" => Loc.Get("RuleTrigger_Manual"),
+        "send" => Loc.Get("RuleTrigger_Send"),
+        _ => Loc.Get("RuleTrigger_NewMail"),
+    };
+
+    /// <summary>"Every 15 min", "Every hour", "Every 2 h", "Every day", "Every week", or "Every 90 min" for an interval that isn't one of the choices.</summary>
+    public static string IntervalLabel(int minutes) => minutes switch
+    {
+        10080 => Loc.Get("RuleInterval_Week"),
+        60 => Loc.Get("RuleInterval_Hour"),
+        _ when minutes % 1440 == 0 => Loc.Plural("RuleInterval_Days", minutes / 1440),
+        _ when minutes % 60 == 0 => Loc.Format("RuleInterval_Hours", minutes / 60),
+        _ => Loc.Format("RuleInterval_Minutes", minutes),
     };
 
     // ───────────────────────────── defaults ──
 
-    public static JsonObject DefaultCondition(string kind) => kind switch
+    /// <param name="trigger">Age starts as "older than 30 days" on rules that look at mail already there, "newer than" otherwise.</param>
+    public static JsonObject DefaultCondition(string kind, string trigger = "newMail") => kind switch
     {
+        "age" => new() { ["kind"] = kind, ["op"] = trigger is "periodic" or "manual" ? "older" : "newer", ["count"] = 30, ["unit"] = "days" },
+        "date_range" => new() { ["kind"] = kind, ["from"] = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
         "address" => new() { ["kind"] = kind, ["part"] = "from", ["op"] = "contains", ["value"] = "" },
         "text" => new() { ["kind"] = kind, ["part"] = "subject", ["op"] = "contains", ["value"] = "" },
         "header" => new() { ["kind"] = kind, ["name"] = "", ["op"] = "contains", ["value"] = "" },
@@ -317,7 +426,12 @@ public static class RuleModel
     {
         var o = new Dictionary<string, string>();
         if (d.Name.Trim().Length == 0) o["name"] = Loc.Get("Rule_NeedName");
-        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0) o["conditions"] = Loc.Get("Rule_NeedCondition");
+        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0 && d.Trigger != "manual") o["conditions"] = Loc.Get("Rule_NeedCondition");
+        if (d.Trigger == "periodic" && d.IntervalMinutes is < 15 or > 10080) o["intervalMinutes"] = Loc.Get("Rule_IntervalRange");
+        if (d.Trigger == "periodic" && d.FolderIds.Count > 50) o["folderIds"] = Loc.Get("Rule_TooManyFolders");
+        if (d.Trigger is "newMail" or "send")
+            foreach (var c in d.Conditions.Where(c => Str(c.C, "kind") == "age" && Str(c.C, "op") == "older"))
+                o[$"conditions.{c.Key}.op"] = Loc.Get("Rule_OlderNeedsPeriodic");
         if (d.Conditions.Count > 20) o["conditions"] = Loc.Get("Rule_TooManyConditions");
         if (d.Exceptions.Count > 20) o["exceptions"] = Loc.Get("Rule_TooManyExceptions");
         foreach (var c in d.Conditions) ConditionProblems("conditions", c, o);
@@ -383,6 +497,20 @@ public static class RuleModel
                 if (!(kb >= 1 && kb <= 1_000_000)) o[p + ".kb"] = Loc.Get("Rule_SizeRange");
                 break;
             }
+            case "age":
+            {
+                var n = Num(c["count"]) ?? double.NaN;
+                if (!(n >= 1 && n <= 1000 && n == Math.Floor(n))) o[p + ".count"] = Loc.Get("Rule_AgeRange");
+                break;
+            }
+            case "date_range":
+            {
+                var from = Str(c, "from");
+                var to = Str(c, "to");
+                if (from.Length == 0 && to.Length == 0) o[p + ".from"] = Loc.Get("Rule_NeedDate");
+                else if (from.Length > 0 && to.Length > 0 && string.CompareOrdinal(to, from) < 0) o[p + ".to"] = Loc.Get("Rule_DateOrder");
+                break;
+            }
             case "received_time":
                 if (IntList(c["days"]).Count == 0) o[p + ".days"] = Loc.Get("Rule_NeedDay");
                 if (!TimeRe.IsMatch(Str(c, "from"))) o[p + ".from"] = Loc.Get("Rule_NeedTime");
@@ -429,7 +557,7 @@ public static class RuleModel
     /// <summary>The condition rows are complete enough to try the rule on recent mail.</summary>
     public static bool Testable(RuleDraft d)
     {
-        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0) return false;
+        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0 && d.Trigger != "manual") return false;
         return !Problems(d).Keys.Any(k => k.StartsWith("conditions.", StringComparison.Ordinal) || k.StartsWith("exceptions.", StringComparison.Ordinal));
     }
 
@@ -454,7 +582,7 @@ public static class RuleModel
             return int.TryParse(idx, out var n) && n >= 0 && n < steps.Count ? $"then.{steps[n].Key}{tail}" : "then";
         }
         if (head == "actions") return "then";
-        if (head is "name" or "query" or "mailboxIds" or "match" or "mode") return head;
+        if (head is "name" or "query" or "mailboxIds" or "match" or "mode" or "intervalMinutes" or "folderIds" or "quickStep" or "trigger") return head;
         return "form";
     }
 
@@ -485,8 +613,23 @@ public static class RuleModel
         "received_time" => Loc.Get("RuleCond_received_time"),
         "is_reply" => Loc.Get("RuleCond_is_reply"),
         "is_automated" => Loc.Get("RuleCond_is_automated"),
+        "age" => Loc.Get("RuleCond_age"),
+        "date_range" => Loc.Get("RuleCond_date_range"),
         _ => kind,
     };
+
+    public static string AgeUnitLabel(string unit) => unit switch
+    {
+        "hours" => Loc.Get("RuleUnit_hours"),
+        "weeks" => Loc.Get("RuleUnit_weeks"),
+        "months" => Loc.Get("RuleUnit_months"),
+        _ => Loc.Get("RuleUnit_days"),
+    };
+
+    /// <summary>"2025-03-01" in the language's short date, or the text as it is.</summary>
+    public static string DayText(string ymd) =>
+        DateOnly.TryParseExact(ymd, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+            ? d.ToString("d", Loc.Culture) : ymd;
 
     /// <summary>The yes/no wording of a boolean condition.</summary>
     public static (string Yes, string No) YesNoWords(string kind) => kind switch
@@ -564,6 +707,26 @@ public static class RuleModel
             }
             case "is_reply": return Bool(c, "value", true) ? Loc.Get("RuleYes_IsReply") : Loc.Get("RuleNo_IsReply");
             case "is_automated": return Bool(c, "value", true) ? Loc.Get("RuleCond_is_automated") : Loc.Get("RuleCondText_NotAutomated");
+            case "age":
+            {
+                var n = (long)(Num(c["count"]) ?? 0);
+                var unit = Str(c, "unit") is { Length: > 0 } u ? u : "days";
+                var span = unit switch
+                {
+                    "hours" => Loc.Plural("RuleAgo_hours", n),
+                    "weeks" => Loc.Plural("RuleAgo_weeks", n),
+                    "months" => Loc.Plural("RuleAgo_months", n),
+                    _ => Loc.Plural("RuleAgo_days", n),
+                };
+                return Loc.Format(Str(c, "op") == "older" ? "RuleText_Older" : "RuleText_Newer", span);
+            }
+            case "date_range":
+            {
+                var from = Str(c, "from");
+                var to = Str(c, "to");
+                if (from.Length > 0 && to.Length > 0) return Loc.Format("RuleText_Between", DayText(from), DayText(to));
+                return from.Length > 0 ? Loc.Format("RuleText_OnOrAfter", DayText(from)) : Loc.Format("RuleText_OnOrBefore", DayText(to));
+            }
             default: return Str(c, "kind");
         }
     }

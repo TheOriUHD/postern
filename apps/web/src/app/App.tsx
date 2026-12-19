@@ -19,6 +19,7 @@ import { desktop, type Boot } from "./client";
 import { useCollection, useConnection, usePendingCommands, useSettings, useSingleton } from "./hooks";
 import { SessionProvider, useMC, useSession } from "./session";
 import { UnlockGate } from "../features/auth/Unlock";
+import { GRANT_KEY } from "../features/mailboxes/grants";
 import { isLocalView, lastMailPath, parkedMailLocation, parseMailPath, RECONNECT_KEY, rememberMailPath, setSidebarCollapsed, setSpace, ui, useMailRoute } from "./ui";
 
 function Splash({ children }: { children?: ReactNode }) {
@@ -235,13 +236,21 @@ function OAuthReturn() {
     const err = params.get("mailboxError");
     if (!added && !err) return;
     let reconnect: string | null = null;
+    let grant: { id: string; grant: string } | null = null;
     try {
       reconnect = sessionStorage.getItem(RECONNECT_KEY);
       sessionStorage.removeItem(RECONNECT_KEY);
+      const g = sessionStorage.getItem(GRANT_KEY);
+      sessionStorage.removeItem(GRANT_KEY);
+      grant = g ? (JSON.parse(g) as { id: string; grant: string }) : null;
     } catch {
       /* private mode */
     }
-    if (added) {
+    if (grant) reconnect = grant.id;
+    if (added && grant) {
+      const email = mailboxes.get(added)?.email ?? "";
+      toast(grant.grant === "calendar" ? t("Calendar connected for {email}.", { email }) : t("Postern may now read and change the settings of {email}.", { email }), { id: "oauth-return" });
+    } else if (added) {
       const email = mailboxes.get(added)?.email;
       if (reconnect) toast(email ? t("{email} is connected again.", { email }) : t("The mailbox is connected again."), { id: "oauth-return" });
       else toast(t("Mailbox connected. Your mail is downloading now."), { id: "oauth-return" });

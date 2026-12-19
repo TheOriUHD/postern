@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- The Developer ID build (configuration Direct, scripts/package.sh): no App Sandbox, so it can
-     replace its own bundle when it updates. Hardened runtime with no exceptions. -->
+     replace its own bundle when it updates. Hardened runtime; its one resource access is the
+     calendar (invitations: conflicts, Add to Calendar, Remove from calendar). -->
 <plist version="1.0">
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>$(TeamIdentifierPrefix)app.postern.shared</string>
 	</array>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

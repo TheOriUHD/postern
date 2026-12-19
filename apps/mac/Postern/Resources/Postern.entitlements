@@ -6,6 +6,8 @@
 	<array>
 		<string>$(TeamIdentifierPrefix)app.postern.shared</string>
 	</array>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.files.downloads.read-write</key>

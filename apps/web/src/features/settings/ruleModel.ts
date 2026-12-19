@@ -3,7 +3,11 @@ import {
   RULE_DEFAULT_REDIRECT_PREFIX,
   RULE_SENDING_STEPS,
   RULE_TERMINAL_STEPS,
+  QUICK_STEP_ICONS,
   type ID,
+  type QuickStepIcon,
+  type QuickStepOptions,
+  type RuleTrigger,
   type InboxCategory,
   type Rule,
   type RuleActions,
@@ -16,7 +20,7 @@ import {
   type RuleTestRequest,
 } from "@postern/protocol";
 import { readable } from "../../lib/errors";
-import { currentLanguage, N_, t } from "../../lib/i18n";
+import { currentLanguage, getLocale, N_, plural, t } from "../../lib/i18n";
 
 /**
  * The rule builder's model (Settings → Rules → rule editor). No React here (tested in
@@ -67,6 +71,14 @@ export interface RuleDraft {
   modeTouched: boolean;
   then: ThenItem[];
   stopProcessing: boolean;
+  /** When the rule runs (Runs: new mail, every so often, after sending, when I run it). */
+  trigger: RuleTrigger;
+  /** periodic: minutes between runs. */
+  intervalMinutes: number;
+  /** periodic: the folders it looks in (empty = each mailbox's Inbox). */
+  folderIds: ID[];
+  /** manual: Quick Step options. */
+  quickStep: QuickStepOptions;
 }
 
 const LEGACY_TYPES: readonly LegacyType[] = ["archive", "markRead", "flag", "trash", "spam", "addTag", "move", "category", "notify"];
@@ -82,11 +94,17 @@ let keySeq = 0;
 export const newKey = (): string => `k${++keySeq}`;
 const keyed = (c: RuleCondition): ConditionItem => ({ key: newKey(), c });
 
+const NEW_TRIGGER = { trigger: "newMail" as RuleTrigger, intervalMinutes: 60, folderIds: [] as ID[], quickStep: { toolbar: true } as QuickStepOptions };
+
 export function draftFromRule(rule: Rule | null): RuleDraft {
   if (!rule) {
-    return { name: "", enabled: true, query: "", mailboxIds: [], conditions: [keyed(defaultCondition("address"))], exceptions: [], match: "all", mode: "live", modeTouched: false, then: [], stopProcessing: false };
+    return { name: "", enabled: true, query: "", mailboxIds: [], conditions: [keyed(defaultCondition("address"))], exceptions: [], match: "all", mode: "live", modeTouched: false, then: [], stopProcessing: false, ...NEW_TRIGGER };
   }
   return {
+    trigger: rule.trigger ?? "newMail",
+    intervalMinutes: rule.intervalMinutes ?? 60,
+    folderIds: [...(rule.folderIds ?? [])],
+    quickStep: rule.quickStep ? { ...rule.quickStep } : { toolbar: false },
     name: rule.name,
     enabled: rule.enabled,
     query: rule.query,
@@ -183,9 +201,40 @@ function cleanCondition(c: RuleCondition): RuleCondition {
   }
 }
 
+/** "New Quick Step…": a rule that runs only when started by hand, shown in the toolbar, with no condition. */
+export function draftForQuickStep(): RuleDraft {
+  return { ...draftFromRule(null), conditions: [], trigger: "manual", quickStep: { toolbar: true, icon: "bolt" } };
+}
+
+/**
+ * Switch the trigger. A rule run by hand needs no condition: the empty first condition of a new
+ * rule goes away. A Quick Step's options stay in the draft but are only sent for manual rules.
+ */
+export function withTrigger(d: RuleDraft, trigger: RuleTrigger): RuleDraft {
+  const untouched = d.conditions.length === 1 && d.conditions[0]!.c.kind === "address" && !d.conditions[0]!.c.value;
+  return { ...d, trigger, conditions: trigger === "manual" && untouched ? [] : d.conditions };
+}
+
+/** The trigger fields as the Hub wants them: only those of the chosen trigger. */
+function triggerFields(d: RuleDraft): Pick<RuleInput, "trigger" | "intervalMinutes" | "folderIds" | "quickStep"> {
+  switch (d.trigger) {
+    case "periodic":
+      return { trigger: "periodic", intervalMinutes: d.intervalMinutes, folderIds: d.folderIds };
+    case "manual": {
+      const qs: QuickStepOptions = { toolbar: d.quickStep.toolbar };
+      if (d.quickStep.shortcut) qs.shortcut = d.quickStep.shortcut;
+      if (d.quickStep.icon) qs.icon = d.quickStep.icon;
+      return { trigger: "manual", quickStep: qs };
+    }
+    default:
+      return { trigger: d.trigger };
+  }
+}
+
 /** What is sent to the Hub when the rule is saved. */
 export function ruleInputFromDraft(d: RuleDraft): RuleInput {
   return {
+    ...triggerFields(d),
     name: d.name.trim(),
     enabled: d.enabled,
     query: d.query.trim(),
@@ -204,16 +253,28 @@ export function ruleInputFromDraft(d: RuleDraft): RuleInput {
 export function testRequestFromDraft(d: RuleDraft): RuleTestRequest {
   const problems = Object.keys(draftProblems(d));
   const then = d.then.filter((i) => !problems.some((k) => k.startsWith(`then.${i.key}.`) || k === `then.${i.key}`));
-  const { query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing } = ruleInputFromDraft({ ...d, then });
-  return { query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing };
+  const { query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing, trigger } = ruleInputFromDraft({ ...d, then });
+  return { query, mailboxIds, conditions, exceptions, match, mode, actions, steps, stopProcessing, trigger } as RuleTestRequest;
 }
 
 // ───────────────────────────── defaults ──
 
-export const CONDITION_KINDS: readonly RuleConditionKind[] = ["address", "text", "header", "has_attachments", "size", "received_time", "is_reply", "is_automated"];
+export const CONDITION_KINDS: readonly RuleConditionKind[] = ["address", "text", "header", "has_attachments", "size", "received_time", "age", "date_range", "is_reply", "is_automated"];
 
-export function defaultCondition(kind: RuleConditionKind): RuleCondition {
+/** "Older than" never matches mail as it arrives: only rules that look at mail already there may use it. */
+export const olderAllowed = (trigger: RuleTrigger): boolean => trigger === "periodic" || trigger === "manual";
+
+const today = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+export function defaultCondition(kind: RuleConditionKind, trigger: RuleTrigger = "newMail"): RuleCondition {
   switch (kind) {
+    case "age":
+      return olderAllowed(trigger) ? { kind, op: "older", count: 30, unit: "days" } : { kind, op: "newer", count: 7, unit: "days" };
+    case "date_range":
+      return { kind, from: today() };
     case "address":
       return { kind, part: "from", op: "contains", value: "" };
     case "text":
@@ -286,6 +347,20 @@ export function defaultAction(type: ThenType, ctx: { tagId?: ID; folderId?: ID }
 
 /** Kinds that can appear only once in a rule (tags can repeat: one row per tag). */
 const REPEATABLE: readonly ThenType[] = ["addTag", "copy", "forward", "webhook"];
+
+/**
+ * Steps a trigger leaves out, with the words the Hub writes in the activity log. Rules over mail
+ * that's already there (every so often) don't send, call out or delete for good; rules on mail
+ * you sent don't redirect, capture, reply or delete for good.
+ */
+export function stepSkippedBy(trigger: RuleTrigger, a: ThenAction): string | null {
+  if (trigger === "periodic") {
+    if (a.type === "category" || a.type === "notify") return t("Only for mail as it arrives");
+    if (["redirect", "forward", "reply", "capture", "webhook", "notifyMessage"].includes(a.type) || (a.type === "delete" && a.permanent)) return t("Doesn't run on mail that's already there");
+  }
+  if (trigger === "send" && (["redirect", "capture", "reply"].includes(a.type) || (a.type === "delete" && a.permanent))) return t("Doesn't run on mail you sent");
+  return null;
+}
 
 /**
  * Why a step can't be added right now, or null when it can. A step that is already there and
@@ -363,6 +438,13 @@ function conditionProblems(list: "conditions" | "exceptions", item: ConditionIte
       if (!/^\d\d:\d\d$/.test(c.from)) out[`${p}.from`] = t("Enter a time.");
       if (!/^\d\d:\d\d$/.test(c.to)) out[`${p}.to`] = t("Enter a time.");
       break;
+    case "age":
+      if (!(Number.isInteger(c.count) && c.count >= 1 && c.count <= 1000)) out[`${p}.count`] = t("Enter a number from 1 to 1000.");
+      break;
+    case "date_range":
+      if (!c.from && !c.to) out[`${p}.from`] = t("Choose a first or a last day.");
+      else if (c.from && c.to && c.to < c.from) out[`${p}.to`] = t("The last day is before the first.");
+      break;
     default:
       break;
   }
@@ -408,7 +490,12 @@ function actionProblems(item: ThenItem, out: FieldErrors): void {
 export function draftProblems(d: RuleDraft): FieldErrors {
   const out: FieldErrors = {};
   if (!d.name.trim()) out.name = t("Give the rule a name.");
-  if (!d.query.trim() && !d.conditions.length) out.conditions = t("Add a condition, or a search under Advanced.");
+  if (d.trigger !== "manual" && !d.query.trim() && !d.conditions.length) out.conditions = t("Add a condition, or a search under Advanced.");
+  if (d.trigger === "periodic" && !(Number.isInteger(d.intervalMinutes) && d.intervalMinutes >= 15 && d.intervalMinutes <= 10080)) out.intervalMinutes = t("Choose between 15 minutes and a week.");
+  if (d.trigger === "periodic" && d.folderIds.length > 50) out.folderIds = t("Choose at most 50 folders.");
+  if (!olderAllowed(d.trigger)) {
+    for (const c of d.conditions) if (c.c.kind === "age" && c.c.op === "older") out[`conditions.${c.key}.op`] = t("“Older than” never matches mail as it arrives. Use it on a rule that runs every so often or when you run it.");
+  }
   if (d.conditions.length > 20) out.conditions = t("Use at most 20 conditions.");
   if (d.exceptions.length > 20) out.exceptions = t("Use at most 20 exceptions.");
   for (const c of d.conditions) conditionProblems("conditions", c, out);
@@ -460,7 +547,8 @@ export function fieldKeyForPath(d: RuleDraft, path: string): string {
     return item ? `then.${item.key}${tail}` : "then";
   }
   if (head === "actions") return "then";
-  if (head === "name" || head === "query" || head === "mailboxIds" || head === "match" || head === "mode") return head;
+  if (head === "name" || head === "query" || head === "mailboxIds" || head === "match" || head === "mode" || head === "intervalMinutes" || head === "folderIds" || head === "trigger") return head;
+  if (head === "quickStep") return idx === "shortcut" ? "quickStep.shortcut" : "quickStep";
   return "form";
 }
 
@@ -480,9 +568,141 @@ export const CONDITION_LABEL: Record<RuleConditionKind, string> = {
   has_attachments: N_("Attachments"),
   size: N_("Size"),
   received_time: N_("Time received"),
+  age: N_("Age"),
+  date_range: N_("Date received"),
   is_reply: N_("Is a reply"),
   is_automated: N_("Sent automatically"),
 };
+
+export const AGE_UNITS = ["hours", "days", "weeks", "months"] as const;
+export type AgeUnit = (typeof AGE_UNITS)[number];
+const AGE_UNIT_WORDS: Record<AgeUnit, [string, string]> = {
+  hours: [N_("{n} hour"), N_("{n} hours")],
+  days: [N_("{n} day"), N_("{n} days")],
+  weeks: [N_("{n} week"), N_("{n} weeks")],
+  months: [N_("{n} month"), N_("{n} months")],
+};
+/** "3 weeks", "1 day" in the app's language. */
+export const ageText = (count: number, unit: AgeUnit): string => plural(count, AGE_UNIT_WORDS[unit][0], AGE_UNIT_WORDS[unit][1]);
+/** Unit names for a picker (the plural form, as in "older than 30 [days]"). */
+export const AGE_UNIT_LABEL: Record<AgeUnit, string> = { hours: N_("hours"), days: N_("days"), weeks: N_("weeks"), months: N_("months") };
+
+/** A "YYYY-MM-DD" day as the app's language writes it ("9 Jan 2027"). */
+export function dayText(day: string): string {
+  const [y, m, dd] = day.split("-").map(Number);
+  if (!y || !m || !dd) return day;
+  return new Date(y, m - 1, dd).toLocaleDateString(getLocale(), { day: "numeric", month: "short", year: "numeric" });
+}
+
+// ───────────────────────────── triggers ──
+
+export const TRIGGERS: readonly RuleTrigger[] = ["newMail", "periodic", "send", "manual"];
+const TRIGGER_LABEL: Record<RuleTrigger, string> = {
+  newMail: N_("When new mail arrives"),
+  periodic: N_("Every so often"),
+  send: N_("When I send mail"),
+  manual: N_("When I run it"),
+};
+export const triggerLabel = (tr: RuleTrigger): string => t(TRIGGER_LABEL[tr]);
+
+/** The intervals the editor offers, in minutes. */
+export const INTERVALS: readonly number[] = [15, 30, 60, 120, 360, 720, 1440, 10080];
+
+/** "15 minutes", "2 hours", "1 day", "1 week"; other values in minutes, hours or days. */
+export function intervalText(min: number): string {
+  if (min % 10080 === 0) return plural(min / 10080, "{n} week", "{n} weeks");
+  if (min % 1440 === 0) return plural(min / 1440, "{n} day", "{n} days");
+  if (min % 60 === 0) return plural(min / 60, "{n} hour", "{n} hours");
+  return plural(min, "{n} minute", "{n} minutes");
+}
+
+/** The small label in the rule list: "Every 6 hours", "Quick Step", "When I send mail"; nothing for new mail. */
+export function triggerChip(r: Pick<Rule, "trigger" | "intervalMinutes" | "quickStep">): string | null {
+  switch (r.trigger) {
+    case "periodic":
+      return t("Every {interval}", { interval: intervalText(r.intervalMinutes ?? 60) });
+    case "manual":
+      return r.quickStep ? t("Quick Step") : triggerLabel("manual");
+    case "send":
+      return triggerLabel("send");
+    default:
+      return null;
+  }
+}
+
+/** Activity log: what started a rule, in words (nothing for new mail, the usual case). */
+const ACTIVITY_TRIGGER_LABEL: Record<string, string> = {
+  existingMail: N_("Mail I already had"),
+  aged: N_("Grew old enough"),
+  periodic: N_("Every so often"),
+  manual: N_("When I ran it"),
+  send: N_("When I sent mail"),
+};
+export function activityTriggerLabel(trigger: string | undefined): string | null {
+  const l = trigger ? ACTIVITY_TRIGGER_LABEL[trigger] : undefined;
+  return l ? t(l) : null;
+}
+
+// ───────────────────────────── Quick Steps ──
+
+export { QUICK_STEP_ICONS };
+export type { QuickStepIcon };
+
+/** Manual rules that are on, in rule order: the Quick Steps menu and the command palette. */
+export function quickSteps(rules: readonly Rule[]): Rule[] {
+  return rules.filter((r) => r.trigger === "manual" && r.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** The Quick Step another rule already gives this shortcut, if any. */
+export function shortcutOwner(rules: readonly Rule[], shortcut: number, selfId?: ID): Rule | undefined {
+  return rules.find((r) => r.id !== selfId && r.trigger === "manual" && r.quickStep?.shortcut === shortcut);
+}
+
+/**
+ * The Quick Step number a key press asks for: ⌃⌘1–9 on a Mac, Ctrl+Shift+1–9 elsewhere. The
+ * digit is read from the key's position (`code`), since Shift turns "1" into "!" on most layouts.
+ */
+export function quickStepKey(e: Pick<KeyboardEvent, "code" | "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">, mac: boolean): number | null {
+  if (e.altKey) return null;
+  if (mac ? !(e.ctrlKey && e.metaKey && !e.shiftKey) : !(e.ctrlKey && e.shiftKey && !e.metaKey)) return null;
+  const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code ?? "") ?? /^([1-9])$/.exec(e.key ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/** The shortcut as a key combo for the keycap display (`Keys`): ⌃⌘3 on a Mac, Ctrl Shift 3 elsewhere. */
+export const quickStepCombo = (n: number, mac: boolean): string => (mac ? `ctrl+mod+${n}` : `mod+shift+${n}`);
+
+/** How the shortcut is written on this computer: "⌃⌘3" or "Ctrl+Shift+3". */
+export const quickStepKeyLabel = (n: number, mac: boolean): string => (mac ? `⌃⌘${n}` : `Ctrl+Shift+${n}`);
+
+/** What a run did, in one sentence ("Done: ran on 3 conversations."). */
+export function runResultText(name: string, res: { matched: number; simulated?: boolean; notRun?: string[] }): string {
+  let s = res.simulated
+    ? plural(res.matched, "{name} is in Test: it would have run on {n} conversation. Nothing was changed.", "{name} is in Test: it would have run on {n} conversations. Nothing was changed.").replace("{name}", name)
+    : plural(res.matched, "{name}: ran on {n} conversation.", "{name}: ran on {n} conversations.").replace("{name}", name);
+  if (res.notRun?.length) s += " " + t("Didn't run: {steps}.", { steps: res.notRun.map(notRunLabel).join(", ") });
+  return s;
+}
+
+/** What "Run on folder…" leaves out, said before it starts (the same list the Hub answers in notRun). */
+export function notRunOnFolder(r: Pick<Rule, "actions" | "steps">): string[] {
+  const out: string[] = [];
+  if (r.actions?.category) out.push("category");
+  if (r.actions?.notify) out.push("notify");
+  for (const st of r.steps ?? []) {
+    if (st.type === "delete" && st.permanent) out.push("delete.permanent");
+    else if (["redirect", "forward", "reply", "capture", "webhook", "notifyMessage"].includes(st.type)) out.push(st.type);
+  }
+  return [...new Set(out)];
+}
+
+/** A step name from RuleRunResult.notRun ("forward", "delete.permanent", "category") in words. */
+export function notRunLabel(x: string): string {
+  if (x === "delete.permanent") return t("Delete for good");
+  if (x === "category") return t("Inbox tab");
+  if (x === "notify") return t("Notify me");
+  return x in THEN_LABEL ? thenLabel(x as ThenType) : x;
+}
 
 export const ADDRESS_PART_LABEL = { from: N_("From"), to: N_("To"), cc: N_("Cc"), reply_to: N_("Reply-To"), any_recipient: N_("To or Cc") } as const;
 export const ADDRESS_OP_LABEL = { contains: N_("contains"), not_contains: N_("doesn't contain"), equals: N_("is"), domain: N_("is at domain"), regex: N_("matches pattern") } as const;
@@ -552,6 +772,12 @@ export function conditionText(c: RuleCondition): string {
       return yesNo(c.value, N_("Is a reply"), N_("Is not a reply"));
     case "is_automated":
       return yesNo(c.value, N_("Sent automatically"), N_("Not sent automatically"));
+    case "age":
+      return c.op === "older" ? t("Older than {age}", { age: ageText(c.count, c.unit) }) : t("Newer than {age}", { age: ageText(c.count, c.unit) });
+    case "date_range":
+      if (c.from && c.to) return t("Received from {from} to {to}", { from: dayText(c.from), to: dayText(c.to) });
+      if (c.from) return t("Received on or after {from}", { from: dayText(c.from) });
+      return t("Received on or before {to}", { to: dayText(c.to ?? "") });
   }
 }
 

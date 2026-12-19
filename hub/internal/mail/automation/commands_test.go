@@ -296,7 +296,7 @@ func TestInviteRespondSendsReply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := data.(map[string]any); d["status"] != "tentative" || d["sent"] != true {
+	if d := data.(InviteActionResult); d.Status != "tentative" || !d.Sent || d.Calendar != "unsupported" {
 		t.Errorf("data: %+v", d)
 	}
 	if h.core.InviteStatus["msg_inv"] != "tentative" {
@@ -358,7 +358,7 @@ func TestInviteRespondSendsReply(t *testing.T) {
 	own := strings.Replace(inviteICS, "mailto:olga@corp.test", "mailto:alice@acme.test", 1)
 	h.core.AddMessage(user1, mailapi.Content{Message: mailapi.Message{ID: "msg_own", ThreadID: "thr_o", MailboxID: "mbx_work", To: []mailapi.Address{{Email: "alice@acme.test"}}}, ICS: own})
 	data, err = h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "invite.respond", MessageID: "msg_own", Response: "accepted"})
-	if err != nil || data.(map[string]any)["sent"] != false || h.core.Adapter.SentCount() != 1 {
+	if err != nil || data.(InviteActionResult).Sent || h.core.Adapter.SentCount() != 1 {
 		t.Errorf("own event: %v %v sends=%d", data, err, h.core.Adapter.SentCount())
 	}
 }

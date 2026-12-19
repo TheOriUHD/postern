@@ -102,6 +102,7 @@ public sealed partial class MailPage : UserControl
         InitDepth();
         InitSearchDepth();
         InitSavedSearches();
+        InitQuickSteps();
 #if DEBUG
         AddDropHook();
 #endif

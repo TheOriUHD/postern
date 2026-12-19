@@ -193,6 +193,7 @@ func (s *Service) settleNewMail(ctx context.Context, w *worker, msgIDs []string,
 	if err := s.applyRuleCategories(ctx, userID, outcomes); err != nil {
 		s.log.Warn("rule categories", "err", err)
 	}
+	s.answerOutOfOffice(ctx, userID, w.id, msgIDs) // the Hub's own out-of-office (outofoffice.go)
 	w.mu.Lock()
 	if w.outcomes == nil {
 		w.outcomes = map[string]mailapi.RuleOutcome{}

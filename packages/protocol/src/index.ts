@@ -723,6 +723,13 @@ export interface Mailbox {
   /** What deleting a folder does with its mail: "trash" (moved to the trash; Outlook: the folder goes
    *  to Deleted Items) or "keep" (Gmail: only the label goes, the mail stays in All Mail). */
   folderDelete?: FolderDeleteMail;
+  /** Google / Outlook mailboxes: may Postern use the provider calendar (answer invites in the calendar, free/busy)?
+   *  connected: yes. available: a "Connect calendar" button can ask for it (OAuthStartRequest.grants ["calendar"]).
+   *  Absent: not possible for this mailbox (IMAP, JMAP). */
+  calendar?: "connected" | "available";
+  /** Google / Outlook mailboxes: may Postern change the provider's mailbox settings (out-of-office, server filters)?
+   *  Same values as `calendar`; grant with OAuthStartRequest.grants ["mailSettings"]. */
+  mailSettings?: "connected" | "available";
 }
 
 export type FolderDeleteMail = "trash" | "keep";
@@ -799,6 +806,10 @@ export interface OAuthStartRequest {
   loginHint?: string;
   returnTo?: string; // path within the web app, default "/settings/mailboxes"
   mailboxId?: ID; // re-authenticate an existing mailbox
+  /** With mailboxId: also ask for these extra permissions (the mailbox's other grants are kept). calendar: Google
+   *  Calendar (calendar.events) / Outlook calendar (Calendars.ReadWrite). mailSettings: Gmail settings
+   *  (gmail.settings.basic) / Outlook mailbox settings (MailboxSettings.ReadWrite). */
+  grants?: Array<"calendar" | "mailSettings">;
 }
 export interface OAuthStartResponse {
   authUrl: string;
@@ -1100,7 +1111,49 @@ export interface CalendarInvite {
   organizer?: Address;
   attendees: Array<Address & { status: "needs-action" | "accepted" | "tentative" | "declined" }>;
   myStatus?: "needs-action" | "accepted" | "tentative" | "declined";
+  /** The invite is about one occurrence of a repeating event (its original start). */
+  recurrenceId?: ISODate;
+  /** The event repeats (the invite carries an RRULE). */
+  recurring?: boolean;
+  /** The RRULE value as sent ("FREQ=WEEKLY;BYDAY=MO"), for "Add to Calendar" (EventKit) and a short summary. */
+  rrule?: string;
+  /** Plain-text DESCRIPTION, for "Add to Calendar". */
+  description?: string;
+  /** IANA zone the organizer used for start/end (start/end are UTC instants either way). */
+  timeZone?: string;
+  /** A COUNTER (someone proposed a new time): the proposed start/end are `start`/`end`. */
+  counter?: boolean;
 }
+
+/** GET /api/v1/messages/{id}/invite/conflicts → InviteConflicts. Free/busy of the mailbox's own calendar around the
+ *  invite (Graph calendarView, Google Calendar events.list), the invite's own event left out. */
+export interface InviteConflicts {
+  /** connected: read from the provider calendar. not_connected: the mailbox can grant it ("Connect calendar").
+   *  unsupported: no provider calendar for this mailbox (IMAP, JMAP): apps with a local calendar (EventKit) check it. */
+  calendar: "connected" | "not_connected" | "unsupported";
+  /** Events overlapping the invite's time (busy or tentative; free ones are left out). */
+  conflicts: Array<{ start: ISODate; end: ISODate; allDay: boolean; summary?: string; status: "busy" | "tentative" | "oof" }>;
+  /** The same day's other events (for a small agenda on the card), at most 10. */
+  dayEvents: Array<{ start: ISODate; end: ISODate; allDay: boolean; summary?: string }>;
+  /** Set when reading the calendar failed (calendar is then "connected" and the lists empty). */
+  error?: string;
+}
+
+/** data of the invite.respond / invite.propose / invite.removeEvent commands. */
+export interface InviteActionResult {
+  /** invite.respond: the answer now recorded. */
+  status?: "accepted" | "tentative" | "declined";
+  /** A reply mail (iTIP REPLY / COUNTER) was sent to the organizer — by the Hub or by the provider calendar. */
+  sent: boolean;
+  /** What happened in the mailbox's own calendar. updated: the provider calendar has the answer (or the event was
+   *  removed, for invite.removeEvent). not_connected: calendar access isn't granted ("Connect calendar"). not_found:
+   *  the event isn't in the calendar (yet). unsupported: no provider calendar (IMAP/JMAP). failed: see calendarError. */
+  calendar: "updated" | "not_connected" | "not_found" | "unsupported" | "failed";
+  calendarError?: string;
+}
+
+// GET /api/v1/messages/{id}/invite.ics → text/calendar: the invite's calendar object as sent ("Add to Calendar" on
+// the web and Windows hands it to the system's calendar app).
 
 export interface Message {
   id: ID;
@@ -1473,7 +1526,14 @@ export type Command =
   | { id: string; type: "sender.block"; email: string; blocked: boolean } // future mail → spam
   | { id: string; type: "sender.allowImages"; email: string; allow: boolean }
   | { id: string; type: "sender.screen"; email: string; decision: "allow" | "block" }
-  | { id: string; type: "invite.respond"; messageId: ID; response: "accepted" | "tentative" | "declined" };
+  /** data: InviteActionResult. comment: a note to the organizer. sendResponse false: record the answer (and update
+   *  the calendar) without telling the organizer. */
+  | { id: string; type: "invite.respond"; messageId: ID; response: "accepted" | "tentative" | "declined"; comment?: string; sendResponse?: boolean }
+  /** Propose a new time (Graph proposedNewTime; otherwise an iTIP COUNTER mail). Answers "tentative" unless
+   *  `response` says otherwise. data: InviteActionResult. */
+  | { id: string; type: "invite.propose"; messageId: ID; start: ISODate; end: ISODate; comment?: string; response?: "tentative" | "declined" }
+  /** A cancelled invite (METHOD:CANCEL): remove the event from the mailbox's provider calendar. data: InviteActionResult. */
+  | { id: string; type: "invite.removeEvent"; messageId: ID };
 
 export type CommandType = Command["type"];
 
@@ -1692,7 +1752,13 @@ export type RuleCondition =
    *  RuleSettings time zone; `to` earlier than `from` wraps over midnight. The weekday is the message's own. */
   | { kind: "received_time"; days: number[]; from: string; to: string }
   | { kind: "is_reply"; value: boolean } // In-Reply-To or a Re:/AW:/SV:/Antw:/WG: subject
-  | { kind: "is_automated"; value: boolean }; // Auto-Submitted ≠ no, List-Id, List-Unsubscribe, Precedence bulk/list/junk
+  | { kind: "is_automated"; value: boolean } // Auto-Submitted ≠ no, List-Id, List-Unsubscribe, Precedence bulk/list/junk
+  /** Received more (older) or less (newer) than `count` `unit`s ago. count 1–1000. "older" never matches mail as it
+   *  arrives, so it is refused on newMail and send rules: use it on periodic or manual rules. */
+  | { kind: "age"; op: "older" | "newer"; count: number; unit: "hours" | "days" | "weeks" | "months" }
+  /** Received on or after `from` and/or on or before `to` ("YYYY-MM-DD", inclusive, RuleSettings time zone). At
+   *  least one of them. */
+  | { kind: "date_range"; from?: string; to?: string };
 export type RuleConditionKind = RuleCondition["kind"];
 
 /**
@@ -1756,6 +1822,25 @@ export interface RuleWebhookPayload {
 /** live: actions are carried out. test: every action is only recorded in the activity log as "simulated". */
 export type RuleMode = "live" | "test";
 
+/** When a rule runs. newMail (default): on each message as it arrives. periodic: every `intervalMinutes` over the
+ *  mail already there (`folderIds`, default each mailbox's Inbox) — like "apply to mail I already have", so steps
+ *  that send, call out or remove for good don't run. manual: only when the user runs it — a Quick Step (`quickStep`)
+ *  or "Run on folder". send: on the user's own mail after sending (its copy in Sent; From is the user). */
+export type RuleTrigger = "newMail" | "periodic" | "manual" | "send";
+/** Icons a Quick Step can show; each app maps them to its own symbol set. */
+export const QUICK_STEP_ICONS = [
+  "bolt", "archive", "folder", "tag", "flag", "read", "unread", "trash", "forward", "reply", "check", "star", "person", "clock",
+] as const;
+export type QuickStepIcon = (typeof QUICK_STEP_ICONS)[number];
+/** A manual rule shown as a Quick Step: in every app's reading toolbar (`toolbar`), Quick Steps menu and command
+ *  palette. `shortcut` n (1–9, unique per user): Ctrl+Shift+n on Windows and the web outside a Mac, ⌃⌘n on Mac,
+ *  iPad keyboards and the web on a Mac. */
+export interface QuickStepOptions {
+  toolbar: boolean;
+  shortcut?: number;
+  icon?: QuickStepIcon;
+}
+
 export interface Rule {
   id: ID;
   name: string;
@@ -1771,6 +1856,17 @@ export interface Rule {
   actions: RuleActions; // legacy actions (merged across matching rules, one location change: trash > spam > move > archive)
   steps: RuleStep[];
   stopProcessing: boolean; // honoured by live rules only (a test-mode rule never stops later rules)
+  /** Absent on older Hubs = "newMail". */
+  trigger?: RuleTrigger;
+  /** periodic: minutes between runs, 15–10080 (default 60). */
+  intervalMinutes?: number;
+  /** periodic: the folders it looks in (empty = each mailbox's Inbox). */
+  folderIds?: ID[];
+  /** periodic: when it last ran. */
+  lastRunAt?: ISODate;
+  /** manual: show it as a Quick Step. Manual rules need no query or condition. New manual rules start "live" even
+   *  with a sending step (the user starts them by hand). */
+  quickStep?: QuickStepOptions;
   sortOrder: number;
   matchCount: number;
   lastMatchedAt?: ISODate;
@@ -1816,6 +1912,103 @@ export interface RuleTestAction {
 /** POST /api/v1/rules/{id}/apply → {matched, simulated?} (legacy actions on existing mail; steps are not applied to
  *  old mail; a rule in test mode only counts and returns simulated: true) */
 
+/** POST /api/v1/rules/{id}/run RuleRunRequest → RuleRunResult. Exactly one of:
+ *  - threadIds / messageIds: a Quick Step on the selection. The query and conditions are not checked; legacy actions
+ *    run on the conversations, every step runs (sending ones too, once per conversation on its newest message not
+ *    from the user), with activity and undo as usual. Any trigger may be run this way.
+ *  - folderId: "Run on folder" (includeSubfolders: also its subfolders): the rule is matched against the mail in the
+ *    folder (newest 10 000) like "apply to mail I already have", steps included except those that send, call out or
+ *    remove for good (listed in notRun).
+ *  A rule in test mode only simulates (simulated: true). */
+export interface RuleRunRequest {
+  threadIds?: ID[];
+  messageIds?: ID[];
+  folderId?: ID;
+  includeSubfolders?: boolean;
+}
+export interface RuleRunResult {
+  /** Conversations the rule ran on. */
+  matched: number;
+  simulated?: boolean;
+  /** Actions and step types that did not run (folder runs), in rule order. */
+  notRun?: string[];
+}
+
+// ── import from other mail apps ("Switching to Postern") ──
+
+export type RuleImportFormat = "gmail" | "sieve" | "thunderbird" | "thunderbird-prefs";
+/** POST /api/v1/rules/import RuleImportRequest → RuleImportResult. One file per call; `format` is detected when
+ *  absent (Gmail mailFilters.xml, a Sieve script, Thunderbird msgFilterRules.dat or prefs.js — the last one carries
+ *  signatures only). dryRun: nothing is saved (the preview). Imported rules start enabled in "test" mode, so the
+ *  user sees in Rule activity what they would do before switching them to live. Folder and label names are
+ *  matched to the mailbox's folders (case-insensitive, "/" or "." as separator); a missing one is created on import
+ *  (not on dryRun). */
+export interface RuleImportRequest {
+  format?: RuleImportFormat;
+  content: string; // the file's text (UTF-8), at most 2 MB
+  filename?: string; // helps detection
+  /** The mailbox the rules (and folders) belong to; required for Sieve/Thunderbird with folder actions. */
+  mailboxId?: ID;
+  dryRun?: boolean;
+  /** Also set found signatures on the matching identities (by address; only identities without a signature). */
+  signatures?: boolean;
+}
+export interface RuleImportResult {
+  format: RuleImportFormat;
+  /** dryRun: the rules that would be created (as RuleInput); otherwise the created Rules. */
+  rules: RuleInput[];
+  created: number;
+  /** Filters that could not be expressed (with the reason, user-facing). */
+  skipped: Array<{ name: string; reason: string }>;
+  /** Parts of filters that were left out (rule still imported). */
+  warnings: Array<{ name: string; message: string }>;
+  /** Signatures found (Thunderbird prefs.js), and whether they were applied. */
+  signatures: Array<{ email: string; name?: string; html: string; applied: boolean }>;
+}
+
+// ── provider-side filters and out-of-office ──
+
+/** GET /api/v1/mailboxes/{id}/server-filters → ServerFilterList (read-only: the mailbox's own server rules, which
+ *  run before Postern sees the mail). */
+export interface ServerFilterList {
+  /** gmail: Gmail filters. graph: Outlook inbox rules. jmap / sieve: Sieve scripts (Fastmail, ManageSieve).
+   *  none: this mailbox has no readable server filters. */
+  source: "gmail" | "graph" | "jmap" | "sieve" | "none";
+  filters: Array<{ id: string; name: string; summary: string; enabled: boolean }>;
+  /** Where to change them (provider web settings). */
+  manageUrl?: string;
+  /** The provider wants an extra permission ("mailSettings" grant). */
+  needsPermission?: boolean;
+  error?: string;
+}
+
+/** GET /api/v1/mailboxes/{id}/out-of-office → OutOfOffice; PUT OutOfOfficeInput → OutOfOffice.
+ *  Runs at the provider where it can (Gmail vacation responder, Outlook automatic replies, JMAP VacationResponse,
+ *  Sieve vacation over ManageSieve) and on the Hub otherwise (plain IMAP: the Hub answers new Inbox mail in the date
+ *  range, at most once per sender every 4 days, never to automated mail or lists). */
+export interface OutOfOffice {
+  enabled: boolean;
+  /** Optional range; outside it nothing is sent. Absent start = from now; absent end = until turned off. */
+  start?: ISODate;
+  end?: ISODate;
+  subject: string;
+  /** Plain text. */
+  message: string;
+  /** Outlook: a different text for senders outside the organisation (absent = the same). */
+  externalMessage?: string;
+  /** Gmail: only answer people in the user's contacts. Outlook: only inside the organisation. */
+  contactsOnly?: boolean;
+  /** Where it runs. */
+  via: "gmail" | "graph" | "jmap" | "sieve" | "hub";
+  /** Answering right now (enabled and inside the range). */
+  active: boolean;
+  /** The provider refused for a missing permission: offer the "mailSettings" grant. Nothing was changed. */
+  needsPermission?: boolean;
+  /** The provider settings were changed outside Postern since; this is what the provider has now. */
+  error?: string;
+}
+export type OutOfOfficeInput = Pick<OutOfOffice, "enabled" | "start" | "end" | "subject" | "message" | "externalMessage" | "contactsOnly">;
+
 // ── activity log (RULES-PLAN §3.2) ──
 
 /** Legacy action names and step types. "match": the rule could not be evaluated (detail says why). */
@@ -1842,8 +2035,9 @@ export interface RuleActivity {
   ruleName: string;
   mode: RuleMode;
   /** newMail: the rule ran as the mail arrived; existingMail: "Save and apply to mail I already have";
-   *  aged: the mail grew old enough for an age in the rule's query (older_than:30d). */
-  trigger: "newMail" | "existingMail" | "aged";
+   *  aged: the mail grew old enough for an age in the rule's query (older_than:30d); periodic / manual (Quick Step,
+   *  Run on folder) / send: the rule's trigger. */
+  trigger: "newMail" | "existingMail" | "aged" | "periodic" | "manual" | "send";
   mailboxId: ID;
   messageId?: ID;
   threadId?: ID;

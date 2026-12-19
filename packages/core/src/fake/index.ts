@@ -51,6 +51,12 @@ import {
   type MessageBody,
   type MessageHeaders,
   type OutboxItem,
+  type OutOfOffice,
+  type OutOfOfficeInput,
+  type RuleActivity,
+  type RuleImportRequest,
+  type RuleRunRequest,
+  type RuleRunResult,
   type Rule,
   type RuleSettings,
   type RuleStep,
@@ -86,7 +92,8 @@ import { normalizeMessageIdHeader } from "../notifications";
 import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
 import { attachmentKind } from "../util/queryEdit";
 import { compareThreads, hasRole, isSnoozed, matchesQuery, parseFilters, queryMailboxIds, threadSortKey, type PredicateContext } from "../views";
-import { FakeRules } from "./rules";
+import { checkTrigger, importRules, inviteConflicts, inviteIcs, notRunOnExisting, outOfOfficeView, removeEventResult, respondResult, serverFilters, setOutOfOffice } from "./extras";
+import { evaluateRule, FakeRules } from "./rules";
 import { demoImageDataUri, demoImageSvg, generateDemoData, rng, type AttachmentData, type BodyRecord, type ThreadMeta } from "./data";
 
 export { generateDemoData } from "./data";
@@ -121,7 +128,7 @@ export interface FakeHubOptions {
 /** Hub-only routes (DIRECT-MODE.md §11): a device engine answers 503 provider_error while its Hub is away. */
 const HUB_ONLY = [/^\/account(\/|$)/, /^\/devices(\/|$)/, /^\/admin\//, /^\/pairing(\/|$)/, /^\/auth\/(app-code|invites|register|logout)/, /^\/mailboxes\/oauth\/start$/, /^\/mailboxes\/discover$/, /^\/vault\//, /^\/ai\//];
 /** Control-plane writes a device engine applies locally and queues for the Hub while it's away. */
-const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
+const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue|import)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
 /** Commands whose state the Hub owns (written through as marks / senders). */
 /** The demo has no List-Id: a subscription is its sender, as on the Hub for lists without one. */
 const subscriptionKey = (m: Message) => "from:" + m.from.email.toLowerCase();
@@ -223,6 +230,8 @@ export class FakeHub {
   unsubscribed = new Map<string, string>();
   /** Rule activity, captured mail, the outbound queue and alerts (see ./rules). */
   readonly ruleData: FakeRules;
+  /** Out-of-office settings per mailbox (GET/PUT /mailboxes/{id}/out-of-office). */
+  outOfOffice = new Map<ID, OutOfOffice>();
 
   // ───────── change log
   seq = 0;
@@ -1585,8 +1594,25 @@ export class FakeHub {
         const m = this.messages.get(cmd.messageId);
         if (!m?.invite) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Invitation not found" } };
         this.messages.set(m.id, { ...m, invite: { ...m.invite, myStatus: cmd.response } });
-        touched = [m.threadId];
-        break;
+        this.emitThread(m.threadId);
+        return { id: cmd.id, ok: true, data: respondResult(this.mailboxes.get(m.mailboxId), m.invite, cmd.response, cmd.sendResponse !== false) };
+      }
+      case "invite.propose": {
+        const m = this.messages.get(cmd.messageId);
+        if (!m?.invite) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Invitation not found" } };
+        if (!(Date.parse(cmd.end) > Date.parse(cmd.start))) return { id: cmd.id, ok: false, error: { code: "invalid_request", message: "The end must be after the start" } };
+        const mb = this.mailboxes.get(m.mailboxId);
+        if (mb && m.invite.organizer?.email.toLowerCase() === mb.email.toLowerCase()) return { id: cmd.id, ok: false, error: { code: "invalid_request", message: "You organised this event: change it in your calendar" } };
+        const status = cmd.response ?? "tentative";
+        this.messages.set(m.id, { ...m, invite: { ...m.invite, myStatus: status } });
+        this.emitThread(m.threadId);
+        return { id: cmd.id, ok: true, data: { ...respondResult(mb, m.invite, status), sent: true } };
+      }
+      case "invite.removeEvent": {
+        const m = this.messages.get(cmd.messageId);
+        if (!m?.invite) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Invitation not found" } };
+        if (m.invite.method !== "CANCEL") return { id: cmd.id, ok: false, error: { code: "invalid_request", message: "Only a canceled event can be removed" } };
+        return { id: cmd.id, ok: true, data: removeEventResult(this.mailboxes.get(m.mailboxId)) };
       }
     }
     this.recountFolders();
@@ -1956,6 +1982,7 @@ export class FakeHub {
       sortOrder: this.mailboxes.size,
       createdAt: iso(this.now()),
       folderDelete: provider === "gmail" ? "keep" : "trash",
+      ...(provider === "gmail" || provider === "microsoft" ? { calendar: "available" as const, mailSettings: "available" as const } : {}),
       ...extra,
     };
     this.mailboxes.set(mb.id, mb);
@@ -2027,6 +2054,120 @@ export class FakeHub {
     this.identities.set(id, next);
     this.emit("identity", "upsert", id, next);
     return { status: 200, body: next };
+  }
+
+  // ───────────────────────────── rules: run and import ──
+
+  /** POST /rules/{id}/run: a Quick Step on conversations or messages, or "Run on folder". */
+  private runRule(id: ID, req: RuleRunRequest): RuleRunResult {
+    const rule = this.rules.get(id);
+    if (!rule) throw new HttpError(404, "not_found", "Rule or folder not found");
+    const picks = [req.threadIds?.length, req.messageIds?.length, req.folderId].filter(Boolean).length;
+    if (picks !== 1) throw new HttpError(400, "invalid_request", "Choose conversations (threadIds), messages (messageIds) or a folder (folderId)");
+    let threadIds: ID[];
+    let notRun: string[] = [];
+    if (req.folderId) {
+      const folder = this.folders.get(req.folderId);
+      if (!folder) throw new HttpError(404, "not_found", "Rule or folder not found");
+      if (rule.mailboxIds.length && !rule.mailboxIds.includes(folder.mailboxId)) throw new HttpError(400, "invalid_request", "This rule doesn't run on the mailbox of that folder");
+      const scope = new Set([folder.id]);
+      if (req.includeSubfolders) for (const f of this.folders.values()) if (f.mailboxId === folder.mailboxId && f.path.startsWith(`${folder.path}/`)) scope.add(f.id);
+      const summaries = new Map(this.allSummaries().map((t) => [t.id, t]));
+      const hits = new Set<ID>();
+      for (const m of this.messages.values()) {
+        if (m.isDraft || !m.folderIds.some((f) => scope.has(f)) || hits.has(m.threadId)) continue;
+        const t = summaries.get(m.threadId);
+        if (rule.query.trim() && (!t || !this.matchesSearch(t, rule.query))) continue;
+        if (evaluateRule(rule, m) === true) hits.add(m.threadId);
+      }
+      threadIds = [...hits];
+      notRun = notRunOnExisting(rule);
+    } else if (req.messageIds?.length) {
+      threadIds = [...new Set(req.messageIds.map((mid) => this.messages.get(mid)?.threadId).filter((x): x is ID => !!x))];
+    } else {
+      threadIds = req.threadIds!.filter((tid) => this.meta.has(tid));
+    }
+    const simulated = rule.mode === "test";
+    const cmds: Array<Record<string, unknown>> = [];
+    const a = rule.actions ?? {};
+    const summaries: Array<{ action: RuleActivity["action"]; summary: string }> = [];
+    if (a.markRead) cmds.push({ type: "thread.markRead", read: true }), summaries.push({ action: "markRead", summary: "Mark as read" });
+    if (a.flag) cmds.push({ type: "thread.flag", flagged: true }), summaries.push({ action: "flag", summary: "Flag" });
+    for (const tagId of a.addTagIds ?? []) cmds.push({ type: "thread.tag", tagId, add: true }), summaries.push({ action: "addTag", summary: `Add tag ${this.tags.get(tagId)?.name ?? tagId}` });
+    for (const st of rule.steps ?? []) {
+      if (st.type === "markUnread") cmds.push({ type: "thread.markRead", read: false }), summaries.push({ action: "markUnread", summary: "Mark as unread" });
+      else if (st.type === "unflag") cmds.push({ type: "thread.flag", flagged: false }), summaries.push({ action: "unflag", summary: "Clear flag" });
+      else if (st.type === "delete" && !st.permanent) cmds.push({ type: "thread.trash" }), summaries.push({ action: "delete", summary: "Move to Trash" });
+    }
+    if (a.moveToFolderId) cmds.push({ type: "thread.move", folderId: a.moveToFolderId }), summaries.push({ action: "move", summary: "Move to folder" });
+    else if (a.archive) cmds.push({ type: "thread.archive" }), summaries.push({ action: "archive", summary: "Archive" });
+    else if (a.trash) cmds.push({ type: "thread.trash" }), summaries.push({ action: "trash", summary: "Move to Trash" });
+    else if (a.spam) cmds.push({ type: "thread.spam", spam: true }), summaries.push({ action: "spam", summary: "Move to Spam" });
+    const now = this.now();
+    const entries: RuleActivity[] = [];
+    for (const tid of threadIds) {
+      const msgs = this.threadMessages(tid);
+      const m = msgs[msgs.length - 1];
+      if (!m) continue;
+      for (const x of summaries) {
+        entries.push({
+          id: `rac_${(4e9 + (now % 1e9)).toString(36)}${(++this.idn).toString(36)}`,
+          ruleId: rule.id,
+          ruleName: rule.name,
+          mode: rule.mode,
+          trigger: "manual",
+          mailboxId: m.mailboxId,
+          messageId: m.id,
+          threadId: tid,
+          messageIdHeader: m.messageIdHeader,
+          subject: m.subject,
+          from: m.from.email,
+          action: x.action,
+          summary: x.summary,
+          outcome: simulated ? "simulated" : "done",
+          undoable: !simulated,
+          createdAt: iso(now),
+        });
+      }
+    }
+    this.ruleData.activity = [...entries.reverse(), ...this.ruleData.activity];
+    if (!simulated && threadIds.length) {
+      for (const c of cmds) this.applyCommand({ id: this.nid("cmd"), threadIds, ...c } as unknown as Command);
+    }
+    const next = { ...rule, matchCount: rule.matchCount + threadIds.length, ...(threadIds.length ? { lastMatchedAt: iso(now) } : {}) };
+    this.rules.set(rule.id, next);
+    this.emit("rule", "upsert", rule.id, next);
+    return { matched: threadIds.length, ...(simulated ? { simulated: true } : {}), ...(notRun.length ? { notRun } : {}) };
+  }
+
+  /** POST /rules/import (see ./extras). */
+  private importRules(req: RuleImportRequest) {
+    return importRules(req, {
+      mailboxes: [...this.mailboxes.values()],
+      folders: [...this.folders.values()],
+      error: (st, code, msg) => new HttpError(st, code, msg),
+      applySignature: (email, html) => {
+        const idn = [...this.identities.values()].find((i) => i.email.toLowerCase() === email.toLowerCase() && !i.signatureHtml.trim());
+        if (!idn) return false;
+        const next = { ...idn, signatureHtml: html };
+        this.identities.set(idn.id, next);
+        this.emit("identity", "upsert", idn.id, next);
+        return true;
+      },
+      createFolder: (mailboxId, path) => {
+        const name = path.split("/").pop() || path;
+        const f: Folder = { id: this.nid("fld"), mailboxId, name, path, role: "custom", selectable: true, unreadCount: 0, totalCount: 0, favorite: false, hidden: false, sortOrder: this.folders.size };
+        this.folders.set(f.id, f);
+        this.emit("folder", "upsert", f.id, f);
+        return f.id;
+      },
+      createRule: (input) => {
+        const rule: Rule = { ...input, conditions: input.conditions ?? [], exceptions: input.exceptions ?? [], match: input.match ?? "all", mode: "test", steps: input.steps ?? [], id: this.nid("rul"), matchCount: 0, createdAt: iso(this.now()), sortOrder: this.rules.size };
+        this.rules.set(rule.id, rule);
+        this.emit("rule", "upsert", rule.id, rule);
+        return rule;
+      },
+    });
   }
 
   private crud<T extends { id: ID; sortOrder?: number }>(
@@ -2635,7 +2776,8 @@ export class FakeHub {
         const email = (B.loginHint as string) || "new.account@gmail.com";
         const mb = B.mailboxId ? this.mailboxes.get(String(B.mailboxId)) : this.addMailbox(email, "gmail", "Gmail");
         if (mb && B.mailboxId) {
-          const next = { ...mb, status: "live" as const, statusMessage: undefined };
+          const grants = (B.grants as Array<"calendar" | "mailSettings"> | undefined) ?? [];
+          const next = { ...mb, status: "live" as const, statusMessage: undefined, ...(grants.includes("calendar") ? { calendar: "connected" as const } : {}), ...(grants.includes("mailSettings") ? { mailSettings: "connected" as const } : {}) };
           this.mailboxes.set(mb.id, next);
           this.emit("mailbox", "upsert", mb.id, next);
         }
@@ -2658,6 +2800,14 @@ export class FakeHub {
       }
       const mb = seg[1] ? this.mailboxes.get(seg[1]) : undefined;
       if (!mb) throw new HttpError(404, "not_found", "Mailbox not found");
+      if (seg[2] === "server-filters" && method === "GET") return ok(serverFilters(mb));
+      if (seg[2] === "out-of-office" && method === "GET") return ok(outOfOfficeView(mb, this.outOfOffice.get(mb.id), this.now()));
+      if (seg[2] === "out-of-office" && method === "PUT") {
+        const view = outOfOfficeView(mb, this.outOfOffice.get(mb.id), this.now());
+        if (view.needsPermission) return ok(view);
+        this.outOfOffice.set(mb.id, setOutOfOffice(mb, B as unknown as OutOfOfficeInput, (st, code, msg) => new HttpError(st, code, msg)));
+        return ok(outOfOfficeView(mb, this.outOfOffice.get(mb.id), this.now()));
+      }
       if (seg[2] === "credentials" && method === "PUT") {
         if (B.password && /wrong|bad/i.test(String(B.password))) throw new HttpError(422, "auth_failed", "The server rejected that password.");
         const next = { ...mb, status: "live" as const, statusMessage: undefined };
@@ -2769,16 +2919,30 @@ export class FakeHub {
           return ok(this.ruleSettings);
         }
       }
+      if (seg[1] === "import" && method === "POST") return ok(this.importRules(B as unknown as RuleImportRequest));
       if (method === "PATCH" && seg[1] && !seg[2]) {
         const prev = this.rules.get(seg[1]);
-        if (prev) this.ruleData.prepareUpdate(prev, B);
+        if (!prev) throw new HttpError(404, "not_found", "Not found");
+        this.ruleData.prepareUpdate(prev, B);
+        const next = { ...prev, ...(B as Partial<Rule>), id: prev.id } as Rule & Record<string, unknown>;
+        if (B.trigger !== undefined && B.trigger !== (prev.trigger ?? "newMail")) delete next.quickStep;
+        if (B.quickStep && next.trigger === "manual") next.quickStep = B.quickStep as Rule["quickStep"];
+        const problem = checkTrigger(next, this.rules.values(), prev.id);
+        if (problem) throw new HttpError(400, "invalid_request", problem);
+        const saved = { ...next, updatedAt: iso(this.now()) } as Rule;
+        this.rules.set(saved.id, saved);
+        this.emit("rule", "upsert", saved.id, saved);
+        return ok(saved);
       }
       if (seg[2] === "apply" && method === "POST") return ok({ matched: Math.floor(this.r() * 30) });
+      if (seg[2] === "run" && method === "POST") return ok(this.runRule(seg[1]!, B as unknown as RuleRunRequest));
       if (method === "POST" && !seg[1]) {
         const wanted = this.clientId(B, "rul");
         const prev = wanted ? this.rules.get(wanted) : undefined;
         if (prev) return ok(prev);
         this.ruleData.prepareCreate(B);
+        const problem = checkTrigger(B as Partial<Rule> & Record<string, unknown>, this.rules.values());
+        if (problem) throw new HttpError(400, "invalid_request", problem);
         const steps = (B.steps as RuleStep[] | undefined) ?? [];
         const input = B as unknown as Partial<Rule>;
         const rule: Rule = {
@@ -2786,7 +2950,7 @@ export class FakeHub {
           conditions: input.conditions ?? [],
           exceptions: input.exceptions ?? [],
           match: input.match ?? "all",
-          mode: input.mode ?? (steps.some((st) => RULE_SENDING_STEPS.includes(st.type)) ? "test" : "live"),
+          mode: input.mode ?? (input.trigger !== "manual" && steps.some((st) => RULE_SENDING_STEPS.includes(st.type)) ? "test" : "live"),
           steps,
           id: wanted ?? this.nid("rul"),
           matchCount: 0,
@@ -2888,6 +3052,14 @@ export class FakeHub {
       if (!m) throw new HttpError(404, "not_found", "Message not found");
       if (!seg[2]) return ok(m);
       if (seg[2] === "body" && q.get("format") === "text") return ok(this.renderTextBody(m));
+      if (seg[2] === "invite" && seg[3] === "conflicts" && method === "GET") {
+        if (!m.invite) throw new HttpError(404, "not_found", "This message has no invitation");
+        return ok(inviteConflicts(m, this.mailboxes.get(m.mailboxId)));
+      }
+      if (seg[2] === "invite.ics" && method === "GET") {
+        if (!m.invite) throw new HttpError(404, "not_found", "This message has no invitation");
+        return { status: 200, body: inviteIcs(m.invite, this.now()), contentType: "text/calendar" };
+      }
       if (seg[2] === "body") return ok(this.renderBody(m, (q.get("remote") as "load" | "block" | null) ?? undefined));
       if (seg[2] === "headers") return ok(this.renderHeaders(m));
       if (seg[2] === "raw") return { status: 200, body: this.rawMessage(m), contentType: "message/rfc822" };

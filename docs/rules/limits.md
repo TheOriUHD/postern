@@ -23,7 +23,7 @@ settings are per user and apply to all your rules.
 | **Pause for** … **minutes** | 15 | 1 to 1,440 | How long the pause lasts |
 | **Keep removed mail for** … **days** | 30 | 1 to 3,650 | How long the Hub keeps redirected mail and mail deleted for good. See [Captured mail](captured-mail.md). |
 | **Keep the activity log for** … **days** | 90 | 1 to 3,650 | See [Activity and undo](activity.md) |
-| **Time zone for “Time received”** | **Your time zone (from your apps)** | Any time zone | Used by the [Time received](conditions.md#time-received) condition |
+| **Time zone for “Time received”** | **Your time zone (from your apps)** | Any time zone | Used by the [Time received](conditions.md#time-received), [Age](conditions.md#age) and [Date received](conditions.md#date-received) conditions |
 
 Change a value and choose **Save**. A value that is not a whole number of 1 or more is refused
 with "Use whole numbers of 1 or more." A value above the maximum is refused by the Hub, for

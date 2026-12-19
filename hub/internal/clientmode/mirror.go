@@ -509,13 +509,17 @@ func mailboxCredsMayHaveChanged(oldRaw, newRaw json.RawMessage) bool {
 		IMAP     json.RawMessage `json:"imap"`
 		SMTP     json.RawMessage `json:"smtp"`
 		Status   string          `json:"status"`
+		// A new calendar / mailbox-settings grant comes with new token scopes.
+		Calendar     string `json:"calendar"`
+		MailSettings string `json:"mailSettings"`
 	}
 	var o, n mb
 	if json.Unmarshal(oldRaw, &o) != nil || json.Unmarshal(newRaw, &n) != nil {
 		return true
 	}
 	if o.Provider != n.Provider || o.Email != n.Email || o.Username != n.Username ||
-		string(compactJSON(o.IMAP)) != string(compactJSON(n.IMAP)) || string(compactJSON(o.SMTP)) != string(compactJSON(n.SMTP)) {
+		string(compactJSON(o.IMAP)) != string(compactJSON(n.IMAP)) || string(compactJSON(o.SMTP)) != string(compactJSON(n.SMTP)) ||
+		o.Calendar != n.Calendar || o.MailSettings != n.MailSettings {
 		return true
 	}
 	return (n.Status == "connecting" && o.Status != "connecting") || (o.Status == "auth_error" && n.Status != "auth_error")

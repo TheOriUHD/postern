@@ -132,6 +132,24 @@ func SummarizeCondition(c mailapi.RuleCondition) string {
 			}
 		}
 		return fmt.Sprintf("Received %s %s–%s", strings.Join(days, ", "), c.From, c.To)
+	case mailapi.CondAge:
+		unit := c.Unit
+		if c.Count == 1 {
+			unit = strings.TrimSuffix(unit, "s")
+		}
+		if c.Op == "older" {
+			return fmt.Sprintf("Older than %d %s", c.Count, unit)
+		}
+		return fmt.Sprintf("Newer than %d %s", c.Count, unit)
+	case mailapi.CondDateRange:
+		switch {
+		case c.From != "" && c.To != "":
+			return fmt.Sprintf("Received %s – %s", c.From, c.To)
+		case c.From != "":
+			return "Received on or after " + c.From
+		default:
+			return "Received on or before " + c.To
+		}
 	case mailapi.CondIsReply:
 		if c.Flag {
 			return "Is a reply"

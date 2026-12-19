@@ -243,6 +243,18 @@ struct SettingsView: View {
                 } label: {
                     Label("Addresses & Signatures", systemImage: "signature")
                 }
+                if !session.isDemo {
+                    NavigationLink {
+                        RulesSettingsList(model: model)
+                    } label: {
+                        Label("Rules", systemImage: "line.3.horizontal.decrease.circle")
+                    }
+                    NavigationLink {
+                        OutOfOfficeList(model: model)
+                    } label: {
+                        Label("Out of Office", systemImage: "airplane")
+                    }
+                }
                 NavigationLink {
                     NotificationSettings(model: model)
                 } label: {

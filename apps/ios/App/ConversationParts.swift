@@ -1,15 +1,34 @@
 import PosternKit
 import SwiftUI
 
-/// A calendar invitation in a message, with the answer.
+/// A calendar invitation in a message: Going / Maybe / Can't go (with a note, a new time or no
+/// reply), repeats, conflicts, Add to Calendar, and Remove from calendar for a cancellation.
 struct InviteCard: View {
     let model: MailModel
     let message: Message
     let invite: CalendarInvite
-    /// What was just tapped, until the message says so itself.
-    @State private var chosen: String?
+    @State private var card: InviteCardModel?
 
-    private static let answers = [("accepted", String(localized: "Accept")), ("tentative", String(localized: "Maybe")), ("declined", String(localized: "Decline"))]
+    var body: some View {
+        Group {
+            if let card { InviteCardBody(card: card, model: model, message: message) }
+        }
+        .onAppear {
+            if card == nil {
+                let store = model.store
+                card = InviteCardModel(messageId: message.id, invite: invite, api: store.api) { try await store.run($0) }
+            }
+        }
+    }
+}
+
+private struct InviteCardBody: View {
+    @Bindable var card: InviteCardModel
+    let model: MailModel
+    let message: Message
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+    private var invite: CalendarInvite { card.invite }
 
     private var when: String {
         if invite.allDay { return invite.start.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
@@ -25,45 +44,125 @@ struct InviteCard: View {
                         .fontWeight(.semibold)
                         .strikethrough(invite.isCanceled)
                     Text(when).font(.subheadline).foregroundStyle(.secondary)
+                    if let r = card.repeatText {
+                        Label(r, systemImage: invite.recurrenceId != nil ? "calendar.badge.clock" : "repeat").font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let place = invite.location { Text(place).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                     if let o = invite.organizer { Text("Organizer: \(o.displayName)").font(.footnote).foregroundStyle(.secondary) }
+                    if invite.counter { Text("New time proposed").font(.footnote.weight(.semibold)).foregroundStyle(.orange) }
                 }
             } icon: {
                 Image(systemName: "calendar").foregroundStyle(invite.isCanceled ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
             }
+            conflicts
             if invite.isCanceled {
-                Text("This event was canceled.").font(.footnote).foregroundStyle(.red)
-            } else if invite.canRespond {
-                HStack(spacing: 8) {
-                    ForEach(Self.answers, id: \.0) { value, title in
-                        let on = (chosen ?? invite.myStatus) == value
-                        Button {
-                            respond(value, title)
-                        } label: {
-                            Label(title, systemImage: "checkmark")
-                                .labelStyle(AnswerLabel(chosen: on))
-                                .frame(maxWidth: .infinity)
-                        }
+                Text("Canceled").font(.footnote.weight(.semibold)).foregroundStyle(.red)
+                if card.removed {
+                    Label("Removed from your calendar", systemImage: "checkmark.circle").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Button("Remove from Calendar", systemImage: "calendar.badge.minus") { Task { show(await card.removeEvent()) } }
                         .buttonStyle(.bordered)
-                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .disabled(card.busy)
+                }
+            } else {
+                if card.canAnswer {
+                    HStack(spacing: 8) {
+                        ForEach(InviteWords.answers, id: \.self) { value in
+                            let on = card.status == value
+                            Button {
+                                Task { show(await card.respond(value)); await model.detail?.load() }
+                            } label: {
+                                Label(InviteWords.answer(value), systemImage: "checkmark")
+                                    .labelStyle(AnswerLabel(chosen: on))
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                        Menu("More ways to answer", systemImage: "ellipsis") {
+                            Button(card.noteShown ? "Hide Note" : "Add a Note", systemImage: "text.bubble") { card.noteShown.toggle() }
+                            if !invite.isOrganizer(model.store.mailbox(message.mailboxId)?.email ?? "") {
+                                Button("Propose New Time…", systemImage: "clock.arrow.2.circlepath") { card.proposing = true }
+                            }
+                            Toggle("Don’t Send a Response", isOn: Binding(get: { !card.sendResponse }, set: { card.sendResponse = !$0 }))
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.bordered)
                     }
+                    .disabled(card.busy)
+                    if card.noteShown {
+                        TextField("Add a note", text: $card.note, prompt: Text("A note for the organizer"), axis: .vertical)
+                            .lineLimit(1...4)
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    if !card.sendResponse {
+                        Text("Not sent: you chose not to send a response.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if card.proposing { proposeForm }
+                }
+                if card.inLocalCalendar {
+                    Label("In your calendar", systemImage: "checkmark.circle").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Button("Add to Calendar", systemImage: "calendar.badge.plus") { Task { show(await card.addToCalendar()) } }
+                        .font(.subheadline)
                 }
             }
+            if let e = card.error { Text(e).font(.footnote).foregroundStyle(.red) }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .task { await card.loadConflicts() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await card.loadConflicts() } } }
     }
 
-    private func respond(_ value: String, _ title: String) {
-        chosen = value
+    @ViewBuilder private var conflicts: some View {
+        if let c = card.conflicts, !invite.isCanceled {
+            if c.isConnected {
+                if let e = c.error {
+                    Label(e, systemImage: "calendar.badge.exclamationmark").font(.footnote).foregroundStyle(.secondary)
+                } else if c.conflicts.isEmpty {
+                    Label("No conflicts", systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(.green)
+                } else {
+                    Label("Conflicts with: \(c.conflicts.map(\.text).joined(separator: ", "))", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(.orange)
+                }
+            }
+            if card.canConnectHub || c.canConnect {
+                Button("Connect Calendar", systemImage: "calendar") { connect() }.font(.footnote)
+            }
+        }
+    }
+
+    private var proposeForm: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Propose new time").font(.subheadline.weight(.semibold))
+            DatePicker("Starts", selection: $card.proposeStart)
+            DatePicker("Ends", selection: $card.proposeEnd)
+            if !card.proposalValid { Text("The end has to be after the start.").font(.footnote).foregroundStyle(.red) }
+            HStack {
+                Button("Cancel") { card.proposing = false }
+                Spacer()
+                Button("Propose") { Task { show(await card.propose()); await model.detail?.load() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!card.proposalValid || card.busy)
+            }
+        }
+        .padding(10)
+        .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func show(_ text: String?) {
+        if let text { model.toasts.show(text) }
+    }
+
+    private func connect() {
+        guard let mb = model.store.mailbox(message.mailboxId) else { return }
         Task {
             do {
-                try await model.store.perform([.inviteRespond(messageId: message.id, response: value)])
-                model.toasts.show(String(localized: "Replied “\(title)”"))
+                try await MailboxGrant.open(model.store.api, mailboxId: mb.id, provider: mb.provider, email: mb.email, grants: ["calendar"], openURL: openURL)
             } catch {
-                chosen = nil
-                model.toasts.show(String(localized: "Your reply couldn’t be sent: \(error.localizedDescription)"))
+                model.toasts.show(String(localized: "Couldn't connect the calendar: \(error.localizedDescription)"))
             }
         }
     }

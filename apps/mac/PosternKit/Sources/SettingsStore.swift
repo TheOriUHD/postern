@@ -70,7 +70,10 @@ public final class SettingsStore {
 
     public func noteUser(_ u: AccountsUser) { user = u }
     public func noteHub(_ h: SettingsHubInfo) { hub = h }
-    public func rulesChanged() { rulesRevision += 1 }
+    public func rulesChanged() {
+        rulesRevision += 1
+        NotificationCenter.default.post(name: .posternRulesChanged, object: nil)
+    }
 
     /// Applies `patch` now and sends it; on failure the previous values come back and the
     /// reason is shown.
@@ -97,4 +100,9 @@ public final class SettingsStore {
     public func setDevice(_ key: String, _ value: JSONValue) async {
         await set(.device(key, value))
     }
+}
+
+extension Notification.Name {
+    /// Rules were saved, deleted or imported (mail windows reload their Quick Steps).
+    public static let posternRulesChanged = Notification.Name("PosternRulesChanged")
 }

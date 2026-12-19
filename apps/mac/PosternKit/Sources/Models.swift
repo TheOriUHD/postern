@@ -250,9 +250,14 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
     public var sortOrder: Int
     /// What deleting one of its folders does with the mail in it (missing: to the trash).
     public var folderDelete: FolderDeleteMail
+    /// Google / Outlook: "connected" (Postern may use the provider calendar), "available" ("Connect
+    /// calendar" can ask for it), nil (not possible for this mailbox).
+    public var calendar: String?
+    /// The same for the provider's mailbox settings (out-of-office, server filters).
+    public var mailSettings: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder, folderDelete
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder, folderDelete, calendar, mailSettings
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -277,6 +282,8 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
         }
         sortOrder = try c.int(.sortOrder)
         folderDelete = try c.lenient(.folderDelete, fallback: FolderDeleteMail.trash)
+        calendar = try c.decodeIfPresent(String.self, forKey: .calendar)
+        mailSettings = try c.decodeIfPresent(String.self, forKey: .mailSettings)
     }
 
     /// The name shown in the sidebar: the account's address (display names repeat across accounts).

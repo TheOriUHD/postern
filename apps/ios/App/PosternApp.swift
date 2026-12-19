@@ -62,6 +62,7 @@ struct PosternApp: App {
                 }
         }
         .commands { MailKeyCommands() }
+        .commands { QuickStepCommands() }
 
         // iPad: a conversation in its own window.
         WindowGroup(for: MessageWindowValue.self) { $value in

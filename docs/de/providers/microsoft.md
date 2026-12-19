@@ -90,6 +90,19 @@ Der Hub fragt bei der Anmeldung genau danach. Wenn du sie hier hinzufügst, kann
 
 > **Wenn es nicht geklappt hat:** Ohne `IMAP.AccessAsUser.All` funktioniert alles weiter, aber neue E-Mails werden nur von den regelmäßigen Prüfungen (alle 45 Sekunden) aufgenommen.
 
+Zwei weitere Berechtigungen sind optional. Der Hub bittet ein Postfach erst darum, wenn jemand die
+Funktion nutzt: **Kalender verbinden** bei einer [Kalendereinladung](../using/invites.md) sowie
+die [Abwesenheitsnotiz](../using/out-of-office.md) und Serverfilter.
+
+| Berechtigung | Wofür |
+|---|---|
+| `Calendars.ReadWrite` | Einladungen im Outlook-Kalender beantworten (mit Notiz oder vorgeschlagener neuer Zeit), abgesagte Termine entfernen und deinen Kalender auf Überschneidungen prüfen |
+| `MailboxSettings.ReadWrite` | Outlooks automatische Antworten lesen und ändern und die Posteingangsregeln lesen |
+
+Füge sie genauso hinzu und erteile auch für sie die Administratoreinwilligung, wo Nutzer nicht
+selbst zustimmen dürfen. Ohne sie werden Einladungen per E-Mail beantwortet, und die
+Abwesenheitsnotiz kommt von deinem Hub.
+
 ## 4. Client-ID an deinen Hub übergeben
 
 Nutze entweder den Admin-Bereich oder die Konfiguration des Hubs. Ein Wert in der Konfiguration hat Vorrang: Der Admin-Bereich zeigt dann **In der Konfiguration des Hubs festgelegt**, und seine Felder sind gesperrt.

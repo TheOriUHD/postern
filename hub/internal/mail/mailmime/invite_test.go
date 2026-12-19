@@ -121,7 +121,7 @@ func TestParseInviteAllDayAndCancel(t *testing.T) {
 
 func TestParseInviteMisc(t *testing.T) {
 	// Unknown method → PUBLISH; mozilla-style TZID; REPLY handled.
-	ics := "BEGIN:VCALENDAR\nMETHOD:COUNTER\nBEGIN:VEVENT\nUID:m\nDTSTART;TZID=/mozilla.org/20050126_1/America/New_York:20260301T100000\nEND:VEVENT\nEND:VCALENDAR\n"
+	ics := "BEGIN:VCALENDAR\nMETHOD:ADD\nBEGIN:VEVENT\nUID:m\nDTSTART;TZID=/mozilla.org/20050126_1/America/New_York:20260301T100000\nEND:VEVENT\nEND:VCALENDAR\n"
 	inv, err := ParseInvite(ics, nil)
 	if err != nil {
 		t.Fatal(err)

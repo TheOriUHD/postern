@@ -378,6 +378,8 @@ public sealed class SettingsWindow : Window
         "templates" => new TemplatesPage(ctx),
         "import-export" => new ImportExportPage(ctx),
         "rules" => new RulesPage(ctx),
+        "rule-import" => new RuleImportPage(ctx),
+        "out-of-office" => new OutOfOfficePage(ctx),
         "rule-activity" => new RuleActivityPage(ctx),
         "captured" => new CapturedPage(ctx),
         "rule-queue" => new RuleQueuePage(ctx),
