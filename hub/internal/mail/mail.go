@@ -259,6 +259,11 @@ func (s *Service) Run(ctx context.Context) error {
 		defer wg.Done()
 		s.maintenanceLoop(ctx)
 	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		s.reindexLoop(ctx) // attachment text of older mail (reindex.go)
+	}()
 
 	s.mu.Lock()
 	s.runCtx = ctx
