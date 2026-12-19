@@ -11,7 +11,7 @@ Wie die Desktop-Apps führt die iOS-App die Mail-Engine in der App aus („direk
 
 ## Die App holen
 
-Installiere Postern [aus dem App Store](https://apps.apple.com/app/id6843372124). Die App ist kostenlos und braucht iOS oder iPadOS 16.4 oder neuer. Die [Apple-Watch-App](#apple-watch) kommt mit und braucht watchOS 11 oder neuer. Der App Store hält die Apps aktuell.
+Installiere Postern [aus dem App Store](https://apps.apple.com/app/id6843372124). Die App ist kostenlos und braucht iOS oder iPadOS 26 oder neuer. Die [Apple-Watch-App](#apple-watch) kommt mit und braucht watchOS 11 oder neuer. Der App Store hält die Apps aktuell.
 
 Für Mitteilungen bei geschlossener App braucht dein Hub ein Push-Relay. Die App-Store-App funktioniert mit dem offiziellen: Wer deinen Hub betreibt, setzt `POSTERN_RELAY_URL=https://relay.posternmail.app` (siehe [So funktioniert Push](../relay.md)). Mach danach mit [Mit deinem Hub verbinden](#mit-deinem-hub-verbinden) weiter.
 
@@ -145,8 +145,8 @@ Schalte sie unter **Einstellungen → Mitteilungen → Dieses Gerät → Mitteil
 
 - Die Sperre verdeckt die App, bevor Mails zu sehen sind, und auch im App-Umschalter.
 - Sie sperrt erneut, wenn die App länger als eine Minute im Hintergrund war.
-- Tippe nach einer abgebrochenen Abfrage auf **Entsperren**. Nach zu vielen Fehlversuchen steht dort „Zu viele Versuche. Entsperre mit deinem Code."
-- Entfernst du den Gerätecode, schaltet sich die App-Sperre selbst aus und sagt das.
+- Tippe nach einer abgebrochenen Abfrage auf **Entsperren**. Erkennt dich Face ID oder Touch ID nicht, bietet iOS deinen Code an; schlägt das Entsperren fehl, steht dort „Das hat nicht geklappt. Versuche es noch einmal."
+- Entfernst du den Gerätecode, schaltet sich die App-Sperre selbst aus: Ohne Code ließe sie sich nie wieder entsperren.
 - Eine Anfrage, ein neues Gerät zu verbinden, wartet, bis du die App entsperrst.
 
 ## Wischaktionen

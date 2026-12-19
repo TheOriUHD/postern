@@ -53,7 +53,7 @@ Deine Postfach-Zugangsdaten fügst du einmal in einer beliebigen App (oder der W
 
 | | Web | Desktop | iOS | Android |
 |---|---|---|---|---|
-| Plattformen | Ein aktueller Desktop- oder Mobil-Browser | macOS 15+ (Apple Silicon und Intel), Windows 10 1809+ und 11 (x64 und ARM64), Linux (x86-64 und ARM64) | iPhone und iPad (16.4+), Apple Watch (watchOS 11+) | Android-Handys und -Tablets |
+| Plattformen | Ein aktueller Desktop- oder Mobil-Browser | macOS 15+ (Apple Silicon und Intel), Windows 10 1809+ und 11 (x64 und ARM64), Linux (x86-64 und ARM64) | iPhone und iPad (iOS 26+), Apple Watch (watchOS 11+) | Android-Handys und -Tablets |
 | Woher die Mails kommen | Dein Hub | Direkt von den Anbietern | Direkt von den Anbietern | Direkt von den Anbietern |
 | Kopie deiner Mails auf dem Gerät | Was der Browser schon geladen hat (IndexedDB) | Vollständige Kopie | Vollständige Kopie | Vollständige Kopie |
 | Benachrichtigungen über neue Mails | Web Push, auch bei geschlossenem Tab (braucht HTTPS) | Native Benachrichtigungen, solange die App läuft | Push über das Relay (APNs; das offizielle Relay funktioniert) | Push über das Relay (FCM; braucht ein eigenes Relay und eine Firebase-Einrichtung) |

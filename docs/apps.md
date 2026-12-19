@@ -70,7 +70,7 @@ device through the Hub. You don't add mailboxes per device.
 
 | | Web | Desktop | iOS | Android |
 |---|---|---|---|---|
-| Platforms | A current desktop or mobile browser | macOS 15+ (Apple silicon and Intel), Windows 10 1809+ and 11 (x64 and ARM64), Linux (x86-64 and ARM64) | iPhone and iPad (16.4+), Apple Watch (watchOS 11+) | Android phones and tablets |
+| Platforms | A current desktop or mobile browser | macOS 15+ (Apple silicon and Intel), Windows 10 1809+ and 11 (x64 and ARM64), Linux (x86-64 and ARM64) | iPhone and iPad (iOS 26+), Apple Watch (watchOS 11+) | Android phones and tablets |
 | Where mail comes from | Your Hub | Direct from providers | Direct from providers | Direct from providers |
 | Copy of your mail on the device | What the browser already loaded (IndexedDB) | Full copy | Full copy | Full copy |
 | New-mail notifications | Web Push, also with the tab closed (needs HTTPS) | Native notifications while the app runs | Push through the relay (APNs; the official relay works) | Push through the relay (FCM; needs your own relay and Firebase setup) |

@@ -60,7 +60,7 @@ Details per provider: [Connect mailboxes](providers.md).
 | Mac | macOS 15 or later, Apple silicon or Intel. |
 | Windows | Windows 10 (version 1809 or later) or 11, x64 or ARM64. |
 | Linux | A `.deb` for Debian and Ubuntu, or an AppImage for any distribution, x86-64 or ARM64. |
-| iPhone, iPad | iOS or iPadOS 16.4 or later. [In the App Store](https://apps.apple.com/app/id6843372124). |
+| iPhone, iPad | iOS or iPadOS 26 or later. [In the App Store](https://apps.apple.com/app/id6843372124). |
 | Apple Watch | watchOS 11 or later. Comes with the iPhone app. |
 | Android | Built from source; there is no store listing. |
 
