@@ -35,6 +35,7 @@ import {
   thenHint,
   thenLabel,
   WEEKDAYS,
+  activitySummary,
   type ConditionItem,
   type FieldErrors,
   type RuleDraft,
@@ -542,7 +543,7 @@ function TestPanel({ draft, onFieldErrors }: { draft: RuleDraft; onFieldErrors: 
                     <ul className="rb-would">
                       {m.actions.map((a, i) => (
                         <li key={i} className={cx(a.outcome === "skipped" && "is-skipped")}>
-                          {a.summary}
+                          {activitySummary(a.summary)}
                           {a.outcome === "skipped" && <span className="rb-skip"> · {a.detail ? a.detail : t("skipped")}</span>}
                         </li>
                       ))}

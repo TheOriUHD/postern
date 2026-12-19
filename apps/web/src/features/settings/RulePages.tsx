@@ -11,7 +11,7 @@ import { cx, Dialog, Segmented, Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
 import { formatCount, inSentence, N_, plural, t } from "../../lib/i18n";
 import { Empty, HubOffline, LoadError, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack, type Load } from "./common";
-import { isNotImplemented, OUTCOME_LABEL, parseFieldError, undoFailure } from "./ruleModel";
+import { activitySummary, isNotImplemented, OUTCOME_LABEL, parseFieldError, undoFailure } from "./ruleModel";
 import { pollQueueAttention, queueAttentionNow, setQueueAttention, useQueueAttention } from "./ruleQueueCount";
 
 // ───────────────────────────── shared bits ──
@@ -128,7 +128,7 @@ function ActivityRow({ a, onUndone, onFinal }: { a: RuleActivity; onUndone: (a: 
     try {
       const next = await mc.api.rules.undo(a.id);
       onUndone(next);
-      toast(t("Undone: {what}", { what: a.summary }));
+      toast(t("Undone: {what}", { what: activitySummary(a.summary) }));
     } catch (e) {
       const f = undoFailure(e);
       if (f.final) onFinal(a.id);
@@ -141,7 +141,7 @@ function ActivityRow({ a, onUndone, onFinal }: { a: RuleActivity; onUndone: (a: 
     <li className={cx("rp-row", `is-${a.outcome}`, a.undoneAt && "is-undone")}>
       <div className="rp-main">
         <div className="rp-line">
-          <span className="rp-what">{a.summary}</span>
+          <span className="rp-what">{activitySummary(a.summary)}</span>
           <span className={cx("chip", `rp-outcome-${a.outcome}`)}>{t(OUTCOME_LABEL[a.outcome])}</span>
           {a.mode === "test" && a.outcome !== "simulated" && <span className="chip">{t("Test")}</span>}
         </div>
@@ -159,7 +159,7 @@ function ActivityRow({ a, onUndone, onFinal }: { a: RuleActivity; onUndone: (a: 
           {fmt.list(a.createdAt)}
         </time>
         {a.undoable && !a.undoneAt && (
-          <button type="button" className="btn btn-sm" onClick={() => void undo()} disabled={busy} aria-label={t("Undo: {what}", { what: a.summary })}>
+          <button type="button" className="btn btn-sm" onClick={() => void undo()} disabled={busy} aria-label={t("Undo: {what}", { what: activitySummary(a.summary) })}>
             {busy ? <Spinner size={12} /> : <Undo2 />} {t("Undo")}
           </button>
         )}

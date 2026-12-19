@@ -13,6 +13,9 @@ export interface SettingsSection {
   keywords?: string;
 }
 
+/** Names of the navigation groups ("group" below), translated where they are shown. */
+export const SETTINGS_GROUP_NAMES = [N_("You"), N_("Mail"), N_("Rules"), N_("App"), N_("Hub")] as const;
+
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "account", label: N_("Account"), group: "You", keywords: "profile password export sign out" },
   { id: "security", label: N_("Security"), group: "You", keywords: "two-step verification passkeys 2fa" },

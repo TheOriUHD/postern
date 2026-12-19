@@ -16,7 +16,7 @@ import {
   type RuleTestRequest,
 } from "@postern/protocol";
 import { readable } from "../../lib/errors";
-import { N_, t } from "../../lib/i18n";
+import { currentLanguage, N_, t } from "../../lib/i18n";
 
 /**
  * The rule builder's model (Settings → Rules → rule editor). No React here (tested in
@@ -528,7 +528,7 @@ const THEN_HINT: Partial<Record<ThenType, string>> = {
 };
 export const thenHint = (type: ThenType): string | undefined => (THEN_HINT[type] ? t(THEN_HINT[type]) : undefined);
 
-const q = (v: string) => `“${v}”`;
+const q = (v: string) => (currentLanguage() === "de" ? `„${v}“` : `“${v}”`);
 const yesNo = (v: boolean, yes: string, no: string) => t(v ? yes : no);
 
 /** One condition as a short phrase: "From is at domain “acme.com”". */
@@ -599,3 +599,36 @@ export function undoFailure(e: unknown): { text: string; final: boolean } {
 }
 
 export const OUTCOME_LABEL = { done: N_("Done"), simulated: N_("Simulated"), skipped: N_("Skipped"), failed: N_("Failed") } as const;
+
+/** What the Hub wrote about one step in the activity log or a test (English), in the app's language. */
+export function activitySummary(summary: string): string {
+  const withTail: Array<[string, (v: string) => string]> = [
+    ["Redirect to ", (to) => t("Redirect to {to}", { to })],
+    ["Forward as attachment to ", (to) => t("Forward as attachment to {to}", { to })],
+    ["Forward to ", (to) => t("Forward to {to}", { to })],
+    ["Call webhook ", (host) => t("Call webhook {host}", { host })],
+    ["Add tag ", (tag) => t("Add tag {tag}", { tag })],
+    ["Set category ", (category) => t("Set category {category}", { category })],
+  ];
+  for (const [prefix, say] of withTail) if (summary.startsWith(prefix)) return say(summary.slice(prefix.length));
+  return t(FIXED_SUMMARIES[summary as keyof typeof FIXED_SUMMARIES] ?? summary);
+}
+
+const FIXED_SUMMARIES = {
+  Archive: N_("Archive"),
+  "Mark as read": N_("Mark as read"),
+  Flag: N_("Flag"),
+  "Move to Trash": N_("Move to Trash"),
+  "Move to Spam": N_("Move to Spam"),
+  "Move to folder": N_("Move to folder"),
+  "Don't notify": N_("Don't notify"),
+  "Always notify": N_("Always notify"),
+  "Send automatic reply": N_("Send automatic reply"),
+  "Capture (keep on the Hub)": N_("Capture (keep on the Hub)"),
+  "Copy to folder": N_("Copy to folder"),
+  "Delete permanently": N_("Delete permanently"),
+  "Mark as unread": N_("Mark as unread"),
+  "Clear flag": N_("Clear flag"),
+  "Send notification": N_("Send notification"),
+  "Check the rule's conditions": N_("Check the rule's conditions"),
+} as const;
