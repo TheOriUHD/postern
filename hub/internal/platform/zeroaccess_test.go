@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"postern/hub/internal/config"
+	"postern/hub/internal/keykeep"
 	"postern/hub/internal/vault"
 	"postern/hub/internal/zakeys"
 )
@@ -132,6 +133,31 @@ func TestZeroAccessFlow(t *testing.T) {
 	c.call(204, "POST", "/api/v1/account/unlock", map[string]any{"key": enc(gotDEK)}, nil)
 	if pt, err := h.d.Vault.Open(ctx, uid, sealed, "test:1"); err != nil || string(pt) != "mailbox password" {
 		t.Fatalf("open after unlock: %q %v", pt, err)
+	}
+	// A restart of the process keeps it unlocked when systemd held the keys (keykeep).
+	{
+		mem := &memStore{}
+		keykeep.NewWith(h.d.Vault, h.d.Log, mem).Save(ctx)
+		if len(mem.data) == 0 || bytes.Contains(mem.data, gotDEK) {
+			t.Fatalf("kept keys: %d bytes, sealed: %v", len(mem.data), !bytes.Contains(mem.data, gotDEK))
+		}
+		v, err := vault.Open(h.cfg.KeyFile, "", h.st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !v.Locked(ctx, uid) {
+			t.Fatal("a new process starts unlocked without the kept keys")
+		}
+		if n := keykeep.NewWith(v, h.d.Log, mem).Restore(ctx); n != 1 || v.Locked(ctx, uid) {
+			t.Fatalf("restored %d, locked %v", n, v.Locked(ctx, uid))
+		}
+		// Kept keys sealed by another Hub's key unlock nothing.
+		other := &memStore{data: append([]byte(nil), mem.data...)}
+		other.data[len(other.data)-1] ^= 1
+		v2, _ := vault.Open(h.cfg.KeyFile, "", h.st)
+		if n := keykeep.NewWith(v2, h.d.Log, other).Restore(ctx); n != 0 || !v2.Locked(ctx, uid) {
+			t.Fatal("tampered kept keys unlocked the data")
+		}
 	}
 	// What is written now can't be opened with the key old backups hold.
 	sealed2, err := h.d.Vault.Seal(ctx, uid, []byte("new mail"), "test:2")
@@ -265,3 +291,13 @@ func TestZeroAccessStartOver(t *testing.T) {
 		t.Fatal("locked after starting over and a restart")
 	}
 }
+
+// memStore stands in for systemd's file descriptor store.
+type memStore struct{ data []byte }
+
+func (m *memStore) Take(string) ([]byte, error) { return m.data, nil }
+func (m *memStore) Put(_ string, d []byte) error {
+	m.data = append([]byte(nil), d...)
+	return nil
+}
+func (m *memStore) Remove(string) error { m.data = nil; return nil }

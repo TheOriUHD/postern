@@ -32,6 +32,13 @@ EnvironmentFile=-/etc/postern/hub.env
 ExecStart=/usr/bin/postern-hub serve
 Restart=on-failure
 RestartSec=5s
+# Zero-access: users a device unlocked stay unlocked when the Hub restarts
+# (updates, crashes). The Hub hands systemd its unlocked keys, sealed with its
+# own key, in an in-memory file; systemd gives it back on the next start.
+# Never on disk; a reboot locks the data again.
+NotifyAccess=main
+FileDescriptorStoreMax=4
+FileDescriptorStorePreserve=yes
 TimeoutStopSec=30s
 
 # /var/lib/postern (data) and /var/lib/postern-key (master key, kept outside

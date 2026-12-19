@@ -22,6 +22,7 @@ import (
 	"postern/hub/internal/core"
 	"postern/hub/internal/deps"
 	"postern/hub/internal/envx"
+	"postern/hub/internal/keykeep"
 	"postern/hub/internal/lifecycle"
 	"postern/hub/internal/logfile"
 	"postern/hub/internal/mail"
@@ -150,6 +151,12 @@ func Run(ctx context.Context, cfg *config.Config) error {
 		return err
 	}
 	defer h.Close()
+
+	// Zero-access users a device unlocked before a restart stay unlocked (systemd keeps the
+	// keys in memory for the Hub; see keykeep). Before the subsystems start, so they see it.
+	kk := keykeep.New(h.Deps.Vault, log)
+	kk.Restore(ctx)
+	kk.Watch(ctx)
 
 	ctx, cancel := stopWithParent(ctx, envx.Get, os.Stdin)
 	defer cancel()

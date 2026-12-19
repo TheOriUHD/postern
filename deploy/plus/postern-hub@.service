@@ -30,6 +30,13 @@ ExecStart=/usr/local/bin/postern-hub serve
 Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=30s
+# Zero-access: users a device unlocked stay unlocked when the Hub restarts
+# (updates, crashes). The Hub hands systemd its unlocked keys, sealed with its
+# own key, in an in-memory file; systemd gives it back on the next start.
+# Never on disk; a reboot locks the data again.
+NotifyAccess=main
+FileDescriptorStoreMax=4
+FileDescriptorStorePreserve=yes
 
 # Data and the Hub's key in separate folders (a copied data folder alone
 # can't be decrypted). With DynamicUser they live in /var/lib/private/.

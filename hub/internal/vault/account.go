@@ -98,6 +98,18 @@ func (v *Vault) Unlock(ctx context.Context, userID string, key []byte) error {
 	return nil
 }
 
+// UnlockedKeys returns copies of the data keys devices sent since the Hub
+// started (account-wrapped users only), by user.
+func (v *Vault) UnlockedKeys() map[string][]byte {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	out := make(map[string][]byte, len(v.deks))
+	for id, k := range v.deks {
+		out[id] = append([]byte(nil), k...)
+	}
+	return out
+}
+
 // DataKey returns a copy of the user's data key (for a device turning
 // zero-access on or off, after it confirmed the password).
 func (v *Vault) DataKey(ctx context.Context, userID string) ([]byte, error) {

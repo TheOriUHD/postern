@@ -59,7 +59,7 @@ func TestSystemdProvisioner(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(cfg.HubEnvDir, "abcdefgh23.env")); !os.IsNotExist(err) {
 		t.Error("env file left behind")
 	}
-	if strings.Join(calls, ";") != "stop postern-hub@abcdefgh23.service;clean --what=state --what=runtime postern-hub@abcdefgh23.service" {
+	if strings.Join(calls, ";") != "stop postern-hub@abcdefgh23.service;clean --what=state --what=runtime --what=fdstore postern-hub@abcdefgh23.service" {
 		t.Fatalf("destroy calls: %v", calls)
 	}
 }

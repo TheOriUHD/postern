@@ -428,7 +428,8 @@ func (p *systemdProv) Destroy(ctx context.Context, h *hubRow) error {
 		p.log.Warn("stopping a Hub unit failed", "hub", h.ID, "err", err)
 	}
 	// Removes the data and key folders (StateDirectory=) of the stopped unit.
-	if err := p.run(ctx, "clean", "--what=state", "--what=runtime", unitName(h.ID)); err != nil {
+	// fdstore: the unlocked keys systemd kept for the Hub (keykeep).
+	if err := p.run(ctx, "clean", "--what=state", "--what=runtime", "--what=fdstore", unitName(h.ID)); err != nil {
 		return err
 	}
 	if err := os.Remove(filepath.Join(p.cfg.HubEnvDir, h.ID+".env")); err != nil && !errors.Is(err, os.ErrNotExist) {
