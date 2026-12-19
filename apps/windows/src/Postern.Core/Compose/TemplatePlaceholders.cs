@@ -51,6 +51,13 @@ public static partial class TemplatePlaceholders
     [GeneratedRegex(@"^(\p{L}+)[._](\p{L}+)$")]
     private static partial Regex LocalPart();
 
+    /// <summary>The "Insert placeholder" menu row: "First name {first name}" ("Vorname {Vorname}" in German).</summary>
+    public static (string Label, string Token) MenuItem(string name)
+    {
+        var key = "Placeholder_" + name;
+        return (Localization.Loc.Get(key), Localization.Loc.Get(key + "_Token"));
+    }
+
     /// <summary>Lower-case, without spaces, "_" and "-".</summary>
     public static string Normalize(string key)
     {

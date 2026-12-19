@@ -47,6 +47,18 @@ public class TemplatePlaceholderTests
     }
 
     [Fact]
+    public void MenuTokensWorkInBothLanguages()
+    {
+        foreach (var name in TemplatePlaceholders.MenuOrder)
+        {
+            Assert.Equal(name, TemplatePlaceholders.NameOf(Strings.English["Placeholder_" + name + "_Token"].Trim('{', '}')));
+            Assert.Equal(name, TemplatePlaceholders.NameOf(Strings.German["Placeholder_" + name + "_Token"].Trim('{', '}')));
+            Assert.True(Strings.German.ContainsKey("Placeholder_" + name));
+        }
+        Assert.Equal(("First name", "{first name}"), TemplatePlaceholders.MenuItem("firstName"));
+    }
+
+    [Fact]
     public void EveryMenuPlaceholderIsKnown()
     {
         foreach (var name in TemplatePlaceholders.MenuOrder)

@@ -1064,10 +1064,10 @@
     <value>In den Papierkorb</value>
   </data>
   <data name="Cleanup_Confirm_One" xml:space="preserve">
-    <value>{0} Nachricht in den Papierkorb legen? Ihr Text ist in einer späteren Nachricht zitiert.</value>
+    <value>{0} Nachricht in den Papierkorb legen? Der Text ist in einer späteren Nachricht zitiert.</value>
   </data>
   <data name="Cleanup_Confirm_Other" xml:space="preserve">
-    <value>{0} Nachrichten in den Papierkorb legen? Ihr Text ist in späteren Nachrichten zitiert.</value>
+    <value>{0} Nachrichten in den Papierkorb legen? Der Text ist in späteren Nachrichten zitiert.</value>
   </data>
   <data name="Cleanup_Done_One" xml:space="preserve">
     <value>{0} Nachricht in den Papierkorb gelegt.</value>
@@ -1807,6 +1807,15 @@
   <data name="Err_Unauthorized" xml:space="preserve">
     <value>Du wurdest abgemeldet. Melde dich erneut an, um fortzufahren.</value>
   </data>
+  <data name="Extras_Allow" xml:space="preserve">
+    <value>Erlauben…</value>
+  </data>
+  <data name="Extras_Allowed" xml:space="preserve">
+    <value>Erlaubt</value>
+  </data>
+  <data name="Extras_AllowName" xml:space="preserve">
+    <value>{0} erlauben</value>
+  </data>
   <data name="Extras_CloudDrive" xml:space="preserve">
     <value>Google-Drive-Links für große Dateien</value>
   </data>
@@ -1816,8 +1825,35 @@
   <data name="Extras_Contacts" xml:space="preserve">
     <value>Kontakte (nur lesen)</value>
   </data>
+  <data name="Extras_ContactsCount_One" xml:space="preserve">
+    <value>{0} Kontakt</value>
+  </data>
+  <data name="Extras_ContactsCount_Other" xml:space="preserve">
+    <value>{0} Kontakte</value>
+  </data>
+  <data name="Extras_ContactsError" xml:space="preserve">
+    <value>Kontakte konnten nicht abgeglichen werden: {0}</value>
+  </data>
+  <data name="Extras_ContactsSynced" xml:space="preserve">
+    <value>{0}, abgeglichen {1}</value>
+  </data>
+  <data name="Extras_ContactsSyncing" xml:space="preserve">
+    <value>Kontakte werden geladen…</value>
+  </data>
+  <data name="Extras_Footnote" xml:space="preserve">
+    <value>Jedes wird einzeln auf der Anmeldeseite von {0} erfragt. Postern liest nur, was es braucht.</value>
+  </data>
   <data name="Extras_Shared" xml:space="preserve">
     <value>Freigegebene Postfächer</value>
+  </data>
+  <data name="Extras_SyncNow" xml:space="preserve">
+    <value>Jetzt abgleichen</value>
+  </data>
+  <data name="Extras_SyncStarted" xml:space="preserve">
+    <value>Kontakte werden abgeglichen.</value>
+  </data>
+  <data name="Extras_Title" xml:space="preserve">
+    <value>Mehr Zugriff</value>
   </data>
   <data name="HtmlEditor_AddLinkButton" xml:space="preserve">
     <value>Link hinzufügen</value>
@@ -1885,6 +1921,9 @@
   <data name="Identities_AddMailboxFirst" xml:space="preserve">
     <value>Füge zuerst ein Postfach hinzu. Seine Adresse erscheint dann hier.</value>
   </data>
+  <data name="Identities_AddNamed" xml:space="preserve">
+    <value>{0} hinzufügen</value>
+  </data>
   <data name="Identities_Address" xml:space="preserve">
     <value>Adresse</value>
   </data>
@@ -1893,6 +1932,12 @@
   </data>
   <data name="Identities_DefaultFor" xml:space="preserve">
     <value>Standard für dieses Postfach</value>
+  </data>
+  <data name="Identities_Delegation" xml:space="preserve">
+    <value>Senden</value>
+  </data>
+  <data name="Identities_DelegationDesc" xml:space="preserve">
+    <value>„Im Auftrag von“ zeigt Empfängern, dass du für diese Adresse sendest.</value>
   </data>
   <data name="Identities_DeleteAddress" xml:space="preserve">
     <value>Adresse löschen</value>
@@ -1912,8 +1957,32 @@
   <data name="Identities_Description" xml:space="preserve">
     <value>Die Adressen, von denen du sendest, jeweils mit eigenem Namen und eigener Signatur. Eine Antwort geht von der Adresse aus, an die die Nachricht gesendet wurde.</value>
   </data>
+  <data name="Identities_Done" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
   <data name="Identities_EnterFullEmail" xml:space="preserve">
     <value>Gib eine vollständige E-Mail-Adresse ein, zum Beispiel name@example.com.</value>
+  </data>
+  <data name="Identities_FindAddresses" xml:space="preserve">
+    <value>Adressen finden…</value>
+  </data>
+  <data name="Identities_FindFailed" xml:space="preserve">
+    <value>Adressen konnten nicht abgefragt werden: {0}</value>
+  </data>
+  <data name="Identities_FindNone" xml:space="preserve">
+    <value>Keine weiteren Adressen gefunden.</value>
+  </data>
+  <data name="Identities_FindTitle" xml:space="preserve">
+    <value>Adressen für {0}</value>
+  </data>
+  <data name="Identities_FindUnsupported" xml:space="preserve">
+    <value>{0} listet keine weiteren Adressen. Füge sie von Hand hinzu.</value>
+  </data>
+  <data name="Identities_FoundAdded" xml:space="preserve">
+    <value>Hinzugefügt</value>
+  </data>
+  <data name="Identities_FoundUnverified" xml:space="preserve">
+    <value>Beim Anbieter noch nicht bestätigt</value>
   </data>
   <data name="Identities_GoToMailboxes" xml:space="preserve">
     <value>Zu den Postfächern</value>
@@ -1942,6 +2011,9 @@
   <data name="Identities_NotSavedYet" xml:space="preserve">
     <value>Noch nicht gespeichert</value>
   </data>
+  <data name="Identities_OnBehalf" xml:space="preserve">
+    <value>Senden im Auftrag von</value>
+  </data>
   <data name="Identities_ReplyTo" xml:space="preserve">
     <value>Antwortadresse</value>
   </data>
@@ -1953,6 +2025,9 @@
   </data>
   <data name="Identities_SaveSignature" xml:space="preserve">
     <value>Signatur speichern</value>
+  </data>
+  <data name="Identities_SendAs" xml:space="preserve">
+    <value>Senden als</value>
   </data>
   <data name="Identities_Signature" xml:space="preserve">
     <value>Signatur</value>
@@ -3936,6 +4011,72 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Person_WriteTo" xml:space="preserve">
     <value>An {0} schreiben</value>
   </data>
+  <data name="Placeholder_cursor" xml:space="preserve">
+    <value>Wo der Cursor steht</value>
+  </data>
+  <data name="Placeholder_cursor_Token" xml:space="preserve">
+    <value>{cursor}</value>
+  </data>
+  <data name="Placeholder_date" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="Placeholder_date_Token" xml:space="preserve">
+    <value>{Datum}</value>
+  </data>
+  <data name="Placeholder_email" xml:space="preserve">
+    <value>E-Mail-Adresse</value>
+  </data>
+  <data name="Placeholder_email_Token" xml:space="preserve">
+    <value>{E-Mail}</value>
+  </data>
+  <data name="Placeholder_firstName" xml:space="preserve">
+    <value>Vorname</value>
+  </data>
+  <data name="Placeholder_firstName_Token" xml:space="preserve">
+    <value>{Vorname}</value>
+  </data>
+  <data name="Placeholder_lastName" xml:space="preserve">
+    <value>Nachname</value>
+  </data>
+  <data name="Placeholder_lastName_Token" xml:space="preserve">
+    <value>{Nachname}</value>
+  </data>
+  <data name="Placeholder_myEmail" xml:space="preserve">
+    <value>Meine E-Mail-Adresse</value>
+  </data>
+  <data name="Placeholder_myEmail_Token" xml:space="preserve">
+    <value>{Meine E-Mail}</value>
+  </data>
+  <data name="Placeholder_myFirstName" xml:space="preserve">
+    <value>Mein Vorname</value>
+  </data>
+  <data name="Placeholder_myFirstName_Token" xml:space="preserve">
+    <value>{Mein Vorname}</value>
+  </data>
+  <data name="Placeholder_myName" xml:space="preserve">
+    <value>Mein Name</value>
+  </data>
+  <data name="Placeholder_myName_Token" xml:space="preserve">
+    <value>{Mein Name}</value>
+  </data>
+  <data name="Placeholder_name" xml:space="preserve">
+    <value>Vollständiger Name</value>
+  </data>
+  <data name="Placeholder_name_Token" xml:space="preserve">
+    <value>{Name}</value>
+  </data>
+  <data name="Placeholder_time" xml:space="preserve">
+    <value>Uhrzeit</value>
+  </data>
+  <data name="Placeholder_time_Token" xml:space="preserve">
+    <value>{Uhrzeit}</value>
+  </data>
+  <data name="Placeholder_weekday" xml:space="preserve">
+    <value>Wochentag</value>
+  </data>
+  <data name="Placeholder_weekday_Token" xml:space="preserve">
+    <value>{Wochentag}</value>
+  </data>
   <data name="Plus_ContinueButton" xml:space="preserve">
     <value>Weiter mit Postern+</value>
   </data>
@@ -4224,6 +4365,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Reading_MarkRead" xml:space="preserve">
     <value>Als gelesen markieren</value>
   </data>
+  <data name="Reading_Nudges" xml:space="preserve">
+    <value>Nachfassen bei Mails ohne Antwort vorschlagen</value>
+  </data>
+  <data name="Reading_NudgesDesc" xml:space="preserve">
+    <value>Zeigt „Noch keine Antwort“ oben im Posteingang für Mails, die du vor 3 bis 14 Tagen gesendet hast.</value>
+  </data>
   <data name="Reading_Off" xml:space="preserve">
     <value>Aus</value>
   </data>
@@ -4242,11 +4389,26 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Reading_PicturesKnown" xml:space="preserve">
     <value>Von bekannten Personen laden</value>
   </data>
+  <data name="Reading_Receipts" xml:space="preserve">
+    <value>Lesebestätigungen</value>
+  </data>
+  <data name="Reading_ReceiptsAsk" xml:space="preserve">
+    <value>Nachfragen</value>
+  </data>
+  <data name="Reading_ReceiptsDesc" xml:space="preserve">
+    <value>Wenn ein Absender darum bittet. Bestätigungen gehen nie ohne dich raus.</value>
+  </data>
+  <data name="Reading_ReceiptsNever" xml:space="preserve">
+    <value>Nie senden</value>
+  </data>
   <data name="Reading_Reply" xml:space="preserve">
     <value>Antworten</value>
   </data>
   <data name="Reading_ReplyAll" xml:space="preserve">
     <value>Allen antworten</value>
+  </data>
+  <data name="Reading_RequestReceipts" xml:space="preserve">
+    <value>Für neue Nachrichten Lesebestätigung anfordern</value>
   </data>
   <data name="Reading_Screener" xml:space="preserve">
     <value>Screener</value>
@@ -4262,6 +4424,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Reading_SectionReading" xml:space="preserve">
     <value>Lesen</value>
+  </data>
+  <data name="Reading_SendArchive" xml:space="preserve">
+    <value>Senden und archivieren</value>
+  </data>
+  <data name="Reading_SendArchiveDesc" xml:space="preserve">
+    <value>Zeigt beim Antworten und Weiterleiten eine Schaltfläche „Senden und archivieren“. Die Unterhaltung wird archiviert, sobald die Nachricht verschickt ist.</value>
   </data>
   <data name="Reading_Sending" xml:space="preserve">
     <value>Senden</value>
@@ -6093,6 +6261,27 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="SettingsWindow_YourHub" xml:space="preserve">
     <value>Dein Hub:</value>
   </data>
+  <data name="Shared_Add" xml:space="preserve">
+    <value>Geteiltes Postfach hinzufügen…</value>
+  </data>
+  <data name="Shared_AddButton" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="Shared_Added" xml:space="preserve">
+    <value>{0} hinzugefügt.</value>
+  </data>
+  <data name="Shared_Address" xml:space="preserve">
+    <value>Adresse</value>
+  </data>
+  <data name="Shared_Help" xml:space="preserve">
+    <value>Ein Postfach, auf das {0} Zugriff hat, etwa team@ oder support@. Es nutzt diese Anmeldung.</value>
+  </data>
+  <data name="Shared_Name" xml:space="preserve">
+    <value>Name (optional)</value>
+  </data>
+  <data name="Shared_Title" xml:space="preserve">
+    <value>Geteiltes Postfach hinzufügen</value>
+  </data>
   <data name="Shell_MessageNotOnDevice" xml:space="preserve">
     <value>Diese E-Mail ist noch nicht auf diesem Gerät. Versuche es gleich noch einmal.</value>
   </data>
@@ -6675,6 +6864,9 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Taskbar_UnreadCount" xml:space="preserve">
     <value>{0} ungelesen</value>
   </data>
+  <data name="Templates_AddFiles" xml:space="preserve">
+    <value>Dateien hinzufügen…</value>
+  </data>
   <data name="Templates_DeleteBody" xml:space="preserve">
     <value>Der Text ist endgültig weg. Nachrichten, die du damit schon geschrieben hast, bleiben unverändert.</value>
   </data>
@@ -6702,11 +6894,23 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Templates_Empty" xml:space="preserve">
     <value>Noch keine Vorlagen.</value>
   </data>
+  <data name="Templates_Files" xml:space="preserve">
+    <value>Dateien</value>
+  </data>
+  <data name="Templates_InsertPlaceholder" xml:space="preserve">
+    <value>Platzhalter einfügen</value>
+  </data>
   <data name="Templates_Name" xml:space="preserve">
     <value>Name</value>
   </data>
   <data name="Templates_New" xml:space="preserve">
     <value>Neue Vorlage</value>
+  </data>
+  <data name="Templates_PlaceholderHelp" xml:space="preserve">
+    <value>Platzhalter wie {Vorname} werden beim Einfügen ausgefüllt.</value>
+  </data>
+  <data name="Templates_RemoveFile" xml:space="preserve">
+    <value>{0} entfernen</value>
   </data>
   <data name="Templates_Save" xml:space="preserve">
     <value>Speichern</value>
@@ -6731,6 +6935,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Templates_Title" xml:space="preserve">
     <value>Vorlagen</value>
+  </data>
+  <data name="Templates_UploadFailed" xml:space="preserve">
+    <value>{0} konnte nicht hinzugefügt werden: {1}</value>
+  </data>
+  <data name="Templates_Uploading" xml:space="preserve">
+    <value>{0} wird hochgeladen…</value>
   </data>
   <data name="Templates_WhatNotAvailable" xml:space="preserve">
     <value>Vorlagen</value>

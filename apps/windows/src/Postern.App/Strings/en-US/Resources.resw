@@ -1894,6 +1894,15 @@
   <data name="Err_Unauthorized" xml:space="preserve">
     <value>You've been signed out. Sign in again to continue.</value>
   </data>
+  <data name="Extras_Allow" xml:space="preserve">
+    <value>Allow…</value>
+  </data>
+  <data name="Extras_Allowed" xml:space="preserve">
+    <value>Allowed</value>
+  </data>
+  <data name="Extras_AllowName" xml:space="preserve">
+    <value>Allow {0}</value>
+  </data>
   <data name="Extras_CloudDrive" xml:space="preserve">
     <value>Google Drive links for large files</value>
   </data>
@@ -1903,8 +1912,35 @@
   <data name="Extras_Contacts" xml:space="preserve">
     <value>Contacts (read only)</value>
   </data>
+  <data name="Extras_ContactsCount_One" xml:space="preserve">
+    <value>{0} contact</value>
+  </data>
+  <data name="Extras_ContactsCount_Other" xml:space="preserve">
+    <value>{0} contacts</value>
+  </data>
+  <data name="Extras_ContactsError" xml:space="preserve">
+    <value>Contacts couldn't be synced: {0}</value>
+  </data>
+  <data name="Extras_ContactsSynced" xml:space="preserve">
+    <value>{0}, synced {1}</value>
+  </data>
+  <data name="Extras_ContactsSyncing" xml:space="preserve">
+    <value>Getting your contacts…</value>
+  </data>
+  <data name="Extras_Footnote" xml:space="preserve">
+    <value>Each is asked for on its own, on {0}'s own sign-in page. Postern only reads what it needs.</value>
+  </data>
   <data name="Extras_Shared" xml:space="preserve">
     <value>Shared mailboxes</value>
+  </data>
+  <data name="Extras_SyncNow" xml:space="preserve">
+    <value>Sync now</value>
+  </data>
+  <data name="Extras_SyncStarted" xml:space="preserve">
+    <value>Syncing contacts.</value>
+  </data>
+  <data name="Extras_Title" xml:space="preserve">
+    <value>More access</value>
   </data>
   <data name="HtmlEditor_AddLinkButton" xml:space="preserve">
     <value>Add link</value>
@@ -1972,6 +2008,9 @@
   <data name="Identities_AddMailboxFirst" xml:space="preserve">
     <value>Add a mailbox first. Its address appears here.</value>
   </data>
+  <data name="Identities_AddNamed" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
   <data name="Identities_Address" xml:space="preserve">
     <value>Address</value>
   </data>
@@ -1980,6 +2019,12 @@
   </data>
   <data name="Identities_DefaultFor" xml:space="preserve">
     <value>Default for this mailbox</value>
+  </data>
+  <data name="Identities_Delegation" xml:space="preserve">
+    <value>Sending</value>
+  </data>
+  <data name="Identities_DelegationDesc" xml:space="preserve">
+    <value>"On behalf of" tells recipients you sent it for this address.</value>
   </data>
   <data name="Identities_DeleteAddress" xml:space="preserve">
     <value>Delete address</value>
@@ -2000,8 +2045,32 @@
   <data name="Identities_Description" xml:space="preserve">
     <value>The addresses you send from, each with its own name and signature. A reply starts from the address the message was sent to.</value>
   </data>
+  <data name="Identities_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
   <data name="Identities_EnterFullEmail" xml:space="preserve">
     <value>Enter a full email address, for example name@example.com.</value>
+  </data>
+  <data name="Identities_FindAddresses" xml:space="preserve">
+    <value>Find addresses…</value>
+  </data>
+  <data name="Identities_FindFailed" xml:space="preserve">
+    <value>Couldn't look up addresses: {0}</value>
+  </data>
+  <data name="Identities_FindNone" xml:space="preserve">
+    <value>No other addresses found.</value>
+  </data>
+  <data name="Identities_FindTitle" xml:space="preserve">
+    <value>Addresses for {0}</value>
+  </data>
+  <data name="Identities_FindUnsupported" xml:space="preserve">
+    <value>{0} doesn't list other addresses. Add them by hand.</value>
+  </data>
+  <data name="Identities_FoundAdded" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="Identities_FoundUnverified" xml:space="preserve">
+    <value>Not verified with the provider yet</value>
   </data>
   <data name="Identities_GoToMailboxes" xml:space="preserve">
     <value>Go to Mailboxes</value>
@@ -2030,6 +2099,9 @@
   <data name="Identities_NotSavedYet" xml:space="preserve">
     <value>Not saved yet</value>
   </data>
+  <data name="Identities_OnBehalf" xml:space="preserve">
+    <value>Send on behalf of</value>
+  </data>
   <data name="Identities_ReplyTo" xml:space="preserve">
     <value>Reply-to</value>
   </data>
@@ -2041,6 +2113,9 @@
   </data>
   <data name="Identities_SaveSignature" xml:space="preserve">
     <value>Save signature</value>
+  </data>
+  <data name="Identities_SendAs" xml:space="preserve">
+    <value>Send as</value>
   </data>
   <data name="Identities_Signature" xml:space="preserve">
     <value>Signature</value>
@@ -4039,6 +4114,72 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Person_WriteTo" xml:space="preserve">
     <value>Write to {0}</value>
   </data>
+  <data name="Placeholder_cursor" xml:space="preserve">
+    <value>Where the cursor goes</value>
+  </data>
+  <data name="Placeholder_cursor_Token" xml:space="preserve">
+    <value>{cursor}</value>
+  </data>
+  <data name="Placeholder_date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Placeholder_date_Token" xml:space="preserve">
+    <value>{date}</value>
+  </data>
+  <data name="Placeholder_email" xml:space="preserve">
+    <value>Email address</value>
+  </data>
+  <data name="Placeholder_email_Token" xml:space="preserve">
+    <value>{email}</value>
+  </data>
+  <data name="Placeholder_firstName" xml:space="preserve">
+    <value>First name</value>
+  </data>
+  <data name="Placeholder_firstName_Token" xml:space="preserve">
+    <value>{first name}</value>
+  </data>
+  <data name="Placeholder_lastName" xml:space="preserve">
+    <value>Last name</value>
+  </data>
+  <data name="Placeholder_lastName_Token" xml:space="preserve">
+    <value>{last name}</value>
+  </data>
+  <data name="Placeholder_myEmail" xml:space="preserve">
+    <value>My email address</value>
+  </data>
+  <data name="Placeholder_myEmail_Token" xml:space="preserve">
+    <value>{my email}</value>
+  </data>
+  <data name="Placeholder_myFirstName" xml:space="preserve">
+    <value>My first name</value>
+  </data>
+  <data name="Placeholder_myFirstName_Token" xml:space="preserve">
+    <value>{my first name}</value>
+  </data>
+  <data name="Placeholder_myName" xml:space="preserve">
+    <value>My name</value>
+  </data>
+  <data name="Placeholder_myName_Token" xml:space="preserve">
+    <value>{my name}</value>
+  </data>
+  <data name="Placeholder_name" xml:space="preserve">
+    <value>Full name</value>
+  </data>
+  <data name="Placeholder_name_Token" xml:space="preserve">
+    <value>{name}</value>
+  </data>
+  <data name="Placeholder_time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Placeholder_time_Token" xml:space="preserve">
+    <value>{time}</value>
+  </data>
+  <data name="Placeholder_weekday" xml:space="preserve">
+    <value>Weekday</value>
+  </data>
+  <data name="Placeholder_weekday_Token" xml:space="preserve">
+    <value>{weekday}</value>
+  </data>
   <data name="Plus_ContinueButton" xml:space="preserve">
     <value>Continue with Postern+</value>
   </data>
@@ -4327,6 +4468,12 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Reading_MarkRead" xml:space="preserve">
     <value>Mark as read</value>
   </data>
+  <data name="Reading_Nudges" xml:space="preserve">
+    <value>Suggest following up on mail without a reply</value>
+  </data>
+  <data name="Reading_NudgesDesc" xml:space="preserve">
+    <value>Shows "No reply yet" at the top of the Inbox for mail you sent 3 to 14 days ago.</value>
+  </data>
   <data name="Reading_Off" xml:space="preserve">
     <value>Off</value>
   </data>
@@ -4345,11 +4492,26 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Reading_PicturesKnown" xml:space="preserve">
     <value>Load from people I know</value>
   </data>
+  <data name="Reading_Receipts" xml:space="preserve">
+    <value>Read receipts</value>
+  </data>
+  <data name="Reading_ReceiptsAsk" xml:space="preserve">
+    <value>Ask me</value>
+  </data>
+  <data name="Reading_ReceiptsDesc" xml:space="preserve">
+    <value>When a sender asks for one. Receipts are never sent without you.</value>
+  </data>
+  <data name="Reading_ReceiptsNever" xml:space="preserve">
+    <value>Never send</value>
+  </data>
   <data name="Reading_Reply" xml:space="preserve">
     <value>Reply</value>
   </data>
   <data name="Reading_ReplyAll" xml:space="preserve">
     <value>Reply all</value>
+  </data>
+  <data name="Reading_RequestReceipts" xml:space="preserve">
+    <value>Request read receipts for new messages</value>
   </data>
   <data name="Reading_Screener" xml:space="preserve">
     <value>Screener</value>
@@ -4365,6 +4527,12 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Reading_SectionReading" xml:space="preserve">
     <value>Reading</value>
+  </data>
+  <data name="Reading_SendArchive" xml:space="preserve">
+    <value>Send and archive</value>
+  </data>
+  <data name="Reading_SendArchiveDesc" xml:space="preserve">
+    <value>Show a Send and archive button when you reply or forward. The conversation is archived once the message has gone out.</value>
   </data>
   <data name="Reading_Sending" xml:space="preserve">
     <value>Sending</value>
@@ -6290,6 +6458,27 @@ Click to preview · right-click to save · drag to a folder</value>
     <value>Your Hub:</value>
     <comment>Followed by the host name and the connection status</comment>
   </data>
+  <data name="Shared_Add" xml:space="preserve">
+    <value>Add shared mailbox…</value>
+  </data>
+  <data name="Shared_AddButton" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Shared_Added" xml:space="preserve">
+    <value>{0} added.</value>
+  </data>
+  <data name="Shared_Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Shared_Help" xml:space="preserve">
+    <value>A mailbox {0} has access to, like team@ or support@. It uses this sign-in.</value>
+  </data>
+  <data name="Shared_Name" xml:space="preserve">
+    <value>Name (optional)</value>
+  </data>
+  <data name="Shared_Title" xml:space="preserve">
+    <value>Add shared mailbox</value>
+  </data>
   <data name="Shell_MessageNotOnDevice" xml:space="preserve">
     <value>That message isn't on this device yet. Try again in a moment.</value>
   </data>
@@ -6893,6 +7082,9 @@ Click to preview · right-click to save · drag to a folder</value>
     <value>{0} unread</value>
     <comment>Taskbar overlay accessible description</comment>
   </data>
+  <data name="Templates_AddFiles" xml:space="preserve">
+    <value>Add files…</value>
+  </data>
   <data name="Templates_DeleteBody" xml:space="preserve">
     <value>Its text is gone for good. Messages you already wrote with it stay as they are.</value>
   </data>
@@ -6920,11 +7112,23 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Templates_Empty" xml:space="preserve">
     <value>No templates yet.</value>
   </data>
+  <data name="Templates_Files" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="Templates_InsertPlaceholder" xml:space="preserve">
+    <value>Insert placeholder</value>
+  </data>
   <data name="Templates_Name" xml:space="preserve">
     <value>Name</value>
   </data>
   <data name="Templates_New" xml:space="preserve">
     <value>New template</value>
+  </data>
+  <data name="Templates_PlaceholderHelp" xml:space="preserve">
+    <value>Placeholders like {first name} are filled in when you insert the template.</value>
+  </data>
+  <data name="Templates_RemoveFile" xml:space="preserve">
+    <value>Remove {0}</value>
   </data>
   <data name="Templates_Save" xml:space="preserve">
     <value>Save</value>
@@ -6951,6 +7155,12 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Templates_Title" xml:space="preserve">
     <value>Templates</value>
+  </data>
+  <data name="Templates_UploadFailed" xml:space="preserve">
+    <value>Couldn't add {0}: {1}</value>
+  </data>
+  <data name="Templates_Uploading" xml:space="preserve">
+    <value>Uploading {0}…</value>
   </data>
   <data name="Templates_WhatNotAvailable" xml:space="preserve">
     <value>templates</value>
