@@ -20,6 +20,13 @@ struct MailRoot: View {
         Group {
             if let model {
                 MailColumns(model: model)
+                    // A mailto: link in a message (or anywhere in the app) writes the mail here,
+                    // not in the phone's default mail app.
+                    .environment(\.openURL, OpenURLAction { url in
+                        guard url.scheme?.lowercased() == "mailto", let link = MailtoLink.parse(url.absoluteString) else { return .systemAction }
+                        model.composing = ComposeRequest(kind: .mailto(link))
+                        return .handled
+                    })
             } else {
                 Color.clear
             }

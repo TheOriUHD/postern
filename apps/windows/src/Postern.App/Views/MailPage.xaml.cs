@@ -867,11 +867,7 @@ public sealed partial class MailPage : UserControl
         BodyMessagePanel.Visibility = Visibility.Visible;
     }
 
-    private static void OpenExternal(string uri)
-    {
-        if (!MailDocument.IsExternalLink(uri)) return;
-        _ = Windows.System.Launcher.LaunchUriAsync(new Uri(uri));
-    }
+    private void OpenExternal(string uri) => MailLinks.Open(_s, uri);
 
     // ─────────────────────────────────────────────── account ──
 
