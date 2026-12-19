@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="postern_new_mail">New mail</string>
+    <string name="postern_locked_title">Your mail is locked</string>
+    <string name="postern_locked_text">Open Postern to unlock your mail.</string>
+</resources>

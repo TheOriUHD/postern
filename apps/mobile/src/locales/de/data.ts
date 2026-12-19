@@ -78,7 +78,7 @@ const catalog: Catalog = {
   "Starred {n} conversations": "{n} Unterhaltungen markiert",
   "Unstarred": "Markierung entfernt",
   "Unstarred {n} conversations": "Markierung von {n} Unterhaltungen entfernt",
-  "Pinned": "Angeheftet",
+  "Pinned": "Angepinnt",
   "Unpinned": "Nicht mehr angeheftet",
   "Muted. New replies will skip your inbox.": "Stummgeschaltet. Neue Antworten landen nicht im Posteingang.",
   "Snoozed until {when}": "Zurückgestellt bis {when}",

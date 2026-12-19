@@ -1,0 +1,8 @@
+{
+  "CFBundleDisplayName": "Postern",
+  "NSCameraUsageDescription": "Postern nutzt die Kamera, um den Kopplungs-QR-Code zu scannen, den dein Hub oder ein anderes angemeldetes Gerät anzeigt.",
+  "NSPhotoLibraryUsageDescription": "Mit Postern kannst du Fotos an E-Mails anhängen, die du schreibst.",
+  "NSFaceIDUsageDescription": "Postern nutzt Face ID, um die App zu entsperren, wenn die App-Sperre aktiv ist.",
+  "NSContactsUsageDescription": "Postern zeigt die Fotos deiner Kontakte neben ihren E-Mails an. Deine Kontakte bleiben auf diesem Gerät.",
+  "NSLocalNetworkUsageDescription": "Postern verbindet sich mit deinem Hub, der in deinem lokalen Netzwerk laufen kann."
+}
