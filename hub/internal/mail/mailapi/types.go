@@ -181,6 +181,14 @@ type Message struct {
 	Warnings        []SecurityWarning `json:"warnings"`
 	Invite          *CalendarInvite   `json:"invite,omitempty"`
 	BodyState       string            `json:"bodyState"` // available | fetchable | unavailable
+	// Brand: the sender's BIMI logo, only on mail that passed DMARC.
+	Brand *Brand `json:"brand,omitempty"`
+}
+
+// Brand is protocol Message.brand.
+type Brand struct {
+	Logo     string `json:"logo"`
+	Verified bool   `json:"verified"`
 }
 
 // ThreadSummary is protocol ThreadSummary.

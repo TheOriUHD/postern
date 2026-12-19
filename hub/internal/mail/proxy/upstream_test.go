@@ -10,7 +10,9 @@ import (
 
 type failRT struct{}
 
-func (failRT) RoundTrip(*http.Request) (*http.Response, error) { return nil, errors.New("no direct fetch") }
+func (failRT) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("no direct fetch")
+}
 
 func TestUpstream(t *testing.T) {
 	s := NewSigner([]byte("k"))

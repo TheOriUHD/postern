@@ -125,9 +125,9 @@ type Options struct {
 type Handler struct {
 	upstream atomic.Pointer[Upstream]
 	signer   *Signer
-	opt    Options
-	client *http.Client
-	cache  *lru
+	opt      Options
+	client   *http.Client
+	cache    *lru
 	// allowAddr decides whether a resolved address may be dialed.
 	allowAddr func(ip netip.Addr, port int) bool
 }
@@ -358,6 +358,42 @@ func (h *Handler) serveRemote(w http.ResponseWriter, r *http.Request, raw string
 	e.key = raw
 	h.cache.put(e)
 	h.serve(w, r, e)
+}
+
+// FetchBytes fetches an https URL through the proxy's guarded client (no
+// private addresses, no cookies) for other Hub lookups (BIMI logos and
+// certificates), at most max bytes.
+func (h *Handler) FetchBytes(ctx context.Context, raw string, max int64) ([]byte, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" {
+		return nil, errors.New("proxy: https URL required")
+	}
+	if err := h.checkURL(u); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, h.opt.Timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Postern-ImageProxy/1.0")
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, fmt.Errorf("proxy: upstream returned %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > max {
+		return nil, errors.New("proxy: too large")
+	}
+	return b, nil
 }
 
 func (h *Handler) fetch(ctx context.Context, u *url.URL) (*entry, int, string, string) {

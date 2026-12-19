@@ -1139,7 +1139,7 @@ export interface HeaderLine {
 /** GET /api/v1/proxy/image?url=…&sig=… → proxied remote image (signed URLs come from MessageBody.html; no session needed) */
 /** GET /api/v1/proxy/remote?url=… → a remote image fetched by the Hub for a signed-in device engine
  *  (DeviceSettings.imagesThroughHub); the engine keeps signing its own URLs. */
-/** GET /api/v1/proxy/bimi?d=…&u=…&exp=…&sig=… → a sender domain's BIMI logo (image/svg+xml), signed like
+/** GET /api/v1/proxy/bimi?url=bimi:<domain>&u=…&exp=…&sig=… → a sender domain's BIMI logo (image/svg+xml), signed like
  *  user-bound proxy URLs (Message.brand.logo); no session needed. */
 /** GET /api/v1/proxy/site-icon?site=amazon.de → the site's icon for sender pictures, fetched by the Hub (the device never
  *  contacts a third party). 400 for anything but a company's registrable domain (never a public mail service). */
