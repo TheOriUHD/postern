@@ -2,7 +2,7 @@ import type { ID, ThreadListQuery, ThreadPage, ThreadSummary } from "@postern/pr
 import type { ApiClient, ApiError } from "./api";
 import type { EntityStore, Selection, StoreChange } from "./store";
 import { stableKey } from "./util/id";
-import { compareThreads, matchesQuery, queryMailboxIds, sortSignature, type PredicateContext } from "./views";
+import { compareThreads, matchesQuery, queryMailboxIds, rowKey, sortSignature, type PredicateContext } from "./views";
 
 export type ListStatus = "idle" | "loading" | "loadingMore" | "revalidating" | "error";
 
@@ -56,6 +56,12 @@ interface Anchor {
 interface Entry {
   key: string;
   query: ThreadListQuery;
+  /**
+   * Where the rows live: "thread" (conversations) or "messageRow" (one row per message, when
+   * conversations are off: `unit=message`). Message lists are refetched after changes instead
+   * of being patched.
+   */
+  rows: "thread" | "messageRow";
   state: ListState;
   idSet: Set<ID>;
   subscribers: Set<() => void>;
@@ -221,6 +227,15 @@ export class ThreadListCache {
     return { folders: this.store.all("folder"), spaces: this.store.all("space"), now: this.now() };
   }
 
+  /** A row of a list: a conversation, or a message row in message lists. */
+  private row(e: Entry, id: ID): ThreadSummary | undefined {
+    return this.store.get(e.rows, id);
+  }
+
+  private sig(e: Entry, t: ThreadSummary): string {
+    return sortSignature(t, e.query.sort);
+  }
+
   private entry(query: ThreadListQuery): Entry {
     const key = queryKey(query);
     let e = this.entries.get(key);
@@ -228,6 +243,7 @@ export class ThreadListCache {
       e = {
         key,
         query: { ...query, cursor: undefined, limit: undefined },
+        rows: query.unit === "message" ? "messageRow" : "thread",
         state: EMPTY,
         idSet: new Set(),
         subscribers: new Set(),
@@ -404,8 +420,8 @@ export class ThreadListCache {
   private anchor(e: Entry, id: ID): Anchor | undefined {
     const a = e.anchors.get(id);
     if (!a) return undefined;
-    const t = this.store.get("thread", id);
-    if (!t || sortSignature(t) !== a.sig) {
+    const t = this.row(e, id);
+    if (!t || this.sig(e, t) !== a.sig) {
       e.anchors.delete(id);
       return undefined;
     }
@@ -414,8 +430,8 @@ export class ThreadListCache {
 
   private setAnchor(e: Entry, id: ID | undefined, cursor: string | null): void {
     if (!id || !cursor) return;
-    const t = this.store.get("thread", id);
-    if (t) e.anchors.set(id, { cursor, sig: sortSignature(t) });
+    const t = this.row(e, id);
+    if (t) e.anchors.set(id, { cursor, sig: this.sig(e, t) });
   }
 
   /**
@@ -426,8 +442,8 @@ export class ThreadListCache {
   private anchorPage(e: Entry, page: ThreadPage, since: number): void {
     const last = page.threads[page.threads.length - 1];
     const cursor = page.nextCursor || null;
-    if (!last || !cursor || this.isFresh(last.id, since)) return;
-    e.anchors.set(last.id, { cursor, sig: sortSignature(last) });
+    if (!last || !cursor || (e.rows === "thread" && this.isFresh(last.id, since))) return;
+    e.anchors.set(rowKey(last), { cursor, sig: this.sig(e, last) });
   }
 
   private isFresh(id: ID, since: number): boolean {
@@ -435,8 +451,9 @@ export class ThreadListCache {
   }
 
   /** Thread ids of a fetched page that the change feed has not touched since `since`. */
-  private current(page: ThreadPage, since: number): ThreadSummary[] {
-    if (this.feedSeq <= since) return page.threads;
+  private current(e: Entry, page: ThreadPage, since: number): ThreadSummary[] {
+    // Message lists don't race the feed: they are read again after every change.
+    if (this.feedSeq <= since || e.rows === "messageRow") return page.threads;
     return page.threads.filter((t) => !this.isFresh(t.id, since));
   }
 
@@ -446,7 +463,7 @@ export class ThreadListCache {
    * placed by sort order afterwards — and leaves the rest out.
    */
   private freshRows(e: Entry, page: ThreadPage, old: readonly ID[], since: number, ctx: PredicateContext): ID[] {
-    if (this.feedSeq <= since) return [];
+    if (this.feedSeq <= since || e.rows === "messageRow") return [];
     const out: ID[] = [];
     const seen = new Set<ID>();
     const consider = (id: ID, listed: boolean) => {
@@ -470,9 +487,9 @@ export class ThreadListCache {
     const out: ID[] = [];
     const seen = new Set<ID>();
     for (const row of threads) {
-      const id = row.id;
+      const id = rowKey(row);
       if (seen.has(id)) continue;
-      const t = this.store.get("thread", id);
+      const t = this.row(e, id);
       if (!t) continue; // optimistically deleted
       if (ctx && pending.has(id) && matchesQuery(t, e.query, ctx) === false) continue;
       seen.add(id);
@@ -483,7 +500,7 @@ export class ThreadListCache {
 
   /** Threads with pending optimistic changes that now belong here but the server doesn't know yet. */
   private addPending(e: Entry, ids: ID[], pending: Set<ID>, ctx: PredicateContext | null, complete: boolean): void {
-    if (!ctx) return;
+    if (!ctx || e.rows === "messageRow") return;
     const have = new Set(ids);
     for (const id of pending) {
       if (have.has(id)) continue;
@@ -513,13 +530,13 @@ export class ThreadListCache {
     this.store.transaction(() => {
       // Threads the change feed changed after this request left: the store is newer than the
       // answer, so the answer neither overwrites them nor decides where they go.
-      const threads = this.current(page, since);
+      const threads = this.current(e, page, since);
       const before = new Map<ID, string | undefined>();
       for (const t of threads) {
-        const prev = this.store.get("thread", t.id);
-        before.set(t.id, prev ? sortSignature(prev) : undefined);
+        const prev = this.row(e, rowKey(t));
+        before.set(rowKey(t), prev ? this.sig(e, prev) : undefined);
       }
-      for (const t of threads) this.store.upsert("thread", t);
+      for (const t of threads) this.store.upsert(e.rows, t);
       const pending = this.store.overlayThreadIds();
       const raced = this.feedSeq > since;
       const ctx = pending.size || raced ? this.ctx() : null;
@@ -563,8 +580,8 @@ export class ThreadListCache {
         for (const id of fetched) {
           const p = pos.get(id);
           if (p === undefined) continue;
-          const t = this.store.get("thread", id);
-          if (t && before.get(id) === sortSignature(t)) candidates.push(p);
+          const t = this.row(e, id);
+          if (t && before.get(id) === this.sig(e, t)) candidates.push(p);
         }
         let boundary = start - 1;
         const cap = Math.max(this.pageSize, fetched.length);
@@ -592,7 +609,7 @@ export class ThreadListCache {
       }
       for (const id of freshRows) {
         if (next.includes(id)) continue;
-        const t = this.store.get("thread", id);
+        const t = this.row(e, id);
         // A row that was shown stays inside what is loaded unless we know it now sorts past it.
         if (t && this.insertSorted(next, t, e, nextCursor === null, !e.tail && e.idSet.has(id))) e.seen.set(id, e.epoch);
       }
@@ -828,8 +845,8 @@ export class ThreadListCache {
           if (signal.aborted) return;
           let done = false;
           this.store.transaction(() => {
-            const threads = this.current(page, since);
-            for (const t of threads) this.store.upsert("thread", t);
+            const threads = this.current(e, page, since);
+            for (const t of threads) this.store.upsert(e.rows, t);
             // A refresh moved the end of the list meanwhile: this page no longer follows it.
             if (e.state.nextCursor !== cursor) return;
             done = true;
@@ -851,7 +868,7 @@ export class ThreadListCache {
             if (raced && ctx) {
               for (const id of this.freshRows(e, page, NO_IDS, since, ctx)) {
                 if (ids.includes(id)) continue;
-                const t = this.store.get("thread", id);
+                const t = this.row(e, id);
                 if (t && this.insertSorted(ids, t, e, nextCursor === null)) appended = true;
               }
             }
@@ -970,18 +987,45 @@ export class ThreadListCache {
    * after (`Entry.tail`), or `atEnd` says so.
    */
   private insertSorted(ids: ID[], t: ThreadSummary, e: Entry, complete: boolean, atEnd = false): boolean {
-    const view = e.query.view;
+    const order = e.query;
     let lo = 0;
     let hi = ids.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      const other = this.store.get("thread", ids[mid]!);
-      if (!other || compareThreads(other, t, view) <= 0) lo = mid + 1;
+      const other = this.row(e, ids[mid]!);
+      if (!other || compareThreads(other, t, order) <= 0) lo = mid + 1;
       else hi = mid;
     }
-    if (lo >= ids.length && !complete && ids.length > 0 && !atEnd && !(e.tail && compareThreads(t, e.tail, view) <= 0)) return false;
-    ids.splice(lo, 0, t.id);
+    if (lo >= ids.length && !complete && ids.length > 0 && !atEnd && !(e.tail && compareThreads(t, e.tail, order) <= 0)) return false;
+    ids.splice(lo, 0, rowKey(t));
     return true;
+  }
+
+  /** Copy what belongs to the whole conversation from changed conversations onto their message rows. */
+  private syncMessageRows(e: Entry, threadIds: ReadonlySet<ID>): void {
+    const patches: ThreadSummary[] = [];
+    for (const key of e.state.ids) {
+      const r = this.store.get("messageRow", key);
+      if (!r || !threadIds.has(r.id)) continue;
+      const t = this.store.get("thread", r.id);
+      if (!t) continue;
+      const same =
+        r.pinned === t.pinned &&
+        r.muted === t.muted &&
+        r.snoozedUntil === t.snoozedUntil &&
+        r.followUpAt === t.followUpAt &&
+        r.tagIds.length === t.tagIds.length &&
+        r.tagIds.every((x, i) => x === t.tagIds[i]);
+      if (same) continue;
+      const next: ThreadSummary = { ...r, pinned: t.pinned, muted: t.muted, tagIds: [...t.tagIds] };
+      if (t.snoozedUntil) next.snoozedUntil = t.snoozedUntil;
+      else delete next.snoozedUntil;
+      if (t.followUpAt) next.followUpAt = t.followUpAt;
+      else delete next.followUpAt;
+      patches.push(next);
+    }
+    // After this change has been handled: the rows' own change comes next.
+    if (patches.length) queueMicrotask(() => this.store.transaction(() => patches.forEach((p) => this.store.upsert("messageRow", p))));
   }
 
   private onStoreChange(c: StoreChange): void {
@@ -1010,10 +1054,31 @@ export class ThreadListCache {
         return;
       }
     }
-    if (c.threadIds.size === 0) return;
+    const rowsGone = c.entityIds.messageRow;
+    if (c.threadIds.size === 0 && !rowsGone?.size) return;
     const ctx = this.ctx();
+    let refetch = false;
     for (const e of this.entries.values()) {
       if (!e.state.loaded) continue;
+      if (e.rows === "messageRow") {
+        // A message row that was taken away (an optimistic archive, say) leaves at once.
+        if (rowsGone?.size) {
+          const ids = e.state.ids.filter((id) => !rowsGone.has(id) || this.store.get("messageRow", id));
+          if (ids.length !== e.state.ids.length) this.update(e, { ids });
+        }
+        // Conversation-wide state (tags, pin, mute, snooze, follow-up) shows on every message row
+        // at once, before the list is read again.
+        if (c.threadIds.size && !c.reset) this.syncMessageRows(e, c.threadIds);
+        // Anything the change feed brought: read the list again (rows in view too).
+        if (c.feedThreadIds.size && !c.reset) {
+          e.epoch++;
+          if (e.refresh) e.refresh.rerun = true;
+          this.update(e, { stale: true });
+          refetch = true;
+        }
+        continue;
+      }
+      if (c.threadIds.size === 0) continue;
       let ids: ID[] | null = null;
       let unknown = false;
       const drop = (id: ID) => {
@@ -1042,7 +1107,7 @@ export class ThreadListCache {
         if (inList) {
           // Still here: it only moves when what it is sorted by changed.
           const prev = c.previousThreads.get(id);
-          if (prev && sortSignature(prev) === sortSignature(t)) continue;
+          if (prev && this.sig(e, prev) === this.sig(e, t)) continue;
           ids ??= [...e.state.ids];
           const idx = ids.indexOf(id);
           if (idx >= 0) ids.splice(idx, 1);
@@ -1059,6 +1124,7 @@ export class ThreadListCache {
         this.scheduleRevalidate(1000);
       }
     }
+    if (refetch) this.scheduleRevalidate(300);
   }
 
   // ─────────────────────────────── persistence ──
@@ -1070,7 +1136,7 @@ export class ThreadListCache {
 
   exportPages(maxLists = 8, maxIds = 100): PersistedPage[] {
     return [...this.entries.values()]
-      .filter((e) => e.state.loaded && e.query.view !== "search")
+      .filter((e) => e.state.loaded && e.query.view !== "search" && e.rows === "thread")
       .sort((a, b) => b.lastUsed - a.lastUsed)
       .slice(0, maxLists)
       .map((e) => {
@@ -1096,6 +1162,7 @@ export class ThreadListCache {
   /** Restore persisted lists (stale: the first subscriber refreshes them). Loaded lists are left alone. */
   importPages(pages: PersistedPage[]): void {
     for (const p of pages) {
+      if (p.query.unit === "message") continue;
       const e = this.entry(p.query);
       if (e.state.loaded) continue;
       const ids = p.ids.filter((id) => this.store.get("thread", id));

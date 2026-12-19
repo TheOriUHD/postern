@@ -8,7 +8,6 @@ struct MailCommands: Commands {
     @FocusedValue(\.windowModel) private var model
     @FocusedValue(\.composeModel) private var compose
     @AppStorage("listDensity") private var density: ListDensity = .standard
-    @AppStorage("listAvatars") private var avatars = false
     @AppStorage("darkenDesignedMail") private var darkenDesigned = false
     @AppStorage(TextZoom.defaultsKey) private var zoom = 1.0
     @Environment(\.openWindow) private var openWindow
@@ -25,8 +24,9 @@ struct MailCommands: Commands {
                 .keyboardShortcut("n", modifiers: .command)
             Button("New Viewer Window") { openWindow(id: WindowID.main, value: model?.sidebar ?? SidebarItem.inbox) }
                 .keyboardShortcut("n", modifiers: [.option, .command])
+            // With Outlook's keys ⌘T marks as read (Outlook for Mac).
             Button("Open in New Tab") { model?.openInNewTab(model?.sidebar ?? .inbox) }
-                .keyboardShortcut("t", modifiers: .command)
+                .keyboardShortcut(model?.store.settings.shortcuts == "outlook" ? nil : KeyboardShortcut("t", modifiers: .command))
                 .disabled(model == nil)
         }
         CommandGroup(after: .saveItem) {
@@ -66,7 +66,26 @@ struct MailCommands: Commands {
             Picker("List Density", selection: densityBinding) {
                 ForEach(ListDensity.allCases, id: \.self) { d in Text(d.title).tag(d) }
             }
-            Toggle("Show Sender Pictures", isOn: $avatars)
+            Toggle("Show Sender Pictures", isOn: Binding(get: { model?.store.settings.showAvatars ?? true }, set: { v in
+                model?.updateSettings(SettingsPatch(account: ["showAvatars": .bool(v)])) { $0.showAvatars = v }
+            }))
+            .disabled(model == nil)
+            // Always listed (disabled without a mail window or on an older Hub), like Mail's View menu.
+            let listOn = model.map { $0.hasListPower && !$0.isLocalList } ?? false
+            Menu("Sort By") {
+                if let m = model { SortMenuItems(model: m) }
+            }
+            .disabled(!listOn)
+            Menu("Filter") {
+                if let m = model {
+                    ForEach(QuickFilter.allCases) { f in
+                        Toggle(f.label, isOn: Binding(get: { m.filters.contains(f) }, set: { _ in m.toggleFilter(f) }))
+                    }
+                    Divider()
+                    Button("Clear the Filter") { m.filters = [] }.disabled(m.filters.isEmpty)
+                }
+            }
+            .disabled(!listOn)
             Toggle("Show Designed Mail in Dark", isOn: $darkenDesigned)
             Divider()
             Button("Make Text Bigger") { zoom = TextZoom.larger(than: zoom); TextZoom.store(zoom) }
@@ -115,6 +134,9 @@ struct MailCommands: Commands {
             Button("Junk") { model?.go(to: .view("spam")) }.disabled(model == nil)
             Button("Trash") { model?.go(to: .view("trash")) }.disabled(model == nil)
             Button("Scheduled") { model?.go(to: .outbox) }.disabled(model == nil)
+            Divider()
+            Button(model?.query.view == "spam" ? "Empty Junk…" : "Empty Trash…") { model?.askToEmpty() }
+                .disabled(!(model?.canEmpty ?? false))
             Divider()
             Button("New Tag…") { if let m = model { m.picker = .tag(m.selection) } }
                 .disabled(!has)

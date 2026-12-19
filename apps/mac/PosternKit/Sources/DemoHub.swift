@@ -34,9 +34,31 @@ public final class DemoHub: @unchecked Sendable {
         guard let root = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? Object,
               let boot = root["bootstrap"] as? Object, let list = root["threads"] as? [Object] else { return nil }
         bootstrap = boot
+        // The demo answers like a current Hub: sorting, quick filters, message lists, flag colours.
+        if var hub = boot["hub"] as? Object {
+            var caps = hub["capabilities"] as? [String] ?? []
+            if !caps.contains("listPower") { caps.append("listPower") }
+            hub["capabilities"] = caps
+            bootstrap["hub"] = hub
+        }
         settings = root["settings"] as? Object ?? [:]
         threads = list
         messages = root["messages"] as? [String: [Object]] ?? [:]
+        // Some colour on the flagged ones: orange due tomorrow, then blue, then purple.
+        var flaggedSeen = 0
+        for i in threads.indices where threads[i]["flagged"] as? Bool == true {
+            switch flaggedSeen {
+            case 0:
+                threads[i]["flagColor"] = 1
+                let cal = Calendar.current
+                let tomorrow = cal.date(byAdding: .day, value: 1, to: now) ?? now
+                threads[i]["flagDueAt"] = APIJSON.formatDate(cal.date(bySettingHour: 17, minute: 0, second: 0, of: tomorrow) ?? tomorrow)
+            case 1: threads[i]["flagColor"] = 4
+            case 2: threads[i]["flagColor"] = 5
+            default: break
+            }
+            flaggedSeen += 1
+        }
         bodies = root["bodies"] as? [String: Object] ?? [:]
         contacts = root["contacts"] ?? ["contacts": []]
         cursor = (boot["cursor"] as? NSNumber)?.int64Value ?? 1
@@ -153,14 +175,16 @@ public final class DemoHub: @unchecked Sendable {
             return bodies[path[1]].map { ok($0) } ?? fail(404, "not_found", "This message is gone.")
         case ("POST", "commands", 1):
             let commands = body["commands"] as? [Object] ?? []
-            for c in commands { run(c) }
-            cursor += 1
-            return ok(["results": commands.map { c -> Object in
+            let results = commands.map { c -> Object in
+                let data = run(c)
                 // Like the Hub after a one-click unsubscribe; nothing is sent from the demo.
                 if c["type"] as? String == "thread.unsubscribe" { return ["id": c["id"] ?? "", "ok": true, "data": ["method": "oneclick"]] }
                 if c["type"] as? String == "thread.reportPhishing" { return ["id": c["id"] ?? "", "ok": true, "data": ["reported": 0, "forwarded": 0]] }
+                if let data { return ["id": c["id"] ?? "", "ok": true, "data": data] }
                 return ["id": c["id"] ?? "", "ok": true]
-            }, "cursor": cursor])
+            }
+            cursor += 1
+            return ok(["results": results, "cursor": cursor])
         case ("GET", "subscriptions", 1): return ok(["subscriptions": subscriptions(days: Int(query["days"] ?? "") ?? 30), "days": Int(query["days"] ?? "") ?? 30])
         case ("GET", "settings", 1): return ok(settings)
         case ("PATCH", "settings", 1):
@@ -265,7 +289,13 @@ public final class DemoHub: @unchecked Sendable {
         let boxes = scope(space: query["space"], mailbox: query["mailbox"])
         let words = (query["q"] ?? "").lowercased().split(separator: " ").filter { !$0.contains(":") }
         let filters = Set((query["q"] ?? "").lowercased().split(separator: " ").filter { $0.contains(":") })
-        return threads.filter { t in
+        let quick = QuickFilter.parse(query["filter"])
+        let sort = ListSort(rawValue: query["sort"] ?? "") ?? .date
+        let order = ListOrder(rawValue: query["order"] ?? "") ?? .desc
+        let messageRows = query["unit"] == "message" && view != "snoozed" && view != "followups"
+        let me = Set((bootstrap["identities"] as? [Object] ?? []).compactMap { ($0["email"] as? String)?.lowercased() })
+        let rows: [Object] = messageRows ? threads.flatMap { t in (messages[t["id"] as? String ?? ""] ?? []).filter { $0["isDraft"] as? Bool != true }.map { messageRow($0, of: t, roles: roles) } } : threads.map(withSize)
+        let picked = rows.filter { t in
             guard contains(t, view: view, roles: roles) else { return false }
             if let boxes, boxes.isDisjoint(with: t["mailboxIds"] as? [String] ?? []) { return false }
             if view == "inbox", let split = query["split"], !split.isEmpty,
@@ -275,15 +305,62 @@ public final class DemoHub: @unchecked Sendable {
             if filters.contains("is:starred"), t["flagged"] as? Bool != true { return false }
             if filters.contains("has:attachment"), t["hasAttachments"] as? Bool != true { return false }
             if filters.contains("is:vip"), t["isVip"] as? Bool != true { return false }
+            if quick.contains(.unread), (t["unreadCount"] as? Int ?? 0) == 0 { return false }
+            if quick.contains(.flagged), t["flagged"] as? Bool != true { return false }
+            if quick.contains(.attachments), t["hasAttachments"] as? Bool != true { return false }
+            if quick.contains(.vip), t["isVip"] as? Bool != true { return false }
+            if quick.contains(.tome) {
+                let own = (messages[t["id"] as? String ?? ""] ?? []).filter { m in (t["messageId"] as? String).map { $0 == m["id"] as? String } ?? true }
+                let toMe = own.contains { m in ((m["to"] as? [Object] ?? []) + (m["cc"] as? [Object] ?? [])).contains { me.contains(($0["email"] as? String ?? "").lowercased()) } }
+                if !toMe { return false }
+            }
             let people = (t["participants"] as? [Object] ?? []).map { "\($0["name"] ?? "") \($0["email"] ?? "")" }.joined(separator: " ")
             let text = "\(t["subject"] ?? "") \(t["snippet"] ?? "") \(people)".lowercased()
             return words.allSatisfy { text.contains($0) }
         }
-        .sorted { a, b in
-            let pa = a["pinned"] as? Bool == true, pb = b["pinned"] as? Bool == true
-            if view == "inbox", pa != pb { return pa }
-            return (a["lastMessageAt"] as? String ?? "") > (b["lastMessageAt"] as? String ?? "")
+        // The Hub's order: decode once and compare the way the app does.
+        let decoder = APIJSON.decoder()
+        let decoded: [(Object, ThreadSummary)] = picked.compactMap { o in
+            guard let data = try? JSONSerialization.data(withJSONObject: o), let t = try? decoder.decode(ThreadSummary.self, from: data) else { return nil }
+            return (o, t)
         }
+        return decoded.sorted { ListOrdering.before($0.1, $1.1, view: view, sort: sort, order: order) }.map(\.0)
+    }
+
+    /// A conversation with its size (all its messages).
+    private func withSize(_ t: Object) -> Object {
+        var t = t
+        t["size"] = (messages[t["id"] as? String ?? ""] ?? []).reduce(0) { $0 + ($1["size"] as? Int ?? 0) }
+        return t
+    }
+
+    /// One message as a list row (conversations off): `id` stays the conversation, counts are its own.
+    private func messageRow(_ m: Object, of t: Object, roles: [String: String]) -> Object {
+        var row = t
+        let folders = m["folderIds"] as? [String] ?? []
+        row["messageId"] = m["id"]
+        row["subject"] = m["subject"] ?? t["subject"]
+        row["snippet"] = m["snippet"] ?? ""
+        row["participants"] = [m["from"] ?? [:]]
+        row["lastFrom"] = m["from"] ?? [:]
+        row["messageCount"] = 1
+        row["unreadCount"] = m["seen"] as? Bool == true ? 0 : 1
+        row["lastMessageAt"] = m["date"]
+        row["sortKey"] = m["date"]
+        row["mailboxIds"] = [m["mailboxId"] ?? ""]
+        row["folderIds"] = folders
+        row["flagged"] = m["flagged"] as? Bool == true
+        row["hasAttachments"] = (m["attachments"] as? [Object] ?? []).contains { $0["inline"] as? Bool != true }
+        row["draftCount"] = 0
+        row["inInbox"] = folders.contains { roles[$0] == "inbox" }
+        row["size"] = m["size"] as? Int ?? 0
+        if m["flagged"] as? Bool != true {
+            row["flagColor"] = nil
+            row["flagDueAt"] = nil
+        } else {
+            row["flagDueAt"] = nil
+        }
+        return row
     }
 
     private static func category(of split: Object) -> String? {
@@ -360,8 +437,15 @@ public final class DemoHub: @unchecked Sendable {
         }
     }
 
-    private func run(_ command: Object) {
+    /// Runs one command; returns its result data, if it has any (view.empty: the count).
+    @discardableResult
+    private func run(_ command: Object) -> Object? {
         let type = command["type"] as? String ?? ""
+        if type.hasPrefix("message.") {
+            runMessage(command)
+            return nil
+        }
+        if type == "view.empty" { return ["count": empty(command)] }
         var ids = Set(command["threadIds"] as? [String] ?? [])
         if let one = command["threadId"] as? String { ids.insert(one) }
         let roles = folderRoles
@@ -371,7 +455,8 @@ public final class DemoHub: @unchecked Sendable {
         }
         if type == "thread.delete" {
             threads.removeAll { ids.contains($0["id"] as? String ?? "") }
-            return
+            for id in ids { messages[id] = nil }
+            return nil
         }
         for i in threads.indices where ids.contains(threads[i]["id"] as? String ?? "") {
             var t = threads[i]
@@ -383,7 +468,21 @@ public final class DemoHub: @unchecked Sendable {
                 let read = command["read"] as? Bool == true
                 t["unreadCount"] = read ? 0 : 1
                 messages[id] = messages[id]?.map { var m = $0; m["seen"] = read; return m }
-            case "thread.flag": t["flagged"] = command["flagged"]
+            case "thread.flag":
+                let flagged = command["flagged"] as? Bool == true
+                t["flagged"] = flagged
+                if !flagged {
+                    t["flagColor"] = nil
+                    t["flagDueAt"] = nil
+                } else {
+                    if let color = command["color"] as? Int { t["flagColor"] = color }
+                    if command.keys.contains("dueAt") { t["flagDueAt"] = command["dueAt"] as? String }
+                }
+                // The newest message carries a new flag; unflagging clears them all.
+                if var list = messages[id], !list.isEmpty {
+                    for j in list.indices where !flagged || j == list.count - 1 { list[j]["flagged"] = flagged || list[j]["flagged"] as? Bool == true }
+                    messages[id] = list
+                }
             case "thread.notifyReplies": t["notifyReplies"] = command["notifyReplies"]
             case "thread.reportPhishing":
                 t["inInbox"] = false
@@ -420,8 +519,82 @@ public final class DemoHub: @unchecked Sendable {
             case "thread.followUp": t["followUpAt"] = command["at"] as? String
             default: break
             }
+            // Moves take the messages along (the demo keeps them in their conversation's folders).
+            if let moved = t["folderIds"] as? [String], moved != current {
+                messages[id] = messages[id]?.map { var m = $0; m["folderIds"] = moved.filter { f in roles[f] != nil }; return m }
+            }
             threads[i] = t
         }
+        return nil
+    }
+
+    /// message.* commands: the message changes, then its conversation follows from its messages.
+    private func runMessage(_ command: Object) {
+        let type = command["type"] as? String ?? ""
+        let ids = Set(command["messageIds"] as? [String] ?? [])
+        let roles = folderRoles
+        func folder(_ mailbox: String, _ role: String) -> [String] {
+            (bootstrap["folders"] as? [Object] ?? []).filter { $0["role"] as? String == role && $0["mailboxId"] as? String == mailbox }.compactMap { $0["id"] as? String }
+        }
+        var touched = Set<String>()
+        for (tid, list) in messages {
+            var list = list
+            var changed = false
+            for j in list.indices where ids.contains(list[j]["id"] as? String ?? "") {
+                var m = list[j]
+                let mailbox = m["mailboxId"] as? String ?? ""
+                let current = m["folderIds"] as? [String] ?? []
+                func without(_ gone: Set<String>) -> [String] { current.filter { !gone.contains(roles[$0] ?? "") } }
+                switch type {
+                case "message.markRead": m["seen"] = command["read"] as? Bool == true
+                case "message.flag": m["flagged"] = command["flagged"] as? Bool == true
+                case "message.trash": m["folderIds"] = folder(mailbox, "trash")
+                case "message.archive": m["folderIds"] = without(["inbox"]) + folder(mailbox, "archive")
+                case "message.moveToInbox": m["folderIds"] = without(["trash", "spam", "archive"]) + folder(mailbox, "inbox")
+                case "message.spam":
+                    m["folderIds"] = command["spam"] as? Bool == true ? folder(mailbox, "spam") : without(["spam"]) + folder(mailbox, "inbox")
+                case "message.move":
+                    if let f = command["folderId"] as? String { m["folderIds"] = [f] }
+                default: break
+                }
+                list[j] = m
+                changed = true
+            }
+            if changed {
+                messages[tid] = list
+                touched.insert(tid)
+            }
+        }
+        for i in threads.indices {
+            guard let id = threads[i]["id"] as? String, touched.contains(id), let list = messages[id] else { continue }
+            var t = threads[i]
+            var folders: [String] = []
+            for m in list { for f in m["folderIds"] as? [String] ?? [] where !folders.contains(f) { folders.append(f) } }
+            t["folderIds"] = folders
+            t["inInbox"] = folders.contains { roles[$0] == "inbox" }
+            t["unreadCount"] = list.filter { $0["seen"] as? Bool != true }.count
+            let flagged = list.contains { $0["flagged"] as? Bool == true }
+            t["flagged"] = flagged
+            if !flagged {
+                t["flagColor"] = nil
+                t["flagDueAt"] = nil
+            }
+            threads[i] = t
+        }
+    }
+
+    /// view.empty: deletes every conversation in Trash or Spam (of the given mailboxes); returns how many.
+    private func empty(_ command: Object) -> Int {
+        let role = command["view"] as? String == "spam" ? "spam" : "trash"
+        let only = (command["mailbox"] as? String).map { Set($0.split(separator: ",").map(String.init)) }
+        let roles = folderRoles
+        let gone = threads.filter { t in
+            if let only, only.isDisjoint(with: t["mailboxIds"] as? [String] ?? []) { return false }
+            return (t["folderIds"] as? [String] ?? []).contains { roles[$0] == role }
+        }.compactMap { $0["id"] as? String }
+        threads.removeAll { gone.contains($0["id"] as? String ?? "") }
+        for id in gone { messages[id] = nil }
+        return gone.count
     }
 
     private func save(draft input: Object, id: String?) -> Object {

@@ -61,12 +61,29 @@ public sealed class AppearancePage : SettingsPage
             _live.Choice([("comfortable", Loc.Get("Appearance_DensityComfortable")), ("compact", Loc.Get("Appearance_DensityCompact"))], () => Ctx.A("density", "comfortable"), v => Set("density", v), Loc.Get("Appearance_Density"), "appearance-density"),
             Glyphs.Of(0xE8FD), "appearance-density-card"));
 
+        (string, string)[] lines = [("0", Loc.Get("Appearance_PreviewNone")), .. new[] { 1, 2, 3 }.Select(n => (n.ToString(), Loc.Plural("Appearance_PreviewLinesN", n)))];
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Preview"), Loc.Get("Appearance_PreviewDescription"),
+            _live.Choice(lines, () => GeneralUi.Int(Ctx.Account, "previewLines", 2).ToString(), v => _ = Ctx.SetAccountAsync("previewLines", int.Parse(v)), Loc.Get("Appearance_Preview"), "appearance-preview-lines"),
+            Glyphs.Of(0xE8A1), "appearance-preview-lines-card"));
+
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Avatars"), Loc.Get("Appearance_AvatarsDescription"),
+            _live.Switch(() => Ctx.ABool("showAvatars", true), v => _ = Ctx.SetAccountAsync("showAvatars", v), Loc.Get("Appearance_Avatars"), "appearance-show-avatars"),
+            Glyphs.Contact, "appearance-show-avatars-card"));
+
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_DateGroups"), Loc.Get("Appearance_DateGroupsDescription"),
+            _live.Switch(() => Ctx.ABool("dateGroups", true), v => _ = Ctx.SetAccountAsync("dateGroups", v), Loc.Get("Appearance_DateGroups"), "appearance-date-groups"),
+            Glyphs.Of(0xE787), "appearance-date-groups-card"));
+
         s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_ReadingPane"), Loc.Get("Appearance_ReadingPaneDescription"),
             _live.Choice([("right", Loc.Get("Appearance_PaneRight")), ("bottom", Loc.Get("Appearance_PaneBottom")), ("off", Loc.Get("Appearance_PaneOff"))], () => Ctx.A("readingPane", "right"), v => Set("readingPane", v), Loc.Get("Appearance_ReadingPane"), "appearance-reading-pane"),
             Glyphs.Of(0xE89F), "appearance-reading-pane-card"));
 
-        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Fold"), Loc.Get("Appearance_FoldDescription"),
-            _live.Switch(() => Ctx.ABool("conversationView", true), v => _ = Ctx.SetAccountAsync("conversationView", v), Loc.Get("Appearance_Fold"), "appearance-fold"),
+        // On a Hub with "listPower" the setting turns conversations off (one row per message); older Hubs only unfold them.
+        var (fold, foldDesc) = Ctx.Has(Postern.Core.State.ListPower.Capability)
+            ? (Loc.Get("Appearance_Conversations"), Loc.Get("Appearance_ConversationsDescription"))
+            : (Loc.Get("Appearance_Fold"), Loc.Get("Appearance_FoldDescription"));
+        s.Children.Add(SettingsUi.Card(fold, foldDesc,
+            _live.Switch(() => Ctx.ABool("conversationView", true), v => _ = Ctx.SetAccountAsync("conversationView", v), fold, "appearance-fold"),
             Glyphs.Of(0xE8BD), "appearance-fold-card"));
 
         s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_TimeFormat"), null,

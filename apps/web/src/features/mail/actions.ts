@@ -1,5 +1,5 @@
-import type { CommandHandle } from "@postern/core";
-import type { ID } from "@postern/protocol";
+import { matchesQuery, type CommandHandle } from "@postern/core";
+import type { FlagColor, FolderRole, ID, ISODate, ThreadSummary } from "@postern/protocol";
 import { useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useCollection, useHasCapability, useSettings } from "../../app/hooks";
@@ -12,6 +12,7 @@ import { refocusMail } from "./focus";
 import { unsubscribeOutcome } from "../settings/subscriptionModel";
 import { rememberMoveTarget } from "./folderModel";
 import { afterRemoval, markAllReadPlan } from "./listModel";
+import { openRow, openRowKey, rowSummary, splitRows } from "./rows";
 
 /**
  * One toast for the whole run of quick actions: archiving five conversations in a row shows the
@@ -21,6 +22,7 @@ const ACTION_TOAST = "mail-action";
 const UNDO_MS = 6000;
 
 const count = (ids: ID[], one: string, many: string) => (ids.length === 1 ? t(one) : plural(ids.length, one, many));
+const msgCount = count;
 
 /** Thread actions: applied at once, with an Undo offer, and moving on when the open conversation leaves the list. */
 export function useThreadActions() {
@@ -41,16 +43,15 @@ export function useThreadActions() {
     const leave = (ids: ID[]): ID | null => {
       clearSelection();
       const route = routeRef.current;
-      const open = route.threadId;
+      // In message lists the rows are messages: the open one is the cursor's row of the open conversation.
+      const open = openRowKey(mc.store, route.threadId);
       if (!open || !ids.includes(open)) {
         refocusMail();
         return null;
       }
       const target = afterRemoval(ui.get().listIds, open, ids, afterRef.current);
-      if (target) {
-        ui.set({ focusedId: target });
-        route.openThread(target, true);
-      } else route.closeThread();
+      if (target) openRow(mc.store, route, target, true);
+      else route.closeThread();
       refocusMail();
       return open;
     };
@@ -59,9 +60,38 @@ export function useThreadActions() {
     const reopen = (left: ID | null) => () => {
       if (!left) return;
       const route = routeRef.current;
-      if (!route.inMail || route.threadId === left) return;
-      ui.set({ focusedId: left });
-      route.openThread(left, !!route.threadId);
+      if (!route.inMail || openRowKey(mc.store, route.threadId) === left) return;
+      openRow(mc.store, route, left, !!route.threadId);
+    };
+
+    /**
+     * Message rows changed by an action, at once (message lists are read again from the Hub
+     * after every change; until then the row shows the change, or leaves when it no longer
+     * belongs in the list).
+     */
+    const patchRows = (messageIds: ID[], fn: (t: ThreadSummary) => ThreadSummary) => {
+      const query = routeRef.current.query;
+      const ctx = { folders: mc.store.all("folder"), spaces: mc.store.all("space"), now: Date.now() };
+      mc.store.transaction(() => {
+        for (const id of messageIds) {
+          const row = mc.store.get("messageRow", id);
+          if (!row) continue;
+          const next = fn(row);
+          if (matchesQuery(next, query, ctx) === false) mc.store.remove("messageRow", id);
+          else mc.store.upsert("messageRow", next);
+        }
+      });
+    };
+    const folderOf = (t: ThreadSummary, role: FolderRole): ID[] => {
+      const out: ID[] = [];
+      for (const f of mc.store.values("folder")) if (f.role === role && t.mailboxIds.includes(f.mailboxId)) out.push(f.id);
+      return out;
+    };
+    const roleOf = (id: ID) => mc.store.get("folder", id)?.role;
+    const moveRow = (role: FolderRole) => (t: ThreadSummary): ThreadSummary => {
+      if (role === "archive") return { ...t, inInbox: false, folderIds: [...t.folderIds.filter((f) => roleOf(f) !== "inbox"), ...folderOf(t, "archive")] };
+      if (role === "inbox") return { ...t, inInbox: true, folderIds: [...t.folderIds.filter((f) => !["trash", "spam", "archive"].includes(roleOf(f) ?? "")), ...folderOf(t, "inbox")] };
+      return { ...t, inInbox: false, folderIds: folderOf(t, role) };
     };
 
     /**
@@ -93,24 +123,68 @@ export function useThreadActions() {
 
     const note = (message: string) => toast(message, { id: ACTION_TOAST, duration: 3000 });
 
+    /** The rows `leave` looks for: the given row keys, plus the conversations they stand for. */
+    const rowsOf = (raw: ID[], threadIds: ID[]): ID[] => {
+      const out = new Set<ID>(raw);
+      for (const id of threadIds) out.add(id);
+      // Message rows of those conversations that are in the list (snoozing one message's row moves its whole conversation).
+      for (const k of ui.get().listIds) {
+        const r = mc.store.get("messageRow", k);
+        if (r && threadIds.includes(r.id)) out.add(k);
+      }
+      return [...out];
+    };
+
     return {
       archive: (ids: ID[]) => {
         if (!ids.length) return;
+        const { messageIds } = splitRows(mc.store, ids);
+        if (messageIds.length) {
+          const h = mc.commands.archiveMessages(messageIds);
+          const left = leave(ids);
+          patchRows(messageIds, moveRow("archive"));
+          done(msgCount(messageIds, N_("Archived"), N_("Archived {n} messages")), [h], reopen(left));
+          return;
+        }
         const h = mc.commands.archive(ids);
         done(count(ids, N_("Archived"), N_("Archived {n} conversations")), [h], reopen(leave(ids)));
       },
       moveToInbox: (ids: ID[]) => {
         if (!ids.length) return;
+        const { messageIds } = splitRows(mc.store, ids);
+        if (messageIds.length) {
+          const h = mc.commands.moveMessagesToInbox(messageIds);
+          const left = leave(ids);
+          patchRows(messageIds, moveRow("inbox"));
+          done(msgCount(messageIds, N_("Moved to Inbox"), N_("Moved {n} messages to Inbox")), [h], reopen(left));
+          return;
+        }
         const h = mc.commands.moveToInbox(ids);
         done(count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
       trash: (ids: ID[]) => {
         if (!ids.length) return;
+        const { messageIds } = splitRows(mc.store, ids);
+        if (messageIds.length) {
+          const h = mc.commands.trashMessages(messageIds);
+          const left = leave(ids);
+          patchRows(messageIds, moveRow("trash"));
+          done(msgCount(messageIds, N_("Moved to Trash"), N_("Moved {n} messages to Trash")), [h], reopen(left));
+          return;
+        }
         const h = mc.commands.trash(ids);
         done(count(ids, N_("Moved to Trash"), N_("Moved {n} conversations to Trash")), [h], reopen(leave(ids)));
       },
       spam: (ids: ID[], spam = true) => {
         if (!ids.length) return;
+        const { messageIds } = splitRows(mc.store, ids);
+        if (messageIds.length) {
+          const h = mc.commands.spamMessages(messageIds, spam);
+          const left = leave(ids);
+          patchRows(messageIds, moveRow(spam ? "spam" : "inbox"));
+          done(spam ? msgCount(messageIds, N_("Reported as spam"), N_("Reported {n} messages as spam")) : msgCount(messageIds, N_("Moved to Inbox"), N_("Moved {n} messages to Inbox")), [h], reopen(left));
+          return;
+        }
         const h = mc.commands.spam(ids, spam);
         done(spam ? count(ids, N_("Reported as spam"), N_("Reported {n} conversations as spam")) : count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
@@ -123,7 +197,7 @@ export function useThreadActions() {
       /** Cannot be undone: callers ask first (see `useConfirm`). */
       deleteForever: (ids: ID[]) => {
         if (!ids.length) return;
-        mc.commands.deleteForever(ids);
+        mc.commands.deleteForever(splitRows(mc.store, ids).threadIds);
         leave(ids);
         note(count(ids, N_("Deleted forever"), N_("Deleted {n} conversations forever")));
       },
@@ -135,9 +209,12 @@ export function useThreadActions() {
       },
       markRead: (ids: ID[], read: boolean) => {
         if (!ids.length) return;
-        const h = mc.commands.markRead(ids, read);
+        const { messageIds } = splitRows(mc.store, ids);
+        const h = messageIds.length ? mc.commands.markMessagesRead(messageIds, read) : mc.commands.markRead(ids, read);
+        if (messageIds.length) patchRows(messageIds, (t) => ({ ...t, unreadCount: read ? 0 : 1 }));
         const route = routeRef.current;
-        if (!read && route.threadId && ids.includes(route.threadId)) {
+        const openKey = openRowKey(mc.store, route.threadId);
+        if (!read && openKey && ids.includes(openKey)) {
           // Marked unread while reading it: back to the list, where the change can be seen.
           const left = route.threadId;
           route.closeThread();
@@ -159,7 +236,14 @@ export function useThreadActions() {
       },
       star: (ids: ID[], flagged?: boolean) => {
         if (!ids.length) return;
-        const next = flagged ?? !ids.every((id) => mc.store.get("thread", id)?.flagged);
+        const next = flagged ?? !ids.every((id) => rowSummary(mc.store, id)?.flagged);
+        const { messageIds } = splitRows(mc.store, ids);
+        if (messageIds.length) {
+          const h = mc.commands.flagMessages(messageIds, next);
+          patchRows(messageIds, (t) => ({ ...t, flagged: next }));
+          done(next ? msgCount(messageIds, N_("Flagged"), N_("Flagged {n} messages")) : msgCount(messageIds, N_("Unflagged"), N_("Unflagged {n} messages")), [h]);
+          return;
+        }
         const h = mc.commands.flag(ids, next);
         done(
           next
@@ -168,13 +252,22 @@ export function useThreadActions() {
           [h],
         );
       },
-      pin: (ids: ID[], pinned?: boolean) => {
+      /** A flag colour and/or a due date (`dueAt: null` takes it away); flags what isn't flagged yet. */
+      flagWith: (ids: ID[], opts: { color?: FlagColor; dueAt?: ISODate | null }, label: string) => {
+        const threadIds = splitRows(mc.store, ids).threadIds;
+        if (!threadIds.length) return;
+        const h = mc.commands.flagWith(threadIds, opts);
+        done(label, [h]);
+      },
+      pin: (raw: ID[], pinned?: boolean) => {
+        const ids = splitRows(mc.store, raw).threadIds;
         if (!ids.length) return;
         const next = pinned ?? !ids.every((id) => mc.store.get("thread", id)?.pinned);
         const h = mc.commands.pin(ids, next);
         done(next ? t("Pinned to the top of your Inbox") : t("Unpinned"), [h]);
       },
-      mute: (ids: ID[], muted?: boolean) => {
+      mute: (raw: ID[], muted?: boolean) => {
+        const ids = splitRows(mc.store, raw).threadIds;
         if (!ids.length) return;
         const next = muted ?? !ids.every((id) => mc.store.get("thread", id)?.muted);
         const h = mc.commands.mute(ids, next);
@@ -184,7 +277,7 @@ export function useThreadActions() {
         }
         // Muting also takes the conversation out of the Inbox; Undo puts it back there too.
         const archived = mc.commands.archive(ids);
-        done(t("Muted. New replies skip your Inbox."), [h, archived], reopen(leave(ids)));
+        done(t("Muted. New replies skip your Inbox."), [h, archived], reopen(leave(rowsOf(raw, ids))));
       },
       /** "Notify me about replies": new mail in the conversation notifies whatever the other notification settings say (not while muted). */
       notifyReplies: (ids: ID[], on?: boolean) => {
@@ -193,16 +286,18 @@ export function useThreadActions() {
         const h = mc.commands.notifyReplies(ids, next);
         done(next ? t("You'll be notified about replies") : t("No more notifications for replies"), [h]);
       },
-      snooze: (ids: ID[], until: Date, label: string) => {
+      snooze: (raw: ID[], until: Date, label: string) => {
+        const ids = splitRows(mc.store, raw).threadIds;
         if (!ids.length) return;
         const h = mc.commands.snooze(ids, until);
-        done(t("Snoozed until {when}", { when: label }), [h], reopen(leave(ids)));
+        done(t("Snoozed until {when}", { when: label }), [h], reopen(leave(rowsOf(raw, ids))));
       },
-      unsnooze: (ids: ID[]) => {
-        const h = mc.commands.snooze(ids, null);
+      unsnooze: (raw: ID[]) => {
+        const h = mc.commands.snooze(splitRows(mc.store, raw).threadIds, null);
         done(t("Back in your Inbox"), [h]);
       },
-      followUp: (ids: ID[], at: Date | null, label?: string) => {
+      followUp: (raw: ID[], at: Date | null, label?: string) => {
+        const ids = splitRows(mc.store, raw).threadIds;
         if (!ids.length) return;
         const h = mc.commands.followUp(ids, at);
         done(at ? t("Follow-up set for {when}. You'll be reminded if nobody replies.", { when: label ?? "" }) : t("Follow-up removed"), [h]);
@@ -211,6 +306,14 @@ export function useThreadActions() {
         if (!ids.length) return;
         const folder = mc.store.get("folder", folderId);
         rememberMoveTarget(folderId);
+        const { messageIds } = splitRows(mc.store, ids);
+        if (messageIds.length) {
+          const h = mc.commands.moveMessages(messageIds, folderId);
+          const left = leave(ids);
+          patchRows(messageIds, (t) => (folder && t.mailboxIds.includes(folder.mailboxId) ? { ...t, inInbox: folder.role === "inbox", folderIds: [folder.id] } : t));
+          done(folder ? t("Moved to {folder}", { folder: folder.name }) : t("Moved"), [h], reopen(left));
+          return;
+        }
         const across = !!folder && ids.some((id) => !(mc.store.get("thread", id)?.mailboxIds.includes(folder.mailboxId) ?? true));
         const h = mc.commands.move(ids, folderId);
         if (across && folder) {
@@ -223,12 +326,28 @@ export function useThreadActions() {
         }
         done(folder ? t("Moved to {folder}", { folder: folder.name }) : t("Moved"), [h], reopen(leave(ids)));
       },
-      tag: (ids: ID[], tagId: ID, add?: boolean) => {
+      tag: (raw: ID[], tagId: ID, add?: boolean) => {
+        const ids = splitRows(mc.store, raw).threadIds;
         if (!ids.length) return;
         const tag = mc.store.get("tag", tagId);
         const next = add ?? !ids.every((id) => mc.store.get("thread", id)?.tagIds.includes(tagId));
         const h = mc.commands.tag(ids, tagId, next);
         done(next ? t("Tagged {tag}", { tag: tag?.name ?? "" }) : t("Removed the tag {tag}", { tag: tag?.name ?? "" }), [h]);
+      },
+      /** Empty Trash or Spam (of the mailboxes in the filter, or all). Callers ask first: it can't be undone. */
+      emptyView: (view: "trash" | "spam", mailbox?: string) => {
+        clearSelection();
+        const route = routeRef.current;
+        if (route.threadId) route.closeThread();
+        const h = mc.commands.emptyView(view, mailbox);
+        void h.done.then((res) => {
+          if (!res.ok) {
+            toast.error(view === "trash" ? t("Couldn't empty the Trash. {reason}", { reason: errorText(res.error?.message) }) : t("Couldn't empty Spam. {reason}", { reason: errorText(res.error?.message) }));
+            return;
+          }
+          const n = (res.data as { count?: number } | undefined)?.count;
+          note(typeof n === "number" ? plural(n, "Deleted {n} conversation forever", "Deleted {n} conversations forever") : view === "trash" ? t("Trash emptied") : t("Spam emptied"));
+        });
       },
       /** Resolves true once the engine did it (or handed over the sender's page to finish on). */
       unsubscribe: async (threadId: ID): Promise<boolean> => {

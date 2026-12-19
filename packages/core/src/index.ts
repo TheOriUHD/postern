@@ -30,3 +30,5 @@ export * from "./plus";
 export * from "./util/links";
 export * from "./util/quote";
 export * from "./importer";
+export * from "./util/dateGroups";
+export * from "./util/contrast";

@@ -11,7 +11,8 @@ import PosternKit
 ///     do <shortcut action id> · undo · search <text> · clear
 ///     snooze <minutes> · followup <minutes> · tag <name> · move <folder path>
 ///     compose <to>|<subject>|<text> · reply <text> · replyall <text> · forward <to>|<text>
-///     attach <path> · send · state
+///     attach <path> · send · state · sort <date|from|subject|size> [asc|desc] · filter <unread,flagged…>
+///     conversations on|off
 @MainActor
 enum DevScript {
     static var started = false
@@ -31,11 +32,22 @@ enum DevScript {
                 model.go(to: item)
                 await settle(model)
             case "open":
-                if let n = Int(arg), model.list.threads.indices.contains(n) { model.selection = [model.list.threads[n].id] }
+                if let n = Int(arg), model.list.threads.indices.contains(n) { model.selection = [model.list.threads[n].rowKey] }
                 try? await Task.sleep(for: .milliseconds(800))
             case "select":
                 let ns = arg.split(separator: ",").compactMap { Int($0) }
-                model.selection = Set(ns.filter { model.list.threads.indices.contains($0) }.map { model.list.threads[$0].id })
+                model.selection = Set(ns.filter { model.list.threads.indices.contains($0) }.map { model.list.threads[$0].rowKey })
+            case "sort":
+                let p = arg.split(separator: " ").map(String.init)
+                if let sort = p.first.flatMap(ListSort.init(rawValue:)) { model.setSort(sort, order: p.count > 1 ? ListOrder(rawValue: p[1]) : nil) }
+                await settle(model)
+            case "filter":
+                model.filters = Set(arg.split(separator: ",").compactMap { QuickFilter(rawValue: String($0)) })
+                await settle(model)
+            case "conversations":
+                let on = arg != "off"
+                model.updateSettings(SettingsPatch(account: ["conversationView": .bool(on)])) { $0.conversationView = on }
+                await settle(model)
             case "selectall":
                 model.selectAll()
             case "do":

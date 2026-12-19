@@ -46,6 +46,8 @@ enum PickerKind: Identifiable, Equatable {
     case followUp(Set<ID>)
     case move(Set<ID>)
     case tag(Set<ID>)
+    /// Flag ▸ Due Date ▸ Custom…
+    case flagDue(Set<ID>)
 
     var id: String {
         switch self {
@@ -53,12 +55,13 @@ enum PickerKind: Identifiable, Equatable {
         case .followUp: "followUp"
         case .move: "move"
         case .tag: "tag"
+        case .flagDue: "flagDue"
         }
     }
 
     var ids: Set<ID> {
         switch self {
-        case .snooze(let s), .followUp(let s), .move(let s), .tag(let s): s
+        case .snooze(let s), .followUp(let s), .move(let s), .tag(let s), .flagDue(let s): s
         }
     }
 }
@@ -70,6 +73,8 @@ enum PendingConfirmation: Identifiable {
     case block(String)
     /// Report phishing: `reported` = the mail is also reported (Microsoft, or a report address).
     case reportPhishing(Set<ID>, reported: Bool)
+    /// Empty Trash / Empty Junk: the view and how many conversations are in it (nil: more than loaded).
+    case empty(view: String, count: Int?)
 
     var id: String {
         switch self {
@@ -77,6 +82,7 @@ enum PendingConfirmation: Identifiable {
         case .unsubscribe: "unsubscribe"
         case .block: "block"
         case .reportPhishing: "phishing"
+        case .empty: "empty"
         }
     }
 }
@@ -115,7 +121,13 @@ final class WindowModel {
     private(set) var suggestions: [SearchSuggestion] = []
     var searchFocused = false
 
+    /// Quick filters (Unread, Flagged…): this window's own, kept while moving between places.
+    var filters: Set<QuickFilter> = [] {
+        didSet { if filters != oldValue { rebuildList() } }
+    }
+
     private(set) var list: ThreadListStore
+    /// Row keys: conversation ids, or message ids in message lists (conversations off).
     var selection: Set<ID> = [] {
         didSet {
             if !markChange {
@@ -207,11 +219,22 @@ final class WindowModel {
         case .drafts, .outbox: q = ThreadQuery(view: "inbox")
         }
         if let s = activeSearch, !s.isEmpty {
-            return ThreadQuery(view: "search", space: searchAllMail ? nil : q.space, mailbox: searchAllMail ? nil : q.mailbox, search: searchAllMail ? s : scoped(s))
+            q = ThreadQuery(view: "search", space: searchAllMail ? nil : q.space, mailbox: searchAllMail ? nil : q.mailbox, search: searchAllMail ? s : scoped(s))
+        } else if q.view == "inbox", store.settings.splitInbox {
+            q.split = split
         }
-        if q.view == "inbox", store.settings.splitInbox { q.split = split }
-        return q
+        let s = store.settings
+        return q.withListPower(sort: s.sortBy, order: s.sortOrder, filters: filters, conversations: s.conversationView, hasCapability: hasListPower)
     }
+
+    /// The Hub sorts, filters and lists single messages ("listPower").
+    var hasListPower: Bool { store.has("listPower") }
+
+    /// The list shows one row per message (conversations off).
+    var messageMode: Bool { list.isMessageList }
+
+    /// Date headers in this list.
+    var showsDateGroups: Bool { DateGroups.shown(enabled: store.settings.dateGroups, sort: list.query.effectiveSort) }
 
     /// Search inside the current list, the way the web app scopes it (searchModel.ts).
     private func scoped(_ s: String) -> String {
@@ -253,6 +276,9 @@ final class WindowModel {
             if !Task.isCancelled { self.suggestions = Array(s.prefix(8)) }
         }
     }
+
+    /// Builds the list again when what it shows changed (a setting from another device, the sort).
+    func syncList() { rebuildList() }
 
     private func rebuildList() {
         let q = query
@@ -305,22 +331,44 @@ final class WindowModel {
     // MARK: Selection
 
     var selectedThreads: [ThreadSummary] {
-        list.threads.filter { selection.contains($0.id) }
+        list.threads.filter { selection.contains($0.rowKey) }
+    }
+
+    /// The conversation a row key belongs to (a message row's conversation, else the key itself).
+    func threadId(_ key: ID) -> ID { list.row(key)?.id ?? key }
+
+    /// The conversations behind row keys, each once.
+    func threadIds(_ keys: Set<ID>) -> [ID] {
+        var seen = Set<ID>()
+        return keys.map(threadId).filter { seen.insert($0).inserted }
+    }
+
+    /// The messages behind row keys in a message list (empty in conversation lists).
+    func messageIds(_ keys: Set<ID>) -> [ID] {
+        keys.compactMap { list.row($0)?.messageId }
     }
 
     private func selectionChanged() {
         markReadTask?.cancel()
-        guard selection.count == 1, let id = selection.first else {
+        guard selection.count == 1, let key = selection.first else {
             closeDetail()
             return
         }
-        if detail?.threadId == id { return }
+        let row = list.row(key)
+        let id = row?.id ?? key
+        if detail?.threadId == id {
+            detail?.focusMessageId = row?.messageId
+            if let row, row.isMessageRow { scheduleMarkRead(row) }
+            return
+        }
         closeDetail()
-        let summary = list.threads.first { $0.id == id }
+        // A message row's counts are its own: the conversation's summary comes with loading it.
+        let summary = row?.isMessageRow == true ? store.cachedThread(id) : row
         let d = ThreadDetailStore(store: store, threadId: id, summary: summary)
+        d.focusMessageId = row?.messageId
         detail = d
         Task { await d.load() }
-        scheduleMarkRead(summary)
+        scheduleMarkRead(row ?? summary)
     }
 
     private func closeDetail() {
@@ -335,6 +383,7 @@ final class WindowModel {
     /// Opening a conversation marks it read, as the account's "mark read on open" setting says.
     private func scheduleMarkRead(_ t: ThreadSummary?) {
         guard let t, t.isUnread else { return }
+        let key = t.rowKey
         let delay: Duration
         switch store.settings.markReadOnOpen {
         case .never: return
@@ -343,13 +392,17 @@ final class WindowModel {
         }
         markReadTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
-            guard !Task.isCancelled, let self, self.selection == [t.id] else { return }
-            self.act([.markRead(threadIds: [t.id], read: true)], label: nil, undoable: false)
+            guard !Task.isCancelled, let self, self.selection == [key] else { return }
+            if let m = t.messageId {
+                self.act([.messageMarkRead(messageIds: [m], read: true)], label: nil, undoable: false)
+            } else {
+                self.act([.markRead(threadIds: [t.id], read: true)], label: nil, undoable: false)
+            }
         }
     }
 
     func selectNext(_ delta: Int) {
-        let ids = list.threads.map(\.id)
+        let ids = list.threads.map(\.rowKey)
         guard !ids.isEmpty else { return }
         if marking {
             let current = cursor.flatMap { ids.firstIndex(of: $0) }
@@ -382,7 +435,7 @@ final class WindowModel {
     }
 
     func selectAll() {
-        selection = Set(list.threads.map(\.id))
+        selection = Set(list.threads.map(\.rowKey))
     }
 
     /// Rows the list has on screen (rows report themselves as they appear and go), for Select Visible.
@@ -394,13 +447,13 @@ final class WindowModel {
     func selectFirst(_ n: Int) {
         Task {
             await list.loadPages(until: { self.list.threads.count >= n }, maxPages: 20)
-            selection = Set(list.threads.prefix(n).map(\.id))
+            selection = Set(list.threads.prefix(n).map(\.rowKey))
         }
     }
 
     /// The conversations on screen now.
     func selectVisible() {
-        selection = Set(list.threads.map(\.id).filter { visibleThreadIds.contains($0) })
+        selection = Set(list.threads.map(\.rowKey).filter { visibleThreadIds.contains($0) })
     }
 
     /// Every conversation in this place: loads the rest of the list first (up to 100 pages).
@@ -418,8 +471,9 @@ final class WindowModel {
 
     /// Targets: the given ids, else the selection.
     private func targets(_ ids: Set<ID>?) -> Set<ID> { ids ?? selection }
-    private func threads(_ ids: Set<ID>) -> [ThreadSummary] {
-        ids.compactMap { id in list.threads.first { $0.id == id } ?? (detail?.threadId == id ? detail?.thread : nil) ?? store.cachedThread(id) }
+    /// The rows (or conversations) behind keys.
+    func threads(_ ids: Set<ID>) -> [ThreadSummary] {
+        ids.compactMap { id in list.row(id) ?? (detail?.threadId == id ? detail?.thread : nil) ?? store.cachedThread(id) }
     }
 
     var hasSelection: Bool { !selection.isEmpty && !isLocalList }
@@ -458,23 +512,25 @@ final class WindowModel {
 
     func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, onDone: (@MainActor () -> Void)? = nil) {
         let before = selection
-        let ids = list.threads.map(\.id)
+        let ids = list.threads.map(\.rowKey)
         let firstIndex = ids.firstIndex { before.contains($0) } ?? 0
         let inverse = undoable ? store.inverse(for: commands) : nil
         withAnimation(.snappy(duration: 0.25)) {
             store.applyOptimistic(commands)
+            applyToMessageRows(commands)
         }
         // The open conversation left the list: go on as the setting says. A bulk action on
         // several conversations opens none of the rest (as on the web).
-        if !before.isEmpty, !list.threads.contains(where: { before.contains($0.id) }), !isLocalList {
+        if !before.isEmpty, !list.threads.contains(where: { before.contains($0.rowKey) }), !isLocalList {
             let remaining = list.threads
             if remaining.isEmpty || before.count > 1 || store.settings.afterArchive == .list {
                 selection = []
             } else {
                 let i = store.settings.afterArchive == .previous ? max(0, firstIndex - 1) : min(firstIndex, remaining.count - 1)
-                selection = [remaining[i].id]
+                selection = [remaining[i].rowKey]
             }
         }
+        let refetch = commands.contains { !$0.isThreadCommand } && messageMode
         Task {
             do {
                 try await store.run(commands)
@@ -483,6 +539,7 @@ final class WindowModel {
                 await list.refresh()
                 return
             }
+            if refetch { list.refreshSoon() }
             onDone?()
         }
         guard let label else { return }
@@ -494,6 +551,29 @@ final class WindowModel {
             }
         } else {
             ToastCenter.shared.show(note ?? label)
+        }
+    }
+
+    /// Message commands change message rows here at once (the store only knows conversations);
+    /// the list is read again once the Hub has them.
+    private func applyToMessageRows(_ commands: [MailCommand]) {
+        guard messageMode else { return }
+        let v = view
+        for c in commands {
+            switch c {
+            case .messageMarkRead(let ids, let read): list.update(Set(ids)) { $0.unreadCount = read ? 0 : 1 }
+            case .messageFlag(let ids, let flagged):
+                list.update(Set(ids)) {
+                    $0.flagged = flagged
+                    if !flagged { $0.flagColor = nil; $0.flagDueAt = nil }
+                }
+            case .messageTrash(let ids): if v != "trash" { list.remove(Set(ids)) }
+            case .messageArchive(let ids): if v == "inbox" { list.remove(Set(ids)) }
+            case .messageMove(let ids, _): if v != "all" && v != "search" { list.remove(Set(ids)) }
+            case .messageSpam(let ids, let spam): if spam != (v == "spam") { list.remove(Set(ids)) }
+            case .messageMoveToInbox(let ids): if ["archive", "trash", "spam"].contains(v) || v.hasPrefix("folder:") { list.remove(Set(ids)) }
+            default: break
+            }
         }
     }
 
@@ -518,9 +598,10 @@ final class WindowModel {
             do { try await store.run(inverse) } catch {
                 ToastCenter.shared.show(String(localized: "Couldn't undo: \(error.localizedDescription)"))
             }
+            if messageMode { await list.refresh() }
             // Reopen what was open, once it is back in the list.
             try? await Task.sleep(for: .milliseconds(400))
-            if reselect.count == 1, list.threads.contains(where: { reselect.contains($0.id) }) { selection = reselect }
+            if reselect.count == 1, list.threads.contains(where: { reselect.contains($0.rowKey) }) { selection = reselect }
         }
         ToastCenter.shared.show(String(localized: "Undone: \(label)"))
     }
@@ -542,17 +623,34 @@ final class WindowModel {
 
     private func plural(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : many }
 
+    /// Message rows of these keys (conversations off), or nil when the keys are conversations.
+    private func messageTargets(_ keys: Set<ID>) -> [ID]? {
+        guard messageMode else { return nil }
+        let m = messageIds(keys)
+        return m.isEmpty ? nil : m
+    }
+
     func archive(_ ids: Set<ID>? = nil) {
         let t = targets(ids)
         guard !t.isEmpty else { return }
-        act([.archive(threadIds: Array(t))], label: String(localized: "Archive"),
+        if let m = messageTargets(t) {
+            act([.messageArchive(messageIds: m)], label: String(localized: "Archive"),
+                note: m.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(m.count) messages"))
+            return
+        }
+        act([.archive(threadIds: threadIds(t))], label: String(localized: "Archive"),
             note: t.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(t.count) conversations"))
     }
 
     func moveToInbox(_ ids: Set<ID>? = nil) {
         let t = targets(ids)
         guard !t.isEmpty else { return }
-        let cmd: MailCommand = view == "spam" ? .spam(threadIds: Array(t), spam: false) : .moveToInbox(threadIds: Array(t))
+        if let m = messageTargets(t) {
+            let cmd: MailCommand = view == "spam" ? .messageSpam(messageIds: m, spam: false) : .messageMoveToInbox(messageIds: m)
+            act([cmd], label: String(localized: "Move to Inbox"), note: String(localized: "Moved to Inbox"))
+            return
+        }
+        let cmd: MailCommand = view == "spam" ? .spam(threadIds: threadIds(t), spam: false) : .moveToInbox(threadIds: threadIds(t))
         act([cmd], label: String(localized: "Move to Inbox"), note: String(localized: "Moved to Inbox"))
     }
 
@@ -563,21 +661,33 @@ final class WindowModel {
             confirmation = .deleteForever(t)
             return
         }
-        act([.trash(threadIds: Array(t))], label: String(localized: "Move to Trash"),
+        if let m = messageTargets(t) {
+            act([.messageTrash(messageIds: m)], label: String(localized: "Move to Trash"), undoable: false,
+                note: m.count == 1 ? String(localized: "Moved to Trash") : String(localized: "Moved \(m.count) messages to Trash"))
+            return
+        }
+        act([.trash(threadIds: threadIds(t))], label: String(localized: "Move to Trash"),
             note: t.count == 1 ? String(localized: "Moved to Trash") : String(localized: "Moved \(t.count) conversations to Trash"))
     }
 
+    /// Deletes for good (Trash and Junk only). In message lists the conversations of the rows go.
     func deleteForever(_ ids: Set<ID>) {
-        act([.delete(threadIds: Array(ids))], label: nil, undoable: false)
-        ToastCenter.shared.show(ids.count == 1 ? String(localized: "Deleted forever") : String(localized: "Deleted \(ids.count) conversations forever"))
+        let t = threadIds(ids)
+        act([.delete(threadIds: t)], label: nil, undoable: false)
+        ToastCenter.shared.show(t.count == 1 ? String(localized: "Deleted forever") : String(localized: "Deleted \(t.count) conversations forever"))
     }
 
     func spam(_ ids: Set<ID>? = nil) {
         let t = targets(ids)
         guard !t.isEmpty else { return }
         let notSpam = view == "spam"
-        act([.spam(threadIds: Array(t), spam: !notSpam)], label: notSpam ? String(localized: "Not Junk") : String(localized: "Move to Junk"),
-            note: notSpam ? String(localized: "Moved to Inbox") : String(localized: "Moved to Junk"))
+        let label = notSpam ? String(localized: "Not Junk") : String(localized: "Move to Junk")
+        let note = notSpam ? String(localized: "Moved to Inbox") : String(localized: "Moved to Junk")
+        if let m = messageTargets(t) {
+            act([.messageSpam(messageIds: m, spam: !notSpam)], label: label, note: note)
+            return
+        }
+        act([.spam(threadIds: threadIds(t), spam: !notSpam)], label: label, note: note)
     }
 
     func toggleRead(_ ids: Set<ID>? = nil) {
@@ -590,25 +700,44 @@ final class WindowModel {
     func setRead(_ ids: Set<ID>, read: Bool) {
         markReadTask?.cancel()
         let label = read ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
-        act([.markRead(threadIds: Array(ids), read: read)], label: label,
-            note: read ? String(localized: "Marked as read") : String(localized: "Marked as unread"))
+        let note = read ? String(localized: "Marked as read") : String(localized: "Marked as unread")
+        if let m = messageTargets(ids) {
+            act([.messageMarkRead(messageIds: m, read: read)], label: label, note: note)
+        } else {
+            act([.markRead(threadIds: threadIds(ids), read: read)], label: label, note: note)
+        }
         // Marking the open conversation unread closes it, so it stays unread.
-        if !read, let d = detail, ids.contains(d.threadId) { selection = [] }
+        if !read, let d = detail, ids.contains(where: { threadId($0) == d.threadId }) { selection = [] }
     }
 
     func toggleFlag(_ ids: Set<ID>? = nil) {
-        let ts = threads(targets(ids))
+        let t = targets(ids)
+        let ts = threads(t)
         guard !ts.isEmpty else { return }
         let flag = !ts.allSatisfy(\.flagged)
-        act([.flag(threadIds: ts.map(\.id), flagged: flag)], label: flag ? String(localized: "Star") : String(localized: "Unstar"),
-            note: flag ? String(localized: "Starred") : String(localized: "Unstarred"))
+        let label = flag ? String(localized: "Star") : String(localized: "Unstar")
+        let note = flag ? String(localized: "Starred") : String(localized: "Unstarred")
+        if let m = messageTargets(t) {
+            act([.messageFlag(messageIds: m, flagged: flag)], label: label, note: note)
+            return
+        }
+        act([.flag(threadIds: threadIds(t), flagged: flag)], label: label, note: note)
+    }
+
+    /// Flags with a colour (nil: keep it) and/or a due date (Hubs with "listPower"). Flags belong
+    /// to the whole conversation, in message lists too.
+    func flag(_ ids: Set<ID>? = nil, color: Int?, due: MailCommand.Due, note: String) {
+        let t = threadIds(targets(ids))
+        guard !t.isEmpty else { return }
+        act([.flagWith(threadIds: t, color: color, due: due)], label: String(localized: "Flag"), note: note)
+        if messageMode { list.update(Set(t)) { $0.flagColor = color ?? $0.flagColor } }
     }
 
     func togglePin(_ ids: Set<ID>? = nil) {
         let ts = threads(targets(ids))
         guard !ts.isEmpty else { return }
         let pin = !ts.allSatisfy(\.pinned)
-        act([.pin(threadIds: ts.map(\.id), pinned: pin)], label: pin ? String(localized: "Pin") : String(localized: "Unpin"),
+        act([.pin(threadIds: threadIds(targets(ids)), pinned: pin)], label: pin ? String(localized: "Pin") : String(localized: "Unpin"),
             note: pin ? String(localized: "Pinned to the top of your Inbox") : String(localized: "Unpinned"))
     }
 
@@ -616,11 +745,12 @@ final class WindowModel {
         let ts = threads(targets(ids))
         guard !ts.isEmpty else { return }
         let mute = !ts.allSatisfy(\.muted)
+        let t = threadIds(targets(ids))
         if mute {
-            act([.mute(threadIds: ts.map(\.id), muted: true), .archive(threadIds: ts.map(\.id))], label: String(localized: "Mute"),
+            act([.mute(threadIds: t, muted: true), .archive(threadIds: t)], label: String(localized: "Mute"),
                 note: String(localized: "Muted. New replies skip your Inbox."))
         } else {
-            act([.mute(threadIds: ts.map(\.id), muted: false)], label: String(localized: "Unmute"), note: String(localized: "Unmuted"))
+            act([.mute(threadIds: t, muted: false)], label: String(localized: "Unmute"), note: String(localized: "Unmuted"))
         }
     }
 
@@ -674,7 +804,8 @@ final class WindowModel {
         act([.reportPhishing(threadIds: Array(ids))], label: String(localized: "Report Phishing"), note: String(localized: "Reported as phishing"))
     }
 
-    func snooze(_ ids: Set<ID>, until: Date?) {
+    func snooze(_ keys: Set<ID>, until: Date?) {
+        let ids = threadIds(keys)
         guard !ids.isEmpty else { return }
         if let until {
             act([.snooze(threadIds: Array(ids), until: until)], label: String(localized: "Snooze"),
@@ -684,7 +815,8 @@ final class WindowModel {
         }
     }
 
-    func followUp(_ ids: Set<ID>, at: Date?) {
+    func followUp(_ keys: Set<ID>, at: Date?) {
+        let ids = threadIds(keys)
         guard !ids.isEmpty else { return }
         if let at {
             act([.followUp(threadIds: Array(ids), at: at)], label: String(localized: "Follow-Up"),
@@ -699,11 +831,23 @@ final class WindowModel {
         Set(threads(ids).flatMap(\.mailboxIds))
     }
 
-    func move(_ ids: Set<ID>, to folder: Folder) {
-        guard !ids.isEmpty else { return }
+    func move(_ keys: Set<ID>, to folder: Folder) {
+        guard !keys.isEmpty else { return }
         FolderModel.rememberMoveTarget(folder.id)
-        let known = ids.compactMap { id in list.threads.first { $0.id == id } ?? store.cachedThread(id) }
-        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: known)
+        if let m = messageTargets(keys) {
+            let cmd: MailCommand
+            switch folder.role {
+            case .inbox: cmd = .messageMoveToInbox(messageIds: m)
+            case .archive: cmd = .messageArchive(messageIds: m)
+            case .trash: cmd = .messageTrash(messageIds: m)
+            case .spam: cmd = .messageSpam(messageIds: m, spam: true)
+            default: cmd = .messageMove(messageIds: m, folderId: folder.id)
+            }
+            act([cmd], label: String(localized: "Move"), undoable: false, note: String(localized: "Moved to \(folder.name)"))
+            return
+        }
+        let ids = threadIds(keys)
+        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: threads(ids))
         if across {
             // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
             act([cmd], label: nil, undoable: false)
@@ -717,8 +861,7 @@ final class WindowModel {
     /// Dropped on a mailbox row: that mailbox's inbox (not the conversations' own inbox).
     func moveToInbox(_ ids: Set<ID>, of mailbox: Mailbox) {
         guard !ids.isEmpty else { return }
-        let known = ids.compactMap { id in list.threads.first { $0.id == id } ?? store.cachedThread(id) }
-        let elsewhere = known.contains { !$0.mailboxIds.contains(mailbox.id) }
+        let elsewhere = threads(ids).contains { !$0.mailboxIds.contains(mailbox.id) }
         if elsewhere, let inbox = store.folders.first(where: { $0.mailboxId == mailbox.id && $0.role == .inbox }) {
             move(ids, to: inbox)
         } else {
@@ -726,7 +869,8 @@ final class WindowModel {
         }
     }
 
-    func setTag(_ ids: Set<ID>, tag: Tag, add: Bool) {
+    func setTag(_ keys: Set<ID>, tag: Tag, add: Bool) {
+        let ids = threadIds(keys)
         guard !ids.isEmpty else { return }
         act([.tag(threadIds: Array(ids), tagId: tag.id, add: add)], label: add ? String(localized: "Tag") : String(localized: "Remove Tag"),
             note: add ? String(localized: "Tagged “\(tag.name)”") : String(localized: "Removed “\(tag.name)”"))
@@ -735,6 +879,78 @@ final class WindowModel {
     func toggleTag(_ ids: Set<ID>, tag: Tag) {
         let ts = threads(ids)
         setTag(ids, tag: tag, add: !ts.allSatisfy { $0.tagIds.contains(tag.id) })
+    }
+
+    /// 1–9: the n-th tag (in the sidebar's order) on or off for the selection.
+    func toggleTag(number index: Int) {
+        guard hasSelection else { return }
+        guard store.tags.indices.contains(index) else {
+            ToastCenter.shared.show(String(localized: "No tag \(index + 1) yet. Tags are numbered in the sidebar's order."))
+            return
+        }
+        toggleTag(selection, tag: store.tags[index])
+    }
+
+    // MARK: List order, filters, Empty Trash
+
+    /// Sorts the list (a synced setting): choosing another sort starts in its natural order.
+    func setSort(_ sort: ListSort, order: ListOrder? = nil) {
+        let s = store.settings
+        let o = order ?? (sort == s.sortBy ? s.sortOrder : sort.naturalOrder)
+        guard sort != s.sortBy || o != s.sortOrder else { return }
+        updateSettings(SettingsPatch(account: ["sortBy": .string(sort.rawValue), "sortOrder": .string(o.rawValue)])) {
+            $0.sortBy = sort
+            $0.sortOrder = o
+        }
+    }
+
+    /// A synced list setting changed from this window (date groups, preview lines, pictures).
+    func updateSettings(_ patch: SettingsPatch, _ apply: @escaping (inout AccountSettings) -> Void) {
+        Task {
+            do {
+                try await store.updateAccount(patch, apply: apply)
+            } catch {
+                ToastCenter.shared.show(String(localized: "That change wasn't saved. Try again."))
+            }
+            syncList()
+        }
+        syncList()
+    }
+
+    func toggleFilter(_ f: QuickFilter) {
+        if filters.contains(f) { filters.remove(f) } else { filters.insert(f) }
+    }
+
+    /// Trash or Junk with something in it: Empty Trash / Empty Junk.
+    var canEmpty: Bool { hasListPower && inTrashOrSpam && activeSearch == nil && !list.threads.isEmpty }
+
+    func askToEmpty() {
+        guard canEmpty else { return }
+        confirmation = .empty(view: view, count: list.hasMore ? nil : Set(list.threads.map(\.id)).count)
+    }
+
+    /// Deletes everything in Trash or Junk (of this mailbox or Space) for good.
+    func empty(_ v: String) {
+        var mailbox = query.mailbox
+        if mailbox == nil, let space = query.space { mailbox = store.space(space)?.mailboxIds.joined(separator: ",") }
+        let trash = v == "trash"
+        selection = []
+        withAnimation(.snappy(duration: 0.25)) { list.remove(Set(list.threads.map(\.id))) }
+        Task {
+            do {
+                let r = try await store.run([.viewEmpty(view: v, mailbox: mailbox)])
+                let n = r.results.first?.data?["count"]?.intValue
+                if let n {
+                    ToastCenter.shared.show(n == 1 ? String(localized: "Deleted 1 conversation forever") : String(localized: "Deleted \(n) conversations forever"))
+                } else {
+                    ToastCenter.shared.show(trash ? String(localized: "Trash emptied") : String(localized: "Junk emptied"))
+                }
+            } catch {
+                ToastCenter.shared.show(trash ? String(localized: "Couldn't empty the Trash: \(error.localizedDescription)")
+                                              : String(localized: "Couldn't empty Junk: \(error.localizedDescription)"))
+            }
+            await list.refresh()
+        }
     }
 
     func createTag(named name: String, for ids: Set<ID>) async {

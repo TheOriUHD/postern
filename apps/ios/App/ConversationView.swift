@@ -21,6 +21,7 @@ struct ConversationView: View {
     private var ids: Set<ID> { [detail.threadId] }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header
@@ -33,6 +34,7 @@ struct ConversationView: View {
                     case .message(let message):
                         MessageView(model: model, detail: detail, message: message, opening: opening, open: { open($0) },
                                     person: { model.personCard = PersonCard(address: $0, message: message) })
+                            .id(message.id)
                     case .folded(let ms):
                         Button {
                             withAnimation(.snappy) { showFolded = true }
@@ -55,6 +57,15 @@ struct ConversationView: View {
             // Mail stays readable on a wide screen.
             .frame(maxWidth: 780)
             .frame(maxWidth: .infinity)
+        }
+        // Opened from a message row (conversations off): that message, open and in view.
+        .task(id: FocusKey(message: model.focusMessage, loaded: detail.messages.count)) {
+            guard let m = model.focusMessage, detail.messages.contains(where: { $0.id == m }) else { return }
+            if !detail.isExpanded(m) { detail.toggle(m) }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy) { proxy.scrollTo(m, anchor: .top) }
+        }
         }
         .overlay {
             if detail.messages.isEmpty {
@@ -156,8 +167,14 @@ struct ConversationView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button(thread?.flagged == true ? "Unstar" : "Star", systemImage: thread?.flagged == true ? "star.fill" : "star") {
-                model.toggleFlag(ids)
+            if let c = thread?.flagColor, thread?.flagged == true {
+                // A coloured flag (Hubs that keep colours): its colour, and a tap takes it off.
+                Button("Unflag", systemImage: "flag.fill") { model.toggleFlag(ids) }
+                    .tint(Color(hex: FlagColors.hex(c)))
+            } else {
+                Button(thread?.flagged == true ? "Unstar" : "Star", systemImage: thread?.flagged == true ? "star.fill" : "star") {
+                    model.toggleFlag(ids)
+                }
             }
             Menu("More", systemImage: "ellipsis") {
                 ThreadMenu(model: model, ids: ids)
@@ -230,6 +247,11 @@ struct ConversationView: View {
             }
         }
     }
+}
+
+private struct FocusKey: Hashable {
+    var message: ID?
+    var loaded: Int
 }
 
 private struct MessageView: View {

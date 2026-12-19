@@ -23,16 +23,26 @@ public sealed record MailCommand
     public string? Email { get; init; }
     public string? Decision { get; init; }
     public string? Response { get; init; }
-    /// <summary>view.markAllRead: the list as in GET /threads.</summary>
+    /// <summary>thread.flag: the flag colour 0–6 (null: unchanged).</summary>
+    public int? Color { get; init; }
+    /// <summary>thread.flag: the due date when <see cref="SetsDue"/> (null: clear it).</summary>
+    public DateTimeOffset? DueAt { get; init; }
+    /// <summary>thread.flag: dueAt is sent (a date or null); otherwise the due date stays as it is.</summary>
+    public bool SetsDue { get; init; }
+    /// <summary>view.markAllRead: the list as in GET /threads; view.empty: "trash" | "spam".</summary>
     public string? View { get; init; }
     public string? Split { get; init; }
     public string? Space { get; init; }
+    /// <summary>view.empty: only this mailbox's Trash or Spam.</summary>
     public string? Mailbox { get; init; }
 
     public static string NewId() => "cmd_" + Guid.NewGuid().ToString("N");
 
     public static MailCommand MarkRead(IReadOnlyList<string> t, bool read) => new() { Type = "thread.markRead", ThreadIds = t, Value = read };
     public static MailCommand Flag(IReadOnlyList<string> t, bool flagged) => new() { Type = "thread.flag", ThreadIds = t, Value = flagged };
+    /// <summary>Flags with a colour and/or due date (capability "listPower"); <paramref name="setDue"/> sends dueAt (null clears it).</summary>
+    public static MailCommand FlagWith(IReadOnlyList<string> t, int? color, bool setDue = false, DateTimeOffset? dueAt = null) =>
+        new() { Type = "thread.flag", ThreadIds = t, Value = true, Color = color, SetsDue = setDue, DueAt = setDue ? dueAt : null };
     public static MailCommand Archive(IReadOnlyList<string> t) => new() { Type = "thread.archive", ThreadIds = t };
     public static MailCommand MoveToInbox(IReadOnlyList<string> t) => new() { Type = "thread.moveToInbox", ThreadIds = t };
     public static MailCommand Trash(IReadOnlyList<string> t) => new() { Type = "thread.trash", ThreadIds = t };
@@ -52,6 +62,12 @@ public sealed record MailCommand
     public static MailCommand MarkMessagesRead(IReadOnlyList<string> m, bool read) => new() { Type = "message.markRead", MessageIds = m, Value = read };
     public static MailCommand FlagMessages(IReadOnlyList<string> m, bool flagged) => new() { Type = "message.flag", MessageIds = m, Value = flagged };
     public static MailCommand TrashMessages(IReadOnlyList<string> m) => new() { Type = "message.trash", MessageIds = m };
+    public static MailCommand ArchiveMessages(IReadOnlyList<string> m) => new() { Type = "message.archive", MessageIds = m };
+    public static MailCommand MessagesToInbox(IReadOnlyList<string> m) => new() { Type = "message.moveToInbox", MessageIds = m };
+    public static MailCommand MoveMessages(IReadOnlyList<string> m, string folderId) => new() { Type = "message.move", MessageIds = m, FolderId = folderId };
+    public static MailCommand SpamMessages(IReadOnlyList<string> m, bool spam) => new() { Type = "message.spam", MessageIds = m, Value = spam };
+    /// <summary>Permanently deletes everything in Trash or Spam (of one mailbox, or of all). Not undoable; data {count}.</summary>
+    public static MailCommand EmptyView(string view, string? mailbox = null) => new() { Type = "view.empty", View = view, Mailbox = mailbox };
     public static MailCommand MarkFolderRead(string folderId) => new() { Type = "folder.markAllRead", FolderId = folderId };
     /// <summary>Every unread message of a list (capability "viewMarkAllRead").</summary>
     public static MailCommand MarkViewRead(string view, string? split = null, string? space = null, string? mailbox = null) =>
@@ -90,7 +106,12 @@ public sealed record MailCommand
         switch (Type)
         {
             case "thread.markRead": o["threadIds"] = Arr(ThreadIds); o["read"] = Value ?? true; break;
-            case "thread.flag": o["threadIds"] = Arr(ThreadIds); o["flagged"] = Value ?? true; break;
+            case "thread.flag":
+                o["threadIds"] = Arr(ThreadIds);
+                o["flagged"] = Value ?? true;
+                if (Color is { } col) o["color"] = col;
+                if (SetsDue) o["dueAt"] = Date(DueAt);
+                break;
             case "thread.archive" or "thread.moveToInbox" or "thread.trash" or "thread.delete": o["threadIds"] = Arr(ThreadIds); break;
             case "thread.spam": o["threadIds"] = Arr(ThreadIds); o["spam"] = Value ?? true; break;
             case "thread.move": o["threadIds"] = Arr(ThreadIds); o["folderId"] = FolderId; break;
@@ -104,7 +125,13 @@ public sealed record MailCommand
             case "thread.unsubscribe": o["threadId"] = ThreadId; break;
             case "message.markRead": o["messageIds"] = Arr(MessageIds); o["read"] = Value ?? true; break;
             case "message.flag": o["messageIds"] = Arr(MessageIds); o["flagged"] = Value ?? true; break;
-            case "message.trash": o["messageIds"] = Arr(MessageIds); break;
+            case "message.trash" or "message.archive" or "message.moveToInbox": o["messageIds"] = Arr(MessageIds); break;
+            case "message.move": o["messageIds"] = Arr(MessageIds); o["folderId"] = FolderId; break;
+            case "message.spam": o["messageIds"] = Arr(MessageIds); o["spam"] = Value ?? true; break;
+            case "view.empty":
+                o["view"] = View;
+                if (!string.IsNullOrEmpty(Mailbox)) o["mailbox"] = Mailbox;
+                break;
             case "folder.markAllRead": o["folderId"] = FolderId; break;
             case "view.markAllRead":
                 o["view"] = View;
@@ -152,7 +179,9 @@ public static class CommandLogic
         return cmd.Type switch
         {
             "thread.markRead" => t with { UnreadCount = cmd.Value == true ? 0 : Math.Max(1, t.UnreadCount) },
-            "thread.flag" => t with { Flagged = cmd.Value == true },
+            "thread.flag" => cmd.Value != true
+                ? t with { Flagged = false, FlagColor = null, FlagDueAt = null }
+                : t with { Flagged = true, FlagColor = cmd.Color ?? t.FlagColor, FlagDueAt = cmd.SetsDue ? cmd.DueAt : t.FlagDueAt },
             "thread.archive" => t with { InInbox = false, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Inbox).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Archive))) },
             "thread.moveToInbox" => t with { InInbox = true, Screened = false, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Trash, FolderRoles.Spam, FolderRoles.Archive).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Inbox))) },
             "thread.trash" => t with { InInbox = false, Pinned = false, FolderIds = FoldersByRole(c, t.MailboxIds, FolderRoles.Trash) },
@@ -197,7 +226,21 @@ public static class CommandLogic
             case "thread.markRead":
                 return NonEmpty(MailCommand.MarkRead(Ids(Threads().Where(t => (t.UnreadCount == 0) != read)), !read));
             case "thread.flag":
-                return NonEmpty(MailCommand.Flag(Ids(Threads().Where(t => t.Flagged != read)), !read));
+            {
+                // A plain toggle: back the other way. A colour or due date: each conversation as it was.
+                if (cmd.Color is null && !cmd.SetsDue)
+                    return NonEmpty(MailCommand.Flag(Ids(Threads().Where(t => t.Flagged != read)), !read));
+                var o = new List<MailCommand>();
+                var ts = Threads();
+                var unflagged = ts.Where(t => !t.Flagged).ToList();
+                if (unflagged.Count > 0) o.Add(MailCommand.Flag(Ids(unflagged), false));
+                foreach (var g in ts.Where(t => t.Flagged).GroupBy(t => (t.FlagColor, t.FlagDueAt)))
+                {
+                    if (g.Key.FlagColor == (cmd.Color ?? g.Key.FlagColor) && (!cmd.SetsDue || g.Key.FlagDueAt == cmd.DueAt) && read) continue;
+                    o.Add(MailCommand.FlagWith(Ids(g), g.Key.FlagColor ?? 0, cmd.SetsDue, g.Key.FlagDueAt));
+                }
+                return o;
+            }
             case "thread.archive":
                 return NonEmpty(MailCommand.MoveToInbox(Ids(Threads().Where(t => t.InInbox))));
             case "thread.moveToInbox":
@@ -233,6 +276,8 @@ public static class CommandLogic
                 var changed = cmd.MessageIds.Where(id => c.Message(id) is { } m && m.Flagged != read).ToList();
                 return changed.Count > 0 ? [MailCommand.FlagMessages(changed, !read)] : [];
             }
+            case "message.archive": return [MailCommand.MessagesToInbox(cmd.MessageIds)];
+            case "message.spam": return [MailCommand.SpamMessages(cmd.MessageIds, !read)];
             case "sender.vip": return [MailCommand.Vip(cmd.Email!, !read)];
             case "sender.block": return [MailCommand.Block(cmd.Email!, !read)];
             case "sender.allowImages": return [MailCommand.AllowImages(cmd.Email!, !read)];

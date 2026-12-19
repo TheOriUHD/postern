@@ -3,12 +3,15 @@ import { Dialog as RDialog } from "radix-ui";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DesktopMenuCommand } from "@postern/protocol";
 import { desktop } from "../../app/client";
-import { useSettings } from "../../app/hooks";
+import { useSettings, useSorted } from "../../app/hooks";
+import { useMC } from "../../app/session";
 import { ShellHosted, ui, useMailRoute } from "../../app/ui";
 import { Dialog, Keys } from "../../components/ui";
 import { menuCommands } from "../../lib/desktopMenu";
 import { N_, t } from "../../lib/i18n";
-import { eventCombo, FIXED_KEYS, isTypingTarget, resolveAllBindings, resolveBindings, SequenceMatcher, SHORTCUTS } from "../../lib/shortcuts";
+import { defaultKeys, eventCombo, FIXED_KEYS, isTypingTarget, resolveAllBindings, resolveBindings, SequenceMatcher, SHORTCUTS } from "../../lib/shortcuts";
+import { useThreadActions } from "../mail/actions";
+import { openRow } from "../mail/rows";
 import { useAppNotifications } from "../notify";
 import { onConversationList, RegistryContext, targetIds, useBuildRegistry, useCommandRegistry, type Cmd } from "./commands";
 
@@ -41,7 +44,7 @@ export function CommandPalette({ commands }: { commands: Cmd[] }) {
 function PaletteDialog({ commands }: { commands: Cmd[] }) {
   const open = ui.useStore((s) => s.paletteOpen);
   const settings = useSettings();
-  const bindings = useMemo(() => resolveBindings(settings.customShortcuts), [settings.customShortcuts]);
+  const bindings = useMemo(() => resolveBindings(settings.customShortcuts, settings.shortcuts), [settings.customShortcuts, settings.shortcuts]);
   const route = useMailRoute();
   const [value, setValue] = useState("");
   const hasTarget = open && onConversationList(route) && targetIds(route.threadId).length > 0;
@@ -126,17 +129,20 @@ function HelpDialog() {
   const open = ui.useStore((s) => s.helpOpen);
   const settings = useSettings();
   const route = useMailRoute();
-  const bindings = resolveBindings(settings.customShortcuts);
+  const set = settings.shortcuts;
+  const bindings = resolveBindings(settings.customShortcuts, set);
   const groups = [...new Set(SHORTCUTS.map((s) => s.group))];
   const close = () => ui.set({ helpOpen: false });
   const rows = (g: string) => [
-    ...SHORTCUTS.filter((s) => s.group === g).map((s) => {
+    ...SHORTCUTS.filter((s) => s.group === g && bindings.has(s.id)).flatMap((s) => {
       // Send follows "Send with" in Reading & sending; ⌘↵ always works as well.
       const keys = s.id === "compose.send" ? settings.sendShortcut : bindings.get(s.id)!;
-      const extra = s.id === "compose.send" ? (settings.sendShortcut === "enter" ? ["mod+enter"] : []) : settings.customShortcuts[s.id] === undefined ? (s.alt ?? []) : [];
-      return { id: s.id, label: s.label, keys, extra: extra.slice(0, 1) };
+      // Without a key in this set (or turned off), the row is left out.
+      if (!keys || (set === "off" && !keys.startsWith("mod+") && s.id !== "compose.send")) return [];
+      const extra = s.id === "compose.send" ? (settings.sendShortcut === "enter" ? ["mod+enter"] : []) : settings.customShortcuts[s.id] === undefined ? defaultKeys(s, set).slice(1) : [];
+      return [{ id: s.id, label: s.label, keys, extra: extra.slice(0, 1) }];
     }),
-    ...FIXED_KEYS.filter((s) => s.group === g).map((s) => ({ id: s.id, label: s.label, keys: s.keys, extra: [] as string[] })),
+    ...FIXED_KEYS.filter((s) => s.group === g && (s.id !== "fixed.tags" || set !== "off")).map((s) => ({ id: s.id, label: s.label, keys: s.keys, extra: s.id === "fixed.tags" ? ["9"] : ([] as string[]) })),
   ];
   return (
     <Dialog
@@ -145,7 +151,7 @@ function HelpDialog() {
       title={t("Keyboard shortcuts")}
       description={
         <>
-          {settings.shortcuts === "off" ? t("Single-key shortcuts are turned off.") : t("These work whenever you're not typing in a text field.")}{" "}
+          {set === "off" ? t("Single-key shortcuts are turned off.") : set === "outlook" ? t("Outlook's keys. They work whenever you're not typing in a text field.") : t("These work whenever you're not typing in a text field.")}{" "}
           <button
             type="button"
             className="link-btn"
@@ -171,7 +177,7 @@ function HelpDialog() {
                   <Keys keys={s.keys} />
                   {s.extra.map((k) => (
                     <span key={k} className="help-keys">
-                      <span className="keys-then">{t("or")}</span>
+                      <span className="keys-then">{s.id === "fixed.tags" ? t("to") : t("or")}</span>
                       <Keys keys={k} />
                     </span>
                   ))}
@@ -190,6 +196,9 @@ function needsList(id: string): boolean {
   return id.startsWith("thread.") || id.startsWith("select.") || id === "nav.next" || id === "nav.prev" || id === "nav.open" || id === "nav.back";
 }
 
+/** Keys a reading pane or a scrolled area keeps for itself (arrows scroll the message there). */
+const SCROLL_KEYS = new Set(["arrowup", "arrowdown"]);
+
 const INTERACTIVE = 'a[href], button, summary, input, select, textarea, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [contenteditable="true"]';
 
 /**
@@ -204,6 +213,14 @@ export function useGlobalShortcuts(byId: Map<string, () => void>) {
 function useShortcutListener(byId: Map<string, () => void>, enabled: boolean) {
   const settings = useSettings();
   const route = useMailRoute();
+  const mc = useMC();
+  const actions = useThreadActions();
+  const tags = useSorted("tag");
+  // 1–9 toggle the tags in the order the sidebar shows them.
+  const tagsRef = useRef(tags);
+  tagsRef.current = tags;
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
   // Read when a key arrives, so navigating does not tear the listener down and up again.
   const routeRef = useRef(route);
   routeRef.current = route;
@@ -212,9 +229,10 @@ function useShortcutListener(byId: Map<string, () => void>, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const matcher = new SequenceMatcher();
-    const bindings = resolveAllBindings(settings.customShortcuts);
+    const bindings = resolveAllBindings(settings.customShortcuts, settings.shortcuts);
     const globalIds = new Set(SHORTCUTS.filter((s) => s.global).map((s) => s.id));
     const off = settings.shortcuts === "off";
+    const ownKeys = new Set(bindings.map(([, k]) => k));
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       const target = e.target as HTMLElement | null;
@@ -241,9 +259,29 @@ function useShortcutListener(byId: Map<string, () => void>, enabled: boolean) {
         // A focused button, link or checkbox gets its own Enter.
         if (target?.closest?.(INTERACTIVE) || !onConversationList(r)) return;
         const f = ui.get().focusedId;
-        if (f && f !== r.threadId) {
+        if (f && f !== r.threadId && f !== ui.get().openMessageId) {
           e.preventDefault();
-          r.openThread(f);
+          openRow(mc.store, r, f);
+        }
+        return;
+      }
+      // The list is a listbox: Up / Down move its cursor in every set (j / k do too, in Gmail's).
+      const inList = !!target?.closest?.('[role="listbox"]');
+      if (SCROLL_KEYS.has(combo) && inList && !ownKeys.has(combo) && !typing && !inOverlay && onConversationList(r)) {
+        const run = byIdRef.current.get(combo === "arrowdown" ? "nav.next" : "nav.prev");
+        if (run) {
+          e.preventDefault();
+          run();
+        }
+        return;
+      }
+      // 1–9: add or remove the 1st–9th tag (any set but "off"; the user's own keys come first).
+      if (/^[1-9]$/.test(combo) && !off && !typing && !inOverlay && !ownKeys.has(combo) && onConversationList(r)) {
+        const tag = tagsRef.current[Number(combo) - 1];
+        const ids = targetIds(r.threadId, mc.store);
+        if (tag && ids.length) {
+          e.preventDefault();
+          actionsRef.current.tag(ids, tag.id);
         }
         return;
       }
@@ -254,6 +292,8 @@ function useShortcutListener(byId: Map<string, () => void>, enabled: boolean) {
         if (typing || inOverlay) return false;
         // Drafts, Scheduled, Settings: no conversation is on screen to act on.
         if (needsList(id) && !onConversationList(r)) return false;
+        // Arrows scroll the message (and move in menus) outside the list.
+        if (SCROLL_KEYS.has(keys) && target?.closest?.(".reading-pane, .reading-scroll")) return false;
         if (off) return keys.startsWith("mod+");
         return true;
       };
@@ -273,7 +313,7 @@ function useShortcutListener(byId: Map<string, () => void>, enabled: boolean) {
       window.removeEventListener("keydown", onKey);
       matcher.reset();
     };
-  }, [enabled, settings.customShortcuts, settings.shortcuts]);
+  }, [enabled, settings.customShortcuts, settings.shortcuts, mc]);
 }
 
 /**
@@ -306,7 +346,7 @@ function useDesktopMenu(byId: Map<string, () => void>, enabled: boolean) {
       return;
     }
     // Only ⌘/Ctrl and Alt chords become menu keys, so "Single-key shortcuts: off" changes nothing here.
-    const bindings = resolveBindings(settings.customShortcuts);
+    const bindings = resolveBindings(settings.customShortcuts, settings.shortcuts);
     const update = () => {
       const r = routeRef.current;
       send(menuCommands({ bindings, hasTarget: onConversationList(r) && targetIds(r.threadId).length > 0, available: (id) => byId.has(id), compact, platform: bridge.platform }));
@@ -314,7 +354,7 @@ function useDesktopMenu(byId: Map<string, () => void>, enabled: boolean) {
     update();
     // Selection and keyboard focus live in the ui store; the open conversation in the route.
     return ui.subscribe(update);
-  }, [bridge, enabled, byId, settings.customShortcuts, compact, route.inMail, route.view, route.threadId]);
+  }, [bridge, enabled, byId, settings.customShortcuts, settings.shortcuts, compact, route.inMail, route.view, route.threadId]);
 }
 
 /**

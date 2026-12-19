@@ -59,15 +59,19 @@
 
         <DataTemplate x:Key="ThreadTemplate" x:DataType="local:ThreadItem">
             <SwipeControl>
-            <Grid Padding="8,10,12,10" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName}" Background="Transparent"
+            <Grid Padding="8,10,12,10" AutomationProperties.Name="{x:Bind AutomationName}" Background="Transparent"
                   PointerEntered="OnRowPointerEntered" PointerExited="OnRowPointerExited" PointerCanceled="OnRowPointerExited">
+                <!-- No column spacing: a hidden avatar must not leave a gap; the margins space the parts. -->
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <!-- The mailbox's colour marker on every row. -->
-                <Rectangle Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" ToolTipService.ToolTip="{x:Bind MailboxLabel}" />
-                <StackPanel Grid.Column="1" Spacing="2">
+                <Rectangle Width="4" Margin="0,0,10,0" Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" ToolTipService.ToolTip="{x:Bind MailboxLabel}" />
+                <!-- The sender's initials (Settings → Appearance → Sender pictures); its person is set in PrepareRow. -->
+                <local:AvatarView x:Name="RowAvatar" Grid.Column="1" VerticalAlignment="Top" Margin="0,1,10,0" Visibility="{x:Bind AvatarVisibility}" />
+                <StackPanel Grid.Column="2" Spacing="2">
                     <!-- No column spacing: a read row's hidden dot must not leave a gap before the sender. -->
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -106,10 +110,13 @@
                             <FontIcon Glyph="&#xE91C;" FontSize="12" Visibility="{x:Bind NotifyIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconNotifyReplies" />
                             <FontIcon Glyph="&#xEA8F;" FontSize="12" Visibility="{x:Bind FollowUpIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconFollowUp" />
                             <FontIcon Glyph="&#xE723;" FontSize="12" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconAttachments" />
-                            <FontIcon Glyph="&#xE735;" FontSize="12" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" x:Uid="MailPage_IconStarred" />
+                            <TextBlock Text="{x:Bind DueText}" Visibility="{x:Bind DueVisibility}" Foreground="{x:Bind DueBrush}" FontSize="11" VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="RowDue" />
+                            <FontIcon Glyph="&#xE735;" FontSize="12" Visibility="{x:Bind FlagIcon}" Foreground="{x:Bind FlagBrush}" x:Uid="MailPage_IconStarred" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock x:Name="SnippetText" Text="{x:Bind Snippet}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"
+                    <TextBlock x:Name="SnippetText" Text="{x:Bind Snippet}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                               TextWrapping="Wrap" MaxLines="{x:Bind PreviewMaxLines}" Visibility="{x:Bind SnippetVisibility}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ItemsControl ItemsSource="{x:Bind TagChips}" Visibility="{x:Bind TagVisibility}" Margin="0,2,0,0">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -123,7 +130,7 @@
                     </ItemsControl>
                 </StackPanel>
                 <!-- Quick actions while the pointer rests on the row (web ThreadRow RowActions); shown from code. -->
-                <Border x:Name="RowHover" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
+                <Border x:Name="RowHover" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
                         Padding="2" CornerRadius="6" BorderThickness="1" Canvas.ZIndex="5"
                         Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="1">
@@ -162,16 +169,24 @@
                 </Grid.ColumnDefinitions>
                 <Rectangle Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" Margin="0,6" ToolTipService.ToolTip="{x:Bind MailboxLabel}" />
                 <Ellipse Grid.Column="1" Width="7" Height="7" Fill="{StaticResource PosternAccentBrush}" Visibility="{x:Bind UnreadDot}" VerticalAlignment="Center" />
-                <TextBlock x:Name="SenderText" Grid.Column="2" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Grid Grid.Column="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <local:AvatarView x:Name="RowAvatar" VerticalAlignment="Center" Margin="0,0,6,0" Visibility="{x:Bind AvatarVisibility}" />
+                    <TextBlock x:Name="SenderText" Grid.Column="1" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
                 <TextBlock x:Name="CompactText" Grid.Column="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                    <Run Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" /><Run Text="  " /><Run Text="{x:Bind Snippet}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Run Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" /><Run Text="{x:Bind CompactSnippet}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </TextBlock>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <TextBlock x:Uid="MailPage_VipText" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="{x:Bind VipChip}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <FontIcon Glyph="&#xE840;" FontSize="11" Visibility="{x:Bind PinIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <FontIcon Glyph="&#xE91C;" FontSize="11" Visibility="{x:Bind NotifyIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <FontIcon Glyph="&#xE723;" FontSize="11" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <FontIcon Glyph="&#xE735;" FontSize="11" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" />
+                    <TextBlock Text="{x:Bind DueText}" Visibility="{x:Bind DueVisibility}" Foreground="{x:Bind DueBrush}" FontSize="11" VerticalAlignment="Center" />
+                    <FontIcon Glyph="&#xE735;" FontSize="11" Visibility="{x:Bind FlagIcon}" Foreground="{x:Bind FlagBrush}" />
                 </StackPanel>
                 <TextBlock Grid.Column="5" Text="{x:Bind Date}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -452,6 +467,9 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -459,8 +477,9 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal" Spacing="6">
                 <!-- The list narrowed to one mailbox (web ThreadList filter-chip). -->
-                <Button x:Name="FilterChip" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" Click="OnClearMailboxFilter" Margin="0,6,0,0"
+                <Button x:Name="FilterChip" Visibility="Collapsed" Click="OnClearMailboxFilter" Margin="0,6,0,0"
                         Padding="8,3,8,4" CornerRadius="13" MinHeight="0" HorizontalAlignment="Left"
                         AutomationProperties.AutomationId="FilterChip" x:Uid="MailPage_FilterChip">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -470,22 +489,53 @@
                         <FontIcon Glyph="&#xE711;" FontSize="9" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Button>
+                <!-- Quick filters that are on ("Filtered by: Unread"); a click turns them all off. -->
+                <Button x:Name="QuickFilterChip" Visibility="Collapsed" Click="OnClearQuickFilters" Margin="0,6,0,0"
+                        Padding="8,3,8,4" CornerRadius="13" MinHeight="0" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="QuickFilterChip">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE71C;" FontSize="11" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <TextBlock x:Name="QuickFilterText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="QuickFilterText" />
+                        <FontIcon Glyph="&#xE711;" FontSize="9" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Button>
+                </StackPanel>
                 <!-- Unread by mailbox (web ThreadList UnreadSpectrum): built in code. -->
-                <StackPanel x:Name="Spectrum" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,8,4,0" Spacing="6"
+                <StackPanel x:Name="Spectrum" Grid.Row="2" Grid.ColumnSpan="6" Visibility="Collapsed" Margin="0,8,4,0" Spacing="6"
                             AutomationProperties.AutomationId="Spectrum" x:Uid="MailPage_Spectrum" />
-                <SelectorBar x:Name="SplitTabs" Grid.Row="3" Grid.ColumnSpan="3" Margin="-12,4,0,-6" Visibility="Collapsed"
+                <SelectorBar x:Name="SplitTabs" Grid.Row="3" Grid.ColumnSpan="6" Margin="-12,4,0,-6" Visibility="Collapsed"
                              SelectionChanged="OnSplitTabChanged" AutomationProperties.AutomationId="SplitTabs" x:Uid="MailPage_SplitTabs" />
                 <StackPanel>
                     <TextBlock x:Name="ListTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ListTitle" />
                     <TextBlock x:Name="ListSubtitle" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <Button Grid.Column="1" x:Name="RefreshButton" Click="OnRefresh" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                <!-- Empty Trash / Empty Spam (only there, only when something is in it). -->
+                <Button Grid.Column="1" x:Name="EmptyViewButton" Click="OnEmptyView" VerticalAlignment="Center" Visibility="Collapsed" Padding="10,4,10,5"
+                        AutomationProperties.AutomationId="EmptyViewButton" />
+                <!-- Quick filters (Unread, Flagged, With attachments, To me, VIPs): accent while any is on. -->
+                <Button Grid.Column="2" x:Name="FilterButton" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,5,8,6"
+                        Visibility="Collapsed" AutomationProperties.AutomationId="FilterButton">
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="FilterMenu" Placement="BottomEdgeAlignedRight" Opening="OnFilterMenuOpening" />
+                    </Button.Flyout>
+                    <FontIcon x:Name="FilterButtonIcon" Glyph="&#xE71C;" FontSize="14" />
+                </Button>
+                <!-- Sort by date, sender, subject or size; newest/oldest, A–Z/Z–A; date headers. -->
+                <Button Grid.Column="3" x:Name="SortButton" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,5,8,6"
+                        AutomationProperties.AutomationId="SortButton">
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="SortMenu" Placement="BottomEdgeAlignedRight" Opening="OnSortMenuOpening" />
+                    </Button.Flyout>
+                    <FontIcon Glyph="&#xE8CB;" FontSize="14" />
+                </Button>
+                <Button Grid.Column="4" x:Name="RefreshButton" Click="OnRefresh" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
                         x:Uid="MailPage_RefreshButton" AutomationProperties.AutomationId="RefreshButton">
                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
                 </Button>
                 <!-- Select the first 10/25/50/100, the visible ones, or all (web ThreadList select-all, Mac SelectMenu).
                      While several are selected the bulk header's X sits right here. -->
-                <Button Grid.Column="2" x:Name="SelectButton" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,5,6,6"
+                <Button Grid.Column="5" x:Name="SelectButton" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,5,6,6"
                         x:Uid="MailPage_SelectButton" AutomationProperties.AutomationId="SelectButton">
                     <Button.Flyout>
                         <MenuFlyout x:Name="SelectMenu" Placement="BottomEdgeAlignedRight" Opening="OnSelectMenuOpening" Closed="OnSelectMenuClosed" />

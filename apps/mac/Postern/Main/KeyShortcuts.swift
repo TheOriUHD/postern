@@ -19,6 +19,13 @@ enum ShortcutAction {
         case "select.toggle": model.toggleMark()
         case "thread.archive": if model.canArchive { model.archive() }
         case "thread.trash": if model.hasSelection { model.trash() }
+        case "thread.deleteForever":
+            guard model.hasSelection else { break }
+            if model.inTrashOrSpam {
+                model.confirmation = .deleteForever(sel)
+            } else {
+                ToastCenter.shared.show(String(localized: "Deleting forever works in Trash and Junk. Elsewhere, move to Trash first."))
+            }
         case "thread.spam": if model.hasSelection { model.spam() }
         case "thread.star": if model.hasSelection { model.toggleFlag() }
         case "thread.snooze": if model.hasSelection { model.picker = .snooze(sel) }
@@ -50,9 +57,10 @@ enum ShortcutAction {
     }
 }
 
-/// Single-key shortcuts (j, k, e, #, g i …) for one mail window, as the web app has them,
-/// honouring the account's custom keys and "single-key shortcuts off". Keys go to text fields
-/// as usual: nothing fires while you type.
+/// Keyboard shortcuts for one mail window, as the web app has them: Gmail's single keys (j, k, e,
+/// #, g i …) or Outlook's (⌘ keys, Delete, F1, F3), the account's custom keys on top, or only ⌘
+/// keys when shortcuts are off. 1–9 toggle the first nine tags (not when off). Keys go to text
+/// fields as usual: nothing fires while you type.
 @MainActor
 final class KeyShortcutMonitor {
     private var monitor: Any?
@@ -89,6 +97,8 @@ final class KeyShortcutMonitor {
         case 124: "arrowright"
         case 125: "arrowdown"
         case 126: "arrowup"
+        case 122: "f1"
+        case 99: "f3"
         default: nil
         }
         let chars = event.charactersIgnoringModifiers ?? ""
@@ -102,16 +112,32 @@ final class KeyShortcutMonitor {
             if !model.selection.isEmpty { model.selection = []; return true }
             return false
         }
-        // Arrows, Return and the rest of ⌘ keys belong to the list and the menus.
-        if named != nil && combo != "enter" { return false }
-        if combo == "enter" { return false }
+        // Arrows and Return belong to the list.
+        if combo == "enter" || named?.hasPrefix("arrow") == true { return false }
 
-        let singleKeysOn = model.store.settings.shortcuts != "off"
-        let bindings = SettingsShortcuts.allBindings(model.store.settings.customShortcuts)
-            .filter { singleKeysOn || $0.keys.hasPrefix("mod+") }
-        // ⌘ combos other than the palette stay with the menu bar (⌘Z, ⌘A, ⌘. …).
+        let set = SettingsShortcuts.KeySet(setting: model.store.settings.shortcuts)
+        let custom = model.store.settings.customShortcuts
+        // 1–9: the n-th tag on or off.
+        if set != .off, let i = SettingsShortcuts.tagIndex(combo) {
+            guard model.hasSelection else { return false }
+            model.toggleTag(number: i)
+            return true
+        }
+        let bindings = set == .off
+            ? SettingsShortcuts.allBindings(custom).filter { $0.keys.hasPrefix("mod+") }
+            : SettingsShortcuts.allBindings(custom, set: set)
+        // ⌘ combos stay with the menu bar (⌘Z, ⌘A, ⌘R …), except the palette, the user's own keys
+        // and Outlook's that the menus don't have (⌘T read, ⌘U unread, ⇧⌘V move, ⌘E search, ⇧⌘I Inbox).
         if combo.hasPrefix("mod+") {
-            guard let b = bindings.first(where: { $0.keys == combo && $0.id == "app.palette" }) else { return false }
+            guard let b = bindings.first(where: { b in
+                b.keys == combo && (b.id == "app.palette" || custom[b.id] == combo || (set == .outlook && Self.outlookOwn.contains(b.id)))
+            }) else { return false }
+            ShortcutAction.perform(b.id, model: model)
+            return true
+        }
+        // Delete, F1, F3: only when a binding uses them (else Delete stays with the list).
+        if named != nil {
+            guard let b = bindings.first(where: { $0.keys == combo }) else { return false }
             ShortcutAction.perform(b.id, model: model)
             return true
         }
@@ -135,6 +161,9 @@ final class KeyShortcutMonitor {
         }
         return false
     }
+
+    /// Outlook's ⌘ keys with no menu item that has them.
+    private static let outlookOwn: Set<String> = ["thread.read", "thread.unread", "thread.move", "nav.search", "go.inbox"]
 }
 
 /// ⌘K: every action, place and setting by name.
@@ -158,10 +187,11 @@ struct CommandPalette: View {
         var out: [Item] = []
         let store = model.store
         let custom = store.settings.customShortcuts
-        let keys = SettingsShortcuts.bindings(custom)
+        let set = SettingsShortcuts.KeySet(setting: store.settings.shortcuts)
+        let keys = SettingsShortcuts.bindings(custom, set: set)
         let skip: Set<String> = ["app.palette", "nav.open", "select.toggle", "compose.send"]
         let hasThread = model.hasSelection
-        for d in SettingsShortcuts.all where !skip.contains(d.id) {
+        for d in SettingsShortcuts.defs(in: set) where !skip.contains(d.id) {
             if d.id.hasPrefix("thread."), !hasThread, !["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id) { continue }
             if ["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id), model.detail == nil { continue }
             out.append(Item(id: d.id, title: d.label, group: d.group, symbol: symbol(d.id), keys: keys[d.id] ?? "") {
@@ -331,13 +361,16 @@ struct ShortcutsHelp: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let keys = SettingsShortcuts.bindings(model.store.settings.customShortcuts)
+        let set = SettingsShortcuts.KeySet(setting: model.store.settings.shortcuts)
+        let keys = SettingsShortcuts.bindings(model.store.settings.customShortcuts, set: set)
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Keyboard Shortcuts").font(.title2.weight(.semibold))
                 Spacer()
-                if model.store.settings.shortcuts == "off" {
-                    Text("Single-key shortcuts are off").font(.callout).foregroundStyle(.secondary)
+                switch set {
+                case .off: Text("Single-key shortcuts are off").font(.callout).foregroundStyle(.secondary)
+                case .outlook: Text("Outlook's keys").font(.callout).foregroundStyle(.secondary)
+                case .gmail: EmptyView()
                 }
             }
             ScrollView {
@@ -345,11 +378,20 @@ struct ShortcutsHelp: View {
                     ForEach(SettingsShortcuts.groups, id: \.self) { g in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(SettingsShortcuts.groupTitle(g)).font(.headline)
-                            ForEach(SettingsShortcuts.all.filter { $0.group == g }) { d in
+                            ForEach(SettingsShortcuts.defs(in: set).filter { $0.group == g }) { d in
                                 HStack {
                                     Text(d.label).font(.callout)
                                     Spacer()
                                     if let k = keys[d.id], !k.isEmpty { KeyCaps(keys: k) } else { Text("—").foregroundStyle(.tertiary) }
+                                }
+                            }
+                            if set != .off, let tags = SettingsShortcuts.fixed.first(where: { $0.id == "fixed.tags" && $0.group == g }) {
+                                HStack {
+                                    Text(tags.label).font(.callout)
+                                    Spacer()
+                                    KeyCaps(keys: "1")
+                                    Text(verbatim: "–").foregroundStyle(.secondary)
+                                    KeyCaps(keys: "9")
                                 }
                             }
                         }

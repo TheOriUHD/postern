@@ -12,7 +12,7 @@ struct PickerSheet: View {
             Group {
                 switch picker {
                 case .snooze(let ids):
-                    TimeList(title: String(localized: "Snooze"), presets: TimePresets.snooze(),
+                    TimeList(title: String(localized: "Snooze"), presets: TimePresets.snooze(times: model.store.settings.snoozeTimes),
                              remove: ids.compactMap(model.thread).contains { $0.snoozedUntil != nil } ? String(localized: "Unsnooze") : nil) { date in
                         model.snooze(ids, until: date)
                         dismiss()
@@ -21,6 +21,12 @@ struct PickerSheet: View {
                     TimeList(title: String(localized: "Follow Up"), presets: TimePresets.followUp(),
                              remove: ids.compactMap(model.thread).contains { $0.followUpAt != nil } ? String(localized: "Remove Follow-up") : nil) { date in
                         model.followUp(ids, at: date)
+                        dismiss()
+                    }
+                case .flagDue(let ids):
+                    TimeList(title: String(localized: "Due Date"), presets: FlagDue.presets(),
+                             remove: ids.compactMap(model.thread).contains { $0.flagDueAt != nil } ? String(localized: "No Due Date") : nil) { date in
+                        model.setDue(ids, date.map { .at($0) } ?? .clear)
                         dismiss()
                     }
                 case .move(let ids):
@@ -193,7 +199,7 @@ private struct TagList: View {
             ForEach(model.store.tags) { tag in
                 let has = !ids.isEmpty && ids.compactMap(model.thread).allSatisfy { $0.tagIds.contains(tag.id) }
                 Button {
-                    model.act([.tag(threadIds: Array(ids), tagId: tag.id, add: !has)])
+                    model.tag(ids, tag.id, add: !has)
                 } label: {
                     HStack {
                         Circle().fill(Color(hex: tag.color)).frame(width: 10, height: 10)
@@ -219,7 +225,7 @@ private struct TagList: View {
             do {
                 let tag = try await model.store.api.createTag(name: n, color: "#3b6cf6")
                 model.store.addTag(tag)
-                model.act([.tag(threadIds: Array(ids), tagId: tag.id, add: true)])
+                model.tag(ids, tag.id, add: true)
             } catch {
                 model.toasts.show(String(localized: "Couldn’t create the tag: \(error.localizedDescription)"))
             }

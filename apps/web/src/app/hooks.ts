@@ -144,7 +144,7 @@ export function usePendingCommands(): number {
 export function useShortcutKeys(id: string): string | undefined {
   const s = useSettings();
   return useMemo(() => {
-    const keys = resolveBindings(s.customShortcuts).get(id);
+    const keys = resolveBindings(s.customShortcuts, s.shortcuts).get(id);
     if (!keys) return undefined;
     if (s.shortcuts === "off" && !keys.startsWith("mod+")) return undefined;
     return keys;

@@ -6,7 +6,8 @@ namespace Postern.Core.Commands;
 /// Turns key presses (combos as <see cref="ShortcutModel.Combo"/> writes them) into shortcut
 /// actions, like apps/web/src/lib/shortcuts.ts: the user's bindings (customShortcuts) over the
 /// defaults, two-key sequences ("g i") within 900 ms, single keys off when the setting
-/// <c>shortcuts</c> is "off" (Ctrl/Alt combinations keep working).
+/// <c>shortcuts</c> is "off" (Ctrl/Alt combinations keep working). Keys like Delete, Insert or
+/// Backspace (the Outlook set) count as single keys.
 /// </summary>
 public sealed class ShortcutMatcher
 {
@@ -18,7 +19,17 @@ public sealed class ShortcutMatcher
 
     public bool SingleKeysOff { get; set; }
 
-    public void SetBindings(IReadOnlyDictionary<string, string>? custom) => _bindings = ShortcutModel.ResolveAll(custom);
+    /// <summary>"default" (Gmail-style) or "outlook" (<see cref="ShortcutModel.SetOf"/>).</summary>
+    public string Set { get; private set; } = "default";
+
+    public void SetBindings(IReadOnlyDictionary<string, string>? custom, string set = "default")
+    {
+        Set = ShortcutModel.SetOf(set);
+        _bindings = ShortcutModel.ResolveAll(custom, Set);
+    }
+
+    /// <summary>The action bound to exactly this combo (no sequences), or null.</summary>
+    public string? Lookup(string combo) => _bindings.FirstOrDefault(b => b.Keys == combo).Id;
 
     /// <summary>The keys bound to an action ("" when none), for menus and tooltips.</summary>
     public string KeysFor(string id) => _bindings.FirstOrDefault(b => b.Id == id).Keys ?? "";

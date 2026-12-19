@@ -514,7 +514,8 @@ public sealed partial class MailPage
             var g = new StackPanel { Spacing = 4 };
             g.Children.Add(new TextBlock { Text = GroupName(group), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
             var rows = Postern.Core.Settings.ShortcutModel.All.Where(s => s.Group == group).Select(s => (s.Label, KeyHint(s.Id)))
-                .Concat(Postern.Core.Settings.ShortcutModel.Fixed.Where(f => f.Group == group).Select(f => (f.Label, Postern.Core.Settings.ShortcutModel.Display(f.Keys))));
+                .Concat(Postern.Core.Settings.ShortcutModel.Fixed.Where(f => f.Group == group).Select(f => (f.Label, Postern.Core.Settings.ShortcutModel.Display(f.Keys))))
+                .Concat(group == "Conversation" && !_keys.SingleKeysOff ? new[] { (Loc.Get("Shortcuts_TagDigits"), "1 … 9") } : Array.Empty<(string, string)>());
             foreach (var (label, keys) in rows)
             {
                 var row = new Grid { MinHeight = 28, ColumnSpacing = 12 };

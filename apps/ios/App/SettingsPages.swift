@@ -58,6 +58,23 @@ struct AppearanceSettings: View {
             } footer: {
                 Text("Compact hides pictures and shows one line of preview.")
             }
+            Section {
+                Toggle("Group messages into conversations", isOn: model.binding(\.conversationView, .conversationView) { .bool($0) })
+                Toggle("Group by date", isOn: model.binding(\.dateGroups, .dateGroups) { .bool($0) })
+                Picker("Preview lines", selection: model.binding(\.previewLines, .previewLines) { .number(Double($0)) }) {
+                    Text("None").tag(0)
+                    ForEach(1...3, id: \.self) { n in Text(verbatim: "\(n)").tag(n) }
+                }
+                Toggle("Sender pictures", isOn: model.binding(\.showAvatars, .showAvatars) { .bool($0) })
+            } header: {
+                Text("Message List")
+            } footer: {
+                if model.store.has("listPower") {
+                    Text("Turn off conversations to list every message on its own; opening one still shows the whole conversation. Date headings such as Today and Yesterday show when the list is sorted by date.")
+                } else {
+                    Text("Listing every message on its own needs a newer Hub. Date headings such as Today and Yesterday show when the list is sorted by date.")
+                }
+            }
         }
         .navigationTitle("Appearance")
     }

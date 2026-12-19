@@ -1,3 +1,4 @@
+import type { SnoozeTimes } from "@postern/protocol";
 import { addDays } from "./dates";
 
 export interface SnoozePreset {
@@ -9,20 +10,40 @@ export interface SnoozePreset {
 /** Hour used when a parsed date names a day but no time ("tomorrow", "next monday"). */
 export const DEFAULT_SNOOZE_HOUR = 8;
 
+/** The times the snooze presets use when the user has not chosen their own. */
+export const DEFAULT_SNOOZE_TIMES: SnoozeTimes = { morning: "08:00", evening: "18:00", weekend: "sat", weekendTime: "09:00" };
+
 function at(d: Date, hour: number, minute = 0): Date {
   const x = new Date(d);
   x.setHours(hour, minute, 0, 0);
   return x;
 }
 
-/** Snooze presets relative to `now`. Presets that would be in the past (or redundant) are omitted. */
-export function snoozePresets(now: Date = new Date()): SnoozePreset[] {
+/** "08:30" → [8, 30]; anything unreadable → the fallback. */
+export function parseClock(value: string | undefined, fallback: string): [number, number] {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((value ?? "").trim());
+  if (m && Number(m[1]) < 24 && Number(m[2]) < 60) return [Number(m[1]), Number(m[2])];
+  const f = /^(\d{1,2}):(\d{2})$/.exec(fallback)!;
+  return [Number(f[1]), Number(f[2])];
+}
+
+/**
+ * Snooze presets relative to `now`, at the user's own times (`times`: morning, evening, weekend
+ * day and time; missing parts use the defaults). Presets that would be in the past (or
+ * redundant) are omitted.
+ */
+export function snoozePresets(now: Date = new Date(), times?: Partial<SnoozeTimes> | null): SnoozePreset[] {
   // Whoever shows presets is about to offer a text field too: get the parser ready meanwhile.
   void loadSnoozeParser();
+  const T = { ...DEFAULT_SNOOZE_TIMES, ...(times ?? {}) };
+  const [mh, mm] = parseClock(T.morning, DEFAULT_SNOOZE_TIMES.morning);
+  const [eh, em] = parseClock(T.evening, DEFAULT_SNOOZE_TIMES.evening);
+  const [wh, wm] = parseClock(T.weekendTime, DEFAULT_SNOOZE_TIMES.weekendTime);
   const out: SnoozePreset[] = [];
   const hour = now.getHours();
   const dow = now.getDay(); // 0 Sun … 6 Sat
 
+  const evening = at(now, eh, em);
   if (hour < 18) {
     const later = new Date(now.getTime() + 3 * 3600_000);
     later.setMinutes(0, 0, 0);
@@ -30,18 +51,23 @@ export function snoozePresets(now: Date = new Date()): SnoozePreset[] {
       out.push({ id: "laterToday", label: "Later today", date: later });
     }
   }
-  if (hour < 17) out.push({ id: "thisEvening", label: "This evening", date: at(now, 18) });
-  out.push({ id: "tomorrow", label: "Tomorrow", date: at(addDays(now, 1), DEFAULT_SNOOZE_HOUR) });
-  if (dow >= 1 && dow <= 4) {
-    out.push({ id: "thisWeekend", label: "This weekend", date: at(addDays(now, 6 - dow), 9) });
+  // At least an hour away, else it is hardly "this evening".
+  if (evening.getTime() - now.getTime() > 3600_000) out.push({ id: "thisEvening", label: "This evening", date: evening });
+  out.push({ id: "tomorrow", label: "Tomorrow", date: at(addDays(now, 1), mh, mm) });
+  // The coming weekend day, when it is at least two days away and still this week.
+  const weekendDay = T.weekend === "sun" ? 0 : 6;
+  const toWeekend = (weekendDay - dow + 7) % 7;
+  const toMonday = ((8 - dow) % 7) || 7;
+  if (toWeekend >= 2 && toWeekend < toMonday) {
+    out.push({ id: "thisWeekend", label: "This weekend", date: at(addDays(now, toWeekend), wh, wm) });
   }
   // Next Monday that is at least two days away, so "Next week" never equals "Tomorrow" (e.g. on Sundays).
-  let daysToMonday = ((8 - dow) % 7) || 7;
+  let daysToMonday = toMonday;
   if (daysToMonday < 2) daysToMonday += 7;
-  out.push({ id: "nextWeek", label: "Next week", date: at(addDays(now, daysToMonday), DEFAULT_SNOOZE_HOUR) });
+  out.push({ id: "nextWeek", label: "Next week", date: at(addDays(now, daysToMonday), mh, mm) });
   const nextMonth = new Date(now);
   nextMonth.setMonth(nextMonth.getMonth() + 1);
-  out.push({ id: "nextMonth", label: "In a month", date: at(nextMonth, DEFAULT_SNOOZE_HOUR) });
+  out.push({ id: "nextMonth", label: "In a month", date: at(nextMonth, mh, mm) });
   return out;
 }
 

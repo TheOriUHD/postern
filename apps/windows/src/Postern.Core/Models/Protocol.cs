@@ -266,6 +266,18 @@ public sealed record ThreadSummary
     public bool Screened { get; init; }
     /// <summary>Server list position; absent on older engines (use LastMessageAt).</summary>
     public DateTimeOffset? SortKey { get; init; }
+    /// <summary>Flag colour 0–6 while flagged (Hubs with "listPower"); null = red (0) or an older Hub. See <see cref="Postern.Core.State.FlagColors"/>.</summary>
+    public int? FlagColor { get; init; }
+    /// <summary>Due date of the flag, if one was set.</summary>
+    public DateTimeOffset? FlagDueAt { get; init; }
+    /// <summary>Bytes of all messages (of this message in message lists).</summary>
+    public long? Size { get; init; }
+    /// <summary>Message lists (unit=message, conversations off): the message this row stands for; <see cref="Id"/> is still the conversation.</summary>
+    public string? MessageId { get; init; }
+
+    /// <summary>The row's identity in a list: the message in message lists, else the conversation.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string RowKey => MessageId ?? Id;
 }
 
 public sealed record Attachment

@@ -16,6 +16,15 @@ public sealed class ReadingPage : SettingsPage
         ("none", Loc.Get("Reading_SwipeNone")),
     ];
 
+    /// <summary>A long (full) swipe: the short swipe's action, or one of its own.</summary>
+    private static readonly (string Value, string Label)[] LongSwipes = [("same", Loc.Get("Reading_SwipeSame")), .. Swipes];
+
+    private static readonly (string Value, string Label)[] WeekendDays =
+    [
+        ("sat", System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(DayOfWeek.Saturday)),
+        ("sun", System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(DayOfWeek.Sunday)),
+    ];
+
     private readonly LiveSettings _live = new();
     private readonly PageBuilder _page;
     private bool _built;
@@ -39,6 +48,17 @@ public sealed class ReadingPage : SettingsPage
     }
 
     private void Set(string key, string value) => _ = Ctx.SetAccountAsync(key, value);
+
+    private SnoozeTimes Times() => SnoozeTimes.From(Ctx.Account["snoozeTimes"]);
+
+    private void SetTimes(SnoozeTimes t) => _ = Ctx.SetAccountAsync("snoozeTimes", t.ToJson());
+
+    private string Clock() => Ctx.A("timeFormat", "system") switch
+    {
+        "12h" => "12HourClock",
+        "24h" => "24HourClock",
+        _ => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H') ? "24HourClock" : "12HourClock",
+    };
 
     private void Build()
     {
@@ -86,9 +106,29 @@ public sealed class ReadingPage : SettingsPage
         swiping.Children.Add(SettingsUi.Card(Loc.Get("Reading_SwipeLeft"), null,
             _live.Choice(Swipes, () => Ctx.A("swipeLeft", "archive"), v => Set("swipeLeft", v), Loc.Get("Reading_SwipeLeft"), "reading-swipe-left"),
             Glyphs.Back, "reading-swipe-left-card"));
+        swiping.Children.Add(SettingsUi.Card(Loc.Get("Reading_SwipeLeftLong"), Loc.Get("Reading_SwipeLongDesc"),
+            _live.Choice(LongSwipes, () => Ctx.A("swipeLeftLong", "same"), v => Set("swipeLeftLong", v), Loc.Get("Reading_SwipeLeftLong"), "reading-swipe-left-long"),
+            Glyphs.Back, "reading-swipe-left-long-card"));
         swiping.Children.Add(SettingsUi.Card(Loc.Get("Reading_SwipeRight"), null,
             _live.Choice(Swipes, () => Ctx.A("swipeRight", "read"), v => Set("swipeRight", v), Loc.Get("Reading_SwipeRight"), "reading-swipe-right"),
             Glyphs.Forward, "reading-swipe-right-card"));
+        swiping.Children.Add(SettingsUi.Card(Loc.Get("Reading_SwipeRightLong"), Loc.Get("Reading_SwipeLongDesc"),
+            _live.Choice(LongSwipes, () => Ctx.A("swipeRightLong", "same"), v => Set("swipeRightLong", v), Loc.Get("Reading_SwipeRightLong"), "reading-swipe-right-long"),
+            Glyphs.Forward, "reading-swipe-right-long-card"));
+
+        // The times the snooze menu offers (Tomorrow, This evening, This weekend, Next week).
+        var snooze = SettingsUi.Section(_page.Body, Loc.Get("Reading_SnoozeTimes"), Loc.Get("Reading_SnoozeTimesDesc"), id: "reading-section-snooze");
+        snooze.Children.Add(SettingsUi.Card(Loc.Get("Reading_SnoozeMorning"), Loc.Get("Reading_SnoozeMorningDesc"),
+            _live.Time(() => Times().Morning, v => SetTimes(Times() with { Morning = v }), Clock, Loc.Get("Reading_SnoozeMorning"), "reading-snooze-morning"),
+            Glyphs.Clock, "reading-snooze-morning-card"));
+        snooze.Children.Add(SettingsUi.Card(Loc.Get("Reading_SnoozeEvening"), Loc.Get("Reading_SnoozeEveningDesc"),
+            _live.Time(() => Times().Evening, v => SetTimes(Times() with { Evening = v }), Clock, Loc.Get("Reading_SnoozeEvening"), "reading-snooze-evening"),
+            Glyphs.Clock, "reading-snooze-evening-card"));
+        snooze.Children.Add(SettingsUi.Card(Loc.Get("Reading_SnoozeWeekend"), Loc.Get("Reading_SnoozeWeekendDesc"),
+            SettingsUi.HStack(8,
+                _live.Choice(WeekendDays, () => Times().Weekend, v => SetTimes(Times() with { Weekend = v }), Loc.Get("Reading_SnoozeWeekendDay"), "reading-snooze-weekend-day", 140),
+                _live.Time(() => Times().WeekendTime, v => SetTimes(Times() with { WeekendTime = v }), Clock, Loc.Get("Reading_SnoozeWeekendTime"), "reading-snooze-weekend-time")),
+            Glyphs.Of(0xE787), "reading-snooze-weekend-card"));
 
         var sending = SettingsUi.Section(_page.Body, Loc.Get("Reading_Sending"), id: "reading-section-sending");
         (string, string)[] undo = [.. new[] { 0, 5, 10, 20, 30 }.Select(n => (n.ToString(), n == 0 ? Loc.Get("Reading_Off") : Loc.Plural("Reading_Seconds", n)))];

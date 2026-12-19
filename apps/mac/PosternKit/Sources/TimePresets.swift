@@ -23,10 +23,13 @@ public enum TimePresets {
     /// 1 = Sunday … 7 = Saturday (Calendar), converted to JS 0…6.
     static func dow(_ d: Date, _ cal: Calendar) -> Int { cal.component(.weekday, from: d) - 1 }
 
-    public static func snooze(now: Date = Date(), calendar cal: Calendar = .current) -> [Preset] {
+    /// Snooze presets relative to `now`, at the user's own times (`times`: morning, evening,
+    /// weekend day and time). Presets that would be in the past (or redundant) are left out.
+    public static func snooze(now: Date = Date(), times: SnoozeTimes = .defaults, calendar cal: Calendar = .current) -> [Preset] {
         var out: [Preset] = []
         let hour = cal.component(.hour, from: now)
         let dow = dow(now, cal)
+        let morning = times.morningClock, evening = times.eveningClock, weekend = times.weekendClock
         if hour < 18 {
             let raw = now.addingTimeInterval(3 * 3600)
             let later = cal.dateInterval(of: .hour, for: raw)?.start ?? raw
@@ -35,17 +38,25 @@ public enum TimePresets {
                 out.append(.init(id: "laterToday", label: String(localized: "Later Today"), date: later))
             }
         }
-        if hour < 17 { out.append(.init(id: "thisEvening", label: String(localized: "This Evening"), date: at(now, 18, 0, cal))) }
-        out.append(.init(id: "tomorrow", label: String(localized: "Tomorrow"), date: at(days(now, 1, cal), defaultHour, 0, cal)))
-        if dow >= 1 && dow <= 4 {
-            out.append(.init(id: "thisWeekend", label: String(localized: "This Weekend"), date: at(days(now, 6 - dow, cal), 9, 0, cal)))
+        // At least an hour away, else it is hardly "this evening".
+        let tonight = at(now, evening.hour, evening.minute, cal)
+        if tonight.timeIntervalSince(now) > 3600 {
+            out.append(.init(id: "thisEvening", label: String(localized: "This Evening"), date: tonight))
         }
+        out.append(.init(id: "tomorrow", label: String(localized: "Tomorrow"), date: at(days(now, 1, cal), morning.hour, morning.minute, cal)))
+        // The coming weekend day, when it is at least two days away and still this week.
+        let weekendDay = times.weekend == .sun ? 0 : 6
+        let toWeekend = (weekendDay - dow + 7) % 7
         var toMonday = (8 - dow) % 7
         if toMonday == 0 { toMonday = 7 }
+        if toWeekend >= 2 && toWeekend < toMonday {
+            out.append(.init(id: "thisWeekend", label: String(localized: "This Weekend"), date: at(days(now, toWeekend, cal), weekend.hour, weekend.minute, cal)))
+        }
+        // Next Monday at least two days away, so "Next Week" never equals "Tomorrow".
         if toMonday < 2 { toMonday += 7 }
-        out.append(.init(id: "nextWeek", label: String(localized: "Next Week"), date: at(days(now, toMonday, cal), defaultHour, 0, cal)))
+        out.append(.init(id: "nextWeek", label: String(localized: "Next Week"), date: at(days(now, toMonday, cal), morning.hour, morning.minute, cal)))
         let month = cal.date(byAdding: .month, value: 1, to: now) ?? now
-        out.append(.init(id: "nextMonth", label: String(localized: "In a Month"), date: at(month, defaultHour, 0, cal)))
+        out.append(.init(id: "nextMonth", label: String(localized: "In a Month"), date: at(month, morning.hour, morning.minute, cal)))
         return out
     }
 

@@ -26,8 +26,7 @@ import type {
   Split,
   Tag,
   Template,
-  User,
-} from "@postern/protocol";
+  User, FlagColor } from "@postern/protocol";
 
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -75,6 +74,9 @@ export interface ThreadMeta {
   bumpedAt?: string;
   category: InboxCategory;
   screened: boolean;
+  /** Flag colour and due date chosen in Postern (while flagged). */
+  flagColor?: FlagColor;
+  flagDueAt?: string;
 }
 
 export interface DemoData {

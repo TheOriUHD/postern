@@ -1161,6 +1161,36 @@
         }
       }
     },
+    "A picture or initials next to each conversation. Not in compact rows." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bild oder Initialen neben jeder Unterhaltung. Nicht in kompakten Zeilen."
+          }
+        }
+      }
+    },
+    "A to Z" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bis Z"
+          }
+        }
+      }
+    },
+    "Add or remove the 1st to 9th tag" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. bis 9. Tag hinzufügen oder entfernen"
+          }
+        }
+      }
+    },
     "A few lines about this conversation, written on this Mac by Apple Intelligence" : {
       "localizations" : {
         "de" : {
@@ -1257,6 +1287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle archivieren"
+          }
+        }
+      }
+    },
+    "Archived %lld messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Nachrichten archiviert"
           }
         }
       }
@@ -1681,6 +1721,46 @@
         }
       }
     },
+    "Clear the Filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter aufheben"
+          }
+        }
+      }
+    },
+    "Compact rows show at most one line." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kompakte Zeilen zeigen höchstens eine Zeile."
+          }
+        }
+      }
+    },
+    "Couldn't empty Junk: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam konnte nicht geleert werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn't empty the Trash: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Papierkorb konnte nicht geleert werden: %@"
+          }
+        }
+      }
+    },
     "Conversations can only move to folders of their own mailbox." : {
       "localizations" : {
         "de" : {
@@ -1697,6 +1777,236 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Abos konnten nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Custom…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigenes …"
+          }
+        }
+      }
+    },
+    "Delete forever (Trash and Spam)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endgültig löschen (Papierkorb und Spam)"
+          }
+        }
+      }
+    },
+    "Deleted 1 conversation forever" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Unterhaltung endgültig gelöscht"
+          }
+        }
+      }
+    },
+    "Deleting forever works in Trash and Junk. Elsewhere, move to Trash first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endgültig löschen geht im Papierkorb und im Spam. Verschiebe es sonst zuerst in den Papierkorb."
+          }
+        }
+      }
+    },
+    "Due %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fällig %@"
+          }
+        }
+      }
+    },
+    "Due Date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fälligkeit"
+          }
+        }
+      }
+    },
+    "Due date removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fälligkeit entfernt"
+          }
+        }
+      }
+    },
+    "Due today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute fällig"
+          }
+        }
+      }
+    },
+    "Due tomorrow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen fällig"
+          }
+        }
+      }
+    },
+    "Due yesterday" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern fällig"
+          }
+        }
+      }
+    },
+    "Earlier This Month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Früher in diesem Monat"
+          }
+        }
+      }
+    },
+    "Empty Junk" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam leeren"
+          }
+        }
+      }
+    },
+    "Empty Junk…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam leeren …"
+          }
+        }
+      }
+    },
+    "Empty Trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papierkorb leeren"
+          }
+        }
+      }
+    },
+    "Empty Trash…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papierkorb leeren …"
+          }
+        }
+      }
+    },
+    "Evening" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abends"
+          }
+        }
+      }
+    },
+    "Filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter"
+          }
+        }
+      }
+    },
+    "Filter the List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste filtern"
+          }
+        }
+      }
+    },
+    "Filtered by: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gefiltert nach: %@"
+          }
+        }
+      }
+    },
+    "Flag" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markieren"
+          }
+        }
+      }
+    },
+    "Flag Due On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fällig am"
+          }
+        }
+      }
+    },
+    "Flagged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert"
+          }
+        }
+      }
+    },
+    "Flagged %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert: %@"
           }
         }
       }
@@ -1747,6 +2057,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für alle deine Geräte. Dieser Computer kann unten eine andere Sprache nutzen."
+          }
+        }
+      }
+    },
+    "From VIPs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von VIPs"
+          }
+        }
+      }
+    },
+    "Gmail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail"
+          }
+        }
+      }
+    },
+    "Gmail's single keys: E archives, J and K move, R replies." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einzeltasten von Gmail: E archiviert, J und K wechseln, R antwortet."
+          }
+        }
+      }
+    },
+    "Gray" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grau"
+          }
+        }
+      }
+    },
+    "Group by Date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Datum gruppieren"
+          }
+        }
+      }
+    },
+    "Group by date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Datum gruppieren"
+          }
+        }
+      }
+    },
+    "Group messages into conversations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachrichten zu Unterhaltungen gruppieren"
+          }
+        }
+      }
+    },
+    "Headings such as Today, Yesterday and Last Week when the list is sorted by date." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschriften wie Heute, Gestern und Letzte Woche, wenn die Liste nach Datum sortiert ist."
+          }
+        }
+      }
+    },
+    "Junk emptied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam geleert"
+          }
+        }
+      }
+    },
+    "Key %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste %lld"
+          }
+        }
+      }
+    },
+    "Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
           }
         }
       }
@@ -1937,6 +2357,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprache auf diesem Mac"
+          }
+        }
+      }
+    },
+    "Largest First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größte zuerst"
+          }
+        }
+      }
+    },
+    "Last Week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Woche"
+          }
+        }
+      }
+    },
+    "Lines of message text under the subject." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen Nachrichtentext unter dem Betreff."
+          }
+        }
+      }
+    },
+    "Long swipe left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langes Wischen nach links"
+          }
+        }
+      }
+    },
+    "Long swipe right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langes Wischen nach rechts"
           }
         }
       }
@@ -2281,6 +2751,46 @@
         }
       }
     },
+    "Message list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachrichtenliste"
+          }
+        }
+      }
+    },
+    "Morning" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgens"
+          }
+        }
+      }
+    },
+    "Moved %lld messages to Trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Nachrichten in den Papierkorb verschoben"
+          }
+        }
+      }
+    },
+    "Newest First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neueste zuerst"
+          }
+        }
+      }
+    },
     "Mark All as Read" : {
       "localizations" : {
         "de" : {
@@ -2311,6 +2821,16 @@
         }
       }
     },
+    "No Due Date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fälligkeit"
+          }
+        }
+      }
+    },
     "No mailing lists or newsletters in the last year." : {
       "localizations" : {
         "de" : {
@@ -2321,12 +2841,182 @@
         }
       }
     },
+    "No tag %lld yet. Tags are numbered in the sidebar's order." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Tag %lld. Tags sind in der Reihenfolge der Seitenleiste nummeriert."
+          }
+        }
+      }
+    },
+    "Nothing Matches the Filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts passt zum Filter"
+          }
+        }
+      }
+    },
     "Nothing from here is in your Inbox." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Davon ist nichts in deinem Posteingang."
+          }
+        }
+      }
+    },
+    "Oldest First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älteste zuerst"
+          }
+        }
+      }
+    },
+    "Only shortcuts with ⌘. For VoiceOver and keyboard tools that use the same keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Kurzbefehle mit ⌘. Für VoiceOver und Tastatur-Tools, die dieselben Tasten nutzen."
+          }
+        }
+      }
+    },
+    "Order" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reihenfolge"
+          }
+        }
+      }
+    },
+    "Outlook" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outlook"
+          }
+        }
+      }
+    },
+    "Outlook's keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tasten von Outlook"
+          }
+        }
+      }
+    },
+    "Outlook's keys: ⌘ with a letter, Delete, F1, F3. E is the only single letter." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tasten von Outlook: ⌘ mit einem Buchstaben, Entf, F1, F3. E ist der einzige einzelne Buchstabe."
+          }
+        }
+      }
+    },
+    "Permanently delete all %lld conversations in Junk?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Unterhaltungen im Spam endgültig löschen?"
+          }
+        }
+      }
+    },
+    "Permanently delete all %lld conversations in Trash?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Unterhaltungen im Papierkorb endgültig löschen?"
+          }
+        }
+      }
+    },
+    "Permanently delete everything in Junk?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles im Spam endgültig löschen?"
+          }
+        }
+      }
+    },
+    "Permanently delete everything in Trash?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles im Papierkorb endgültig löschen?"
+          }
+        }
+      }
+    },
+    "Permanently delete the conversation in Junk?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Unterhaltung im Spam endgültig löschen?"
+          }
+        }
+      }
+    },
+    "Permanently delete the conversation in Trash?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Unterhaltung im Papierkorb endgültig löschen?"
+          }
+        }
+      }
+    },
+    "Press F1 on any screen to see them all. ⌘K opens the command palette." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke auf jedem Bildschirm F1, um alle zu sehen. ⌘K öffnet die Befehlspalette."
+          }
+        }
+      }
+    },
+    "Preview lines" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschauzeilen"
+          }
+        }
+      }
+    },
+    "Same as a short swipe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie kurzes Wischen"
           }
         }
       }
@@ -2397,6 +3087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wie in deinem Konto"
+          }
+        }
+      }
+    },
+    "Saturday" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samstag"
           }
         }
       }
@@ -2567,6 +3267,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Sender pictures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absenderbilder"
+          }
+        }
+      }
+    },
+    "Smallest First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleinste zuerst"
+          }
+        }
+      }
+    },
+    "Snooze times" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiten zum Zurückstellen"
+          }
+        }
+      }
+    },
+    "Sort By" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortieren nach"
+          }
+        }
+      }
+    },
+    "Sort: %@, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortierung: %@, %@"
           }
         }
       }
@@ -2857,6 +3607,36 @@
         }
       }
     },
+    "Sunday" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonntag"
+          }
+        }
+      }
+    },
+    "Swiping most of the way across." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast ganz über die Zeile wischen."
+          }
+        }
+      }
+    },
+    "Tags in the order of the sidebar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags in der Reihenfolge der Seitenleiste."
+          }
+        }
+      }
+    },
     "Summaries need Apple Intelligence on this device." : {
       "localizations" : {
         "de" : {
@@ -3077,6 +3857,36 @@
         }
       }
     },
+    "This Evening." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute Abend."
+          }
+        }
+      }
+    },
+    "This Week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche"
+          }
+        }
+      }
+    },
+    "This Weekend." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Wochenende."
+          }
+        }
+      }
+    },
     "This message is in %@." : {
       "localizations" : {
         "de" : {
@@ -3103,6 +3913,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "To Me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An mich"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        }
+      }
+    },
+    "Tomorrow, Next Week and Next Month." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen, Nächste Woche und Nächsten Monat."
+          }
+        }
+      }
+    },
+    "Trash emptied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papierkorb geleert"
+          }
+        }
+      }
+    },
+    "Turn off to list every message on its own. Opening one still shows the whole conversation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschalten, um jede Nachricht einzeln aufzulisten. Beim Öffnen siehst du weiterhin die ganze Unterhaltung."
+          }
+        }
+      }
+    },
+    "Turn off to open every message of a conversation in full. Listing every message on its own needs a newer Hub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschalten, um jede Nachricht einer Unterhaltung ganz zu öffnen. Für eine Liste einzelner Nachrichten braucht es einen neueren Hub."
+          }
+        }
+      }
+    },
+    "Unflag" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markierung entfernen"
+          }
+        }
+      }
+    },
+    "Unflagged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markierung entfernt"
           }
         }
       }
@@ -3423,6 +4313,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI-Hilfe"
+          }
+        }
+      }
+    },
+    "Weekend starts on" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenende beginnt am"
+          }
+        }
+      }
+    },
+    "Weekend time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uhrzeit am Wochenende"
+          }
+        }
+      }
+    },
+    "When snoozed mail comes back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wann zurückgestellte Mails wiederkommen."
+          }
+        }
+      }
+    },
+    "With Attachments" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Anhängen"
           }
         }
       }
@@ -19323,6 +20253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Benutzer auf diesem Hub wird mit seinen Postfächern und Einstellungen gelöscht. Der Rest der Familie nutzt Postern+ weiter. Deine E-Mails bei deinen Anbietern bleiben unberührt."
+          }
+        }
+      }
+    },
+    "Z to A" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Z bis A"
           }
         }
       }

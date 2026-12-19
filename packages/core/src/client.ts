@@ -314,7 +314,7 @@ export class MailClient {
         this.recentThreads = head.threadMessages.map(([id]) => id);
         pages = await this.persistence.get<PersistedPage[]>(PERSIST_KEYS.pages);
       } else if (head.version === 2) {
-        const names = head.collections.filter((n) => COLLECTION_NAMES.includes(n) && n !== "thread" && n !== "message");
+        const names = head.collections.filter((n) => COLLECTION_NAMES.includes(n) && n !== "thread" && n !== "message" && n !== "messageRow");
         const [lists, buckets, savedPages] = await Promise.all([
           Promise.all(names.map((n) => this.persistence.get<unknown[]>(PERSIST_KEYS.collectionPrefix + n))),
           Promise.all(Array.from({ length: head.buckets }, (_, i) => this.persistence.get<ThreadSummary[]>(PERSIST_KEYS.threadsPrefix + i))),
@@ -881,7 +881,7 @@ export class MailClient {
 
     const collections: CollectionName[] = [];
     for (const name of COLLECTION_NAMES) {
-      if (name === "thread" || name === "message") continue;
+      if (name === "thread" || name === "message" || name === "messageRow") continue;
       collections.push(name);
       const v = this.store.version(name);
       if (saved.collections.get(name) === v) continue;

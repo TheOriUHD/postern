@@ -57,6 +57,32 @@ internal sealed class LiveSettings
         return c;
     }
 
+    /// <summary>A time ("HH:MM") that saves on change and follows the setting; <paramref name="clock"/> is the 12/24-hour clock to show.</summary>
+    public TimePicker Time(Func<string> get, Action<string> set, Func<string> clock, string name, string id)
+    {
+        static TimeSpan Span(string hhmm) => SettingsValidation.IsTime(hhmm) ? new(int.Parse(hhmm[..2]), int.Parse(hhmm[3..]), 0) : new(8, 0, 0);
+        var tp = new TimePicker { MinuteIncrement = 5, ClockIdentifier = clock(), SelectedTime = Span(get()), MinWidth = 0 };
+        SettingsUi.WithId(tp, id, name);
+        var quiet = false;
+        tp.SelectedTimeChanged += (s, e) =>
+        {
+            if (quiet || e.NewTime is not { } t) return;
+            var v = $"{t.Hours:00}:{t.Minutes:00}";
+            if (SettingsValidation.IsTime(v) && v != get()) set(v);
+        };
+        Add(() =>
+        {
+            var want = Span(get());
+            var c = clock();
+            if (tp.SelectedTime == want && tp.ClockIdentifier == c) return;
+            quiet = true;
+            tp.ClockIdentifier = c;
+            tp.SelectedTime = want;
+            quiet = false;
+        });
+        return tp;
+    }
+
     /// <summary>A switch that saves on change and follows the setting.</summary>
     public ToggleSwitch Switch(Func<bool> get, Action<bool> set, string name, string? id = null)
     {

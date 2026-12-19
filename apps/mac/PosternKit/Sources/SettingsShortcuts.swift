@@ -11,6 +11,32 @@ public enum SettingsShortcuts {
         public var keys: String
         public var alt: [String] = []
         public var rebindable = true
+        /// Keys in the Outlook set as on a Mac (first = the one shown); empty: no key there.
+        public var outlook: [String] = []
+        /// Only in the Outlook set (Shift+Delete deletes forever).
+        public var outlookOnly = false
+
+        /// The keys this action has in a set before the user's own: the shown one first.
+        public func keys(in set: KeySet) -> [String] {
+            if set == .outlook { return outlook }
+            if outlookOnly { return [] }
+            return ([keys] + alt).filter { !$0.isEmpty }
+        }
+    }
+
+    /// The key sets: Gmail's ("default"), Outlook's, or none of the single keys ("off").
+    public enum KeySet: String, Sendable, Hashable, CaseIterable {
+        case gmail = "default", outlook, off
+
+        public init(setting: String) { self = KeySet(rawValue: setting) ?? .gmail }
+
+        public var label: String {
+            switch self {
+            case .gmail: String(localized: "Gmail")
+            case .outlook: String(localized: "Outlook")
+            case .off: String(localized: "Off")
+            }
+        }
     }
 
     public static let groups = ["Navigation", "Conversation", "Compose", "Go to", "App"]
@@ -27,32 +53,36 @@ public enum SettingsShortcuts {
     }
 
     public static let all: [Def] = [
-        Def(id: "nav.next", label: String(localized: "Next conversation"), group: "Navigation", keys: "j"),
-        Def(id: "nav.prev", label: String(localized: "Previous conversation"), group: "Navigation", keys: "k"),
+        Def(id: "nav.next", label: String(localized: "Next conversation"), group: "Navigation", keys: "j", outlook: ["arrowdown"]),
+        Def(id: "nav.prev", label: String(localized: "Previous conversation"), group: "Navigation", keys: "k", outlook: ["arrowup"]),
         Def(id: "nav.open", label: String(localized: "Open conversation"), group: "Navigation", keys: "o"),
         Def(id: "nav.back", label: String(localized: "Back to list"), group: "Navigation", keys: "u"),
-        Def(id: "nav.search", label: String(localized: "Search"), group: "Navigation", keys: "/"),
+        Def(id: "nav.search", label: String(localized: "Search"), group: "Navigation", keys: "/", outlook: ["mod+e", "f3"]),
         Def(id: "select.toggle", label: String(localized: "Select conversation"), group: "Navigation", keys: "x"),
-        Def(id: "select.all", label: String(localized: "Select all"), group: "Navigation", keys: "mod+a"),
-        Def(id: "thread.archive", label: String(localized: "Archive"), group: "Conversation", keys: "e"),
-        Def(id: "thread.trash", label: "Move to Trash", group: "Conversation", keys: "#"),
+        Def(id: "select.all", label: String(localized: "Select all"), group: "Navigation", keys: "mod+a", outlook: ["mod+a"]),
+        // A Mac's ⌫ deletes in Outlook for Mac; only E archives there.
+        Def(id: "thread.archive", label: String(localized: "Archive"), group: "Conversation", keys: "e", outlook: ["e"]),
+        Def(id: "thread.trash", label: "Move to Trash", group: "Conversation", keys: "#", outlook: ["backspace", "delete"]),
+        Def(id: "thread.deleteForever", label: String(localized: "Delete forever (Trash and Spam)"), group: "Conversation", keys: "",
+            outlook: ["shift+backspace", "shift+delete"], outlookOnly: true),
         Def(id: "thread.spam", label: String(localized: "Report spam"), group: "Conversation", keys: "!"),
-        Def(id: "thread.star", label: String(localized: "Star or unstar"), group: "Conversation", keys: "s"),
+        Def(id: "thread.star", label: String(localized: "Star or unstar"), group: "Conversation", keys: "s", outlook: ["mod+shift+l"]),
         Def(id: "thread.snooze", label: String(localized: "Snooze"), group: "Conversation", keys: "h"),
         Def(id: "thread.followUp", label: String(localized: "Set a follow-up"), group: "Conversation", keys: "shift+h"),
         Def(id: "thread.pin", label: String(localized: "Pin or unpin"), group: "Conversation", keys: "p"),
         Def(id: "thread.mute", label: String(localized: "Mute"), group: "Conversation", keys: "m"),
-        Def(id: "thread.move", label: String(localized: "Move to folder"), group: "Conversation", keys: "v"),
+        Def(id: "thread.move", label: String(localized: "Move to folder"), group: "Conversation", keys: "v", outlook: ["mod+shift+v"]),
         Def(id: "thread.tag", label: String(localized: "Tag"), group: "Conversation", keys: "l"),
-        Def(id: "thread.read", label: String(localized: "Mark as read"), group: "Conversation", keys: "shift+i"),
-        Def(id: "thread.unread", label: String(localized: "Mark as unread"), group: "Conversation", keys: "shift+u"),
-        Def(id: "app.undo", label: String(localized: "Undo the last action"), group: "Conversation", keys: "z", alt: ["mod+z"]),
-        Def(id: "thread.reply", label: String(localized: "Reply"), group: "Compose", keys: "r"),
-        Def(id: "thread.replyAll", label: String(localized: "Reply all"), group: "Compose", keys: "a"),
-        Def(id: "thread.forward", label: String(localized: "Forward"), group: "Compose", keys: "f"),
-        Def(id: "compose.new", label: String(localized: "New message"), group: "Compose", keys: "c"),
-        Def(id: "compose.send", label: String(localized: "Send"), group: "Compose", keys: "mod+enter", rebindable: false),
-        Def(id: "go.inbox", label: String(localized: "Go to Inbox"), group: "Go to", keys: "g i"),
+        Def(id: "thread.read", label: String(localized: "Mark as read"), group: "Conversation", keys: "shift+i", outlook: ["mod+t"]),
+        Def(id: "thread.unread", label: String(localized: "Mark as unread"), group: "Conversation", keys: "shift+u", outlook: ["mod+u"]),
+        Def(id: "app.undo", label: String(localized: "Undo the last action"), group: "Conversation", keys: "z", alt: ["mod+z"], outlook: ["mod+z"]),
+        Def(id: "thread.reply", label: String(localized: "Reply"), group: "Compose", keys: "r", outlook: ["mod+r"]),
+        Def(id: "thread.replyAll", label: String(localized: "Reply all"), group: "Compose", keys: "a", outlook: ["mod+shift+r"]),
+        // ⌘F stays Find on a Mac.
+        Def(id: "thread.forward", label: String(localized: "Forward"), group: "Compose", keys: "f", outlook: ["mod+shift+f"]),
+        Def(id: "compose.new", label: String(localized: "New message"), group: "Compose", keys: "c", outlook: ["mod+n"]),
+        Def(id: "compose.send", label: String(localized: "Send"), group: "Compose", keys: "mod+enter", rebindable: false, outlook: ["mod+enter"]),
+        Def(id: "go.inbox", label: String(localized: "Go to Inbox"), group: "Go to", keys: "g i", outlook: ["mod+shift+i"]),
         Def(id: "go.starred", label: String(localized: "Go to Starred"), group: "Go to", keys: "g s"),
         Def(id: "go.snoozed", label: String(localized: "Go to Snoozed"), group: "Go to", keys: "g z"),
         Def(id: "go.sent", label: String(localized: "Go to Sent"), group: "Go to", keys: "g t"),
@@ -60,34 +90,45 @@ public enum SettingsShortcuts {
         Def(id: "go.archive", label: String(localized: "Go to Archive"), group: "Go to", keys: "g e"),
         Def(id: "go.all", label: String(localized: "Go to All mail"), group: "Go to", keys: "g a"),
         Def(id: "go.settings", label: String(localized: "Open settings"), group: "Go to", keys: "g ,"),
-        Def(id: "app.palette", label: String(localized: "Command palette"), group: "App", keys: "mod+k"),
-        Def(id: "app.help", label: String(localized: "Keyboard shortcuts"), group: "App", keys: "?"),
-        Def(id: "app.sidebar", label: String(localized: "Show or hide the sidebar"), group: "App", keys: "mod+.", alt: ["mod+\\"]),
+        Def(id: "app.palette", label: String(localized: "Command palette"), group: "App", keys: "mod+k", outlook: ["mod+k"]),
+        Def(id: "app.help", label: String(localized: "Keyboard shortcuts"), group: "App", keys: "?", outlook: ["f1"]),
+        Def(id: "app.sidebar", label: String(localized: "Show or hide the sidebar"), group: "App", keys: "mod+.", alt: ["mod+\\"], outlook: ["mod+."]),
     ]
 
     /// Keys that always do the same thing and can't be changed.
     public static let fixed: [Def] = [
         Def(id: "fixed.enter", label: String(localized: "Open the highlighted conversation"), group: "Navigation", keys: "enter", rebindable: false),
         Def(id: "fixed.esc", label: String(localized: "Clear the selection, then close the conversation"), group: "Navigation", keys: "esc", rebindable: false),
+        // 1 to 9: shown as one row; every digit is taken (see `conflict`).
+        Def(id: "fixed.tags", label: String(localized: "Add or remove the 1st to 9th tag"), group: "Conversation", keys: "1", rebindable: false),
     ]
+
+    /// The tag a digit key toggles: 1 → the first tag (index 0) … 9; nil for anything else.
+    public static func tagIndex(_ combo: String) -> Int? {
+        guard combo.count == 1, let n = Int(combo), (1...9).contains(n) else { return nil }
+        return n - 1
+    }
 
     public static func steps(_ keys: String) -> [String] { keys.split(whereSeparator: \.isWhitespace).map(String.init) }
 
-    /// The keys in effect for each action ("" = removed).
-    public static func bindings(_ custom: [String: String]) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: all.map { ($0.id, custom[$0.id] ?? $0.keys) })
+    /// The actions a set has (Delete forever only in Outlook's).
+    public static func defs(in set: KeySet) -> [Def] { all.filter { !$0.outlookOnly || set == .outlook } }
+
+    /// The keys in effect for each action ("" = removed or none in this set). The user's own
+    /// keys apply on top of either set.
+    public static func bindings(_ custom: [String: String], set: KeySet = .gmail) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: defs(in: set).map { ($0.id, custom[$0.id] ?? $0.keys(in: set).first ?? "") })
     }
 
     /// Every active binding, extra default keys included.
-    public static func allBindings(_ custom: [String: String]) -> [(id: String, keys: String)] {
+    public static func allBindings(_ custom: [String: String], set: KeySet = .gmail) -> [(id: String, keys: String)] {
         var out: [(String, String)] = []
-        for s in all {
+        for s in defs(in: set) {
             if let own = custom[s.id] {
                 if !own.isEmpty { out.append((s.id, own)) }
                 continue
             }
-            out.append((s.id, s.keys))
-            for a in s.alt { out.append((s.id, a)) }
+            for k in s.keys(in: set) { out.append((s.id, k)) }
         }
         return out.map { (id: $0.0, keys: $0.1) }
     }
@@ -101,10 +142,11 @@ public enum SettingsShortcuts {
     }
 
     /// The action that already uses `keys`, other than `id` (or a fixed key's id); nil when free.
-    public static func conflict(for id: String, keys: String, custom: [String: String]) -> String? {
+    public static func conflict(for id: String, keys: String, custom: [String: String], set: KeySet = .gmail) -> String? {
         guard !keys.isEmpty else { return nil }
-        for f in fixed where collide(f.keys, keys) { return f.id }
-        for b in allBindings(custom) where b.id != id && collide(b.keys, keys) { return b.id }
+        for f in fixed where f.id != "fixed.tags" && collide(f.keys, keys) { return f.id }
+        if set != .off, let first = steps(keys).first, tagIndex(first) != nil { return "fixed.tags" }
+        for b in allBindings(custom, set: set) where b.id != id && collide(b.keys, keys) { return b.id }
         return nil
     }
 
@@ -115,7 +157,8 @@ public enum SettingsShortcuts {
     /// Display tokens: "mod+k" → ["⌘", "K"]; "g i" → ["G", "then", "I"].
     public static func display(_ keys: String) -> [String] {
         let names = ["mod": "⌘", "shift": "⇧", "alt": "⌥", "enter": "↩", "esc": String(localized: "Esc"), "arrowup": "↑", "arrowdown": "↓",
-                     "arrowleft": "←", "arrowright": "→", "backspace": "⌫", "delete": "⌦", "space": String(localized: "Space")]
+                     "arrowleft": "←", "arrowright": "→", "backspace": "⌫", "delete": "⌦", "space": String(localized: "Space"),
+                     "f1": "F1", "f3": "F3"]
         var out: [String] = []
         for (i, step) in steps(keys).enumerated() {
             if i > 0 { out.append("then") }

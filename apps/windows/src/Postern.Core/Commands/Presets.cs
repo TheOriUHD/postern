@@ -12,9 +12,19 @@ public static class Presets
 
     private static DateTime At(DateTime d, int hour, int minute = 0) => new(d.Year, d.Month, d.Day, hour, minute, 0, d.Kind);
 
-    /// <summary>Snooze presets relative to <paramref name="now"/>; ones in the past or redundant are left out.</summary>
-    public static List<TimePreset> Snooze(DateTime now)
+    /// <summary>
+    /// Snooze presets relative to <paramref name="now"/>, at the person's snooze times (Settings →
+    /// Reading → Snooze times; defaults 08:00, 18:00, Saturday 09:00); ones in the past or redundant
+    /// are left out. Later today: +3 h on the hour. This evening: today at the evening time, until an
+    /// hour before it. Tomorrow and In a month: the morning time. This weekend: the next weekend day
+    /// (two to six days ahead, not on a weekend) at its time. Next week: Monday at the morning time.
+    /// </summary>
+    public static List<TimePreset> Snooze(DateTime now, Settings.SnoozeTimes? times = null)
     {
+        times ??= Settings.SnoozeTimes.Default;
+        var (mh, mm) = Settings.SnoozeTimes.Parse(times.Morning);
+        var (eh, em) = Settings.SnoozeTimes.Parse(times.Evening);
+        var (wh, wm) = Settings.SnoozeTimes.Parse(times.WeekendTime);
         var o = new List<TimePreset>();
         var hour = now.Hour;
         var dow = (int)now.DayOfWeek; // 0 Sun … 6 Sat
@@ -24,14 +34,17 @@ public static class Presets
             later = new DateTime(later.Year, later.Month, later.Day, later.Hour, 0, 0, later.Kind);
             if (later.Hour >= hour + 2 && later.Day == now.Day) o.Add(new("laterToday", Loc.Get("Preset_LaterToday"), later));
         }
-        if (hour < 17) o.Add(new("thisEvening", Loc.Get("Preset_ThisEvening"), At(now, 18)));
-        o.Add(new("tomorrow", Loc.Get("Preset_Tomorrow"), At(now.AddDays(1), DefaultHour)));
-        if (dow is >= 1 and <= 4) o.Add(new("thisWeekend", Loc.Get("Preset_ThisWeekend"), At(now.AddDays(6 - dow), 9)));
+        var evening = At(now, eh, em);
+        if (now < evening.AddHours(-1) && o.All(p => p.Local != evening)) o.Add(new("thisEvening", Loc.Get("Preset_ThisEvening"), evening));
+        o.Add(new("tomorrow", Loc.Get("Preset_Tomorrow"), At(now.AddDays(1), mh, mm)));
+        var toWeekend = ((int)times.WeekendDay - dow + 7) % 7;
+        if (now.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && toWeekend is >= 2 and <= 6)
+            o.Add(new("thisWeekend", Loc.Get("Preset_ThisWeekend"), At(now.AddDays(toWeekend), wh, wm)));
         var toMonday = (8 - dow) % 7;
         if (toMonday == 0) toMonday = 7;
         if (toMonday < 2) toMonday += 7;
-        o.Add(new("nextWeek", Loc.Get("Preset_NextWeek"), At(now.AddDays(toMonday), DefaultHour)));
-        o.Add(new("nextMonth", Loc.Get("Preset_InAMonth"), At(now.AddMonths(1), DefaultHour)));
+        o.Add(new("nextWeek", Loc.Get("Preset_NextWeek"), At(now.AddDays(toMonday), mh, mm)));
+        o.Add(new("nextMonth", Loc.Get("Preset_InAMonth"), At(now.AddMonths(1), mh, mm)));
         return o;
     }
 

@@ -16,6 +16,16 @@ struct PosternApp: App {
         let s = AppSession(deviceName: DeviceName.current)
         _session = State(initialValue: s)
         AppDelegate.session = s
+        #if DEBUG
+        DevDemo.start(s)
+        #endif
+    }
+
+    private var opensMailWindow: Bool {
+        #if DEBUG
+        if DevDemo.requested { return true }
+        #endif
+        return session.hasSavedSession
     }
 
     var body: some Scene {
@@ -24,7 +34,7 @@ struct PosternApp: App {
                 .environment(session)
         }
         .defaultSize(width: 1320, height: 820)
-        .defaultLaunchBehavior(session.hasSavedSession ? .presented : .suppressed)
+        .defaultLaunchBehavior(opensMailWindow ? .presented : .suppressed)
         .commands {
             SidebarCommands()
             ToolbarCommands()
@@ -57,7 +67,7 @@ struct PosternApp: App {
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
-        .defaultLaunchBehavior(session.hasSavedSession ? .suppressed : .presented)
+        .defaultLaunchBehavior(opensMailWindow ? .suppressed : .presented)
         .restorationBehavior(.disabled)
         .defaultPosition(.center)
 
@@ -129,7 +139,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let s = Self.session {
             RemotePush.shared.session = s
             SystemIntegration.shared.start(session: s)
-            if s.hasSavedSession { Task { await s.resume() } }
+            #if DEBUG
+            let demo = DevDemo.requested
+            #else
+            let demo = false
+            #endif
+            if s.hasSavedSession && !demo { Task { await s.resume() } }
         }
         #if DEBUG
         SettingsDevLaunch.openIfAsked()
@@ -195,6 +210,19 @@ enum DevSession {
               let hub = HubSignIn.normalizeHubAddress(raw) else { return }
         let s = StoredSession(hubURL: hub.absoluteString, token: token, hubName: "Development Hub")
         try? SessionKeychain.standard.save(s)
+    }
+}
+
+/// Development only: POSTERN_DEV_DEMO=<path to a DemoHub snapshot, e.g. apps/ios/Resources/demo.json>
+/// opens the app on the built-in demo data instead of a Hub (no sign-in, nothing leaves the Mac).
+@MainActor
+enum DevDemo {
+    static var requested: Bool { ProcessInfo.processInfo.environment["POSTERN_DEV_DEMO"] != nil }
+
+    static func start(_ session: AppSession) {
+        guard let path = ProcessInfo.processInfo.environment["POSTERN_DEV_DEMO"],
+              let data = FileManager.default.contents(atPath: path), let demo = DemoHub(snapshot: data) else { return }
+        Task { await session.startDemo(demo) }
     }
 }
 #endif

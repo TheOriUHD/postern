@@ -2,6 +2,9 @@ import Foundation
 import Observation
 
 /// One conversation list, paged from GET /api/v1/threads and kept current from the change feed.
+/// Each (view, sort, order, filters, unit) is its own list: `query` says which. In message lists
+/// (conversations off) rows are keyed by `rowKey` (the message) and the list is read again after
+/// changes instead of being patched.
 @MainActor
 @Observable
 public final class ThreadListStore {
@@ -44,7 +47,7 @@ public final class ThreadListStore {
             let page = try await store.api.threads(query, limit: Self.pageSize)
             guard gen == generation else { return }
             threads = page.threads
-            store.remember(page.threads)
+            remember(page.threads)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
             error = nil
@@ -65,9 +68,9 @@ public final class ThreadListStore {
         do {
             let page = try await store.api.threads(query, cursor: cursor, limit: Self.pageSize)
             guard gen == generation else { return }
-            let known = Set(threads.map(\.id))
-            threads.append(contentsOf: page.threads.filter { !known.contains($0.id) })
-            store.remember(page.threads)
+            let known = Set(threads.map(\.rowKey))
+            threads.append(contentsOf: page.threads.filter { !known.contains($0.rowKey) })
+            remember(page.threads)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
@@ -124,29 +127,77 @@ public final class ThreadListStore {
         let gen = generation
         guard let page = try? await store.api.threads(query, limit: limit), gen == generation else { return }
         threads = page.threads
-        store.remember(page.threads)
+        remember(page.threads)
         nextCursor = page.nextCursor
         hasMore = page.nextCursor != nil
         error = nil
         loaded = true
     }
 
-    /// Drops threads from the list at once (Archive, Trash); the feed confirms.
-    public func remove(_ ids: Set<ID>) {
-        threads.removeAll { ids.contains($0.id) }
+    /// True for a message list (conversations off).
+    public var isMessageList: Bool { query.messageRows }
+
+    /// Message rows carry their own counts and folders: they only tell the store about
+    /// conversations it hasn't seen (the "before" for undo of conversation-wide actions).
+    private func remember(_ rows: [ThreadSummary]) {
+        if isMessageList {
+            store.remember(rows.filter { store.cachedThread($0.id) == nil })
+        } else {
+            store.remember(rows)
+        }
     }
 
-    /// Applies a local change before the feed confirms it.
-    public func update(_ ids: Set<ID>, _ change: (inout ThreadSummary) -> Void) {
-        for i in threads.indices where ids.contains(threads[i].id) { change(&threads[i]) }
+    /// Drops rows from the list at once (Archive, Trash); the feed confirms. `ids` are row keys
+    /// or conversation ids (a conversation id takes all of its message rows).
+    public func remove(_ ids: Set<ID>) {
+        threads.removeAll { ids.contains($0.rowKey) || ids.contains($0.id) }
     }
+
+    /// Applies a local change before the feed confirms it (row keys or conversation ids).
+    public func update(_ ids: Set<ID>, _ change: (inout ThreadSummary) -> Void) {
+        for i in threads.indices where ids.contains(threads[i].rowKey) || ids.contains(threads[i].id) { change(&threads[i]) }
+    }
+
+    /// The row with this key.
+    public func row(_ key: ID) -> ThreadSummary? { threads.first { $0.rowKey == key } }
+
+    /// Reads the list again shortly (after changes a message list can't patch itself).
+    public func refreshSoon() { scheduleRefresh() }
 
     private func handle(_ e: MailStore.ThreadEvent) {
+        if isMessageList {
+            // Conversation-wide state shows on every message row at once; the rest comes with
+            // reading the list again.
+            switch e {
+            case .upsert(let t):
+                guard threads.contains(where: { $0.id == t.id }) || query.view != "search" else { return }
+                for i in threads.indices where threads[i].id == t.id {
+                    threads[i].pinned = t.pinned
+                    threads[i].muted = t.muted
+                    threads[i].tagIds = t.tagIds
+                    threads[i].snoozedUntil = t.snoozedUntil
+                    threads[i].followUpAt = t.followUpAt
+                }
+                scheduleRefresh()
+            case .delete(let id):
+                threads.removeAll { $0.id == id }
+            case .invalidate:
+                scheduleRefresh()
+            }
+            return
+        }
         switch e {
         case .upsert(let t):
             if let i = threads.firstIndex(where: { $0.id == t.id }) {
                 if query.mayContain(t, folders: store.folderIndex) {
-                    let moved = threads[i].sortKey != t.sortKey || threads[i].pinned != t.pinned
+                    let old = threads[i]
+                    var moved = old.sortKey != t.sortKey || old.pinned != t.pinned
+                    switch query.effectiveSort {
+                    case .date: break
+                    case .from: moved = moved || ListOrdering.senderKey(old) != ListOrdering.senderKey(t)
+                    case .subject: moved = moved || ListOrdering.subjectKey(old) != ListOrdering.subjectKey(t)
+                    case .size: moved = moved || old.size != t.size
+                    }
                     threads[i] = t
                     if moved { scheduleRefresh() }
                 } else {

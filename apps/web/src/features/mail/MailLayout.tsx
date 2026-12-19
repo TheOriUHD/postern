@@ -8,6 +8,7 @@ import { useMC } from "../../app/session";
 import { isLocalView, ui, useMailRoute } from "../../app/ui";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { cx } from "../../components/ui";
+import { t } from "../../lib/i18n";
 import { ComposerView, preloadComposer } from "../compose/LazyComposer";
 import { bodyFromText } from "../compose/shared";
 import { compose, openCompose } from "../compose/store";
@@ -97,6 +98,7 @@ export function MailLayout() {
 
   return (
     <div className={cx("app", collapsed && "is-collapsed", sidebarOpen && "is-drawer-open", `pane-${pane}`, hasThread && "has-thread", local && "is-local", !!desktop && "is-desktop", isMacDesktop && "is-desktop-mac")}>
+      {!welcome && <SkipLinks message={hasThread && !local} />}
       <div className="sidebar-wrap" inert={!sidebarOpen && collapsed ? true : undefined}>
         <ErrorBoundary variant="pane">
           <Sidebar />
@@ -124,5 +126,46 @@ export function MailLayout() {
       <Pickers />
       {/* Phones get "New message" in the list header (it no longer floats over the rows). */}
     </div>
+  );
+}
+
+/** Move keyboard focus to an element (made focusable for the moment if it isn't). */
+function focusTarget(selector: string): void {
+  const el = document.querySelector<HTMLElement>(selector);
+  if (!el) return;
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  el.focus();
+}
+
+/**
+ * The first things Tab reaches: jump past the sidebar to the list, or to the open message.
+ * Hidden until focused.
+ */
+function SkipLinks({ message }: { message: boolean }) {
+  return (
+    <nav className="skip-links" aria-label={t("Skip links")}>
+      <a
+        href="#message-list"
+        className="skip-link"
+        onClick={(e) => {
+          e.preventDefault();
+          focusTarget(".list-scroll");
+        }}
+      >
+        {t("Skip to message list")}
+      </a>
+      {message && (
+        <a
+          href="#message"
+          className="skip-link"
+          onClick={(e) => {
+            e.preventDefault();
+            focusTarget(".reading-scroll");
+          }}
+        >
+          {t("Skip to message")}
+        </a>
+      )}
+    </nav>
   );
 }

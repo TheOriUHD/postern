@@ -439,6 +439,24 @@ public final class MailStore {
         scheduleCounts()
     }
 
+    /// Changes account settings from a mail window (list order, quick list options): shown at
+    /// once (`apply`), then sent to the Hub; put back and thrown when the Hub refuses.
+    public func updateAccount(_ patch: SettingsPatch, apply: (inout AccountSettings) -> Void) async throws {
+        let before = settings
+        var next = settings
+        apply(&next)
+        settings = next
+        do {
+            _ = try await api.updateSettings(patch)
+        } catch {
+            settings = before
+            throw error
+        }
+    }
+
+    /// Whether the Hub has a capability ("listPower", …).
+    public func has(_ capability: String) -> Bool { hub?.has(capability) ?? false }
+
     /// The Settings window changed this Mac's settings.
     public func noteDeviceSettings(_ d: SettingsDevice) {
         deviceSettings = d

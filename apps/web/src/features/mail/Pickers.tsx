@@ -4,7 +4,8 @@ import { Check, Folder as FolderIcon, FolderPlus, Plus } from "lucide-react";
 import { Dialog as RDialog } from "radix-ui";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useCollection, useSorted } from "../../app/hooks";
+import { useCollection, useSettings, useSorted } from "../../app/hooks";
+import { Keys } from "../../components/ui";
 import { useMC } from "../../app/session";
 import { ui } from "../../app/ui";
 import { errorText } from "../../lib/errors";
@@ -15,6 +16,7 @@ import { useThreadActions } from "./actions";
 import { isMoveTarget, readRecents, recentTargets } from "./folderModel";
 import { FolderDialogs, folderUi, useFolderOps } from "./FolderMenu";
 import { refocusMail } from "./focus";
+import { rowSummary, rowThreadId } from "./rows";
 import { wordPrefixScore } from "./searchModel";
 
 function Shell({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
@@ -42,7 +44,7 @@ function MovePicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [recents] = useState(readRecents);
   // The conversations' own mailboxes first; the others follow (moving there copies the mail over).
-  const own = useMemo(() => new Set(ids.flatMap((id) => mc.store.get("thread", id)?.mailboxIds ?? [])), [ids, mc]);
+  const own = useMemo(() => new Set(ids.flatMap((id) => rowSummary(mc.store, id)?.mailboxIds ?? [])), [ids, mc]);
   const groups = useMemo(() => [...mailboxes].sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id))), [mailboxes, own]);
   const recent = useMemo(() => recentTargets(recents, folderMap), [recents, folderMap]);
   const home = groups.find((m) => own.has(m.id)) ?? groups[0];
@@ -115,8 +117,11 @@ function TagPicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
   const mc = useMC();
   const actions = useThreadActions();
   const tags = useSorted("tag");
+  const settings = useSettings();
+  // Tags 1–9 toggle with the number keys (not while shortcuts are off).
+  const digits = settings.shortcuts !== "off";
   const [q, setQ] = useState("");
-  const has = (tagId: ID) => ids.every((id) => mc.store.get("thread", id)?.tagIds.includes(tagId));
+  const has = (tagId: ID) => ids.every((id) => mc.store.get("thread", rowThreadId(mc.store, id))?.tagIds.includes(tagId));
   const exact = tags.some((tg) => tg.name.toLowerCase() === q.trim().toLowerCase());
   const create = async () => {
     const name = q.trim();
@@ -136,7 +141,7 @@ function TagPicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
       <Command.Input className="cmdk-input" placeholder={t("Tag with…")} autoFocus value={q} onValueChange={setQ} />
       <Command.List className="cmdk-list">
         <Command.Empty className="cmdk-empty">{tags.length ? t("No tag with that name") : t("No tags yet. Type a name to create one.")}</Command.Empty>
-        {tags.map((tg) => (
+        {tags.map((tg, i) => (
           <Command.Item
             key={tg.id}
             value={tg.name}
@@ -149,6 +154,7 @@ function TagPicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
             <span className="dot" style={{ "--dot": tg.color } as React.CSSProperties} />
             <span style={{ flex: 1 }}>{tg.name}</span>
             {has(tg.id) && <Check className="cmdk-icon" />}
+            {digits && i < 9 && <Keys keys={String(i + 1)} className="cmdk-key" />}
           </Command.Item>
         ))}
         {q.trim() && !exact && (
@@ -183,6 +189,7 @@ function PickerShell() {
     followUp: t("Set a follow-up"),
     move: n > 1 ? plural(n, "Move {n} conversation to a folder", "Move {n} conversations to a folder") : t("Move to folder"),
     tag: n > 1 ? plural(n, "Tag {n} conversation", "Tag {n} conversations") : t("Tag"),
+    flagDue: t("Due date"),
   };
   return (
     <Shell title={titles[kind]} onClose={close}>
@@ -203,6 +210,16 @@ function PickerShell() {
           onPick={(d, label) => {
             close();
             actions.followUp(threadIds, d, label);
+          }}
+        />
+      )}
+      {kind === "flagDue" && (
+        <WhenPicker
+          title={t("Flag due on…")}
+          presets="due"
+          onPick={(d, label) => {
+            close();
+            actions.flagWith(threadIds, { dueAt: d.toISOString() }, t("Due {when}", { when: label }));
           }}
         />
       )}

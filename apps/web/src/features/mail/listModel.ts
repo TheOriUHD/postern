@@ -12,6 +12,19 @@ export type ListItem = { kind: "header"; key: string; label: string } | { kind: 
 export const ROW_HEIGHT = { comfortable: 82, compact: 40 } as const;
 export const HEADER_HEIGHT = 30;
 
+/** One more line of preview text under the subject. */
+export const PREVIEW_LINE_HEIGHT = 17;
+
+/**
+ * A row's height: compact rows are one line whatever the preview setting; comfortable rows grow
+ * by a line of preview text each (0–3, the default 1 line is ROW_HEIGHT.comfortable).
+ */
+export function rowHeight(density: "comfortable" | "compact", previewLines: number): number {
+  if (density === "compact") return ROW_HEIGHT.compact;
+  const lines = Math.max(0, Math.min(3, Math.round(previewLines)));
+  return ROW_HEIGHT.comfortable + (lines - 1) * PREVIEW_LINE_HEIGHT;
+}
+
 /** How many rows at the top are pinned (the inbox shows them under their own heading). */
 export function pinnedPrefix(ids: readonly ID[], isPinned: (id: ID) => boolean): number {
   let n = 0;
@@ -22,15 +35,47 @@ export function pinnedPrefix(ids: readonly ID[], isPinned: (id: ID) => boolean):
   return n;
 }
 
-/** Rows plus the section headers between them. */
-export function buildItems(ids: readonly ID[], pinned: number, labels: { pinned: string; rest: string }): ListItem[] {
+/**
+ * Rows plus the section headers between them: "Pinned" above the pinned rows, then either one
+ * "Everything else" header or, with `group`, a header whenever the group changes (date groups:
+ * "Today", "Yesterday", "Last week"…). `group` returns null for a row that starts no group.
+ */
+export function buildItems(ids: readonly ID[], pinned: number, labels: { pinned: string; rest: string }, group?: (id: ID) => { key: string; label: string } | null): ListItem[] {
   const out: ListItem[] = [];
   if (pinned > 0) out.push({ kind: "header", key: "h:pinned", label: labels.pinned });
+  let last: string | null = null;
   for (let i = 0; i < ids.length; i++) {
-    if (pinned > 0 && i === pinned) out.push({ kind: "header", key: "h:rest", label: labels.rest });
+    if (group && i >= pinned) {
+      const g = group(ids[i]!);
+      if (g && g.key !== last) {
+        out.push({ kind: "header", key: `h:${g.key}`, label: g.label });
+        last = g.key;
+      }
+    } else if (pinned > 0 && i === pinned) out.push({ kind: "header", key: "h:rest", label: labels.rest });
     out.push({ kind: "row", key: ids[i]!, id: ids[i]! });
   }
   return out;
+}
+
+/**
+ * Each row's 1-based place among the rows (headers don't count), by item index: what
+ * aria-posinset says. Index of a header: 0.
+ */
+export function rowPositions(items: readonly ListItem[]): number[] {
+  const out: number[] = new Array(items.length);
+  let n = 0;
+  for (let i = 0; i < items.length; i++) out[i] = items[i]!.kind === "row" ? ++n : 0;
+  return out;
+}
+
+/**
+ * What aria-setsize says: the total when known (all loaded, or counted by the Hub), else -1
+ * while more pages can still load.
+ */
+export function setSize(loaded: number, total: number | undefined, complete: boolean): number {
+  if (complete) return loaded;
+  if (typeof total === "number" && total >= loaded) return total;
+  return -1;
 }
 
 /** Index of a conversation's item, or -1. */
@@ -170,10 +215,11 @@ export function neighbours(listIds: readonly ID[], id: ID | null | undefined): I
  * How many conversations a view holds in all, when that is known: from the counters for the
  * unified views, or from the list itself once its last page is loaded. undefined: not known.
  */
-export function viewTotal(input: { view: string; split?: string; mailbox?: string; counts: Counts | null | undefined; loaded: number; complete: boolean }): number | undefined {
+export function viewTotal(input: { view: string; split?: string; mailbox?: string; counts: Counts | null | undefined; loaded: number; complete: boolean; narrowed?: boolean }): number | undefined {
   if (input.complete) return input.loaded;
   const { counts, view } = input;
-  if (!counts || input.mailbox) return undefined;
+  // Quick filters and message lists: the counters count conversations of the whole view.
+  if (!counts || input.mailbox || input.narrowed) return undefined;
   if (view === "inbox" && input.split) return counts.splits[input.split]?.total;
   if (view.startsWith("tag:")) return counts.tags[view.slice(4)]?.total;
   const known = counts.views[view as keyof Counts["views"]]?.total;

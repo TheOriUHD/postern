@@ -63,8 +63,15 @@ public sealed class ShortcutsPage : SettingsPage
         _page.Body.Children.Clear();
 
         var top = SettingsUi.Section(_page.Body, null, id: "shortcuts-section");
-        top.Children.Add(SettingsUi.Card(Loc.Get("Shortcuts_SingleKey"), Loc.Get("Shortcuts_SingleKeyHelp"),
-            _live.Switch(() => Ctx.A("shortcuts", "default") == "default", v => _ = Ctx.SetAccountAsync("shortcuts", v ? "default" : "off"), Loc.Get("Shortcuts_SingleKey"), "shortcuts-single-key"),
+        // Gmail's keys (single letters), Outlook's (Ctrl+R, Delete, Insert…), or none but Ctrl combinations.
+        top.Children.Add(SettingsUi.Card(Loc.Get("Shortcuts_Set"), _live.Caption(() => Loc.Get(Ctx.A("shortcuts", "default") switch
+            {
+                "outlook" => "Shortcuts_SetOutlookHelp",
+                "off" => "Shortcuts_SetOffHelp",
+                _ => "Shortcuts_SetGmailHelp",
+            })),
+            _live.Choice([("default", Loc.Get("Shortcuts_SetGmail")), ("outlook", Loc.Get("Shortcuts_SetOutlook")), ("off", Loc.Get("Shortcuts_SetOff"))],
+                () => Ctx.A("shortcuts", "default"), v => _ = Ctx.SetAccountAsync("shortcuts", v), Loc.Get("Shortcuts_Set"), "shortcuts-set"),
             Glyphs.Keyboard, "shortcuts-single-key-card"));
 
         foreach (var g in ShortcutModel.Groups)
@@ -74,6 +81,12 @@ public sealed class ShortcutsPage : SettingsPage
                 section.Children.Add(x.Rebindable ? Row(x) : SendRow(x));
             foreach (var f in ShortcutModel.Fixed.Where(f => f.Group == g))
                 section.Children.Add(SettingsUi.Card(f.Label, Loc.Get("Shortcuts_AlwaysThisKey"), GeneralUi.Keys(f.Keys), id: "shortcuts-row-" + Safe(f.Id)));
+            if (g == "Conversation")
+            {
+                // Tags 1–9: the digit toggles the tag at that place in the sidebar (not when shortcuts are off).
+                var digits = SettingsUi.HStack(4, GeneralUi.Keys("1"), SettingsUi.Caption("…"), GeneralUi.Keys("9"));
+                section.Children.Add(SettingsUi.Card(Loc.Get("Shortcuts_TagDigits"), Loc.Get("Shortcuts_TagDigitsHelp"), digits, id: "shortcuts-row-tag-digits"));
+            }
         }
     }
 
@@ -97,20 +110,21 @@ public sealed class ShortcutsPage : SettingsPage
         void Render()
         {
             var custom = Custom();
-            var keys = ShortcutModel.Resolve(custom)[x.Id];
+            var set = ShortcutModel.SetOf(Ctx.A("shortcuts", "default"));
+            var keys = ShortcutModel.Resolve(custom, set)[x.Id];
             var isCustom = custom.ContainsKey(x.Id);
             // Bindings saved before conflicts were refused can still overlap.
-            var clash = ShortcutModel.FindConflict(x.Id, keys, custom);
+            var clash = ShortcutModel.FindConflict(x.Id, keys, custom, set);
             SettingsUi.SetError(clashText, clash is null ? null : Loc.Format("Shortcuts_Clash", ShortcutModel.Label(clash)));
 
             // Rebuilt only when this row's keys changed, so focus stays put otherwise.
-            var sig = keys + "|" + isCustom;
+            var sig = keys + "|" + isCustom + "|" + set;
             if (sig == drawn) return;
             drawn = sig;
             controls.Children.Clear();
             var shown = SettingsUi.HStack(6, GeneralUi.Keys(keys, "shortcuts-keys-" + sid));
             if (!isCustom)
-                foreach (var alt in (x.Alt ?? []).Take(1))
+                foreach (var alt in x.AltIn(set).Take(1))
                 {
                     var or = SettingsUi.Caption(Loc.Get("Shortcuts_Or"));
                     or.VerticalAlignment = VerticalAlignment.Center;

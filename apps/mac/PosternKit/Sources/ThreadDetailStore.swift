@@ -19,6 +19,16 @@ public final class ThreadDetailStore {
     public private(set) var expanded: Set<ID> = []
     public private(set) var error: String?
     public private(set) var isLoading = false
+    /// Opened from a message row (conversations off): this message starts expanded, and the
+    /// conversation view scrolls to it.
+    public var focusMessageId: ID? {
+        didSet {
+            if let id = focusMessageId, messages.contains(where: { $0.id == id }), !expanded.contains(id) {
+                expanded.insert(id)
+                Task { await loadBody(id) }
+            }
+        }
+    }
 
     @ObservationIgnored private let store: MailStore
     @ObservationIgnored private var observer: UUID?
@@ -49,7 +59,10 @@ public final class ThreadDetailStore {
             error = nil
             if let b = d.newestBody { bodies[b.messageId] = .loaded(b) }
             let opened = Self.initiallyOpen(d.messages, foldRead: store.settings.conversationView)
-            if firstLoad { expanded = opened } else { expanded.formUnion(opened) }
+            if firstLoad {
+                expanded = opened
+                if let focus = focusMessageId, d.messages.contains(where: { $0.id == focus }) { expanded.insert(focus) }
+            } else { expanded.formUnion(opened) }
             for id in expanded { await loadBody(id) }
         } catch is CancellationError {
         } catch {

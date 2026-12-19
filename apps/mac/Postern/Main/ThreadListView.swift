@@ -43,11 +43,13 @@ enum ThreadDrag {
     }
 }
 
-/// The middle column: conversations of the current place, newest first, paged as you scroll.
+/// The middle column: conversations of the current place, in the chosen order, paged as you scroll.
 struct ThreadListView: View {
     @Bindable var model: WindowModel
     @AppStorage("listDensity") private var localDensity: ListDensity = .standard
     @AppStorage("listAvatars") private var avatars = false
+
+    private var settings: AccountSettings { model.store.settings }
 
     private var density: ListDensity { .effective(account: model.store.settings.density, local: localDensity) }
 
@@ -63,7 +65,11 @@ struct ThreadListView: View {
             VStack(spacing: 0) {
                 if model.showsSplitPicker { SplitPicker(model: model) }
                 if model.activeSearch != nil { SearchScopeBar(model: model) }
-                if model.selection.count > 1 && !model.isLocalList { SelectionBar(model: model) }
+                if model.selection.count > 1 && !model.isLocalList {
+                    SelectionBar(model: model)
+                } else if model.hasListPower && !model.isLocalList {
+                    ListHeader(model: model)
+                }
             }
         }
         .toolbar {
@@ -73,12 +79,15 @@ struct ThreadListView: View {
                 Button { model.compose(.new()) } label: { Label("New Message", systemImage: "square.and.pencil") }
                     .help("New Message (⌘N)")
             }
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
                 if model.sidebar != .drafts && model.sidebar != .outbox {
+                    if model.hasListPower && model.selection.count <= 1 { FilterMenu(model: model) }
                     SelectMenu(model: model)
                 }
             }
         }
+        // A setting from another device (sort, conversations) or the Hub's capabilities changed.
+        .onChange(of: model.query) { _, _ in model.syncList() }
         .navigationTitle(model.title)
         .navigationSubtitle(model.subtitle)
         .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
@@ -107,14 +116,40 @@ struct ThreadListView: View {
 
     private var multipleMailboxes: Bool { model.store.mailboxes.count > 1 }
 
+    /// Rows under one heading: Pinned, a date ("Today", "Last Week"…), or none.
+    private struct RowSection: Identifiable {
+        var id: String
+        var title: String?
+        var rows: [ThreadSummary]
+    }
+
+    private func sections(_ threads: [ThreadSummary]) -> [RowSection] {
+        let pinnedOnTop = model.query.view == "inbox" && threads.contains(where: \.pinned)
+        let rest = pinnedOnTop ? threads.filter { !$0.pinned } : threads
+        var out: [RowSection] = []
+        if pinnedOnTop { out.append(RowSection(id: "pinned", title: String(localized: "Pinned"), rows: threads.filter(\.pinned))) }
+        if model.showsDateGroups, !rest.isEmpty {
+            let heads = DateGroups.headers(rest.map(\.sortKey))
+            for (i, h) in heads.enumerated() {
+                let end = i + 1 < heads.count ? heads[i + 1].row : rest.count
+                out.append(RowSection(id: "date-" + h.bucket.key, title: h.bucket.label, rows: Array(rest[h.row..<end])))
+            }
+        } else if pinnedOnTop {
+            out.append(RowSection(id: "rest", title: String(localized: "Everything Else"), rows: rest))
+        } else {
+            out.append(RowSection(id: "all", title: nil, rows: rest))
+        }
+        return out
+    }
+
     private func threadList(_ list: ThreadListStore) -> some View {
-        let pinned = model.query.view == "inbox" && list.threads.contains(where: \.pinned)
-        return List(selection: $model.selection) {
-            if pinned {
-                Section("Pinned") { rows(list.threads.filter(\.pinned)) }
-                Section("Everything Else") { rows(list.threads.filter { !$0.pinned }) }
-            } else {
-                rows(list.threads)
+        List(selection: $model.selection) {
+            ForEach(sections(list.threads)) { section in
+                if let title = section.title {
+                    Section { rows(section.rows) } header: { Text(title) }
+                } else {
+                    rows(section.rows)
+                }
             }
             if list.hasMore {
                 HStack {
@@ -140,60 +175,224 @@ struct ThreadListView: View {
             if model.canTrash { model.trash() }
         }
         .refreshable { await model.refresh() }
-        .animation(.snappy(duration: 0.25), value: list.threads.map(\.id))
+        .animation(.snappy(duration: 0.25), value: list.threads.map(\.rowKey))
     }
 
     private func rows(_ threads: [ThreadSummary]) -> some View {
-        ForEach(threads) { t in
-            ThreadRow(thread: t, store: model.store, density: density, avatars: avatars, showMailbox: multipleMailboxes,
-                      highlight: model.activeSearch)
-                .tag(t.id)
-                .overlay {
-                    if model.markingCursor == t.id {
-                        RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2)
-                            .padding(.horizontal, -6)
-                            .accessibilityHidden(true)
-                    }
+        ForEach(threads, id: \.rowKey) { t in
+            let key = t.rowKey
+            HoverRow(model: model, thread: t) {
+                ThreadRow(thread: t, store: model.store, density: density, avatars: settings.showAvatars, showMailbox: multipleMailboxes,
+                          highlight: model.activeSearch, previewLines: settings.previewLines, listPower: model.hasListPower,
+                          showsSize: model.list.query.effectiveSort == .size)
+            }
+            .tag(key)
+            .overlay {
+                if model.markingCursor == key {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2)
+                        .padding(.horizontal, -6)
+                        .accessibilityHidden(true)
                 }
-                .listRowSeparator(.visible)
-                .swipeActions(edge: .leading, allowsFullSwipe: true) { swipe(model.store.settings.swipeRight, t) }
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) { swipe(model.store.settings.swipeLeft, t) }
-                .itemProvider {
-                    let provider = NSItemProvider(object: ThreadDrag.encode(t.id) as NSString)
-                    // Dropped on Finder or another app: the newest message as an .eml file.
-                    let api = model.store.api
-                    let threadId = t.id
-                    MessageFiles.register(provider, subject: t.subject, api: api) {
-                        let d = try await api.thread(threadId)
-                        guard let m = d.messages.last(where: { !$0.isDraft }) ?? d.messages.last else { throw CancellationError() }
-                        return m.id
-                    }
-                    return provider
+            }
+            .listRowSeparator(.visible)
+            .swipeActions(edge: .leading, allowsFullSwipe: settings.swipeAction(right: true, long: true) != "none") { swipes(right: true, t) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeAction(right: false, long: true) != "none") { swipes(right: false, t) }
+            .itemProvider {
+                let ids = model.selection.contains(key) ? model.threadIds(model.selection) : [t.id]
+                let provider = NSItemProvider(object: ThreadDrag.encode(Set(ids)) as NSString)
+                // Dropped on Finder or another app: the newest message as an .eml file.
+                let api = model.store.api
+                let threadId = t.id
+                MessageFiles.register(provider, subject: t.subject, api: api) {
+                    let d = try await api.thread(threadId)
+                    guard let m = d.messages.last(where: { !$0.isDraft }) ?? d.messages.last else { throw CancellationError() }
+                    return m.id
                 }
-                .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
-                .onAppear { model.visibleThreadIds.insert(t.id) }
-                .onDisappear { model.visibleThreadIds.remove(t.id) }
+                return provider
+            }
+            .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+            .onAppear { model.visibleThreadIds.insert(key) }
+            .onDisappear { model.visibleThreadIds.remove(key) }
         }
+    }
+
+    /// A full (long) swipe does the first button: the long action, then the short one when it differs.
+    @ViewBuilder
+    private func swipes(right: Bool, _ t: ThreadSummary) -> some View {
+        let short = settings.swipeAction(right: right, long: false)
+        let long = settings.swipeAction(right: right, long: true)
+        swipe(long, t)
+        if long != short { swipe(short, t) }
     }
 
     @ViewBuilder
     private func swipe(_ action: String, _ t: ThreadSummary) -> some View {
+        let key: Set<ID> = [t.rowKey]
         switch action {
         case "archive" where !["archive", "trash", "spam", "sent"].contains(model.query.view):
-            Button { model.archive([t.id]) } label: { Label("Archive", systemImage: "archivebox") }.tint(.indigo)
+            Button { model.archive(key) } label: { Label("Archive", systemImage: "archivebox") }.tint(.indigo)
         case "trash":
-            Button(role: .destructive) { model.trash([t.id]) } label: { Label("Trash", systemImage: "trash") }
+            Button(role: .destructive) { model.trash(key) } label: { Label("Trash", systemImage: "trash") }
         case "read":
-            Button { model.toggleRead([t.id]) } label: {
+            Button { model.toggleRead(key) } label: {
                 Label(t.isUnread ? "Read" : "Unread", systemImage: t.isUnread ? "envelope.open" : "envelope.badge")
             }.tint(.blue)
         case "flag":
-            Button { model.toggleFlag([t.id]) } label: { Label(t.flagged ? "Unstar" : "Star", systemImage: t.flagged ? "star.slash" : "star") }.tint(.orange)
+            Button { model.toggleFlag(key) } label: { Label(t.flagged ? "Unstar" : "Star", systemImage: t.flagged ? "star.slash" : "star") }.tint(.orange)
         case "snooze":
-            Button { model.picker = .snooze([t.id]) } label: { Label("Snooze", systemImage: "clock") }.tint(.purple)
+            Button { model.picker = .snooze(key) } label: { Label("Snooze", systemImage: "clock") }.tint(.purple)
         default:
             EmptyView()
         }
+    }
+}
+
+/// A row with small buttons at its trailing edge while the pointer is over it (Archive or Move to
+/// Inbox, Trash, Flag, Read/Unread), like the web and Windows rows. Hidden while several are selected.
+private struct HoverRow<Content: View>: View {
+    let model: WindowModel
+    let thread: ThreadSummary
+    @ViewBuilder let content: () -> Content
+    @State private var hovering = false
+
+    private var key: Set<ID> { [thread.rowKey] }
+    private var archiveMeaningless: Bool { ["archive", "trash", "spam", "sent"].contains(model.query.view) }
+
+    var body: some View {
+        content()
+            .overlay(alignment: .topTrailing) {
+                if hovering && model.selection.count <= 1 {
+                    HStack(spacing: 0) {
+                        if archiveMeaningless {
+                            button(model.query.view == "spam" ? "Not Junk" : "Move to Inbox", "tray.and.arrow.down") { model.moveToInbox(key) }
+                        } else {
+                            button("Archive", "archivebox") { model.archive(key) }
+                        }
+                        button(model.inTrashOrSpam ? "Delete Forever…" : "Move to Trash", "trash") { model.trash(key) }
+                        button(thread.flagged ? "Unstar" : "Star", thread.flagged ? "star.slash" : "star") { model.toggleFlag(key) }
+                        button(thread.isUnread ? "Mark as Read" : "Mark as Unread", thread.isUnread ? "envelope.open" : "envelope.badge") { model.toggleRead(key) }
+                    }
+                    .padding(2)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator, lineWidth: 0.5))
+                    .padding(.top, 2)
+                    .transition(.opacity)
+                }
+            }
+            .onHover { hovering = $0 }
+            // The same actions for VoiceOver, which reads the row as one element.
+            .accessibilityAction(named: Text(archiveMeaningless ? "Move to Inbox" : "Archive")) {
+                if archiveMeaningless { model.moveToInbox(key) } else { model.archive(key) }
+            }
+            .accessibilityAction(named: Text("Move to Trash")) { model.trash(key) }
+            .accessibilityAction(named: Text(thread.flagged ? "Unstar" : "Star")) { model.toggleFlag(key) }
+            .accessibilityAction(named: Text(thread.isUnread ? "Mark as Read" : "Mark as Unread")) { model.toggleRead(key) }
+    }
+
+    private func button(_ title: LocalizedStringKey, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11))
+                .frame(width: 22, height: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(Text(title))
+        .accessibilityLabel(Text(title))
+    }
+}
+
+/// Over the list: the order (View ▸ Sort By), what the quick filter shows with one click to clear
+/// it, and Empty Trash / Empty Junk.
+private struct ListHeader: View {
+    let model: WindowModel
+
+    var body: some View {
+        let sort = model.list.query.effectiveSort
+        let order = model.list.query.effectiveOrder
+        HStack(spacing: 8) {
+            Menu {
+                SortMenuItems(model: model)
+            } label: {
+                Text(String(localized: "Sort: \(sort.label), \(sort.orderLabel(order))"))
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Sort By")
+            .accessibilityLabel(Text("Sort By"))
+            if let caption = QuickFilter.caption(model.filters) {
+                Text(caption)
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Button { model.filters = [] } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .help("Clear the Filter")
+                    .accessibilityLabel(Text("Clear the Filter"))
+            }
+            Spacer(minLength: 4)
+            if model.canEmpty {
+                Button(model.query.view == "trash" ? "Empty Trash" : "Empty Junk") { model.askToEmpty() }
+                    .buttonStyle(.link)
+            }
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+}
+
+/// Date / Sender / Subject / Size, then the two orders in the chosen sort's words.
+struct SortMenuItems: View {
+    let model: WindowModel
+
+    var body: some View {
+        let sort = model.store.settings.sortBy
+        let order = model.store.settings.sortOrder
+        Picker("Sort By", selection: Binding(get: { sort }, set: { model.setSort($0) })) {
+            ForEach(ListSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
+        }
+        .pickerStyle(.inline)
+        Divider()
+        Picker("Order", selection: Binding(get: { order }, set: { model.setSort(sort, order: $0) })) {
+            ForEach([sort.naturalOrder, sort.naturalOrder == .desc ? ListOrder.asc : .desc], id: \.self) { o in
+                Text(sort.orderLabel(o)).tag(o)
+            }
+        }
+        .pickerStyle(.inline)
+        if model.store.settings.sortBy == .date {
+            Divider()
+            Toggle("Group by Date", isOn: Binding(get: { model.store.settings.dateGroups }, set: { v in
+                model.updateSettings(SettingsPatch(account: ["dateGroups": .bool(v)])) { $0.dateGroups = v }
+            }))
+        }
+    }
+}
+
+/// The quick filter button: Unread, Flagged, With Attachments, To Me, From VIPs (several at once).
+/// Filled while a filter is on. This window's own; kept while moving between places.
+struct FilterMenu: View {
+    let model: WindowModel
+
+    var body: some View {
+        let on = !model.filters.isEmpty
+        Menu {
+            ForEach(QuickFilter.allCases) { f in
+                Toggle(f.label, isOn: Binding(get: { model.filters.contains(f) }, set: { _ in model.toggleFilter(f) }))
+            }
+            if on {
+                Divider()
+                Button("Clear the Filter") { model.filters = [] }
+            }
+        } label: {
+            Label("Filter", systemImage: on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .help(on ? (QuickFilter.caption(model.filters) ?? "") : String(localized: "Filter the List"))
+        .accessibilityValue(Text(QuickFilter.caption(model.filters) ?? ""))
     }
 }
 
@@ -285,6 +484,12 @@ struct ThreadRow: View {
     var avatars = false
     var showMailbox = true
     var highlight: String?
+    /// Lines of message text under the subject (synced setting); compact rows show at most one.
+    var previewLines = 2
+    /// The Hub knows flag colours and due dates.
+    var listPower = false
+    /// Sorted by size: the size takes the date's place.
+    var showsSize = false
 
     static func minHeight(_ d: ListDensity) -> CGFloat {
         switch d {
@@ -347,7 +552,7 @@ struct ThreadRow: View {
                     .font(.system(size: 13, weight: unread ? .semibold : .regular))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                if thread.messageCount > 1 {
+                if thread.messageCount > 1 && !thread.isMessageRow {
                     Text("\(thread.messageCount)")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -371,12 +576,14 @@ struct ThreadRow: View {
                     .foregroundStyle(unread ? .primary : .secondary)
                     .lineLimit(1)
                 tagChips
+                Spacer(minLength: 0)
+                dueLabel
             }
-            if density.snippetLines > 0, !thread.snippet.isEmpty {
+            if previewLines > 0, !thread.snippet.isEmpty {
                 Text(highlighted(thread.snippet))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                    .lineLimit(density.snippetLines, reservesSpace: density == .comfortable)
+                    .lineLimit(previewLines, reservesSpace: density == .comfortable)
             }
         }
     }
@@ -392,13 +599,14 @@ struct ThreadRow: View {
                 .foregroundStyle(unread ? .primary : .secondary)
                 .lineLimit(1)
                 .layoutPriority(1)
-            if !thread.snippet.isEmpty {
+            if previewLines > 0, !thread.snippet.isEmpty {
                 Text(thread.snippet)
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
+            dueLabel
             icons
             Text(dateText)
                 .font(.caption)
@@ -418,10 +626,30 @@ struct ThreadRow: View {
             if thread.followUpAt != nil { Image(systemName: "arrowshape.turn.up.backward.badge.clock").foregroundStyle(.purple) }
             if thread.snoozedUntil != nil { Image(systemName: "clock.fill").foregroundStyle(.purple) }
             if thread.hasAttachments { Image(systemName: "paperclip").foregroundStyle(.secondary) }
-            if thread.flagged { Image(systemName: "star.fill").foregroundStyle(.orange) }
+            if thread.flagged {
+                if listPower {
+                    Image(systemName: "flag.fill")
+                        .foregroundStyle(Color(hex: FlagColors.hex(thread.flagColor)) ?? .orange)
+                        .accessibilityLabel(Text(String(localized: "Flagged \(FlagColors.name(thread.flagColor))")))
+                } else {
+                    Image(systemName: "star.fill").foregroundStyle(.orange)
+                }
+            }
         }
         .font(.system(size: 10))
         .imageScale(.small)
+    }
+
+    /// "Due Tue", red once overdue.
+    @ViewBuilder
+    private var dueLabel: some View {
+        if listPower, thread.flagged, let due = thread.flagDueAt {
+            Text(FlagDue.label(due))
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(FlagDue.overdue(due) && prominence != .increased ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+                .lineLimit(1)
+                .fixedSize()
+        }
     }
 
     @ViewBuilder
@@ -444,6 +672,7 @@ struct ThreadRow: View {
     }
 
     private var dateText: String {
+        if showsSize, let size = thread.size { return ByteSize.label(size) }
         // Snoozed conversations show when they come back.
         if let s = thread.snoozedUntil, s > Date() { return MailDate.short(s) }
         return MailDate.short(thread.sortKey)
@@ -477,7 +706,8 @@ struct ThreadRow: View {
     private var accessibilityText: String {
         var parts = [senders, thread.subject, thread.snippet, dateText]
         if unread { parts.insert(String(localized: "Unread"), at: 0) }
-        if thread.flagged { parts.append(String(localized: "Starred")) }
+        if thread.flagged { parts.append(listPower ? String(localized: "Flagged \(FlagColors.name(thread.flagColor))") : String(localized: "Starred")) }
+        if listPower, thread.flagged, let due = thread.flagDueAt { parts.append(FlagDue.label(due)) }
         if thread.hasAttachments { parts.append(String(localized: "Has attachments")) }
         return parts.joined(separator: ", ")
     }
@@ -532,6 +762,14 @@ private struct EmptyListView: View {
             if model.store.mailboxes.isEmpty {
                 ContentUnavailableView("No Mailboxes Yet", systemImage: "tray",
                                        description: Text("Add a mailbox on your Hub, then it appears here."))
+            } else if !model.filters.isEmpty {
+                ContentUnavailableView {
+                    Label("Nothing Matches the Filter", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text(QuickFilter.caption(model.filters) ?? "")
+                } actions: {
+                    Button("Clear the Filter") { model.filters = [] }
+                }
             } else if let s = model.activeSearch {
                 ContentUnavailableView {
                     Label("No Results for “\(s)”", systemImage: "magnifyingglass")

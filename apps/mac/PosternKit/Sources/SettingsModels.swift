@@ -15,7 +15,10 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public enum MarkRead: String, Codable, Sendable, CaseIterable { case immediately, delay, never }
     public enum RemoteImages: String, Codable, Sendable, CaseIterable { case block, known, allow }
     public enum Swipe: String, Codable, Sendable, CaseIterable { case archive, trash, read, flag, snooze, none }
-    public enum ShortcutMode: String, Codable, Sendable, CaseIterable { case `default`, off }
+    /// Long (full) swipes: a swipe action or "same" (the short swipe's).
+    public enum LongSwipeAction: String, Codable, Sendable, CaseIterable { case same, archive, trash, read, flag, snooze, none }
+    /// "default" = Gmail's keys, "outlook" = Outlook's, "off" = no single-key shortcuts.
+    public enum ShortcutMode: String, Codable, Sendable, CaseIterable { case `default`, outlook, off }
     public enum NotifyMode: String, Codable, Sendable, CaseIterable { case all, vip, people, none }
     public enum DefaultReply: String, Codable, Sendable, CaseIterable { case reply, replyAll }
     public enum SendShortcut: String, Codable, Sendable, CaseIterable { case modEnter = "mod+enter", enter }
@@ -70,6 +73,15 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public var confirmBeforeSend: Bool = false
     /// "Report phishing" also forwards the message here (outside Microsoft); "" = only spam.
     public var phishingReportAddress: String = ""
+    public var swipeLeftLong: LongSwipeAction = .same
+    public var swipeRightLong: LongSwipeAction = .same
+    public var sortBy: ListSort = .date
+    public var sortOrder: ListOrder = .desc
+    public var dateGroups: Bool = true
+    /// 0–3 lines of preview text in lists.
+    public var previewLines: Int = 2
+    public var showAvatars: Bool = true
+    public var snoozeTimes: SnoozeTimes = .defaults
 
     /// protocol DEFAULT_ACCOUNT_SETTINGS
     public static let defaults = SettingsAccount(
@@ -118,6 +130,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
         case stripLinkTracking, warnExternalRecipients, confirmBeforeSend, phishingReportAddress
+        case swipeLeftLong, swipeRightLong, sortBy, sortOrder, dateGroups, previewLines, showAvatars, snoozeTimes
     }
 
     public init(from decoder: Decoder) throws {
@@ -152,6 +165,14 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         warnExternalRecipients = (try? c.decodeIfPresent(Bool.self, forKey: .warnExternalRecipients)) ?? nil ?? d.warnExternalRecipients
         confirmBeforeSend = (try? c.decodeIfPresent(Bool.self, forKey: .confirmBeforeSend)) ?? nil ?? d.confirmBeforeSend
         phishingReportAddress = (try? c.decodeIfPresent(String.self, forKey: .phishingReportAddress)) ?? nil ?? d.phishingReportAddress
+        swipeLeftLong = (try? c.lenient(.swipeLeftLong, fallback: d.swipeLeftLong)) ?? d.swipeLeftLong
+        swipeRightLong = (try? c.lenient(.swipeRightLong, fallback: d.swipeRightLong)) ?? d.swipeRightLong
+        sortBy = (try? c.lenient(.sortBy, fallback: d.sortBy)) ?? d.sortBy
+        sortOrder = (try? c.lenient(.sortOrder, fallback: d.sortOrder)) ?? d.sortOrder
+        dateGroups = (try? c.decodeIfPresent(Bool.self, forKey: .dateGroups)) ?? nil ?? d.dateGroups
+        previewLines = min(3, max(0, (try? c.decodeIfPresent(Int.self, forKey: .previewLines)) ?? nil ?? d.previewLines))
+        showAvatars = (try? c.decodeIfPresent(Bool.self, forKey: .showAvatars)) ?? nil ?? d.showAvatars
+        snoozeTimes = (try? c.decodeIfPresent(SnoozeTimes.self, forKey: .snoozeTimes)) ?? nil ?? d.snoozeTimes
     }
 }
 
@@ -259,6 +280,7 @@ extension SettingsAccount {
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
         case stripLinkTracking, warnExternalRecipients, confirmBeforeSend, phishingReportAddress
+        case swipeLeftLong, swipeRightLong, sortBy, sortOrder, dateGroups, previewLines, showAvatars, snoozeTimes
     }
 }
 
@@ -271,6 +293,9 @@ extension JSONValue {
         .object(["enabled": .bool(q.enabled), "start": .string(q.start), "end": .string(q.end)])
     }
     public static func of(_ m: [String: String]) -> JSONValue { .object(m.mapValues { .string($0) }) }
+    public static func of(_ t: SnoozeTimes) -> JSONValue {
+        .object(["morning": .string(t.morning), "evening": .string(t.evening), "weekend": .string(t.weekend.rawValue), "weekendTime": .string(t.weekendTime)])
+    }
 }
 
 // MARK: - The Hub

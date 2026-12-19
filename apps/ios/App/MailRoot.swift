@@ -189,5 +189,31 @@ private struct MailColumns: View {
         } message: { report in
             Text(report.message)
         }
+        .confirmationDialog(model.confirmEmpty == "spam" ? "Empty Spam?" : "Empty Trash?",
+                            isPresented: Binding(get: { model.confirmEmpty != nil }, set: { if !$0 { model.confirmEmpty = nil } }),
+                            titleVisibility: .visible, presenting: model.confirmEmpty) { v in
+            Button(v == "spam" ? "Empty Spam" : "Empty Trash", role: .destructive) { model.empty(v) }
+        } message: { v in
+            Text(emptyMessage(v))
+        }
+    }
+
+    /// "Permanently delete all 12 conversations in Trash? This can’t be undone."
+    private func emptyMessage(_ v: String) -> String {
+        let spam = v == "spam"
+        let list = model.list
+        let counted = model.store.counts.views[v]?.total ?? 0
+        let n = counted > 0 ? counted : list.hasMore ? nil : model.conversations(Set(list.threads.map(\.rowKey))).count
+        switch n {
+        case 1?:
+            return spam ? String(localized: "Permanently delete the conversation in Spam? This can’t be undone.")
+                : String(localized: "Permanently delete the conversation in Trash? This can’t be undone.")
+        case let n? where n > 1:
+            return spam ? String(localized: "Permanently delete all \(n) conversations in Spam? This can’t be undone.")
+                : String(localized: "Permanently delete all \(n) conversations in Trash? This can’t be undone.")
+        default:
+            return spam ? String(localized: "Permanently delete everything in Spam? This can’t be undone.")
+                : String(localized: "Permanently delete everything in Trash? This can’t be undone.")
+        }
     }
 }

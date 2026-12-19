@@ -910,6 +910,24 @@
   <data name="Appearance_AccentDescription2" xml:space="preserve">
     <value>Applies to the web and phone apps.</value>
   </data>
+  <data name="Appearance_Avatars" xml:space="preserve">
+    <value>Sender pictures</value>
+  </data>
+  <data name="Appearance_AvatarsDescription" xml:space="preserve">
+    <value>The sender's initials in a circle beside each row of the list.</value>
+  </data>
+  <data name="Appearance_Conversations" xml:space="preserve">
+    <value>Group messages into conversations</value>
+  </data>
+  <data name="Appearance_ConversationsDescription" xml:space="preserve">
+    <value>Turn off to see every message as its own row in the list.</value>
+  </data>
+  <data name="Appearance_DateGroups" xml:space="preserve">
+    <value>Group by date</value>
+  </data>
+  <data name="Appearance_DateGroupsDescription" xml:space="preserve">
+    <value>Headers like Today, Yesterday and Last Week in lists sorted by date.</value>
+  </data>
   <data name="Appearance_Density" xml:space="preserve">
     <value>Density</value>
   </data>
@@ -939,6 +957,21 @@
   </data>
   <data name="Appearance_PaneRight" xml:space="preserve">
     <value>Right</value>
+  </data>
+  <data name="Appearance_Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Appearance_PreviewDescription" xml:space="preserve">
+    <value>Lines of message text under the subject in the list. Compact rows show at most one.</value>
+  </data>
+  <data name="Appearance_PreviewLinesN_One" xml:space="preserve">
+    <value>1 line</value>
+  </data>
+  <data name="Appearance_PreviewLinesN_Other" xml:space="preserve">
+    <value>{0} lines</value>
+  </data>
+  <data name="Appearance_PreviewNone" xml:space="preserve">
+    <value>None</value>
   </data>
   <data name="Appearance_ReadingPane" xml:space="preserve">
     <value>Reading pane</value>
@@ -2267,6 +2300,78 @@
   <data name="Err_Unauthorized" xml:space="preserve">
     <value>You've been signed out. Sign in again to continue.</value>
   </data>
+  <data name="Flag_Blue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Flag_Gray" xml:space="preserve">
+    <value>Gray</value>
+  </data>
+  <data name="Flag_Green" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Flag_Orange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="Flag_Purple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="Flag_Red" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Flag_Yellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="FlagDue_NextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="FlagDue_Row" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="FlagDue_ThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="FlagDue_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="FlagDue_TodayShort" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="FlagDue_Tomorrow" xml:space="preserve">
+    <value>Tomorrow</value>
+  </data>
+  <data name="FlagDue_TomorrowShort" xml:space="preserve">
+    <value>tomorrow</value>
+  </data>
+  <data name="FlagMenu_Coloured" xml:space="preserve">
+    <value>Star colour: {0}</value>
+  </data>
+  <data name="FlagMenu_DueCustom" xml:space="preserve">
+    <value>Pick a date and time…</value>
+  </data>
+  <data name="FlagMenu_DueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="FlagMenu_DueRemoved" xml:space="preserve">
+    <value>Due date removed</value>
+  </data>
+  <data name="FlagMenu_DueSet" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="FlagMenu_Flag" xml:space="preserve">
+    <value>Star</value>
+  </data>
+  <data name="FlagMenu_NoDue" xml:space="preserve">
+    <value>No due date</value>
+  </data>
+  <data name="FlagMenu_SetDue" xml:space="preserve">
+    <value>Set due date</value>
+  </data>
+  <data name="FlagMenu_Title" xml:space="preserve">
+    <value>Star colour and due date</value>
+  </data>
+  <data name="FlagMenu_Unflag" xml:space="preserve">
+    <value>Remove star</value>
+  </data>
   <data name="HtmlEditor_AddLinkButton" xml:space="preserve">
     <value>Add link</value>
   </data>
@@ -2529,6 +2634,9 @@
     <value>Esc</value>
     <comment>Name of a key on the keyboard</comment>
   </data>
+  <data name="Key_Ins" xml:space="preserve">
+    <value>Ins</value>
+  </data>
   <data name="Key_Shift" xml:space="preserve">
     <value>Shift</value>
     <comment>Name of a key on the keyboard</comment>
@@ -2565,6 +2673,114 @@
     <value>{0} of {1}</value>
     <comment>Position in the list: 3 of 40</comment>
   </data>
+  <data name="ListEmpty_Done_One" xml:space="preserve">
+    <value>Deleted 1 conversation forever</value>
+  </data>
+  <data name="ListEmpty_Done_Other" xml:space="preserve">
+    <value>Deleted {0} conversations forever</value>
+  </data>
+  <data name="ListEmpty_Spam" xml:space="preserve">
+    <value>Empty Spam</value>
+  </data>
+  <data name="ListEmpty_SpamBody_One" xml:space="preserve">
+    <value>Permanently delete the conversation in Spam? This can't be undone.</value>
+  </data>
+  <data name="ListEmpty_SpamBody_Other" xml:space="preserve">
+    <value>Permanently delete all {0} conversations in Spam? This can't be undone.</value>
+  </data>
+  <data name="ListEmpty_SpamTitle" xml:space="preserve">
+    <value>Empty Spam?</value>
+  </data>
+  <data name="ListEmpty_Trash" xml:space="preserve">
+    <value>Empty Trash</value>
+  </data>
+  <data name="ListEmpty_TrashBody_One" xml:space="preserve">
+    <value>Permanently delete the conversation in Trash? This can't be undone.</value>
+  </data>
+  <data name="ListEmpty_TrashBody_Other" xml:space="preserve">
+    <value>Permanently delete all {0} conversations in Trash? This can't be undone.</value>
+  </data>
+  <data name="ListEmpty_TrashTitle" xml:space="preserve">
+    <value>Empty Trash?</value>
+  </data>
+  <data name="ListFilter_Attachments" xml:space="preserve">
+    <value>With attachments</value>
+  </data>
+  <data name="ListFilter_Button" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="ListFilter_Clear" xml:space="preserve">
+    <value>Turn filters off</value>
+  </data>
+  <data name="ListFilter_ClearAutomation" xml:space="preserve">
+    <value>{0}. Turn filters off</value>
+  </data>
+  <data name="ListFilter_FilteredBy" xml:space="preserve">
+    <value>Filtered by: {0}</value>
+  </data>
+  <data name="ListFilter_Flagged" xml:space="preserve">
+    <value>Starred</value>
+  </data>
+  <data name="ListFilter_ToMe" xml:space="preserve">
+    <value>To me</value>
+  </data>
+  <data name="ListFilter_Unread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="ListFilter_Vip" xml:space="preserve">
+    <value>From VIPs</value>
+  </data>
+  <data name="ListGroup_LastWeek" xml:space="preserve">
+    <value>Last Week</value>
+  </data>
+  <data name="ListGroup_ThisMonth" xml:space="preserve">
+    <value>Earlier This Month</value>
+  </data>
+  <data name="ListGroup_ThisWeek" xml:space="preserve">
+    <value>This Week</value>
+  </data>
+  <data name="ListGroup_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="ListGroup_Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="ListSort_AToZ" xml:space="preserve">
+    <value>A to Z</value>
+  </data>
+  <data name="ListSort_ButtonTip" xml:space="preserve">
+    <value>Sort: {0}, {1}</value>
+  </data>
+  <data name="ListSort_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="ListSort_DateGroups" xml:space="preserve">
+    <value>Group by date</value>
+  </data>
+  <data name="ListSort_LargestFirst" xml:space="preserve">
+    <value>Largest first</value>
+  </data>
+  <data name="ListSort_NewestFirst" xml:space="preserve">
+    <value>Newest first</value>
+  </data>
+  <data name="ListSort_OldestFirst" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="ListSort_Sender" xml:space="preserve">
+    <value>Sender</value>
+  </data>
+  <data name="ListSort_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="ListSort_SmallestFirst" xml:space="preserve">
+    <value>Smallest first</value>
+  </data>
+  <data name="ListSort_Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="ListSort_ZToA" xml:space="preserve">
+    <value>Z to A</value>
+  </data>
   <data name="Mail_NoSubject" xml:space="preserve">
     <value>(no subject)</value>
   </data>
@@ -2573,6 +2789,12 @@
   </data>
   <data name="MailAct_Archived_Other" xml:space="preserve">
     <value>Archived {0} conversations</value>
+  </data>
+  <data name="MailAct_ArchivedMessages_One" xml:space="preserve">
+    <value>Archived the message</value>
+  </data>
+  <data name="MailAct_ArchivedMessages_Other" xml:space="preserve">
+    <value>Archived {0} messages</value>
   </data>
   <data name="MailAct_BackInInbox" xml:space="preserve">
     <value>Back in your Inbox</value>
@@ -2619,11 +2841,23 @@
   <data name="MailAct_MarkedRead_Other" xml:space="preserve">
     <value>Marked {0} as read</value>
   </data>
+  <data name="MailAct_MarkedReadMessages_One" xml:space="preserve">
+    <value>Marked the message as read</value>
+  </data>
+  <data name="MailAct_MarkedReadMessages_Other" xml:space="preserve">
+    <value>Marked {0} messages as read</value>
+  </data>
   <data name="MailAct_MarkedUnread_One" xml:space="preserve">
     <value>Marked as unread</value>
   </data>
   <data name="MailAct_MarkedUnread_Other" xml:space="preserve">
     <value>Marked {0} as unread</value>
+  </data>
+  <data name="MailAct_MarkedUnreadMessages_One" xml:space="preserve">
+    <value>Marked the message as unread</value>
+  </data>
+  <data name="MailAct_MarkedUnreadMessages_Other" xml:space="preserve">
+    <value>Marked {0} messages as unread</value>
   </data>
   <data name="MailAct_MessageTrashed" xml:space="preserve">
     <value>Message moved to Trash</value>
@@ -2634,6 +2868,12 @@
   <data name="MailAct_MovedInbox_Other" xml:space="preserve">
     <value>Moved {0} conversations to Inbox</value>
   </data>
+  <data name="MailAct_MovedInboxMessages_One" xml:space="preserve">
+    <value>Moved the message to Inbox</value>
+  </data>
+  <data name="MailAct_MovedInboxMessages_Other" xml:space="preserve">
+    <value>Moved {0} messages to Inbox</value>
+  </data>
   <data name="MailAct_MovedTo" xml:space="preserve">
     <value>Moved to {0}</value>
   </data>
@@ -2642,6 +2882,12 @@
   </data>
   <data name="MailAct_MovedTrash_Other" xml:space="preserve">
     <value>Moved {0} conversations to Trash</value>
+  </data>
+  <data name="MailAct_MovedTrashMessages_One" xml:space="preserve">
+    <value>Moved the message to Trash</value>
+  </data>
+  <data name="MailAct_MovedTrashMessages_Other" xml:space="preserve">
+    <value>Moved {0} messages to Trash</value>
   </data>
   <data name="MailAct_Muted" xml:space="preserve">
     <value>Muted. New replies skip your Inbox.</value>
@@ -2660,6 +2906,12 @@
   </data>
   <data name="MailAct_ReportedSpam_Other" xml:space="preserve">
     <value>Reported {0} conversations as spam</value>
+  </data>
+  <data name="MailAct_ReportedSpamMessages_One" xml:space="preserve">
+    <value>Reported the message as spam</value>
+  </data>
+  <data name="MailAct_ReportedSpamMessages_Other" xml:space="preserve">
+    <value>Reported {0} messages as spam</value>
   </data>
   <data name="MailAct_RsvpAccepted" xml:space="preserve">
     <value>You're going</value>
@@ -2913,6 +3165,15 @@
   </data>
   <data name="MailBulk_AllN" xml:space="preserve">
     <value>All {0}</value>
+  </data>
+  <data name="MailFail_Empty" xml:space="preserve">
+    <value>Couldn't empty it. {0}</value>
+  </data>
+  <data name="MailList_Flagged" xml:space="preserve">
+    <value>Starred</value>
+  </data>
+  <data name="MailList_FlaggedColor" xml:space="preserve">
+    <value>Starred, {0}</value>
   </data>
   <data name="MailNav_Subscriptions" xml:space="preserve">
     <value>Subscriptions</value>
@@ -4697,6 +4958,36 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Reading_SendWith" xml:space="preserve">
     <value>Send with</value>
   </data>
+  <data name="Reading_SnoozeEvening" xml:space="preserve">
+    <value>Evening</value>
+  </data>
+  <data name="Reading_SnoozeEveningDesc" xml:space="preserve">
+    <value>For This evening.</value>
+  </data>
+  <data name="Reading_SnoozeMorning" xml:space="preserve">
+    <value>Morning</value>
+  </data>
+  <data name="Reading_SnoozeMorningDesc" xml:space="preserve">
+    <value>For Tomorrow, Next week and In a month.</value>
+  </data>
+  <data name="Reading_SnoozeTimes" xml:space="preserve">
+    <value>Snooze times</value>
+  </data>
+  <data name="Reading_SnoozeTimesDesc" xml:space="preserve">
+    <value>When the choices of the snooze menu bring mail back.</value>
+  </data>
+  <data name="Reading_SnoozeWeekend" xml:space="preserve">
+    <value>Weekend</value>
+  </data>
+  <data name="Reading_SnoozeWeekendDay" xml:space="preserve">
+    <value>Weekend day</value>
+  </data>
+  <data name="Reading_SnoozeWeekendDesc" xml:space="preserve">
+    <value>For This weekend: the day and the time.</value>
+  </data>
+  <data name="Reading_SnoozeWeekendTime" xml:space="preserve">
+    <value>Time on the weekend</value>
+  </data>
   <data name="Reading_Split" xml:space="preserve">
     <value>Split inbox</value>
   </data>
@@ -4715,6 +5006,12 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Reading_SwipeLeft" xml:space="preserve">
     <value>Swipe left</value>
   </data>
+  <data name="Reading_SwipeLeftLong" xml:space="preserve">
+    <value>Long swipe left</value>
+  </data>
+  <data name="Reading_SwipeLongDesc" xml:space="preserve">
+    <value>A swipe all the way across the row. When it differs from the short swipe, both show as buttons to tap.</value>
+  </data>
   <data name="Reading_SwipeNone" xml:space="preserve">
     <value>Nothing</value>
   </data>
@@ -4723,6 +5020,12 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Reading_SwipeRight" xml:space="preserve">
     <value>Swipe right</value>
+  </data>
+  <data name="Reading_SwipeRightLong" xml:space="preserve">
+    <value>Long swipe right</value>
+  </data>
+  <data name="Reading_SwipeSame" xml:space="preserve">
+    <value>Same as the short swipe</value>
   </data>
   <data name="Reading_SwipeSnooze" xml:space="preserve">
     <value>Snooze</value>
@@ -6612,6 +6915,9 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Shortcut_Archive" xml:space="preserve">
     <value>Archive</value>
   </data>
+  <data name="Shortcut_DeleteForever" xml:space="preserve">
+    <value>Delete forever (in Trash and Spam)</value>
+  </data>
   <data name="Shortcut_FixedEnter" xml:space="preserve">
     <value>Open the highlighted conversation</value>
   </data>
@@ -6797,11 +7103,38 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Shortcuts_Reset" xml:space="preserve">
     <value>Reset</value>
   </data>
+  <data name="Shortcuts_Set" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Shortcuts_SetGmail" xml:space="preserve">
+    <value>Gmail style</value>
+  </data>
+  <data name="Shortcuts_SetGmailHelp" xml:space="preserve">
+    <value>Single keys like E to archive and R to reply. Turn them off if you use a screen reader or keyboard tools with the same keys.</value>
+  </data>
+  <data name="Shortcuts_SetOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Shortcuts_SetOffHelp" xml:space="preserve">
+    <value>Single keys are off. Shortcuts with Ctrl keep working.</value>
+  </data>
+  <data name="Shortcuts_SetOutlook" xml:space="preserve">
+    <value>Outlook style</value>
+  </data>
+  <data name="Shortcuts_SetOutlookHelp" xml:space="preserve">
+    <value>Outlook's keys: Ctrl+R to reply, Delete, Insert to star, Ctrl+Q to mark as read. No single letters but E.</value>
+  </data>
   <data name="Shortcuts_SingleKey" xml:space="preserve">
     <value>Single-key shortcuts</value>
   </data>
   <data name="Shortcuts_SingleKeyHelp" xml:space="preserve">
     <value>Turn off if you use a screen reader or keyboard tools that use the same keys. Shortcuts with Ctrl keep working.</value>
+  </data>
+  <data name="Shortcuts_TagDigits" xml:space="preserve">
+    <value>Add or remove tag 1–9</value>
+  </data>
+  <data name="Shortcuts_TagDigitsHelp" xml:space="preserve">
+    <value>The digit stands for the tag at that place in the sidebar.</value>
   </data>
   <data name="Shortcuts_Then" xml:space="preserve">
     <value>then… (a second key, or wait)</value>

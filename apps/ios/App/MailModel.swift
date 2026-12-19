@@ -52,6 +52,8 @@ enum PickerKind: Identifiable {
     case followUp(Set<ID>)
     case move(Set<ID>)
     case tag(Set<ID>)
+    /// Flag ▸ Due Date ▸ Custom…
+    case flagDue(Set<ID>)
 
     var id: String {
         switch self {
@@ -59,6 +61,7 @@ enum PickerKind: Identifiable {
         case .followUp: "followUp"
         case .move: "move"
         case .tag: "tag"
+        case .flagDue: "flagDue"
         }
     }
 }
@@ -94,8 +97,19 @@ final class MailModel {
     /// What the list shows the results of.
     private(set) var search: String?
 
+    /// Quick filters (Unread, Flagged…), all of which must hold. Kept while moving between
+    /// places, as in Apple Mail; not synced.
+    var filters: Set<QuickFilter> = [] { didSet { if filters != oldValue { rebuild() } } }
+    /// What the filter button turns back on: the last filters used (Unread at first).
+    private(set) var lastFilters: Set<QuickFilter> = [.unread]
+
     private(set) var list: ThreadListStore
+    /// The row picked in the list: a conversation, or one message when conversations are off.
+    var selectedRow: ID? { didSet { if selectedRow != oldValue { rowPicked() } } }
+    /// The open conversation.
     var openThread: ID? { didSet { if openThread != oldValue { openChanged() } } }
+    /// The message a message row opened its conversation at (conversations off).
+    private(set) var focusMessage: ID?
     private(set) var detail: ThreadDetailStore?
     var picker: PickerKind?
     /// New folder, rename or move a folder (FolderManagement.swift).
@@ -112,6 +126,8 @@ final class MailModel {
     var confirmDelete: Set<ID>?
     /// "Report phishing" waiting for its confirmation.
     var confirmPhishing: PhishingReport?
+    /// "trash" or "spam" while Empty Trash / Empty Spam asks to be sure.
+    var confirmEmpty: String?
     /// Counts finished actions on mail, so a list can leave selection mode after one.
     private(set) var finished = 0
     /// ⌘K and "?" on a hardware keyboard (KeyCommands.swift).
@@ -162,8 +178,16 @@ final class MailModel {
             if let mailboxFilter { q.mailbox = mailboxFilter }
             if store.settings.splitInbox { q.split = split }
         }
-        return q
+        // Order, quick filters and message rows: only Hubs with "listPower" know them.
+        let s = store.settings
+        return q.withListPower(sort: s.sortBy, order: s.sortOrder, filters: filters, conversations: s.conversationView, hasCapability: listPower)
     }
+
+    /// The Hub sorts, filters and lists single messages (protocol capability "listPower").
+    var listPower: Bool { store.has("listPower") }
+
+    /// Rows are messages, not conversations (conversations off).
+    var messageRows: Bool { list.isMessageList }
 
     var isSearching: Bool { search != nil }
 
@@ -191,6 +215,10 @@ final class MailModel {
         if let search { SearchSuggestionList.remember(search) }
         rebuild()
     }
+
+    /// Reads the list again when what it shows changed (a setting such as the order, the Hub's
+    /// capabilities arriving).
+    func syncList() { rebuild() }
 
     private func rebuild() {
         let q = query
@@ -240,12 +268,41 @@ final class MailModel {
 
     // MARK: Open conversation
 
+    /// A row was picked: open its conversation, at its message in a message list.
+    private func rowPicked() {
+        guard let key = selectedRow else {
+            focusMessage = nil
+            openThread = nil
+            return
+        }
+        let row = list.row(key)
+        let before = focusMessage
+        focusMessage = row?.messageId
+        let thread = row?.id ?? key
+        if openThread != thread {
+            openThread = thread
+        } else if focusMessage != before {
+            markReadTask?.cancel()
+            scheduleMarkRead(detail?.thread)
+        }
+    }
+
+    /// The conversation was opened from elsewhere (a notification, after archiving): the list
+    /// selects its row.
+    private func syncSelection() {
+        let current = selectedRow.map { list.row($0)?.id ?? $0 }
+        guard current != openThread else { return }
+        focusMessage = nil
+        selectedRow = openThread.map { id in list.threads.first { $0.id == id }?.rowKey ?? id }
+    }
+
     private func openChanged() {
         markReadTask?.cancel()
         detail?.close()
         detail = nil
+        syncSelection()
         guard let id = openThread else { return }
-        let summary = list.threads.first { $0.id == id } ?? store.cachedThread(id)
+        let summary = store.cachedThread(id) ?? list.threads.first { $0.id == id }
         let d = ThreadDetailStore(store: store, threadId: id, summary: summary)
         detail = d
         Task {
@@ -255,6 +312,16 @@ final class MailModel {
     }
 
     private func scheduleMarkRead(_ t: ThreadSummary?) {
+        // A message row marks only its own message.
+        if messageRows, let m = focusMessage {
+            guard let delay = markReadDelay, let row = list.row(m), row.isUnread, openThread == row.id else { return }
+            markReadTask = Task {
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, focusMessage == m else { return }
+                act([.messageMarkRead(messageIds: [m], read: true)])
+            }
+            return
+        }
         guard let t, t.isUnread, openThread == t.id else { return }
         let delay: Duration
         switch store.settings.markReadOnOpen {
@@ -269,8 +336,33 @@ final class MailModel {
         }
     }
 
+    private var markReadDelay: Duration? {
+        switch store.settings.markReadOnOpen {
+        case .never: nil
+        case .immediately: .milliseconds(150)
+        case .delay: .seconds(2)
+        }
+    }
+
+    /// A row of the list by its key (a message in message lists), else the conversation.
     func thread(_ id: ID) -> ThreadSummary? {
-        list.threads.first { $0.id == id } ?? (detail?.threadId == id ? detail?.thread : nil) ?? store.cachedThread(id)
+        list.row(id) ?? list.threads.first { $0.id == id } ?? (detail?.threadId == id ? detail?.thread : nil) ?? store.cachedThread(id)
+    }
+
+    /// Row keys split into the messages of message rows and conversations (every other key).
+    private func split(_ keys: Set<ID>) -> (messages: [ID], threads: [ID]) {
+        var messages: [ID] = [], threads: [ID] = []
+        for k in keys {
+            if let m = list.row(k)?.messageId { messages.append(m) } else { threads.append(k) }
+        }
+        return (messages, threads)
+    }
+
+    /// The conversations of these rows, for what acts on a whole conversation (pin, snooze,
+    /// tags, mute, follow-up, coloured flags).
+    func conversations(_ keys: Set<ID>) -> [ID] {
+        var seen = Set<ID>()
+        return keys.map { list.row($0)?.id ?? $0 }.filter { seen.insert($0).inserted }
     }
 
     // MARK: Actions
@@ -381,26 +473,33 @@ final class MailModel {
 
     func act(_ commands: [MailCommand], note: String? = nil) {
         let inverse = note == nil && !(undoManager?.isUndoing ?? false) && !(undoManager?.isRedoing ?? false) ? nil : store.inverse(for: commands)
-        let ids = list.threads.map(\.id)
-        let openIndex = openThread.flatMap { ids.firstIndex(of: $0) }
-        withAnimation(.snappy(duration: 0.25)) { store.applyOptimistic(commands) }
+        let keys = list.threads.map(\.rowKey)
+        let openIndex = selectedRow.flatMap { keys.firstIndex(of: $0) }
+        withAnimation(.snappy(duration: 0.25)) {
+            store.applyOptimistic(commands)
+            applyToRows(commands)
+        }
 
-        // The open conversation left the list: go on as the account's setting says.
-        if let open = openThread, let openIndex, !list.threads.contains(where: { $0.id == open }) {
+        // The open row left the list: go on as the account's setting says.
+        if let open = selectedRow, let openIndex, !list.threads.contains(where: { $0.rowKey == open }) {
             if list.threads.isEmpty || store.settings.afterArchive == .list {
-                openThread = nil
+                selectedRow = nil
             } else {
                 let i = store.settings.afterArchive == .previous ? max(0, openIndex - 1) : min(openIndex, list.threads.count - 1)
-                openThread = list.threads[i].id
+                selectedRow = list.threads[i].rowKey
             }
         }
 
+        let messageList = list.isMessageList
+        let l = list
         Task {
             do {
                 try await store.run(commands)
+                // A message list can't follow every change itself: it is read again.
+                if messageList { l.refreshSoon() }
             } catch {
                 toasts.show(String(localized: "Couldn’t change the conversation: \(error.localizedDescription)"))
-                await list.refresh()
+                await l.refresh()
             }
         }
         // Undone or redone from the undo manager: the opposite goes on the other stack.
@@ -473,12 +572,59 @@ final class MailModel {
         ids.count == 1 ? one : many(ids.count)
     }
 
+    private func nonEmpty(_ c: MailCommand?) -> [MailCommand] { c.map { [$0] } ?? [] }
+
+    /// Message rows change at once (the Hub's answer and a fresh read follow): they leave a
+    /// list they no longer belong in, or show their new state.
+    private func applyToRows(_ commands: [MailCommand]) {
+        guard list.isMessageList else { return }
+        let v = view
+        let keeps = v == "all" || v == "search" || v == "starred" || v.hasPrefix("tag:")
+        for c in commands {
+            switch c {
+            case .messageMarkRead(let m, let read):
+                list.update(Set(m)) { $0.unreadCount = read ? 0 : 1 }
+            case .messageFlag(let m, let flagged):
+                if !flagged && v == "starred" { list.remove(Set(m)) }
+                list.update(Set(m)) {
+                    $0.flagged = flagged
+                    if !flagged { $0.flagColor = nil; $0.flagDueAt = nil }
+                }
+            case .messageTrash(let m), .messageSpam(let m, true):
+                if v != "all" && v != "search" { list.remove(Set(m)) }
+            case .messageArchive(let m), .messageMove(let m, _):
+                if !keeps { list.remove(Set(m)) }
+            case .messageMoveToInbox(let m), .messageSpam(let m, false):
+                if v != "inbox" && !keeps { list.remove(Set(m)) }
+            case .flagWith(let t, let color, let due):
+                list.update(Set(t)) {
+                    $0.flagged = true
+                    if let color { $0.flagColor = color }
+                    switch due {
+                    case .keep: break
+                    case .clear: $0.flagDueAt = nil
+                    case .at(let d): $0.flagDueAt = d
+                    }
+                }
+            default: break
+            }
+        }
+    }
+
     func archive(_ ids: Set<ID>) {
-        act([.archive(threadIds: Array(ids))], note: note(ids, String(localized: "Archived"), { String(localized: "Archived \($0) conversations") }))
+        let (m, t) = split(ids)
+        act(nonEmpty(m.isEmpty ? nil : .messageArchive(messageIds: m)) + nonEmpty(t.isEmpty ? nil : .archive(threadIds: t)),
+            note: m.isEmpty ? note(ids, String(localized: "Archived"), { String(localized: "Archived \($0) conversations") })
+                : note(ids, String(localized: "Archived"), { String(localized: "Archived \($0) messages") }))
     }
 
     func moveToInbox(_ ids: Set<ID>) {
-        act([view == "spam" ? .spam(threadIds: Array(ids), spam: false) : .moveToInbox(threadIds: Array(ids))], note: String(localized: "Moved to Inbox"))
+        let (m, t) = split(ids)
+        let spam = view == "spam"
+        var cmds: [MailCommand] = []
+        if !m.isEmpty { cmds.append(spam ? .messageSpam(messageIds: m, spam: false) : .messageMoveToInbox(messageIds: m)) }
+        if !t.isEmpty { cmds.append(spam ? .spam(threadIds: t, spam: false) : .moveToInbox(threadIds: t)) }
+        act(cmds, note: String(localized: "Moved to Inbox"))
     }
 
     func trash(_ ids: Set<ID>) {
@@ -486,17 +632,45 @@ final class MailModel {
             confirmDelete = ids
             return
         }
-        act([.trash(threadIds: Array(ids))], note: note(ids, String(localized: "Moved to Trash"), { String(localized: "Trashed \($0) conversations") }))
+        let (m, t) = split(ids)
+        act(nonEmpty(m.isEmpty ? nil : .messageTrash(messageIds: m)) + nonEmpty(t.isEmpty ? nil : .trash(threadIds: t)),
+            note: m.isEmpty ? note(ids, String(localized: "Moved to Trash"), { String(localized: "Trashed \($0) conversations") })
+                : note(ids, String(localized: "Moved to Trash"), { String(localized: "Moved \($0) messages to Trash") }))
     }
 
     func deleteForever(_ ids: Set<ID>) {
-        act([.delete(threadIds: Array(ids))])
+        act([.delete(threadIds: conversations(ids))])
         toasts.show(String(localized: "Deleted forever"))
+    }
+
+    /// Everything in Trash or Spam (of the mailbox on screen), for good. Not undoable.
+    func empty(_ v: String) {
+        let l = list
+        let mailbox = query.mailbox
+        selectedRow = nil
+        Task {
+            do {
+                let r = try await store.run([.viewEmpty(view: v, mailbox: mailbox)])
+                let n = r.results.first?.data?["count"]?.intValue
+                if let n {
+                    toasts.show(n == 1 ? String(localized: "Deleted 1 conversation forever") : String(localized: "Deleted \(n) conversations forever"))
+                } else {
+                    toasts.show(v == "spam" ? String(localized: "Spam emptied") : String(localized: "Trash emptied"))
+                }
+                await l.refresh()
+                await store.pull()
+            } catch {
+                toasts.show(v == "spam" ? String(localized: "Couldn’t empty Spam. \(error.localizedDescription)")
+                    : String(localized: "Couldn’t empty the Trash. \(error.localizedDescription)"))
+            }
+        }
     }
 
     func spam(_ ids: Set<ID>) {
         let notSpam = view == "spam"
-        act([.spam(threadIds: Array(ids), spam: !notSpam)], note: notSpam ? String(localized: "Moved to Inbox") : String(localized: "Moved to Spam"))
+        let (m, t) = split(ids)
+        act(nonEmpty(m.isEmpty ? nil : .messageSpam(messageIds: m, spam: !notSpam)) + nonEmpty(t.isEmpty ? nil : .spam(threadIds: t, spam: !notSpam)),
+            note: notSpam ? String(localized: "Moved to Inbox") : String(localized: "Moved to Spam"))
     }
 
     /// Asks first: the message moves to Spam and, for Microsoft mailboxes or with a report
@@ -524,7 +698,9 @@ final class MailModel {
 
     func setRead(_ ids: Set<ID>, _ read: Bool) {
         markReadTask?.cancel()
-        act([.markRead(threadIds: Array(ids), read: read)], note: read ? String(localized: "Marked as read") : String(localized: "Marked as unread"))
+        let (m, t) = split(ids)
+        act(nonEmpty(m.isEmpty ? nil : .messageMarkRead(messageIds: m, read: read)) + nonEmpty(t.isEmpty ? nil : .markRead(threadIds: t, read: read)),
+            note: read ? String(localized: "Marked as read") : String(localized: "Marked as unread"))
     }
 
     func toggleRead(_ ids: Set<ID>) {
@@ -533,44 +709,85 @@ final class MailModel {
 
     func toggleFlag(_ ids: Set<ID>) {
         let flag = !ids.compactMap(thread).allSatisfy(\.flagged)
-        act([.flag(threadIds: Array(ids), flagged: flag)], note: flag ? String(localized: "Starred") : String(localized: "Unstarred"))
+        let (m, t) = split(ids)
+        if !m.isEmpty {
+            act([.messageFlag(messageIds: m, flagged: flag)] + nonEmpty(t.isEmpty ? nil : .flag(threadIds: t, flagged: flag)),
+                note: flag ? note(ids, String(localized: "Flagged"), { String(localized: "Flagged \($0) messages") })
+                    : note(ids, String(localized: "Unflagged"), { String(localized: "Unflagged \($0) messages") }))
+            return
+        }
+        act([.flag(threadIds: t, flagged: flag)], note: flag ? String(localized: "Starred") : String(localized: "Unstarred"))
+    }
+
+    /// A coloured flag on the conversations (their colour changes, the due date stays).
+    func flag(_ ids: Set<ID>, color: Int) {
+        act([.flagWith(threadIds: conversations(ids), color: color, due: .keep)], note: String(localized: "Flagged \(FlagColors.name(color))"))
+    }
+
+    /// Flags the conversations with a due date, or takes the due date away (the flag stays).
+    func setDue(_ ids: Set<ID>, _ due: MailCommand.Due) {
+        let note: String = switch due {
+        case .at(let d): String(localized: "Due \(MailDate.long(d))")
+        default: String(localized: "Due date removed")
+        }
+        act([.flagWith(threadIds: conversations(ids), color: nil, due: due)], note: note)
     }
 
     func togglePin(_ ids: Set<ID>) {
         let pin = !ids.compactMap(thread).allSatisfy(\.pinned)
-        act([.pin(threadIds: Array(ids), pinned: pin)], note: pin ? String(localized: "Pinned") : String(localized: "Unpinned"))
+        act([.pin(threadIds: conversations(ids), pinned: pin)], note: pin ? String(localized: "Pinned") : String(localized: "Unpinned"))
     }
 
     func toggleMute(_ ids: Set<ID>) {
         let mute = !ids.compactMap(thread).allSatisfy(\.muted)
+        let threads = conversations(ids)
         if mute {
-            act([.mute(threadIds: Array(ids), muted: true), .archive(threadIds: Array(ids))], note: String(localized: "Muted. New replies skip your Inbox."))
+            act([.mute(threadIds: threads, muted: true), .archive(threadIds: threads)], note: String(localized: "Muted. New replies skip your Inbox."))
         } else {
-            act([.mute(threadIds: Array(ids), muted: false)], note: String(localized: "Unmuted"))
+            act([.mute(threadIds: threads, muted: false)], note: String(localized: "Unmuted"))
         }
     }
 
     func snooze(_ ids: Set<ID>, until: Date?) {
-        act([.snooze(threadIds: Array(ids), until: until)], note: until.map { String(localized: "Snoozed until \(MailDate.long($0))") } ?? String(localized: "Back in your Inbox"))
+        act([.snooze(threadIds: conversations(ids), until: until)], note: until.map { String(localized: "Snoozed until \(MailDate.long($0))") } ?? String(localized: "Back in your Inbox"))
     }
 
     func followUp(_ ids: Set<ID>, at: Date?) {
-        act([.followUp(threadIds: Array(ids), at: at)], note: at.map { String(localized: "Follow-up set for \(MailDate.long($0))") } ?? String(localized: "Follow-up removed"))
+        act([.followUp(threadIds: conversations(ids), at: at)], note: at.map { String(localized: "Follow-up set for \(MailDate.long($0))") } ?? String(localized: "Follow-up removed"))
+    }
+
+    func tag(_ ids: Set<ID>, _ tagId: ID, add: Bool) {
+        act([.tag(threadIds: conversations(ids), tagId: tagId, add: add)])
     }
 
     func move(_ ids: Set<ID>, to folder: Folder) {
         guard !ids.isEmpty else { return }
         FolderModel.rememberMoveTarget(folder.id)
-        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: ids.compactMap(thread))
-        if across {
-            // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
-            act([cmd])
-            let mailbox = store.mailbox(folder.mailboxId)?.title ?? ""
-            toasts.show(String(localized: "Moving to \(folder.name) in \(mailbox). The originals go to the trash."))
-            finished += 1
-        } else {
-            act([cmd], note: String(localized: "Moved to \(folder.name)"))
+        let (m, t) = split(ids)
+        var cmds: [MailCommand] = []
+        if !m.isEmpty {
+            let c: MailCommand = switch folder.role {
+            case .inbox: .messageMoveToInbox(messageIds: m)
+            case .archive: .messageArchive(messageIds: m)
+            case .trash: .messageTrash(messageIds: m)
+            case .spam: .messageSpam(messageIds: m, spam: true)
+            default: .messageMove(messageIds: m, folderId: folder.id)
+            }
+            cmds.append(c)
         }
+        if !t.isEmpty {
+            let (c, across) = FolderModel.moveCommand(t.sorted(), to: folder, threads: t.compactMap(thread))
+            cmds.append(c)
+            if across && m.isEmpty {
+                // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
+                act(cmds)
+                let mailbox = store.mailbox(folder.mailboxId)?.title ?? ""
+                toasts.show(String(localized: "Moving to \(folder.name) in \(mailbox). The originals go to the trash."))
+                finished += 1
+                return
+            }
+        }
+        act(cmds, note: String(localized: "Moved to \(folder.name)"))
     }
 
     /// Dropped on a mailbox row: that mailbox's inbox (not the conversations' own inbox).
@@ -584,15 +801,46 @@ final class MailModel {
         }
     }
 
+    /// A swipe on a row (`t.rowKey`).
     func perform(_ action: String, on t: ThreadSummary) {
+        let key = t.rowKey
         switch action {
-        case "archive": t.inInbox ? archive([t.id]) : moveToInbox([t.id])
-        case "trash": trash([t.id])
-        case "read": toggleRead([t.id])
-        case "flag": toggleFlag([t.id])
-        case "snooze": picker = .snooze([t.id])
+        case "archive": t.inInbox ? archive([key]) : moveToInbox([key])
+        case "trash": trash([key])
+        case "read": toggleRead([key])
+        case "flag": toggleFlag([key])
+        case "snooze": picker = .snooze([key])
         default: break
         }
+    }
+
+    // MARK: List order and quick filters
+
+    /// Sorts every list (a synced setting). A new sort starts in its natural order.
+    func sort(by: ListSort, order: ListOrder? = nil) {
+        let s = store.settings
+        let o = order ?? (by == s.sortBy ? s.sortOrder : by.naturalOrder)
+        guard by != s.sortBy || o != s.sortOrder else { return }
+        Task {
+            do {
+                try await store.updateAccount(SettingsPatch(account: ["sortBy": .string(by.rawValue), "sortOrder": .string(o.rawValue)])) {
+                    $0.sortBy = by
+                    $0.sortOrder = o
+                }
+            } catch {
+                toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// The filter button: off, or back on with the last filters (Apple Mail).
+    func toggleFilters() {
+        filters = filters.isEmpty ? (lastFilters.isEmpty ? [.unread] : lastFilters) : []
+    }
+
+    func toggle(_ f: QuickFilter) {
+        if filters.contains(f) { filters.remove(f) } else { filters.insert(f) }
+        if !filters.isEmpty { lastFilters = filters }
     }
 
     // MARK: Compose

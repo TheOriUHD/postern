@@ -11,6 +11,7 @@ using Postern.Core.Api;
 using Postern.Core.Commands;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.State;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using Windows.UI.Core;
@@ -37,7 +38,7 @@ public sealed partial class MailPage : ICommandContext
     // ───────────────────────────────────────── command context ──
 
     ThreadSummary? ICommandContext.Thread(string id) =>
-        _threads?.FirstOrDefault(t => t.Id == id)?.Summary ?? (_detail?.Thread.Id == id ? _detail.Thread : _removed.GetValueOrDefault(id));
+        _threads?.FirstOrDefault(t => !t.IsHeader && (t.Key == id || t.Id == id))?.Summary ?? (_detail?.Thread.Id == id ? _detail.Thread : _removed.GetValueOrDefault(id));
 
     Message? ICommandContext.Message(string id) => _detail?.Messages.FirstOrDefault(m => m.Id == id);
     Folder? ICommandContext.Folder(string id) => _s.State.Folder(id);
@@ -100,8 +101,9 @@ public sealed partial class MailPage : ICommandContext
         var custom = new Dictionary<string, string>();
         if (_s.AccountSettings["customShortcuts"] is System.Text.Json.Nodes.JsonObject o)
             foreach (var (k, v) in o) if (v?.GetValueKind() == System.Text.Json.JsonValueKind.String) custom[k] = v.GetValue<string>();
-        _keys.SetBindings(custom);
+        _keys.SetBindings(custom, _s.Setting("shortcuts", "default"));
         ApplyDensity();
+        ApplyListSettings();
         ApplyReading();
         // The Screener entry follows its setting.
         if (_nav.Count > 0) BuildNav();
@@ -124,6 +126,14 @@ public sealed partial class MailPage : ICommandContext
         "thread.notifyReplies" => "MailFail_NotifyReplies",
         "thread.reportPhishing" => "MailFail_ReportPhishing",
         "thread.delete" => "MailFail_Delete",
+        "message.archive" => "MailFail_Archive",
+        "message.moveToInbox" => "MailFail_MoveToInbox",
+        "message.trash" => "MailFail_Trash",
+        "message.markRead" => "MailFail_MarkRead",
+        "message.flag" => "MailFail_Flag",
+        "message.move" => "MailFail_Move",
+        "message.spam" => "MailFail_Spam",
+        "view.empty" => "MailFail_Empty",
         _ => "MailFail_Other",
     };
 
@@ -131,11 +141,11 @@ public sealed partial class MailPage : ICommandContext
 
     private List<ThreadItem> SelectedThreads => ThreadList.SelectedItems.OfType<ThreadItem>().Where(t => !t.IsHeader).ToList();
 
-    /// <summary>The selection first, then the open conversation.</summary>
+    /// <summary>The selection first (its rows: messages in message lists), then the open conversation.</summary>
     private List<string> Targets()
     {
         var sel = SelectedThreads;
-        if (sel.Count > 0) return sel.Select(t => t.Id).ToList();
+        if (sel.Count > 0) return sel.Select(t => t.Key).ToList();
         return _shownThreadId is { } id ? [id] : [];
     }
 
@@ -155,18 +165,25 @@ public sealed partial class MailPage : ICommandContext
         else if (label.Length > 0) ShowNote(label);
     }
 
-    public Task Archive(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask : InTrashOrSpam
-        ? RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids)])
+    // Each action takes row keys: conversations, or messages in message lists (conversations off),
+    // which use the message commands. Pin, mute, snooze, follow-up and tags act on the conversation.
+
+    public Task Archive(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask
+        : InTrashOrSpam ? MoveToInbox(ids)
+        : AreMessages(ids) ? RunOnMessagesAsync(Count(ids.Count, "MailAct_ArchivedMessages"), MailCommand.ArchiveMessages(ids), removes: true, undoable: _query.View == "inbox")
         : RunAsync(Count(ids.Count, "MailAct_Archived"), [MailCommand.Archive(ids)]);
 
-    public Task MoveToInbox(IReadOnlyList<string> ids) =>
-        RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids)]);
+    public Task MoveToInbox(IReadOnlyList<string> ids) => AreMessages(ids)
+        ? RunOnMessagesAsync(Count(ids.Count, "MailAct_MovedInboxMessages"), MailCommand.MessagesToInbox(ids), removes: _query.View != "inbox", undoable: false)
+        : RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids)]);
 
     public Task Trash(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask
+        : AreMessages(ids) ? RunOnMessagesAsync(Count(ids.Count, "MailAct_MovedTrashMessages"), MailCommand.TrashMessages(ids), removes: true, undoable: false)
         : RunAsync(Count(ids.Count, "MailAct_MovedTrash"), [MailCommand.Trash(ids)]);
 
     public async Task DeleteForever(IReadOnlyList<string> ids)
     {
+        ids = ThreadIdsOf(ids);
         if (ids.Count == 0) return;
         var ok = await ConfirmAsync(Count(ids.Count, "MailAct_DeleteTitle"),
             Loc.Get("MailAct_DeleteBody"), Loc.Get("MailAct_DeleteForever"));
@@ -175,13 +192,23 @@ public sealed partial class MailPage : ICommandContext
         ShowNote(Count(ids.Count, "MailAct_Deleted"));
     }
 
-    public Task Spam(IReadOnlyList<string> ids, bool spam) => ids.Count == 0 ? Task.CompletedTask : RunAsync(spam
+    public Task Spam(IReadOnlyList<string> ids, bool spam) => ids.Count == 0 ? Task.CompletedTask
+        : AreMessages(ids) ? RunOnMessagesAsync(spam ? Count(ids.Count, "MailAct_ReportedSpamMessages") : Count(ids.Count, "MailAct_MovedInboxMessages"), MailCommand.SpamMessages(ids, spam), removes: true)
+        : RunAsync(spam
         ? Count(ids.Count, "MailAct_ReportedSpam")
         : Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.Spam(ids, spam)]);
 
     public async Task MarkRead(IReadOnlyList<string> ids, bool read)
     {
         if (ids.Count == 0) return;
+        if (AreMessages(ids))
+        {
+            PatchRows(ids, t => t with { UnreadCount = read ? 0 : 1 });
+            var mlabel = read ? Count(ids.Count, "MailAct_MarkedReadMessages") : Count(ids.Count, "MailAct_MarkedUnreadMessages");
+            var (mundo, _) = await _runner.RunAsync(mlabel, [MailCommand.MarkMessagesRead(ids, read)], undoable: false);
+            if (ids.Count > 1) ShowNote(mlabel);
+            return;
+        }
         var label = read ? Count(ids.Count, "MailAct_MarkedRead") : Count(ids.Count, "MailAct_MarkedUnread");
         if (!read && _shownThreadId is { } open && ids.Contains(open))
         {
@@ -196,11 +223,17 @@ public sealed partial class MailPage : ICommandContext
     {
         if (ids.Count == 0) return Task.CompletedTask;
         var next = flagged ?? !ids.All(id => Summary(id)?.Flagged == true);
+        if (AreMessages(ids))
+        {
+            PatchRows(ids, t => t with { Flagged = next, FlagColor = next ? t.FlagColor : null, FlagDueAt = next ? t.FlagDueAt : null });
+            return _runner.RunAsync("", [MailCommand.FlagMessages(ids, next)], undoable: false);
+        }
         return _runner.RunAsync("", [MailCommand.Flag(ids, next)], undoable: false);
     }
 
     public Task Pin(IReadOnlyList<string> ids, bool? pinned = null)
     {
+        ids = ThreadIdsOf(ids);
         if (ids.Count == 0) return Task.CompletedTask;
         var next = pinned ?? !ids.All(id => Summary(id)?.Pinned == true);
         return RunAsync(Loc.Get(next ? "MailAct_Pinned" : "MailAct_Unpinned"), [MailCommand.Pin(ids, next)]);
@@ -208,6 +241,7 @@ public sealed partial class MailPage : ICommandContext
 
     public Task Mute(IReadOnlyList<string> ids, bool? muted = null)
     {
+        ids = ThreadIdsOf(ids);
         if (ids.Count == 0) return Task.CompletedTask;
         var next = muted ?? !ids.All(id => Summary(id)?.Muted == true);
         // Muting also takes the conversation out of the Inbox; Undo puts it back there too.
@@ -218,19 +252,21 @@ public sealed partial class MailPage : ICommandContext
 
     public Task Snooze(IReadOnlyList<string> ids, DateTime local)
     {
+        ids = ThreadIdsOf(ids);
         var until = new DateTimeOffset(local);
         return RunAsync(Loc.Format("MailAct_SnoozedUntil", Presets.Describe(local, DateTime.Now)), [MailCommand.Snooze(ids, until)]);
     }
 
-    public Task Unsnooze(IReadOnlyList<string> ids) => RunAsync(Loc.Get("MailAct_BackInInbox"), [MailCommand.Snooze(ids, null)]);
+    public Task Unsnooze(IReadOnlyList<string> ids) => RunAsync(Loc.Get("MailAct_BackInInbox"), [MailCommand.Snooze(ThreadIdsOf(ids), null)]);
 
     public Task FollowUp(IReadOnlyList<string> ids, DateTime? local) => local is { } at
-        ? RunAsync(Loc.Format("MailAct_FollowUpSet", Presets.Describe(at, DateTime.Now)), [MailCommand.FollowUp(ids, new DateTimeOffset(at))])
-        : RunAsync(Loc.Get("MailAct_FollowUpRemoved"), [MailCommand.FollowUp(ids, null)]);
+        ? RunAsync(Loc.Format("MailAct_FollowUpSet", Presets.Describe(at, DateTime.Now)), [MailCommand.FollowUp(ThreadIdsOf(ids), new DateTimeOffset(at))])
+        : RunAsync(Loc.Get("MailAct_FollowUpRemoved"), [MailCommand.FollowUp(ThreadIdsOf(ids), null)]);
 
     public Task Move(IReadOnlyList<string> ids, Folder folder)
     {
         if (ids.Count == 0) return Task.CompletedTask;
+        if (AreMessages(ids)) return RunOnMessagesAsync(Loc.Format("MailAct_MovedTo", folder.Name), MailCommand.MoveMessages(ids, folder.Id), removes: true, undoable: false);
         RememberMoveTarget(folder.Id);
         // Another mailbox: the Hub copies the mail there and trashes the originals. No undo for that (web actions.move).
         var across = ids.Any(id => Summary(id) is { } t && !t.MailboxIds.Contains(folder.MailboxId));
@@ -241,6 +277,7 @@ public sealed partial class MailPage : ICommandContext
 
     public Task TagThreads(IReadOnlyList<string> ids, Tag tag, bool? add = null)
     {
+        ids = ThreadIdsOf(ids);
         var next = add ?? !ids.All(id => Summary(id)?.TagIds.Contains(tag.Id) == true);
         return RunAsync(Loc.Format(next ? "MailAct_Tagged" : "MailAct_TagRemoved", tag.Name), [MailCommand.Tag(ids, tag.Id, next)]);
     }
@@ -387,7 +424,7 @@ public sealed partial class MailPage : ICommandContext
             // Message commands: the thread's read state / list is refreshed from the change feed.
             return;
         }
-        var selected = SelectedThreads.Select(t => t.Id).ToHashSet();
+        var selected = SelectedThreads.Select(t => t.Key).ToHashSet();
         var removed = new List<string>();
         _suppressThread = true;
         try
@@ -402,12 +439,12 @@ public sealed partial class MailPage : ICommandContext
                 {
                     _removed[item.Id] = t ?? item.Summary;
                     _threads.RemoveAt(i);
-                    removed.Add(item.Id);
+                    if (!removed.Contains(item.Id)) removed.Add(item.Id);
                 }
                 else if (!ReferenceEquals(t, item.Summary))
                 {
                     _threads[i] = Wrap(t);
-                    if (selected.Contains(item.Id)) ThreadList.SelectedItems.Add(_threads[i]);
+                    if (selected.Contains(item.Key)) ThreadList.SelectedItems.Add(_threads[i]);
                 }
             }
             // Back into this list (an undo): from what was removed before.
@@ -444,18 +481,19 @@ public sealed partial class MailPage : ICommandContext
         UpdateSelectionUi();
     }
 
+    /// <summary>Puts a row back where the list's order has it (pinned first in the inbox, then the chosen sort).</summary>
     private void InsertSorted(ThreadItem item)
     {
         if (_threads is null) return;
-        static string Key(ThreadSummary t) => (t.SortKey ?? t.LastMessageAt).ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
         var pinFirst = _query.View == "inbox";
+        var (by, order) = HasListPower ? (_ls.SortBy, _ls.SortOrder) : ("date", "desc");
         var i = 0;
         for (; i < _threads.Count; i++)
         {
             if (_threads[i].IsHeader) continue;
             var o = _threads[i].Summary;
             if (pinFirst && o.Pinned != item.Summary.Pinned) { if (item.Summary.Pinned) break; continue; }
-            if (string.CompareOrdinal(Key(item.Summary), Key(o)) > 0) break;
+            if (ListPower.Compare(item.Summary, o, by, order, CultureInfo.CurrentCulture) < 0) break;
         }
         _threads.Insert(i, item);
     }
@@ -639,7 +677,7 @@ public sealed partial class MailPage : ICommandContext
     {
         var sub = new MenuFlyoutSubItem { Text = Loc.Get("MailMenu_Snooze"), Icon = Icon(Glyph.Snooze) };
         AutomationProperties.SetAutomationId(sub, "MenuSnooze");
-        foreach (var p in Presets.Snooze(DateTime.Now))
+        foreach (var p in Presets.Snooze(DateTime.Now, _ls.SnoozeTimes))
         {
             var p1 = p;
             var i = Item(p.Label, Glyph.Clock, () => Snooze(ids, p1.Local), auto: "Snooze-" + p.Id);
@@ -649,7 +687,7 @@ public sealed partial class MailPage : ICommandContext
         sub.Items.Add(new MenuFlyoutSeparator());
         sub.Items.Add(Item(Loc.Get("MailMenu_PickDateTime"), Glyph.Calendar, async () =>
         {
-            if (await PickWhenAsync(Loc.Get("MailMenu_SnoozeUntil"), Loc.Get("MailMenu_Snooze"), Presets.Snooze(DateTime.Now)) is { } when) await Snooze(ids, when);
+            if (await PickWhenAsync(Loc.Get("MailMenu_SnoozeUntil"), Loc.Get("MailMenu_Snooze"), Presets.Snooze(DateTime.Now, _ls.SnoozeTimes)) is { } when) await Snooze(ids, when);
         }, auto: "Snooze-custom"));
         if (ids.Any(id => Summary(id)?.SnoozedUntil is not null))
             sub.Items.Add(Item(Loc.Get("MailMenu_Unsnooze"), Glyph.Inbox, () => Unsnooze(ids), auto: "Snooze-remove"));
@@ -689,6 +727,10 @@ public sealed partial class MailPage : ICommandContext
             var t1 = tag;
             var all = ids.Count > 0 && ids.All(id => Summary(id)?.TagIds.Contains(tag.Id) == true);
             var item = new ToggleMenuFlyoutItem { Text = tag.Name, IsChecked = all };
+            // Tags 1–9 have their digit as a key (not when shortcuts are off).
+            var place = sub.Items.Count + 1;
+            if (place <= 9 && !_keys.SingleKeysOff && _keys.Lookup(place.ToString(CultureInfo.InvariantCulture)) is null)
+                item.KeyboardAcceleratorTextOverride = place.ToString(CultureInfo.InvariantCulture);
             AutomationProperties.SetAutomationId(item, "Tag-" + tag.Id);
             item.Click += async (_, _) => await TagThreads(ids, t1, !all);
             sub.Items.Add(item);
@@ -763,6 +805,7 @@ public sealed partial class MailPage : ICommandContext
                 : Item(Loc.Get("MailMenu_MarkUnread"), Glyph.Unread, () => MarkRead(ids, false), "thread.unread", "MenuUnread"));
             var starred = all.Count > 0 && all.All(t => t.Flagged);
             f.Items.Add(Item(Loc.Get(starred ? "MailMenu_Unstar" : "MailMenu_Star"), starred ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !starred), "thread.star", "MenuStar"));
+            f.Items.Add(FlagMenu(ids));
             f.Items.Add(SnoozeMenu(ids));
             f.Items.Add(MoveMenu(ids));
             f.Items.Add(TagMenu(ids));
@@ -798,7 +841,7 @@ public sealed partial class MailPage : ICommandContext
         if (item is null) return;
         e.Handled = true;
         var sel = SelectedThreads;
-        IReadOnlyList<string> ids = sel.Any(t => t.Id == item.Id) ? sel.Select(t => t.Id).ToList() : [item.Id];
+        IReadOnlyList<string> ids = sel.Any(t => t.Key == item.Key) ? sel.Select(t => t.Key).ToList() : [item.Key];
         var menu = ThreadMenu(ids, includeQuick: true);
         if (e.TryGetPosition(ThreadList, out var p)) menu.ShowAt(ThreadList, new FlyoutShowOptions { Position = p });
         else menu.ShowAt(e.OriginalSource as FrameworkElement ?? ThreadList);
@@ -806,7 +849,7 @@ public sealed partial class MailPage : ICommandContext
 
     private void OnThreadDragStarting(object sender, DragItemsStartingEventArgs e)
     {
-        var ids = e.Items.OfType<ThreadItem>().Select(t => t.Id).ToList();
+        var ids = e.Items.OfType<ThreadItem>().Select(t => t.Key).ToList();
         if (ids.Count == 0)
         {
             e.Cancel = true;
@@ -892,7 +935,7 @@ public sealed partial class MailPage : ICommandContext
             try { label = File.ReadAllText(file).Trim(); File.Delete(file); }
             catch (IOException) { return; }
             var target = _nav.FirstOrDefault(n => n.Label == label && CanDropOn(n));
-            var ids = SelectedThreads.Select(t => t.Id).ToArray();
+            var ids = SelectedThreads.Select(t => t.Key).ToArray();
             if (target is not null && ids.Length > 0) await DropOnAsync(target, ids);
         };
         timer.Start();
@@ -989,7 +1032,7 @@ public sealed partial class MailPage : ICommandContext
 
     private void BuildBulkBar()
     {
-        List<string> Sel() => SelectedThreads.Select(t => t.Id).ToList();
+        List<string> Sel() => SelectedThreads.Select(t => t.Key).ToList();
         BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_Archive"), Glyph.Archive, () => Archive(Sel()), "BulkArchive", "thread.archive"));
         BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_Delete"), Glyph.Delete, () => InTrashOrSpam ? DeleteForever(Sel()) : Trash(Sel()), "BulkTrash", "thread.trash"));
         BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_MarkRead"), Glyph.Read, () => MarkRead(Sel(), true), "BulkRead", "thread.read"));
@@ -1002,6 +1045,7 @@ public sealed partial class MailPage : ICommandContext
             var ids = Sel();
             var starred = ids.Count > 0 && ids.All(id => Summary(id)?.Flagged == true);
             more.Items.Add(Item(Loc.Get(starred ? "MailMenu_Unstar" : "MailMenu_Star"), Glyph.Star, () => Star(ids, !starred), "thread.star", "BulkStar"));
+            more.Items.Add(FlagMenu(ids));
             more.Items.Add(MoveMenu(ids));
             more.Items.Add(TagMenu(ids));
             more.Items.Add(_query.View == "spam" ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false)) : Item(Loc.Get("MailMenu_ReportSpam"), Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
@@ -1442,6 +1486,9 @@ public sealed partial class MailPage : ICommandContext
             _ = RunShortcutAsync("select.extend");
             return true;
         }
+        // Ctrl+F and Ctrl+N are the window's own accelerators (OnFindAccelerator, OnNewMessageAccelerator), which ask the bindings.
+        if (combo is "mod+f" or "mod+n") return false;
+        if (TagByDigit(combo, typing)) return true;
         var id = _keys.Feed(combo, DateTimeOffset.UtcNow, typing);
         if (id is null) return false;
         if (id.Length == 0) return true; // first key of a sequence
@@ -1471,7 +1518,7 @@ public sealed partial class MailPage : ICommandContext
                 {
                     if (!ThreadList.SelectedItems.Contains(row)) ThreadList.SelectedItems.Add(row);
                     else if (!entering) ThreadList.SelectedItems.Remove(row);
-                    _anchorId = row.Id;
+                    _anchorId = row.Key;
                 }
                 _suppressThread = false;
                 UpdateSelectionUi();
@@ -1481,6 +1528,7 @@ public sealed partial class MailPage : ICommandContext
             case "select.extend": ExtendSelectionByKey(); break;
             case "thread.archive": await Archive(ids); break;
             case "thread.trash": if (InTrashOrSpam) await DeleteForever(ids); else await Trash(ids); break;
+            case "thread.delete": if (InTrashOrSpam) await DeleteForever(ids); break;
             case "thread.spam": await Spam(ids, _query.View != "spam"); break;
             case "thread.star": await Star(ids); break;
             case "thread.snooze": ShowMenuFor("ReaderSnooze", () => SnoozeMenu(ids)); break;
@@ -1520,10 +1568,10 @@ public sealed partial class MailPage : ICommandContext
         var target = FocusedThread(FocusManager.GetFocusedElement(XamlRoot)) ?? ThreadList.SelectedItem as ThreadItem;
         if (target is null || target.IsHeader) return;
         if (ThreadList.SelectionMode == ListViewSelectionMode.Multiple) ThreadList.SelectionMode = ListViewSelectionMode.Extended;
-        if (_shownThreadId == target.Id) return;
+        if (_shownThreadId == target.Id && (!target.IsMessage || _shownMessage?.Id == target.Summary.MessageId)) return;
         ThreadList.SelectedItems.Clear();
         ThreadList.SelectedItem = target;
-        if (_shownThreadId != target.Id) _ = LoadThreadAsync(target.Id, keepMessage: false);
+        OpenRow(target);
     }
 
     private void MoveFocus(int delta)

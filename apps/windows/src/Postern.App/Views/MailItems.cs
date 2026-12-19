@@ -143,11 +143,19 @@ public sealed class NavTemplateSelector : DataTemplateSelector
     protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
 }
 
-/// <summary>One conversation in the list, or a section header ("Pinned", "Everything else") between them.</summary>
+/// <summary>
+/// One conversation in the list (one message, in message lists), or a section header ("Pinned",
+/// "Everything else", "Today", "Last Week"…) between them.
+/// </summary>
 public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabel)
 {
     public ThreadSummary Summary { get; } = t;
+    /// <summary>The conversation.</summary>
     public string Id => Summary.Id;
+    /// <summary>The row: the message in message lists (conversations off), else the conversation.</summary>
+    public string Key => Summary.RowKey;
+    /// <summary>The row stands for one message (conversations off).</summary>
+    public bool IsMessage => Summary.MessageId is not null;
 
     /// <summary>The inbox's section headers (web listModel buildItems): not conversations, never selected.</summary>
     public static ThreadItem Header(string key, string label) =>
@@ -158,7 +166,7 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public bool IsHeader => HeaderLabel is not null;
 
     /// <summary>Content identity (records with lists compare by reference): unchanged rows are left alone.</summary>
-    public string Fingerprint => _fingerprint ??= IsHeader ? Id : System.Text.Json.JsonSerializer.Serialize(Summary, Postern.Core.Json.PosternJsonContext.Default.ThreadSummary) + "|" + MailboxLabel;
+    public string Fingerprint => _fingerprint ??= IsHeader ? Id : System.Text.Json.JsonSerializer.Serialize(Summary, Postern.Core.Json.PosternJsonContext.Default.ThreadSummary) + "|" + MailboxLabel + "|" + PreviewLines + "|" + ShowAvatar + "|" + DateOverride;
     private string? _fingerprint;
     public Brush Marker { get; } = marker;
     public string MailboxLabel { get; } = mailboxLabel;
@@ -168,6 +176,16 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
         : Summary.LastFrom.Display;
     public string Subject => string.IsNullOrWhiteSpace(Summary.Subject) ? Loc.Get("Mail_NoSubject") : Summary.Subject;
     public string Snippet => Summary.Snippet;
+    /// <summary>Lines of preview text (Settings → Appearance → Preview); 0 hides it.</summary>
+    public int PreviewLines { get; init; } = 2;
+    public int PreviewMaxLines => Math.Max(1, PreviewLines);
+    public Visibility SnippetVisibility => PreviewLines > 0 && Snippet.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>The compact row's snippet after the subject (empty without preview).</summary>
+    public string CompactSnippet => PreviewLines > 0 && Snippet.Length > 0 ? "  " + Snippet : "";
+    /// <summary>Sender pictures (initials) in rows (Settings → Appearance → Sender pictures).</summary>
+    public bool ShowAvatar { get; init; }
+    public Visibility AvatarVisibility => ShowAvatar ? Visibility.Visible : Visibility.Collapsed;
+    public Address AvatarAddress => Summary.LastFrom;
     public string? DateOverride { get; set; }
     public string Date => DateOverride ?? Ui.ShortDate(Summary.SortKey ?? Summary.LastMessageAt);
     public string Count => Summary.MessageCount > 1 ? Summary.MessageCount.ToString(CultureInfo.CurrentCulture) : "";
@@ -176,6 +194,15 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public Visibility UnreadDot => IsUnread ? Visibility.Visible : Visibility.Collapsed;
     public Visibility AttachmentIcon => Summary.HasAttachments ? Visibility.Visible : Visibility.Collapsed;
     public Visibility FlagIcon => Summary.Flagged ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>The flag in its colour (Apple's seven); amber like before when the Hub sends none.</summary>
+    public Brush FlagBrush => Summary.FlagColor is { } c ? Ui.Brush(Postern.Core.State.FlagColors.HexOf(c)) : Ui.Brush("#E8A317");
+    public string FlagName => Summary.FlagColor is { } c ? Postern.Core.State.FlagColors.Name(c) : "";
+    /// <summary>"Due Tue" while the flag has a due date; red once it is past.</summary>
+    public string DueText => Summary.Flagged && Summary.FlagDueAt is { } d ? Postern.Core.State.FlagDue.Label(d, DateTime.Now) : "";
+    public Visibility DueVisibility => DueText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Brush DueBrush => Summary.FlagDueAt is { } d && Postern.Core.State.FlagDue.Overdue(d, DateTimeOffset.Now)
+        ? (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"]
+        : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
     public Visibility PinIcon => Summary.Pinned ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MuteIcon => Summary.Muted ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>"Notify me about replies" is on (never shown for a muted conversation: muting wins).</summary>
@@ -194,6 +221,8 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
             Subject,
             Date,
             Summary.HasAttachments ? Loc.Get("MailList_HasAttachments") : null,
+            Summary.Flagged ? (FlagName.Length > 0 ? Loc.Format("MailList_FlaggedColor", FlagName) : Loc.Get("MailList_Flagged")) : null,
+            DueText.Length > 0 ? DueText : null,
         }.Where(p => p is not null));
 
     // The quick actions over a row under the pointer (web ThreadRow RowActions).
@@ -250,9 +279,11 @@ public sealed class MessageTemplateSelector : DataTemplateSelector
 }
 
 /// <summary>
-/// Conversations, loaded page by page as the list scrolls (ISupportIncrementalLoading). In the
-/// inbox (<see cref="Sections"/>) pinned conversations come first under "Pinned", the rest under
-/// "Everything else": header items the collection keeps in place itself. A page that fails stays
+/// Conversations, loaded page by page as the list scrolls (ISupportIncrementalLoading). With
+/// <see cref="Sections"/> the rows are grouped under headers the collection keeps in place itself:
+/// in the inbox pinned conversations come first under "Pinned", and lists sorted by date get
+/// "Today", "Yesterday", "Last Week"… (<see cref="Postern.Core.State.ListModel.Groups"/>). Rows are
+/// told apart by <see cref="ThreadItem.Key"/> (messages, in message lists). A page that fails stays
 /// failed (<see cref="LoadMoreError"/>) until <see cref="RetryLoadMoreAsync"/>.
 /// </summary>
 public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISupportIncrementalLoading
@@ -260,21 +291,23 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
     private readonly Func<string?, CancellationToken, Task<ThreadPage>> _load;
     private readonly Func<ThreadSummary, ThreadItem> _wrap;
     private readonly Microsoft.UI.Dispatching.DispatcherQueue? _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-    private readonly ThreadItem _pinnedHeader = ThreadItem.Header("pinned", Loc.Get("MailList_Pinned"));
-    private readonly ThreadItem _restHeader = ThreadItem.Header("rest", Loc.Get("MailList_EverythingElse"));
+    private readonly Func<IReadOnlyList<ThreadSummary>, List<(int Row, string Key, string Label)>>? _groups;
+    private readonly Dictionary<string, ThreadItem> _headers = [];
     private string? _next;
     private bool _loading;
     private bool _fixing, _fixQueued;
 
-    public ThreadCollection(Func<string?, CancellationToken, Task<ThreadPage>> load, Func<ThreadSummary, ThreadItem> wrap, bool sections = false)
+    /// <param name="groups">Where headers go among the rows (null: none).</param>
+    public ThreadCollection(Func<string?, CancellationToken, Task<ThreadPage>> load, Func<ThreadSummary, ThreadItem> wrap,
+        Func<IReadOnlyList<ThreadSummary>, List<(int Row, string Key, string Label)>>? groups = null)
     {
         _load = load;
         _wrap = wrap;
-        Sections = sections;
+        _groups = groups;
     }
 
-    /// <summary>Pinned conversations under their own heading (the inbox).</summary>
-    public bool Sections { get; }
+    /// <summary>Rows are grouped under headers (pinned in the inbox, dates).</summary>
+    public bool Sections => _groups is not null;
     public bool Loaded { get; private set; }
     public event Action<Exception>? LoadFailed;
     /// <summary>Raised when <see cref="LoadingMore"/> or <see cref="LoadMoreError"/> change.</summary>
@@ -314,10 +347,11 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
         else
         {
             // More than the first page is shown: keep that tail (and where it continues) so the list keeps its position.
-            var ids = fresh.Select(f => f.Id).ToHashSet();
+            var ids = fresh.Select(f => f.Key).ToHashSet();
             var last = page.Threads[^1];
             var lastKey = last.SortKey ?? last.LastMessageAt;
-            fresh.AddRange(Rows.Skip(page.Threads.Count).Where(x => !ids.Contains(x.Id) && (x.Summary.SortKey ?? x.Summary.LastMessageAt) <= lastKey));
+            // In another order than newest first the tail can't be placed by date: it is kept as it is.
+            fresh.AddRange(Rows.Skip(page.Threads.Count).Where(x => !ids.Contains(x.Key) && (!ByDateDesc || (x.Summary.SortKey ?? x.Summary.LastMessageAt) <= lastKey)));
         }
         _fixing = true;
         try
@@ -334,27 +368,34 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
     /// <summary>The rows with the section headers where they belong (the same header objects every time).</summary>
     private List<ThreadItem> WithSections(List<ThreadItem> rows)
     {
-        if (!Sections) return rows;
-        var pinned = Postern.Core.State.ListModel.PinnedPrefix(rows, r => r.Summary.Pinned);
+        if (_groups is null) return rows;
         var list = new List<ThreadItem>(rows);
-        foreach (var (index, key) in Postern.Core.State.ListModel.SectionHeaders(rows.Count, pinned))
-            list.Insert(index, key == "pinned" ? _pinnedHeader : _restHeader);
+        var headers = _groups(rows.Select(r => r.Summary).ToList());
+        // From the end, so the row indexes stay right.
+        foreach (var (row, key, label) in headers.OrderByDescending(h => h.Row))
+        {
+            if (!_headers.TryGetValue(key, out var h) || h.HeaderLabel != label) _headers[key] = h = ThreadItem.Header(key, label);
+            list.Insert(row, h);
+        }
         return list;
     }
+
+    /// <summary>The list is in the Hub's default order (newest first), so a page's tail can be placed by date.</summary>
+    public bool ByDateDesc { get; init; } = true;
 
     private void Merge(List<ThreadItem> fresh)
     {
         for (var i = 0; i < fresh.Count; i++)
         {
             var f = fresh[i];
-            if (i < Count && this[i].Id == f.Id)
+            if (i < Count && this[i].Key == f.Key)
             {
                 if (this[i].Fingerprint != f.Fingerprint) this[i] = f;
                 continue;
             }
             var j = -1;
             for (var k = i + 1; k < Count; k++)
-                if (this[k].Id == f.Id) { j = k; break; }
+                if (this[k].Key == f.Key) { j = k; break; }
             if (j >= 0)
             {
                 Move(j, i);
@@ -411,11 +452,11 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
             try
             {
                 var page = await _load(cursor, ct);
-                var known = this.Select(t => t.Id).ToHashSet();
+                var known = this.Select(t => t.Key).ToHashSet();
                 var added = 0u;
                 foreach (var t in page.Threads)
                 {
-                    if (!known.Add(t.Id)) continue;
+                    if (!known.Add(t.RowKey)) continue;
                     Add(_wrap(t));
                     added++;
                 }

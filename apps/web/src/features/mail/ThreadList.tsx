@@ -1,20 +1,23 @@
-import { shallowEqual, type ListState } from "@postern/core";
-import type { Counts, ID, Mailbox, ThreadListQuery } from "@postern/protocol";
+import { dateBucket, localeWeekStart, shallowEqual, threadSortKey, type ListState } from "@postern/core";
+import type { Counts, ID, ListOrder, ListSort, Mailbox, QuickFilter, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlarmClock, Archive, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { AlarmClock, Archive, ArrowDownUp, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
-import { useCollection, useConnection, useDateFormat, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
+import { useCollection, useConnection, useDateFormat, useHasCapability, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
 import { useMC } from "../../app/session";
-import { clearSelection, setSidebarCollapsed, ui, useMailRoute, type AnyView } from "../../app/ui";
-import { cx, IconButton, Keys, Menu, MenuChips, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
+import { clearSelection, setSidebarCollapsed, toggleQuickFilter, ui, useMailRoute, type AnyView } from "../../app/ui";
+import { cx, IconButton, Keys, Menu, MenuChips, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
 import { useConfirm } from "../../components/confirm";
+import { useUpdateSettings } from "../settings/common";
 import { errorText } from "../../lib/errors";
-import { formatCount, plural, t } from "../../lib/i18n";
+import { formatCount, getLocale, N_, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "./actions";
 import { EmptyView } from "./EmptyView";
-import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, ROW_HEIGHT, rowRange, toggleSelection, viewTotal, type ListItem, type ScrollAnchor } from "./listModel";
+import { dueLabel, FLAG_COLOR_NAMES, FlagSubmenu } from "./flagMenu";
+import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, type ListItem, type ScrollAnchor } from "./listModel";
+import { openRow, openRowKey, rowSummary } from "./rows";
 import { SearchBar } from "./SearchBar";
 import { hasScope, resultCount, searchTerms, unscopedQuery } from "./searchModel";
 import { outboxSummary } from "./sidebarModel";
@@ -239,10 +242,12 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
   const kTag = useShortcutKeys("thread.tag");
   const kStar = useShortcutKeys("thread.star");
   const kSpam = useShortcutKeys("thread.spam");
-  const allUnread = ids.every((id) => (mc.store.get("thread", id)?.unreadCount ?? 0) > 0);
+  const allUnread = ids.every((id) => (rowSummary(mc.store, id)?.unreadCount ?? 0) > 0);
   // The same rule as actions.star: all starred means the item takes the stars off.
-  const allStarred = ids.length > 0 && ids.every((id) => mc.store.get("thread", id)?.flagged);
+  const allStarred = ids.length > 0 && ids.every((id) => rowSummary(mc.store, id)?.flagged);
   const inTrashOrSpam = view === "trash" || view === "spam";
+  // Message rows (conversations off): "Delete forever" would take whole conversations, so it isn't offered.
+  const messages = ids.some((id) => !!mc.store.get("messageRow", id));
   const all = ids.length >= loaded.length;
   return (
     <div className="bulk-bar" role="toolbar" aria-label={t("Selected conversations")}>
@@ -256,7 +261,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
           <Archive />
         </IconButton>
       )}
-      {inTrashOrSpam ? (
+      {inTrashOrSpam && !messages ? (
         <IconButton
           label={t("Delete forever")}
           onClick={() =>
@@ -291,6 +296,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
           <MenuItem icon={<Star />} right={kStar ? <ShortcutHint keys={kStar} /> : undefined} onSelect={() => actions.star(ids)}>
             {allStarred ? t("Unstar") : t("Star")}
           </MenuItem>
+          <FlagSubmenu ids={ids} actions={actions} />
           <MenuItem icon={<FolderInput />} right={kMove ? <ShortcutHint keys={kMove} /> : undefined} onSelect={() => ui.set({ picker: { kind: "move", threadIds: ids } })}>
             {t("Move to folder…")}
           </MenuItem>
@@ -414,7 +420,10 @@ export function ThreadList() {
   const actions = useThreadActions();
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = settings.density === "compact";
-  const rowH = compact ? ROW_HEIGHT.compact : ROW_HEIGHT.comfortable;
+  const previewLines = settings.previewLines ?? 2;
+  const rowH = rowHeight(settings.density, previewLines);
+  const messageMode = query.unit === "message";
+  const rows = messageMode ? "messageRow" : "thread";
 
   const space = route.spaceId ? spaces.get(route.spaceId) : undefined;
   const sortedMailboxes = useMemo(() => [...mailboxes.values()].filter((m) => !space || space.mailboxIds.includes(m.id)).sort((a, b) => a.sortOrder - b.sortOrder), [mailboxes, space]);
@@ -424,8 +433,24 @@ export function ThreadList() {
   }, [ids]);
 
   const isInbox = route.view === "inbox";
-  const pinned = useMemo(() => (isInbox ? pinnedPrefix(ids, (id) => !!mc.store.get("thread", id)?.pinned) : 0), [ids, isInbox, mc]);
-  const items = useMemo(() => buildItems(ids, pinned, { pinned: t("Pinned"), rest: t("Everything else") }), [ids, pinned]);
+  const pinned = useMemo(() => (isInbox ? pinnedPrefix(ids, (id) => !!mc.store.get(rows, id)?.pinned) : 0), [ids, isInbox, mc, rows]);
+  // Date headers in lists sorted by date ("Today", "Yesterday", "Last week"…), newest or oldest first.
+  const byDate = !query.sort || query.sort === "date";
+  const dateGroups = settings.dateGroups !== false && byDate;
+  const items = useMemo(() => {
+    const labels = { pinned: t("Pinned"), rest: t("Everything else") };
+    if (!dateGroups) return buildItems(ids, pinned, labels);
+    const now = new Date();
+    const weekStart = localeWeekStart(getLocale());
+    const group = (id: ID) => {
+      const th = mc.store.get(rows, id);
+      if (!th) return null;
+      const b = dateBucket(new Date(threadSortKey(th)), now, weekStart);
+      return { key: b.key, label: dateGroupLabel(b, now) };
+    };
+    return buildItems(ids, pinned, labels, group);
+  }, [ids, pinned, dateGroups, mc, rows]);
+  const positions = useMemo(() => rowPositions(items), [items]);
   const itemsRef = useRef<ListItem[]>(items);
   itemsRef.current = items;
   const queryRef = useRef(query);
@@ -549,9 +574,9 @@ export function ThreadList() {
     }
     if (s.selection.size) clearSelection();
     pickedRef.current = id;
-    ui.set({ focusedId: id, anchorId: id });
-    route.openThread(id);
-  }, []);
+    ui.set({ anchorId: id });
+    openRow(mc.store, route, id);
+  }, [mc]);
 
   const onToggleSelect = useCallback((id: ID, range: boolean) => {
     const s = ui.get();
@@ -578,11 +603,20 @@ export function ThreadList() {
       terms,
       swipeLeft: settings.swipeLeft,
       swipeRight: settings.swipeRight,
+      swipeLeftLong: settings.swipeLeftLong ?? "same",
+      swipeRightLong: settings.swipeRightLong ?? "same",
+      rows,
+      previewLines,
+      showAvatars: settings.showAvatars !== false,
+      bySize: query.sort === "size",
+      inTrashOrSpam: route.view === "trash" || route.view === "spam",
+      dueLabel: (d) => dueLabel(d),
+      flagNames: FLAG_COLOR_NAMES.map((n) => t(n)),
       listDate: fmt.list,
       futureDate: fmt.future,
       prefetch: (id) => mc.prefetchThread(id),
     }),
-    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, fmt, mc],
+    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, settings.swipeLeftLong, settings.swipeRightLong, rows, previewLines, settings.showAvatars, query.sort, fmt, mc],
   );
 
   // ── refresh ──
@@ -603,7 +637,7 @@ export function ThreadList() {
 
   const title = viewTitle(route.view, folders, tags, route.q);
   const filterMailbox = route.mailbox ? mailboxes.get(route.mailbox) : undefined;
-  const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: ids.length, complete: meta.complete });
+  const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: ids.length, complete: meta.complete, narrowed: !!query.filter || messageMode });
   const unread = isInbox ? (route.split ? listCounts?.splits[route.split]?.unread : filterMailbox ? counts?.mailboxes[filterMailbox.id]?.inboxUnread : counts?.views.inbox?.unread) : undefined;
   let sub: string | null = null;
   if (route.view === "search") {
@@ -614,7 +648,7 @@ export function ThreadList() {
   } else if (isInbox) {
     if (unread) sub = plural(unread, "{n} unread", "{n} unread");
   } else if (typeof total === "number" && total > 0) {
-    sub = plural(total, "{n} conversation", "{n} conversations");
+    sub = messageMode ? plural(total, "{n} message", "{n} messages") : plural(total, "{n} conversation", "{n} conversations");
   }
 
   const ready = meta.loaded && (mailboxes.size > 0 || !!conn.lastSyncAt);
@@ -660,6 +694,12 @@ export function ThreadList() {
     }
   };
   const activeDescendant = cursor && itemIndexOf(items, cursor) >= 0 ? `row-${cursor}` : undefined;
+  // The row standing for the open conversation (in message lists: the message that opened it).
+  const activeKey = messageMode ? openRowKey(mc.store, route.threadId, focusedId) : route.threadId;
+  const size = setSize(ids.length, total, meta.complete);
+  const filters = ui.useStore((u) => u.quickFilters);
+  const power = useHasCapability("listPower");
+  const emptyable = (route.view === "trash" || route.view === "spam") && ids.length > 0 && power;
 
   return (
     <section className="list-pane" aria-label={title}>
@@ -670,6 +710,7 @@ export function ThreadList() {
           <PhoneComposeButton />
         </div>
         <FailedSends />
+        {(route.view === "trash" || route.view === "spam") && <DeleteForeverPrompt />}
         {selection.size > 0 ? (
           <BulkBar ids={[...selection]} view={route.view} loaded={ids} complete={meta.complete} />
         ) : (
@@ -682,6 +723,7 @@ export function ThreadList() {
             )}
             <span className="grow" />
             {ids.length > 0 && <MarkAllReadButton />}
+            {power && route.view !== "search" && <SortMenu />}
             <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
               <RefreshCw />
             </IconButton>
@@ -726,6 +768,12 @@ export function ThreadList() {
             </button>
           </div>
         )}
+        {power && <QuickFilterChips active={filters} />}
+        {emptyable && selection.size === 0 && (
+          <div className="empty-folder-bar">
+            <EmptyFolderButton view={route.view as "trash" | "spam"} mailbox={route.mailbox} total={total} complete={meta.complete} />
+          </div>
+        )}
         {isInbox && !route.split && sortedMailboxes.length > 1 && <UnreadSpectrum mailboxes={sortedMailboxes} counts={counts} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
         {isInbox && settings.splitInbox && <SplitTabs counts={listCounts} split={route.split} onPick={(s) => route.setFilter({ split: s })} />}
       </header>
@@ -741,11 +789,11 @@ export function ThreadList() {
         onFocus={(e) => {
           // Reached with Tab: put the cursor on a row so J / K / Enter have something to work on.
           if (e.target !== e.currentTarget || ui.get().focusedId || !e.currentTarget.matches(":focus-visible")) return;
-          const first = route.threadId ?? ids[0];
+          const first = (messageMode ? openRowKey(mc.store, route.threadId) : route.threadId) ?? ids[0];
           if (first) ui.set({ focusedId: first });
         }}
       >
-        {showSkeleton && !locked && <ListSkeleton compact={compact} />}
+        {showSkeleton && !locked && <ListSkeleton compact={compact} height={rowH} />}
         {locked && <LockedList />}
         {meta.error && !locked && (
           <div className="list-error" role="alert">
@@ -755,7 +803,15 @@ export function ThreadList() {
             </button>
           </div>
         )}
-        {meta.loaded && !ids.length && !meta.error && !locked && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
+        {meta.loaded && !ids.length && !meta.error && !locked && filters.length > 0 && power ? (
+          <div className="list-filtered-empty" role="status">
+            <p>{t("Nothing here matches the filter.")}</p>
+            <button type="button" className="btn btn-sm" onClick={() => ui.set({ quickFilters: [] })}>
+              {t("Clear filter")}
+            </button>
+          </div>
+        ) : null}
+        {meta.loaded && !ids.length && !meta.error && !locked && !(filters.length > 0 && power) && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
         {/* Locked: nothing of the mail shows, not even what this device has saved. */}
         {ids.length > 0 && !locked && (
           <div className="vlist" role="presentation" style={{ height: virtualizer.getTotalSize() }}>
@@ -768,7 +824,7 @@ export function ThreadList() {
                     <div className="list-section" role="presentation">
                       {it.label}
                     </div>
-                  ) : <ThreadRow id={it.id} active={route.threadId === it.id} ctx={ctx} onOpen={onOpen} onToggleSelect={onToggleSelect} actions={actions} onSnooze={onSnooze} />}
+                  ) : <ThreadRow id={it.id} active={activeKey === it.id} posinset={positions[v.index] ?? 0} setsize={size} ctx={ctx} onOpen={onOpen} onToggleSelect={onToggleSelect} actions={actions} onSnooze={onSnooze} />}
                 </div>
               );
             })}
@@ -793,8 +849,170 @@ export function ThreadList() {
   );
 }
 
-function ListSkeleton({ compact }: { compact: boolean }) {
-  const h = compact ? ROW_HEIGHT.compact : ROW_HEIGHT.comfortable;
+/** "Today", "Yesterday", "This week"… "November", "December 2025", "2024". */
+export function dateGroupLabel(b: ReturnType<typeof dateBucket>, now: Date): string {
+  switch (b.kind) {
+    case "today":
+      return t("Today");
+    case "yesterday":
+      return t("Yesterday");
+    case "thisWeek":
+      return t("This week");
+    case "lastWeek":
+      return t("Last week");
+    case "thisMonth":
+      return t("Earlier this month");
+    case "month":
+      return new Intl.DateTimeFormat(getLocale(), { month: "long", ...(b.year !== now.getFullYear() ? { year: "numeric" } : {}) }).format(new Date(b.year, b.month, 1));
+    case "year":
+      return String(b.year);
+  }
+}
+
+const SORTS: Array<{ value: ListSort; label: string }> = [
+  { value: "date", label: N_("Date") },
+  { value: "from", label: N_("Sender") },
+  { value: "subject", label: N_("Subject") },
+  { value: "size", label: N_("Size") },
+];
+
+/** How the two directions of a sort read: newest/oldest, A–Z/Z–A, largest/smallest. */
+export function orderLabels(sort: ListSort): Record<ListOrder, string> {
+  if (sort === "date") return { desc: t("Newest first"), asc: t("Oldest first") };
+  if (sort === "size") return { desc: t("Largest first"), asc: t("Smallest first") };
+  return { asc: t("A to Z"), desc: t("Z to A") };
+}
+
+/** The list's order (synced: every device sorts the same way). */
+function SortMenu() {
+  const settings = useSettings();
+  const update = useUpdateSettings();
+  const sort = settings.sortBy ?? "date";
+  const order = settings.sortOrder ?? "desc";
+  const set = (sortBy: ListSort, sortOrder: ListOrder) => void update({ account: { sortBy, sortOrder } });
+  const current = SORTS.find((x) => x.value === sort)!;
+  const dirs = orderLabels(sort);
+  const changed = sort !== "date" || order !== "desc";
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <IconButton size="sm" className={cx("sort-btn", changed && "is-on")} label={t("Sort: {by}, {order}", { by: t(current.label), order: dirs[order] })}>
+          <ArrowDownUp />
+        </IconButton>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuLabel>{t("Sort by")}</MenuLabel>
+        {SORTS.map((x) => (
+          // A text sort starts A to Z; date and size start newest / largest.
+          <MenuItem key={x.value} icon={sort === x.value ? <Check /> : <span className="menu-icon-space" />} onSelect={() => set(x.value, x.value === sort ? order : x.value === "from" || x.value === "subject" ? "asc" : "desc")}>
+            {t(x.label)}
+          </MenuItem>
+        ))}
+        <MenuSep />
+        {(["desc", "asc"] as const)
+          .slice()
+          .sort((a, b) => (sort === "from" || sort === "subject" ? (a === "asc" ? -1 : 1) - (b === "asc" ? -1 : 1) : 0))
+          .map((o) => (
+            <MenuItem key={o} icon={order === o ? <Check /> : <span className="menu-icon-space" />} onSelect={() => set(sort, o)}>
+              {dirs[o]}
+            </MenuItem>
+          ))}
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const QUICK_FILTERS: Array<{ value: QuickFilter; label: string }> = [
+  { value: "unread", label: N_("Unread") },
+  { value: "flagged", label: N_("Flagged") },
+  { value: "tome", label: N_("To me") },
+  { value: "attachments", label: N_("Attachments") },
+  { value: "vip", label: N_("VIPs") },
+];
+
+/**
+ * Quick filters above the list: toggle chips, several at once (all must hold). They stay while
+ * moving between folders, so "Clear" is always one click away while one is on.
+ */
+function QuickFilterChips({ active }: { active: readonly QuickFilter[] }) {
+  return (
+    <div className={cx("quick-filters", active.length > 0 && "is-filtering")} role="group" aria-label={t("Filter the list")}>
+      {QUICK_FILTERS.map((f) => {
+        const on = active.includes(f.value);
+        return (
+          <button key={f.value} type="button" className={cx("qf-chip", on && "is-on")} aria-pressed={on} onClick={() => toggleQuickFilter(f.value)}>
+            {on && <Check aria-hidden />}
+            {t(f.label)}
+          </button>
+        );
+      })}
+      {active.length > 0 && (
+        <button type="button" className="qf-clear link-btn" onClick={() => ui.set({ quickFilters: [] })} aria-label={t("Clear the filter")}>
+          <X aria-hidden />
+          {t("Clear")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** "Empty Trash" / "Empty Spam": everything in there is deleted for good, after asking. */
+function EmptyFolderButton({ view, mailbox, total, complete }: { view: "trash" | "spam"; mailbox?: string; total: number | undefined; complete: boolean }) {
+  const actions = useThreadActions();
+  const [confirm, dialog] = useConfirm();
+  const n = typeof total === "number" ? total : undefined;
+  const label = view === "trash" ? t("Empty Trash") : t("Empty Spam");
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost empty-folder-btn"
+        onClick={() =>
+          confirm({
+            title: label,
+            description:
+              n !== undefined && (complete || n > 0)
+                ? view === "trash"
+                  ? plural(n, "Permanently delete the {n} conversation in Trash? This can't be undone.", "Permanently delete all {n} conversations in Trash? This can't be undone.")
+                  : plural(n, "Permanently delete the {n} conversation in Spam? This can't be undone.", "Permanently delete all {n} conversations in Spam? This can't be undone.")
+                : view === "trash"
+                  ? t("Permanently delete everything in Trash? This can't be undone.")
+                  : t("Permanently delete everything in Spam? This can't be undone."),
+            confirmLabel: t("Delete forever"),
+            run: () => actions.emptyView(view, mailbox),
+          })
+        }
+      >
+        <Trash2 aria-hidden />
+        {label}
+      </button>
+      {dialog}
+    </>
+  );
+}
+
+/** Shift+Delete in Trash or Spam (Outlook keys): asks, then deletes those conversations for good. */
+function DeleteForeverPrompt() {
+  const ids = ui.useStore((s) => s.deleteForeverIds);
+  const actions = useThreadActions();
+  const mc = useMC();
+  const [confirm, dialog] = useConfirm();
+  useEffect(() => {
+    if (!ids?.length) return;
+    ui.set({ deleteForeverIds: null });
+    const n = new Set(ids.map((id) => mc.store.get("messageRow", id)?.id ?? id)).size;
+    confirm({
+      title: plural(n, "Delete {n} conversation forever?", "Delete {n} conversations forever?"),
+      description: t("They are removed from your mail provider too. This can't be undone."),
+      confirmLabel: t("Delete forever"),
+      run: () => actions.deleteForever(ids),
+    });
+  }, [ids, confirm, actions, mc]);
+  return <>{dialog}</>;
+}
+
+function ListSkeleton({ compact, height }: { compact: boolean; height: number }) {
+  const h = height;
   return (
     <div className="list-skeleton" aria-hidden>
       {Array.from({ length: 9 }, (_, i) => (
