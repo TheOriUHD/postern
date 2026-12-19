@@ -86,9 +86,11 @@ struct AttachmentsBrowser: View {
             } actions: {
                 Button("Try Again") { Task { await files.load() } }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if files.items.isEmpty {
             ContentUnavailableView("No Attachments", systemImage: "paperclip",
                                    description: Text("Files sent to you show up here once their mail is on the Hub."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List(selection: $selected) {
                 ForEach(files.items) { item in

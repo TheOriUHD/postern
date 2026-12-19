@@ -94,16 +94,17 @@ public final class TableAttachment: NSTextAttachment {
     }
 
     /// Rows of cells; changing them redraws the table.
-    public var rows: [[Cell]] = [] { didSet { cached = nil } }
+    public var rows: [[Cell]] = [] { didSet { changed() } }
     /// Widest the table is drawn, in points.
-    public var maxWidth: CGFloat = RichTextHTML.maxImageWidth { didSet { cached = nil } }
+    public var maxWidth: CGFloat = RichTextHTML.maxImageWidth { didSet { changed() } }
     /// Text size the grid is drawn with.
-    public var fontSize: CGFloat = 13 { didSet { cached = nil } }
+    public var fontSize: CGFloat = 13 { didSet { changed() } }
     private var cached: (image: PlatformImage, size: CGSize)?
 
     public convenience init(rows: [[Cell]]) {
         self.init(data: nil, ofType: nil)
         self.rows = rows
+        changed()
     }
 
     /// An empty grid, the first row as headers.
@@ -131,7 +132,19 @@ public final class TableAttachment: NSTextAttachment {
     }
 
     /// Draw again (after a change of appearance).
-    public func redraw() { cached = nil }
+    public func redraw() { changed() }
+
+    /// The Mac's text view draws an attachment through its cell; overriding `image` alone leaves
+    /// the table invisible while writing.
+    private func changed() {
+        cached = nil
+        #if os(macOS)
+        guard Thread.isMainThread else { return }
+        let drawn = render().image
+        nonisolated(unsafe) let table = self
+        MainActor.assumeIsolated { table.attachmentCell = NSTextAttachmentCell(imageCell: drawn) }
+        #endif
+    }
 
     override public var image: PlatformImage? {
         get { render().image }
