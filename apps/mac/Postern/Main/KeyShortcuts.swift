@@ -192,6 +192,14 @@ struct CommandPalette: View {
                 })
             }
         }
+        if hasThread {
+            for r in QuickStepCenter.shared.quickSteps {
+                out.append(Item(id: "qs:\(r.id)", title: String(localized: "Quick Step: \(r.name)"), group: String(localized: "Quick Steps"), symbol: QuickSteps.symbol(r),
+                                keys: r.quickStep?.shortcut.map { "⌃⌘\($0)" } ?? "") {
+                    QuickStepCenter.shared.run(r, model: model)
+                })
+            }
+        }
         for s in store.spaces {
             out.append(Item(id: "s:\(s.id)", title: String(localized: "Go to Space \(s.name)"), group: String(localized: "Spaces"), symbol: "circle.grid.2x2") { model.go(to: .space(s.id)) })
         }

@@ -145,6 +145,9 @@ struct MailCommands: Commands {
             Button("Tag…") { if let m = model { m.picker = .tag(m.selection) } }
                 .keyboardShortcut("l", modifiers: [.control, .command])
                 .disabled(!has)
+            Menu("Quick Steps") {
+                QuickStepsMenuItems(model: model, shortcuts: true)
+            }
             Divider()
             Button("Select All Conversations") { model?.selectAll() }
                 .disabled(model == nil || compose != nil)

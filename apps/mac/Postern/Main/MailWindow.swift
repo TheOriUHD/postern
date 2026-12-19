@@ -120,7 +120,7 @@ struct MailWindow: View {
             // out leftwards over the list whenever they didn't fit next to the search field.
             detail
                 .navigationSplitViewColumnWidth(min: 400, ideal: 600)
-                .toolbar(id: "mail.v3") { MailToolbar(model: model) }
+                .toolbar(id: "mail.v4") { MailToolbar(model: model) }
         }
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(model.title)
@@ -495,6 +495,10 @@ struct MailToolbar: CustomizableToolbarContent {
             .disabled(!model.hasSelection)
         }
         .defaultCustomization(.hidden)
+
+        ToolbarItem(id: "quickSteps", placement: .primaryAction) {
+            QuickStepsToolbarContent(model: model)
+        }
 
         ToolbarItem(id: "star", placement: .primaryAction) {
             Button { model.toggleFlag() } label: {

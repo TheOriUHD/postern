@@ -165,6 +165,7 @@ final class WindowModel {
     func start() {
         guard !started else { return }
         started = true
+        QuickStepCenter.shared.attach(store.api)
         let l = list
         Task {
             await l.load()
