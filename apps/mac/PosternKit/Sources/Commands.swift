@@ -17,6 +17,11 @@ public enum MailCommand: Sendable, Hashable {
     case snooze(threadIds: [ID], until: Date?)
     case pin(threadIds: [ID], pinned: Bool)
     case mute(threadIds: [ID], muted: Bool)
+    /// "Notify me about replies" (a control command like mute).
+    case notifyReplies(threadIds: [ID], notifyReplies: Bool)
+    /// Moves to Spam and reports (Microsoft: to Microsoft; elsewhere forwarded to
+    /// AccountSettings.phishingReportAddress when set). data: {reported, forwarded}.
+    case reportPhishing(threadIds: [ID])
     /// nil clears the reminder.
     case followUp(threadIds: [ID], at: Date?)
     case messageMarkRead(messageIds: [ID], read: Bool)
@@ -38,7 +43,8 @@ public enum MailCommand: Sendable, Hashable {
     public var threadIds: [ID] {
         switch self {
         case .markRead(let t, _), .flag(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t), .spam(let t, _), .delete(let t),
-             .move(let t, _), .tag(let t, _, _), .snooze(let t, _), .pin(let t, _), .mute(let t, _), .followUp(let t, _):
+             .move(let t, _), .tag(let t, _, _), .snooze(let t, _), .pin(let t, _), .mute(let t, _), .followUp(let t, _),
+             .notifyReplies(let t, _), .reportPhishing(let t):
             return t
         case .unsubscribe(let t): return [t]
         default: return []
@@ -59,6 +65,8 @@ public enum MailCommand: Sendable, Hashable {
         case .snooze: "thread.snooze"
         case .pin: "thread.pin"
         case .mute: "thread.mute"
+        case .notifyReplies: "thread.notifyReplies"
+        case .reportPhishing: "thread.reportPhishing"
         case .followUp: "thread.followUp"
         case .messageMarkRead: "message.markRead"
         case .messageFlag: "message.flag"
@@ -82,13 +90,14 @@ public enum MailCommand: Sendable, Hashable {
         switch self {
         case .markRead(let t, let read): ids("threadIds", t); o["read"] = .bool(read)
         case .flag(let t, let flagged): ids("threadIds", t); o["flagged"] = .bool(flagged)
-        case .archive(let t), .moveToInbox(let t), .trash(let t), .delete(let t): ids("threadIds", t)
+        case .archive(let t), .moveToInbox(let t), .trash(let t), .delete(let t), .reportPhishing(let t): ids("threadIds", t)
         case .spam(let t, let spam): ids("threadIds", t); o["spam"] = .bool(spam)
         case .move(let t, let f): ids("threadIds", t); o["folderId"] = .string(f)
         case .tag(let t, let tag, let add): ids("threadIds", t); o["tagId"] = .string(tag); o["add"] = .bool(add)
         case .snooze(let t, let until): ids("threadIds", t); date("until", until)
         case .pin(let t, let pinned): ids("threadIds", t); o["pinned"] = .bool(pinned)
         case .mute(let t, let muted): ids("threadIds", t); o["muted"] = .bool(muted)
+        case .notifyReplies(let t, let on): ids("threadIds", t); o["notifyReplies"] = .bool(on)
         case .followUp(let t, let at): ids("threadIds", t); date("at", at)
         case .messageMarkRead(let m, let read): ids("messageIds", m); o["read"] = .bool(read)
         case .messageFlag(let m, let flagged): ids("messageIds", m); o["flagged"] = .bool(flagged)
@@ -112,7 +121,7 @@ public enum MailCommand: Sendable, Hashable {
     /// Commands whose effect on the list is shown before the engine answers.
     public var removesFromInbox: Bool {
         switch self {
-        case .archive, .trash, .spam(_, true), .delete, .move, .snooze(_, .some), .mute(_, true): true
+        case .archive, .trash, .spam(_, true), .delete, .move, .snooze(_, .some), .mute(_, true), .reportPhishing: true
         default: false
         }
     }
@@ -162,6 +171,11 @@ public enum Optimistic {
             t.inInbox = false
             t.pinned = false
             t.folderIds = folders.folders(t.mailboxIds, role: .trash)
+        case .notifyReplies(_, let on): t.notifyReplies = on
+        case .reportPhishing:
+            t.inInbox = false
+            t.pinned = false
+            t.folderIds = folders.folders(t.mailboxIds, role: .spam)
         case .spam(_, let spam):
             if spam {
                 t.inInbox = false
@@ -268,6 +282,11 @@ public enum Inverse {
             // Mute also archives: bring back what was in the Inbox.
             if m { out += nonEmpty([.moveToInbox(threadIds: ids(threads.filter(\.inInbox)))]) }
             return out
+        case .notifyReplies(_, let on):
+            return nonEmpty([.notifyReplies(threadIds: ids(threads.filter { $0.notifyReplies != on }), notifyReplies: !on)])
+        case .reportPhishing(let t):
+            // The report itself can't be taken back; the move to Spam can (as web does).
+            return [.spam(threadIds: t, spam: false)]
         case .followUp(_, let at):
             return grouped(\.followUpAt).filter { $0.0 != at }.map { .followUp(threadIds: ids($0.1), at: $0.0) }
         case .senderVIP(let e, let v): return [.senderVIP(email: e, vip: !v)]
@@ -293,7 +312,7 @@ public enum Inverse {
 extension MailCommand {
     var isThreadCommand: Bool {
         switch self {
-        case .markRead, .flag, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp: true
+        case .markRead, .flag, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp, .notifyReplies, .reportPhishing: true
         default: false
         }
     }

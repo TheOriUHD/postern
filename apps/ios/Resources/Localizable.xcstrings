@@ -271,6 +271,46 @@
         }
       }
     },
+    "%lld links cleaned" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld link cleaned"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld links cleaned"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Link bereinigt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Links bereinigt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld mails in 30 days" : {
       "localizations" : {
         "de" : {
@@ -314,6 +354,56 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Minuten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld outside %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld außerhalb von %@"
+          }
+        }
+      }
+    },
+    "%lld recipients are outside %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipient is outside %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipients are outside %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Empfänger ist außerhalb von %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Empfänger sind außerhalb von %@"
                 }
               }
             }
@@ -1201,6 +1291,16 @@
         }
       }
     },
+    "Bcc %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bcc %lld"
+          }
+        }
+      }
+    },
     "Below the quoted text" : {
       "localizations" : {
         "de" : {
@@ -1307,6 +1407,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Absender blockiert. Neue Mails von ihnen landen ab jetzt im Spam."
+          }
+        }
+      }
+    },
+    "Blocked %lld trackers" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld tracker"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld trackers"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Blocked %lld trackers: %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld tracker: %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld trackers: %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert: %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert: %@"
+                }
+              }
+            }
           }
         }
       }
@@ -1437,6 +1617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erfasst"
+          }
+        }
+      }
+    },
+    "Cc %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc %lld"
           }
         }
       }
@@ -1797,6 +1987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbindung"
+          }
+        }
+      }
+    },
+    "Consider Bcc so recipients don’t see each other’s addresses" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze Bcc, damit die Empfänger die Adressen der anderen nicht sehen"
           }
         }
       }
@@ -8441,6 +8641,16 @@
         }
       }
     },
+    "To %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %lld"
+          }
+        }
+      }
+    },
     "To or Cc" : {
       "localizations" : {
         "de" : {
@@ -9611,6 +9821,16 @@
         }
       }
     },
+    "You were Bcc’d on this message. Replying to all lets everyone know you got it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du warst in Bcc. Wenn du allen antwortest, sehen alle, dass du die Nachricht bekommen hast."
+          }
+        }
+      }
+    },
     "You've been signed out. Sign in again to continue." : {
       "localizations" : {
         "de" : {
@@ -10157,6 +10377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "weniger als eine Minute"
+          }
+        }
+      }
+    },
+    "You’re replying to %lld people" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du antwortest %lld Personen"
           }
         }
       }

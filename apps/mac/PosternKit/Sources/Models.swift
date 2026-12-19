@@ -142,6 +142,12 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var customShortcuts: [String: String] = [:]
     /// "mod+enter" (⌘↩ sends) or "enter" (↩ sends, ⇧↩ starts a new line).
     public var sendShortcut: String = "mod+enter"
+    /// Remove tracking parameters from links (the engine does it for HTML; apps for what they linkify).
+    public var stripLinkTracking: Bool = true
+    /// Compose: mark recipients outside the sending identity's organisation.
+    public var warnExternalRecipients: Bool = true
+    /// Compose: ask "Send this message?" before every send.
+    public var confirmBeforeSend: Bool = false
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -157,6 +163,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     enum CodingKeys: String, CodingKey {
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
         case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts, sendShortcut
+        case stripLinkTracking, warnExternalRecipients, confirmBeforeSend
     }
 
     public init(from decoder: Decoder) throws {
@@ -180,6 +187,9 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight
         customShortcuts = (try? c.decodeIfPresent([String: String].self, forKey: .customShortcuts)) ?? nil ?? [:]
         sendShortcut = (try? c.decodeIfPresent(String.self, forKey: .sendShortcut)) ?? nil ?? d.sendShortcut
+        stripLinkTracking = (try? c.decodeIfPresent(Bool.self, forKey: .stripLinkTracking)) ?? nil ?? d.stripLinkTracking
+        warnExternalRecipients = (try? c.decodeIfPresent(Bool.self, forKey: .warnExternalRecipients)) ?? nil ?? d.warnExternalRecipients
+        confirmBeforeSend = (try? c.decodeIfPresent(Bool.self, forKey: .confirmBeforeSend)) ?? nil ?? d.confirmBeforeSend
     }
 }
 
@@ -271,9 +281,11 @@ public struct Folder: Decodable, Sendable, Hashable, Identifiable {
     public var sortOrder: Int
     /// Hex colour the user picked for the folder (nil: none).
     public var color: String?
+    /// New mail that lands here (by a rule or a server filter) notifies like inbox mail.
+    public var notify: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, mailboxId, name, path, parentId, role, selectable, unreadCount, totalCount, favorite, hidden, sortOrder, color
+        case id, mailboxId, name, path, parentId, role, selectable, unreadCount, totalCount, favorite, hidden, sortOrder, color, notify
     }
 
     public init(from decoder: Decoder) throws {
@@ -293,6 +305,15 @@ public struct Folder: Decodable, Sendable, Hashable, Identifiable {
         sortOrder = try c.int(.sortOrder)
         let col = try c.decodeIfPresent(String.self, forKey: .color)
         color = (col?.isEmpty ?? true) ? nil : col
+        notify = (try? c.decodeIfPresent(Bool.self, forKey: .notify)) ?? nil ?? false
+    }
+
+    /// Folders whose mail always notifies (or never can): no per-folder switch for these.
+    public var offersNotifyToggle: Bool {
+        switch role {
+        case .inbox, .sent, .drafts, .trash, .spam: false
+        default: selectable
+        }
     }
 }
 
@@ -355,6 +376,8 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     public var inInbox: Bool
     public var pinned: Bool
     public var muted: Bool
+    /// "Notify me about replies" is on (protocol ThreadSummary.notifyReplies).
+    public var notifyReplies: Bool
     public var snoozedUntil: Date?
     public var followUpAt: Date?
     public var category: InboxCategory
@@ -367,7 +390,7 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, subject, snippet, participants, lastFrom, messageCount, unreadCount, lastMessageAt, mailboxIds, folderIds, tagIds
-        case flagged, hasAttachments, draftCount, inInbox, pinned, muted, snoozedUntil, followUpAt, category, isVip, screened, sortKey
+        case flagged, hasAttachments, draftCount, inInbox, pinned, muted, notifyReplies, snoozedUntil, followUpAt, category, isVip, screened, sortKey
     }
 
     public init(from decoder: Decoder) throws {
@@ -389,6 +412,7 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
         inInbox = try c.bool(.inInbox)
         pinned = try c.bool(.pinned)
         muted = try c.bool(.muted)
+        notifyReplies = (try? c.decodeIfPresent(Bool.self, forKey: .notifyReplies)) ?? nil ?? false
         snoozedUntil = try c.date(.snoozedUntil)
         followUpAt = try c.date(.followUpAt)
         category = try c.lenient(.category, fallback: InboxCategory.people)
@@ -430,6 +454,52 @@ public struct SecurityWarning: Decodable, Sendable, Hashable {
     public var message: String
 
     public static let firstTimeSender = "first_time_sender"
+    /// A contact's name from an address that contact never used.
+    public static let impersonation = "impersonation"
+    public static let replyToMismatch = "reply_to_mismatch"
+
+    public init(kind: String, message: String) {
+        self.kind = kind
+        self.message = message
+    }
+
+    enum CodingKeys: String, CodingKey { case kind, message }
+
+    /// Lenient: a kind this build does not know still shows (as a generic warning), and a
+    /// missing message never drops the warning.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? nil ?? ""
+        message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? nil ?? ""
+    }
+}
+
+/// protocol Message.brand: the sender's BIMI logo (a signed Hub URL serving SVG).
+public struct BrandLogo: Decodable, Sendable, Hashable {
+    /// Hub-relative ("/api/v1/proxy/bimi?…") or absolute.
+    public var logo: String
+    /// A Verified Mark Certificate backs it: show a check mark.
+    public var verified: Bool
+
+    public init(logo: String, verified: Bool) {
+        self.logo = logo
+        self.verified = verified
+    }
+
+    enum CodingKeys: String, CodingKey { case logo, verified }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        logo = try c.string(.logo)
+        verified = (try? c.decodeIfPresent(Bool.self, forKey: .verified)) ?? nil ?? false
+    }
+
+    /// The logo's URL against the API base (relative paths resolve against it).
+    public func url(base: URL) -> URL? {
+        guard !logo.isEmpty else { return nil }
+        if let abs = URL(string: logo), let scheme = abs.scheme?.lowercased(), scheme == "https" || scheme == "http" { return abs }
+        return URL(string: logo, relativeTo: base)?.absoluteURL
+    }
 }
 
 public enum BodyState: String, Sendable, Hashable { case available, fetchable, unavailable }
@@ -461,11 +531,13 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
     public var size: Int64
     public var listUnsubscribe: ListUnsubscribe?
     public var invite: CalendarInvite?
+    /// BIMI logo: only when the message passed DMARC for its From domain.
+    public var brand: BrandLogo?
 
     enum CodingKeys: String, CodingKey {
         case id, threadId, mailboxId, folderIds, from, to, cc, bcc, replyTo, subject, date, snippet, seen, flagged, answered
         case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState
-        case inReplyTo, references, size, listUnsubscribe, invite
+        case inReplyTo, references, size, listUnsubscribe, invite, brand
     }
 
     public init(from decoder: Decoder) throws {
@@ -496,6 +568,8 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
         size = Int64(try c.int(.size))
         listUnsubscribe = try? c.decodeIfPresent(ListUnsubscribe.self, forKey: .listUnsubscribe)
         invite = try? c.decodeIfPresent(CalendarInvite.self, forKey: .invite)
+        brand = (try? c.decodeIfPresent(BrandLogo.self, forKey: .brand)) ?? nil
+        if brand?.logo.isEmpty == true { brand = nil }
     }
 
     /// Attachments a reader sees as files (inline images are part of the body).
@@ -512,8 +586,12 @@ public struct MessageBody: Decodable, Sendable, Hashable {
     public var text: String?
     public var remoteContent: RemoteContent
     public var trackersBlocked: Int
+    /// Companies behind the blocked trackers, in order found (unnamed ones only count).
+    public var trackers: [String]
+    /// Links whose tracking parameters the engine removed.
+    public var linksCleaned: Int
 
-    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked }
+    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked, trackers, linksCleaned }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -524,6 +602,8 @@ public struct MessageBody: Decodable, Sendable, Hashable {
         text = (t?.isEmpty ?? true) ? nil : t
         remoteContent = try c.lenient(.remoteContent, fallback: RemoteContent.none)
         trackersBlocked = try c.int(.trackersBlocked)
+        trackers = ((try? c.decodeIfPresent([String].self, forKey: .trackers)) ?? nil ?? []).filter { !$0.isEmpty }
+        linksCleaned = (try? c.decodeIfPresent(Int.self, forKey: .linksCleaned)) ?? nil ?? 0
     }
 }
 

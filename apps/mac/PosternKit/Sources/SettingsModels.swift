@@ -16,7 +16,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public enum RemoteImages: String, Codable, Sendable, CaseIterable { case block, known, allow }
     public enum Swipe: String, Codable, Sendable, CaseIterable { case archive, trash, read, flag, snooze, none }
     public enum ShortcutMode: String, Codable, Sendable, CaseIterable { case `default`, off }
-    public enum NotifyMode: String, Codable, Sendable, CaseIterable { case all, vip, none }
+    public enum NotifyMode: String, Codable, Sendable, CaseIterable { case all, vip, people, none }
     public enum DefaultReply: String, Codable, Sendable, CaseIterable { case reply, replyAll }
     public enum SendShortcut: String, Codable, Sendable, CaseIterable { case modEnter = "mod+enter", enter }
     public enum AfterArchive: String, Codable, Sendable, CaseIterable { case next, previous, list }
@@ -62,6 +62,14 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     /// IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to the
     /// device's zone when they start; quiet hours and rule times use it.
     public var timeZone: String
+    /// Remove tracking parameters (utm_*, fbclid, …) from links in received mail.
+    public var stripLinkTracking: Bool = true
+    /// Compose: mark recipients outside the sending identity's organisation.
+    public var warnExternalRecipients: Bool = true
+    /// Compose: ask "Send this message?" before every send.
+    public var confirmBeforeSend: Bool = false
+    /// "Report phishing" also forwards the message here (outside Microsoft); "" = only spam.
+    public var phishingReportAddress: String = ""
 
     /// protocol DEFAULT_ACCOUNT_SETTINGS
     public static let defaults = SettingsAccount(
@@ -109,6 +117,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
+        case stripLinkTracking, warnExternalRecipients, confirmBeforeSend, phishingReportAddress
     }
 
     public init(from decoder: Decoder) throws {
@@ -139,6 +148,10 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         aiEnabled = try c.decodeIfPresent(Bool.self, forKey: .aiEnabled) ?? d.aiEnabled
         hubMailCopy = try c.lenient(.hubMailCopy, fallback: d.hubMailCopy)
         timeZone = try c.decodeIfPresent(String.self, forKey: .timeZone) ?? d.timeZone
+        stripLinkTracking = (try? c.decodeIfPresent(Bool.self, forKey: .stripLinkTracking)) ?? nil ?? d.stripLinkTracking
+        warnExternalRecipients = (try? c.decodeIfPresent(Bool.self, forKey: .warnExternalRecipients)) ?? nil ?? d.warnExternalRecipients
+        confirmBeforeSend = (try? c.decodeIfPresent(Bool.self, forKey: .confirmBeforeSend)) ?? nil ?? d.confirmBeforeSend
+        phishingReportAddress = (try? c.decodeIfPresent(String.self, forKey: .phishingReportAddress)) ?? nil ?? d.phishingReportAddress
     }
 }
 
@@ -148,17 +161,20 @@ public struct SettingsDevice: Codable, Sendable, Hashable {
     public var sound: Bool
     public var cacheDays: Int
     public var appLock: Bool
+    /// Direct mode: fetch remote images through the Hub's proxy while it is reachable.
+    public var imagesThroughHub: Bool = false
 
     public static let defaults = SettingsDevice(notifications: true, sound: true, cacheDays: 90, appLock: false)
 
-    public init(notifications: Bool, sound: Bool, cacheDays: Int, appLock: Bool) {
+    public init(notifications: Bool, sound: Bool, cacheDays: Int, appLock: Bool, imagesThroughHub: Bool = false) {
         self.notifications = notifications
         self.sound = sound
         self.cacheDays = cacheDays
         self.appLock = appLock
+        self.imagesThroughHub = imagesThroughHub
     }
 
-    enum CodingKeys: String, CodingKey { case notifications, sound, cacheDays, appLock }
+    enum CodingKeys: String, CodingKey { case notifications, sound, cacheDays, appLock, imagesThroughHub }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -167,6 +183,7 @@ public struct SettingsDevice: Codable, Sendable, Hashable {
         sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? d.sound
         cacheDays = try c.decodeIfPresent(Int.self, forKey: .cacheDays) ?? d.cacheDays
         appLock = try c.decodeIfPresent(Bool.self, forKey: .appLock) ?? d.appLock
+        imagesThroughHub = (try? c.decodeIfPresent(Bool.self, forKey: .imagesThroughHub)) ?? nil ?? d.imagesThroughHub
     }
 }
 
@@ -241,6 +258,7 @@ extension SettingsAccount {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
+        case stripLinkTracking, warnExternalRecipients, confirmBeforeSend, phishingReportAddress
     }
 }
 

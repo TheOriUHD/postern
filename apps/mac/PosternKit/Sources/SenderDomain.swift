@@ -14,12 +14,27 @@ public enum SenderDomain {
     /// "news.email.amazon.co.uk" → "amazon.co.uk". nil for public mail services and anything
     /// that is not a plain host name.
     public static func site(of email: String) -> String? {
+        guard let site = registrable(of: email) else { return nil }
+        return freemail.contains(site) ? nil : site
+    }
+
+    /// The registrable domain (eTLD+1) of an address, public mail services included:
+    /// "a@mail.yahoo.co.uk" → "yahoo.co.uk". nil when it isn't a plain host name.
+    public static func registrable(of email: String) -> String? {
         guard let at = email.lastIndex(of: "@") else { return nil }
-        let labels = email[email.index(after: at)...].lowercased().split(separator: ".").map(String.init)
+        var host = email[email.index(after: at)...].lowercased()
+        if host.hasSuffix(">") { host.removeLast() }
+        if host.hasSuffix(".") { host.removeLast() }
+        let labels = host.split(separator: ".").map(String.init)
         guard labels.count >= 2 else { return nil }
         let three = labels.count > 2 && secondLevel.contains(labels[labels.count - 2]) && labels[labels.count - 1].count == 2
         let site = labels.suffix(three ? 3 : 2).joined(separator: ".")
         let plain = site.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") }
-        return plain && !freemail.contains(site) ? site : nil
+        return plain ? site : nil
+    }
+
+    /// A public mail service (gmail.com, gmx.de, …): its users aren't one organisation.
+    public static func isFreemail(_ email: String) -> Bool {
+        registrable(of: email).map(freemail.contains) ?? false
     }
 }

@@ -421,6 +421,96 @@
         }
       }
     },
+    "%lld links cleaned" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld link cleaned"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld links cleaned"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Link bereinigt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Links bereinigt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld outside %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld außerhalb von %@"
+          }
+        }
+      }
+    },
+    "%lld recipients are outside %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipient is outside %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipients are outside %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Empfänger ist außerhalb von %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Empfänger sind außerhalb von %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Unread in Inbox" : {
       "localizations" : {
         "de" : {
@@ -1051,6 +1141,16 @@
         }
       }
     },
+    "Bcc %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bcc %lld"
+          }
+        }
+      }
+    },
     "Below the quoted text" : {
       "localizations" : {
         "de" : {
@@ -1071,6 +1171,96 @@
         }
       }
     },
+    "Blocked %lld trackers" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld tracker"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld trackers"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Blocked %lld trackers: %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld tracker: %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocked %lld trackers: %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert: %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tracker blockiert: %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Cc %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc %lld"
+          }
+        }
+      }
+    },
     "Choose a logo or photo for your signature." : {
       "localizations" : {
         "de" : {
@@ -1087,6 +1277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Scan oder ein Foto deiner Unterschrift. Das Papier drumherum wird entfernt."
+          }
+        }
+      }
+    },
+    "Consider Bcc so recipients don’t see each other’s addresses" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze Bcc, damit die Empfänger die Adressen der anderen nicht sehen"
           }
         }
       }
@@ -1601,6 +1801,16 @@
         }
       }
     },
+    "To %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %lld"
+          }
+        }
+      }
+    },
     "Unsubscribe email sent to %@. Archived." : {
       "localizations" : {
         "de" : {
@@ -1857,6 +2067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stattdessen ein Bild hochladen …"
+          }
+        }
+      }
+    },
+    "You were Bcc’d on this message. Replying to all lets everyone know you got it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du warst in Bcc. Wenn du allen antwortest, sehen alle, dass du die Nachricht bekommen hast."
           }
         }
       }
@@ -17481,6 +17701,16 @@
         }
       }
     },
+    "Your Hub's time zone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitzone deines Hubs"
+          }
+        }
+      }
+    },
     "Your time zone (from your apps)" : {
       "localizations" : {
         "de" : {
@@ -18398,6 +18628,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "du@example.com"
+          }
+        }
+      }
+    },
+    "You’re replying to %lld people" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du antwortest %lld Personen"
           }
         }
       }

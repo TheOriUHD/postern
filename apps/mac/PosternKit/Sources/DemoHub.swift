@@ -13,7 +13,7 @@ public final class DemoHub: @unchecked Sendable {
     private var settings: Object
     private var threads: [Object]
     private var messages: [String: [Object]]
-    private let bodies: [String: Object]
+    private var bodies: [String: Object]
     private let contacts: Any
     private var drafts: [Object] = []
     private var cursor: Int64
@@ -38,7 +38,40 @@ public final class DemoHub: @unchecked Sendable {
         bodies = root["bodies"] as? [String: Object] ?? [:]
         contacts = root["contacts"] ?? ["contacts": []]
         cursor = (boot["cursor"] as? NSNumber)?.int64Value ?? 1
+        addTrustDetails()
     }
+
+    /// Trust details the snapshot predates: named trackers, cleaned links, a verified brand
+    /// logo for the bank's real address and a reply-to warning on the fake one.
+    private func addTrustDetails() {
+        let names = ["Mailchimp", "HubSpot", "Salesforce Marketing Cloud"]
+        for (id, var b) in bodies {
+            let n = b["trackersBlocked"] as? Int ?? 0
+            guard n > 0 else { continue }
+            if b["trackers"] == nil { b["trackers"] = Array(names.prefix(max(1, n - 1))) }
+            if b["linksCleaned"] == nil { b["linksCleaned"] = n + 1 }
+            bodies[id] = b
+        }
+        for (tid, list) in messages {
+            messages[tid] = list.map { m in
+                var m = m
+                let from = (m["from"] as? Object)?["email"] as? String ?? ""
+                if from == "alerts@harborbank.com", m["brand"] == nil {
+                    m["brand"] = ["logo": "/api/v1/proxy/bimi?d=harborbank.com&demo=1", "verified": true]
+                }
+                if from == "security@harb0r-bank-alerts.com", var w = m["warnings"] as? [Object], !w.contains(where: { $0["kind"] as? String == "reply_to_mismatch" }) {
+                    w.append(["kind": "reply_to_mismatch", "message": "Replies go to a different address (help@harb0r-support.net) than the sender's."])
+                    m["warnings"] = w
+                }
+                return m
+            }
+        }
+    }
+
+    /// The demo bank's logo (SVG, as a Hub's BIMI proxy serves it).
+    static let demoLogo = #"""
+    <svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 64 64"><title>Harbor Bank</title><rect width="64" height="64" fill="#0f4c81"/><path d="M14 44h36v4H14zM18 26h4v16h-4zM30 26h4v16h-4zM42 26h4v16h-4zM32 12l20 10H12z" fill="#fff"/></svg>
+    """#
 
     /// An API client that talks to this demo and nothing else.
     public func client() -> APIClient {
@@ -75,6 +108,21 @@ public final class DemoHub: @unchecked Sendable {
 
         switch (method, path.first ?? "", path.count) {
         case ("GET", "info", 1): return ok(bootstrap["hub"] ?? [:])
+        case ("GET", "proxy", 2) where path[1] == "bimi": return (200, Data(Self.demoLogo.utf8))
+        case ("PATCH", "folders", 2):
+            var all = bootstrap["folders"] as? [Object] ?? []
+            guard let i = all.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "This folder is gone.") }
+            for key in ["favorite", "hidden", "sortOrder", "notify"] where body[key] != nil { all[i][key] = body[key] }
+            bootstrap["folders"] = all
+            cursor += 1
+            return ok(all[i])
+        case ("PATCH", "mailboxes", 2):
+            var all = bootstrap["mailboxes"] as? [Object] ?? []
+            guard let i = all.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "This mailbox is gone.") }
+            for key in ["displayName", "color", "notify", "sound", "sortOrder", "paused"] where body[key] != nil { all[i][key] = body[key] }
+            bootstrap["mailboxes"] = all
+            cursor += 1
+            return ok(all[i])
         case ("GET", "sync", 2) where path[1] == "bootstrap":
             var b = bootstrap
             b["cursor"] = cursor
@@ -103,6 +151,7 @@ public final class DemoHub: @unchecked Sendable {
             return ok(["results": commands.map { c -> Object in
                 // Like the Hub after a one-click unsubscribe; nothing is sent from the demo.
                 if c["type"] as? String == "thread.unsubscribe" { return ["id": c["id"] ?? "", "ok": true, "data": ["method": "oneclick"]] }
+                if c["type"] as? String == "thread.reportPhishing" { return ["id": c["id"] ?? "", "ok": true, "data": ["reported": 0, "forwarded": 0]] }
                 return ["id": c["id"] ?? "", "ok": true]
             }, "cursor": cursor])
         case ("GET", "subscriptions", 1): return ok(["subscriptions": subscriptions(days: Int(query["days"] ?? "") ?? 30), "days": Int(query["days"] ?? "") ?? 30])
@@ -328,6 +377,10 @@ public final class DemoHub: @unchecked Sendable {
                 t["unreadCount"] = read ? 0 : 1
                 messages[id] = messages[id]?.map { var m = $0; m["seen"] = read; return m }
             case "thread.flag": t["flagged"] = command["flagged"]
+            case "thread.notifyReplies": t["notifyReplies"] = command["notifyReplies"]
+            case "thread.reportPhishing":
+                t["inInbox"] = false
+                t["folderIds"] = folders(t, "spam")
             case "thread.pin": t["pinned"] = command["pinned"]
             case "thread.mute":
                 t["muted"] = command["muted"]

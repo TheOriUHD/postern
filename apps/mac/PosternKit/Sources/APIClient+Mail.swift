@@ -124,6 +124,21 @@ extension APIClient {
         return try await perform(r)
     }
 
+    /// A sender's BIMI logo (protocol Message.brand.logo: a signed Hub-relative URL serving
+    /// SVG). The bytes; callers cache them per URL.
+    public func brandLogo(_ logo: String) async throws -> Data {
+        var r: URLRequest
+        if let abs = URL(string: logo), let scheme = abs.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+            r = URLRequest(url: abs)
+            r.setValue(APIClient.clientKind, forHTTPHeaderField: "X-MC-Client")
+        } else {
+            let parts = URLComponents(string: logo)
+            r = request("GET", parts?.path ?? logo, query: parts?.queryItems ?? [])
+        }
+        r.setValue("image/svg+xml, image/*", forHTTPHeaderField: "Accept")
+        return try await perform(r)
+    }
+
     /// The bytes of a file uploaded for a draft (to show it again).
     public func uploadData(_ id: ID) async throws -> Data {
         var r = request("GET", "/api/v1/uploads/\(Self.escape(id))")
@@ -177,6 +192,16 @@ extension APIClient {
         struct Check: Decodable { var mailboxIds: [ID] }
         let check: Check = try await send("POST", "/api/v1/mailboxes/check", json: Body(mailboxId: mailbox))
         return check.mailboxIds
+    }
+
+    /// PATCH /folders/{id}: the folder's own preferences (protocol FolderPref). Direct-mode
+    /// engines forward them to the Hub like the other preferences.
+    public func updateFolder(_ id: ID, favorite: Bool? = nil, hidden: Bool? = nil, notify: Bool? = nil) async throws -> Folder {
+        var body: [String: JSONValue] = [:]
+        if let favorite { body["favorite"] = .bool(favorite) }
+        if let hidden { body["hidden"] = .bool(hidden) }
+        if let notify { body["notify"] = .bool(notify) }
+        return try await send("PATCH", "/api/v1/folders/\(Self.escape(id))", json: body)
     }
 
     /// Runs commands and returns each result (thread.unsubscribe answers with data).
