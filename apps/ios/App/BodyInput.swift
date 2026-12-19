@@ -506,13 +506,13 @@ final class BodyEditor: NSObject, UITextViewDelegate {
 
     private static func marker(_ kind: ListKind, depth: Int) -> NSTextList.MarkerFormat {
         switch kind {
-        case .numbered: [.decimal, .lowercaseAlpha, .lowercaseRoman][(depth - 1) % 3]
+        case .numbered: RichTextHTML.dotted([.decimal, .lowercaseAlpha, .lowercaseRoman][(depth - 1) % 3])
         case .bullet: [.disc, .circle, .square][(depth - 1) % 3]
         }
     }
 
     static func isOrdered(_ l: NSTextList) -> Bool {
-        [.decimal, .lowercaseAlpha, .uppercaseAlpha, .lowercaseRoman, .uppercaseRoman].contains(l.markerFormat)
+        RichTextHTML.isOrdered(l)
     }
 
     /// The list object for a paragraph: the one of the paragraph before at that depth when it is
@@ -789,6 +789,11 @@ final class BodyEditor: NSObject, UITextViewDelegate {
         trigger = nil
         replace(range, with: text)
         onTemplate(t)
+    }
+
+    /// Puts plain text in at the caret (a template placeholder), in the text's current style.
+    func insertText(_ string: String) {
+        replace(textView.selectedRange, with: NSAttributedString(string: string, attributes: textView.typingAttributes))
     }
 
     /// Formatted text going in at `range`: several paragraphs (a list, say) end their own line,

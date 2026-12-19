@@ -250,8 +250,15 @@ public enum RichTextHTML {
         return out
     }
 
-    static func isOrdered(_ l: NSTextList) -> Bool {
-        switch l.markerFormat {
+    /// `format` with a period after the number ("1." instead of "1"); lists in the editor on iOS
+    /// draw their markers from it.
+    public static func dotted(_ format: NSTextList.MarkerFormat) -> NSTextList.MarkerFormat {
+        format.rawValue.hasSuffix(".") ? format : NSTextList.MarkerFormat(rawValue: format.rawValue + ".")
+    }
+
+    public static func isOrdered(_ l: NSTextList) -> Bool {
+        let f = l.markerFormat
+        switch f.rawValue.hasSuffix(".") ? NSTextList.MarkerFormat(rawValue: String(f.rawValue.dropLast())) : f {
         case .decimal, .lowercaseAlpha, .uppercaseAlpha, .lowercaseRoman, .uppercaseRoman, .octal, .lowercaseHexadecimal, .uppercaseHexadecimal:
             return true
         default:
@@ -1064,7 +1071,9 @@ final class HTMLReader {
             let format: NSTextList.MarkerFormat = ordered
                 ? (typeAttr == "a" ? .lowercaseAlpha : typeAttr == "A" ? .uppercaseAlpha : typeAttr == "i" ? .lowercaseRoman : typeAttr == "I" ? .uppercaseRoman : .decimal)
                 : (block.lists.count % 3 == 0 ? .disc : block.lists.count % 3 == 1 ? .circle : .square)
-            block.lists.append(NSTextList(markerFormat: format, options: [], startingItemNumber: ordered ? start : 1))
+            // Numbers get their period where the editor draws the markers itself (iOS).
+            block.lists.append(NSTextList(markerFormat: ordered && !listMarkers ? RichTextHTML.dotted(format) : format, options: [],
+                                          startingItemNumber: ordered ? start : 1))
             block.heading = 0
             walkChildren(n, s)
             flush()

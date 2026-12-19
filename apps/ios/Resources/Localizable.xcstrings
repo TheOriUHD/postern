@@ -11,6 +11,16 @@
         }
       }
     },
+    "Add Files…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien hinzufügen …"
+          }
+        }
+      }
+    },
     "Bring in mail you kept elsewhere. Pick .mbox or .eml files, several at once if you like. Imported messages are stored in the folder you pick, in the mailbox itself, so they show up on every device." : {
       "localizations" : {
         "de" : {
@@ -47,6 +57,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Link kopieren"
+          }
+        }
+      }
+    },
+    "Couldn’t add %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ konnte nicht hinzugefügt werden: %@"
           }
         }
       }
@@ -91,6 +111,16 @@
         }
       }
     },
+    "Cursor position" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor-Position"
+          }
+        }
+      }
+    },
     "Don’t Translate" : {
       "localizations" : {
         "de" : {
@@ -117,6 +147,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exportieren …"
+          }
+        }
+      }
+    },
+    "First name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorname"
+          }
+        }
+      }
+    },
+    "Full name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständiger Name"
           }
         }
       }
@@ -207,6 +257,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ von %@ Nachrichten"
+          }
+        }
+      }
+    },
+    "Insert Placeholder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platzhalter einfügen"
+          }
+        }
+      }
+    },
+    "Last name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachname"
+          }
+        }
+      }
+    },
+    "My email address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine E-Mail-Adresse"
+          }
+        }
+      }
+    },
+    "My first name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Vorname"
+          }
+        }
+      }
+    },
+    "My name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Name"
+          }
+        }
+      }
+    },
+    "No files. Files you add here are attached each time you insert the template." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Dateien. Dateien, die du hier hinzufügst, werden bei jedem Einfügen der Vorlage angehängt."
+          }
+        }
+      }
+    },
+    "Placeholders like {first name} are filled in when you insert the template." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platzhalter wie {Vorname} werden beim Einfügen ausgefüllt."
           }
         }
       }
@@ -357,6 +477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Nachricht ist auf %@."
+          }
+        }
+      }
+    },
+    "Time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uhrzeit"
           }
         }
       }
@@ -16627,6 +16757,16 @@
         }
       }
     },
+    "Weekday" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochentag"
+          }
+        }
+      }
+    },
     "Weekend starts on" : {
       "localizations" : {
         "de" : {
@@ -17700,6 +17840,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "weniger als eine Minute"
+          }
+        }
+      }
+    },
+    "{date}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{Datum}"
+          }
+        }
+      }
+    },
+    "{email}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{E-Mail}"
+          }
+        }
+      }
+    },
+    "{first name}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{Vorname}"
+          }
+        }
+      }
+    },
+    "{full name}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{vollständiger Name}"
+          }
+        }
+      }
+    },
+    "{last name}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{Nachname}"
+          }
+        }
+      }
+    },
+    "{my email}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{meine E-Mail}"
+          }
+        }
+      }
+    },
+    "{my first name}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{mein Vorname}"
+          }
+        }
+      }
+    },
+    "{my name}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{mein Name}"
+          }
+        }
+      }
+    },
+    "{time}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{Uhrzeit}"
+          }
+        }
+      }
+    },
+    "{weekday}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{Wochentag}"
           }
         }
       }
