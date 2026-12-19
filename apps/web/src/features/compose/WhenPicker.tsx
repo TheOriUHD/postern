@@ -1,6 +1,8 @@
 import { addDays, DEFAULT_SNOOZE_HOUR, parseSnooze, snoozePresets } from "@postern/core";
+import type { SnoozeTimes } from "@postern/protocol";
+import { duePresets } from "../mail/flagMenu";
 import { useMemo, useState } from "react";
-import { useDateFormat } from "../../app/hooks";
+import { useDateFormat, useSettings } from "../../app/hooks";
 import { cx } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -13,8 +15,11 @@ function at(d: Date, h: number, m = 0) {
 /** "Morning" is the same hour everywhere: snooze, send later, reminders and typed dates without a time. */
 const MORNING = DEFAULT_SNOOZE_HOUR;
 
-function presetsFor(kind: "snooze" | "sendLater" | "followUp", now: Date): Array<{ label: string; date: Date }> {
-  if (kind === "snooze") return snoozePresets(now).map((p) => ({ label: t(p.label), date: p.date }));
+export type WhenPresets = "snooze" | "sendLater" | "followUp" | "due";
+
+function presetsFor(kind: WhenPresets, now: Date, times?: SnoozeTimes): Array<{ label: string; date: Date }> {
+  if (kind === "snooze") return snoozePresets(now, times).map((p) => ({ label: t(p.label), date: p.date }));
+  if (kind === "due") return duePresets(now).map((p) => ({ label: t(p.label), date: p.date }));
   if (kind === "followUp")
     return [
       { label: t("Tomorrow"), date: at(addDays(now, 1), MORNING) },
@@ -34,12 +39,13 @@ function presetsFor(kind: "snooze" | "sendLater" | "followUp", now: Date): Array
 }
 
 /** Presets + natural language ("tomorrow 9am", "next friday", "in 3 days") with a live preview. */
-export function WhenPicker({ title, presets = "sendLater", onPick, onClear }: { title: string; presets?: "snooze" | "sendLater" | "followUp"; onPick: (d: Date, label: string) => void; onClear?: () => void }) {
+export function WhenPicker({ title, presets = "sendLater", onPick, onClear }: { title: string; presets?: WhenPresets; onPick: (d: Date, label: string) => void; onClear?: () => void }) {
   const fmt = useDateFormat();
+  const settings = useSettings();
   const [text, setText] = useState("");
   const now = useMemo(() => new Date(), []);
   const parsed = useMemo(() => parseSnooze(text, new Date()), [text]);
-  const options = useMemo(() => presetsFor(presets, now), [presets, now]);
+  const options = useMemo(() => presetsFor(presets, now, settings.snoozeTimes), [presets, now, settings.snoozeTimes]);
   const [active, setActive] = useState(0);
   const choose = (d: Date) => onPick(d, fmt.future(d));
   return (

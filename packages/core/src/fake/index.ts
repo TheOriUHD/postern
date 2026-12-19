@@ -5,6 +5,9 @@
  */
 import {
   DEFAULT_ACCOUNT_SETTINGS,
+  type ListOrder,
+  type ListSort,
+  type QuickFilter,
   DEFAULT_DEVICE_SETTINGS,
   type AccountSettings,
   type AddMailboxRequest,
@@ -66,7 +69,7 @@ import { domainOf } from "../util/address";
 import { htmlToText } from "../util/mailto";
 import { normalizeMessageIdHeader } from "../notifications";
 import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
-import { compareThreads, hasRole, isSnoozed, matchesQuery, queryMailboxIds, threadSortKey, type PredicateContext } from "../views";
+import { compareThreads, hasRole, isSnoozed, matchesQuery, parseFilters, queryMailboxIds, threadSortKey, type PredicateContext } from "../views";
 import { FakeRules } from "./rules";
 import { demoImageDataUri, demoImageSvg, generateDemoData, rng, type AttachmentData, type BodyRecord, type ThreadMeta } from "./data";
 
@@ -270,6 +273,7 @@ export class FakeHub {
         "microsoftOAuth",
         "sendWithDraft",
         "mailboxSets",
+        "listPower",
       ],
       setupRequired: start === "setup",
       publicUrl: "https://mail.ellis.family",
@@ -334,6 +338,19 @@ export class FakeHub {
     for (const o of d.outbox) this.outbox.set(o.id, this.engineMode ? { ...o, owner: "hub" } : o);
     for (const m of d.messages) this.messages.set(m.id, m);
     for (const t of d.threads) this.meta.set(t.id, t);
+    // Some colour on the starred ones: an orange flag due tomorrow, a blue one, a purple one.
+    let flaggedSeen = 0;
+    for (const t of d.threads) {
+      if (!d.messages.some((m) => m.threadId === t.id && m.flagged)) continue;
+      const pick = flaggedSeen++;
+      if (pick === 0) {
+        t.flagColor = 1;
+        const due = new Date(this.now() + 86400_000);
+        due.setHours(17, 0, 0, 0);
+        t.flagDueAt = iso(due.getTime());
+      } else if (pick === 1) t.flagColor = 4;
+      else if (pick === 2) t.flagColor = 5;
+    }
     this.bodies = d.bodies;
     this.attachmentData = d.attachments;
     this.settings = { ...DEFAULT_ACCOUNT_SETTINGS, splitInbox: true, screener: true };
@@ -693,9 +710,62 @@ export class FakeHub {
     };
     if (meta.snoozedUntil) s.snoozedUntil = meta.snoozedUntil;
     if (meta.followUpAt) s.followUpAt = meta.followUpAt;
+    if (!this.older) {
+      s.size = msgs.reduce((n, m) => n + (m.size ?? 0), 0);
+      if (s.flagged && meta.flagColor !== undefined) s.flagColor = meta.flagColor;
+      if (s.flagged && meta.flagDueAt) s.flagDueAt = meta.flagDueAt;
+    }
     // Like the Hub: the later of the newest message and the moment a snooze brought it back.
     if (!this.older) s.sortKey = meta.bumpedAt && meta.bumpedAt > last.date ? meta.bumpedAt : last.date;
     return s;
+  }
+
+  /** One message as a list row (conversations off): `id` stays the conversation, counts are its own. */
+  messageRow(m: Message): ThreadSummary | null {
+    const t = this.summary(m.threadId);
+    if (!t) return null;
+    const meta = this.meta.get(m.threadId);
+    const row: ThreadSummary = {
+      ...t,
+      messageId: m.id,
+      subject: m.subject,
+      snippet: m.snippet,
+      participants: [m.from],
+      lastFrom: m.from,
+      messageCount: 1,
+      unreadCount: m.seen ? 0 : 1,
+      lastMessageAt: m.date,
+      sortKey: m.date,
+      mailboxIds: [m.mailboxId],
+      folderIds: [...m.folderIds],
+      // Tags belong to the conversation: every message row shows them.
+      tagIds: [...t.tagIds],
+      flagged: m.flagged,
+      hasAttachments: m.attachments.some((a) => !a.inline && a.contentType !== "text/calendar"),
+      draftCount: 0,
+      inInbox: m.folderIds.some((f) => this.folders.get(f)?.role === "inbox"),
+      size: m.size ?? 0,
+    };
+    delete row.flagColor;
+    delete row.flagDueAt;
+    if (m.flagged && meta?.flagColor !== undefined) row.flagColor = meta.flagColor;
+    return row;
+  }
+
+  /** Quick filters (GET /threads filter=…), like the Hub: all must hold. */
+  private matchesQuickFilters(t: ThreadSummary, filters: readonly QuickFilter[]): boolean {
+    const me = this.myEmails();
+    for (const f of filters) {
+      if (f === "unread" && !(t.unreadCount > 0)) return false;
+      if (f === "flagged" && !t.flagged) return false;
+      if (f === "attachments" && !t.hasAttachments) return false;
+      if (f === "vip" && !t.isVip) return false;
+      if (f === "tome") {
+        const msgs = t.messageId ? [this.messages.get(t.messageId)].filter((m): m is Message => !!m) : this.threadMessages(t.id);
+        if (!msgs.some((m) => [...m.to, ...m.cc].some((a) => me.has(a.email.toLowerCase())))) return false;
+      }
+    }
+    return true;
   }
 
   /** Like the Hub's aggregation (hub/internal/mail/subscriptions.go). */
@@ -1037,6 +1107,16 @@ export class FakeHub {
           const msgs = this.threadMessages(tid);
           msgs.forEach((m, i) => this.messages.set(m.id, { ...m, flagged: cmd.flagged ? i === msgs.length - 1 || m.flagged : false }));
         }
+        metaPatch(cmd.threadIds, (m) => {
+          if (!cmd.flagged) {
+            delete m.flagColor;
+            delete m.flagDueAt;
+            return;
+          }
+          if (cmd.color !== undefined) m.flagColor = cmd.color;
+          if (cmd.dueAt === null) delete m.flagDueAt;
+          else if (cmd.dueAt !== undefined) m.flagDueAt = cmd.dueAt;
+        });
         touched = cmd.threadIds;
         break;
       case "thread.archive":
@@ -1161,6 +1241,57 @@ export class FakeHub {
         }
         touched = [...tids];
         break;
+      }
+      case "message.archive":
+      case "message.moveToInbox":
+      case "message.move":
+      case "message.spam": {
+        const target = cmd.type === "message.move" ? this.folders.get(cmd.folderId) : undefined;
+        if (cmd.type === "message.move" && !target) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Folder not found" } };
+        const tids = new Set<ID>();
+        for (const id of cmd.messageIds) {
+          const m = this.messages.get(id);
+          if (!m) continue;
+          tids.add(m.threadId);
+          let folderIds: ID[];
+          if (cmd.type === "message.archive") {
+            const archive = this.folderByRole(m.mailboxId, "archive");
+            const kept = m.folderIds.filter((f) => !this.roleIs(f, "inbox"));
+            folderIds = archive ? [...kept, archive.id] : kept;
+          } else if (cmd.type === "message.moveToInbox") folderIds = this.moveToInboxFolders(m);
+          else if (cmd.type === "message.spam") {
+            const spam = this.folderByRole(m.mailboxId, "spam");
+            folderIds = cmd.spam ? (spam ? [spam.id] : []) : this.moveToInboxFolders({ ...m, folderIds: m.folderIds.filter((f) => !this.roleIs(f, "spam")) });
+          } else {
+            if (target!.mailboxId !== m.mailboxId) continue;
+            folderIds = [...m.folderIds.filter((f) => this.roleIs(f, "all", "sent")), target!.id];
+          }
+          this.setFolders(m, folderIds);
+        }
+        touched = [...tids];
+        break;
+      }
+      case "view.empty": {
+        const role = cmd.view === "trash" ? "trash" : "spam";
+        const only = cmd.mailbox ? cmd.mailbox.split(",") : null;
+        let count = 0;
+        for (const s of this.allSummaries()) {
+          if (only && !s.mailboxIds.some((m) => only.includes(m))) continue;
+          if (!s.folderIds.some((f) => this.roleIs(f, role))) continue;
+          count++;
+          for (const m of this.threadMessages(s.id)) {
+            if (!m.folderIds.some((f) => this.roleIs(f, role))) continue;
+            this.messages.delete(m.id);
+            this.emit("message", "delete", m.id);
+          }
+          if (!this.threadMessages(s.id).length) {
+            this.meta.delete(s.id);
+            this.emit("thread", "delete", s.id);
+          } else touched.push(s.id);
+        }
+        this.recountFolders();
+        for (const tid of touched) this.emitThread(tid);
+        return { id: cmd.id, ok: true, data: { count } };
       }
       case "folder.markAllRead": {
         const tids = new Set<ID>();
@@ -2154,6 +2285,7 @@ export class FakeHub {
 
     // reading
     if (path === "/threads" && method === "GET") {
+      const power = this.hub.capabilities.includes("listPower");
       const query: ThreadListQuery = {
         view: (q.get("view") ?? "inbox") as ViewId,
         q: q.get("q") ?? undefined,
@@ -2161,30 +2293,46 @@ export class FakeHub {
         mailbox: q.get("mailbox") ?? undefined,
         split: q.get("split") ?? undefined,
       };
+      const sortParam = power ? q.get("sort") : null;
+      const orderParam = power ? q.get("order") : null;
+      if (sortParam && !["date", "from", "subject", "size"].includes(sortParam)) throw new HttpError(400, "invalid_request", "Unknown sort");
+      if (orderParam && !["asc", "desc"].includes(orderParam)) throw new HttpError(400, "invalid_request", "Unknown order");
+      const ordering = { view: query.view, sort: (sortParam ?? "date") as ListSort, order: (orderParam ?? "desc") as ListOrder };
+      const filters = power ? parseFilters(q.get("filter") ?? undefined) : [];
+      const messageUnit = power && q.get("unit") === "message";
       const limit = Math.min(200, Number(q.get("limit") ?? 50));
       const cursor = q.get("cursor");
       const ctx = this.ctx();
-      let list = this.allSummaries();
+      let list: ThreadSummary[];
+      if (messageUnit) {
+        list = [];
+        for (const m of this.messages.values()) {
+          if (m.isDraft) continue;
+          const row = this.messageRow(m);
+          if (row) list.push(row);
+        }
+      } else list = this.allSummaries();
       if (query.view === "search") {
         const scoped = { ...query, view: "all" as ViewId };
-        list = list.filter((t) => matchesQuery(t, { ...scoped, view: "search" }, ctx) !== false && this.matchesSearch(t, query.q ?? ""));
+        list = list.filter((t) => matchesQuery(t, { ...scoped, view: "search" }, ctx) !== false && this.matchesSearch(this.summary(t.id) ?? t, query.q ?? ""));
         if (query.mailbox) list = list.filter((t) => queryMailboxIds(query.mailbox).some((m) => t.mailboxIds.includes(m)));
       } else {
         const custom = query.split && !["people", "notifications", "newsletters"].includes(query.split) ? this.splits.get(query.split) : undefined;
         list = list.filter((t) => {
-          if (custom) return matchesQuery(t, { ...query, split: undefined }, ctx) === true && this.matchesSearch(t, custom.query ?? "");
+          if (custom) return matchesQuery(t, { ...query, split: undefined }, ctx) === true && this.matchesSearch(this.summary(t.id) ?? t, custom.query ?? "");
           return matchesQuery(t, query, ctx) === true;
         });
       }
-      list.sort((a, b) => compareThreads(a, b, query.view));
+      if (filters.length) list = list.filter((t) => this.matchesQuickFilters(t, filters));
+      list.sort((a, b) => compareThreads(a, b, ordering));
       // Keyset paging like the Hub: the cursor names the last row of the previous page (pinned,
-      // sort key, id), so rows that arrive or leave above it never shift the next page.
+      // sort key, sort value, id), so rows that arrive or leave above it never shift the next page.
       let offset = 0;
       if (cursor && /^\d+$/.test(cursor)) offset = Number(cursor); // cursors saved by older versions
       else if (cursor) {
         const after = decodeListCursor(cursor);
         if (!after) throw new HttpError(400, "invalid_request", "Invalid cursor");
-        offset = list.findIndex((t) => compareThreads(after, t, query.view) < 0);
+        offset = list.findIndex((t) => compareThreads(after, t, ordering) < 0);
         if (offset < 0) offset = list.length;
       }
       const page = list.slice(offset, offset + limit);
@@ -2479,15 +2627,15 @@ function minimalPdf(title: string): string {
 }
 
 function encodeListCursor(t: ThreadSummary): string {
-  return JSON.stringify({ p: t.pinned ? 1 : 0, k: threadSortKey(t), i: t.id });
+  return JSON.stringify({ p: t.pinned ? 1 : 0, k: threadSortKey(t), i: t.id, m: t.messageId, f: t.lastFrom, s: t.subject, z: t.size });
 }
 
 /** The sort position a cursor stands for, as a thread summary `compareThreads` can take. */
 function decodeListCursor(cursor: string): ThreadSummary | null {
   try {
-    const c = JSON.parse(cursor) as { p?: number; k?: string; i?: string };
+    const c = JSON.parse(cursor) as { p?: number; k?: string; i?: string; m?: string; f?: ThreadSummary["lastFrom"]; s?: string; z?: number };
     if (typeof c.k !== "string" || typeof c.i !== "string") return null;
-    return { id: c.i, lastMessageAt: c.k, pinned: !!c.p } as ThreadSummary;
+    return { id: c.i, lastMessageAt: c.k, pinned: !!c.p, messageId: c.m, lastFrom: c.f, subject: c.s ?? "", size: c.z } as ThreadSummary;
   } catch {
     return null;
   }

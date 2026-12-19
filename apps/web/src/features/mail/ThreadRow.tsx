@@ -1,10 +1,10 @@
-import { firstName } from "@postern/core";
-import type { ID, Tag, ThreadSummary } from "@postern/protocol";
-import { AlarmClock, Archive, BellOff, BellRing, Crown, Mail, MailOpen, Paperclip, Pin, Star, Trash2 } from "lucide-react";
+import { firstName, formatBytes, readableTextColor } from "@postern/core";
+import { FLAG_COLORS, type ID, type LongSwipeAction, type SwipeAction, type Tag, type ThreadSummary } from "@postern/protocol";
+import { AlarmClock, Archive, BellOff, BellRing, Crown, Flag, Inbox, Mail, MailOpen, Paperclip, Pin, Star, Trash2 } from "lucide-react";
 import { memo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
-import { useShortcutKeys, useThread } from "../../app/hooks";
+import { useEntity, useShortcutKeys } from "../../app/hooks";
 import { ui } from "../../app/ui";
-import { cx, IconButton } from "../../components/ui";
+import { Avatar, cx, IconButton } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import type { ThreadActions } from "./actions";
 import { highlightParts } from "./searchModel";
@@ -21,8 +21,24 @@ export interface RowContext {
   compact: boolean;
   /** Words of the search to mark in sender, subject and snippet. */
   terms: readonly string[];
-  swipeLeft: string;
-  swipeRight: string;
+  swipeLeft: SwipeAction;
+  swipeRight: SwipeAction;
+  /** Full swipes; "same" = the short swipe's action. */
+  swipeLeftLong: LongSwipeAction;
+  swipeRightLong: LongSwipeAction;
+  /** Where rows live: conversations, or one row per message (conversations off). */
+  rows: "thread" | "messageRow";
+  /** Lines of preview text (0–3; compact rows show at most one). */
+  previewLines: number;
+  showAvatars: boolean;
+  /** The list is sorted by size: rows show the size where the date would be. */
+  bySize: boolean;
+  /** Trash and Spam: the archive action moves back to the Inbox instead. */
+  inTrashOrSpam: boolean;
+  /** "Due Tue", "Due today"; overdue when the date has passed. */
+  dueLabel: (d: string) => { text: string; overdue: boolean };
+  /** Names of the flag colours, by FlagColor. */
+  flagNames: readonly string[];
   listDate: (d: string) => string;
   futureDate: (d: string) => string;
   /** The pointer rests on a row: fetch that conversation ahead. */
@@ -81,14 +97,32 @@ function Marked({ text, terms }: { text: string; terms: readonly string[] }) {
   );
 }
 
-type SwipeKind = "archive" | "trash" | "read" | "flag" | "snooze" | "none";
+type SwipeKind = SwipeAction;
 
 const LONG_PRESS_MS = 450;
+/** How far a swipe goes before it does the short action, and (at least) the long one. */
+const SHORT_SWIPE = 90;
+const LONG_SWIPE_MIN = 180;
+const LONG_SWIPE_SHARE = 0.55;
 
-/** Touch only: swipe sideways for the configured action, press and hold to select. */
-function useTouchGestures(onSwipe: (side: "left" | "right") => void, onLongPress: () => void) {
-  const start = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+/** The action of a swipe: the long one when it went far enough (and the long one isn't "same"). */
+export function swipeAction(side: "left" | "right", long: boolean, ctx: Pick<RowContext, "swipeLeft" | "swipeRight" | "swipeLeftLong" | "swipeRightLong">): SwipeKind {
+  const short = side === "left" ? ctx.swipeLeft : ctx.swipeRight;
+  if (!long) return short;
+  const full = side === "left" ? ctx.swipeLeftLong : ctx.swipeRightLong;
+  return !full || full === "same" ? short : full;
+}
+
+/** The distance a long swipe needs on a row this wide. */
+export function longSwipeDistance(width: number): number {
+  return Math.max(LONG_SWIPE_MIN, width * LONG_SWIPE_SHARE);
+}
+
+/** Touch only: swipe sideways for the configured action (short or long), press and hold to select. */
+function useTouchGestures(onSwipe: (side: "left" | "right", long: boolean) => void, onLongPress: () => void) {
+  const start = useRef<{ x: number; y: number; t: number; id: number; width: number } | null>(null);
   const [dx, setDx] = useState(0);
+  const [longAt, setLongAt] = useState(LONG_SWIPE_MIN);
   const locked = useRef<"x" | "y" | null>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The press already did something (selected the row): the click that follows must not open it. */
@@ -102,7 +136,9 @@ function useTouchGestures(onSwipe: (side: "left" | "right") => void, onLongPress
     pointer.current = e.pointerType;
     handled.current = false;
     if (e.pointerType !== "touch") return;
-    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    const width = (e.currentTarget as HTMLElement).getBoundingClientRect().width;
+    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, width };
+    setLongAt(longSwipeDistance(width));
     locked.current = null;
     cancelHold();
     hold.current = setTimeout(() => {
@@ -130,8 +166,8 @@ function useTouchGestures(onSwipe: (side: "left" | "right") => void, onLongPress
       }
     }
     if (locked.current === "x") {
-      // Friction past the trigger distance.
-      const limit = 120;
+      // Friction past the long-swipe distance.
+      const limit = longSwipeDistance(s.width) + 24;
       setDx(Math.abs(mx) > limit ? Math.sign(mx) * (limit + (Math.abs(mx) - limit) * 0.3) : mx);
     }
   };
@@ -146,9 +182,11 @@ function useTouchGestures(onSwipe: (side: "left" | "right") => void, onLongPress
     const mx = e.clientX - s.x;
     const velocity = Math.abs(mx) / Math.max(1, performance.now() - s.t);
     setDx(0);
-    if (Math.abs(mx) > 90 || velocity > 0.6) {
+    const long = Math.abs(mx) >= longSwipeDistance(s.width);
+    if (long || Math.abs(mx) > SHORT_SWIPE || velocity > 0.6) {
       handled.current = true;
-      onSwipe(mx < 0 ? "left" : "right");
+      if (navigator.vibrate && long) navigator.vibrate(12);
+      onSwipe(mx < 0 ? "left" : "right", long);
     }
   };
   const onPointerCancel = () => {
@@ -156,7 +194,7 @@ function useTouchGestures(onSwipe: (side: "left" | "right") => void, onLongPress
     start.current = null;
     setDx(0);
   };
-  return { dx, handled, pointer, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } };
+  return { dx, longAt, handled, pointer, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } };
 }
 
 const SWIPE_ICON: Record<SwipeKind, React.ReactNode> = {
@@ -168,23 +206,33 @@ const SWIPE_ICON: Record<SwipeKind, React.ReactNode> = {
   none: null,
 };
 
-/** The quick actions over a row. Mounted only while the pointer is on that row. */
-function RowActions({ id, unread, flagged, actions, onSnooze }: { id: ID; unread: boolean; flagged: boolean; actions: ThreadActions; onSnooze: (id: ID) => void }) {
+/**
+ * The quick actions over a row. Mounted only while the pointer is on that row, outside the row's
+ * option: pointer shortcuts only (the same actions are in the toolbar, the menus and on keys), so
+ * a screen reader reads the option without them.
+ */
+function RowActions({ id, unread, flagged, inTrashOrSpam, actions, onSnooze }: { id: ID; unread: boolean; flagged: boolean; inTrashOrSpam: boolean; actions: ThreadActions; onSnooze: (id: ID) => void }) {
   const kArchive = useShortcutKeys("thread.archive");
   const kTrash = useShortcutKeys("thread.trash");
   const kRead = useShortcutKeys(unread ? "thread.read" : "thread.unread");
   const kSnooze = useShortcutKeys("thread.snooze");
   const kStar = useShortcutKeys("thread.star");
   return (
-    // Pointer shortcuts only: the same actions are in the toolbar, the context menu and on keys, so
-    // they stay out of the option a screen reader reads (interactive content in an option is not exposed reliably).
-    <div className="row-hover" aria-hidden onClick={(e) => e.stopPropagation()}>
-      <IconButton size="sm" tabIndex={-1} label={t("Archive")} keys={kArchive} onClick={() => actions.archive([id])}>
-        <Archive />
-      </IconButton>
-      <IconButton size="sm" tabIndex={-1} label={t("Move to Trash")} keys={kTrash} onClick={() => actions.trash([id])}>
-        <Trash2 />
-      </IconButton>
+    <div className="row-hover" aria-hidden onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      {inTrashOrSpam ? (
+        <IconButton size="sm" tabIndex={-1} label={t("Move to Inbox")} onClick={() => actions.moveToInbox([id])}>
+          <Inbox />
+        </IconButton>
+      ) : (
+        <IconButton size="sm" tabIndex={-1} label={t("Archive")} keys={kArchive} onClick={() => actions.archive([id])}>
+          <Archive />
+        </IconButton>
+      )}
+      {!inTrashOrSpam && (
+        <IconButton size="sm" tabIndex={-1} label={t("Move to Trash")} keys={kTrash} onClick={() => actions.trash([id])}>
+          <Trash2 />
+        </IconButton>
+      )}
       <IconButton size="sm" tabIndex={-1} label={unread ? t("Mark as read") : t("Mark as unread")} keys={kRead} onClick={() => actions.markRead([id], unread)}>
         {unread ? <MailOpen /> : <Mail />}
       </IconButton>
@@ -198,10 +246,21 @@ function RowActions({ id, unread, flagged, actions, onSnooze }: { id: ID; unread
   );
 }
 
+/** A tag chip: the tag's colour with text that reads on it (WCAG AA, 4.5:1). */
+export function tagChipStyle(color: string): CSSProperties {
+  const fg = readableTextColor(color);
+  if (!fg) return { "--chip-bg": `color-mix(in oklab, ${color} 14%, transparent)`, "--chip-fg": `color-mix(in oklab, ${color} 75%, var(--ink))` } as CSSProperties;
+  return { "--chip-bg": color, "--chip-fg": fg } as CSSProperties;
+}
+
 export interface ThreadRowProps {
+  /** The row's key: the conversation, or the message in message lists. */
   id: ID;
-  /** The conversation open in the reading pane. */
+  /** The conversation (or message) open in the reading pane. */
   active: boolean;
+  /** Place among the rows (1-based) and how many there are (-1: not known yet), for screen readers. */
+  posinset: number;
+  setsize: number;
   ctx: RowContext;
   onOpen: (id: ID, e: MouseEvent, touch: boolean) => void;
   onToggleSelect: (id: ID, range: boolean) => void;
@@ -210,60 +269,76 @@ export interface ThreadRowProps {
 }
 
 /**
- * One conversation in the list. It subscribes to its own conversation, its own place in the
+ * One conversation (or message) in the list. It subscribes to its own row, its own place in the
  * selection and whether the keyboard cursor is on it, and takes no position: the list's wrapper
  * places it. Scrolling, J / K, selecting another row or a sync of other mail do not re-render it.
+ *
+ * Structure: the row box holds the gutter (unread dot, the select checkbox), the option (what a
+ * screen reader reads, nothing interactive inside) and the hover actions. The checkbox and the
+ * hover actions are pointer shortcuts outside the option's accessibility subtree.
  */
-export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onToggleSelect, actions, onSnooze }: ThreadRowProps) {
-  const th = useThread(id);
+export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize, ctx, onOpen, onToggleSelect, actions, onSnooze }: ThreadRowProps) {
+  const th = useEntity(ctx.rows, id);
   const selected = ui.useStore((s) => s.selection.has(id));
   const cursor = ui.useStore((s) => s.focusedId === id);
   const [hot, setHot] = useState(false);
   const hover = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const swipe = (side: "left" | "right") => {
-    const kind = (side === "left" ? ctx.swipeLeft : ctx.swipeRight) as SwipeKind;
+  const swipe = (side: "left" | "right", long: boolean) => {
+    const kind = swipeAction(side, long, ctx);
     if (!th) return;
-    if (kind === "archive") actions.archive([id]);
+    if (kind === "archive") (ctx.inTrashOrSpam ? actions.moveToInbox : actions.archive)([id]);
     else if (kind === "trash") actions.trash([id]);
     else if (kind === "read") actions.markRead([id], th.unreadCount > 0);
     else if (kind === "flag") actions.star([id]);
     else if (kind === "snooze") onSnooze(id);
   };
-  const { dx, handled, pointer, handlers } = useTouchGestures(swipe, () => onToggleSelect(id, false));
+  const { dx, longAt, handled, pointer, handlers } = useTouchGestures(swipe, () => onToggleSelect(id, false));
 
   if (!th) return <div className="row-wrap" aria-hidden />;
 
   const unread = th.unreadCount > 0;
   const { compact, terms } = ctx;
+  const messageRow = ctx.rows === "messageRow";
+  const lines = compact ? Math.min(1, ctx.previewLines) : ctx.previewLines;
   const snoozed = !!th.snoozedUntil && Date.parse(th.snoozedUntil) > Date.now();
   const tags = compact ? [] : th.tagIds.map((tid) => ctx.tags.get(tid)).filter((x): x is Tag => !!x);
   const sender = senderLabel(th, ctx.me);
   const subject = th.subject || t("(no subject)");
   const swipeSide = dx < 0 ? "left" : "right";
-  const swipeKind = (swipeSide === "left" ? ctx.swipeLeft : ctx.swipeRight) as SwipeKind;
+  const swipeLong = Math.abs(dx) >= longAt;
+  const swipeKind = swipeAction(swipeSide, swipeLong, ctx);
+  const flagColor = th.flagged && th.flagColor !== undefined ? th.flagColor : undefined;
+  const due = th.flagged && th.flagDueAt ? ctx.dueLabel(th.flagDueAt) : null;
+  const size = ctx.bySize && typeof th.size === "number" ? formatBytes(th.size) : null;
   // What a screen reader says for the row: short and in reading order, instead of every piece of text in it.
   const when = snoozed ? t("snoozed until {when}", { when: ctx.futureDate(th.snoozedUntil!) }) : ctx.listDate(th.lastMessageAt);
   const label = [
     unread ? t("Unread") : null,
     th.isVip ? t("VIP") : null,
-    th.messageCount > 1 ? t("{name}, {n} messages", { name: sender, n: th.messageCount }) : sender,
+    th.messageCount > 1 && !messageRow ? t("{name}, {n} messages", { name: sender, n: th.messageCount }) : sender,
     subject,
     th.draftCount > 0 ? t("Draft") : null,
     th.hasAttachments ? t("Has attachments") : null,
-    th.flagged ? t("Starred") : null,
+    th.flagged ? (flagColor !== undefined ? t("Flagged {color}", { color: ctx.flagNames[flagColor] ?? "" }) : t("Starred")) : null,
+    due ? due.text : null,
     th.pinned ? t("Pinned") : null,
+    th.muted ? t("Muted") : null,
+    th.followUpAt ? t("Follow-up set") : null,
+    tags.length ? tags.map((x) => x.name).join(", ") : null,
+    size,
     when,
   ]
     .filter(Boolean)
     .join(", ");
+  const who = th.participants.find((p) => !ctx.me.includes(p.email.toLowerCase())) ?? th.lastFrom;
 
   const enter = (e: PointerEvent) => {
     if (e.pointerType !== "mouse") return;
     setHot(true);
     if (hover.current) clearTimeout(hover.current);
     // Resting on a row for a moment: have the conversation ready before the click.
-    hover.current = setTimeout(() => ctx.prefetch(id), 120);
+    hover.current = setTimeout(() => ctx.prefetch(th.id), 120);
   };
   const leave = () => {
     setHot(false);
@@ -271,21 +346,27 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
     hover.current = null;
   };
 
+  const chips =
+    tags.length > 0 ? (
+      <span className="row-chips" aria-hidden>
+        {tags.slice(0, 2).map((tag) => (
+          <span key={tag.id} className="chip row-tag" style={tagChipStyle(tag.color)}>
+            {tag.name}
+          </span>
+        ))}
+      </span>
+    ) : null;
+
   return (
     <div className="row-wrap" role="presentation">
       {dx !== 0 && (
-        <div className={cx("row-swipe", `swipe-${swipeKind}`, Math.abs(dx) > 90 && "is-armed")} data-side={swipeSide} aria-hidden>
+        <div className={cx("row-swipe", `swipe-${swipeKind}`, Math.abs(dx) > SHORT_SWIPE && "is-armed", swipeLong && "is-long")} data-side={swipeSide} aria-hidden>
           {SWIPE_ICON[swipeKind]}
         </div>
       )}
       <div
-        role="option"
-        id={`row-${id}`}
-        aria-label={label}
-        aria-describedby={compact ? undefined : `row-snippet-${id}`}
-        aria-selected={selected}
-        aria-current={active ? "true" : undefined}
-        className={cx("row", unread && "is-unread", active && "is-active", selected && "is-selected", cursor && "is-cursor", compact && "is-compact")}
+        role="presentation"
+        className={cx("row", unread && "is-unread", active && "is-active", selected && "is-selected", cursor && "is-cursor", compact && "is-compact", ctx.showAvatars && !compact && "has-avatar", `lines-${lines}`)}
         onClick={(e) => {
           if (handled.current) {
             handled.current = false;
@@ -300,11 +381,10 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
       >
         <Spine ids={th.mailboxIds} colors={ctx.mailboxColors} />
         {/* A fixed slot: the unread dot lives here, the checkbox takes its place on hover. Nothing moves. */}
-        <span className="row-gutter">
-          {unread && <span className="unread-dot" role="img" aria-label={t("Unread")} />}
+        <span className="row-gutter" aria-hidden>
+          {unread && <span className="unread-dot" />}
           <label
             className="row-check"
-            aria-hidden
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               // Handled here, where the click still carries Shift (a range).
@@ -313,70 +393,79 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
               onToggleSelect(id, e.shiftKey);
             }}
           >
-            <input type="checkbox" className="checkbox" tabIndex={-1} checked={selected} onChange={() => undefined} aria-label={t("Select conversation")} />
+            <input type="checkbox" className="checkbox" tabIndex={-1} checked={selected} onChange={() => undefined} aria-label={messageRow ? t("Select message") : t("Select conversation")} />
           </label>
         </span>
-        <div className="row-main">
-          <div className="row-line1">
-            <span className="row-sender">
-              <span className="row-sender-name">
-                <Marked text={sender} terms={terms} />
+        <div role="option" id={`row-${id}`} className="row-option" aria-label={label} aria-describedby={lines > 0 ? `row-snippet-${id}` : undefined} aria-selected={selected} aria-current={active ? "true" : undefined} aria-posinset={posinset} aria-setsize={setsize}>
+          {ctx.showAvatars && !compact && <Avatar address={who} size={32} vip={th.isVip} />}
+          <div className="row-main">
+            <div className="row-line1">
+              <span className="row-sender">
+                <span className="row-sender-name">
+                  <Marked text={sender} terms={terms} />
+                </span>
+                {th.messageCount > 1 && !messageRow && <span className="row-count tabular">{th.messageCount}</span>}
               </span>
-              {th.messageCount > 1 && <span className="row-count tabular">{th.messageCount}</span>}
-            </span>
-            {th.isVip && <Crown className="row-vip" role="img" aria-label={t("VIP")} />}
-            {th.draftCount > 0 && <span className="row-draft">{t("Draft")}</span>}
-            {compact && (
-              <span className="row-compact-subject">
-                <span className="row-subject-text" dir="auto">
-                  <Marked text={subject} terms={terms} />
-                </span>
-                <span className="row-snippet" dir="auto">
-                  {" "}
-                  — <Marked text={th.snippet} terms={terms} />
-                </span>
-              </span>
-            )}
-            <span className="row-meta">
-              {th.pinned && <Pin className="row-icon" role="img" aria-label={t("Pinned")} />}
-              {th.muted && <BellOff className="row-icon" role="img" aria-label={t("Muted")} />}
-              {th.followUpAt && <BellRing className="row-icon" role="img" aria-label={t("Follow-up set")} />}
-              {th.hasAttachments && <Paperclip className="row-icon" role="img" aria-label={t("Has attachments")} />}
-              {th.flagged && <Star className="row-icon row-star" role="img" aria-label={t("Starred")} />}
-              {snoozed ? (
-                <span className="row-time is-snoozed tabular">
-                  <AlarmClock aria-hidden /> {ctx.futureDate(th.snoozedUntil!)}
-                </span>
-              ) : (
-                <time className="row-time tabular" dateTime={th.lastMessageAt}>
-                  {ctx.listDate(th.lastMessageAt)}
-                </time>
-              )}
-            </span>
-          </div>
-          {!compact && (
-            <>
-              <div className="row-subject" dir="auto">
-                <Marked text={subject} terms={terms} />
-              </div>
-              <div className="row-line3">
-                <span className="row-snippet" id={`row-snippet-${id}`} dir="auto">
-                  <Marked text={th.snippet} terms={terms} />
-                </span>
-                {tags.length > 0 && (
-                  <span className="row-chips">
-                    {tags.slice(0, 2).map((tag) => (
-                      <span key={tag.id} className="chip" style={{ "--chip-bg": `color-mix(in oklab, ${tag.color} 14%, transparent)`, "--chip-fg": `color-mix(in oklab, ${tag.color} 75%, var(--ink))` } as CSSProperties}>
-                        {tag.name}
-                      </span>
-                    ))}
+              {th.isVip && <Crown className="row-vip" aria-hidden />}
+              {th.draftCount > 0 && <span className="row-draft">{t("Draft")}</span>}
+              {compact && (
+                <span className="row-compact-subject">
+                  <span className="row-subject-text" dir="auto">
+                    <Marked text={subject} terms={terms} />
                   </span>
+                  {lines > 0 && (
+                    <span className="row-snippet" id={`row-snippet-${id}`} dir="auto">
+                      {" "}
+                      — <Marked text={th.snippet} terms={terms} />
+                    </span>
+                  )}
+                </span>
+              )}
+              <span className="row-meta">
+                {th.pinned && <Pin className="row-icon" aria-hidden />}
+                {th.muted && <BellOff className="row-icon" aria-hidden />}
+                {th.followUpAt && <BellRing className="row-icon" aria-hidden />}
+                {th.hasAttachments && <Paperclip className="row-icon" aria-hidden />}
+                {due && <span className={cx("row-due", due.overdue && "is-overdue")}>{due.text}</span>}
+                {th.flagged &&
+                  (flagColor !== undefined ? (
+                    <Flag className="row-icon row-flag" style={{ color: FLAG_COLORS[flagColor], fill: FLAG_COLORS[flagColor] }} aria-hidden />
+                  ) : (
+                    <Star className="row-icon row-star" aria-hidden />
+                  ))}
+                {snoozed ? (
+                  <span className="row-time is-snoozed tabular">
+                    <AlarmClock aria-hidden /> {ctx.futureDate(th.snoozedUntil!)}
+                  </span>
+                ) : size ? (
+                  <span className="row-time tabular">{size}</span>
+                ) : (
+                  <time className="row-time tabular" dateTime={th.lastMessageAt}>
+                    {ctx.listDate(th.lastMessageAt)}
+                  </time>
                 )}
-              </div>
-            </>
-          )}
+              </span>
+            </div>
+            {!compact && (
+              <>
+                <div className="row-subject-line">
+                  <span className="row-subject" dir="auto">
+                    <Marked text={subject} terms={terms} />
+                  </span>
+                  {chips}
+                </div>
+                {lines > 0 && (
+                  <div className="row-line3">
+                    <span className={cx("row-snippet", lines > 1 && "is-multi")} id={`row-snippet-${id}`} dir="auto" style={lines > 1 ? ({ "--lines": lines } as CSSProperties) : undefined}>
+                      <Marked text={th.snippet} terms={terms} />
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
-        {hot && <RowActions id={id} unread={unread} flagged={th.flagged} actions={actions} onSnooze={onSnooze} />}
+        {hot && <RowActions id={id} unread={unread} flagged={th.flagged} inTrashOrSpam={ctx.inTrashOrSpam} actions={actions} onSnooze={onSnooze} />}
       </div>
     </div>
   );

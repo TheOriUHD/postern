@@ -1,14 +1,15 @@
-import type { AccountSettings, AiConfig, SwipeAction } from "@postern/protocol";
+import { DEFAULT_SNOOZE_TIMES } from "@postern/core";
+import type { AccountSettings, AiConfig, LongSwipeAction, SnoozeTimes, SwipeAction } from "@postern/protocol";
 import { Bell, Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { desktop, isDemo } from "../../app/client";
-import { useSettings, useSingleton } from "../../app/hooks";
+import { useHasCapability, useSettings, useSingleton } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { Keys, Segmented, Spinner, Switch } from "../../components/ui";
 import { languageChoice, LANGUAGES, N_, t } from "../../lib/i18n";
-import { eventCombo, findConflict, FIXED_KEYS, MODIFIER_KEYS, recordStep, resolveBindings, shortcutLabel, SHORTCUTS } from "../../lib/shortcuts";
+import { defaultKeys, eventCombo, findConflict, FIXED_KEYS, MODIFIER_KEYS, recordStep, resolveBindings, shortcutLabel, SHORTCUT_SETS, SHORTCUTS, type ShortcutSet } from "../../lib/shortcuts";
 import { AlertChannelSettings } from "./RulePages";
 import { ColorPicker, errorMessage, Loaded, Page, Row, savedToast, Section, useLoad, useUpdateSettings } from "./common";
 
@@ -36,6 +37,8 @@ export function LanguageSection() {
 export function AppearanceSettings() {
   const s = useSettings();
   const update = useUpdateSettings();
+  const listPower = useHasCapability("listPower");
+  const compact = s.density === "compact";
   const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
   return (
     <Page title={t("Appearance")} description={t("Synced to all your devices.")}>
@@ -61,11 +64,39 @@ export function AppearanceSettings() {
         <Row label={t("Reading pane")} description={t("Where an open conversation appears next to the list.")}>
           <Segmented label={t("Reading pane")} value={s.readingPane} onChange={(v) => set({ readingPane: v })} options={[{ value: "right", label: t("Right") }, { value: "bottom", label: t("Bottom") }, { value: "off", label: t("Off") }]} />
         </Row>
-        <Row label={t("Fold messages you've read")} description={t("In a conversation, only the newest and unread messages open in full. Turn off to open every message.")}>
-          <Switch checked={s.conversationView} onChange={(v) => set({ conversationView: v })} label={t("Fold messages you've read")} />
-        </Row>
         <Row label={t("Time format")}>
           <Segmented label={t("Time format")} value={s.timeFormat} onChange={(v) => set({ timeFormat: v })} options={[{ value: "system", label: t("System") }, { value: "12h", label: t("12-hour") }, { value: "24h", label: t("24-hour") }]} />
+        </Row>
+        <Row
+          label={t("Group messages into conversations")}
+          description={
+            listPower
+              ? t("Turn off to list every message on its own. Opening one still shows the whole conversation.")
+              : t("Turn off to open every message of a conversation in full. Listing every message on its own needs a newer Hub.")
+          }
+        >
+          <Switch checked={s.conversationView} onChange={(v) => set({ conversationView: v })} label={t("Group messages into conversations")} />
+        </Row>
+      </Section>
+      <Section title={t("Message list")}>
+        <Row label={t("Preview lines")} description={compact ? t("Compact rows show at most one line.") : t("Lines of message text under the subject.")}>
+          <Segmented
+            label={t("Preview lines")}
+            value={String(s.previewLines ?? 2) as "0" | "1" | "2" | "3"}
+            onChange={(v) => set({ previewLines: Number(v) as AccountSettings["previewLines"] })}
+            options={[
+              { value: "0", label: t("None") },
+              { value: "1", label: "1" },
+              { value: "2", label: "2" },
+              { value: "3", label: "3" },
+            ]}
+          />
+        </Row>
+        <Row label={t("Sender pictures")} description={t("A picture or initials next to each conversation. Not in compact rows.")}>
+          <Switch checked={s.showAvatars !== false} onChange={(v) => set({ showAvatars: v })} label={t("Sender pictures")} />
+        </Row>
+        <Row label={t("Group by date")} description={t("Headings such as Today, Yesterday and Last week when the list is sorted by date.")}>
+          <Switch checked={s.dateGroups !== false} onChange={(v) => set({ dateGroups: v })} label={t("Group by date")} />
         </Row>
       </Section>
     </Page>
@@ -142,7 +173,28 @@ export function ReadingSettings() {
             ))}
           </select>
         </Row>
+        <Row label={t("Long swipe left")} description={t("Swiping most of the way across.")} htmlFor="swll">
+          <select id="swll" className="select select-sm" value={s.swipeLeftLong ?? "same"} onChange={(e) => set({ swipeLeftLong: e.target.value as LongSwipeAction })}>
+            <option value="same">{t("Same as a short swipe")}</option>
+            {SWIPES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {t(o.label)}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label={t("Long swipe right")} htmlFor="swrl">
+          <select id="swrl" className="select select-sm" value={s.swipeRightLong ?? "same"} onChange={(e) => set({ swipeRightLong: e.target.value as LongSwipeAction })}>
+            <option value="same">{t("Same as a short swipe")}</option>
+            {SWIPES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {t(o.label)}
+              </option>
+            ))}
+          </select>
+        </Row>
       </Section>
+      <SnoozeTimesSection times={s.snoozeTimes ?? DEFAULT_SNOOZE_TIMES} onChange={(snoozeTimes) => set({ snoozeTimes })} />
       <Section title={t("Sending")}>
         <Row label={t("Undo send")} description={t("How long you have to take a message back.")} htmlFor="undo">
           <select id="undo" className="select select-sm" value={s.undoSendSeconds} onChange={(e) => set({ undoSendSeconds: Number(e.target.value) as AccountSettings["undoSendSeconds"] })}>
@@ -388,15 +440,15 @@ export function NotificationSettings() {
  * Records a shortcut. Any key can start a two-key sequence; keys already used by another action
  * are refused with the reason, and recording goes on until free keys are pressed or Esc cancels.
  */
-function Recorder({ id, custom, onDone, onCancel }: { id: string; custom: Record<string, string>; onDone: (keys: string) => void; onCancel: () => void }) {
+function Recorder({ id, custom, set, onDone, onCancel }: { id: string; custom: Record<string, string>; set: ShortcutSet; onDone: (keys: string) => void; onCancel: () => void }) {
   const [first, setFirst] = useState<string | null>(null);
   const [clash, setClash] = useState<{ keys: string; other: string } | null>(null);
-  const live = useRef({ first, custom, onDone, onCancel });
-  live.current = { first, custom, onDone, onCancel };
+  const live = useRef({ first, custom, set, onDone, onCancel });
+  live.current = { first, custom, set, onDone, onCancel };
 
   useEffect(() => {
     const finish = (keys: string) => {
-      const other = findConflict(id, keys, live.current.custom);
+      const other = findConflict(id, keys, live.current.custom, live.current.set);
       setFirst(null);
       if (other) setClash({ keys, other });
       else live.current.onDone(keys);
@@ -447,10 +499,38 @@ function Recorder({ id, custom, onDone, onCancel }: { id: string; custom: Record
   );
 }
 
+/** When snoozed mail comes back: Tomorrow / Next week (morning), This evening, This weekend. */
+function SnoozeTimesSection({ times, onChange }: { times: SnoozeTimes; onChange: (t: SnoozeTimes) => void }) {
+  const time = (key: "morning" | "evening" | "weekendTime", label: string, description?: string) => (
+    <Row label={label} description={description} htmlFor={`snooze-${key}`}>
+      <input
+        id={`snooze-${key}`}
+        type="time"
+        className="input input-sm"
+        value={times[key]}
+        onChange={(e) => {
+          if (/^\d{2}:\d{2}$/.test(e.target.value)) onChange({ ...times, [key]: e.target.value });
+        }}
+      />
+    </Row>
+  );
+  return (
+    <Section title={t("Snooze times")} description={t("When snoozed mail comes back.")}>
+      {time("morning", t("Morning"), t("Tomorrow, Next week and Next month."))}
+      {time("evening", t("Evening"), t("This evening."))}
+      <Row label={t("Weekend starts on")}>
+        <Segmented label={t("Weekend starts on")} value={times.weekend} onChange={(v) => onChange({ ...times, weekend: v })} options={[{ value: "sat", label: t("Saturday") }, { value: "sun", label: t("Sunday") }]} />
+      </Row>
+      {time("weekendTime", t("Weekend time"), t("This weekend."))}
+    </Section>
+  );
+}
+
 export function ShortcutSettings() {
   const s = useSettings();
   const update = useUpdateSettings();
-  const bindings = resolveBindings(s.customShortcuts);
+  const set: ShortcutSet = s.shortcuts;
+  const bindings = resolveBindings(s.customShortcuts, set);
   const [recording, setRecording] = useState<string | null>(null);
   const groups = [...new Set(SHORTCUTS.map((x) => x.group))];
   const setKeys = (id: string, keys: string | undefined) => {
@@ -460,15 +540,24 @@ export function ShortcutSettings() {
     void update({ account: { customShortcuts: next } });
   };
   return (
-    <Page title={t("Keyboard shortcuts")} description={t("Press ? on any screen to see them all. ⌘K or Ctrl+K opens the command palette.")}>
+    <Page title={t("Keyboard shortcuts")} description={set === "outlook" ? t("Press F1 on any screen to see them all. ⌘K or Ctrl+K opens the command palette.") : t("Press ? on any screen to see them all. ⌘K or Ctrl+K opens the command palette.")}>
       <Section>
-        <Row label={t("Single-key shortcuts")} description={t("Turn off if you use a screen reader or keyboard tools that use the same keys. Shortcuts with ⌘ or Ctrl keep working.")}>
-          <Switch checked={s.shortcuts === "default"} onChange={(v) => void update({ account: { shortcuts: v ? "default" : "off" } })} label={t("Single-key shortcuts")} />
+        <Row
+          label={t("Keys")}
+          description={
+            set === "outlook"
+              ? t("Outlook's keys: Ctrl or ⌘ with a letter, Delete, Insert, F3. E is the only single letter.")
+              : set === "off"
+                ? t("Only shortcuts with ⌘ or Ctrl. For screen readers and keyboard tools that use the same keys.")
+                : t("Gmail's single keys: E archives, J and K move, R replies.")
+          }
+        >
+          <Segmented label={t("Keys")} value={set} onChange={(v) => void update({ account: { shortcuts: v } })} options={SHORTCUT_SETS.map((o) => ({ value: o.value, label: t(o.label) }))} />
         </Row>
       </Section>
       {groups.map((g) => (
         <Section key={g} title={t(g)}>
-          {SHORTCUTS.filter((x) => x.group === g).map((x) => {
+          {SHORTCUTS.filter((x) => x.group === g && bindings.has(x.id)).map((x) => {
             if (x.rebindable === false)
               return (
                 <Row
@@ -487,9 +576,11 @@ export function ShortcutSettings() {
               );
             const keys = bindings.get(x.id) ?? "";
             const custom = s.customShortcuts[x.id] !== undefined;
-            const extra = custom ? [] : (x.alt ?? []).slice(0, 1);
+            const extra = custom ? [] : defaultKeys(x, set).slice(1, 2);
             // Bindings saved before conflicts were refused can still overlap.
-            const clash = recording === x.id ? null : findConflict(x.id, keys, s.customShortcuts);
+            const clash = recording === x.id ? null : findConflict(x.id, keys, s.customShortcuts, set);
+            // "Off": single keys don't work, so they show as inactive.
+            const inactive = set === "off" && keys !== "" && !keys.startsWith("mod+");
             return (
               <Row key={x.id} label={t(x.label)} description={clash ? <span className="error-text">{t("Also used by “{action}”: only one of them works. Change one.", { action: t(shortcutLabel(clash)) })}</span> : undefined}>
                 <div className="inline-controls">
@@ -497,6 +588,7 @@ export function ShortcutSettings() {
                     <Recorder
                       id={x.id}
                       custom={s.customShortcuts}
+                      set={set}
                       onCancel={() => setRecording(null)}
                       onDone={(combo) => {
                         setRecording(null);
@@ -505,7 +597,7 @@ export function ShortcutSettings() {
                       }}
                     />
                   ) : (
-                    <span className="help-keys">
+                    <span className={inactive ? "help-keys is-inactive" : "help-keys"} title={inactive ? t("Turned off") : undefined}>
                       <Keys keys={keys} />
                       {extra.map((k) => (
                         <span key={k} className="help-keys">
@@ -533,11 +625,17 @@ export function ShortcutSettings() {
               </Row>
             );
           })}
-          {FIXED_KEYS.filter((x) => x.group === g).map((x) => (
-            <Row key={x.id} label={t(x.label)} description={t("Always this key.")}>
+          {FIXED_KEYS.filter((x) => x.group === g && (x.id !== "fixed.tags" || set !== "off")).map((x) => (
+            <Row key={x.id} label={t(x.label)} description={x.id === "fixed.tags" ? t("Tags in the order of the sidebar.") : t("Always this key.")}>
               <span className="help-keys">
-                    <Keys keys={x.keys} />
-                  </span>
+                <Keys keys={x.keys} />
+                {x.id === "fixed.tags" && (
+                  <>
+                    <span className="keys-then">{t("to")}</span>
+                    <Keys keys="9" />
+                  </>
+                )}
+              </span>
             </Row>
           ))}
         </Section>

@@ -49,7 +49,10 @@ import { useThreadActions } from "./actions";
 import { AttachmentList } from "./Attachments";
 import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
+import { FlagSubmenu } from "./flagMenu";
+import { tagChipStyle } from "./ThreadRow";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
+import { openRow, openRowKey, rowThreadId } from "./rows";
 import { MailBody, TextBody } from "./MailBody";
 
 export function ReadingPane({ threadId }: { threadId: ID | null }) {
@@ -505,20 +508,22 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
     prev: useShortcutKeys("nav.prev"),
     next: useShortcutKeys("nav.next"),
   };
-  const ids = [thread.id];
+  // Message lists (conversations off): the toolbar acts on the message whose row opened this.
+  const focusedId = ui.useStore((s) => s.focusedId);
+  const rowKey = openRowKey(mc.store, thread.id, focusedId) ?? thread.id;
+  const ids = [rowKey];
   const roles = thread.folderIds.map((f) => folders.get(f)?.role ?? "");
   const inTrash = roles.includes("trash") || route.view === "trash";
   const inSpam = roles.includes("spam") || route.view === "spam";
   const listIds = ui.useStore((s) => s.listIds);
   const complete = useListSelect(route.query, isDone);
-  const idx = listIds.indexOf(thread.id);
-  const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: listIds.length, complete });
+  const idx = listIds.indexOf(rowKey);
+  const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: listIds.length, complete, narrowed: !!route.query.filter || route.query.unit === "message" });
   const pos = positionOf(idx, listIds.length, total, complete);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const goTo = (id: ID | undefined) => {
     if (!id) return;
-    ui.set({ focusedId: id });
-    route.openThread(id, true);
+    openRow(mc.store, route, id, true);
   };
   const older = () => {
     if (idx < 0) return;
@@ -530,7 +535,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
     void mc.cache.loadMore(q).finally(() => {
       setLoadingOlder(false);
       const now = mc.cache.getState(q).ids;
-      goTo(now[now.indexOf(thread.id) + 1]);
+      goTo(now[now.indexOf(rowKey) + 1]);
     });
   };
   const snoozed = !!thread.snoozedUntil && Date.parse(thread.snoozedUntil) > Date.now();
@@ -586,6 +591,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
           <MenuItem icon={<Mail />} right={k.unread ? <Keys keys={k.unread} /> : undefined} onSelect={() => actions.markRead(ids, false)}>
             {t("Mark as unread")}
           </MenuItem>
+          <FlagSubmenu ids={ids} actions={actions} />
           <MenuItem icon={<Pin />} right={k.pin ? <Keys keys={k.pin} /> : undefined} onSelect={() => actions.pin(ids)}>
             {thread.pinned ? t("Unpin") : t("Pin to the top of the Inbox")}
           </MenuItem>
@@ -705,35 +711,65 @@ function ThreadView({ threadId }: { threadId: ID }) {
 
   // The conversations next to this one are fetched ahead: J / K open them without waiting.
   useEffect(() => {
-    for (const id of neighbours(listIds, threadId)) mc.prefetchThread(id);
+    const key = openRowKey(mc.store, threadId) ?? threadId;
+    for (const id of neighbours(listIds, key)) {
+      const tid = rowThreadId(mc.store, id);
+      if (tid !== threadId) mc.prefetchThread(tid);
+    }
   }, [listIds, threadId, mc]);
 
   // Mark as read per settings (once per open). Depends on "is it unread", not on the summary
   // object, which is replaced by every refresh and would restart the 2 s wait.
   const unread = (thread?.unreadCount ?? 0) > 0;
+  // Opened from a message row (conversations off): that message, not the whole conversation.
+  const openMessageId = ui.useStore((s) => s.openMessageId);
+  const ownMessage = openMessageId && messages?.some((m) => m.id === openMessageId) ? openMessageId : null;
   useEffect(() => {
     if (status !== "ready" || !unread || markedRef.current) return;
     if (settings.markReadOnOpen === "never") return;
     const doMark = () => {
       markedRef.current = true;
-      mc.commands.markRead([threadId], true);
+      if (ownMessage) {
+        if (mc.store.get("message", ownMessage)?.seen === false) mc.commands.markMessagesRead([ownMessage], true);
+        const row = mc.store.get("messageRow", ownMessage);
+        if (row && row.unreadCount > 0) mc.store.upsert("messageRow", { ...row, unreadCount: 0 });
+      } else mc.commands.markRead([threadId], true);
     };
     if (settings.markReadOnOpen === "immediately") doMark();
     else {
       const timer = setTimeout(doMark, 2000);
       return () => clearTimeout(timer);
     }
-  }, [status, unread, settings.markReadOnOpen, mc, threadId]);
+  }, [status, unread, settings.markReadOnOpen, mc, threadId, ownMessage]);
 
-  // Initial expansion: the last message and anything unread.
+  // Initial expansion: the last message, anything unread, and the message a message row opened.
+  // Conversations off on a Hub without message lists: every message open, as before.
+  const listPower = useHasCapability("listPower");
+  const openAll = !settings.conversationView && !listPower;
   useEffect(() => {
     if (!messages || expanded) return;
     const s = new Set<ID>();
     messages.forEach((m, i) => {
-      if (i === messages.length - 1 || !m.seen || !settings.conversationView) s.add(m.id);
+      if (i === messages.length - 1 || !m.seen || m.id === ownMessage || openAll) s.add(m.id);
     });
     setExpanded(s);
-  }, [messages, expanded, settings.conversationView]);
+  }, [messages, expanded, ownMessage, openAll]);
+
+  // Another message of the same conversation picked in a message list: unfold it and bring it into view.
+  useEffect(() => {
+    if (!ownMessage) return;
+    const all = mc.store.threadMessages(threadId) ?? [];
+    const index = all.findIndex((m) => m.id === ownMessage);
+    if (index < 0) return;
+    setExpanded((prev) => (prev && !prev.has(ownMessage) ? new Set([...prev, ownMessage]) : prev));
+    // An older message may sit in the "N earlier messages" fold.
+    if (index < all.length - 1) setShowAll(true);
+    const timer = setTimeout(() => {
+      const cards = document.querySelectorAll<HTMLElement>(".reading-pane .msgs > :not(.msg-more)");
+      cards[index]?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [ownMessage, mc, threadId]);
 
   // Printing shows every message.
   useEffect(() => {
@@ -843,7 +879,7 @@ function ThreadView({ threadId }: { threadId: ID }) {
               {thread?.tagIds.map((id) => {
                 const tag = tags.get(id);
                 return tag ? (
-                  <span key={id} className="chip tag-chip" style={{ "--chip-bg": `color-mix(in oklab, ${tag.color} 14%, transparent)`, "--chip-fg": `color-mix(in oklab, ${tag.color} 75%, var(--ink))` } as React.CSSProperties}>
+                  <span key={id} className="chip tag-chip" style={tagChipStyle(tag.color)}>
                     {tag.name}
                     <button type="button" className="chip-x" onClick={() => actions.tag([threadId], id, false)} aria-label={t("Remove the tag {tag}", { tag: tag.name })}>
                       <X aria-hidden />

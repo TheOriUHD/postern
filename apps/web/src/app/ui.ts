@@ -1,9 +1,11 @@
-import type { ID, ThreadListQuery, ViewId } from "@postern/protocol";
+import { filterValue } from "@postern/core";
+import type { AccountSettings, HubInfo, ID, QuickFilter, ThreadListQuery, ViewId } from "@postern/protocol";
 import { createContext, useCallback, useMemo } from "react";
 import { matchPath, useLocation, useNavigate, useSearchParams, type Location } from "react-router";
 import type { ProviderPick } from "../features/mailboxes/providers";
 import { createStore } from "../lib/store";
 import { forgetAccountKeys } from "../features/auth/keyStore";
+import { useSettings, useSingleton } from "./hooks";
 
 function readLS(key: string): string | null {
   try {
@@ -24,7 +26,7 @@ export function writeLS(key: string, value: string | null): void {
 
 let lastMail: string | null = null;
 
-export type PickerKind = "snooze" | "followUp" | "move" | "tag";
+export type PickerKind = "snooze" | "followUp" | "move" | "tag" | "flagDue";
 
 export const ui = createStore({
   selection: new Set<ID>() as ReadonlySet<ID>,
@@ -52,7 +54,39 @@ export const ui = createStore({
   picker: null as { kind: PickerKind; threadIds: ID[] } | null,
   searchFocusTick: 0,
   spaceId: readLS("mc-space") as ID | null,
+  /** Quick filters of this window's list (Unread, Flagged…). Kept while switching folders, not synced. */
+  quickFilters: [] as readonly QuickFilter[],
+  /** Message lists (conversations off): the message whose row opened the conversation, to show it unfolded. */
+  openMessageId: null as ID | null,
+  /** Shift+Delete (Outlook keys) in Trash or Spam: these rows wait for "Delete forever?". */
+  deleteForeverIds: null as ID[] | null,
 });
+
+/** Turn a quick filter on or off. */
+export function toggleQuickFilter(f: QuickFilter): void {
+  const cur = ui.get().quickFilters;
+  ui.set({ quickFilters: cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f] });
+}
+
+/**
+ * The list parameters that come from settings and the filter chips (sort, order, filter, unit),
+ * for a Hub that knows them ("listPower"). Older Hubs get none: date order, conversations, no filters.
+ */
+export function listParams(settings: Pick<AccountSettings, "sortBy" | "sortOrder" | "conversationView">, hub: Pick<HubInfo, "capabilities"> | null | undefined, filters: readonly QuickFilter[], view: string): Partial<ThreadListQuery> {
+  if (!hub?.capabilities.includes("listPower")) return {};
+  const out: Partial<ThreadListQuery> = {};
+  const sort = settings.sortBy ?? "date";
+  const order = settings.sortOrder ?? "desc";
+  if (sort !== "date" || order !== "desc") {
+    out.sort = sort;
+    out.order = order;
+  }
+  const filter = filterValue(filters);
+  if (filter) out.filter = filter;
+  // Drafts and Scheduled are local lists; Snoozed and Follow-ups are about conversations.
+  if (settings.conversationView === false && view !== "snoozed" && view !== "followups") out.unit = "message";
+  return out;
+}
 
 export function setSpace(id: ID | null): void {
   ui.set({ spaceId: id });
@@ -88,7 +122,7 @@ export function clearLocalTraces(): void {
     /* private mode */
   }
   lastMail = null;
-  ui.set({ spaceId: null, selection: new Set(), anchorId: null, focusedId: null, listIds: [], picker: null, paletteOpen: false, helpOpen: false, addMailboxOpen: false, addMailboxEmail: null, addMailboxProvider: null, pairOpen: false, signOutOpen: false, sidebarOpen: false });
+  ui.set({ spaceId: null, selection: new Set(), anchorId: null, focusedId: null, listIds: [], quickFilters: [], openMessageId: null, picker: null, paletteOpen: false, helpOpen: false, addMailboxOpen: false, addMailboxEmail: null, addMailboxProvider: null, pairOpen: false, signOutOpen: false, sidebarOpen: false });
 }
 
 /** sessionStorage: set by "Update sign-in" before leaving for the provider, so the return can say "connected again". */
@@ -177,6 +211,9 @@ export function useMailRoute() {
   const navigate = useNavigate();
   const location = useLocation();
   const spaceId = ui.useStore((s) => s.spaceId);
+  const quickFilters = ui.useStore((s) => s.quickFilters);
+  const settings = useSettings();
+  const hub = useSingleton("hub");
   const parsed = useMemo(() => parseMailPath(location.pathname), [location.pathname]);
   const inMail = !!parsed;
   const view: AnyView = parsed?.view ?? "inbox";
@@ -192,8 +229,9 @@ export function useMailRoute() {
     if (spaceId) out.space = spaceId;
     if (mailbox) out.mailbox = mailbox;
     if (split && view === "inbox") out.split = split;
+    if (!isLocalView(view)) Object.assign(out, listParams(settings, hub, quickFilters, view));
     return out;
-  }, [view, q, spaceId, mailbox, split]);
+  }, [view, q, spaceId, mailbox, split, settings.sortBy, settings.sortOrder, settings.conversationView, hub, quickFilters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keep = useCallback(
     (extra: { threadId?: ID } = {}) => viewPath(view, { threadId: extra.threadId, q, mailbox, split }),

@@ -46,6 +46,11 @@ export interface Collections {
   contact: Contact;
   thread: ThreadSummary;
   message: Message;
+  /**
+   * Rows of message lists (conversations off: `unit=message`), keyed by message id. Their `id`
+   * is still the conversation. Kept for the lists on screen only, never saved.
+   */
+  messageRow: ThreadSummary;
   /** Direct mode control plane (stored as-is; thread state keeps being computed server-side). */
   mark: Mark;
   sender: Sender;
@@ -86,6 +91,7 @@ const COLLECTIONS: CollectionName[] = [
   "contact",
   "thread",
   "message",
+  "messageRow",
   "mark",
   "sender",
   "folderPref",
@@ -561,7 +567,8 @@ export class EntityStore {
   /** Insert or replace an entity. A deep-equal value changes nothing and notifies nobody. */
   upsert<K extends CollectionName>(name: K, entity: Collections[K]): void {
     this.transaction(() => {
-      const id = (entity as { id: ID }).id;
+      // Message-list rows are keyed by their message; their `id` is the conversation.
+      const id = name === "messageRow" ? ((entity as ThreadSummary).messageId ?? (entity as ThreadSummary).id) : (entity as { id: ID }).id;
       if (name === "thread") {
         const prev = this.base.thread.get(id);
         const next = shareStructure(prev, entity as ThreadSummary);
@@ -967,7 +974,7 @@ export class EntityStore {
   snapshot(opts: { threadIds?: Iterable<ID>; detailThreadIds?: Iterable<ID> } = {}): StoreSnapshot {
     const collections: StoreSnapshot["collections"] = {};
     for (const c of COLLECTIONS) {
-      if (c === "thread" || c === "message") continue;
+      if (c === "thread" || c === "message" || c === "messageRow") continue;
       collections[c] = [...this.maps[c].values()];
     }
     const threadIds = new Set(opts.threadIds ?? []);

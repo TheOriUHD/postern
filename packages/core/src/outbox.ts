@@ -1,4 +1,4 @@
-import type { Command, CommandResult, Contact, Folder, FolderRole, ID, ISODate, Message, ThreadSummary } from "@postern/protocol";
+import type { Command, CommandResult, Contact, FlagColor, Folder, FolderRole, ID, ISODate, Message, ThreadSummary } from "@postern/protocol";
 import { ApiError, type ApiClient } from "./api";
 import { PERSIST_KEYS, type Persistence } from "./persistence";
 import type { EntityStore, Overlay } from "./store";
@@ -89,7 +89,17 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
         cmd.read ? (m) => (m.seen ? m : { ...m, seen: true }) : undefined,
       );
     case "thread.flag":
-      return T(cmd.threadIds, (t) => ({ ...t, flagged: cmd.flagged }));
+      return T(cmd.threadIds, (t) => {
+        if (!cmd.flagged) {
+          const { flagColor: _c, flagDueAt: _d, ...rest } = t;
+          return { ...rest, flagged: false };
+        }
+        const next: ThreadSummary = { ...t, flagged: true };
+        if (cmd.color !== undefined) next.flagColor = cmd.color;
+        if (cmd.dueAt === null) delete next.flagDueAt;
+        else if (cmd.dueAt !== undefined) next.flagDueAt = cmd.dueAt;
+        return next;
+      });
     case "thread.archive":
       return T(cmd.threadIds, (t) => {
         const archive = foldersByRole(store, t.mailboxIds, "archive");
@@ -186,6 +196,35 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
         },
         message: (m) => (cmd.messageIds.includes(m.id) ? null : m),
       };
+    }
+    case "message.archive":
+    case "message.moveToInbox":
+    case "message.move":
+    case "message.spam": {
+      // The conversation's own place is the Hub's to work out; the messages move at once.
+      const target = cmd.type === "message.move" ? store.get("folder", cmd.folderId) : undefined;
+      return {
+        id: cmd.id,
+        threadIds: [],
+        messageIds: cmd.messageIds,
+        message: (m) => {
+          if (!cmd.messageIds.includes(m.id)) return m;
+          const mb = [m.mailboxId];
+          if (cmd.type === "message.archive") return { ...m, folderIds: uniq([...withoutRoles(store, m.folderIds, ["inbox"]), ...foldersByRole(store, mb, "archive")]) };
+          if (cmd.type === "message.moveToInbox") return { ...m, folderIds: uniq([...withoutRoles(store, m.folderIds, ["trash", "spam", "archive"]), ...foldersByRole(store, mb, "inbox")]) };
+          if (cmd.type === "message.spam")
+            return cmd.spam ? { ...m, folderIds: foldersByRole(store, mb, "spam") } : { ...m, folderIds: uniq([...withoutRoles(store, m.folderIds, ["spam"]), ...foldersByRole(store, mb, "inbox")]) };
+          if (!target || target.mailboxId !== m.mailboxId) return m;
+          return { ...m, folderIds: uniq([...m.folderIds.filter((f) => store.get("folder", f)?.role === "all" || store.get("folder", f)?.role === "sent"), target.id]) };
+        },
+      };
+    }
+    case "view.empty": {
+      const role = cmd.view === "trash" ? "trash" : "spam";
+      const ids = [...store.values("thread")]
+        .filter((t) => (!cmd.mailbox || cmd.mailbox.split(",").some((m) => t.mailboxIds.includes(m))) && t.folderIds.some((f) => roleOf(store, f) === role))
+        .map((t) => t.id);
+      return T(ids, () => null);
     }
     case "folder.markAllRead": {
       const ids = [...store.values("thread")].filter((t) => t.folderIds.includes(cmd.folderId) && t.unreadCount > 0).map((t) => t.id);
@@ -299,6 +338,17 @@ export function inverseOf(cmd: Command, store: EntityStore): CommandInput[] | nu
       return nonEmpty([{ type: "thread.markRead", threadIds: ids(changed), read: !cmd.read }]);
     }
     case "thread.flag": {
+      if (cmd.flagged && (cmd.color !== undefined || cmd.dueAt !== undefined)) {
+        // A colour or due date: each conversation gets back exactly what it had.
+        const out: CommandInput[] = [];
+        const groups = groupBy(threads(cmd.threadIds), (t) => (t.flagged ? `1|${t.flagColor ?? ""}|${t.flagDueAt ?? ""}` : "0"));
+        for (const [key, group] of groups) {
+          const t = group[0]!;
+          if (key === "0") out.push({ type: "thread.flag", threadIds: ids(group), flagged: false });
+          else out.push({ type: "thread.flag", threadIds: ids(group), flagged: true, color: t.flagColor ?? 0, dueAt: t.flagDueAt ?? null });
+        }
+        return out;
+      }
       const changed = threads(cmd.threadIds).filter((t) => t.flagged !== cmd.flagged);
       return nonEmpty([{ type: "thread.flag", threadIds: ids(changed), flagged: !cmd.flagged }]);
     }
@@ -357,6 +407,10 @@ export function inverseOf(cmd: Command, store: EntityStore): CommandInput[] | nu
       });
       return changed.length ? [{ type: "message.flag", messageIds: changed, flagged: !cmd.flagged }] : [];
     }
+    case "message.archive":
+      return [{ type: "message.moveToInbox", messageIds: cmd.messageIds }];
+    case "message.spam":
+      return [{ type: "message.spam", messageIds: cmd.messageIds, spam: !cmd.spam }];
     case "sender.vip":
       return [{ type: "sender.vip", email: cmd.email, vip: !cmd.vip }];
     case "sender.block":
@@ -698,6 +752,9 @@ export class Commands {
 
   markRead = (threadIds: ID[], read = true) => this.outbox.enqueue({ type: "thread.markRead", threadIds, read });
   flag = (threadIds: ID[], flagged = true) => this.outbox.enqueue({ type: "thread.flag", threadIds, flagged });
+  /** Flag with a colour and/or a due date (Hubs with "listPower"); `dueAt: null` takes the due date away. */
+  flagWith = (threadIds: ID[], opts: { color?: FlagColor; dueAt?: ISODate | null }) =>
+    this.outbox.enqueue({ type: "thread.flag", threadIds, flagged: true, ...(opts.color !== undefined ? { color: opts.color } : {}), ...(opts.dueAt !== undefined ? { dueAt: opts.dueAt } : {}) });
   archive = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.archive", threadIds });
   moveToInbox = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.moveToInbox", threadIds });
   trash = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.trash", threadIds });
@@ -715,6 +772,12 @@ export class Commands {
   markMessagesRead = (messageIds: ID[], read = true) => this.outbox.enqueue({ type: "message.markRead", messageIds, read });
   flagMessages = (messageIds: ID[], flagged = true) => this.outbox.enqueue({ type: "message.flag", messageIds, flagged });
   trashMessages = (messageIds: ID[]) => this.outbox.enqueue({ type: "message.trash", messageIds });
+  archiveMessages = (messageIds: ID[]) => this.outbox.enqueue({ type: "message.archive", messageIds });
+  moveMessagesToInbox = (messageIds: ID[]) => this.outbox.enqueue({ type: "message.moveToInbox", messageIds });
+  moveMessages = (messageIds: ID[], folderId: ID) => this.outbox.enqueue({ type: "message.move", messageIds, folderId });
+  spamMessages = (messageIds: ID[], spam = true) => this.outbox.enqueue({ type: "message.spam", messageIds, spam });
+  /** Permanently deletes everything in Trash or Spam (of the given mailboxes, or all). Not undoable. */
+  emptyView = (view: "trash" | "spam", mailbox?: string) => this.outbox.enqueue({ type: "view.empty", view, ...(mailbox ? { mailbox } : {}) }, { undoable: false });
   markFolderRead = (folderId: ID) => this.outbox.enqueue({ type: "folder.markAllRead", folderId });
   vip = (email: string, vip = true) => this.outbox.enqueue({ type: "sender.vip", email, vip });
   block = (email: string, blocked = true) => this.outbox.enqueue({ type: "sender.block", email, blocked });

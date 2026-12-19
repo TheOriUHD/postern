@@ -125,7 +125,10 @@ describe("shortcut conflicts", () => {
     expect(findConflict("thread.star", "mod+z")).toBe("app.undo");
     expect(findConflict("thread.star", "mod+enter")).toBe("compose.send");
     expect(findConflict("thread.star", "enter")).toBe("fixed.enter");
-    expect(FIXED_KEYS.map((f) => f.keys)).toEqual(["enter", "esc"]);
+    expect(FIXED_KEYS.map((f) => f.keys)).toEqual(["enter", "esc", "1"]);
+    // 1–9 toggle tags: every digit is taken, except while shortcuts are off.
+    expect(findConflict("thread.star", "7")).toBe("fixed.tags");
+    expect(findConflict("thread.star", "7", {}, "off")).toBeNull();
   });
 
   it("accepts free keys and an action's own keys", () => {
@@ -137,5 +140,72 @@ describe("shortcut conflicts", () => {
 
   it("ships without conflicts among the defaults", () => {
     for (const s of SHORTCUTS) expect(findConflict(s.id, s.keys), `${s.id} (${s.keys})`).toBeNull();
+  });
+});
+
+describe("Outlook keys", () => {
+  const map = (mac: boolean) => new Map(resolveAllBindings({}, "outlook", mac).map(([id, k]) => [k, id]));
+
+  it("binds Outlook's keys (Windows / Linux)", () => {
+    const b = resolveBindings({}, "outlook", false);
+    expect(b.get("compose.new")).toBe("mod+n");
+    expect(b.get("thread.reply")).toBe("mod+r");
+    expect(b.get("thread.replyAll")).toBe("mod+shift+r");
+    expect(b.get("thread.forward")).toBe("mod+f");
+    expect(b.get("thread.read")).toBe("mod+q");
+    expect(b.get("thread.unread")).toBe("mod+u");
+    expect(b.get("thread.star")).toBe("insert");
+    expect(b.get("thread.move")).toBe("mod+shift+v");
+    expect(b.get("go.inbox")).toBe("mod+shift+i");
+    expect(b.get("app.undo")).toBe("mod+z");
+    expect(b.get("thread.deleteForever")).toBe("shift+delete");
+    const all = map(false);
+    expect(all.get("e")).toBe("thread.archive");
+    expect(all.get("backspace")).toBe("thread.archive");
+    expect(all.get("delete")).toBe("thread.trash");
+    expect(all.get("f3")).toBe("nav.search");
+    expect(all.get("mod+e")).toBe("nav.search");
+    expect(all.get("arrowdown")).toBe("nav.next");
+    expect(all.get("arrowup")).toBe("nav.prev");
+  });
+
+  it("uses the Mac's own keys where they differ", () => {
+    const b = resolveBindings({}, "outlook", true);
+    expect(b.get("thread.forward")).toBe("mod+shift+f");
+    expect(b.get("thread.star")).toBe("mod+shift+l");
+    const all = map(true);
+    expect(all.get("backspace")).toBe("thread.trash");
+    expect(all.get("shift+backspace")).toBe("thread.deleteForever");
+  });
+
+  it("has no single letter but E, and no action without a key is bound", () => {
+    for (const mac of [false, true]) {
+      const singles = resolveAllBindings({}, "outlook", mac).filter(([, k]) => /^[a-z]$/.test(k));
+      expect(singles).toEqual([["thread.archive", "e"]]);
+    }
+    expect(resolveBindings({}, "outlook", false).get("thread.snooze")).toBe("");
+    expect(resolveBindings({}, "outlook", false).get("go.starred")).toBe("");
+  });
+
+  it("keeps the user's own keys on top of either set", () => {
+    const own = { "thread.snooze": "mod+shift+h", "thread.reply": "" };
+    expect(resolveBindings(own, "outlook", false).get("thread.snooze")).toBe("mod+shift+h");
+    expect(resolveAllBindings(own, "outlook", false).some(([id]) => id === "thread.reply")).toBe(false);
+    expect(resolveBindings(own, "default").get("thread.snooze")).toBe("mod+shift+h");
+  });
+
+  it("leaves Shift+Delete out of the Gmail set", () => {
+    expect(resolveBindings({}, "default").has("thread.deleteForever")).toBe(false);
+    expect(resolveAllBindings({}, "default").some(([id]) => id === "thread.deleteForever")).toBe(false);
+  });
+
+  it("has no clashes inside the Outlook set", () => {
+    for (const mac of [false, true]) {
+      const seen = new Map<string, string>();
+      for (const [id, k] of resolveAllBindings({}, "outlook", mac)) {
+        expect(seen.get(k), `${k}: ${id} and ${seen.get(k)}`).toBeUndefined();
+        seen.set(k, id);
+      }
+    }
   });
 });

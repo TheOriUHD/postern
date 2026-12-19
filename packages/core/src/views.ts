@@ -1,4 +1,4 @@
-import type { Folder, FolderRole, ID, InboxCategory, Space, ThreadListQuery, ThreadSummary, ViewId } from "@postern/protocol";
+import type { Folder, FolderRole, ID, InboxCategory, ListOrder, ListSort, QuickFilter, Space, ThreadListQuery, ThreadSummary, ViewId } from "@postern/protocol";
 
 export interface PredicateContext {
   folders: ReadonlyMap<ID, Folder>;
@@ -43,6 +43,46 @@ export function mailboxFilterValue(ids: readonly ID[]): string | undefined {
  * callers then keep the current state and revalidate from the Hub.
  */
 export function matchesQuery(t: ThreadSummary, query: ThreadListQuery, ctx: PredicateContext): boolean | undefined {
+  const filtered = matchesFilters(t, parseFilters(query.filter));
+  if (filtered === false) return false;
+  const inView = matchesView(t, query, ctx);
+  if (inView === false) return false;
+  if (inView === undefined || filtered === undefined) return undefined;
+  return true;
+}
+
+/** The quick filters of a query's `filter` (comma separated; unknown words are ignored). */
+export function parseFilters(filter: string | undefined): QuickFilter[] {
+  if (!filter) return [];
+  const known: QuickFilter[] = ["unread", "flagged", "attachments", "tome", "vip"];
+  return filter.split(",").filter((f): f is QuickFilter => (known as string[]).includes(f));
+}
+
+/** Quick filters as a query's `filter`: in a fixed order, so the same set is the same list. undefined: none. */
+export function filterValue(filters: readonly QuickFilter[]): string | undefined {
+  const order: QuickFilter[] = ["unread", "flagged", "attachments", "tome", "vip"];
+  const set = new Set(filters);
+  const out = order.filter((f) => set.has(f));
+  return out.length ? out.join(",") : undefined;
+}
+
+/**
+ * Do the quick filters hold for `t`? All must (AND). undefined: only the server can tell
+ * ("To me" needs the recipients, which a summary does not carry).
+ */
+export function matchesFilters(t: ThreadSummary, filters: readonly QuickFilter[]): boolean | undefined {
+  let unknown = false;
+  for (const f of filters) {
+    if (f === "unread" && !(t.unreadCount > 0)) return false;
+    if (f === "flagged" && !t.flagged) return false;
+    if (f === "attachments" && !t.hasAttachments) return false;
+    if (f === "vip" && !t.isVip) return false;
+    if (f === "tome") unknown = true;
+  }
+  return unknown ? undefined : true;
+}
+
+function matchesView(t: ThreadSummary, query: ThreadListQuery, ctx: PredicateContext): boolean | undefined {
   if (query.mailbox && !queryMailboxIds(query.mailbox).some((m) => t.mailboxIds.includes(m))) return false;
   if (query.space) {
     const space = ctx.spaces.get(query.space);
@@ -107,24 +147,76 @@ export function threadSortKey(t: ThreadSummary): string {
   return t.sortKey || t.lastMessageAt;
 }
 
+/** How a list is ordered: the query's `sort` and `order` (date, newest first when absent). */
+export interface ListOrdering {
+  view: ViewId;
+  sort?: ListSort;
+  order?: ListOrder;
+}
+
+function ordering(o: ViewId | ListOrdering): Required<ListOrdering> {
+  if (typeof o === "string") return { view: o, sort: "date", order: "desc" };
+  return { view: o.view, sort: o.sort ?? "date", order: o.order ?? "desc" };
+}
+
+/** A row's own key: the message in message lists (conversations off), else the conversation. */
+export function rowKey(t: ThreadSummary): ID {
+  return t.messageId ?? t.id;
+}
+
+/** The sender a list sorted "by sender" orders by: the newest message's sender, name or else address, lower case. */
+export function senderSortKey(t: ThreadSummary): string {
+  const f = t.lastFrom;
+  return ((f?.name?.trim() || f?.email || "") as string).toLowerCase();
+}
+
+/** The subject a list sorted "by subject" orders by: without "Re:" / "Fwd:" prefixes, lower case. */
+export function subjectSortKey(t: ThreadSummary): string {
+  return (t.subject ?? "")
+    .replace(/^\s*((re|fwd?|aw|wg|sv|antw)\s*(\[\d+\])?\s*:\s*)+/i, "")
+    .trim()
+    .toLowerCase();
+}
+
 /**
  * Everything a thread's position in a list depends on. While it is unchanged the row stays
  * where it is (a read / star / tag change must not move a row).
  */
-export function sortSignature(t: ThreadSummary): string {
-  return `${t.pinned ? 1 : 0}|${threadSortKey(t)}|${t.snoozedUntil ?? ""}|${t.followUpAt ?? ""}`;
+export function sortSignature(t: ThreadSummary, sort: ListSort = "date"): string {
+  const base = `${t.pinned ? 1 : 0}|${threadSortKey(t)}|${t.snoozedUntil ?? ""}|${t.followUpAt ?? ""}`;
+  if (sort === "from") return `${base}|${senderSortKey(t)}`;
+  if (sort === "subject") return `${base}|${subjectSortKey(t)}`;
+  if (sort === "size") return `${base}|${t.size ?? 0}`;
+  return base;
 }
 
 /**
- * Ordering used by the Hub for every view: pinned first (inbox only), then sort key desc, id desc
- * (`ORDER BY [pinned DESC,] sort_key DESC, id DESC`).
+ * Ordering used by the Hub for every view: pinned first (inbox only), then the chosen sort
+ * (default: sort key desc), ties by the newest first and then by row id desc
+ * (`ORDER BY [pinned DESC,] sort_key DESC, id DESC` for the default).
+ * `o` is a view (date, newest first) or the query's view + sort + order.
  */
-export function compareThreads(a: ThreadSummary, b: ThreadSummary, view: ViewId): number {
+export function compareThreads(a: ThreadSummary, b: ThreadSummary, o: ViewId | ListOrdering): number {
+  const { view, sort, order } = ordering(o);
   if (view === "inbox" && a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  const dir = order === "asc" ? -1 : 1;
   const ka = threadSortKey(a);
   const kb = threadSortKey(b);
-  if (ka !== kb) return ka < kb ? 1 : -1;
-  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+  if (sort === "from" || sort === "subject") {
+    const sa = sort === "from" ? senderSortKey(a) : subjectSortKey(a);
+    const sb = sort === "from" ? senderSortKey(b) : subjectSortKey(b);
+    // Descending = Z→A; the server compares the same way (plain code points, lower case).
+    if (sa !== sb) return sa < sb ? dir : -dir;
+    if (ka !== kb) return ka < kb ? 1 : -1;
+  } else if (sort === "size") {
+    const za = a.size ?? 0;
+    const zb = b.size ?? 0;
+    if (za !== zb) return za < zb ? dir : -dir;
+    if (ka !== kb) return ka < kb ? 1 : -1;
+  } else if (ka !== kb) return ka < kb ? dir : -dir;
+  const ia = rowKey(a);
+  const ib = rowKey(b);
+  return ia < ib ? dir : ia > ib ? -dir : 0;
 }
 
 /** Unified views shown in the sidebar, in order. */

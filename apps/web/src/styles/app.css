@@ -3228,3 +3228,268 @@ mark.hl {
     inset: calc((22px - var(--hit)) / 2);
   }
 }
+
+/* ─────────────────────────── list power (sorting, filters, flags, avatars) ── */
+
+/* The row's option: what a screen reader reads. The gutter and hover actions sit beside it. */
+.row-option {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  outline: none;
+}
+
+.row.is-compact .row-option {
+  align-items: center;
+}
+
+.row-option > .avatar {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.row-subject-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row-subject-line .row-subject {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Two or three lines of preview text. */
+.row-snippet.is-multi {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 2);
+  line-clamp: var(--lines, 2);
+  line-height: 17px;
+}
+
+.row-tag {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-flag {
+  width: 13px;
+  height: 13px;
+}
+
+.row-due {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.row-due.is-overdue {
+  color: var(--danger);
+}
+
+.row-swipe.is-long svg {
+  transform: scale(1.35);
+}
+
+.row-swipe.is-long {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--surface) 40%, transparent);
+}
+
+.menu-flag {
+  width: 14px;
+  height: 14px;
+}
+
+.menu-icon-space {
+  display: inline-block;
+  width: 14px;
+  flex: none;
+}
+
+/* Sort button: tinted while the list isn't newest first. */
+.sort-btn.is-on {
+  color: var(--accent);
+}
+
+.empty-folder-btn {
+  gap: 6px;
+  color: var(--danger);
+}
+
+.empty-folder-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Quick filters: toggle chips above the list, several at once. */
+.quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+.qf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.qf-chip:hover {
+  background: var(--hover);
+}
+
+.qf-chip:focus-visible,
+.qf-clear:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 1px;
+}
+
+.qf-chip.is-on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+.qf-chip svg {
+  width: 12px;
+  height: 12px;
+}
+
+.qf-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.qf-clear svg {
+  width: 12px;
+  height: 12px;
+}
+
+.list-filtered-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.help-keys.is-inactive {
+  opacity: 0.45;
+}
+
+/* Skip links: the first things Tab reaches, hidden until then. */
+.skip-links {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.skip-link {
+  pointer-events: auto;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  opacity: 0;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+  opacity: 1;
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+/* Windows high contrast and other forced colours: keep selection, focus, unread and chips visible. */
+@media (forced-colors: active) {
+  .row {
+    border: 1px solid transparent;
+  }
+  .row.is-active,
+  .row.is-selected {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+    border-color: Highlight;
+  }
+  .row.is-active *,
+  .row.is-selected * {
+    color: HighlightText;
+  }
+  .row.is-cursor,
+  .list-scroll:focus-visible .row.is-cursor {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  .unread-dot {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .row.is-active .unread-dot,
+  .row.is-selected .unread-dot {
+    background: HighlightText;
+  }
+  .chip,
+  .row-tag {
+    border: 1px solid CanvasText;
+  }
+  .qf-chip {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+  .qf-chip.is-on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .spine {
+    display: none;
+  }
+  .row-due.is-overdue {
+    color: Mark;
+  }
+  .skip-link:focus {
+    outline: 2px solid CanvasText;
+  }
+}
+
+.empty-folder-bar {
+  display: flex;
+  padding: 0 10px 8px;
+}

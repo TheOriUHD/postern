@@ -1,3 +1,4 @@
+import type { EntityStore } from "@postern/core";
 import type { AccountSettings, ID } from "@postern/protocol";
 import { createContext, useContext, useMemo, useRef } from "react";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { t } from "../../lib/i18n";
 import { undoLast } from "../../lib/undo";
 import { openCompose } from "../compose/store";
 import { useThreadActions } from "../mail/actions";
+import { openRow, openRowKey } from "../mail/rows";
 import { SETTINGS_SECTIONS } from "../settings/sections";
 
 export interface Cmd {
@@ -27,11 +29,14 @@ export interface Registry {
   byId: Map<string, () => void>;
 }
 
-/** Target conversations for an action: selection → open thread → keyboard focus. */
-export function targetIds(openThreadId: ID | null): ID[] {
+/**
+ * Target rows for an action: selection → open conversation (in message lists, the message row
+ * that opened it) → keyboard focus.
+ */
+export function targetIds(openThreadId: ID | null, store?: EntityStore): ID[] {
   const s = ui.get();
   if (s.selection.size) return [...s.selection];
-  if (openThreadId) return [openThreadId];
+  if (openThreadId) return [store ? (openRowKey(store, openThreadId, s.focusedId) ?? openThreadId) : openThreadId];
   if (s.focusedId) return [s.focusedId];
   return [];
 }
@@ -96,7 +101,7 @@ export function useBuildRegistry(enabled = true): Registry {
   return useMemo(() => {
     if (!enabled) return EMPTY;
     const r = () => routeRef.current;
-    const ids = () => (onConversationList(r()) ? targetIds(r().threadId) : []);
+    const ids = () => (onConversationList(r()) ? targetIds(r().threadId, mc.store) : []);
     const withIds = (fn: (ids: ID[]) => void) => () => {
       const x = ids();
       if (x.length) fn(x);
@@ -130,12 +135,12 @@ export function useBuildRegistry(enabled = true): Registry {
       const s = ui.get();
       const list = s.listIds;
       if (!list.length) return;
-      const cur = r().threadId ?? s.focusedId;
+      const cur = openRowKey(mc.store, r().threadId, s.focusedId) ?? s.focusedId;
       const idx = cur ? list.indexOf(cur) : -1;
       const next = list[Math.max(0, Math.min(list.length - 1, idx < 0 ? 0 : idx + d))];
       if (!next) return;
-      ui.set({ focusedId: next });
-      if (r().threadId) r().openThread(next, true);
+      if (r().threadId) openRow(mc.store, r(), next, true);
+      else ui.set({ focusedId: next });
     };
     const updateSettings = (patch: Partial<AccountSettings>) => {
       const prev = mc.store.getSingleton("settings");
@@ -162,6 +167,19 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "thread.mute", label: t("Mute"), group: t("Conversation"), shortcut: "thread.mute", run: withIds((x) => actions.mute(x)) },
       { id: "thread.move", label: t("Move to folder…"), group: t("Conversation"), shortcut: "thread.move", run: withIds((x) => ui.set({ picker: { kind: "move", threadIds: x } })) },
       { id: "thread.tag", label: t("Tag…"), group: t("Conversation"), shortcut: "thread.tag", keywords: "label", run: withIds((x) => ui.set({ picker: { kind: "tag", threadIds: x } })) },
+      {
+        id: "thread.deleteForever",
+        label: t("Delete forever…"),
+        group: t("Conversation"),
+        shortcut: "thread.deleteForever",
+        keywords: "permanently remove",
+        run: withIds((x) => {
+          // Only where mail is deleted for good anyway (Trash, Spam); it asks first.
+          const v = r().view;
+          if (v === "trash" || v === "spam") ui.set({ deleteForeverIds: x });
+          else toast(t("Deleting forever works in Trash and Spam. Elsewhere, move to Trash first."), { id: "delete-forever" });
+        }),
+      },
       { id: "thread.read", label: t("Mark as read"), group: t("Conversation"), shortcut: "thread.read", run: withIds((x) => actions.markRead(x, true)) },
       { id: "thread.unread", label: t("Mark as unread"), group: t("Conversation"), shortcut: "thread.unread", run: withIds((x) => actions.markRead(x, false)) },
       { id: "thread.reply", label: t("Reply"), group: t("Compose"), shortcut: "thread.reply", run: reply("reply") },
@@ -180,7 +198,7 @@ export function useBuildRegistry(enabled = true): Registry {
         run: () => {
           if (!onConversationList(r())) return;
           const f = ui.get().focusedId ?? ui.get().listIds[0];
-          if (f) r().openThread(f);
+          if (f) openRow(mc.store, r(), f);
         },
       },
       {
@@ -201,7 +219,7 @@ export function useBuildRegistry(enabled = true): Registry {
         run: () => {
           if (!onConversationList(r())) return;
           const s = ui.get();
-          const id = s.focusedId ?? r().threadId;
+          const id = s.focusedId ?? openRowKey(mc.store, r().threadId);
           if (!id) return;
           const next = new Set(s.selection);
           if (next.has(id)) next.delete(id);
