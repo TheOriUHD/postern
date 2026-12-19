@@ -573,7 +573,7 @@ export function AiSettings() {
     <Page title={t("AI assist")} description={t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize or Draft with AI.")}>
       {!available ? (
         <Section>
-          <Row label={t("AI assist isn't turned on for your Hub")} description={t("A Hub admin can turn it on.")} />
+          <Row label={t("Your Hub doesn't offer AI assist yet")} description={t("Update the Hub to the latest version to use it.")} />
         </Section>
       ) : (
         <>

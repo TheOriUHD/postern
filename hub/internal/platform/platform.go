@@ -163,7 +163,7 @@ func (p *Platform) Close() error {
 }
 
 // RegisterCapabilities lets other subsystems advertise optional features in
-// HubInfo.capabilities (e.g. "ai" once an AI provider is configured).
+// HubInfo.capabilities.
 func (p *Platform) RegisterCapabilities(caps ...string) {
 	p.capsMu.Lock()
 	for _, c := range caps {

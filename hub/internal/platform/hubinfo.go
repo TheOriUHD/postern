@@ -74,11 +74,12 @@ func (p *Platform) registrationMode(ctx context.Context) string {
 }
 
 // mailCapabilities are the features implemented by the mail subsystem that is
-// compiled into every Hub. Configuration-dependent ones ("ai") are added by
-// their owners through RegisterCapabilities.
+// compiled into every Hub. Configuration-dependent ones are added by their
+// owners through RegisterCapabilities. "ai": every user brings their own key
+// (Settings → AI assist), so there is nothing for an admin to turn on.
 var mailCapabilities = []string{
 	"search", "rules", "splits", "screener", "sendLater", "undoSend", "snooze", "followUp",
-	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets",
+	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets", "ai",
 }
 
 // isLocalHost reports whether host (no port) is a loopback name, which
