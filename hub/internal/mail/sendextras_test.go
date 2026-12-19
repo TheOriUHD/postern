@@ -236,6 +236,21 @@ func TestNudges(t *testing.T) {
 	if l := get(); len(l) != 1 || l[0].Thread.ID == tid {
 		t.Errorf("after dismiss: %s", jsonOf(l))
 	}
+	// The dismissal travels on a mark, so other devices get it too.
+	var mk struct {
+		Marks []mailapi.Mark `json:"marks"`
+	}
+	_, mkBody := e.do("GET", "/api/v1/marks", userA, nil)
+	if err := json.Unmarshal(mkBody, &mk); err != nil {
+		t.Fatal(err)
+	}
+	synced := false
+	for _, m := range mk.Marks {
+		synced = synced || m.NudgeDismissed
+	}
+	if !synced {
+		t.Errorf("dismissal not on a mark: %+v", mk.Marks)
+	}
 	deliverAll(e, acct, []delivery{{folder: "Sent", id: "n1b@x", from: "Me <me@example.com>", to: "bob@x.test", inReplyTo: "n1@x",
 		text: "Ping", age: 4 * day, seen: true}})
 	e.sync(mbx.ID)

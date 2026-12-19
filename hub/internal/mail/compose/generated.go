@@ -264,6 +264,9 @@ func (s *Service) answerReadReceipt(ctx context.Context, userID, deviceID, messa
 		if err == nil || !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		if prev = ReadReceiptState(ctx, tx, userID, msg.ID); prev != "" {
+			return nil // answered on another device (it came with the marks)
+		}
 		_, err = tx.Exec(`INSERT INTO mail_read_receipts(user_id, message_id, state, answered_at) VALUES (?, ?, ?, ?)`,
 			userID, msg.ID, state, store.FormatTime(s.clock.Now()))
 		return err
@@ -274,15 +277,23 @@ func (s *Service) answerReadReceipt(ctx context.Context, userID, deviceID, messa
 	if prev != "" {
 		return prev, nil // answered before (on another device, or twice)
 	}
-	if !send {
-		return state, nil
+	if send {
+		if err := s.queueReceipt(ctx, userID, deviceID, content, to); err != nil {
+			_ = s.d.Store.Tx(context.WithoutCancel(ctx), func(tx *store.Tx) error {
+				_, err := tx.Exec(`DELETE FROM mail_read_receipts WHERE user_id = ? AND message_id = ?`, userID, msg.ID)
+				return err
+			})
+			return "", err
+		}
 	}
-	if err := s.queueReceipt(ctx, userID, deviceID, content, to); err != nil {
-		_ = s.d.Store.Tx(context.WithoutCancel(ctx), func(tx *store.Tx) error {
-			_, err := tx.Exec(`DELETE FROM mail_read_receipts WHERE user_id = ? AND message_id = ?`, userID, msg.ID)
-			return err
-		})
-		return "", err
+	// Remember the answer on the message's mark so it syncs to the other
+	// devices (a failure only means this device keeps it to itself).
+	if rec, ok := s.core.(interface {
+		RecordReceiptAnswer(ctx context.Context, userID, messageID, state string) error
+	}); ok {
+		if err := rec.RecordReceiptAnswer(ctx, userID, msg.ID, state); err != nil {
+			s.log.Warn("read receipt: sync answer", "err", err)
+		}
 	}
 	return state, nil
 }
@@ -371,5 +382,11 @@ func ReadReceiptState(ctx context.Context, q interface {
 }, userID, messageID string) string {
 	var st string
 	_ = q.QueryRowContext(ctx, `SELECT state FROM mail_read_receipts WHERE user_id = ? AND message_id = ?`, userID, messageID).Scan(&st)
+	if st != "" {
+		return st
+	}
+	// Answered on another device: the answer travels on the message's mark.
+	_ = q.QueryRowContext(ctx, `SELECT k.receipt_state FROM mail_messages m JOIN mail_marks k
+		ON k.user_id = m.user_id AND k.message_id_header = m.mark_key WHERE m.user_id = ? AND m.id = ?`, userID, messageID).Scan(&st)
 	return st
 }

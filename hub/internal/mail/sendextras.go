@@ -329,6 +329,14 @@ func (s *Service) nudges(ctx context.Context, userID string) ([]Nudge, error) {
 		dismissed[id] = at
 	}
 	drows.Close()
+	mrows, err := s.queryMarks(ctx, s.d.Store.R, `user_id = ? AND nudge_dismissed = 1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	marks := make(map[string]*markRow, len(mrows))
+	for _, m := range mrows {
+		marks[m.Key] = m
+	}
 	for _, t := range cands {
 		if len(out) == nudgeMax {
 			break
@@ -348,6 +356,9 @@ func (s *Service) nudges(ctx context.Context, userID string) ([]Nudge, error) {
 			continue
 		}
 		newest := msgs[0]
+		if mk := marks[markKey(newest)]; mk != nil && mk.NudgeDismissed {
+			continue // dismissed here or on another device
+		}
 		if !(newest.Outgoing || my[strings.ToLower(newest.FromEmail)]) || newest.InTrash || newest.InSpam {
 			continue
 		}
@@ -403,6 +414,19 @@ func (s *Service) hDismissNudge(w http.ResponseWriter, r *http.Request) error {
 	})
 	if err != nil {
 		return err
+	}
+	// Also on the newest message's mark: that syncs to the other devices, and
+	// a newer message (which has no mark) brings the suggestion back.
+	msgs, err := s.loadMessagesLite(ctx, s.d.Store.R, `m.thread_id = ? AND +m.user_id = ? AND m.deleting = 0 AND m.draft = 0
+		ORDER BY m.received_at DESC, m.n DESC LIMIT 1`, t.ID, p.UserID)
+	if err != nil {
+		return err
+	}
+	if len(msgs) > 0 {
+		yes := true
+		if err := s.putMarkUpdate(ctx, p.UserID, markUpdate{keys: []string{markKey(msgs[0])}, nudgeDismissed: &yes}); err != nil {
+			return err
+		}
 	}
 	return httpx.NoContent(w)
 }

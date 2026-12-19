@@ -2624,6 +2624,10 @@ export interface Mark {
   /** Flag colour chosen in Postern (providers without keywords keep it only here). */
   flagColor?: FlagColor;
   flagDueAt?: ISODate;
+  /** Answer to the message's read-receipt request; syncs it across devices. */
+  receiptState?: "sent" | "declined";
+  /** The "no reply yet" suggestion for the conversation this message ends was dismissed. */
+  nudgeDismissed?: boolean;
   updatedAt: ISODate;
 }
 /** POST /api/v1/marks {updates} → {marks}; GET /api/v1/marks → {marks}.
@@ -2638,6 +2642,9 @@ export interface MarkUpdate {
   followUpAt?: ISODate | null;
   flagColor?: FlagColor | null;
   flagDueAt?: ISODate | null;
+  /** "" takes an answer back. The Hub sets it when a receipt request is answered. */
+  receiptState?: "" | "sent" | "declined";
+  nudgeDismissed?: boolean;
 }
 
 /** Per-sender decisions (contact statistics stay local to each engine). */

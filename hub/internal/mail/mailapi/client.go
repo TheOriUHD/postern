@@ -49,7 +49,11 @@ type Mark struct {
 	// FlagColor / FlagDueAt: the colour (0–6) and due date of a flagged message.
 	FlagColor *int   `json:"flagColor,omitempty"`
 	FlagDueAt string `json:"flagDueAt,omitempty"`
-	UpdatedAt string `json:"updatedAt"`
+	// ReceiptState: the answer to the message's read-receipt request ("sent" or "declined").
+	ReceiptState string `json:"receiptState,omitempty"`
+	// NudgeDismissed: the "no reply yet" suggestion for the conversation this message ends was dismissed.
+	NudgeDismissed bool   `json:"nudgeDismissed,omitempty"`
+	UpdatedAt      string `json:"updatedAt"`
 }
 
 // MarkUpdate mirrors protocol MarkUpdate. Nil pointer = unchanged. For
@@ -65,6 +69,9 @@ type MarkUpdate struct {
 	// FlagColor / FlagDueAt: absent = unchanged, null clears.
 	FlagColor OptInt    `json:"flagColor,omitzero"`
 	FlagDueAt OptString `json:"flagDueAt,omitzero"`
+	// ReceiptState ("", "sent", "declined") and NudgeDismissed: nil = unchanged.
+	ReceiptState   *string `json:"receiptState,omitempty"`
+	NudgeDismissed *bool   `json:"nudgeDismissed,omitempty"`
 }
 
 // Sender mirrors protocol Sender.

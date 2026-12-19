@@ -790,7 +790,8 @@ func threadMarkUpdate(c mailapi.Command, msgs []*msgRow) (markUpdate, error) {
 // apiMarkUpdate converts a validated update for ControlPlane.PutMarks.
 func (u markUpdate) api() mailapi.MarkUpdate {
 	return mailapi.MarkUpdate{MessageIDHeaders: u.keys, Pinned: u.pinned, Muted: u.muted, Screened: u.screened, NotifyReplies: u.notifyReplies,
-		SnoozedUntil: u.snoozed, FollowUpAt: u.follow, FlagColor: optIntOf(u.flagColor), FlagDueAt: optStringOf(u.flagDue)}
+		SnoozedUntil: u.snoozed, FollowUpAt: u.follow, FlagColor: optIntOf(u.flagColor), FlagDueAt: optStringOf(u.flagDue),
+		ReceiptState: u.receipt, NudgeDismissed: u.nudgeDismissed}
 }
 
 // touchThreadsIfMissing emits threads whose state didn't change so the
