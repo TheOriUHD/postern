@@ -201,6 +201,10 @@ func (p *Platform) handleAppCodeRedirect(w http.ResponseWriter, r *http.Request)
 	if e := edge.Encode(p.cfg.EdgeHeaders); e != "" {
 		qv.Set(edge.Param, e)
 	}
+	// Postern+: the app started in the portal and doesn't know its Hub yet.
+	if p.hostedOn() {
+		qv.Set("hub", p.cfg.PublicURL)
+	}
 	u.RawQuery = qv.Encode()
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)

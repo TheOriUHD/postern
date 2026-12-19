@@ -28,4 +28,6 @@ type Deps struct {
 	Settings core.SettingsReader
 	// Activity is nil in client mode (device engines have no web sessions).
 	Activity core.ActivityReader
+	// Hosted is the Postern+ plan policy (nil unless POSTERN_HOSTED=1).
+	Hosted core.HostedPolicy
 }

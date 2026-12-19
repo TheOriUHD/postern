@@ -129,6 +129,10 @@ export interface HubInfo {
   mode?: "hub" | "engine";
   /** Engine mode only: the Hub this engine is attached to. */
   hubUrl?: string;
+  /** A Postern+ (hosted) Hub: sign-in goes through the portal only. */
+  hosted?: boolean;
+  /** The Postern+ portal, on hosted Hubs. */
+  plusPortal?: string;
   engineVersion?: string;
   /** Engine mode only (offline-first, DIRECT-MODE.md §11): whether the Hub is reachable
    *  right now, and how many local changes wait to be synced to it. */

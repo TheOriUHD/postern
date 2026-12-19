@@ -153,3 +153,14 @@ func (h *Hooks) UserDeleted(ctx context.Context, userID string) error {
 	}
 	return nil
 }
+
+// HostedPolicy is the plan of a hosted (Postern+) Hub: its limits and whether
+// it is read-only. Deps.Hosted is nil on every other Hub.
+type HostedPolicy interface {
+	// ReadOnly: the subscription ended; sign-in, reading and export work,
+	// syncing and sending wait.
+	ReadOnly() bool
+	// AllowMailbox returns an error (an *httpx.Error) when the Hub may not
+	// get another mailbox; total is the number of mailboxes it has now.
+	AllowMailbox(ctx context.Context, total int) error
+}

@@ -206,7 +206,7 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	if addr == "" {
 		addr = ":http"
 	}
-	ln, err := net.Listen("tcp", addr)
+	ln, err := listen(addr)
 	if err != nil {
 		cancel()
 		wg.Wait()
@@ -243,4 +243,26 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	}
 	wg.Wait()
 	return runErr
+}
+
+// listen opens the HTTP listener: a TCP address, or "unix:<path>" for a Unix
+// socket (hosted Hubs behind Caddy). A stale socket file is replaced; the
+// socket is made group-accessible so the reverse proxy's group can connect.
+func listen(addr string) (net.Listener, error) {
+	path, ok := strings.CutPrefix(addr, "unix:")
+	if !ok {
+		return net.Listen("tcp", addr)
+	}
+	if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
+		_ = os.Remove(path)
+	}
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o660); err != nil {
+		ln.Close()
+		return nil, err
+	}
+	return ln, nil
 }

@@ -76,6 +76,8 @@ type Platform struct {
 	blobCache  cachedSize
 	backupBusy sync.Mutex
 
+	hosted *hostedState // hosted mode (Postern+); nil otherwise
+
 	pushSem     chan struct{}
 	httpPush    *http.Client
 	httpLANPush *http.Client
@@ -129,7 +131,8 @@ func newPlatform(d *deps.Deps, o options) (*Platform, error) {
 		}
 		p.lock = f
 	}
-	if o.lock {
+	p.initHosted()
+	if o.lock && !p.hostedOn() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		p.announceSetupCode(ctx)
 		cancel()
@@ -179,6 +182,14 @@ func (p *Platform) Routes(s *api.Server) {
 	// While mail.db waits for an unlock (POSTERN_INDEX_LOCK) only what lives in
 	// hub.db answers: signing in, devices, pairing, the account and its keys.
 	s.IndexGate(p.d.Store.MailOpen, indexFree)
+	if p.hostedOn() {
+		s.AddGate(p.hostedGate)
+		p.hostedRoutes(func(pattern string, h httpx.HandlerFunc) {
+			s.HandleHTTP(pattern, pub, p.hostedService(h))
+		}, func(pattern string, h httpx.HandlerFunc) {
+			s.Handle(pattern, authed, h)
+		})
+	}
 	s.Handle("GET /api/v1/info", pub, p.handleInfo)
 	s.Handle("POST /api/v1/setup", pub, p.handleSetup)
 
@@ -284,7 +295,7 @@ func internal(err error) *httpx.Error { return httpx.Internal(err) }
 func indexFree(r *http.Request) bool {
 	p := r.URL.Path
 	switch {
-	case p == "/api/v1/info", p == "/api/v1/setup", p == "/api/v1/ws":
+	case p == "/api/v1/info", p == "/api/v1/setup", p == "/api/v1/ws", strings.HasPrefix(p, "/api/v1/plus"):
 		return true
 	case strings.HasPrefix(p, "/api/v1/auth/"):
 		return p != "/api/v1/auth/register" // a new user gets settings and a change feed

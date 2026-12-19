@@ -16,6 +16,7 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
 
+	"postern/hub/internal/hostedauth"
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/provider"
@@ -130,9 +131,18 @@ func redirectOK(base string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// redirectBase is where Google and Microsoft send the browser back: the Hub,
+// or on a hosted Hub the service's central redirect.
+func (s *Service) redirectBase(r *http.Request) string {
+	if h := s.d.Config.Hosted; h.Enabled {
+		return h.OAuthRedirectBase
+	}
+	return httpx.BaseURL(r, s.d.Config)
+}
+
 func (s *Service) googleOAuthUsable(r *http.Request) bool {
 	g := s.googleApp(r.Context())
-	return g.clientID != "" && g.secret != "" && redirectOK(httpx.BaseURL(r, s.d.Config))
+	return g.clientID != "" && g.secret != "" && redirectOK(s.redirectBase(r))
 }
 
 func (s *Service) googleConfig(ctx context.Context, redirect string) (*oauth2.Config, error) {
@@ -146,7 +156,7 @@ func (s *Service) googleConfig(ctx context.Context, redirect string) (*oauth2.Co
 
 // microsoftOAuthUsable: the redirect flow needs an https (or loopback) address.
 func (s *Service) microsoftOAuthUsable(r *http.Request) bool {
-	return s.microsoftConfigured(r.Context()) && redirectOK(httpx.BaseURL(r, s.d.Config))
+	return s.microsoftConfigured(r.Context()) && redirectOK(s.redirectBase(r))
 }
 
 func (s *Service) microsoftConfig(ctx context.Context) (*oauth2.Config, error) {
@@ -331,6 +341,14 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 	)
 	switch req.Provider {
 	case "gmail":
+		if hosted := s.d.Config.Hosted; hosted.Enabled {
+			// Google needs fixed redirect URIs: hosted Hubs share the
+			// service's, which forwards to the Hub the state names.
+			oc, err = s.googleConfig(ctx, hosted.OAuthRedirectBase+"/oauth/google/callback")
+			kind, flowKind = provider.KindGmail, "google"
+			opts = []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.ApprovalForce}
+			break
+		}
 		if !redirectOK(base) {
 			return httpx.E(http.StatusBadRequest, httpx.CodeNotConfigured,
 				"Google sign-in needs the Hub to be reachable over HTTPS (or on localhost). Use an app password with IMAP instead, or set up HTTPS.")
@@ -339,6 +357,16 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 		kind, flowKind = provider.KindGmail, "google"
 		opts = []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.ApprovalForce}
 	case "microsoft":
+		if hosted := s.d.Config.Hosted; hosted.Enabled {
+			oc, err = s.microsoftConfig(ctx)
+			if oc != nil {
+				oc.RedirectURL = hosted.OAuthRedirectBase + "/oauth/microsoft/callback"
+			}
+			kind, flowKind = provider.KindMicrosoft, "microsoft_web"
+			opts = []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("scope", strings.Join(microsoftConsentScopes(), " ")),
+				oauth2.SetAuthURLParam("prompt", "select_account")}
+			break
+		}
 		if !redirectOK(base) {
 			return httpx.E(http.StatusBadRequest, httpx.CodeNotConfigured,
 				"Microsoft sign-in in the browser needs the Hub to be reachable over HTTPS (or on localhost). Use the sign-in with a code instead.")
@@ -365,6 +393,9 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	state := ids.Token(32)
+	if hosted := s.d.Config.Hosted; hosted.Enabled {
+		state = hostedauth.OAuthState(hosted.ID, hosted.Secret)
+	}
 	verifier := oauth2.GenerateVerifier()
 	data := flowData{Verifier: verifier, ReturnTo: cleanReturnTo(req.ReturnTo), MailboxID: req.MailboxID, RedirectURI: oc.RedirectURL}
 	if _, err := s.insertFlow(ctx, p.UserID, flowKind, ids.Hash(state), data, s.nowUTC().Add(oauthFlowTTL)); err != nil {

@@ -4,6 +4,9 @@
 package config
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -104,7 +107,36 @@ type Config struct {
 	// encryption password of one of the Hub's users, not with the master key
 	// (hosted Hubs of one customer; docs/dev/ZERO-ACCESS.md, phase 3).
 	IndexLock bool
+
+	// Hosted (POSTERN_HOSTED=1): the Hub belongs to one Postern+ customer or
+	// family and is run by the Postern+ service (docs/dev/plus/ARCHITECTURE.md).
+	// Sign-in goes through the service's OIDC provider only, Hub-wide admin
+	// settings are hidden, plan limits and read-only mode apply.
+	Hosted Hosted
 }
+
+// Hosted is the Postern+ configuration of a hosted Hub.
+type Hosted struct {
+	Enabled bool   // POSTERN_HOSTED
+	ID      string // POSTERN_HOSTED_ID: the Hub id ([a-z2-7]{10})
+	// Secret (POSTERN_HOSTED_SECRET): shared with the service. It
+	// authenticates service → Hub and Hub → service calls, signs OAuth states
+	// and derives the OIDC client secret.
+	Secret string
+	// PlusURL (POSTERN_PLUS_URL): the portal and OIDC issuer, e.g.
+	// https://plus.posternmail.app.
+	PlusURL string
+	// InternalURL (POSTERN_PLUS_INTERNAL_URL): where the Hub reaches the
+	// service (default PlusURL), e.g. http://127.0.0.1:8790 on the server.
+	InternalURL string
+	// OAuthRedirectBase (POSTERN_OAUTH_REDIRECT_BASE): Google and Microsoft
+	// redirect to <base>/oauth/google/callback and
+	// <base>/oauth/microsoft/callback, which forward to this Hub (default PlusURL).
+	OAuthRedirectBase string
+}
+
+// DefaultRelayURL is the official push relay hosted Hubs use.
+const DefaultRelayURL = "https://postern-relay.theoriginuhd.de"
 
 // Load reads env vars, then consumes known global flags from args. It returns
 // the remaining (unconsumed) arguments in their original order so subcommands
@@ -143,6 +175,21 @@ func Load(args []string) (*Config, []string, error) {
 	c.RulesAllowLAN = envBool("POSTERN_RULES_ALLOW_LAN")
 	c.ZeroAccess = !envFalse("POSTERN_ZERO_ACCESS")
 	c.IndexLock = envBool("POSTERN_INDEX_LOCK")
+	c.Hosted.Enabled = envBool("POSTERN_HOSTED")
+	c.Hosted.ID = env("POSTERN_HOSTED_ID", "")
+	c.Hosted.Secret = env("POSTERN_HOSTED_SECRET", "")
+	c.Hosted.PlusURL = strings.TrimRight(env("POSTERN_PLUS_URL", ""), "/")
+	c.Hosted.InternalURL = strings.TrimRight(env("POSTERN_PLUS_INTERNAL_URL", ""), "/")
+	c.Hosted.OAuthRedirectBase = strings.TrimRight(env("POSTERN_OAUTH_REDIRECT_BASE", ""), "/")
+	if c.Hosted.Enabled {
+		// Hosted defaults: encryption passwords on, the mail index locked
+		// with them, the official relay. Each can still be set explicitly.
+		c.ZeroAccess = true
+		c.IndexLock = !envFalse("POSTERN_INDEX_LOCK")
+		if _, ok := envx.Lookup("POSTERN_RELAY_URL"); !ok {
+			c.RelayURL = DefaultRelayURL
+		}
+	}
 
 	var err error
 	if c.TrustedProxies, err = ParseProxies(env("POSTERN_TRUSTED_PROXIES", DefaultTrustedProxies)); err != nil {
@@ -248,6 +295,9 @@ func (c *Config) finalize() error {
 	if (c.Access.ClientID == "") != (c.Access.ClientSecret == "") {
 		return fmt.Errorf("POSTERN_ACCESS_CLIENT_ID and POSTERN_ACCESS_CLIENT_SECRET must be set together")
 	}
+	if err := c.finalizeHosted(); err != nil {
+		return err
+	}
 	c.EdgeHeaders = edge.CloudflareAccess(c.Access.ClientID, c.Access.ClientSecret)
 	if err := edge.Valid(c.EdgeHeaders); err != nil {
 		return fmt.Errorf("POSTERN_ACCESS_CLIENT_ID / POSTERN_ACCESS_CLIENT_SECRET: %w", err)
@@ -349,4 +399,62 @@ func (c *Config) TrustedProxy(ip netip.Addr) bool {
 		}
 	}
 	return false
+}
+
+// ValidHostedID: hosted Hub ids are 10 lowercase base32 characters.
+func ValidHostedID(id string) bool {
+	if len(id) != 10 {
+		return false
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= '2' && c <= '7') {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *Config) finalizeHosted() error {
+	h := &c.Hosted
+	if !h.Enabled {
+		return nil
+	}
+	if !ValidHostedID(h.ID) {
+		return fmt.Errorf("POSTERN_HOSTED_ID must be 10 lowercase base32 characters, got %q", h.ID)
+	}
+	if len(h.Secret) < 32 {
+		return fmt.Errorf("POSTERN_HOSTED_SECRET must be at least 32 characters")
+	}
+	if h.PlusURL == "" {
+		return fmt.Errorf("POSTERN_PLUS_URL is required with POSTERN_HOSTED=1")
+	}
+	if u, err := url.Parse(h.PlusURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("POSTERN_PLUS_URL must be an absolute http(s) URL, got %q", h.PlusURL)
+	}
+	if c.PublicURL == "" {
+		return fmt.Errorf("POSTERN_PUBLIC_URL is required with POSTERN_HOSTED=1")
+	}
+	if h.InternalURL == "" {
+		h.InternalURL = h.PlusURL
+	}
+	if h.OAuthRedirectBase == "" {
+		h.OAuthRedirectBase = h.PlusURL
+	}
+	// Single sign-on through the service: the issuer is the portal, the
+	// client is this Hub. The client secret is derived from the shared one.
+	c.OIDC.Issuer = h.PlusURL
+	c.OIDC.ClientID = h.ID
+	c.OIDC.ClientSecret = HostedOIDCSecret(h.Secret)
+	c.OIDC.Name = "Postern+"
+	c.OIDC.AutoRegister = false
+	c.OIDC.LinkByEmail = false
+	return nil
+}
+
+// HostedOIDCSecret derives a hosted Hub's OIDC client secret from its shared
+// secret (the service computes the same).
+func HostedOIDCSecret(secret string) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte("postern-plus-oidc-client"))
+	return hex.EncodeToString(m.Sum(nil))
 }

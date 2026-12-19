@@ -220,6 +220,35 @@ func sealKeyList(key []byte, keys [][]byte, userID string) ([]byte, error) {
 	return seal(key, b, "previous-keys:"+userID)
 }
 
+// AdoptAccountKey makes a data key the device created the user's key, wrapped
+// by their account key (a new hosted user whose encryption password is set
+// before anything was sealed for them: there is nothing to rotate from). The
+// user is locked until a device unlocks.
+func (v *Vault) AdoptAccountKey(tx *store.Tx, userID string, wrapped, kcv []byte) error {
+	if len(wrapped) < 1+12+16 || wrapped[0] != formatV1 {
+		return fmt.Errorf("vault: the wrapped key isn't in the expected format")
+	}
+	if len(kcv) != 32 {
+		return fmt.Errorf("vault: the check value isn't valid")
+	}
+	res, err := tx.Exec(`UPDATE user_keys SET wrapped_key = ?, wrap = 'account', kcv = ?, previous_keys = NULL WHERE user_id = ?`, wrapped, kcv, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoUserKey
+	}
+	tx.OnCommit(func() {
+		v.mu.Lock()
+		delete(v.deks, userID)
+		delete(v.prev, userID)
+		delete(v.pending, userID)
+		v.mu.Unlock()
+		_ = v.syncIndexWraps(context.Background())
+	})
+	return nil
+}
+
 // WrapWithHub wraps the user's (unlocked) data key with the master key again.
 func (v *Vault) WrapWithHub(ctx context.Context, tx *store.Tx, userID string) error {
 	k, err := v.dek(ctx, userID)

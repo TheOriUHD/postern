@@ -343,6 +343,12 @@ func permanentf(format string, args ...any) error {
 func (s *Service) processItem(ctx context.Context, e schedEntry) {
 	// From the claim to the stored result: an update waits until it is done.
 	defer quiet.Begin(quiet.Send)()
+	if s.d.Hosted != nil && s.d.Hosted.ReadOnly() {
+		// A hosted Hub whose plan ended sends nothing; the item stays
+		// scheduled and goes out once the plan is renewed.
+		s.sched.add(schedEntry{at: s.clock.Now().Add(10 * time.Minute), id: e.id, userID: e.userID})
+		return
+	}
 	item, ok, err := s.beginSending(ctx, e)
 	if err != nil {
 		s.log.Error("claim outbox item", "id", e.id, "err", err)

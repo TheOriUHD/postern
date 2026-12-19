@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -51,6 +52,33 @@ type Server struct {
 	// answer 423 unless indexFree allows them.
 	indexOpen func() bool
 	indexFree func(*http.Request) bool
+	// gates run after authentication and may refuse a request (hosted
+	// mode: routes managed by Postern+, read-only plans).
+	gates []func(*http.Request) error
+}
+
+// AddGate registers a check that runs for every request after
+// authentication (the principal is in the context). A non-nil error is
+// written as the response.
+func (s *Server) AddGate(fn func(*http.Request) error) {
+	s.mu.Lock()
+	s.gates = append(s.gates, fn)
+	s.mu.Unlock()
+}
+
+func (s *Server) runGates(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		gates := s.gates
+		s.mu.Unlock()
+		for _, g := range gates {
+			if err := g(r); err != nil {
+				httpx.WriteError(w, r, s.log, err)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // IndexGate makes API calls answer 423 locked while open() is false, except
@@ -128,6 +156,11 @@ func (s *Server) AddBootstrap(key string, fn BootstrapFunc) {
 
 // Bootstrap runs every contributor and returns the merged snapshot.
 func (s *Server) Bootstrap(ctx context.Context, p *core.Principal) (map[string]any, error) {
+	return s.BootstrapWithout(ctx, p)
+}
+
+// BootstrapWithout is Bootstrap without the contributors named in skip.
+func (s *Server) BootstrapWithout(ctx context.Context, p *core.Principal, skip ...string) (map[string]any, error) {
 	s.mu.Lock()
 	order := append([]string(nil), s.bootOrder...)
 	fns := make(map[string]BootstrapFunc, len(s.bootstrap))
@@ -137,6 +170,9 @@ func (s *Server) Bootstrap(ctx context.Context, p *core.Principal) (map[string]a
 	s.mu.Unlock()
 	out := make(map[string]any, len(order))
 	for _, k := range order {
+		if slices.Contains(skip, k) {
+			continue
+		}
 		v, err := fns[k](ctx, p)
 		if err != nil {
 			return nil, fmt.Errorf("bootstrap %s: %w", k, err)
@@ -179,6 +215,7 @@ func (s *Server) guard(access Access, h http.Handler) http.Handler {
 // Handler returns the root handler with all global middleware applied.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.mux
+	h = s.runGates(h)
 	h = s.indexGate(h)
 	h = s.csrf(h)
 	h = s.authenticate(h)

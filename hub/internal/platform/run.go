@@ -51,6 +51,9 @@ func (p *Platform) Run(ctx context.Context) error {
 			ticks++
 			p.cleanup(ctx)
 			p.processDeletionRequests(ctx)
+			if p.hostedOn() && ticks%15 == 1 {
+				p.reportUsage(ctx)
+			}
 			if ticks%10 == 0 {
 				p.limits.sweep()
 				p.sweepTouched()
