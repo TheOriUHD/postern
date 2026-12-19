@@ -120,9 +120,10 @@ func fileURI(path string, q url.Values) string {
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p // Windows: file:///C:/...
 	}
+	// With a path starting at "/", url.URL writes the empty authority itself: file:///C:/... or
+	// file:///home/... (adding another "//" turned Windows paths into UNC paths: //C:/...).
 	u := url.URL{Scheme: "file", Path: p, RawQuery: q.Encode()}
-	// url.URL writes "file://" + path only with a host; force the empty authority.
-	return "file://" + strings.TrimPrefix(u.String(), "file:")
+	return u.String()
 }
 
 // mailURIFor is the ATTACH filename of the mail database at path (key nil:
