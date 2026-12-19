@@ -342,7 +342,7 @@
             </Button>
             <ListView x:Name="NavList" Grid.Row="1" SelectionMode="Single" ItemTemplateSelector="{StaticResource NavSelector}"
                       SelectionChanged="OnNavSelectionChanged" x:Uid="MailPage_NavList" AutomationProperties.AutomationId="NavList"
-                      AllowDrop="True" DragOver="OnNavDragOver" Drop="OnNavDrop">
+                      AllowDrop="True" DragOver="OnNavDragOver" Drop="OnNavDrop" ContextRequested="OnNavContextRequested">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="MinHeight" Value="30" />

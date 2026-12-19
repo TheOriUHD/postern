@@ -14,11 +14,13 @@ public static class KeyStore
 {
     private static readonly byte[] DeviceEntropy = Encoding.UTF8.GetBytes("app.postern.windows.device-key.v1");
     private static readonly byte[] AccountEntropy = Encoding.UTF8.GetBytes("app.postern.windows.account-key.v1");
+    private static readonly byte[] CacheEntropy = Encoding.UTF8.GetBytes("app.postern.windows.cache-key.v1");
     private static readonly object Gate = new();
     private static DeviceKey? _device;
 
     private static string DevicePath => Path.Combine(AppPaths.Root, "device-key.bin");
     private static string AccountKeyPath => Path.Combine(AppPaths.Root, "account-key.bin");
+    private static string CacheKeyPath => Path.Combine(AppPaths.Root, "cache-key.bin");
 
     /// <summary>This computer's device key: the saved one, or a new one (saved) when there is none or it can't be read.</summary>
     public static DeviceKey Device()
@@ -87,6 +89,35 @@ public static class KeyStore
         }
     }
 
+    /// <summary>
+    /// The keys for the engine's copy of the mail index (Settings › Security › "Encrypt mail on
+    /// this computer"): on, the saved key (made the first time); off, no key, with the saved one
+    /// as the one it may still be under. The key itself is kept with DPAPI like the others.
+    /// </summary>
+    public static Postern.Core.Engine.CacheKeys CacheKeys(bool encrypt)
+    {
+        lock (Gate)
+        {
+            var k = Read(CacheKeyPath, CacheEntropy) is { Length: 32 } saved ? saved : null;
+            if (!encrypt) return new(null, k is null ? [] : [k]);
+            if (k is null)
+            {
+                k = RandomNumberGenerator.GetBytes(32);
+                try
+                {
+                    Write(CacheKeyPath, k, CacheEntropy);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
+                {
+                    // Without a saved key the next start couldn't read the copy: keep it plain.
+                    Log.Info("keys: could not save the cache key, the mail index stays unencrypted: " + e.GetType().Name);
+                    return new(null, []);
+                }
+            }
+            return new(k, []);
+        }
+    }
+
     public static void DeleteAccountKey()
     {
         lock (Gate) TryDelete(AccountKeyPath);
@@ -101,6 +132,7 @@ public static class KeyStore
             _device = null;
             TryDelete(DevicePath);
             TryDelete(AccountKeyPath);
+            TryDelete(CacheKeyPath);
         }
     }
 

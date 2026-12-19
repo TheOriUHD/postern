@@ -165,6 +165,32 @@ public sealed class NotificationsPage : SettingsPage
             canRegister ? Loc.Get("Notif_OpenAtLoginDesc") : Loc.Get("Notif_OpenAtLoginTest"),
             login, Glyphs.Of(0xE7E8), "desktop-open-at-login-card"));
 
+        // The taskbar's unread count (the Mac's Dock badge choice).
+        var badge = SettingsUi.Choice([("inbox", Loc.Get("Desktop_BadgeInbox")), ("off", Loc.Get("Desktop_BadgeOff"))],
+            Services.Desktop.DesktopSettings.Badge, v => Services.Desktop.DesktopSettings.Badge = v, Loc.Get("Desktop_Badge"), "desktop-badge");
+        device.Children.Add(SettingsUi.Card(Loc.Get("Desktop_Badge"), Loc.Get("Desktop_BadgeDesc"), badge, Glyphs.Of(0xE7C4), "desktop-badge-card"));
+
+        // A new message from anywhere (the Mac's quick compose shortcut): off until turned on, combinations that type nothing.
+        var quickDesc = SettingsUi.Caption("");
+        void QuickText() => quickDesc.Text = Services.Desktop.DesktopSettings.QuickCompose && Services.Desktop.DesktopGuard.HotkeyTaken
+            ? Loc.Format("Desktop_QuickComposeTaken", Postern.Core.Desktop.GlobalHotkey.Display(Services.Desktop.DesktopSettings.QuickComposeKeys))
+            : Loc.Get("Desktop_QuickComposeDesc");
+        var keys = SettingsUi.Choice(Postern.Core.Desktop.GlobalHotkey.Choices.Select(c => (c.Value, Postern.Core.Desktop.GlobalHotkey.Display(c.Value))).ToList(),
+            Services.Desktop.DesktopSettings.QuickComposeKeys, v =>
+            {
+                Services.Desktop.DesktopSettings.QuickComposeKeys = v;
+                DispatcherQueue.TryEnqueue(QuickText);
+            }, Loc.Get("Desktop_QuickComposeKeys"), "desktop-quick-compose-keys", minWidth: 170);
+        keys.IsEnabled = Services.Desktop.DesktopSettings.QuickCompose;
+        var quick = SettingsUi.Toggle(Services.Desktop.DesktopSettings.QuickCompose, v =>
+        {
+            Services.Desktop.DesktopSettings.QuickCompose = v;
+            keys.IsEnabled = v;
+            DispatcherQueue.TryEnqueue(QuickText);
+        }, Loc.Get("Desktop_QuickCompose"), "desktop-quick-compose");
+        QuickText();
+        device.Children.Add(SettingsUi.Card(Loc.Get("Desktop_QuickCompose"), quickDesc, SettingsUi.HStack(12, keys, quick), Glyphs.Of(0xE765), "desktop-quick-compose-card"));
+
         _page.Body.Children.Add(new AlertChannelsSection(Ctx));
     }
 

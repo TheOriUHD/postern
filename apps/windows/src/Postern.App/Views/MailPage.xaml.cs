@@ -53,6 +53,8 @@ public sealed partial class MailPage : UserControl
     public event Action? SignOutRequested;
     /// <summary>Where the user is ("Inbox", a folder, "Search"), for the window title.</summary>
     public event Action<string>? PlaceChanged;
+    /// <summary>A conversation was opened in the reading pane (id, subject): the jump list's "Recent".</summary>
+    public event Action<string, string?>? ThreadOpened;
 
     /// <param name="search">The search box (in the window's title bar).</param>
     /// <param name="windowHandle">The window's HWND, for the save dialog.</param>
@@ -649,7 +651,11 @@ public sealed partial class MailPage : UserControl
             ReaderCount.Text = d.Messages.Count > 1 ? Loc.Plural("MailRead_MessageCount", d.Messages.Count) : "";
 
             UpdateReaderChrome();
-            if (!keepMessage) _ = MarkReadOnOpenAsync(d);
+            if (!keepMessage)
+            {
+                _ = MarkReadOnOpenAsync(d);
+                ThreadOpened?.Invoke(threadId, d.Thread.Subject);
+            }
             var items = d.Messages.Select(m => new MessageItem(m, Ui.Brush(_s.State.Mailbox(m.MailboxId)?.Color))).ToList();
             var pick = items.FirstOrDefault(i => i.Message.Id == keepId)
                 ?? items.LastOrDefault(i => !i.Message.IsDraft)

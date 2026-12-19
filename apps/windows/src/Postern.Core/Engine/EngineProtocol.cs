@@ -10,6 +10,12 @@ public sealed record EngineEndpoint(Uri Url, string Token)
     public override string ToString() => $"EngineEndpoint {{ Url = {Url}, Token = <redacted> }}";
 }
 
+/// <summary>
+/// This computer's copy of the mail index: the key to keep it encrypted with (null: a plain file)
+/// and keys it may still be encrypted with from before (the engine rewrites it once).
+/// </summary>
+public sealed record CacheKeys(byte[]? Key, IReadOnlyList<byte[]> Previous);
+
 /// <summary>One protocol event on the engine's stdout (docs/dev/DIRECT-MODE.md §9).</summary>
 public abstract record EngineEvent
 {
@@ -38,6 +44,8 @@ public static partial class EngineProtocol
     public const string EdgeEnv = "POSTERN_HUB_EDGE_HEADERS";
     /// <summary>Environment variable for the zero-access account key (32 bytes, base64); the engine unsets it after reading.</summary>
     public const string AccountKeyEnv = "POSTERN_ACCOUNT_KEY";
+    /// <summary>Environment variables for the key of this computer's encrypted copy of the mail index and the one it may still be under.</summary>
+    public const string CacheKeyEnv = "POSTERN_CACHE_KEY", CachePreviousKeyEnv = "POSTERN_CACHE_KEY_PREVIOUS";
     private static readonly string[] LegacyEnv = ["MC_HUB_EDGE_HEADERS", "MC_HUB_TOKEN"];
 
     /// <summary>Only the two protocol events count; the ready URL must be plain http on loopback with a port.</summary>
@@ -74,7 +82,7 @@ public static partial class EngineProtocol
     /// The engine's environment: the inherited one plus the token and JSON logs; stray gateway
     /// headers or legacy MC_* names from the app's own environment are never passed on.
     /// </summary>
-    public static Dictionary<string, string?> Environment(IReadOnlyDictionary<string, string?> inherited, string hubToken, IReadOnlyDictionary<string, string>? edgeHeaders, byte[]? accountKey = null)
+    public static Dictionary<string, string?> Environment(IReadOnlyDictionary<string, string?> inherited, string hubToken, IReadOnlyDictionary<string, string>? edgeHeaders, byte[]? accountKey = null, CacheKeys? cache = null)
     {
         var env = new Dictionary<string, string?>(inherited, StringComparer.OrdinalIgnoreCase)
         {
@@ -84,6 +92,11 @@ public static partial class EngineProtocol
         env.Remove(EdgeEnv);
         env.Remove(AccountKeyEnv);
         if (accountKey is { Length: 32 }) env[AccountKeyEnv] = Convert.ToBase64String(accountKey);
+        env.Remove(CacheKeyEnv);
+        env.Remove(CachePreviousKeyEnv);
+        if (cache?.Key is { Length: 32 } ck) env[CacheKeyEnv] = Convert.ToBase64String(ck);
+        var previous = (cache?.Previous ?? []).Where(k => k is { Length: 32 }).Select(Convert.ToBase64String).ToList();
+        if (previous.Count > 0) env[CachePreviousKeyEnv] = string.Join(",", previous);
         foreach (var k in LegacyEnv) env.Remove(k);
         var edge = Auth.EdgeHeaders.Usable(edgeHeaders);
         if (edge is not null) env[EdgeEnv] = JsonSerializer.Serialize(edge, PosternJsonContext.Default.DictionaryStringString);

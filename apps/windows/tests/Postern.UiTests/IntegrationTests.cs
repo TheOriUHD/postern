@@ -17,7 +17,7 @@ namespace Postern.UiTests;
 /// notification for new mail, the mailto: registration under test names and a mailto: link handed
 /// to the running Postern. Settings changed here are put back at the end of each test.
 /// </summary>
-public class IntegrationTests
+public partial class IntegrationTests
 {
     private static void Skip() => Assert.SkipUnless(App.Configured, "POSTERN_UI_EXE not set (run through scripts/dev-hub.ps1 -UiTest)");
 

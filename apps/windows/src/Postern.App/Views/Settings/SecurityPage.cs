@@ -71,6 +71,8 @@ public sealed class SecurityPage : SettingsPage
         SettingsUi.Section(_offline, null).Children.Add(
             SettingsUi.HubOffline(Ctx, Loc.Get("Security_HubKeeps"), ReloadAll));
 
+        // This computer's App Lock and privacy: works while the Hub is away too.
+        p.Body.Children.Add(new ThisComputerSection(Ctx));
         p.Body.Children.Add(_online);
         p.Body.Children.Add(_offline);
         ShowOffline();

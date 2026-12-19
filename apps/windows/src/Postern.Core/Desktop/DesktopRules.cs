@@ -60,27 +60,43 @@ public static class DesktopRules
     /// <param name="Inbox">--inbox (jump list "Inbox").</param>
     /// <param name="Background">--background: started with Windows; stay in the tray.</param>
     /// <param name="PlusCallback">postern://plus-callback?…: the browser finishing a Postern+ sign-in.</param>
-    public sealed record LaunchRequest(string? Mailto, bool Compose, bool Inbox, bool Background, string? PlusCallback = null)
+    /// <param name="ThreadId">--thread ID (jump list "Recent"): open that conversation.</param>
+    public sealed record LaunchRequest(string? Mailto, bool Compose, bool Inbox, bool Background, string? PlusCallback = null, string? ThreadId = null)
     {
-        public bool IsEmpty => Mailto is null && !Compose && !Inbox && !Background && PlusCallback is null;
+        public bool IsEmpty => Mailto is null && !Compose && !Inbox && !Background && PlusCallback is null && ThreadId is null;
     }
 
     /// <summary>Reads the switches Postern itself puts on command lines; everything else is ignored.</summary>
     public static LaunchRequest ParseLaunch(IEnumerable<string> args)
     {
-        string? mailto = null, plus = null;
+        string? mailto = null, plus = null, thread = null;
         bool compose = false, inbox = false, background = false;
-        foreach (var raw in args)
+        var list = args.ToList();
+        for (var i = 0; i < list.Count; i++)
         {
-            var a = raw.Trim().Trim('"');
+            var a = list[i].Trim().Trim('"');
+            if (a.Equals("--thread", StringComparison.OrdinalIgnoreCase))
+            {
+                var id = i + 1 < list.Count ? list[i + 1].Trim().Trim('"') : null;
+                if (IsThreadId(id))
+                {
+                    thread ??= id;
+                    i++;
+                }
+                continue;
+            }
             if (a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) mailto ??= a;
             else if (Auth.PlusSignIn.IsCallback(a)) plus ??= a;
             else if (a.Equals("--compose", StringComparison.OrdinalIgnoreCase)) compose = true;
             else if (a.Equals("--inbox", StringComparison.OrdinalIgnoreCase)) inbox = true;
             else if (a.Equals("--background", StringComparison.OrdinalIgnoreCase)) background = true;
         }
-        return new LaunchRequest(mailto, compose, inbox, background, plus);
+        return new LaunchRequest(mailto, compose, inbox, background, plus, thread);
     }
+
+    /// <summary>A conversation id as the Hub makes them (letters, digits, - and _), never an option or a path.</summary>
+    public static bool IsThreadId(string? id) =>
+        id is { Length: > 0 and <= 128 } && id[0] != '-' && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>Splits a Windows command line (CommandLineToArgvW rules for quotes and backslashes).</summary>
     public static List<string> SplitCommandLine(string? line)

@@ -193,6 +193,8 @@ public sealed class AppSession : IAsyncDisposable
             EdgeHeaders = _account.EdgeHeaders,
             // Zero-access: read at every (re)start, so a key that arrived later is passed on too.
             AccountKey = KeyStore.AccountKey,
+            // This computer's copy of the mail index, encrypted when the user asked for it (read at every start).
+            CacheKeys = () => KeyStore.CacheKeys(Desktop.DesktopSettings.EncryptCache),
             RememberedPort = _account.EnginePort,
         }, log: Log.Engine.Write);
         _engine.PortChosen += port =>
@@ -210,6 +212,31 @@ public sealed class AppSession : IAsyncDisposable
         _engine.SignedOut += () => OnUi(SignedOutByHub);
         _engine.GaveUp += e => OnUi(() => Fail(e));
 
+        try
+        {
+            var ep = await _engine.StartAsync();
+            await ConnectAsync(ep);
+        }
+        catch (EngineSignedOutException)
+        {
+            SignedOutByHub();
+        }
+        catch (EngineStartException e)
+        {
+            Fail(e);
+        }
+    }
+
+    /// <summary>
+    /// Stops the engine and starts it again (Settings › Security › "Encrypt mail on this computer":
+    /// it rewrites its copy of the mail index under the new key as it starts).
+    /// </summary>
+    public async Task RestartEngineAsync()
+    {
+        if (_engine is null || _disposed) return;
+        Log.Info("engine: restarting on request");
+        SetStatus(SessionStatus.Restarting);
+        await _engine.StopAsync();
         try
         {
             var ep = await _engine.StartAsync();

@@ -580,9 +580,29 @@ public sealed partial class MailPage
     private async void OnAttachmentClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not AttachmentItem item) return;
-        // Pictures and PDFs are previewed here (web AttachmentPreview); other files open in their app.
+        // Pictures and PDFs are previewed here (web AttachmentPreview); Office files, text and the
+        // like with Windows' own preview handler where it has one; other files open in their app.
         if (item.IsPreviewable) await ShowPreviewAsync(item.Attachment);
-        else await OpenAttachmentAsync(item.Attachment);
+        else if (!await ShowShellPreviewAsync(item.Attachment)) await OpenAttachmentAsync(item.Attachment);
+    }
+
+    /// <summary>Windows' preview handler for the file's type (as in Explorer's preview pane), in its own window; false when there is none.</summary>
+    private async Task<bool> ShowShellPreviewAsync(Attachment a)
+    {
+        if (Services.Desktop.ShellPreview.HandlerFor(a.Filename) is not { } handler) return false;
+        try
+        {
+            var file = await CachedAsync(a);
+            Log.Info($"attachment: shell preview {Path.GetExtension(a.Filename)}");
+            ShellPreviewWindow.Show(file.Path, a.Filename, handler, () => OpenAttachmentAsync(a), () => SaveAttachmentAsAsync(a));
+            return true;
+        }
+        catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
+        {
+            Log.Info("attachment: " + e.Message);
+            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", e.Message), error: true);
+            return true;
+        }
     }
 
     /// <summary>Opens the attachment in the app Windows uses for its type (Windows itself refuses programs).</summary>

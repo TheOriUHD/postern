@@ -136,6 +136,79 @@ public static class DesktopSettings
         set => SetStr("updateInstallAttempt", value);
     }
 
+    // ───────────────────────────── privacy and desktop extras (batch 3C) ──
+
+    /// <summary>
+    /// The account's "appLock" device setting as last seen, so the next start is locked before
+    /// the Hub (or the engine) answers. The Hub's value is the truth; this only follows it.
+    /// </summary>
+    public static bool AppLockSeen
+    {
+        get => Bool("appLockSeen", false);
+        set { if (AppLockSeen != value) SetBool("appLockSeen", value); }
+    }
+
+    /// <summary>App Lock › Lock: seconds away before Postern locks (0, 60, 300, 900, 3600). This computer only, like the Mac's and iPhone's.</summary>
+    public static int AppLockAfter
+    {
+        get => Postern.Core.Desktop.AppLockRules.NormalizeAfter(Data["appLockAfter"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : null);
+        set
+        {
+            Data["appLockAfter"] = Postern.Core.Desktop.AppLockRules.NormalizeAfter(value);
+            Save();
+        }
+    }
+
+    /// <summary>Postern's windows are left out of screenshots, recordings and screen sharing.</summary>
+    public static bool HideFromCapture
+    {
+        get => Bool("hideFromCapture", false);
+        set => SetBool("hideFromCapture", value);
+    }
+
+    /// <summary>The engine's copy of the mail index is encrypted with a key kept by DPAPI (applies at the next start).</summary>
+    public static bool EncryptCache
+    {
+        get => Bool("encryptCache", false);
+        set => SetBool("encryptCache", value);
+    }
+
+    /// <summary>The global "New message" shortcut is on (off by default).</summary>
+    public static bool QuickCompose
+    {
+        get => Bool("quickCompose", false);
+        set => SetBool("quickCompose", value);
+    }
+
+    /// <summary>Which global shortcut (GlobalHotkey.Choices).</summary>
+    public static string QuickComposeKeys
+    {
+        get => Postern.Core.Desktop.GlobalHotkey.Parse(Str("quickComposeKeys")).Value;
+        set => SetStr("quickComposeKeys", Postern.Core.Desktop.GlobalHotkey.Parse(value).Value);
+    }
+
+    /// <summary>The unread count on the taskbar button: "inbox" (default) or "off".</summary>
+    public static string Badge
+    {
+        get => Str("badge") == "off" ? "off" : "inbox";
+        set => SetStr("badge", value == "off" ? "off" : null);
+    }
+
+    /// <summary>The jump list's recent conversations (left out while App Lock is on).</summary>
+    public static IReadOnlyList<Postern.Core.Desktop.RecentThreads.Entry> RecentThreads
+    {
+        get => Data["recentThreads"] is JsonArray a
+            ? a.OfType<JsonObject>().Select(o => o["id"] is JsonValue id && id.TryGetValue<string>(out var i) && Postern.Core.Desktop.DesktopRules.IsThreadId(i)
+                ? new Postern.Core.Desktop.RecentThreads.Entry(i, o["title"] is JsonValue t && t.TryGetValue<string>(out var tt) ? tt : "") : null)
+                .OfType<Postern.Core.Desktop.RecentThreads.Entry>().ToList()
+            : [];
+        set
+        {
+            Data["recentThreads"] = new JsonArray(value.Select(e => (JsonNode)new JsonObject { ["id"] = e.Id, ["title"] = e.Title }).ToArray());
+            Save();
+        }
+    }
+
     private static string? Str(string key) => Data[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     private static void SetStr(string key, string? value)
