@@ -23,6 +23,7 @@
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-local-authentication": "~58.0.3",
+    "expo-localization": "~58.0.5",
     "expo-network": "~58.0.6",
     "expo-notifications": "~58.1.11",
     "expo-router": "~58.0.34",
@@ -51,7 +52,8 @@
     "@types/react": "~19.3.3",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "expo start",
@@ -60,7 +62,8 @@
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint src modules",
     "doctor": "expo-doctor",
-    "generate:assets": "node ./scripts/generate-assets.mjs"
+    "generate:assets": "node ./scripts/generate-assets.mjs",
+    "test": "vitest run"
   },
   "private": true,
   "description": "Postern for iOS and Android (Expo)."
