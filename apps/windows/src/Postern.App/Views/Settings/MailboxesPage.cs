@@ -123,6 +123,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
                 ("color", mb.Color, () => _page.ColorRow(mb)),
                 ("name", mb.DisplayName, () => _page.NameRow(mb)),
                 ("notify", mb.Notify, () => _page.NotifyRow(mb)),
+                ("sound", mb.Sound ?? "default", () => _page.SoundRow(mb)),
                 ("actions", $"{mb.Status == "paused"}|{index}|{count}|{mb.Email}", () => _page.ActionsRow(mb, index, count)),
             ]);
         }
@@ -234,7 +235,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
     {
         var id = mb.Id;
         var choice = SettingsUi.Choice(
-            [("default", Loc.Get("Mailboxes_NotifyDefault")), ("all", Loc.Get("Mailboxes_NotifyAll")), ("vip", Loc.Get("Mailboxes_NotifyVip")), ("none", Loc.Get("Mailboxes_NotifyNone"))],
+            [("default", Loc.Get("Mailboxes_NotifyDefault")), ("all", Loc.Get("Mailboxes_NotifyAll")), ("people", Loc.Get("Mailboxes_NotifyPeople")), ("vip", Loc.Get("Mailboxes_NotifyVip")), ("none", Loc.Get("Mailboxes_NotifyNone"))],
             mb.Notify,
             v =>
             {
@@ -242,7 +243,25 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
                 _ = UpdateAsync(id, new JsonObject { ["notify"] = v }, m => m with { Notify = v }, m => m is null || m.Notify == v);
             },
             Loc.Get("Mailboxes_Notifications"), "mailboxes-notify-" + id);
-        return SettingsUi.Card(Loc.Get("Mailboxes_Notifications"), null, choice, Glyphs.Bell);
+        return SettingsUi.Card(Loc.Get("Mailboxes_Notifications"), mb.Notify == "people" ? Loc.Get("Notif_ModePeopleDesc") : null, choice, Glyphs.Bell);
+    }
+
+    /// <summary>The sound for this mailbox's new mail; picking one plays it.</summary>
+    private FrameworkElement SoundRow(Mailbox mb)
+    {
+        var id = mb.Id;
+        var current = mb.Sound is { } s && Postern.Core.Models.MailboxSounds.All.Contains(s) ? s : "default";
+        var choice = SettingsUi.Choice(
+            [("default", Loc.Get("Mailboxes_SoundDefault")), ("chime", Loc.Get("Mailboxes_SoundChime")), ("bell", Loc.Get("Mailboxes_SoundBell")), ("ping", Loc.Get("Mailboxes_SoundPing")), ("none", Loc.Get("Mailboxes_SoundNone"))],
+            current,
+            v =>
+            {
+                Services.Desktop.Sounds.Preview(v);
+                View(id).Parts.SetSig("sound", v);
+                _ = UpdateAsync(id, new JsonObject { ["sound"] = v }, m => m with { Sound = v }, m => m is null || m.Sound == v);
+            },
+            Loc.Get("Mailboxes_Sound"), "mailboxes-sound-" + id);
+        return SettingsUi.Card(Loc.Get("Mailboxes_Sound"), Ctx.DBool("sound", true) ? null : Loc.Get("Mailboxes_SoundDeviceOff"), choice, Glyphs.Of(0xE767));
     }
 
     private FrameworkElement ActionsRow(Mailbox mb, int index, int count)
