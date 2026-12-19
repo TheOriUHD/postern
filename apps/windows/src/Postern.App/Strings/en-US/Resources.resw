@@ -1864,6 +1864,27 @@
   <data name="HtmlEditor_WebAddress" xml:space="preserve">
     <value>Web address</value>
   </data>
+  <data name="HtmlEditor_AddPicture" xml:space="preserve">
+    <value>Add picture…</value>
+  </data>
+  <data name="HtmlEditor_AddPictureTip" xml:space="preserve">
+    <value>Add a logo or photo from this computer</value>
+  </data>
+  <data name="HtmlEditor_DrawSignature" xml:space="preserve">
+    <value>Draw signature…</value>
+  </data>
+  <data name="HtmlEditor_DrawSignatureTip" xml:space="preserve">
+    <value>Sign with a pen, your finger or the mouse</value>
+  </data>
+  <data name="HtmlEditor_RemovePicture" xml:space="preserve">
+    <value>Remove picture</value>
+  </data>
+  <data name="HtmlEditor_OnlyPictures" xml:space="preserve">
+    <value>Only pictures can go into a signature.</value>
+  </data>
+  <data name="HtmlEditor_PictureNotAdded" xml:space="preserve">
+    <value>The picture wasn't added. {0}</value>
+  </data>
   <data name="HubApi_Gateway" xml:space="preserve">
     <value>Your Hub is protected by an access gateway (Cloudflare Access) that turned this computer away. Whoever runs your Hub needs to check its service token.</value>
   </data>
@@ -6867,5 +6888,59 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Weekday_Wed" xml:space="preserve">
     <value>Wed</value>
+  </data>
+  <data name="SignaturePad_Title" xml:space="preserve">
+    <value>Draw your signature</value>
+  </data>
+  <data name="SignaturePad_Note" xml:space="preserve">
+    <value>Sign with a pen, your finger or the mouse. The paper isn't part of the picture.</value>
+  </data>
+  <data name="SignaturePad_SignHere" xml:space="preserve">
+    <value>Sign here</value>
+  </data>
+  <data name="SignaturePad_Area" xml:space="preserve">
+    <value>Signature drawing area</value>
+  </data>
+  <data name="SignaturePad_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="SignaturePad_UndoTip" xml:space="preserve">
+    <value>Take the last stroke away (Ctrl+Z)</value>
+  </data>
+  <data name="SignaturePad_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SignaturePad_UploadInstead" xml:space="preserve">
+    <value>Upload an image instead</value>
+  </data>
+  <data name="SignaturePad_Insert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="SignaturePad_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SignaturePad_Empty" xml:space="preserve">
+    <value>The signature is empty. Draw something first.</value>
+  </data>
+  <data name="SignaturePicture_HandwritingAlt" xml:space="preserve">
+    <value>Handwritten signature</value>
+  </data>
+  <data name="SignaturePicture_DefaultAlt" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="SignaturePicture_FileTooLarge" xml:space="preserve">
+    <value>This picture is larger than 20 MB. Choose a smaller one.</value>
+  </data>
+  <data name="SignaturePicture_TooLarge" xml:space="preserve">
+    <value>This picture is too large for a signature. Choose a smaller one.</value>
+  </data>
+  <data name="SignaturePicture_FileGone" xml:space="preserve">
+    <value>That file can't be found any more.</value>
+  </data>
+  <data name="SignaturePicture_Empty" xml:space="preserve">
+    <value>That picture is empty.</value>
+  </data>
+  <data name="SignaturePicture_CantRead" xml:space="preserve">
+    <value>This picture can't be read. Save it as PNG or JPEG and try again.</value>
   </data>
 </root>

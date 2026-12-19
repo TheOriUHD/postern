@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 using Windows.Foundation;
 using Windows.System;
 
@@ -46,12 +47,12 @@ internal static class SignaturePadDialog
             // Not System: a finger drawing here must not scroll the dialog.
             ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.TranslateY,
         };
-        AutomationProperties.SetName(canvas, "Signature drawing area");
+        AutomationProperties.SetName(canvas, Loc.Get("SignaturePad_Area"));
         AutomationProperties.SetAutomationId(canvas, "signature-pad");
 
         var hint = new TextBlock
         {
-            Text = "Sign here",
+            Text = Loc.Get("SignaturePad_SignHere"),
             Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x8A, 0x8A, 0x8A)),
             FontSize = 13,
             Margin = new Thickness(28, 0, 0, 52),
@@ -112,7 +113,7 @@ internal static class SignaturePadDialog
             Update();
         }
 
-        undo = SettingsUi.Button("Undo", () =>
+        undo = SettingsUi.Button(Loc.Get("SignaturePad_Undo"), () =>
         {
             if (!ink.Undo()) return;
             canvas.Children.Remove(visuals[^1]);
@@ -120,8 +121,8 @@ internal static class SignaturePadDialog
             Update();
         }, ButtonKind.Standard, Glyphs.Undo, "signature-pad-undo");
         undo.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.Z, Modifiers = VirtualKeyModifiers.Control });
-        ToolTipService.SetToolTip(undo, "Take the last stroke away (Ctrl+Z)");
-        clear = SettingsUi.Button("Clear", () =>
+        ToolTipService.SetToolTip(undo, Loc.Get("SignaturePad_UndoTip"));
+        clear = SettingsUi.Button(Loc.Get("SignaturePad_Clear"), () =>
         {
             ink.Clear();
             canvas.Children.Clear();
@@ -130,7 +131,7 @@ internal static class SignaturePadDialog
             Update();
         }, ButtonKind.Standard, Glyphs.Delete, "signature-pad-clear");
 
-        upload = SettingsUi.Link("Upload an image instead", async () =>
+        upload = SettingsUi.Link(Loc.Get("SignaturePad_UploadInstead"), async () =>
         {
             var path = await SignaturePictureFiles.PickAsync(ctx.Hwnd);
             if (path is null) return;
@@ -250,7 +251,7 @@ internal static class SignaturePadDialog
         Grid.SetColumn(upload, 4);
         tools.Children.Add(upload);
 
-        var note = SettingsUi.Caption("Sign with a pen, your finger or the mouse. The paper isn't part of the picture.");
+        var note = SettingsUi.Caption(Loc.Get("SignaturePad_Note"));
         var content = new StackPanel { Spacing = 12, Width = PadWidth + 2 };
         content.Children.Add(note);
         content.Children.Add(sheet);
@@ -259,10 +260,10 @@ internal static class SignaturePadDialog
 
         d = new ContentDialog
         {
-            Title = "Draw your signature",
+            Title = Loc.Get("SignaturePad_Title"),
             Content = content,
-            PrimaryButtonText = "Insert",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Loc.Get("SignaturePad_Insert"),
+            CloseButtonText = Loc.Get("SignaturePad_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };

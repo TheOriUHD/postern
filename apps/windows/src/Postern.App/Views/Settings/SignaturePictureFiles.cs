@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -29,8 +30,8 @@ internal static class SignaturePictureFiles
     public static async Task<string> UploadFileAsync(PosternApiClient api, string path, SignaturePictureKind kind)
     {
         var info = new FileInfo(path);
-        if (!info.Exists) throw new InvalidOperationException("That file can't be found any more.");
-        if (info.Length > MaxFileBytes) throw new InvalidOperationException("This picture is larger than 20 MB. Choose a smaller one.");
+        if (!info.Exists) throw new InvalidOperationException(Loc.Get("SignaturePicture_FileGone"));
+        if (info.Length > MaxFileBytes) throw new InvalidOperationException(Loc.Get("SignaturePicture_FileTooLarge"));
         var data = await File.ReadAllBytesAsync(path);
         return await UploadBytesAsync(api, data, info.Name, kind);
     }
@@ -38,8 +39,8 @@ internal static class SignaturePictureFiles
     /// <summary>Uploads picture bytes (pasted, dropped or read from a file).</summary>
     public static async Task<string> UploadBytesAsync(PosternApiClient api, byte[] data, string fileName, SignaturePictureKind kind)
     {
-        if (data.Length == 0) throw new InvalidOperationException("That picture is empty.");
-        if (data.Length > MaxFileBytes) throw new InvalidOperationException("This picture is larger than 20 MB. Choose a smaller one.");
+        if (data.Length == 0) throw new InvalidOperationException(Loc.Get("SignaturePicture_Empty"));
+        if (data.Length > MaxFileBytes) throw new InvalidOperationException(Loc.Get("SignaturePicture_FileTooLarge"));
         var type = SignaturePictures.SniffContentType(data);
         var name = fileName;
         if (type is not ("image/png" or "image/jpeg" or "image/gif"))
@@ -50,7 +51,7 @@ internal static class SignaturePictureFiles
         }
         using var stream = new MemoryStream(data);
         var up = await api.UploadSignaturePictureAsync(stream, name, type, kind);
-        return SignaturePictures.ImgTag(up, SignaturePictures.AltText(kind, fileName));
+        return SignaturePictures.ImgTag(up, Alt(kind, fileName));
     }
 
     /// <summary>Uploads a drawing (already a PNG) as handwriting.</summary>
@@ -58,7 +59,7 @@ internal static class SignaturePictureFiles
     {
         using var stream = new MemoryStream(png);
         var up = await api.UploadSignaturePictureAsync(stream, "signature.png", "image/png", SignaturePictureKind.Handwriting);
-        return SignaturePictures.ImgTag(up, SignaturePictures.AltText(SignaturePictureKind.Handwriting, null));
+        return SignaturePictures.ImgTag(up, Alt(SignaturePictureKind.Handwriting, null));
     }
 
     /// <summary>Any picture Windows can read, as PNG (EXIF rotation applied, colours in sRGB).</summary>
@@ -84,15 +85,22 @@ internal static class SignaturePictureFiles
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             Log.Info("signature picture: can't convert: " + e.Message);
-            throw new InvalidOperationException("This picture can't be read. Save it as PNG or JPEG and try again.", e);
+            throw new InvalidOperationException(Loc.Get("SignaturePicture_CantRead"), e);
         }
+    }
+
+    private static string Alt(SignaturePictureKind kind, string? fileName)
+    {
+        var alt = SignaturePictures.AltText(kind, fileName, Loc.Get("SignaturePicture_HandwritingAlt"));
+        return kind == SignaturePictureKind.Picture && string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(fileName ?? "")) ? Loc.Get("SignaturePicture_DefaultAlt") : alt;
     }
 
     /// <summary>The sentence for a failed upload.</summary>
     public static string ErrorText(Exception e) => e switch
     {
         InvalidOperationException { InnerException: null or not PosternApiException } => e.Message,
-        PosternApiException { Status: System.Net.HttpStatusCode.RequestEntityTooLarge } => "This picture is too large for a signature. Choose a smaller one.",
+        PosternApiException { Status: System.Net.HttpStatusCode.RequestEntityTooLarge } => Loc.Get("SignaturePicture_TooLarge"),
+        PosternApiException { Status: System.Net.HttpStatusCode.BadRequest } a when a.Message.Contains("signature is empty", StringComparison.OrdinalIgnoreCase) => Loc.Get("SignaturePad_Empty"),
         PosternApiException { Status: System.Net.HttpStatusCode.BadRequest } a when a.Message.Length > 0 => a.Message.TrimEnd('.') + ".",
         _ => Postern.Core.Settings.SettingsText.ErrorText(e),
     };

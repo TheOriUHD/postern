@@ -63,11 +63,11 @@ public sealed class HtmlEditor : UserControl
         {
             var sep = new Border { Width = 1, Margin = new Thickness(6, 6, 6, 6), Background = SettingsUi.Res("DividerStrokeColorDefaultBrush") };
             bar.Children.Add(sep);
-            var add = SettingsUi.Button("Add picture…", () => _ = AddPictureAsync(), ButtonKind.Subtle, Glyphs.Picture, id is null ? null : id + "-add-picture");
-            ToolTipService.SetToolTip(add, "Add a logo or photo from this computer");
-            var draw = SettingsUi.Button("Draw signature…", () => _ = DrawAsync(), ButtonKind.Subtle, Glyphs.Signature, id is null ? null : id + "-draw");
-            ToolTipService.SetToolTip(draw, "Sign with a pen, your finger or the mouse");
-            _removePicture = SettingsUi.Button("Remove picture", () => Exec("removePic()"), ButtonKind.Subtle, Glyphs.Delete, id is null ? null : id + "-remove-picture");
+            var add = SettingsUi.Button(Loc.Get("HtmlEditor_AddPicture"), () => _ = AddPictureAsync(), ButtonKind.Subtle, Glyphs.Picture, id is null ? null : id + "-add-picture");
+            ToolTipService.SetToolTip(add, Loc.Get("HtmlEditor_AddPictureTip"));
+            var draw = SettingsUi.Button(Loc.Get("HtmlEditor_DrawSignature"), () => _ = DrawAsync(), ButtonKind.Subtle, Glyphs.Signature, id is null ? null : id + "-draw");
+            ToolTipService.SetToolTip(draw, Loc.Get("HtmlEditor_DrawSignatureTip"));
+            _removePicture = SettingsUi.Button(Loc.Get("HtmlEditor_RemovePicture"), () => Exec("removePic()"), ButtonKind.Subtle, Glyphs.Delete, id is null ? null : id + "-remove-picture");
             _removePicture.Visibility = Visibility.Collapsed;
             _pictureButtons.Add(add);
             _pictureButtons.Add(draw);
@@ -147,7 +147,7 @@ public sealed class HtmlEditor : UserControl
         }
         catch (Exception e)
         {
-            _ctx.Toast("The picture wasn't added. " + SignaturePictureFiles.ErrorText(e), error: true);
+            _ctx.Toast(Loc.Format("HtmlEditor_PictureNotAdded", SignaturePictureFiles.ErrorText(e)), error: true);
         }
         finally
         {
@@ -251,8 +251,8 @@ public sealed class HtmlEditor : UserControl
             {
                 var msg = e.TryGetWebMessageAsString();
                 if (msg == "changed") Changed?.Invoke();
-                else if (msg == "files") _ctx.Toast(_pictures ? "Only pictures can go into a signature." : FilesRefused, error: _pictures);
-                else if (msg == "tooLarge") _ctx.Toast("This picture is larger than 20 MB. Choose a smaller one.", error: true);
+                else if (msg == "files") _ctx.Toast(_pictures ? Loc.Get("HtmlEditor_OnlyPictures") : FilesRefused, error: _pictures);
+                else if (msg == "tooLarge") _ctx.Toast(Loc.Get("SignaturePicture_FileTooLarge"), error: true);
                 else if (msg == "ready") _ready = true;
                 else if (msg == "picSel:1" || msg == "picSel:0") { if (_removePicture is not null) _removePicture.Visibility = msg == "picSel:1" ? Visibility.Visible : Visibility.Collapsed; }
                 else if (msg.StartsWith("file:", StringComparison.Ordinal)) OnFile(msg[5..]);
