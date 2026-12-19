@@ -55,6 +55,7 @@
       "using/search.md",
       "using/compose.md",
       "using/later.md",
+      "using/out-of-office.md",
       "using/screener.md",
       "using/tags.md",
       "using/shortcuts.md",
@@ -75,6 +76,7 @@
       "rules/limits.md",
       "rules/alerts.md",
       "rules/webhooks.md",
+      "rules/server-filters.md",
       "rules/mailmanager.md"
     ]
   },
