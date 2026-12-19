@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -166,6 +167,9 @@ func (s *Service) scanContacts(ctx context.Context, q querier, userID, query str
 			}
 		}
 	}
+	if err := s.addProviderDetails(ctx, q, userID, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -229,6 +233,9 @@ func (s *Service) hListContacts(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if s.client() && q != "" {
+		cs = s.mergeHubContacts(r.Context(), p.UserID, q, limit, cs) // address books live on the Hub
+	}
 	return httpx.OK(w, map[string]any{"contacts": nonNil(cs)})
 }
 
@@ -248,11 +255,14 @@ func (s *Service) searchContacts(ctx context.Context, userID, q string, limit in
 		query += ` AND (c.name LIKE ? ESCAPE '\' OR c.id IN (SELECT contact_id FROM mail_contact_emails WHERE user_id = ? AND email LIKE ? ESCAPE '\'))`
 		args = append(args, like, userID, like)
 	}
-	query += ` ORDER BY (c.known * 20 + c.sent_count * 3 + MIN(c.message_count, 50) + 10 * (c.id IN (
+	// Address-book entries (provcontacts.go) rank like people you wrote to.
+	query += ` ORDER BY ((CASE WHEN c.known = 1 OR c.id IN (
+			SELECT ce.contact_id FROM mail_provider_contact_emails pe JOIN mail_contact_emails ce ON ce.user_id = pe.user_id AND ce.email = pe.email
+			WHERE pe.user_id = ?) THEN 20 ELSE 0 END) + c.sent_count * 3 + MIN(c.message_count, 50) + 10 * (c.id IN (
 			SELECT ce.contact_id FROM mail_senders sn JOIN mail_contact_emails ce ON ce.user_id = sn.user_id AND ce.email = sn.email
 			WHERE sn.user_id = ? AND sn.vip = 1))) DESC,
 		c.last_contacted_at DESC LIMIT ?`
-	args = append(args, userID, limit)
+	args = append(args, userID, userID, limit)
 	return s.scanContacts(ctx, s.d.Store.R, userID, query, args...)
 }
 
@@ -283,34 +293,96 @@ func (s *Service) hGetContact(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return notFound(err, "Contact")
 	}
-	threads := []mailapi.ThreadSummary{}
-	if len(c.Emails) > 0 {
-		// Mail from the contact comes from the sender index, mail to them from
-		// the full-text index: neither reads the mailbox.
-		in := placeholders(len(c.Emails))
-		args := append([]any{p.UserID}, anyArgs(c.Emails)...)
-		args = append(args, recipientMatch(c.Emails), p.UserID, p.UserID)
-		rows, err := s.d.Store.R.QueryContext(ctx, `SELECT `+threadCols+` FROM mail_threads t WHERE t.id IN (
-				SELECT m.thread_id FROM mail_messages m WHERE m.user_id = ? AND m.from_email IN (`+in+`)
-				UNION
-				SELECT m.thread_id FROM mail_messages m INDEXED BY mail_messages_search
-				WHERE m.n IN (SELECT rowid FROM mail_fts WHERE mail_fts MATCH ?) AND +m.user_id = ?)
-			AND +t.user_id = ? AND t.in_all = 1
-			ORDER BY t.sort_key DESC LIMIT 10`, args...)
-		if err != nil {
-			return err
+	if s.client() && len(c.Emails) > 0 {
+		if hub := s.hubContact(ctx, "/api/v1/contacts/lookup?email="+url.QueryEscape(c.Emails[0])); hub != nil {
+			overlayHubContact(c, hub)
 		}
-		for rows.Next() {
-			t, err := scanThread(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
-			threads = append(threads, t.ThreadSummary)
-		}
-		rows.Close()
 	}
-	return httpx.OK(w, map[string]any{"contact": c, "recentThreads": threads})
+	card, err := s.personCard(ctx, p.UserID, c)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, card)
+}
+
+// PersonCard is protocol PersonCard.
+type PersonCard struct {
+	Contact       *Contact                `json:"contact"`
+	RecentThreads []mailapi.ThreadSummary `json:"recentThreads"`
+	RecentFiles   []PersonFile            `json:"recentFiles"`
+}
+
+// PersonFile is protocol PersonCard.recentFiles[].
+type PersonFile struct {
+	Attachment mailapi.Attachment `json:"attachment"`
+	MessageID  string             `json:"messageId"`
+	ThreadID   string             `json:"threadId"`
+	Date       string             `json:"date"`
+	FromMe     bool               `json:"fromMe"`
+}
+
+// personCard adds the recent conversations and files with a contact.
+func (s *Service) personCard(ctx context.Context, userID string, c *Contact) (PersonCard, error) {
+	out := PersonCard{Contact: c, RecentThreads: []mailapi.ThreadSummary{}, RecentFiles: []PersonFile{}}
+	if len(c.Emails) == 0 {
+		return out, nil
+	}
+	// Mail from the contact comes from the sender index, mail to them from
+	// the full-text index: neither reads the mailbox.
+	in := placeholders(len(c.Emails))
+	args := append([]any{userID}, anyArgs(c.Emails)...)
+	args = append(args, recipientMatch(c.Emails), userID, userID)
+	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT `+threadCols+` FROM mail_threads t WHERE t.id IN (
+			SELECT m.thread_id FROM mail_messages m WHERE m.user_id = ? AND m.from_email IN (`+in+`)
+			UNION
+			SELECT m.thread_id FROM mail_messages m INDEXED BY mail_messages_search
+			WHERE m.n IN (SELECT rowid FROM mail_fts WHERE mail_fts MATCH ?) AND +m.user_id = ?)
+		AND +t.user_id = ? AND t.in_all = 1
+		ORDER BY t.sort_key DESC LIMIT 10`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		t, err := scanThread(rows)
+		if err != nil {
+			rows.Close()
+			return out, err
+		}
+		out.RecentThreads = append(out.RecentThreads, t.ThreadSummary)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	// Files they sent, and files you sent them (newest first, no inline images).
+	args = append([]any{userID}, anyArgs(c.Emails)...)
+	args = append(args, recipientMatch(c.Emails))
+	frows, err := s.d.Store.R.QueryContext(ctx, `SELECT a.id, a.filename, a.content_type, a.size, a.content_id, m.id, m.thread_id,
+			COALESCE(NULLIF(m.date, ''), m.received_at), m.outgoing
+		FROM mail_messages m JOIN mail_attachments a ON a.message_id = m.id
+		WHERE m.user_id = ? AND a.inline = 0 AND m.in_trash = 0 AND m.in_spam = 0 AND m.draft = 0 AND (m.from_email IN (`+in+`)
+			OR m.outgoing = 1 AND m.n IN (SELECT rowid FROM mail_fts WHERE mail_fts MATCH ?))
+		ORDER BY m.received_at DESC, a.part LIMIT 40`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer frows.Close()
+	seen := map[string]bool{}
+	for frows.Next() && len(out.RecentFiles) < 12 {
+		var f PersonFile
+		if err := frows.Scan(&f.Attachment.ID, &f.Attachment.Filename, &f.Attachment.ContentType, &f.Attachment.Size,
+			&f.Attachment.ContentID, &f.MessageID, &f.ThreadID, &f.Date, &f.FromMe); err != nil {
+			return out, err
+		}
+		// The same file in copies of one message (several mailboxes) once.
+		key := f.ThreadID + "\x00" + f.Attachment.Filename + "\x00" + strconv.FormatInt(f.Attachment.Size, 10)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out.RecentFiles = append(out.RecentFiles, f)
+	}
+	return out, frows.Err()
 }
 
 func (s *Service) hPatchContact(w http.ResponseWriter, r *http.Request) error {
