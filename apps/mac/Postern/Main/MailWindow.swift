@@ -124,9 +124,21 @@ struct MailWindow: View {
         .navigationSubtitle(model.subtitle)
         .searchable(text: $model.searchText, placement: .toolbar, prompt: Text("Search"))
         .searchSuggestions {
-            ForEach(model.suggestions, id: \.self) { s in
-                Label(s.label, systemImage: s.kind == "contact" || s.kind == "from" ? "person.crop.circle" : s.kind == "operator" ? "command" : "magnifyingglass")
-                    .searchCompletion(Self.replacingLastToken(model.searchText, with: s.insert))
+            if model.searchText.isEmpty {
+                // Recent searches on this Mac while the field is empty.
+                if !model.recentSearches.isEmpty {
+                    Section("Recent Searches") {
+                        ForEach(model.recentSearches, id: \.self) { r in
+                            Label(r, systemImage: "clock.arrow.circlepath").searchCompletion(r)
+                        }
+                    }
+                    Button("Clear Recent Searches") { model.clearRecentSearches() }
+                }
+            } else {
+                ForEach(model.suggestions, id: \.self) { s in
+                    Label(s.label, systemImage: s.kind == "contact" || s.kind == "from" ? "person.crop.circle" : s.kind == "operator" ? "command" : "magnifyingglass")
+                        .searchCompletion(Self.replacingLastToken(model.searchText, with: s.insert))
+                }
             }
         }
         .searchFocused($searchFocused)

@@ -1131,6 +1131,16 @@
         }
       }
     },
+    "Clear Recent Searches" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Suchen löschen"
+          }
+        }
+      }
+    },
     "Couldn't Load Attachments" : {
       "localizations" : {
         "de" : {
@@ -1537,6 +1547,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Präsentationen"
+          }
+        }
+      }
+    },
+    "Recent Searches" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Suchen"
           }
         }
       }
