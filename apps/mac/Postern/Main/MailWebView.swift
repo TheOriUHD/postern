@@ -66,6 +66,10 @@ struct MailWebView: NSViewRepresentable {
         view.stopLoading()
     }
 
+    /// AccountSettings.stripLinkTracking: links opened from a message lose their tracking
+    /// parameters (the engine already cleans HTML; this covers plain text and older engines).
+    @MainActor static var cleanLinks = true
+
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         @Binding var height: CGFloat
@@ -108,7 +112,7 @@ struct MailWebView: NSViewRepresentable {
                 SystemIntegration.shared.handle(url: url)
                 return
             }
-            NSWorkspace.shared.open(url)
+            NSWorkspace.shared.open(MailWebView.cleanLinks ? LinkCleaner.clean(url) : url)
         }
     }
 }

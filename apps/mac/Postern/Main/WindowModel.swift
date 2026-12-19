@@ -68,12 +68,15 @@ enum PendingConfirmation: Identifiable {
     case deleteForever(Set<ID>)
     case unsubscribe(ThreadSummary, Message)
     case block(String)
+    /// Report phishing: `reported` = the mail is also reported (Microsoft, or a report address).
+    case reportPhishing(Set<ID>, reported: Bool)
 
     var id: String {
         switch self {
         case .deleteForever: "delete"
         case .unsubscribe: "unsubscribe"
         case .block: "block"
+        case .reportPhishing: "phishing"
         }
     }
 }
@@ -429,6 +432,9 @@ final class WindowModel {
     var selectionAllFlagged: Bool { let s = selectedThreads; return !s.isEmpty && s.allSatisfy(\.flagged) }
     var selectionAllPinned: Bool { let s = selectedThreads; return !s.isEmpty && s.allSatisfy(\.pinned) }
     var selectionAllMuted: Bool { let s = selectedThreads; return !s.isEmpty && s.allSatisfy(\.muted) }
+    var selectionAllNotifyReplies: Bool { let s = selectedThreads; return !s.isEmpty && s.allSatisfy(\.notifyReplies) }
+    /// "Notify me about replies" is not offered for muted conversations (muting wins).
+    var canNotifyReplies: Bool { let s = selectedThreads; return hasSelection && !s.isEmpty && !s.contains(where: \.muted) }
 
     /// Applies commands at once (lists animate), sends them, offers Undo in the toast and in
     /// Edit ▸ Undo. Moves to the next conversation when the open one leaves the list.
@@ -616,6 +622,56 @@ final class WindowModel {
         } else {
             act([.mute(threadIds: ts.map(\.id), muted: false)], label: String(localized: "Unmute"), note: String(localized: "Unmuted"))
         }
+    }
+
+    func toggleNotifyReplies(_ ids: Set<ID>? = nil) {
+        let ts = threads(targets(ids)).filter { !$0.muted }
+        guard !ts.isEmpty else { return }
+        let on = !ts.allSatisfy(\.notifyReplies)
+        act([.notifyReplies(threadIds: ts.map(\.id), notifyReplies: on)],
+            label: on ? String(localized: "Notify Me About Replies") : String(localized: "Stop Notifying"),
+            note: on ? String(localized: "You’ll be notified about replies") : String(localized: "No more notifications for replies"))
+    }
+
+    /// Folder notifications switched here, until the change feed brings the folder back.
+    private var folderNotify: [ID: Bool] = [:]
+
+    func folderNotifies(_ f: Folder) -> Bool {
+        let current = store.folders.first { $0.id == f.id }?.notify ?? f.notify
+        return folderNotify[f.id] ?? current
+    }
+
+    /// PATCH /folders/{id} {notify}: new mail that lands in this folder notifies like inbox mail.
+    func setFolderNotify(_ f: Folder, _ on: Bool) {
+        folderNotify[f.id] = on
+        Task {
+            do {
+                let saved = try await store.api.updateFolder(f.id, notify: on)
+                folderNotify[f.id] = saved.notify
+                ToastCenter.shared.show(on ? String(localized: "New mail in \(f.name) notifies you") : String(localized: "No notifications for \(f.name)"))
+            } catch {
+                folderNotify[f.id] = nil
+                ToastCenter.shared.show(String(localized: "Couldn't change the folder: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// Asks first: it moves to Junk, and (Microsoft, or with a report address) reports it.
+    func askReportPhishing(_ ids: Set<ID>? = nil) {
+        let t = targets(ids)
+        guard !t.isEmpty else { return }
+        let boxes = Set(threads(t).flatMap(\.mailboxIds))
+        let microsoft = store.mailboxes.contains { boxes.contains($0.id) && $0.provider == "microsoft" }
+        Task {
+            var address = ""
+            if !microsoft, let doc = try? await store.api.settingsDocument() { address = doc.account.phishingReportAddress }
+            confirmation = .reportPhishing(t, reported: microsoft || !address.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    func reportPhishing(_ ids: Set<ID>) {
+        guard !ids.isEmpty else { return }
+        act([.reportPhishing(threadIds: Array(ids))], label: String(localized: "Report Phishing"), note: String(localized: "Reported as phishing"))
     }
 
     func snooze(_ ids: Set<ID>, until: Date?) {

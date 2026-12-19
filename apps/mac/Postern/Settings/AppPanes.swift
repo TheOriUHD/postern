@@ -25,10 +25,14 @@ struct NotificationsPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("Notify me about", selection: store.binding(\.notifyMode, .notifyMode)) {
+                Picker(selection: store.binding(\.notifyMode, .notifyMode)) {
                     Text("All new mail").tag(SettingsAccount.NotifyMode.all)
+                    Text("People only").tag(SettingsAccount.NotifyMode.people)
                     Text("VIPs only").tag(SettingsAccount.NotifyMode.vip)
                     Text("Nothing").tag(SettingsAccount.NotifyMode.none)
+                } label: {
+                    Text("Notify me about")
+                    if store.account.notifyMode == .people { Text("Not newsletters or automated mail") }
                 }
                 .pickerStyle(.segmented)
                 let q = store.account.quietHours
@@ -365,6 +369,15 @@ struct ReadingPane: View {
                     Text("Pictures in messages")
                     Text("A picture loaded from the internet can tell the sender that you opened the message. Blocked pictures can be loaded with one click.")
                 }
+                Toggle(isOn: Binding(get: { store.deviceSettings.imagesThroughHub }, set: { v in Task { await store.setDevice("imagesThroughHub", .bool(v)) } })) {
+                    Text("Load images through my Hub")
+                    Text("In direct mode images otherwise load from this device, so senders can see its IP address. Used while your Hub is reachable.")
+                }
+                .accessibilityIdentifier("settings.imagesThroughHub")
+                Toggle(isOn: store.binding(\.stripLinkTracking, .stripLinkTracking)) {
+                    Text("Remove tracking from links")
+                    Text("Takes tracking parts such as utm_source out of links before they open.")
+                }
                 Picker("After archiving or deleting", selection: store.binding(\.afterArchive, .afterArchive)) {
                     Text("Open the next (older) conversation").tag(SettingsAccount.AfterArchive.next)
                     Text("Open the previous (newer) conversation").tag(SettingsAccount.AfterArchive.previous)
@@ -415,7 +428,16 @@ struct ReadingPane: View {
                     Text(store.account.sendShortcut == .enter ? "Return sends; Shift-Return starts a new line." : "Return starts a new line.")
                 }
                 .pickerStyle(.segmented)
+                Toggle(isOn: store.binding(\.warnExternalRecipients, .warnExternalRecipients)) {
+                    Text("Warn about recipients outside my organisation")
+                    Text("Marks addresses outside your own domain while you write.")
+                }
+                Toggle(isOn: store.binding(\.confirmBeforeSend, .confirmBeforeSend)) {
+                    Text("Confirm before sending")
+                    Text("Asks “Send this message?” with the recipients first.")
+                }
             }
+            PhishingReportSection()
             Section("Where your mail is kept") {
                 Toggle(isOn: Binding(get: { store.account.hubMailCopy == .always }, set: { v in Task { await store.setAccount(.hubMailCopy, JSONValue.of(v ? SettingsAccount.HubMailCopy.always : .auto)) } })) {
                     Text("Keep a full copy of my mail on my Hub")
@@ -424,6 +446,40 @@ struct ReadingPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Where "Report Phishing" also sends a message (AccountSettings.phishingReportAddress).
+private struct PhishingReportSection: View {
+    @Environment(SettingsStore.self) private var store
+    @State private var text = ""
+    @State private var invalid = false
+
+    var body: some View {
+        Section {
+            TextField(text: $text, prompt: Text(verbatim: "abuse@example.com")) {
+                Text("Report phishing to")
+            }
+            .onSubmit(save)
+            .onAppear { text = store.account.phishingReportAddress }
+            .onChange(of: store.account.phishingReportAddress) { _, v in text = v }
+            .accessibilityIdentifier("settings.phishingReportAddress")
+            if invalid {
+                Text("Enter an email address, or leave it empty.").font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Phishing")
+        } footer: {
+            Text("Microsoft mailboxes report to Microsoft. Other mail is moved to Junk and, if set, forwarded to this address.").foregroundStyle(.secondary)
+        }
+        .onDisappear(perform: save)
+    }
+
+    private func save() {
+        let v = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        invalid = !v.isEmpty && !SettingsEmail.isValid(v)
+        guard !invalid, v != store.account.phishingReportAddress else { return }
+        Task { await store.setAccount(.phishingReportAddress, .string(v)) }
     }
 }
 

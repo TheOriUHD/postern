@@ -111,9 +111,20 @@ struct MailboxesPane: View {
             Picker("Notifications", selection: Binding(get: { mb.notify }, set: { n in update(mb) { try await store.api.updateMailbox(mb.id, notify: n) } })) {
                 Text("Use my default").tag(AccountsMailbox.Notify.default)
                 Text("All new mail").tag(AccountsMailbox.Notify.all)
+                Text("People only").tag(AccountsMailbox.Notify.people)
                 Text("VIPs only").tag(AccountsMailbox.Notify.vip)
                 Text("None").tag(AccountsMailbox.Notify.none)
             }
+            if mb.notify == .people {
+                Text("Not newsletters or automated mail").font(.caption).foregroundStyle(.secondary)
+            }
+            Picker("Sound", selection: Binding(get: { mb.sound }, set: { v in
+                MailSounds.preview(v)
+                update(mb) { try await store.api.updateMailbox(mb.id, sound: v) }
+            })) {
+                ForEach(AccountsMailbox.Sound.allCases, id: \.self) { Text(MailSounds.name($0)).tag($0) }
+            }
+            .accessibilityIdentifier("mailbox.sound")
             HStack {
                 let paused = mb.status == .paused
                 Button {

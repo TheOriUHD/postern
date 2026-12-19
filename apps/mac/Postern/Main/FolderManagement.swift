@@ -133,6 +133,9 @@ struct FolderMenu: View {
         Button("Open in New Tab") { model.openInNewTab(.folder(folder.id)) }
         Button("Mark All as Read") { model.markAllRead(folder: folder.id) }
             .disabled(folder.unreadCount == 0)
+        if folder.offersNotifyToggle {
+            Toggle("Notify About New Mail", isOn: Binding(get: { model.folderNotifies(folder) }, set: { model.setFolderNotify(folder, $0) }))
+        }
         Divider()
         if nests {
             Button("New Subfolder…", systemImage: "folder.badge.plus") {

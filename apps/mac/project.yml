@@ -55,6 +55,9 @@ targets:
     platform: macOS
     sources:
       - path: Postern
+      # Notification sounds shared by every app (Mailbox.sound): chime.wav, bell.wav, ping.wav.
+      - path: ../shared/sounds
+        buildPhase: resources
     dependencies:
       - target: PosternKit
     # Entitlements (checked in, not generated, so the Direct configuration can use its own file):

@@ -401,6 +401,9 @@ struct ThreadRow: View {
         HStack(spacing: 3) {
             if thread.pinned { Image(systemName: "pin.fill").foregroundStyle(.orange) }
             if thread.muted { Image(systemName: "bell.slash.fill").foregroundStyle(.secondary) }
+            if thread.notifyReplies && !thread.muted {
+                Image(systemName: "bell.fill").foregroundStyle(.secondary).accessibilityLabel("Notifying about replies")
+            }
             if thread.followUpAt != nil { Image(systemName: "arrowshape.turn.up.backward.badge.clock").foregroundStyle(.purple) }
             if thread.snoozedUntil != nil { Image(systemName: "clock.fill").foregroundStyle(.purple) }
             if thread.hasAttachments { Image(systemName: "paperclip").foregroundStyle(.secondary) }

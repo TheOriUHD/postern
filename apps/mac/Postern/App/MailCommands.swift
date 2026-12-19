@@ -118,6 +118,8 @@ struct MailCommands: Commands {
             Button("Move to Junk") { model?.spam() }
                 .keyboardShortcut("j", modifiers: [.shift, .command])
                 .disabled(!has)
+            Button("Report Phishing…") { model?.askReportPhishing() }
+                .disabled(!has || (model?.inTrashOrSpam ?? false))
             Button("Move to Inbox") { model?.moveToInbox() }
                 .keyboardShortcut("i", modifiers: [.control, .command])
                 .disabled(!(model?.canMoveToInbox ?? false))
@@ -136,6 +138,8 @@ struct MailCommands: Commands {
             Button(model?.selectionAllMuted ?? false ? "Unmute" : "Mute Conversation") { model?.toggleMute() }
                 .keyboardShortcut("m", modifiers: [.shift, .command])
                 .disabled(!has)
+            Button(model?.selectionAllNotifyReplies ?? false ? "Stop Notifying" : "Notify Me About Replies") { model?.toggleNotifyReplies() }
+                .disabled(!(model?.canNotifyReplies ?? false))
             Divider()
             Button("Snooze…") { if let m = model { m.picker = .snooze(m.selection) } }
                 .keyboardShortcut("h", modifiers: [.control, .command])

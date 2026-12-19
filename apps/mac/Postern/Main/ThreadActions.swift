@@ -38,6 +38,7 @@ struct ThreadActionsMenu: View {
             }
             if view != "spam" {
                 Button("Move to Junk", systemImage: "xmark.bin") { model.spam(ids) }
+                Button("Report Phishing…", systemImage: "exclamationmark.shield") { model.askReportPhishing(ids) }
             }
             Divider()
             Button(unread ? "Mark as Read" : "Mark as Unread", systemImage: unread ? "envelope.open" : "envelope.badge") { model.toggleRead(ids) }
@@ -66,6 +67,10 @@ struct ThreadActionsMenu: View {
             Divider()
             Button(pinned ? "Unpin" : "Pin to Top of Inbox", systemImage: pinned ? "pin.slash" : "pin") { model.togglePin(ids) }
             Button(muted ? "Unmute" : "Mute Conversation", systemImage: muted ? "bell" : "bell.slash") { model.toggleMute(ids) }
+            if !ts.isEmpty, !ts.contains(where: \.muted) {
+                let notifying = ts.allSatisfy(\.notifyReplies)
+                Button(notifying ? "Stop Notifying" : "Notify Me About Replies", systemImage: notifying ? "bell.slash" : "bell.badge") { model.toggleNotifyReplies(ids) }
+            }
         }
     }
 }
