@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -42,7 +43,7 @@ public static class PairingApprovalDialog
     {
         var path = $"/api/v1/pairing/claims/{Uri.EscapeDataString(claimId)}";
         var hasCode = !string.IsNullOrWhiteSpace(code);
-        var clientLabel = client switch { "ios" => "iOS", "android" => "Android", "desktop" => "Desktop app", _ => "Web browser" };
+        var clientLabel = client switch { "ios" => "iOS", "android" => "Android", "desktop" => Loc.Get("PairApprove_Desktop"), _ => Loc.Get("PairApprove_Web") };
 
         // ── the device and its code
         var icon = SettingsUi.Icon(client is "ios" or "android" ? Glyphs.Phone : Glyphs.Laptop, 28);
@@ -68,8 +69,8 @@ public static class PairingApprovalDialog
                 FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
-            SettingsUi.WithId(codeText, "pairing-approval-code", "Code");
-            var same = SettingsUi.Caption("Same code on the device?");
+            SettingsUi.WithId(codeText, "pairing-approval-code", Loc.Get("Pair_Code"));
+            var same = SettingsUi.Caption(Loc.Get("PairApprove_SameCode"));
             same.HorizontalAlignment = HorizontalAlignment.Right;
             var codeBox = SettingsUi.VStack(2, codeText, same);
             codeBox.VerticalAlignment = VerticalAlignment.Center;
@@ -78,20 +79,20 @@ public static class PairingApprovalDialog
         }
 
         // ── the password, when the Hub asks for it
-        var pw = AccountKit.Password("Your Hub password, to confirm it's you", "pairing-approval-password");
+        var pw = AccountKit.Password(Loc.Get("PairApprove_Password"), "pairing-approval-password");
         pw.Width = double.NaN;
         var pwError = SettingsUi.FieldError(null, "pairing-approval-password-error");
-        var pwPanel = SettingsUi.VStack(4, AccountKit.Field("Your Hub password, to confirm it's you", pw), pwError);
+        var pwPanel = SettingsUi.VStack(4, AccountKit.Field(Loc.Get("PairApprove_Password"), pw), pwError);
         pwPanel.Visibility = Visibility.Collapsed;
 
         var content = SettingsUi.VStack(16,
             SettingsUi.Text(hasCode
-                ? "A device used your code to sign in. Approve only if it's the device you're holding and it shows the same code."
-                : "Someone is using a code from “Connect a device” to sign in to your account. Approve only if that's you, on a device you're holding."),
+                ? Loc.Get("PairApprove_BodyCode")
+                : Loc.Get("PairApprove_BodyNoCode")),
             SettingsUi.CardBorder(row),
             pwPanel);
 
-        var d = SettingsUi.Dialog($"Sign in on {deviceName}?", content, "Approve", close: "Deny");
+        var d = SettingsUi.Dialog(Loc.Format("PairApprove_Title", deviceName), content, Loc.Get("PairApprove_Approve"), close: Loc.Get("PairApprove_Deny"));
         SettingsUi.WithId(d, "pairing-approval-dialog");
         d.DefaultButton = ContentDialogButton.Close;
 
@@ -125,12 +126,12 @@ public static class PairingApprovalDialog
                 if (Postern.App.Services.AppSession.SealAccountKeyFor(publicKey) is { } sealedKey) body["sealedAccountKey"] = sealedKey;
                 await ctx.Api.SendJsonAsync(HttpMethod.Post, path + "/approve", body.Count > 0 ? body : null);
                 approved = true;
-                ctx.Toast($"{deviceName} is signed in");
+                ctx.Toast(Loc.Format("PairApprove_SignedIn", deviceName));
             }
             catch (PosternApiException e) when (e.Code == "reauth_required")
             {
                 // Stay on the dialog and ask for the password (or say it was wrong).
-                SettingsUi.SetError(pwError, needPw && pw.Password.Length > 0 ? "That password isn't right." : null);
+                SettingsUi.SetError(pwError, needPw && pw.Password.Length > 0 ? Loc.Get("PairApprove_WrongPassword") : null);
                 needPw = true;
                 pwPanel.Visibility = Visibility.Visible;
                 // Typing the password and pressing Enter means approve, like the web form.
@@ -142,7 +143,7 @@ public static class PairingApprovalDialog
             catch (Exception e)
             {
                 approved = true; // decided: the dialog closes and nothing is denied on top
-                ctx.Toast($"Couldn't approve the sign-in. {SettingsText.ErrorText(e)}", error: true);
+                ctx.Toast(Loc.Format("PairApprove_ApproveFailed", SettingsText.ErrorText(e)), error: true);
             }
             finally
             {
@@ -185,11 +186,11 @@ public static class PairingApprovalDialog
         try
         {
             await ctx.Api.SendJsonAsync(HttpMethod.Post, path + "/deny");
-            ctx.Toast("Sign-in denied");
+            ctx.Toast(Loc.Get("PairApprove_Denied"));
         }
         catch (Exception e)
         {
-            ctx.Toast($"Couldn't deny the sign-in. {SettingsText.ErrorText(e)}", error: true);
+            ctx.Toast(Loc.Format("PairApprove_DenyFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 }

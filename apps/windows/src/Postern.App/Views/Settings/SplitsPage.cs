@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -24,23 +25,23 @@ public sealed class SplitsPage : SettingsPage
 
     public SplitsPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Split inbox", "Shows your Inbox as tabs, so people don't drown in newsletters and notifications.");
+        var p = NewPage(Loc.Get("Splits_Title"), Loc.Get("Splits_Description"));
 
         var top = SettingsUi.Section(p.Body, null);
-        _master = SettingsUi.Toggle(Ctx.ABool("splitInbox"), on => _ = Ctx.SetAccountAsync("splitInbox", on), "Split inbox", "splits-enabled");
-        _masterCard = SettingsUi.Card("Split inbox", MasterDescription(), _master, Glyphs.Of(0xE8A9), "splits-enabled-card");
+        _master = SettingsUi.Toggle(Ctx.ABool("splitInbox"), on => _ = Ctx.SetAccountAsync("splitInbox", on), Loc.Get("Splits_Title"), "splits-enabled");
+        _masterCard = SettingsUi.Card(Loc.Get("Splits_Title"), MasterDescription(), _master, Glyphs.Of(0xE8A9), "splits-enabled-card");
         top.Children.Add(_masterCard);
         Hook(() => Ctx.SettingsChanged += SyncMaster, () => Ctx.SettingsChanged -= SyncMaster);
 
-        var tabs = SettingsUi.Section(p.Body, "Tabs", id: "splits-list");
-        _loader = new Loader<List<JsonObject>>(Ctx, "your tabs", FetchAsync, RenderTabs, notAvailable: "the split inbox");
+        var tabs = SettingsUi.Section(p.Body, Loc.Get("Splits_Tabs"), id: "splits-list");
+        _loader = new Loader<List<JsonObject>>(Ctx, Loc.Get("Splits_WhatTabs"), FetchAsync, RenderTabs, notAvailable: Loc.Get("Splits_WhatSplit"));
         tabs.Children.Add(_loader.View);
 
-        _newName = new TextBox { PlaceholderText = "Tab name", MaxLength = 40, Width = 180 };
-        SettingsUi.WithId(_newName, "splits-new-name", "Tab name");
+        _newName = new TextBox { PlaceholderText = Loc.Get("Splits_TabName"), MaxLength = 40, Width = 180 };
+        SettingsUi.WithId(_newName, "splits-new-name", Loc.Get("Splits_TabName"));
         _newQuery = new TextBox { PlaceholderText = "from:@client.com", FontFamily = new FontFamily("Cascadia Mono, Consolas"), IsSpellCheckEnabled = false, MinWidth = 240 };
-        SettingsUi.WithId(_newQuery, "splits-new-query", "What goes into the tab, written like a search");
-        _add = SettingsUi.Button("Add tab", () => _ = AddAsync(), glyph: Glyphs.Add, id: "splits-add");
+        SettingsUi.WithId(_newQuery, "splits-new-query", Loc.Get("Splits_QueryHelp"));
+        _add = SettingsUi.Button(Loc.Get("Splits_AddTab"), () => _ = AddAsync(), glyph: Glyphs.Add, id: "splits-add");
         _newName.TextChanged += (_, _) => SyncAdd();
         _newQuery.TextChanged += (_, _) => SyncAdd();
         SettingsUi.OnEnter(_newName, () => _ = AddAsync());
@@ -60,7 +61,7 @@ public sealed class SplitsPage : SettingsPage
         _loader.Reload();
     }
 
-    private string MasterDescription() => Ctx.ABool("splitInbox") ? "On. Your Inbox shows the tabs below." : "Off. Your Inbox is one list.";
+    private string MasterDescription() => Loc.Get(Ctx.ABool("splitInbox") ? "Splits_On" : "Splits_Off");
 
     private void SyncMaster()
     {
@@ -107,15 +108,15 @@ public sealed class SplitsPage : SettingsPage
         if (builtin)
         {
             header = name;
-            description = "Sorted automatically";
+            description = Loc.Get("Splits_SortedAuto");
         }
         else
         {
-            var nameBox = SettingsUi.SavedTextBox(Ctx, name, async v => await PatchAsync(s, new JsonObject { ["name"] = v }), "Tab name", required: true, id: $"splits-name-{id}", width: 220);
+            var nameBox = SettingsUi.SavedTextBox(Ctx, name, async v => await PatchAsync(s, new JsonObject { ["name"] = v }), Loc.Get("Splits_TabName"), required: true, id: $"splits-name-{id}", width: 220);
             nameBox.MaxLength = 40;
             nameBox.HorizontalAlignment = HorizontalAlignment.Left;
             header = nameBox;
-            var queryBox = SettingsUi.SavedTextBox(Ctx, RuleModel.Str(s, "query"), async v => await PatchAsync(s, new JsonObject { ["query"] = v }), $"What goes into {name}", required: true, id: $"splits-query-{id}", width: 360);
+            var queryBox = SettingsUi.SavedTextBox(Ctx, RuleModel.Str(s, "query"), async v => await PatchAsync(s, new JsonObject { ["query"] = v }), Loc.Format("Splits_QueryFor", name), required: true, id: $"splits-query-{id}", width: 360);
             queryBox.FontFamily = new FontFamily("Cascadia Mono, Consolas");
             queryBox.IsSpellCheckEnabled = false;
             queryBox.HorizontalAlignment = HorizontalAlignment.Left;
@@ -136,13 +137,13 @@ public sealed class SplitsPage : SettingsPage
             {
                 s["enabled"] = before;
                 SettingsUi.SetQuietly(toggle!, before);
-                Ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+                Ctx.Toast(Loc.Format("SettingsUi_NotSaved", SettingsText.ErrorText(e)), error: true);
             }
-        }, $"Show the tab {RuleModel.Str(s, "name")}", $"splits-show-{id}");
+        }, Loc.Format("Splits_ShowTab", RuleModel.Str(s, "name")), $"splits-show-{id}");
 
         var controls = SettingsUi.HStack(4, toggle);
         if (!builtin)
-            controls.Children.Add(SettingsUi.IconButton(Glyphs.Delete, $"Delete the tab {name}", () => _ = DeleteAsync(s), $"splits-delete-{id}"));
+            controls.Children.Add(SettingsUi.IconButton(Glyphs.Delete, Loc.Format("Splits_DeleteName", name), () => _ = DeleteAsync(s), $"splits-delete-{id}"));
         return SettingsUi.Card(header, description, controls, id: $"splits-row-{id}");
     }
 
@@ -150,7 +151,7 @@ public sealed class SplitsPage : SettingsPage
     {
         var id = RuleModel.Str(s, "id");
         var name = RuleModel.Str(s, "name");
-        await ConfirmRunAsync($"Delete the tab “{name}”?", "Only the tab is deleted. Its mail stays in your Inbox.", "Delete tab", $"The tab “{name}” was deleted.", async () =>
+        await ConfirmRunAsync(Loc.Format("Splits_DeleteTitle", name), Loc.Get("Splits_DeleteBody"), Loc.Get("Splits_DeleteTab"), Loc.Format("Splits_Deleted", name), async () =>
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/splits/{Uri.EscapeDataString(id)}");
             _loader.Update(list => [.. list.Where(x => RuleModel.Str(x, "id") != id)]);
@@ -177,7 +178,7 @@ public sealed class SplitsPage : SettingsPage
         }
         catch (Exception e)
         {
-            Ctx.Toast($"The tab wasn't added. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Splits_AddFailed", SettingsText.ErrorText(e)), error: true);
         }
         finally
         {

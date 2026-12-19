@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Postern.Core.Localization;
 using Windows.UI;
 
 namespace Postern.App.Views.Settings;
@@ -21,10 +22,10 @@ internal static class ProviderMarks
 {
     public static readonly ProviderInfo[] Providers =
     [
-        new("google", "Google", "Gmail, Google Workspace", "Your Google address", "you@gmail.com", ["oauth"]),
-        new("microsoft", "Microsoft", "Outlook, Microsoft 365", "Your Microsoft address", "you@outlook.com", ["oauth", "oauth_device"]),
-        new("icloud", "iCloud", "iCloud Mail, me.com", "Your iCloud address", "you@icloud.com", []),
-        new("other", "Other", "Fastmail, Yahoo, any IMAP", "Email address", "you@example.com", []),
+        new("google", "Google", "Gmail, Google Workspace", Loc.Get("Provider_FieldGoogle"), "you@gmail.com", ["oauth"]),
+        new("microsoft", "Microsoft", "Outlook, Microsoft 365", Loc.Get("Provider_FieldMicrosoft"), "you@outlook.com", ["oauth", "oauth_device"]),
+        new("icloud", "iCloud", "iCloud Mail, me.com", Loc.Get("Provider_FieldICloud"), "you@icloud.com", []),
+        new("other", Loc.Get("Provider_Other"), Loc.Get("Provider_OtherExamples"), Loc.Get("Provider_FieldOther"), "you@example.com", []),
     ];
 
     public static ProviderInfo Info(string id) => Providers.FirstOrDefault(p => p.Id == id) ?? Providers[^1];
@@ -120,7 +121,7 @@ internal static class ProviderMarks
     public static StackPanel Tiles(Action<string> onPick)
     {
         var sp = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetName(sp, "Providers");
+        AutomationProperties.SetName(sp, Loc.Get("Provider_List"));
         foreach (var p in Providers)
         {
             var markBox = new Border

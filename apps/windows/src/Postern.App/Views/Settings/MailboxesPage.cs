@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Models;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -27,8 +28,8 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
 
     public MailboxesPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Mailboxes", "The mail accounts you've connected. Your mail stays with Gmail, Outlook and the rest; your Hub keeps the sign-ins and settings for all your devices.");
-        p.Actions.Children.Add(SettingsUi.Button("Add mailbox", () => _ = AddAsync(), ButtonKind.Accent, Glyphs.Add, "mailboxes-add"));
+        var p = NewPage(Loc.Get("Mailboxes_Title"), Loc.Get("Mailboxes_Description"));
+        p.Actions.Children.Add(SettingsUi.Button(Loc.Get("Mailboxes_Add"), () => _ = AddAsync(), ButtonKind.Accent, Glyphs.Add, "mailboxes-add"));
         AutomationProperties.SetAutomationId(_list, "mailboxes-list");
         _rows = new KeyedRows(_list);
         p.Body.Children.Add(_body);
@@ -75,7 +76,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         _current = _ov.Merge(Ctx.State.Mailboxes, Order);
         if (_current.Count == 0)
         {
-            _body.Content = SettingsUi.Empty("No mailboxes yet. Add Gmail, Outlook, iCloud, Fastmail or any other mail account.", Glyphs.Mail);
+            _body.Content = SettingsUi.Empty(Loc.Get("Mailboxes_Empty"), Glyphs.Mail);
         }
         else
         {
@@ -137,8 +138,9 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         dot.VerticalAlignment = VerticalAlignment.Top;
         dot.Margin = new Thickness(2, 4, 0, 0);
         var email = SettingsUi.Text(mb.Email, "BodyStrongTextBlockStyle");
-        var text = $"{mb.ProviderLabel} · {st.Text}";
-        if (mb.LastSyncAt is { } at && mb.Status == "live") text += $" · checked {SettingsText.InSentence(SettingsText.ListDate(at))}";
+        var text = mb.LastSyncAt is { } at && mb.Status == "live"
+            ? Loc.Format("Mailboxes_StatusLineChecked", mb.ProviderLabel, st.Text, SettingsText.InSentence(SettingsText.ListDate(at)))
+            : Loc.Format("Mailboxes_StatusLine", mb.ProviderLabel, st.Text);
         var status = SettingsUi.Caption(text);
         status.Foreground = st.Tone switch
         {
@@ -170,7 +172,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
             mono.Visibility = _details.Contains(id) ? Visibility.Visible : Visibility.Collapsed;
             mono.Foreground = SettingsUi.Res("TextFillColorSecondaryBrush");
             AutomationProperties.SetAutomationId(mono, "mailboxes-details-" + id);
-            var toggle = SettingsUi.Link("Technical details", () =>
+            var toggle = SettingsUi.Link(Loc.Get("Mailboxes_TechnicalDetails"), () =>
             {
                 var show = !_details.Contains(id);
                 if (show) _details.Add(id);
@@ -187,7 +189,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
             var pct = Math.Round(mb.Backfill.Progress * 100);
             var bar = new ProgressBar { Minimum = 0, Maximum = 100, Value = pct, Margin = new Thickness(0, 6, 0, 0), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Width = 360 };
             if (SettingsValidation.HexColor(mb.Color) is not null) bar.Foreground = SettingsUi.BrushOf(mb.Color);
-            AutomationProperties.SetName(bar, "Download progress");
+            AutomationProperties.SetName(bar, Loc.Get("Mailboxes_DownloadProgress"));
             AutomationProperties.SetAutomationId(bar, "mailboxes-progress-" + id);
             texts.Children.Add(bar);
         }
@@ -198,7 +200,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         Grid.SetColumn(texts, 1);
         head.Children.Add(texts);
         Button? reconnect = mb.Status == "auth_error"
-            ? SettingsUi.Button("Reconnect", () => _ = ReconnectAsync(id), ButtonKind.Accent, id: "mailboxes-reconnect-" + id)
+            ? SettingsUi.Button(Loc.Get("Mailboxes_Reconnect"), () => _ = ReconnectAsync(id), ButtonKind.Accent, id: "mailboxes-reconnect-" + id)
             : null;
         var card = SettingsUi.Card(head, null, reconnect, id: "mailboxes-row-" + id);
         AutomationProperties.SetName(card, $"{mb.Email}, {st.Text}");
@@ -212,8 +214,8 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         {
             View(id).Parts.SetSig("color", c);
             _ = UpdateAsync(id, new JsonObject { ["color"] = c }, m => m with { Color = c }, m => m is null || m.Color.Equals(c, StringComparison.OrdinalIgnoreCase));
-        }, "Mailbox color", "mailboxes-color-" + id);
-        return SettingsUi.Card("Color", null, picker, Glyphs.Of(0xE790));
+        }, Loc.Get("Mailboxes_ColorName"), "mailboxes-color-" + id);
+        return SettingsUi.Card(Loc.Get("Mailboxes_Color"), null, picker, Glyphs.Of(0xE790));
     }
 
     private FrameworkElement NameRow(Mailbox mb)
@@ -224,37 +226,37 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
             await Ctx.Api.SendJsonAsync(HttpMethod.Patch, $"/api/v1/mailboxes/{Uri.EscapeDataString(id)}", new JsonObject { ["displayName"] = v });
             View(id).Parts.SetSig("name", v);
             _ov.Settled(_ov.Add(id, m => m is null ? null : m with { DisplayName = v }, m => m is null || m.DisplayName == v));
-        }, "Sender name", id: "mailboxes-name-" + id);
-        return SettingsUi.Card("Sender name", "The name people see on mail you send from this mailbox.", box, Glyphs.Contact);
+        }, Loc.Get("Mailboxes_SenderName"), id: "mailboxes-name-" + id);
+        return SettingsUi.Card(Loc.Get("Mailboxes_SenderName"), Loc.Get("Mailboxes_SenderNameDescription"), box, Glyphs.Contact);
     }
 
     private FrameworkElement NotifyRow(Mailbox mb)
     {
         var id = mb.Id;
         var choice = SettingsUi.Choice(
-            [("default", "Use my default"), ("all", "All new mail"), ("vip", "VIPs only"), ("none", "None")],
+            [("default", Loc.Get("Mailboxes_NotifyDefault")), ("all", Loc.Get("Mailboxes_NotifyAll")), ("vip", Loc.Get("Mailboxes_NotifyVip")), ("none", Loc.Get("Mailboxes_NotifyNone"))],
             mb.Notify,
             v =>
             {
                 View(id).Parts.SetSig("notify", v);
                 _ = UpdateAsync(id, new JsonObject { ["notify"] = v }, m => m with { Notify = v }, m => m is null || m.Notify == v);
             },
-            "Notifications", "mailboxes-notify-" + id);
-        return SettingsUi.Card("Notifications", null, choice, Glyphs.Bell);
+            Loc.Get("Mailboxes_Notifications"), "mailboxes-notify-" + id);
+        return SettingsUi.Card(Loc.Get("Mailboxes_Notifications"), null, choice, Glyphs.Bell);
     }
 
     private FrameworkElement ActionsRow(Mailbox mb, int index, int count)
     {
         var id = mb.Id;
         var paused = mb.Status == "paused";
-        var pause = SettingsUi.Button(paused ? "Resume" : "Pause", () => _ = TogglePauseAsync(id), ButtonKind.Subtle, paused ? Glyphs.Play : Glyphs.Pause, "mailboxes-pause-" + id);
-        var resync = SettingsUi.Button("Download again…", () => _ = ResyncAsync(id), ButtonKind.Subtle, Glyphs.Refresh, "mailboxes-resync-" + id);
-        var signIn = SettingsUi.Button("Update sign-in", () => _ = ReconnectAsync(id), ButtonKind.Subtle, Glyphs.Key, "mailboxes-update-signin-" + id);
-        var remove = SettingsUi.Button("Remove…", () => _ = RemoveAsync(id), ButtonKind.Standard, Glyphs.Delete, "mailboxes-remove-" + id);
+        var pause = SettingsUi.Button(paused ? Loc.Get("Mailboxes_Resume") : Loc.Get("Mailboxes_Pause"), () => _ = TogglePauseAsync(id), ButtonKind.Subtle, paused ? Glyphs.Play : Glyphs.Pause, "mailboxes-pause-" + id);
+        var resync = SettingsUi.Button(Loc.Get("Mailboxes_DownloadAgain"), () => _ = ResyncAsync(id), ButtonKind.Subtle, Glyphs.Refresh, "mailboxes-resync-" + id);
+        var signIn = SettingsUi.Button(Loc.Get("Mailboxes_UpdateSignIn"), () => _ = ReconnectAsync(id), ButtonKind.Subtle, Glyphs.Key, "mailboxes-update-signin-" + id);
+        var remove = SettingsUi.Button(Loc.Get("Mailboxes_Remove"), () => _ = RemoveAsync(id), ButtonKind.Standard, Glyphs.Delete, "mailboxes-remove-" + id);
         Button? more = count > 1
-            ? SettingsUi.MoreButton($"More actions for {mb.Email}", "mailboxes-more-" + id,
-                new SettingsUi.MenuItem("Move up", () => _ = MoveAsync(id, -1), Glyphs.ChevronUp, Enabled: index > 0, Id: "mailboxes-move-up-" + id),
-                new SettingsUi.MenuItem("Move down", () => _ = MoveAsync(id, 1), Glyphs.ChevronDown, Enabled: index < count - 1, Id: "mailboxes-move-down-" + id))
+            ? SettingsUi.MoreButton(Loc.Format("Mailboxes_MoreActions", mb.Email), "mailboxes-more-" + id,
+                new SettingsUi.MenuItem(Loc.Get("Mailboxes_MoveUp"), () => _ = MoveAsync(id, -1), Glyphs.ChevronUp, Enabled: index > 0, Id: "mailboxes-move-up-" + id),
+                new SettingsUi.MenuItem(Loc.Get("Mailboxes_MoveDown"), () => _ = MoveAsync(id, 1), Glyphs.ChevronDown, Enabled: index < count - 1, Id: "mailboxes-move-down-" + id))
             : null;
         var row = SettingsKit.RightRow(4, pause, resync, signIn, remove, more);
         var b = SettingsUi.CardBorder(row, new Thickness(12, 8, 12, 8));
@@ -281,7 +283,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         {
             _ov.Drop(e);
             Refresh();
-            Ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(ex)}", error: true);
+            Ctx.Toast(Loc.Format("Mailboxes_NotSaved", SettingsText.ErrorText(ex)), error: true);
             return false;
         }
     }
@@ -293,17 +295,17 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         var ok = await UpdateAsync(id, new JsonObject { ["paused"] = !paused },
             m => m with { Status = paused ? "connecting" : "paused" },
             m => m is null || (paused ? m.Status != "paused" : m.Status == "paused"));
-        if (ok) Ctx.Toast(paused ? $"{mb.Email} is getting mail again." : $"{mb.Email} is paused. No new mail is fetched.");
+        if (ok) Ctx.Toast(paused ? Loc.Format("Mailboxes_GettingMail", mb.Email) : Loc.Format("Mailboxes_IsPaused", mb.Email));
     }
 
     private async Task ResyncAsync(string id)
     {
         if (Cur(id) is not { } mb) return;
         await SettingsKit.ConfirmRunAsync(Ctx,
-            $"Download {mb.Email} again?",
-            $"All mail of this mailbox is fetched again from {mb.ProviderLabel}. Nothing is deleted, but it can take a while and uses data.",
-            "Download again", danger: false,
-            $"Downloading {mb.Email} again.",
+            Loc.Format("Mailboxes_ResyncTitle", mb.Email),
+            Loc.Format("Mailboxes_ResyncBody", mb.ProviderLabel),
+            Loc.Get("Mailboxes_ResyncConfirm"), danger: false,
+            Loc.Format("Mailboxes_ResyncDone", mb.Email),
             () => Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/mailboxes/{Uri.EscapeDataString(id)}/resync"));
     }
 
@@ -311,10 +313,10 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
     {
         if (Cur(id) is not { } mb) return;
         await SettingsKit.ConfirmRunAsync(Ctx,
-            $"Remove {mb.Email}?",
-            $"Its mail disappears from Postern on all your devices. Nothing is deleted at {mb.ProviderLabel}.",
-            "Remove mailbox", danger: true,
-            $"{mb.Email} was removed.",
+            Loc.Format("Mailboxes_RemoveTitle", mb.Email),
+            Loc.Format("Mailboxes_RemoveBody", mb.ProviderLabel),
+            Loc.Get("Mailboxes_RemoveConfirm"), danger: true,
+            Loc.Format("Mailboxes_WasRemoved", mb.Email),
             async () =>
             {
                 await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/mailboxes/{Uri.EscapeDataString(id)}");
@@ -355,7 +357,7 @@ public sealed class MailboxesPage : SettingsPage, ISettingsTarget
         catch (Exception ex)
         {
             foreach (var e in entries) _ov.Drop(e);
-            Ctx.Toast($"The order wasn't changed. {SettingsText.ErrorText(ex)}", error: true);
+            Ctx.Toast(Loc.Format("Mailboxes_OrderNotChanged", SettingsText.ErrorText(ex)), error: true);
         }
         finally
         {

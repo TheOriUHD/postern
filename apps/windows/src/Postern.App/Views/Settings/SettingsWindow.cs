@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Postern.App.Services;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using Windows.Graphics;
 using Windows.System;
@@ -69,7 +70,7 @@ public sealed class SettingsWindow : Window
     {
         _session = session;
         _ctx = new SettingsContext(session, this);
-        Title = "Settings · Postern";
+        Title = Loc.Get("SettingsWindow_Title");
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -101,18 +102,18 @@ public sealed class SettingsWindow : Window
             // ignore
         }
         _titleBar.Children.Add(icon);
-        var titleText = new TextBlock { Text = "Settings", Style = SettingsUi.StyleRes("CaptionTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var titleText = new TextBlock { Text = Loc.Get("SettingsWindow_TitleBar"), Style = SettingsUi.StyleRes("CaptionTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetColumn(titleText, 1);
         _titleBar.Children.Add(titleText);
 
-        _search = new AutoSuggestBox { PlaceholderText = "Find a setting", QueryIcon = new SymbolIcon(Symbol.Find) };
+        _search = new AutoSuggestBox { PlaceholderText = Loc.Get("SettingsWindow_Find"), QueryIcon = new SymbolIcon(Symbol.Find) };
         AutomationProperties.SetAutomationId(_search, "settings-search");
-        AutomationProperties.SetName(_search, "Find a setting");
+        AutomationProperties.SetName(_search, Loc.Get("SettingsWindow_Find"));
         _search.TextChanged += (s, e) =>
         {
             if (e.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
             var hits = SettingsSections.Search(s.Text, _ctx.IsAdmin);
-            s.ItemsSource = hits.Count > 0 ? hits.Select(h => h.Label).ToList() : s.Text.Trim().Length > 0 ? ["No results"] : null;
+            s.ItemsSource = hits.Count > 0 ? hits.Select(h => h.Label).ToList() : s.Text.Trim().Length > 0 ? [Loc.Get("SettingsWindow_NoResults")] : null;
         };
         _search.QuerySubmitted += (s, e) =>
         {
@@ -216,7 +217,7 @@ public sealed class SettingsWindow : Window
         catch (Exception e)
         {
             Log.Info("settings: couldn't load settings: " + e.Message);
-            ShowToast($"Couldn't load your settings. {SettingsText.ErrorText(e)}", "Try again", LoadAsync, true, 10000);
+            ShowToast(Loc.Format("SettingsWindow_LoadFailed", SettingsText.ErrorText(e)), Loc.Get("SettingsUi_TryAgain"), LoadAsync, true, 10000);
         }
         await RefreshQueueBadgeAsync();
     }
@@ -247,17 +248,17 @@ public sealed class SettingsWindow : Window
         var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = SettingsUi.Res(online ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush"), VerticalAlignment = VerticalAlignment.Center };
         var host = _ctx.HubHost ?? "";
         var link = new HyperlinkButton { Content = host, Padding = new Thickness(0), FontSize = 12 };
-        ToolTipService.SetToolTip(link, $"Open the web app at {host}");
+        ToolTipService.SetToolTip(link, Loc.Format("SettingsWindow_OpenWebApp", host));
         link.Click += (_, _) =>
         {
             if (_ctx.HubUrl is { } u) _ctx.OpenUrl(u);
         };
         var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 8, 12, 12) };
         sp.Children.Add(dot);
-        sp.Children.Add(new TextBlock { Text = "Your Hub:", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = SettingsUi.Res("TextFillColorSecondaryBrush") });
+        sp.Children.Add(new TextBlock { Text = Loc.Get("SettingsWindow_YourHub"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = SettingsUi.Res("TextFillColorSecondaryBrush") });
         sp.Children.Add(link);
-        sp.Children.Add(new TextBlock { Text = "· " + (online ? "Connected" : "Can't be reached"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = SettingsUi.Res("TextFillColorSecondaryBrush") });
-        ToolTipService.SetToolTip(sp, "Your Hub keeps your account, mailbox sign-ins and settings in sync and delivers instant notifications.");
+        sp.Children.Add(new TextBlock { Text = "· " + Loc.Get(online ? "SettingsWindow_Connected" : "SettingsWindow_Unreachable"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = SettingsUi.Res("TextFillColorSecondaryBrush") });
+        ToolTipService.SetToolTip(sp, Loc.Get("SettingsWindow_HubTip"));
         AutomationProperties.SetAutomationId(sp, "settings-hub-indicator");
         return sp;
     }
@@ -335,7 +336,7 @@ public sealed class SettingsWindow : Window
             catch (Exception e)
             {
                 Log.Info($"settings: {id} failed to open: {e}");
-                _host.Content = SettingsUi.State(Glyphs.Error, "This page couldn't open", SettingsText.ErrorText(e));
+                _host.Content = SettingsUi.State(Glyphs.Error, Loc.Get("SettingsWindow_PageFailed"), SettingsText.ErrorText(e));
                 return;
             }
             _pages[id] = page;
@@ -398,7 +399,7 @@ public sealed class SettingsWindow : Window
         else
         {
             _host.Content = _stack[^1].Page;
-            var label = SettingsSections.Find(_current)?.Label ?? "Settings";
+            var label = SettingsSections.Find(_current)?.Label ?? Loc.Get("SettingsWindow_TitleBar");
             _crumbs.ItemsSource = new[] { label }.Concat(_stack.Select(s => s.Title)).ToList();
             _crumbs.Visibility = Visibility.Visible;
             _nav.IsBackEnabled = true;
@@ -468,7 +469,7 @@ public sealed class SettingsWindow : Window
             var n = await RuleQueuePage.AttentionCountAsync(_ctx);
             _queueBadge.Value = n;
             _queueBadge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetName(_queueBadge, SettingsText.Plural(n, "{n} message needs you", "{n} messages need you"));
+            AutomationProperties.SetName(_queueBadge, Loc.Plural("SettingsWindow_QueueBadge", n));
         }
         catch
         {

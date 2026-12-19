@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -26,13 +27,13 @@ public sealed class RuleActivityPage : SettingsPage
 
     public RuleActivityPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Rule activity", "What your rules did to new mail, newest first. Rules in Test show what they would have done.");
+        var p = NewPage(Loc.Get("RuleActivity_Title"), Loc.Get("RuleActivity_Subtitle"));
         var section = SettingsUi.Section(p.Body, null, id: "activity-list");
 
         _rule = new ComboBox { MinWidth = 200 };
-        _rule.Items.Add("All rules");
+        _rule.Items.Add(Loc.Get("RuleActivity_All"));
         _rule.SelectedIndex = 0;
-        AutomationProperties.SetName(_rule, "Rule");
+        AutomationProperties.SetName(_rule, Loc.Get("RuleActivity_Rule"));
         AutomationProperties.SetAutomationId(_rule, "activity-rule");
         _rule.SelectionChanged += (s, e) =>
         {
@@ -44,7 +45,7 @@ public sealed class RuleActivityPage : SettingsPage
         };
 
         var chips = SettingsUi.HStack(6);
-        AutomationProperties.SetName(chips, "Show");
+        AutomationProperties.SetName(chips, Loc.Get("RuleKit_Show"));
         foreach (var o in Outcomes)
         {
             var label = RuleModel.OutcomeLabel(o);
@@ -63,7 +64,7 @@ public sealed class RuleActivityPage : SettingsPage
         tools.Margin = new Thickness(0, 0, 0, 8);
         section.Children.Add(tools);
 
-        _load = new Loader<PagedList>(ctx, "the rule activity", () => FetchAsync(null), Render, notAvailable: "the activity log");
+        _load = new Loader<PagedList>(ctx, Loc.Get("RuleActivity_LoadWhat"), () => FetchAsync(null), Render, notAvailable: Loc.Get("RuleActivity_NotAvailableWhat"));
         section.Children.Add(_load.View);
         _load.Reload();
         _ = LoadRulesAsync();
@@ -133,9 +134,9 @@ public sealed class RuleActivityPage : SettingsPage
     {
         var filtered = _ruleId.Length > 0 || _outcomes.Count > 0;
         if (d.Items.Count == 0)
-            return SettingsUi.Empty(filtered ? "Nothing matches these filters." : "Nothing yet. When a rule acts on new mail, it shows up here.", Glyphs.History);
+            return SettingsUi.Empty(filtered ? Loc.Get("RuleActivity_NoMatch") : Loc.Get("RuleActivity_Empty"), Glyphs.History);
         var list = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetName(list, "Rule activity");
+        AutomationProperties.SetName(list, Loc.Get("RuleActivity_Title"));
         foreach (var a in d.Items) list.Children.Add(Row(a));
         var gen = _gen;
         if (RulePagesKit.ShowOlder(d, () => RulePagesKit.LoadMoreAsync(Ctx, _load, FetchAsync, () => gen == _gen), "activity-more") is { } more)
@@ -152,20 +153,20 @@ public sealed class RuleActivityPage : SettingsPage
         var tone = outcome switch { "done" => Tone.Success, "failed" => Tone.Danger, "simulated" => Tone.Accent, _ => Tone.Neutral };
         var header = RulePagesKit.HeaderLine(summary,
             SettingsUi.Badge(RuleModel.OutcomeLabel(outcome), tone),
-            RuleModel.Str(a, "mode") == "test" && outcome != "simulated" ? SettingsUi.Badge("Test") : null);
+            RuleModel.Str(a, "mode") == "test" && outcome != "simulated" ? SettingsUi.Badge(Loc.Get("Rules_ModeTest")) : null);
 
         var lines = new StackPanel { Spacing = 2 };
         lines.Children.Add(SettingsUi.Caption(RulePagesKit.Subject(a)));
-        lines.Children.Add(SettingsUi.Caption($"from {RuleModel.Str(a, "from")} · {RuleModel.Str(a, "ruleName")}"));
+        lines.Children.Add(SettingsUi.Caption(Loc.Format("RuleActivity_From", RuleModel.Str(a, "from"), RuleModel.Str(a, "ruleName"))));
         if (RuleModel.Str(a, "detail") is { Length: > 0 } detail) lines.Children.Add(RulePagesKit.Detail(detail, outcome == "failed"));
-        if (undone.Length > 0) lines.Children.Add(SettingsUi.Caption($"Undone {SettingsText.InSentence(RulePagesKit.ListDate(a["undoneAt"]))}"));
+        if (undone.Length > 0) lines.Children.Add(SettingsUi.Caption(Loc.Format("RuleActivity_Undone", SettingsText.InSentence(RulePagesKit.ListDate(a["undoneAt"])))));
 
         var side = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         side.Children.Add(RulePagesKit.Time(a["createdAt"]));
         if (RuleModel.Bool(a, "undoable", false) && undone.Length == 0)
         {
-            var b = SettingsUi.AsyncButton("Undo", () => UndoAsync(a), glyph: Glyphs.Undo, id: $"activity-undo-{id}");
-            AutomationProperties.SetName(b, $"Undo: {summary}");
+            var b = SettingsUi.AsyncButton(Loc.Get("RuleActivity_Undo"), () => UndoAsync(a), glyph: Glyphs.Undo, id: $"activity-undo-{id}");
+            AutomationProperties.SetName(b, Loc.Format("RuleActivity_UndoName", summary));
             side.Children.Add(b);
         }
         var row = RulePagesKit.Row(header, lines, side, $"activity-row-{id}", summary);
@@ -180,7 +181,7 @@ public sealed class RuleActivityPage : SettingsPage
         {
             var next = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/activity/{RulePagesKit.Enc(id)}/undo");
             if (next is JsonObject n) _load.Update(d => d.Replace(n));
-            Ctx.Toast($"Undone: {RuleModel.Str(a, "summary")}");
+            Ctx.Toast(Loc.Format("RuleActivity_UndoneToast", RuleModel.Str(a, "summary")));
         }
         catch (Exception e)
         {

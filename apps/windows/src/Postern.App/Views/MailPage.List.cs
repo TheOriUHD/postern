@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Postern.App.Services;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Search;
 using Postern.Core.State;
@@ -67,7 +68,7 @@ public sealed partial class MailPage
         var favorites = state.AllFolders.Where(f => f.Favorite && order.ContainsKey(f.MailboxId))
             .OrderBy(f => order[f.MailboxId]).ThenBy(f => f.SortOrder).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (favorites.Count == 0) return;
-        items.Add(new NavItem { Kind = NavKind.Section, Key = "section:favorites", Label = "Favorites" });
+        items.Add(new NavItem { Kind = NavKind.Section, Key = "section:favorites", Label = Loc.Get("MailNav_Favorites") });
         foreach (var f in favorites)
         {
             var mb = state.Mailbox(f.MailboxId);
@@ -112,7 +113,7 @@ public sealed partial class MailPage
         if (_s.Api is { } api) n = await Settings.RuleQueuePage.AttentionCountAsync(api);
         RuleQueueLink.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         RuleQueueCount.Text = n.ToString("N0", CultureInfo.CurrentCulture);
-        AutomationProperties.SetName(RuleQueueLink, $"Rule mail needs you, {RuleQueueCount.Text}");
+        AutomationProperties.SetName(RuleQueueLink, Loc.Format("MailList_RuleMailAutomation", RuleQueueCount.Text));
     }
 
     private void OnRuleQueueLink(object sender, RoutedEventArgs e) => Settings.SettingsWindow.Open(_s, "rule-queue");
@@ -146,7 +147,7 @@ public sealed partial class MailPage
         if (filter is not null)
         {
             FilterChipDot.Fill = Ui.Brush(filter.Color);
-            FilterChipText.Text = $"Only {filter.Email}";
+            FilterChipText.Text = Loc.Format("MailList_OnlyMailbox", filter.Email);
         }
         UpdateSpectrum();
     }
@@ -187,7 +188,7 @@ public sealed partial class MailPage
                 Height = isActive ? 10 : 6, CornerRadius = new CornerRadius(3), Background = Ui.Brush(m.Color), Opacity = dim ? 0.35 : 1,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTipService.SetToolTip(band, $"{m.Email}: {n.ToString("N0", CultureInfo.CurrentCulture)} unread");
+            ToolTipService.SetToolTip(band, Loc.Format("MailList_BandTip", m.Email, n.ToString("N0", CultureInfo.CurrentCulture)));
             var id = m.Id;
             band.Tapped += (_, _) => PickMailbox(active == id ? null : id);
             Grid.SetColumn(band, i);
@@ -218,7 +219,7 @@ public sealed partial class MailPage
                 },
             };
             ToolTipService.SetToolTip(keyButton, m.Email);
-            AutomationProperties.SetName(keyButton, isActive ? "Show all mailboxes" : $"Show only {m.Email}, {n.ToString("N0", CultureInfo.CurrentCulture)} unread");
+            AutomationProperties.SetName(keyButton, isActive ? Loc.Get("MailList_ShowAllMailboxes") : Loc.Format("MailList_ShowOnlyMailbox", m.Email, n.ToString("N0", CultureInfo.CurrentCulture)));
             AutomationProperties.SetAutomationId(keyButton, "SpectrumKey-" + m.Email);
             keyButton.Click += (_, _) => PickMailbox(active == id ? null : id);
             legend.Children.Add(keyButton);
@@ -284,44 +285,44 @@ public sealed partial class MailPage
         switch (kind)
         {
             case EmptyKind.NoMailboxes:
-                SetEmpty("", "Add a mailbox to get started", "Connect Gmail, Outlook, iCloud or any other mail account. Your mail shows up here.");
-                SetAction("Add a mailbox", ShowAddMailbox);
+                SetEmpty("", Loc.Get("MailList_EmptyNoMailboxesTitle"), Loc.Get("MailList_EmptyNoMailboxesBody"));
+                SetAction(Loc.Get("MailList_AddMailbox"), ShowAddMailbox);
                 break;
             case EmptyKind.Syncing:
             {
                 var busy = feeding.Where(m => m.Status is "connecting" or "backfilling").ToList();
                 var pct = ListModel.SyncPercent(feeding);
-                SetEmpty("", "Downloading your mail", busy.Count == 1
-                    ? $"{busy[0].Email} is {pct}% done. Conversations show up here as they arrive."
-                    : $"{pct}% done. Conversations show up here as they arrive.");
+                SetEmpty("", Loc.Get("MailList_EmptySyncingTitle"), busy.Count == 1
+                    ? Loc.Format("MailList_EmptySyncingOne", busy[0].Email, pct)
+                    : Loc.Format("MailList_EmptySyncingMany", pct));
                 ListEmptyIcon.Visibility = Visibility.Collapsed;
                 ListEmptyProgress.Visibility = Visibility.Visible;
                 ListEmptyProgress.Value = Math.Max(4, pct);
-                AutomationProperties.SetName(ListEmptyProgress, $"Downloading mail, {pct}% done");
+                AutomationProperties.SetName(ListEmptyProgress, Loc.Format("MailNav_DownloadingAutomation", pct));
                 break;
             }
             case EmptyKind.Reconnect:
             {
                 var mb = feeding.FirstOrDefault();
-                SetEmpty("", "This mailbox needs you to sign in again", mb is not null
-                    ? $"{mb.Email} can't get new mail until you reconnect it."
-                    : "Reconnect the mailbox to get new mail.");
-                SetAction("Reconnect", () => Settings.SettingsWindow.Open(_s, mb is null ? "mailboxes" : "mailboxes/reconnect:" + mb.Id));
+                SetEmpty("", Loc.Get("MailList_EmptyReconnectTitle"), mb is not null
+                    ? Loc.Format("MailList_EmptyReconnectBody", mb.Email)
+                    : Loc.Get("MailList_EmptyReconnectBodyNone"));
+                SetAction(Loc.Get("MailList_Reconnect"), () => Settings.SettingsWindow.Open(_s, mb is null ? "mailboxes" : "mailboxes/reconnect:" + mb.Id));
                 break;
             }
             case EmptyKind.Filtered:
-                SetEmpty("", "Nothing here", filter is not null ? $"No conversations from {filter.Email} in this list." : "No conversations in this list.");
-                SetAction("Show all mailboxes", () => OnClearMailboxFilter(this, new RoutedEventArgs()));
+                SetEmpty("", Loc.Get("MailList_EmptyFilteredTitle"), filter is not null ? Loc.Format("MailList_EmptyFilteredBodyMailbox", filter.Email) : Loc.Get("MailList_EmptyFilteredBody"));
+                SetAction(Loc.Get("MailList_ShowAllMailboxes"), () => OnClearMailboxFilter(this, new RoutedEventArgs()));
                 break;
             case EmptyKind.Split:
-                SetEmpty("", "All caught up here", "Nothing new in this section.");
+                SetEmpty("", Loc.Get("MailList_EmptySplitTitle"), Loc.Get("MailList_EmptySplitBody"));
                 break;
             case EmptyKind.Zero:
-                SetEmpty("", "Nothing left to sort", feeding.Count > 1 ? $"Every inbox is clear, all {feeding.Count} of them." : "Your inbox is clear.");
+                SetEmpty("", Loc.Get("MailList_EmptyZeroTitle"), feeding.Count > 1 ? Loc.Format("MailList_EmptyZeroBodyMany", feeding.Count) : Loc.Get("MailList_EmptyZeroBodyOne"));
                 break;
             default:
                 SetEmptyFor(q);
-                if (filter is not null) SetAction("Show all mailboxes", () => OnClearMailboxFilter(this, new RoutedEventArgs()));
+                if (filter is not null) SetAction(Loc.Get("MailList_ShowAllMailboxes"), () => OnClearMailboxFilter(this, new RoutedEventArgs()));
                 break;
         }
         ListEmpty.Visibility = Visibility.Visible;
@@ -366,8 +367,8 @@ public sealed partial class MailPage
         ListMoreRing.IsActive = loading && error is null;
         ListMoreRing.Visibility = loading && error is null ? Visibility.Visible : Visibility.Collapsed;
         ListMoreRetry.Visibility = error is not null ? Visibility.Visible : Visibility.Collapsed;
-        ListMoreText.Text = error is null ? "Loading older conversations"
-            : error.Code == "network" ? "Couldn't load older conversations while offline." : "Couldn't load older conversations.";
+        ListMoreText.Text = error is null ? Loc.Get("MailList_Loading")
+            : error.Code == "network" ? Loc.Get("MailList_LoadMoreOffline") : Loc.Get("MailList_LoadMoreFailed");
         if (error is not null) Log.Info("list: a page failed: " + error.Message);
     }
 

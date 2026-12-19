@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -13,7 +14,7 @@ namespace Postern.App.Views.Settings;
 /// </summary>
 public sealed class AccountPage : SettingsPage
 {
-    private const string Description = "Your account: one sign-in for all your mailboxes, on every device.";
+    private static string Description => Loc.Get("Account_Description");
 
     private readonly StackPanel _online = new() { Spacing = 28 };
     private readonly StackPanel _offline = new() { Spacing = 28 };
@@ -34,22 +35,22 @@ public sealed class AccountPage : SettingsPage
 
     public AccountPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Account", Description);
+        var p = NewPage(Loc.Get("Account_Title"), Description);
         _savedName = Ctx.State.User?.Name ?? "";
         _savedEmail = Ctx.State.User?.Email ?? "";
 
         // ── Profile
-        var profile = SettingsUi.Section(_online, "Profile", id: "account-profile");
+        var profile = SettingsUi.Section(_online, Loc.Get("Account_Profile"), id: "account-profile");
         _name = new TextBox { Text = _savedName, Width = 280 };
-        SettingsUi.WithId(_name, "account-name", "Name");
+        SettingsUi.WithId(_name, "account-name", Loc.Get("Account_Name"));
         _email = new TextBox { Text = _savedEmail, Width = 280, InputScope = AccountKit.Scope(InputScopeNameValue.EmailSmtpAddress) };
-        SettingsUi.WithId(_email, "account-email", "Sign-in email");
-        _emailPw = AccountKit.Password("Current password", "account-email-password");
-        _emailPwCard = SettingsUi.Card("Current password", "Needed to change the sign-in email.", _emailPw);
+        SettingsUi.WithId(_email, "account-email", Loc.Get("Account_SignInEmail"));
+        _emailPw = AccountKit.Password(Loc.Get("Account_CurrentPassword"), "account-email-password");
+        _emailPwCard = SettingsUi.Card(Loc.Get("Account_CurrentPassword"), Loc.Get("Account_CurrentPasswordHint"), _emailPw);
         _emailPwCard.Visibility = Visibility.Collapsed;
-        _saveProfile = SettingsUi.Button("Save", () => _ = SaveProfileAsync(), ButtonKind.Accent, id: "account-profile-save");
-        profile.Children.Add(SettingsUi.Card("Name", null, _name));
-        profile.Children.Add(SettingsUi.Card("Sign-in email", null, _email));
+        _saveProfile = SettingsUi.Button(Loc.Get("Account_Save"), () => _ = SaveProfileAsync(), ButtonKind.Accent, id: "account-profile-save");
+        profile.Children.Add(SettingsUi.Card(Loc.Get("Account_Name"), null, _name));
+        profile.Children.Add(SettingsUi.Card(Loc.Get("Account_SignInEmail"), null, _email));
         profile.Children.Add(_emailPwCard);
         profile.Children.Add(AccountKit.EndRow(_saveProfile));
         _name.TextChanged += (s, e) => UpdateProfile();
@@ -57,12 +58,12 @@ public sealed class AccountPage : SettingsPage
         foreach (var box in new UIElement[] { _name, _email, _emailPw }) SettingsUi.OnEnter(box, () => _ = SaveProfileAsync());
 
         // ── Password
-        var pw = SettingsUi.Section(_online, "Password", "Changing it signs out your other devices.", id: "account-password");
-        _cur = AccountKit.Password("Current password", "account-password-current");
-        _next = AccountKit.Password("New password", "account-password-new");
-        _changePw = SettingsUi.Button("Change password", () => _ = ChangePasswordAsync(), ButtonKind.Accent, id: "account-password-change");
-        pw.Children.Add(SettingsUi.Card("Current password", null, _cur));
-        pw.Children.Add(SettingsUi.Card("New password", "At least 10 characters.", _next));
+        var pw = SettingsUi.Section(_online, Loc.Get("Account_Password"), Loc.Get("Account_PasswordHint"), id: "account-password");
+        _cur = AccountKit.Password(Loc.Get("Account_CurrentPassword"), "account-password-current");
+        _next = AccountKit.Password(Loc.Get("Account_NewPassword"), "account-password-new");
+        _changePw = SettingsUi.Button(Loc.Get("Account_ChangePassword"), () => _ = ChangePasswordAsync(), ButtonKind.Accent, id: "account-password-change");
+        pw.Children.Add(SettingsUi.Card(Loc.Get("Account_CurrentPassword"), null, _cur));
+        pw.Children.Add(SettingsUi.Card(Loc.Get("Account_NewPassword"), Loc.Get("Account_NewPasswordHint"), _next));
         pw.Children.Add(AccountKit.EndRow(_changePw));
         _cur.PasswordChanged += (s, e) => UpdatePassword();
         _next.PasswordChanged += (s, e) => UpdatePassword();
@@ -70,20 +71,20 @@ public sealed class AccountPage : SettingsPage
         SettingsUi.OnEnter(_next, () => _ = ChangePasswordAsync());
 
         // ── Your data
-        var data = SettingsUi.Section(_online, "Your data", id: "account-data");
-        _export = SettingsUi.Button("Download", () => _ = ExportAsync(), glyph: Glyphs.Download, id: "account-export");
-        data.Children.Add(SettingsUi.Card("Export settings", "A file with your mailboxes (without passwords), identities, rules, templates and settings.", _export, Glyphs.Download));
+        var data = SettingsUi.Section(_online, Loc.Get("Account_YourData"), id: "account-data");
+        _export = SettingsUi.Button(Loc.Get("Account_Download"), () => _ = ExportAsync(), glyph: Glyphs.Download, id: "account-export");
+        data.Children.Add(SettingsUi.Card(Loc.Get("Account_ExportTitle"), Loc.Get("Account_ExportDescription"), _export, Glyphs.Download));
         data.Children.Add(SignOutCard("account-signout"));
 
         // ── Delete account
-        var del = SettingsUi.Section(_online, "Delete account", danger: true, id: "account-delete-section");
-        del.Children.Add(SettingsUi.Card("Delete your account and everything in it",
-            "Removes your account, mailbox sign-ins and settings from your Hub and signs out every device. Nothing is deleted at your mail providers.",
-            SettingsUi.Button("Delete account…", () => _ = DeleteAccountAsync(), ButtonKind.Danger, id: "account-delete"), Glyphs.Delete, danger: true));
+        var del = SettingsUi.Section(_online, Loc.Get("Account_DeleteSection"), danger: true, id: "account-delete-section");
+        del.Children.Add(SettingsUi.Card(Loc.Get("Account_DeleteTitle"),
+            Loc.Get("Account_DeleteDescription"),
+            SettingsUi.Button(Loc.Get("Account_DeleteButton"), () => _ = DeleteAccountAsync(), ButtonKind.Danger, id: "account-delete"), Glyphs.Delete, danger: true));
 
         // ── Hub away (this computer gets mail itself): only signing out works.
         var off = SettingsUi.Section(_offline, null);
-        off.Children.Add(SettingsUi.HubOffline(Ctx, "Your profile, password and account data are kept on your Hub"));
+        off.Children.Add(SettingsUi.HubOffline(Ctx, Loc.Get("Account_HubAwayWhat")));
         SettingsUi.Section(_offline, null).Children.Add(SignOutCard("account-signout-offline"));
 
         p.Body.Children.Add(_online);
@@ -142,11 +143,11 @@ public sealed class AccountPage : SettingsPage
                 _emailPw.Password = "";
                 var (n, m) = (_savedName, _savedEmail);
                 Ctx.Session.UpdateUser(x => x with { Name = n, Email = m });
-                Ctx.Saved("Profile saved");
+                Ctx.Saved(Loc.Get("Account_ProfileSaved"));
             }
             catch (Exception e)
             {
-                Ctx.Toast($"Your profile wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+                Ctx.Toast(Loc.Format("Account_ProfileNotSaved", SettingsText.ErrorText(e)), error: true);
             }
         });
         _busyProfile = false;
@@ -174,11 +175,11 @@ public sealed class AccountPage : SettingsPage
                 await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/account/password", body);
                 _cur.Password = "";
                 _next.Password = "";
-                Ctx.Toast("Password changed. Your other devices were signed out.");
+                Ctx.Toast(Loc.Get("Account_PasswordChanged"));
             }
             catch (Exception e)
             {
-                Ctx.Toast($"Your password wasn't changed. {SettingsText.ErrorText(e)}", error: true);
+                Ctx.Toast(Loc.Format("Account_PasswordNotChanged", SettingsText.ErrorText(e)), error: true);
             }
         });
         _busyPw = false;
@@ -192,27 +193,27 @@ public sealed class AccountPage : SettingsPage
         if (_busyExport) return;
         _busyExport = true;
         // DownloadToFileAsync says where the file went, or why it wasn't saved.
-        await AccountKit.Busy(_export, () => Ctx.DownloadToFileAsync("/api/v1/account/export", $"postern-export-{DateTime.UtcNow:yyyy-MM-dd}.json", ".json", "JSON file"));
+        await AccountKit.Busy(_export, () => Ctx.DownloadToFileAsync("/api/v1/account/export", $"postern-export-{DateTime.UtcNow:yyyy-MM-dd}.json", ".json", Loc.Get("Account_JsonFile")));
         _busyExport = false;
         _export.IsEnabled = true;
     }
 
     private Border SignOutCard(string id) =>
-        SettingsUi.Card("Sign out", "Signs this computer out and removes the mail saved on it.",
-            SettingsUi.Button("Sign out…", () => _ = AccountKit.SignOutAsync(Ctx), id: id), Glyphs.SignOut);
+        SettingsUi.Card(Loc.Get("Account_SignOutTitle"), Loc.Get("Account_SignOutDescription"),
+            SettingsUi.Button(Loc.Get("Account_SignOutButton"), () => _ = AccountKit.SignOutAsync(Ctx), id: id), Glyphs.SignOut);
 
     // ───────────────────────────── delete ──
 
     private async Task DeleteAccountAsync()
     {
-        var pw = AccountKit.Password("Password", "account-delete-password");
+        var pw = AccountKit.Password(Loc.Get("Account_Password"), "account-delete-password");
         pw.Width = double.NaN;
         var err = SettingsUi.FieldError(null, "account-delete-error");
         var content = SettingsUi.VStack(12,
-            SettingsUi.Text("This can't be undone. Enter your password to confirm."),
-            AccountKit.Field("Password", pw),
+            SettingsUi.Text(Loc.Get("Account_DeleteDialogBody")),
+            AccountKit.Field(Loc.Get("Account_Password"), pw),
             err);
-        var d = SettingsUi.Dialog("Delete your account?", content, "Delete account", danger: true);
+        var d = SettingsUi.Dialog(Loc.Get("Account_DeleteDialogTitle"), content, Loc.Get("Account_DeleteSection"), danger: true);
         SettingsUi.WithId(d, "account-delete-dialog");
         d.IsPrimaryButtonEnabled = false;
         var busy = false;
@@ -236,7 +237,7 @@ public sealed class AccountPage : SettingsPage
             catch (Exception e)
             {
                 busy = false;
-                SettingsUi.SetError(err, $"Your account wasn't deleted. {SettingsText.ErrorText(e)}");
+                SettingsUi.SetError(err, Loc.Format("Account_DeleteNotDeleted", SettingsText.ErrorText(e)));
                 return false;
             }
             busy = false;
@@ -356,10 +357,9 @@ internal static class AccountKit
     public static async Task SignOutAsync(SettingsContext ctx)
     {
         var pending = ctx.State.Hub?.PendingChanges ?? 0;
-        var body = "The mail saved on this computer is removed. Nothing is deleted from your mailboxes.";
-        if (pending > 0) body += " " + SettingsText.Plural(pending, "{n} change that hasn't been sent yet will be lost.", "{n} changes that haven't been sent yet will be lost.");
+        var body = pending > 0 ? Loc.Plural("AccountKit_SignOutBodyPending", pending) : Loc.Get("AccountKit_SignOutBody");
         var err = SettingsUi.FieldError(null, "signout-error");
-        var d = SettingsUi.Dialog("Sign out?", SettingsUi.VStack(12, SettingsUi.Text(body), err), "Sign out", danger: true);
+        var d = SettingsUi.Dialog(Loc.Get("AccountKit_SignOutTitle"), SettingsUi.VStack(12, SettingsUi.Text(body), err), Loc.Get("Account_SignOutTitle"), danger: true);
         SettingsUi.WithId(d, "signout-dialog");
         var busy = false;
         d.Closing += (s, e) =>
@@ -377,7 +377,7 @@ internal static class AccountKit
             }
             catch (Exception e)
             {
-                SettingsUi.SetError(err, $"Couldn't sign out. {SettingsText.ErrorText(e)}");
+                SettingsUi.SetError(err, Loc.Format("AccountKit_SignOutError", SettingsText.ErrorText(e)));
                 return false;
             }
             finally

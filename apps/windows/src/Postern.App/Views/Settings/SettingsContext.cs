@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Postern.App.Services;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using Postern.Core.State;
 using Windows.ApplicationModel.DataTransfer;
@@ -45,7 +46,7 @@ public sealed class SettingsContext
     private SettingsWindow? Host => _window as SettingsWindow;
 
     public AppSession Session { get; }
-    public PosternApiClient Api => Session.Api ?? throw new PosternApiException(null, "network", "Not connected yet.");
+    public PosternApiClient Api => Session.Api ?? throw new PosternApiException(null, "network", Loc.Get("SettingsCtx_NotConnected"));
     public MailState State => Session.State;
     public DispatcherQueue Ui => _window.DispatcherQueue;
     public Window Window => _window;
@@ -116,7 +117,7 @@ public sealed class SettingsContext
                 if (account is not null) foreach (var (k, _) in account) Account[k] = prevA[k]?.DeepClone();
                 if (device is not null) foreach (var (k, _) in device) Device[k] = prevD[k]?.DeepClone();
             }
-            Toast($"That setting wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Toast(Loc.Format("SettingsCtx_SettingNotSaved", SettingsText.ErrorText(e)), error: true);
         }
         ApplyAppEffects();
         if (account?.ContainsKey("theme") == true) ApplyTheme();
@@ -151,7 +152,7 @@ public sealed class SettingsContext
         (_toast ?? Host!.ShowToast)(message, actionLabel, action, error, milliseconds ?? (error ? 7000 : action is not null ? 6000 : 4000));
 
     /// <summary>The quiet confirmation after a text field or form was saved.</summary>
-    public void Saved(string message = "Saved") => Toast(message, milliseconds: 1800);
+    public void Saved(string? message = null) => Toast(message ?? Loc.Get("SettingsCtx_Saved"), milliseconds: 1800);
 
     /// <summary>Shows a ContentDialog over this window (one at a time) and returns the button pressed.</summary>
     public async Task<ContentDialogResult> ShowDialogAsync(ContentDialog d)
@@ -172,8 +173,9 @@ public sealed class SettingsContext
     }
 
     /// <summary>A yes/no confirmation. The primary button is the action ("Delete"); Cancel is the default.</summary>
-    public async Task<bool> ConfirmAsync(string title, string body, string primary, bool danger = false, string cancel = "Cancel")
+    public async Task<bool> ConfirmAsync(string title, string body, string primary, bool danger = false, string? cancel = null)
     {
+        cancel ??= Loc.Get("SettingsUi_Cancel");
         var d = new ContentDialog
         {
             Title = title,
@@ -217,12 +219,16 @@ public sealed class SettingsContext
         }
         catch (Exception e)
         {
-            Toast($"Couldn't open {url}. {e.Message}", error: true);
+            Toast(Loc.Format("SettingsCtx_CouldntOpen", url, e.Message), error: true);
         }
     }
 
-    public void Copy(string text, string? message = "Copied")
+    /// <summary>The default for <see cref="Copy"/>'s message: "Copied" in the current language (null shows no message).</summary>
+    public const string CopiedDefault = "\u0001copied";
+
+    public void Copy(string text, string? message = CopiedDefault)
     {
+        if (message == CopiedDefault) message = Loc.Get("SettingsCtx_Copied");
         var p = new DataPackage();
         p.SetText(text);
         Clipboard.SetContent(p);
@@ -250,12 +256,12 @@ public sealed class SettingsContext
                 s.SetLength(0);
                 await Api.DownloadAsync(apiPath, s);
             }
-            Toast($"Saved {file.Name}");
+            Toast(Loc.Format("SettingsCtx_FileSaved", file.Name));
             return true;
         }
         catch (Exception e)
         {
-            Toast($"That wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Toast(Loc.Format("SettingsUi_NotSaved", SettingsText.ErrorText(e)), error: true);
             return false;
         }
     }

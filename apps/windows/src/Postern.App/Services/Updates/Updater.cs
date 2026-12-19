@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.UI.Dispatching;
 using Postern.App.Services.Desktop;
 using Postern.Core.Updates;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services.Updates;
 
@@ -84,13 +85,13 @@ public sealed partial class Updater
 #if DEBUG
         if (string.IsNullOrWhiteSpace(env))
         {
-            Off("Development builds don't update themselves.");
+            Off(Loc.Get("Update_DevBuild"));
             return;
         }
 #endif
         if (UpdateFeed.Base(env) is not { } feed)
         {
-            Off($"{UpdateFeed.EnvironmentVariable} isn't a web address, so Postern can't check for updates.");
+            Off(Loc.Format("Update_FeedNotUrl", UpdateFeed.EnvironmentVariable));
             return;
         }
         var installed = Installation.InstalledFolder();
@@ -203,8 +204,8 @@ public sealed partial class Updater
         {
             LastChecked = DateTimeOffset.Now;
             Log.Info("update: " + e);
-            if (_staged is not null) Set(UpdateState.Ready, "The update check didn't finish. Postern will try again later.");
-            else Set(UpdateState.Failed, "The update check didn't finish. Postern will try again later.");
+            if (_staged is not null) Set(UpdateState.Ready, Loc.Get("Update_CheckUnfinished"));
+            else Set(UpdateState.Failed, Loc.Get("Update_CheckUnfinished"));
         }
         finally
         {
@@ -320,7 +321,7 @@ public sealed partial class Updater
         State = UpdateState.Ready;
         if (attempt == s.VersionText)
         {
-            Problem = $"The update to {s.VersionText} didn't install. Restart Postern to try again.";
+            Problem = Loc.Format("Update_NotInstalled", s.VersionText);
             Log.Info($"update: the last installer for {s.VersionText} didn't finish (still on {Installation.VersionText})");
         }
         else Log.Info($"update: {s.VersionText} is downloaded and waiting");

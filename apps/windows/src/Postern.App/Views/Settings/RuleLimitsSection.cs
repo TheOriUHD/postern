@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using static Postern.App.Views.Settings.SettingsUi;
 
@@ -48,7 +49,7 @@ public sealed class RuleOpenAlerts
         var open = _alerts.Where(a => RuleModel.Str(a, "dismissedAt").Length == 0).ToList();
         View.Visibility = open.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (open.Count == 0) return;
-        var sec = Section(View, "Needs your attention");
+        var sec = Section(View, Loc.Get("Rules_AlertsTitle"));
         foreach (var a in open)
         {
             var id = RuleModel.Str(a, "id");
@@ -59,14 +60,14 @@ public sealed class RuleOpenAlerts
             if (kind == "queue_needs_attention" || RuleModel.Str(a, "outboundId").Length > 0)
             {
                 desc.Children.Add(Caption(" · "));
-                desc.Children.Add(Link("Open the sending queue", () => _ctx.Navigate("rule-queue"), id: $"rules-alert-queue-{id}"));
+                desc.Children.Add(Link(Loc.Get("Rules_AlertQueue"), () => _ctx.Navigate("rule-queue"), id: $"rules-alert-queue-{id}"));
             }
             if (kind == "mailbox_needs_signin")
             {
                 desc.Children.Add(Caption(" · "));
-                desc.Children.Add(Link("Open mailboxes", () => _ctx.Navigate("mailboxes"), id: $"rules-alert-mailboxes-{id}"));
+                desc.Children.Add(Link(Loc.Get("Rules_AlertMailboxes"), () => _ctx.Navigate("mailboxes"), id: $"rules-alert-mailboxes-{id}"));
             }
-            var dismiss = Button("Dismiss", () => _ = DismissAsync(a), ButtonKind.Subtle, id: $"rules-alert-dismiss-{id}");
+            var dismiss = Button(Loc.Get("Rules_AlertDismiss"), () => _ = DismissAsync(a), ButtonKind.Subtle, id: $"rules-alert-dismiss-{id}");
             sec.Children.Add(Card(RuleModel.Str(a, "message"), desc, dismiss, Glyphs.Warning, id: $"rules-alert-{id}"));
         }
     }
@@ -129,8 +130,8 @@ public sealed class RuleLimitsSection
         if (data is null)
         {
             View.Children.Clear();
-            var sec = Section(View, "Limits and storage");
-            if (error is not null) sec.Children.Add(LoadError("the rule settings", error, retry));
+            var sec = Section(View, Loc.Get("RuleLimits_Title"));
+            if (error is not null) sec.Children.Add(LoadError(Loc.Get("RuleLimits_LoadWhat"), error, retry));
             else sec.Children.Add(Spinner(16));
             return;
         }
@@ -149,26 +150,26 @@ public sealed class RuleLimitsSection
     {
         View.Children.Clear();
         var s = Current;
-        var sec = Section(View, "Limits and storage", "Rules that send mail stop at these limits. The mail waits in the sending queue, and you get an alert.");
-        sec.Children.Add(NumberCard("rl-per-rule", "Per rule, each day", null, N(Limits(s), "perRulePerDay"), "messages", 100_000, v => SetLimit("perRulePerDay", v)));
-        sec.Children.Add(NumberCard("rl-per-mb", "Per mailbox, each day", null, N(Limits(s), "perMailboxPerDay"), "messages", 100_000, v => SetLimit("perMailboxPerDay", v)));
-        sec.Children.Add(NumberCard("rl-breaker", "Pause sending after", "More than this many in one minute pauses a mailbox's rule mail.", N(Limits(s), "breakerPerMinute"), "a minute", 100_000, v => SetLimit("breakerPerMinute", v)));
-        sec.Children.Add(NumberCard("rl-pause", "Pause for", null, N(Limits(s), "breakerPauseMinutes"), "minutes", 100_000, v => SetLimit("breakerPauseMinutes", v)));
-        sec.Children.Add(NumberCard("rl-keep", "Keep removed mail for", "Copies of redirected mail and mail deleted for good. Captured mail stays until you delete it.", N(s, "custodyRetentionDays"), "days", 3650, v => Set("custodyRetentionDays", v)));
-        sec.Children.Add(NumberCard("rl-log", "Keep the activity log for", null, N(s, "activityRetentionDays"), "days", 3650, v => Set("activityRetentionDays", v)));
+        var sec = Section(View, Loc.Get("RuleLimits_Title"), Loc.Get("RuleLimits_Desc"));
+        sec.Children.Add(NumberCard("rl-per-rule", Loc.Get("RuleLimits_PerRule"), null, N(Limits(s), "perRulePerDay"), Loc.Get("RuleLimits_UnitMessages"), 100_000, v => SetLimit("perRulePerDay", v)));
+        sec.Children.Add(NumberCard("rl-per-mb", Loc.Get("RuleLimits_PerMailbox"), null, N(Limits(s), "perMailboxPerDay"), Loc.Get("RuleLimits_UnitMessages"), 100_000, v => SetLimit("perMailboxPerDay", v)));
+        sec.Children.Add(NumberCard("rl-breaker", Loc.Get("RuleLimits_Breaker"), Loc.Get("RuleLimits_BreakerHint"), N(Limits(s), "breakerPerMinute"), Loc.Get("RuleLimits_UnitPerMinute"), 100_000, v => SetLimit("breakerPerMinute", v)));
+        sec.Children.Add(NumberCard("rl-pause", Loc.Get("RuleLimits_Pause"), null, N(Limits(s), "breakerPauseMinutes"), Loc.Get("RuleLimits_UnitMinutes"), 100_000, v => SetLimit("breakerPauseMinutes", v)));
+        sec.Children.Add(NumberCard("rl-keep", Loc.Get("RuleLimits_Keep"), Loc.Get("RuleLimits_KeepHint"), N(s, "custodyRetentionDays"), Loc.Get("RuleLimits_UnitDays"), 3650, v => Set("custodyRetentionDays", v)));
+        sec.Children.Add(NumberCard("rl-log", Loc.Get("RuleLimits_Log"), null, N(s, "activityRetentionDays"), Loc.Get("RuleLimits_UnitDays"), 3650, v => Set("activityRetentionDays", v)));
 
         var tz = RuleModel.Str(s, "timeZone");
         var zones = TimeZones();
         if (tz.Length > 0 && !zones.Contains(tz)) zones.Insert(0, tz);
-        var items = new List<(string, string)> { ("", "Your Hub's time zone") };
+        var items = new List<(string, string)> { ("", Loc.Get("RuleLimits_HubZone")) };
         items.AddRange(zones.Select(z => (z, z.Replace('_', ' '))));
-        var combo = Choice(items, tz, v => Set("timeZone", v), "Time zone for “Time received”", "rl-tz", 240);
-        sec.Children.Add(Card("Time zone for “Time received”", null, combo, Glyphs.Globe));
+        var combo = Choice(items, tz, v => Set("timeZone", v), Loc.Get("RuleLimits_Zone"), "rl-tz", 240);
+        sec.Children.Add(Card(Loc.Get("RuleLimits_Zone"), null, combo, Glyphs.Globe));
 
-        _invalid = FieldError("Use whole numbers of 1 or more.", "rl-invalid");
+        _invalid = FieldError(Loc.Get("RuleLimits_Invalid"), "rl-invalid");
         _invalid.VerticalAlignment = VerticalAlignment.Center;
-        _cancel = Button("Cancel", Cancel, id: "rl-cancel");
-        _save = AsyncButton("Save", SaveAsync, ButtonKind.Accent, id: "rl-save");
+        _cancel = Button(Loc.Get("RuleLimits_Cancel"), Cancel, id: "rl-cancel");
+        _save = AsyncButton(Loc.Get("RuleLimits_Save"), SaveAsync, ButtonKind.Accent, id: "rl-save");
         _footer = HStack(8, _invalid, _cancel, _save);
         _footer.HorizontalAlignment = HorizontalAlignment.Right;
         _footer.Margin = new Thickness(0, 8, 0, 0);
@@ -279,7 +280,7 @@ public sealed class RuleLimitsSection
         catch (Exception e)
         {
             var fe = SettingsText.ParseFieldError(e);
-            _ctx.Toast($"That wasn't saved. {(fe is { } f ? f.Message : SettingsText.ErrorText(e))}", error: true);
+            _ctx.Toast(Loc.Format("Rules_NotSaved", fe is { } f ? f.Message : SettingsText.ErrorText(e)), error: true);
         }
         finally
         {

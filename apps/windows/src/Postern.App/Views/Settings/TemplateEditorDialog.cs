@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -16,17 +17,17 @@ public static class TemplateEditorDialog
     /// <summary>Opens the editor for a new template (null) or an existing one; returns the saved template, or null when cancelled.</summary>
     public static async Task<JsonObject?> ShowAsync(SettingsContext ctx, JsonObject? tpl)
     {
-        var name = new TextBox { Header = "Name", Text = RuleModel.Str(tpl, "name") };
-        SettingsUi.WithId(name, "templates-editor-name", "Name");
+        var name = new TextBox { Header = Loc.Get("Templates_Name"), Text = RuleModel.Str(tpl, "name") };
+        SettingsUi.WithId(name, "templates-editor-name", Loc.Get("Templates_Name"));
         var shortcut = new TextBox
         {
-            Header = new TextBlock { Text = "Shortcut", FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI Variable Text, Segoe UI") },
+            Header = new TextBlock { Text = Loc.Get("Templates_Shortcut"), FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI Variable Text, Segoe UI") },
             Text = RuleModel.Str(tpl, "shortcut"),
-            PlaceholderText = ";thanks",
+            PlaceholderText = Loc.Get("Templates_ShortcutExample"),
             FontFamily = new FontFamily("Cascadia Mono, Consolas"),
             IsSpellCheckEnabled = false,
         };
-        SettingsUi.WithId(shortcut, "templates-editor-shortcut", "Shortcut");
+        SettingsUi.WithId(shortcut, "templates-editor-shortcut", Loc.Get("Templates_Shortcut"));
         shortcut.TextChanged += (_, _) =>
         {
             // No spaces in a shortcut (web: the field drops them as you type).
@@ -36,10 +37,10 @@ public static class TemplateEditorDialog
             shortcut.Text = clean;
             shortcut.SelectionStart = Math.Min(clean.Length, Math.Max(0, at - 1));
         };
-        var subject = new TextBox { Header = "Subject (optional)", Text = RuleModel.Str(tpl, "subject") };
-        SettingsUi.WithId(subject, "templates-editor-subject", "Subject (optional)");
+        var subject = new TextBox { Header = Loc.Get("Templates_Subject"), Text = RuleModel.Str(tpl, "subject") };
+        SettingsUi.WithId(subject, "templates-editor-subject", Loc.Get("Templates_Subject"));
         var editor = new HtmlEditor(ctx, tpl is null ? "" : RuleModel.Str(tpl, "html"), "", 260, "templates-editor-text");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(editor, "Text");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(editor, Loc.Get("Templates_Text"));
         var error = SettingsUi.Info(null, "", InfoBarSeverity.Error, id: "templates-editor-error");
         error.IsOpen = false;
 
@@ -49,10 +50,10 @@ public static class TemplateEditorDialog
         top.Children.Add(name);
         Grid.SetColumn(shortcut, 1);
         top.Children.Add(shortcut);
-        var textLabel = SettingsUi.Text("Text");
+        var textLabel = SettingsUi.Text(Loc.Get("Templates_Text"));
         var body = SettingsUi.VStack(14, error, top, subject, SettingsUi.VStack(6, textLabel, editor));
 
-        var d = SettingsUi.Dialog(tpl is null ? "New template" : "Edit template", body, "Save", width: 640);
+        var d = SettingsUi.Dialog(Loc.Get(tpl is null ? "Templates_New" : "Templates_EditTitle"), body, Loc.Get("Templates_Save"), width: 640);
         SettingsUi.WithId(d, "templates-editor");
         void Sync() => d.IsPrimaryButtonEnabled = name.Text.Trim().Length > 0;
         name.TextChanged += (_, _) => Sync();
@@ -95,7 +96,7 @@ public static class TemplateEditorDialog
             }
             catch (Exception e)
             {
-                error.Message = $"The template wasn't saved. {SettingsText.ErrorText(e)}";
+                error.Message = Loc.Format("Templates_SaveFailed", SettingsText.ErrorText(e));
                 error.IsOpen = true;
                 args.Cancel = true;
             }
@@ -107,7 +108,7 @@ public static class TemplateEditorDialog
         };
 
         await ctx.ShowDialogAsync(d);
-        if (saved is not null) ctx.Saved("Template saved");
+        if (saved is not null) ctx.Saved(Loc.Get("Templates_Saved"));
         return saved;
     }
 }

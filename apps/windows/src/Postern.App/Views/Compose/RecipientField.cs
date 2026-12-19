@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Windows.System;
 
@@ -196,7 +197,7 @@ internal sealed class RecipientField : Grid
             VerticalAlignment = VerticalAlignment.Center,
             IsTabStop = false,
         };
-        AutomationProperties.SetName(x, "Remove " + a.Email);
+        AutomationProperties.SetName(x, Loc.Format("Compose_RemoveFile", a.Email));
         AutomationProperties.SetAutomationId(x, _id + "ChipRemove");
         x.Click += (_, _) => Remove(a);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -213,7 +214,7 @@ internal sealed class RecipientField : Grid
         _brushes.Set(chip, Border.BackgroundProperty, valid ? "ControlFillColorSecondaryBrush" : "SystemFillColorCriticalBackgroundBrush");
         _brushes.Set(chip, Border.BorderBrushProperty, valid ? "ControlStrokeColorDefaultBrush" : "SystemFillColorCriticalBrush");
         if (!valid) _brushes.Set(text, TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
-        ToolTipService.SetToolTip(chip, valid ? Addresses.Format(a) : $"“{a.Email}” is not an email address. Click to fix it.");
+        ToolTipService.SetToolTip(chip, valid ? Addresses.Format(a) : Loc.Format("Compose_ChipInvalid", a.Email));
         AutomationProperties.SetAutomationId(chip, _id + "Chip");
         AutomationProperties.SetName(chip, a.Email);
         chip.Tapped += (_, e) =>

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using static Postern.App.Views.Settings.SettingsUi;
 
@@ -31,14 +32,14 @@ public sealed partial class RuleEditorPage
         var head = new Grid { ColumnSpacing = 8 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(HStack(8, Icon(Glyphs.Flask, 16), Strong("Test against recent mail")));
+        head.Children.Add(HStack(8, Icon(Glyphs.Flask, 16), Strong(Loc.Get("RuleTest_Title"))));
         Grid.SetColumn(_testRing, 1);
         head.Children.Add(_testRing);
         var sp = new StackPanel { Spacing = 10 };
         sp.Children.Add(head);
         sp.Children.Add(_testBody);
         _testPanel = CardBorder(sp);
-        WithId(_testPanel, "rule-test", "Test against recent mail");
+        WithId(_testPanel, "rule-test", Loc.Get("RuleTest_Title"));
         AutomationProperties.SetLiveSetting(_testBody, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         RenderTest();
     }
@@ -103,12 +104,12 @@ public sealed partial class RuleEditorPage
             if (SettingsText.ParseFieldError(e) is { } fe)
             {
                 _test = new Dictionary<string, string> { [RuleModel.FieldKeyForPath(_d, fe.Path)] = fe.Message };
-                _testError = "Fix the marked field to see what the rule catches.";
+                _testError = Loc.Get("RuleTest_FixField");
                 RefreshView();
             }
             else
             {
-                _testError = SettingsText.ErrorText(e, "The test didn't run. Try again.");
+                _testError = SettingsText.ErrorText(e, Loc.Get("RuleTest_DidntRun"));
             }
         }
         finally
@@ -135,12 +136,12 @@ public sealed partial class RuleEditorPage
         }
         if (!RuleModel.Testable(_d))
         {
-            _testBody.Children.Add(Caption("Add a condition to see which of your recent messages it catches. Nothing is changed."));
+            _testBody.Children.Add(Caption(Loc.Get("RuleTest_AddCondition")));
             return;
         }
         if (_result is null)
         {
-            _testBody.Children.Add(Caption("Checking your recent mail…"));
+            _testBody.Children.Add(Caption(Loc.Get("RuleTest_Checking")));
             return;
         }
         var messages = RuleModel.ObjList(_result["messages"]);
@@ -148,16 +149,16 @@ public sealed partial class RuleEditorPage
         {
             var n = (long)(RuleModel.Num(_result["count"]) ?? 0);
             _testBody.Children.Add(BigCount(n));
-            _testBody.Children.Add(Caption(SettingsText.Plural(n, "{n} conversation matches.", "{n} conversations match.")));
+            _testBody.Children.Add(Caption(Loc.Plural("RuleTest_Matches", n)));
             return;
         }
         var matched = messages.Where(m => RuleModel.Bool(m, "matched", false)).ToList();
         var undecided = messages.Count(m => RuleModel.Bool(m, "undecided", false));
         var scanned = (long)(RuleModel.Num(_result["scanned"]) ?? messages.Count);
         _testBody.Children.Add(BigCount(matched.Count));
-        _testBody.Children.Add(Caption($"of your last {SettingsText.Count(scanned)} messages match. Nothing was changed."));
+        _testBody.Children.Add(Caption(Loc.Format("RuleTest_OfLast", SettingsText.Count(scanned))));
         if (undecided > 0)
-            _testBody.Children.Add(Caption(SettingsText.Plural(undecided, "{n} message needs its text to decide, which didn't load in time.", "{n} messages need their text to decide, which didn't load in time.")));
+            _testBody.Children.Add(Caption(Loc.Plural("RuleTest_Undecided", undecided)));
         var shown = _showAll ? messages : matched;
         if (shown.Count > 0)
         {
@@ -166,7 +167,7 @@ public sealed partial class RuleEditorPage
             foreach (var m in shown) list.Children.Add(Sample(m));
             _testBody.Children.Add(list);
         }
-        var toggle = Link(_showAll ? "Show only matches" : $"Show all {SettingsText.Count(messages.Count)} messages", () =>
+        var toggle = Link(_showAll ? Loc.Get("RuleTest_OnlyMatches") : Loc.Format("RuleTest_ShowAll", SettingsText.Count(messages.Count)), () =>
         {
             _showAll = !_showAll;
             RenderTest();
@@ -198,14 +199,14 @@ public sealed partial class RuleEditorPage
         top.Children.Add(date);
         sp.Children.Add(top);
         var subject = RuleModel.Str(m, "subject");
-        sp.Children.Add(Text(subject.Length > 0 ? subject : "(no subject)", "BodyTextBlockStyle", wrap: false));
+        sp.Children.Add(Text(subject.Length > 0 ? subject : Loc.Get("RuleKit_NoSubject"), "BodyTextBlockStyle", wrap: false));
         if (isMatch)
         {
             foreach (var a in RuleModel.ObjList(m["actions"]))
             {
                 var skipped = RuleModel.Str(a, "outcome") == "skipped";
                 var line = "· " + RuleModel.Str(a, "summary");
-                if (skipped) line += " · " + (RuleModel.Str(a, "detail") is { Length: > 0 } det ? det : "skipped");
+                if (skipped) line += " · " + (RuleModel.Str(a, "detail") is { Length: > 0 } det ? det : Loc.Get("RuleTest_Skipped"));
                 var t = Caption(line);
                 if (skipped) t.Opacity = 0.7;
                 sp.Children.Add(t);
@@ -213,7 +214,7 @@ public sealed partial class RuleEditorPage
         }
         else
         {
-            sp.Children.Add(Caption(RuleModel.Bool(m, "undecided", false) ? "Can't tell yet" : "No match"));
+            sp.Children.Add(Caption(RuleModel.Bool(m, "undecided", false) ? Loc.Get("RuleTest_CantTell") : Loc.Get("RuleTest_NoMatch")));
         }
         AutomationProperties.SetName(sp, $"{who}, {subject}");
         return sp;

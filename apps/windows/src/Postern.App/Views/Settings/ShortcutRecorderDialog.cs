@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using Windows.System;
 using Windows.UI.Core;
@@ -78,14 +79,14 @@ internal static class ShortcutRecorderDialog
             Background = SettingsUi.Res("ControlFillColorSecondaryBrush"),
         };
         var catcher = new UserControl { Content = surface, IsTabStop = true, UseSystemFocusVisuals = true };
-        AutomationProperties.SetName(catcher, "Press the keys… Esc cancels");
+        AutomationProperties.SetName(catcher, Loc.Get("Shortcuts_PressKeys"));
         AutomationProperties.SetAutomationId(catcher, "shortcuts-recorder-keys");
 
         var d = new ContentDialog
         {
             Title = ShortcutModel.Label(id),
             Content = catcher,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Loc.Get("SettingsUi_Cancel"),
             DefaultButton = ContentDialogButton.None,
         };
         AutomationProperties.SetAutomationId(d, "shortcuts-recorder");
@@ -106,7 +107,7 @@ internal static class ShortcutRecorderDialog
             var other = ShortcutModel.FindConflict(id, keys, custom);
             if (other is not null)
             {
-                Show(keys, $"is used by “{ShortcutModel.Label(other)}”. Press other keys, or Esc to cancel.", true);
+                Show(keys, Loc.Format("Shortcuts_UsedBy", ShortcutModel.Label(other)), true);
                 return;
             }
             result = keys;
@@ -127,7 +128,7 @@ internal static class ShortcutRecorderDialog
                     break;
                 default:
                     first = step.First;
-                    Show(first, "then… (a second key, or wait)", false);
+                    Show(first, Loc.Get("Shortcuts_Then"), false);
                     // No second key: the first one alone is the shortcut.
                     timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
                     timer.Tick += (s, e) =>
@@ -173,7 +174,7 @@ internal static class ShortcutRecorderDialog
         d.Opened += (s, e) => catcher.Focus(FocusState.Programmatic);
         d.Closed += (s, e) => timer?.Stop();
 
-        Show(null, "Press the keys… Esc cancels", false);
+        Show(null, Loc.Get("Shortcuts_PressKeys"), false);
         await ctx.ShowDialogAsync(d);
         return result;
     }

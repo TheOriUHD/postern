@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -41,18 +42,18 @@ public static class UnlockDialog
 
     private static async Task RunAsync(SettingsContext ctx)
     {
-        var pw = AccountKit.Password("Password", "unlock-password");
+        var pw = AccountKit.Password(Loc.Get("Unlock_Password"), "unlock-password");
         pw.Width = double.NaN;
         var err = SettingsUi.FieldError(null, "unlock-error");
-        var working = SettingsUi.HStack(8, new ProgressRing { Width = 14, Height = 14, IsActive = true }, SettingsUi.Caption("Unlocking…"));
+        var working = SettingsUi.HStack(8, new ProgressRing { Width = 14, Height = 14, IsActive = true }, SettingsUi.Caption(Loc.Get("Unlock_Unlocking")));
         working.Visibility = Visibility.Collapsed;
         var content = SettingsUi.VStack(16,
-            SettingsUi.Text("Your mail is encrypted with your password, and your Hub keeps it locked after a restart until one of your devices unlocks it. Enter your Postern password to unlock it on this computer."),
-            SettingsUi.VStack(4, AccountKit.Field("Password", pw), err),
+            SettingsUi.Text(Loc.Get("Unlock_Explain")),
+            SettingsUi.VStack(4, AccountKit.Field(Loc.Get("Unlock_Password"), pw), err),
             working,
-            SettingsUi.Caption("Postern remembers the key on this computer, so you won't be asked again here."));
+            SettingsUi.Caption(Loc.Get("Unlock_Remember")));
 
-        var d = SettingsUi.Dialog("Unlock your mail", content, "Unlock", close: "Not now");
+        var d = SettingsUi.Dialog(Loc.Get("Unlock_Title"), content, Loc.Get("Unlock_Unlock"), close: Loc.Get("Unlock_NotNow"));
         SettingsUi.WithId(d, "unlock-dialog");
         d.IsPrimaryButtonEnabled = false;
         var busy = false;
@@ -83,11 +84,11 @@ public static class UnlockDialog
             try
             {
                 await ctx.Session.UnlockWithPasswordAsync(pw.Password);
-                ctx.Toast("Your mail is unlocked");
+                ctx.Toast(Loc.Get("Unlock_Unlocked"));
             }
             catch (PosternApiException e) when (e.Status == HttpStatusCode.Forbidden)
             {
-                SettingsUi.SetError(err, "That password doesn't unlock your mail.");
+                SettingsUi.SetError(err, Loc.Get("Unlock_WrongPassword"));
                 args.Cancel = true;
             }
             catch (Exception e)

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Win32;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -26,7 +27,7 @@ public sealed class NotificationsPage : SettingsPage
 
     public NotificationsPage(SettingsContext ctx) : base(ctx)
     {
-        _page = NewPage("Notifications", "Your Hub delivers notifications to all your devices, so they all follow the same rules.");
+        _page = NewPage(Loc.Get("Notif_Title"), Loc.Get("Notif_Subtitle"));
         Hook(() => Ctx.SettingsChanged += OnSettings, () => Ctx.SettingsChanged -= OnSettings);
         Hook(() => Ctx.Window.Activated += OnActivated, () => Ctx.Window.Activated -= OnActivated);
         if (Ctx.SettingsLoaded) Build();
@@ -101,31 +102,31 @@ public sealed class NotificationsPage : SettingsPage
         _built = true;
         _page.Body.Children.Clear();
 
-        var what = SettingsUi.Section(_page.Body, "What to notify", id: "notifications-section-what");
-        what.Children.Add(SettingsUi.Card("Notify me about", null,
-            _live.Choice([("all", "All new mail"), ("vip", "VIPs only"), ("none", "Nothing")], () => Ctx.A("notifyMode", "all"), v => _ = Ctx.SetAccountAsync("notifyMode", v), "Notify me about", "notifications-mode"),
+        var what = SettingsUi.Section(_page.Body, Loc.Get("Notif_SectionWhat"), id: "notifications-section-what");
+        what.Children.Add(SettingsUi.Card(Loc.Get("Notif_NotifyAbout"), null,
+            _live.Choice([("all", Loc.Get("Notif_ModeAll")), ("vip", Loc.Get("Notif_ModeVip")), ("none", Loc.Get("Notif_ModeNone"))], () => Ctx.A("notifyMode", "all"), v => _ = Ctx.SetAccountAsync("notifyMode", v), Loc.Get("Notif_NotifyAbout"), "notifications-mode"),
             Glyphs.Bell, "notifications-mode-card"));
 
         var times = SettingsUi.HStack(8,
-            TimeBox(true, "Quiet hours start", "notifications-quiet-start"),
+            TimeBox(true, Loc.Get("Notif_QuietStart"), "notifications-quiet-start"),
             SettingsUi.Caption("–"),
-            TimeBox(false, "Quiet hours end", "notifications-quiet-end"));
+            TimeBox(false, Loc.Get("Notif_QuietEnd"), "notifications-quiet-end"));
         _live.Visible(times, () => Quiet().Enabled);
         var quietSwitch = _live.Switch(() => Quiet().Enabled, v =>
         {
             var q = Quiet();
             SetQuiet(v, q.Start, q.End);
-        }, "Quiet hours", "notifications-quiet");
-        what.Children.Add(SettingsUi.Card("Quiet hours",
-            _live.Caption(() => Quiet() is { Enabled: true } q ? $"No notifications between {q.Start} and {q.End}." : "Pause notifications at night."),
+        }, Loc.Get("Notif_QuietHours"), "notifications-quiet");
+        what.Children.Add(SettingsUi.Card(Loc.Get("Notif_QuietHours"),
+            _live.Caption(() => Quiet() is { Enabled: true } q ? Loc.Format("Notif_QuietActive", q.Start, q.End) : Loc.Get("Notif_QuietIdle")),
             SettingsUi.HStack(16, times, quietSwitch),
             Glyphs.Of(0xE708), "notifications-quiet-card"));
 
-        what.Children.Add(SettingsUi.Card("Show sender and subject on phones", "Notifications for phones travel through Apple or Google. Off sends only “New mail”.",
-            _live.Switch(() => Ctx.ABool("notifyPreviewOnMobile", true), v => _ = Ctx.SetAccountAsync("notifyPreviewOnMobile", v), "Show sender and subject on phones", "notifications-mobile-preview"),
+        what.Children.Add(SettingsUi.Card(Loc.Get("Notif_MobilePreview"), Loc.Get("Notif_MobilePreviewDesc"),
+            _live.Switch(() => Ctx.ABool("notifyPreviewOnMobile", true), v => _ = Ctx.SetAccountAsync("notifyPreviewOnMobile", v), Loc.Get("Notif_MobilePreview"), "notifications-mobile-preview"),
             Glyphs.Phone, "notifications-mobile-preview-card"));
 
-        var device = SettingsUi.Section(_page.Body, "This device", "", id: "notifications-section-device");
+        var device = SettingsUi.Section(_page.Body, Loc.Get("Notif_SectionDevice"), "", id: "notifications-section-device");
         if (device.Parent is StackPanel outer && outer.Children.Count > 1 && outer.Children[1] is TextBlock dn)
         {
             _deviceName = dn;
@@ -133,20 +134,20 @@ public sealed class NotificationsPage : SettingsPage
         }
         LoadDeviceName();
 
-        device.Children.Add(SettingsUi.Card("Notifications on this computer", "Shown by your computer whenever Postern is not the window you're working in.",
-            _live.Switch(() => Ctx.DBool("notifications", true), v => _ = Ctx.SetDeviceAsync("notifications", v), "Notifications on this computer", "notifications-device"),
+        device.Children.Add(SettingsUi.Card(Loc.Get("Notif_DeviceNotifs"), Loc.Get("Notif_DeviceNotifsDesc"),
+            _live.Switch(() => Ctx.DBool("notifications", true), v => _ = Ctx.SetDeviceAsync("notifications", v), Loc.Get("Notif_DeviceNotifs"), "notifications-device"),
             Glyphs.Computer, "notifications-device-card"));
-        device.Children.Add(SettingsUi.Card("Sound", "Play a sound with each notification.",
-            _live.Switch(() => Ctx.DBool("sound", true), v => _ = Ctx.SetDeviceAsync("sound", v), "Sound", "notifications-sound"),
+        device.Children.Add(SettingsUi.Card(Loc.Get("Notif_Sound"), Loc.Get("Notif_SoundDesc"),
+            _live.Switch(() => Ctx.DBool("sound", true), v => _ = Ctx.SetDeviceAsync("sound", v), Loc.Get("Notif_Sound"), "notifications-sound"),
             Glyphs.Of(0xE767), "notifications-sound-card"));
-        device.Children.Add(SettingsUi.Card("Default mail app", _defaultDesc, _defaultControl, Glyphs.Mail, "notifications-default-mail-card"));
+        device.Children.Add(SettingsUi.Card(Loc.Get("Notif_DefaultMail"), _defaultDesc, _defaultControl, Glyphs.Mail, "notifications-default-mail-card"));
         CheckDefault(announce: false);
 
         // Windows only (the web app has nothing like it): kept in this computer's app settings.
         var keep = SettingsUi.Toggle(Services.Desktop.DesktopSettings.KeepRunning, v => Services.Desktop.DesktopSettings.KeepRunning = v,
-            "Keep Postern running in the background", "desktop-keep-running");
-        device.Children.Add(SettingsUi.Card("Keep Postern running in the background",
-            "Closing the window keeps Postern in the notification area, so new mail still notifies you. Quit it from the icon's menu.",
+            Loc.Get("Notif_KeepRunning"), "desktop-keep-running");
+        device.Children.Add(SettingsUi.Card(Loc.Get("Notif_KeepRunning"),
+            Loc.Get("Notif_KeepRunningDesc"),
             keep, Glyphs.Computer, "desktop-keep-running-card"));
         var canRegister = Services.Desktop.Registration.Allowed;
         ToggleSwitch? login = null;
@@ -155,13 +156,13 @@ public sealed class NotificationsPage : SettingsPage
             if (Services.Desktop.Registration.SetOpenAtLogin(v)) Services.Desktop.DesktopSettings.OpenAtLogin = v;
             else
             {
-                Ctx.Toast("Windows didn't let Postern change this.", error: true);
+                Ctx.Toast(Loc.Get("Notif_LoginDenied"), error: true);
                 if (login is not null) SettingsUi.SetQuietly(login, Services.Desktop.Registration.OpenAtLogin);
             }
-        }, "Open Postern when you sign in to Windows", "desktop-open-at-login");
+        }, Loc.Get("Notif_OpenAtLogin"), "desktop-open-at-login");
         login.IsEnabled = canRegister;
-        device.Children.Add(SettingsUi.Card("Open Postern when you sign in to Windows",
-            canRegister ? "Starts in the notification area when “Keep running in the background” is on, otherwise with its window." : "Not available in test runs.",
+        device.Children.Add(SettingsUi.Card(Loc.Get("Notif_OpenAtLogin"),
+            canRegister ? Loc.Get("Notif_OpenAtLoginDesc") : Loc.Get("Notif_OpenAtLoginTest"),
             login, Glyphs.Of(0xE7E8), "desktop-open-at-login-card"));
 
         _page.Body.Children.Add(new AlertChannelsSection(Ctx));
@@ -220,7 +221,7 @@ public sealed class NotificationsPage : SettingsPage
         if (now && announce && _askedSystem)
         {
             _askedSystem = false;
-            Ctx.Toast("Email links now open in Postern.");
+            Ctx.Toast(Loc.Get("Notif_DefaultNow"));
         }
         RenderDefault();
     }
@@ -228,15 +229,15 @@ public sealed class NotificationsPage : SettingsPage
     private void RenderDefault()
     {
         _defaultDesc.Text = _isDefault == true
-            ? "Email links on this computer open in Postern."
+            ? Loc.Get("Notif_DefaultIs")
             : _askedSystem
-                ? "Choose Postern for email in the Windows settings page, then come back here."
-                : "Open email links on this computer in Postern.";
+                ? Loc.Get("Notif_DefaultAsked")
+                : Loc.Get("Notif_DefaultOffer");
         _defaultControl.Content = _isDefault switch
         {
             null => SettingsUi.Spinner(14),
-            true => SettingsUi.WithId(SettingsUi.Badge("Postern is the default", Tone.Success), "notifications-default-mail-state"),
-            false => SettingsUi.Button(_askedSystem ? "Open Windows settings again" : "Make default", MakeDefault, id: "notifications-default-mail"),
+            true => SettingsUi.WithId(SettingsUi.Badge(Loc.Get("Notif_DefaultBadge"), Tone.Success), "notifications-default-mail-state"),
+            false => SettingsUi.Button(_askedSystem ? Loc.Get("Notif_DefaultAgain") : Loc.Get("Notif_MakeDefault"), MakeDefault, id: "notifications-default-mail"),
         };
     }
 
@@ -244,7 +245,7 @@ public sealed class NotificationsPage : SettingsPage
     {
         Ctx.OpenUrl("ms-settings:defaultapps?registeredAppUser=Postern");
         _askedSystem = true;
-        Ctx.Toast("Windows opened its Default apps settings. Choose Postern for email there.", milliseconds: 8000);
+        Ctx.Toast(Loc.Get("Notif_DefaultOpened"), milliseconds: 8000);
         RenderDefault();
     }
 

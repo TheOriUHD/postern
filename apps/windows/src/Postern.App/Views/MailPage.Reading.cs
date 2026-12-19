@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Postern.App.Services;
 using Postern.App.Services.Desktop;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Rendering;
 using Postern.Core.Search;
@@ -155,7 +156,7 @@ public sealed partial class MailPage
         var doc = MailDocument.BuildConversation(d.Thread.Subject, parts, api.BaseUrl, dark);
         if (doc is null)
         {
-            ShowBodyMessage("This conversation is too large to show at once.");
+            ShowBodyMessage(Loc.Get("MailRead_ConversationTooLarge"));
             return;
         }
         BodyMessagePanel.Visibility = Visibility.Collapsed;
@@ -169,11 +170,11 @@ public sealed partial class MailPage
 
     private static (string Label, string Glyph, string Color)? SwipeLook(string action) => action switch
     {
-        "archive" => ("Archive", Glyph.Archive, "#169873"),
-        "trash" => ("Trash", Glyph.Delete, "#d13438"),
-        "read" => ("Read / unread", Glyph.Read, "#2f5fe8"),
-        "flag" => ("Star", Glyph.Star, "#c98a06"),
-        "snooze" => ("Snooze", Glyph.Snooze, "#7a5af8"),
+        "archive" => (Loc.Get("MailSwipe_Archive"), Glyph.Archive, "#169873"),
+        "trash" => (Loc.Get("MailSwipe_Trash"), Glyph.Delete, "#d13438"),
+        "read" => (Loc.Get("MailSwipe_Read"), Glyph.Read, "#2f5fe8"),
+        "flag" => (Loc.Get("MailSwipe_Star"), Glyph.Star, "#c98a06"),
+        "snooze" => (Loc.Get("MailSwipe_Snooze"), Glyph.Snooze, "#7a5af8"),
         _ => null,
     };
 
@@ -305,7 +306,7 @@ public sealed partial class MailPage
                 var n = id is null ? 0 : counts?.Splits.GetValueOrDefault(id)?.Unread ?? 0;
                 return n > 0 ? $"{name}  {UnreadText(n)}" : name;
             }
-            var want = new List<(string? Id, string Text)> { (null, "Everything") };
+            var want = new List<(string? Id, string Text)> { (null, Loc.Get("MailSplit_Everything")) };
             want.AddRange(_splits.Select(x => ((string?)x.Id, Label(x.Name, x.Id))));
             var same = SplitTabs.Items.Count == want.Count && SplitTabs.Items.Select((it, i) => (it.Tag as string) == want[i].Id).All(x => x);
             if (!same)
@@ -382,8 +383,8 @@ public sealed partial class MailPage
         var view = _query.View;
         var scoped = SearchModel.ScopedQuery("x", view, ScopeOverride()) != "x";
         var space = _query.Space is { } sid ? _s.State.Space(sid)?.Name : null;
-        _search.PlaceholderText = scoped ? $"Search {_listTitle}" : space is not null ? $"Search {space}" : "Search all mail";
-        AutomationProperties.SetName(_search, space is not null ? $"Search mail in {space}" : "Search mail");
+        _search.PlaceholderText = scoped ? Loc.Format("MailSearch_PlaceholderScoped", _listTitle) : space is not null ? Loc.Format("MailSearch_PlaceholderSpace", space) : Loc.Get("MailSearch_PlaceholderAll");
+        AutomationProperties.SetName(_search, space is not null ? Loc.Format("MailSearch_AutomationSpace", space) : Loc.Get("MailSearch_Automation"));
     }
 
     /// <summary>A folder is searched by its path, a tag by its name (readable in the box, like the web).</summary>
@@ -493,7 +494,7 @@ public sealed partial class MailPage
         _search.IsSuggestionListOpen = false;
         _searchText = q;
         _query = new ThreadListQuery { View = "search", Q = scoped, Mailbox = mailbox, Space = _query.Space };
-        _listTitle = $"Search: {q}";
+        _listTitle = Loc.Format("MailSearch_ListTitle", q);
         Log.Info("search: submitted" + (scoped != q ? " (scoped)" : ""));
         _suppressNav = true;
         NavList.SelectedItem = null;
@@ -523,8 +524,7 @@ public sealed partial class MailPage
         foreach (var p in pictures) _ = LoadThumbAsync(p, m.Id);
         var n = _shownAttachments.Count;
         var total = _shownAttachments.Sum(a => a.Size);
-        var about = _shownAttachments.Any(a => a.SizeEstimated == true) ? "about " : "";
-        AttachmentsTitle.Text = n == 1 ? $"1 attachment · {about}{Ui.Size(total)}" : $"{n} attachments · {about}{Ui.Size(total)}";
+        AttachmentsTitle.Text = Loc.Plural("MailRead_AttachmentsTitle", n, Ui.SizeText(_shownAttachments.Any(a => a.SizeEstimated == true), total));
         SaveAllButton.Visibility = n > 1 ? Visibility.Visible : Visibility.Collapsed;
         AttachmentsArea.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -590,12 +590,12 @@ public sealed partial class MailPage
             var file = await CachedAsync(a);
             var ok = await Windows.System.Launcher.LaunchFileAsync(file, new Windows.System.LauncherOptions { DisplayApplicationPicker = false });
             Log.Info($"attachment: open {Path.GetExtension(a.Filename)} -> {ok}");
-            if (!ok) ShowNote($"Windows couldn't open {a.Filename}. Save it and open it from there.", error: true);
+            if (!ok) ShowNote(Loc.Format("MailRead_OpenFailedWindows", a.Filename), error: true);
         }
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("attachment: " + e.Message);
-            ShowNote("Couldn't open the attachment. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", e.Message), error: true);
         }
     }
 
@@ -606,12 +606,12 @@ public sealed partial class MailPage
         string? path;
         try
         {
-            path = await Pickers.SaveAsync(_windowHandle(), Path.GetFileNameWithoutExtension(a.Filename), ext.TrimStart('.').ToUpperInvariant() + " file", ext);
+            path = await Pickers.SaveAsync(_windowHandle(), Path.GetFileNameWithoutExtension(a.Filename), Loc.Format("MailRead_FileType", ext.TrimStart('.').ToUpperInvariant()), ext);
         }
         catch (Exception e)
         {
             Log.Info("attachment: save as: " + e.Message);
-            ShowNote("Couldn't save the attachment. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", e.Message), error: true);
             return;
         }
         if (path is null) return;
@@ -620,12 +620,12 @@ public sealed partial class MailPage
             await using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
                 await _s.Api!.DownloadAttachmentAsync(a.Id, stream);
             Log.Info("attachment: saved as " + Path.GetExtension(path));
-            ShowNote($"Saved {Path.GetFileName(path)}");
+            ShowNote(Loc.Format("MailRead_SavedFile", Path.GetFileName(path)));
         }
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("attachment: " + e.Message);
-            ShowNote("Couldn't save the attachment. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", e.Message), error: true);
         }
     }
 
@@ -646,7 +646,7 @@ public sealed partial class MailPage
         catch (Exception ex)
         {
             Log.Info($"attachments: save all: {ex.GetType().Name} 0x{ex.HResult:x8} {ex.Message}");
-            ShowNotice("The attachments weren't saved. " + ex.Message, error: true);
+            ShowNotice(Loc.Format("MailRead_SaveAllFailed", ex.Message), error: true);
         }
     }
 
@@ -672,7 +672,7 @@ public sealed partial class MailPage
             }
         }
         Log.Info($"attachments: saved {saved} of {list.Count}");
-        ShowNote(saved == list.Count ? $"Saved {saved} attachments" : $"Saved {saved} of {list.Count} attachments", error: saved < list.Count);
+        ShowNote(saved == list.Count ? Loc.Plural("MailRead_SavedAttachments", saved) : Loc.Format("MailRead_SavedPartial", saved, list.Count), error: saved < list.Count);
     }
 
     private void OnAttachmentContextRequested(UIElement sender, ContextRequestedEventArgs e)
@@ -680,10 +680,10 @@ public sealed partial class MailPage
         if ((e.OriginalSource as FrameworkElement)?.DataContext is not AttachmentItem item) return;
         e.Handled = true;
         var f = new MenuFlyout();
-        f.Items.Add(Item("Open", Glyph.NewWindow, () => OpenAttachmentAsync(item.Attachment), auto: "AttachmentOpen"));
-        f.Items.Add(Item("Save as…", Glyph.Save, () => SaveAttachmentAsAsync(item.Attachment), auto: "AttachmentSaveAs"));
+        f.Items.Add(Item(Loc.Get("MailRead_AttachmentOpen"), Glyph.NewWindow, () => OpenAttachmentAsync(item.Attachment), auto: "AttachmentOpen"));
+        f.Items.Add(Item(Loc.Get("MailRead_AttachmentSaveAs"), Glyph.Save, () => SaveAttachmentAsAsync(item.Attachment), auto: "AttachmentSaveAs"));
         if (_shownAttachments.Count > 1)
-            f.Items.Add(Item("Save all…", Glyph.Save, () => { OnSaveAllAttachments(this, new RoutedEventArgs()); return Task.CompletedTask; }, auto: "AttachmentSaveAll"));
+            f.Items.Add(Item(Loc.Get("MailRead_AttachmentSaveAll"), Glyph.Save, () => { OnSaveAllAttachments(this, new RoutedEventArgs()); return Task.CompletedTask; }, auto: "AttachmentSaveAll"));
         if (e.TryGetPosition(sender, out var p)) f.ShowAt(sender, p);
         else f.ShowAt(e.OriginalSource as FrameworkElement ?? sender as FrameworkElement);
     }
@@ -731,7 +731,7 @@ public sealed partial class MailPage
     {
         var text = string.IsNullOrWhiteSpace(n.Body) ? n.Title : $"{n.Title}: {n.Body}";
         if (n.Kind == "sendFailed") ShowNote(text, error: true, ms: 5000);
-        else ShowNote(text, ms: 5000, actionLabel: open is null ? null : "Open", action: open);
+        else ShowNote(text, ms: 5000, actionLabel: open is null ? null : Loc.Get("MailRead_AttachmentOpen"), action: open);
     }
 
     /// <summary>Opens a conversation from outside (a notification): selected in the list when it is there.</summary>
@@ -754,11 +754,11 @@ public sealed partial class MailPage
 public sealed class AttachmentItem(Attachment a) : System.ComponentModel.INotifyPropertyChanged
 {
     public Attachment Attachment { get; } = a;
-    public string Name => string.IsNullOrWhiteSpace(Attachment.Filename) ? "attachment" : Attachment.Filename;
+    public string Name => string.IsNullOrWhiteSpace(Attachment.Filename) ? Loc.Get("MailRead_Attachment") : Attachment.Filename;
     public bool IsImage => Attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
     /// <summary>Shown in the preview (web: image/* and application/pdf).</summary>
     public bool IsPreviewable => IsImage || Attachment.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
-    public string PreviewName => $"Preview {Name}";
+    public string PreviewName => Loc.Format("MailRead_PreviewName", Name);
 
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     private ImageSource? _thumb;
@@ -797,9 +797,9 @@ public sealed class AttachmentItem(Attachment a) : System.ComponentModel.INotify
         foreach (var n in names) PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
     }
 
-    public string SizeText => (Attachment.SizeEstimated == true ? "about " : "") + Ui.Size(Attachment.Size);
+    public string SizeText => Ui.SizeText(Attachment.SizeEstimated == true, Attachment.Size);
     public string AutomationName => $"{Name}, {SizeText}";
-    public string Tooltip => IsPreviewable ? $"{Name}\nClick to preview · right-click to save · drag to a folder" : $"{Name}\nClick to open · right-click to save · drag to a folder";
+    public string Tooltip => Loc.Format(IsPreviewable ? "MailRead_AttachmentTipPreview" : "MailRead_AttachmentTip", Name);
 
     private string Kind
     {

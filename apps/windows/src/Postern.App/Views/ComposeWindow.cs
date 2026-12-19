@@ -11,6 +11,7 @@ using Postern.App.Views.Compose;
 using Postern.App.Views.Settings;
 using Postern.Core.Api;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
@@ -203,7 +204,7 @@ public sealed partial class ComposeWindow
     private readonly RecipientField _to, _cc, _bcc;
     private readonly Grid _ccRow = new(), _bccRow = new();
     private readonly Button _showCc, _showBcc;
-    private readonly TextBox _subject = new() { PlaceholderText = "Add a subject", BorderThickness = new Thickness(0), FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _subject = new() { PlaceholderText = Loc.Get("Compose_SubjectPlaceholder"), BorderThickness = new Thickness(0), FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
     private readonly ComposeEditor _editor;
     private readonly StackPanel _attachList = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly ScrollViewer _attachScroll;
@@ -227,7 +228,7 @@ public sealed partial class ComposeWindow
         if (inlineHost is null)
         {
             var win = _window = new Window();
-            win.Title = "New message · Postern";
+            win.Title = Loc.Format("Compose_WindowTitle", Loc.Get("Compose_TitleNew"));
             win.SystemBackdrop = new MicaBackdrop();
             win.ExtendsContentIntoTitleBar = true;
             win.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -248,15 +249,15 @@ public sealed partial class ComposeWindow
             }
         }
 
-        _to = new RecipientField(session, _brushes, "To", "ComposeTo", CcButtons(out _showCc, out _showBcc));
-        _cc = new RecipientField(session, _brushes, "Cc", "ComposeCc");
-        _bcc = new RecipientField(session, _brushes, "Bcc", "ComposeBcc");
+        _to = new RecipientField(session, _brushes, Loc.Get("Compose_To"), "ComposeTo", CcButtons(out _showCc, out _showBcc));
+        _cc = new RecipientField(session, _brushes, Loc.Get("Compose_Cc"), "ComposeCc");
+        _bcc = new RecipientField(session, _brushes, Loc.Get("Compose_Bcc"), "ComposeBcc");
         _send = new Button();
         _sendLater = new Button();
         _remind = new DropDownButton();
-        _templatesButton = Subtle(Icon("\uE8A5"), "ComposeTemplates", "Insert template", "Insert template");
+        _templatesButton = Subtle(Icon("\uE8A5"), "ComposeTemplates", Loc.Get("Compose_InsertTemplate"), Loc.Get("Compose_InsertTemplate"));
         _templatesButton.Visibility = Visibility.Collapsed;
-        _aiButton = Subtle(Icon("\uE945"), "ComposeAiDraft", "Draft a reply with AI", "Draft a reply with AI");
+        _aiButton = Subtle(Icon("\uE945"), "ComposeAiDraft", Loc.Get("Compose_AiDraft"), Loc.Get("Compose_AiDraft"));
         _aiButton.Visibility = Visibility.Collapsed;
         _attachScroll = new ScrollViewer { Content = _attachList, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled };
 
@@ -270,7 +271,7 @@ public sealed partial class ComposeWindow
         else
         {
             _host!.Children.Add(_root);
-            Id(_root, "InlineCompose", "Reply");
+            Id(_root, "InlineCompose", Loc.Get("Compose_InlineReply"));
         }
         _root.ActualThemeChanged += (_, _) =>
         {
@@ -330,16 +331,16 @@ public sealed partial class ComposeWindow
 
     private UIElement CcButtons(out Button cc, out Button bcc)
     {
-        Button Make(string text, string id, Action show)
+        Button Make(string text, string id, bool isCc, Action show)
         {
             var b = new Button { Content = text, Padding = new Thickness(8, 4, 8, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0) };
-            Id(b, id, text == "Cc" ? "Add Cc recipients" : "Add Bcc recipients");
-            ToolTipService.SetToolTip(b, text == "Cc" ? "Add Cc recipients" : "Add Bcc recipients (hidden from the others)");
+            Id(b, id, Loc.Get(isCc ? "Compose_AddCc" : "Compose_AddBcc"));
+            ToolTipService.SetToolTip(b, Loc.Get(isCc ? "Compose_AddCcTip" : "Compose_AddBccTip"));
             b.Click += (_, _) => show();
             return b;
         }
-        cc = Make("Cc", "ComposeShowCc", () => ShowCc(true, focus: true));
-        bcc = Make("Bcc", "ComposeShowBcc", () => ShowBcc(true, focus: true));
+        cc = Make(Loc.Get("Compose_Cc"), "ComposeShowCc", true, () => ShowCc(true, focus: true));
+        bcc = Make(Loc.Get("Compose_Bcc"), "ComposeShowBcc", false, () => ShowBcc(true, focus: true));
         var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         sp.Children.Add(cc);
         sp.Children.Add(bcc);
@@ -376,7 +377,7 @@ public sealed partial class ComposeWindow
         }
         _titleBar.Children.Add(icon);
         _titleText.Style = SettingsUi.StyleRes("CaptionTextBlockStyle");
-        _titleText.Text = "New message";
+        _titleText.Text = Loc.Get("Compose_TitleNew");
         Id(_titleText, "ComposeTitle");
         Grid.SetColumn(_titleText, 1);
         _titleBar.Children.Add(_titleText);
@@ -397,26 +398,26 @@ public sealed partial class ComposeWindow
 
         var accent = SettingsUi.StyleRes("AccentButtonStyle");
         _send.Style = accent;
-        _send.Content = IconText("", "Send");
+        _send.Content = IconText("", Loc.Get("Compose_Send"));
         _send.Padding = new Thickness(14, 6, 14, 6);
         _send.CornerRadius = new CornerRadius(4, 0, 0, 4);
-        Id(_send, "ComposeSend", "Send");
-        ToolTipService.SetToolTip(_send, "Send (Ctrl+Enter)");
+        Id(_send, "ComposeSend", Loc.Get("Compose_Send"));
+        ToolTipService.SetToolTip(_send, Loc.Get("Compose_SendTip"));
         _sendLater.Style = accent;
         _sendLater.Content = Icon("", 10);
         _sendLater.Padding = new Thickness(8, 6, 8, 6);
         _sendLater.CornerRadius = new CornerRadius(0, 4, 4, 0);
         _sendLater.Margin = new Thickness(1, 0, 8, 0);
         _sendLater.VerticalAlignment = VerticalAlignment.Stretch;
-        Id(_sendLater, "ComposeSendLater", "Send later");
-        ToolTipService.SetToolTip(_sendLater, "Send later");
+        Id(_sendLater, "ComposeSendLater", Loc.Get("Compose_SendLater"));
+        ToolTipService.SetToolTip(_sendLater, Loc.Get("Compose_SendLater"));
         left.Children.Add(_send);
         left.Children.Add(_sendLater);
 
-        var attach = Subtle(IconText("", "Attach"), "ComposeAttach", "Attach files", "Attach files (Ctrl+Shift+A)");
+        var attach = Subtle(IconText("", Loc.Get("Compose_Attach")), "ComposeAttach", Loc.Get("Compose_AttachFiles"), Loc.Get("Compose_AttachFilesTip"));
         attach.Click += async (_, _) => await PickAttachmentsAsync();
         left.Children.Add(attach);
-        var picture = Subtle(Icon(""), "ComposePicture", "Insert a picture", "Insert a picture");
+        var picture = Subtle(Icon(""), "ComposePicture", Loc.Get("Compose_InsertPicture"), Loc.Get("Compose_InsertPicture"));
         picture.Click += async (_, _) => await PickPictureAsync();
         left.Children.Add(picture);
         // Templates (web: shown when there are any) and "Draft a reply with AI" (capability ai + the AI buttons setting).
@@ -424,11 +425,11 @@ public sealed partial class ComposeWindow
         left.Children.Add(_templatesButton);
         _aiButton.Click += async (_, _) => await AiDraftAsync();
         left.Children.Add(_aiButton);
-        _remind.Content = IconText("", "Remind me");
+        _remind.Content = IconText("", Loc.Get("Compose_Remind"));
         _remind.Background = Ui.Transparent;
         _remind.BorderThickness = new Thickness(0);
-        Id(_remind, "ComposeRemind", "Remind me if nobody replies");
-        ToolTipService.SetToolTip(_remind, "Remind me if nobody replies");
+        Id(_remind, "ComposeRemind", Loc.Get("Compose_RemindName"));
+        ToolTipService.SetToolTip(_remind, Loc.Get("Compose_RemindName"));
         left.Children.Add(_remind);
         commands.Children.Add(left);
 
@@ -440,10 +441,10 @@ public sealed partial class ComposeWindow
             _status.Margin = new Thickness(0, 0, 8, 0);
             right.Children.Add(_status);
         }
-        var discard = Subtle(Icon(""), "ComposeDiscard", "Discard draft", "Discard draft");
+        var discard = Subtle(Icon(""), "ComposeDiscard", Loc.Get("Compose_DiscardDraft"), Loc.Get("Compose_DiscardDraft"));
         discard.Click += async (_, _) => await DiscardAsync();
         right.Children.Add(discard);
-        var more = Subtle(Icon(""), "ComposeMore", "More options", "More options");
+        var more = Subtle(Icon(""), "ComposeMore", Loc.Get("Compose_MoreOptions"), Loc.Get("Compose_MoreOptions"));
         more.Click += (_, _) => ShowMoreMenu(more);
         right.Children.Add(more);
         Grid.SetColumn(right, 2);
@@ -454,9 +455,9 @@ public sealed partial class ComposeWindow
         // ── messages for this window (errors, conflicts, "signature left off · Undo")
         Id(_info, "ComposeInfo");
         Id(_restoredBar, "ComposeRestored");
-        _restoredBar.Message = "Picked up where you left off: this message was still open when Postern was last closed.";
-        var ok = new Button { Content = "OK" };
-        Id(ok, "ComposeRestoredOk", "OK");
+        _restoredBar.Message = Loc.Get("Compose_RestoredNotice");
+        var ok = new Button { Content = Loc.Get("Compose_OK") };
+        Id(ok, "ComposeRestoredOk", Loc.Get("Compose_OK"));
         ok.Click += (_, _) => _restoredBar.IsOpen = false;
         _restoredBar.ActionButton = ok;
         var bars = new StackPanel();
@@ -481,13 +482,13 @@ public sealed partial class ComposeWindow
         var fromRow = new Grid { Padding = new Thickness(16, 6, 8, 6), MinHeight = 44 };
         fromRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
         fromRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var fromLabel = new TextBlock { Text = "From", VerticalAlignment = VerticalAlignment.Center };
+        var fromLabel = new TextBlock { Text = Loc.Get("Compose_From"), VerticalAlignment = VerticalAlignment.Center };
         _brushes.Set(fromLabel, TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         fromRow.Children.Add(fromLabel);
         _from.Background = Ui.Transparent;
         _from.HorizontalAlignment = HorizontalAlignment.Left;
         _from.MaxWidth = 520;
-        Id(_from, "ComposeFrom", "From");
+        Id(_from, "ComposeFrom", Loc.Get("Compose_From"));
         Grid.SetColumn(_from, 1);
         fromRow.Children.Add(_from);
         Add(fromRow);
@@ -509,14 +510,14 @@ public sealed partial class ComposeWindow
         subjectRow.Padding = new Thickness(8, 4, 8, 4);
         subjectRow.MinHeight = 46;
         ThemeBrushes.Flat(_subject);
-        Id(_subject, "ComposeSubject", "Subject");
+        Id(_subject, "ComposeSubject", Loc.Get("Compose_Subject"));
         subjectRow.Children.Add(_subject);
         Add(subjectRow);
         _subjectDivider = Divider();
         Add(_subjectDivider);
 
         _attachRow.Padding = new Thickness(16, 8, 16, 8);
-        Id(_attachList, "ComposeAttachments", "Attachments");
+        Id(_attachList, "ComposeAttachments", Loc.Get("Compose_Attachments"));
         _attachRow.Children.Add(_attachScroll);
         Add(_attachRow);
         Add(_originalHint);
@@ -530,7 +531,7 @@ public sealed partial class ComposeWindow
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Spacing = 10,
-            Children = { new ProgressRing { IsActive = true, Width = 28, Height = 28 }, new TextBlock { Text = "Opening the message…", HorizontalAlignment = HorizontalAlignment.Center } },
+            Children = { new ProgressRing { IsActive = true, Width = 28, Height = 28 }, new TextBlock { Text = Loc.Get("Compose_Opening"), HorizontalAlignment = HorizontalAlignment.Center } },
         });
         _brushes.Set(_loading, Grid.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         Id(_loading, "ComposeLoading");
@@ -546,7 +547,7 @@ public sealed partial class ComposeWindow
         {
             if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
             e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Attach";
+            e.DragUIOverride.Caption = Loc.Get("Compose_Attach");
         };
         _root.Drop += async (_, e) =>
         {
@@ -555,6 +556,8 @@ public sealed partial class ComposeWindow
             await AttachFilesAsync(items.OfType<Windows.Storage.StorageFile>().ToList());
         };
     }
+
+    private static string Ctrl(string key) => Loc.Format("Compose_CtrlKey", key);
 
     private static Button Subtle(object content, string id, string name, string tip)
     {
@@ -567,14 +570,14 @@ public sealed partial class ComposeWindow
     private UIElement FormatBar()
     {
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Padding = new Thickness(10, 4, 10, 4) };
-        Id(bar, "ComposeFormatBar", "Formatting");
+        Id(bar, "ComposeFormatBar", Loc.Get("Compose_Formatting"));
         ToggleButton Toggle(string key, string glyph, string label, string keys, Action act)
         {
             // Segoe Fluent Icons has no numbered-list glyph that renders everywhere: "1." in text instead.
             object content = glyph.Length > 0 ? Icon(glyph, 14) : new TextBlock { Text = "1.", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(1, -1, 1, 0) };
             var b = new ToggleButton { Content = content, Padding = new Thickness(8, 5, 8, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0), IsTabStop = true };
             Id(b, "ComposeFormat" + key, label);
-            ToolTipService.SetToolTip(b, keys.Length > 0 ? $"{label} ({keys})" : label);
+            ToolTipService.SetToolTip(b, keys.Length > 0 ? Loc.Format("Compose_TipWithKeys", label, keys) : label);
             b.Click += (_, _) =>
             {
                 if (_syncingFormat) return;
@@ -588,7 +591,7 @@ public sealed partial class ComposeWindow
         {
             var b = new Button { Content = Icon(glyph, 14), Padding = new Thickness(8, 5, 8, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0) };
             Id(b, "ComposeFormat" + key, label);
-            ToolTipService.SetToolTip(b, keys.Length > 0 ? $"{label} ({keys})" : label);
+            ToolTipService.SetToolTip(b, keys.Length > 0 ? Loc.Format("Compose_TipWithKeys", label, keys) : label);
             b.Click += (_, _) => act();
             bar.Children.Add(b);
             return b;
@@ -599,17 +602,17 @@ public sealed partial class ComposeWindow
             _brushes.Set(s, Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
             bar.Children.Add(s);
         }
-        Toggle("Bold", "", "Bold", "Ctrl+B", () => _editor.Exec("bold"));
-        Toggle("Italic", "", "Italic", "Ctrl+I", () => _editor.Exec("italic"));
-        Toggle("Underline", "", "Underline", "Ctrl+U", () => _editor.Exec("underline"));
-        Toggle("Strike", "", "Strikethrough", "", () => _editor.Exec("strikeThrough"));
+        Toggle("Bold", "", Loc.Get("Compose_FmtBold"), Ctrl("B"), () => _editor.Exec("bold"));
+        Toggle("Italic", "", Loc.Get("Compose_FmtItalic"), Ctrl("I"), () => _editor.Exec("italic"));
+        Toggle("Underline", "", Loc.Get("Compose_FmtUnderline"), Ctrl("U"), () => _editor.Exec("underline"));
+        Toggle("Strike", "", Loc.Get("Compose_FmtStrike"), "", () => _editor.Exec("strikeThrough"));
         Sep();
-        Toggle("Bullets", "", "Bulleted list", "", () => _editor.Exec("insertUnorderedList"));
-        Toggle("Numbers", "", "Numbered list", "", () => _editor.Exec("insertOrderedList"));
-        Toggle("Quote", "", "Quote", "", _editor.ToggleQuoteBlock);
+        Toggle("Bullets", "", Loc.Get("Compose_FmtBullets"), "", () => _editor.Exec("insertUnorderedList"));
+        Toggle("Numbers", "", Loc.Get("Compose_FmtNumbers"), "", () => _editor.Exec("insertOrderedList"));
+        Toggle("Quote", "", Loc.Get("Compose_FmtQuote"), "", _editor.ToggleQuoteBlock);
         Sep();
-        Toggle("Link", "", "Link", "Ctrl+K", () => _ = AddLinkAsync());
-        Plain("Clear", "", "Clear formatting", "", _editor.ClearFormatting);
+        Toggle("Link", "", Loc.Get("Compose_FmtLink"), Ctrl("K"), () => _ = AddLinkAsync());
+        Plain("Clear", "", Loc.Get("Compose_FmtClear"), "", _editor.ClearFormatting);
         _editor.StateChanged += s =>
         {
             _syncingFormat = true;
@@ -672,7 +675,7 @@ public sealed partial class ComposeWindow
         _editor.Changed += () => Touch("body");
         _editor.Command += c => _ = OnEditorCommandAsync(c);
         _editor.FileAdded += f => _ = UploadAsync(f.Name, f.ContentType, f.Data, f.Inline);
-        _editor.FileTooLarge += name => ShowInfo($"{name} is too large to attach here (25 MB at most).", InfoBarSeverity.Warning);
+        _editor.FileTooLarge += name => ShowInfo(Loc.Format("Compose_FileTooLargeHere", name), InfoBarSeverity.Warning);
         _editor.TemplateApplied += id =>
         {
             if (_templates.FirstOrDefault(t => t.Id == id) is { } tpl) ApplyTemplateSubject(tpl);
@@ -744,9 +747,10 @@ public sealed partial class ComposeWindow
 
     private void UpdateTitle()
     {
-        var t = ComposeRules.Title(_subject.Text, _replyMode, IsReply);
+        var subject = _subject.Text.Trim();
+        var t = subject.Length > 0 ? subject : _replyMode == "forward" ? Loc.Get("Compose_TitleForward") : IsReply ? Loc.Get("Compose_TitleReply") : Loc.Get("Compose_TitleNew");
         _titleText.Text = t;
-        Title = t + " · Postern";
+        Title = Loc.Format("Compose_WindowTitle", t);
     }
 
     /// <summary>The window's own message bar: errors, conflicts, "signature left off · Undo".</summary>
@@ -789,14 +793,14 @@ public sealed partial class ComposeWindow
         }
     }
 
-    private async Task<bool> ConfirmAsync(string title, string text, string primary, string close = "Go back", bool danger = false)
+    private async Task<bool> ConfirmAsync(string title, string text, string primary, string? close = null, bool danger = false)
     {
         var d = new ContentDialog
         {
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = primary,
-            CloseButtonText = close,
+            CloseButtonText = close ?? Loc.Get("Compose_GoBack"),
             DefaultButton = danger ? ContentDialogButton.Close : ContentDialogButton.Primary,
         };
         if (danger) d.PrimaryButtonStyle = SettingsUi.DangerButtonStyle;
@@ -816,26 +820,26 @@ public sealed partial class ComposeWindow
         }
         if (IsInline)
         {
-            Item("Open full screen", "\uE740", "ComposeOpenFull", () => _ = OpenFullAsync());
-            Item("Close and keep as draft", "\uE711", "ComposeCloseKeep", () => _ = CloseAndKeepAsync());
+            Item(Loc.Get("Compose_OpenFull"), "\uE740", "ComposeOpenFull", () => _ = OpenFullAsync());
+            Item(Loc.Get("Compose_CloseKeep"), "\uE711", "ComposeCloseKeep", () => _ = CloseAndKeepAsync());
             f.Items.Add(new MenuFlyoutSeparator());
         }
         var canRestore = _signatureRemoved && !string.IsNullOrEmpty(_signature ?? CurrentIdentity?.SignatureHtml);
-        Item("Add my signature", "", "ComposeAddSignature", RestoreSignature, canRestore);
-        Item(_ccRow.Visibility == Visibility.Visible ? "Hide Cc" : "Show Cc", "", "ComposeToggleCc", () => ShowCc(_ccRow.Visibility != Visibility.Visible, focus: true));
-        Item(_bccRow.Visibility == Visibility.Visible ? "Hide Bcc" : "Show Bcc", "", "ComposeToggleBcc", () => ShowBcc(_bccRow.Visibility != Visibility.Visible, focus: true));
+        Item(Loc.Get("Compose_AddSignature"), "", "ComposeAddSignature", RestoreSignature, canRestore);
+        Item(Loc.Get(_ccRow.Visibility == Visibility.Visible ? "Compose_HideCc" : "Compose_ShowCc"), "", "ComposeToggleCc", () => ShowCc(_ccRow.Visibility != Visibility.Visible, focus: true));
+        Item(Loc.Get(_bccRow.Visibility == Visibility.Visible ? "Compose_HideBcc" : "Compose_ShowBcc"), "", "ComposeToggleBcc", () => ShowBcc(_bccRow.Visibility != Visibility.Visible, focus: true));
         f.Items.Add(new MenuFlyoutSeparator());
-        Item("Save now", "", "ComposeSaveNow", () => _ = SaveNowAsync());
-        Item("Discard draft", "", "ComposeDiscardMenu", () => _ = DiscardAsync());
+        Item(Loc.Get("Compose_SaveNow"), "", "ComposeSaveNow", () => _ = SaveNowAsync());
+        Item(Loc.Get("Compose_DiscardDraft"), "", "ComposeDiscardMenu", () => _ = DiscardAsync());
         f.ShowAt(anchor);
     }
 
     private async Task AddLinkAsync()
     {
         var (text, href) = await _editor.LinkInfoAsync();
-        var url = new TextBox { Header = "Web address", PlaceholderText = "https://", Text = href };
+        var url = new TextBox { Header = Loc.Get("Compose_LinkUrl"), PlaceholderText = "https://", Text = href };
         Id(url, "ComposeLinkUrl");
-        var label = new TextBox { Header = "Text to show", Text = text, Visibility = text.Length == 0 && href.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
+        var label = new TextBox { Header = Loc.Get("Compose_LinkText"), Text = text, Visibility = text.Length == 0 && href.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
         Id(label, "ComposeLinkText");
         var error = new TextBlock { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         _brushes.Set(error, TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
@@ -845,20 +849,20 @@ public sealed partial class ComposeWindow
         panel.Children.Add(error);
         var d = new ContentDialog
         {
-            Title = href.Length > 0 ? "Edit link" : "Add a link",
+            Title = Loc.Get(href.Length > 0 ? "Compose_LinkEditTitle" : "Compose_LinkAddTitle"),
             Content = panel,
-            PrimaryButtonText = href.Length > 0 ? "Save" : "Add link",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Loc.Get(href.Length > 0 ? "Compose_Save" : "Compose_LinkAddButton"),
+            CloseButtonText = Loc.Get("Compose_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (href.Length > 0) d.SecondaryButtonText = "Remove link";
+        if (href.Length > 0) d.SecondaryButtonText = Loc.Get("Compose_LinkRemove");
         string? normalized = null;
         d.PrimaryButtonClick += (_, args) =>
         {
             normalized = ComposeRules.NormalizeLink(url.Text);
             if (normalized is null)
             {
-                error.Text = "That isn't a web or email address a message can link to.";
+                error.Text = Loc.Get("Compose_LinkInvalid");
                 error.Visibility = Visibility.Visible;
                 args.Cancel = true;
             }
@@ -913,7 +917,7 @@ public sealed partial class ComposeWindow
         catch (Exception e) when (e is PosternApiException or InvalidOperationException)
         {
             _closing = false;
-            ShowInfo(e.Message, InfoBarSeverity.Error, "Not saved yet.");
+            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"));
         }
     }
 }

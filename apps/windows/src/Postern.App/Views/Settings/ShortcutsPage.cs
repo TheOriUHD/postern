@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -17,7 +18,7 @@ public sealed class ShortcutsPage : SettingsPage
 
     public ShortcutsPage(SettingsContext ctx) : base(ctx)
     {
-        _page = NewPage("Keyboard shortcuts", "Press ? on any screen to see them all. Ctrl+K opens the command palette.");
+        _page = NewPage(Loc.Get("Shortcuts_Title"), Loc.Get("Shortcuts_Description"));
         Hook(() => Ctx.SettingsChanged += OnSettings, () => Ctx.SettingsChanged -= OnSettings);
         if (Ctx.SettingsLoaded) Build();
         else _page.Body.Children.Add(SettingsUi.Spinner());
@@ -44,6 +45,16 @@ public sealed class ShortcutsPage : SettingsPage
         return Ctx.SetAccountAsync("customShortcuts", next);
     }
 
+    private static string GroupLabel(string group) => group switch
+    {
+        "Navigation" => Loc.Get("Shortcuts_GroupNavigation"),
+        "Conversation" => Loc.Get("Shortcuts_GroupConversation"),
+        "Compose" => Loc.Get("Shortcuts_GroupCompose"),
+        "Go to" => Loc.Get("Shortcuts_GroupGoTo"),
+        "App" => Loc.Get("Shortcuts_GroupApp"),
+        _ => group,
+    };
+
     private static string Safe(string id) => id.Replace('.', '-');
 
     private void Build()
@@ -52,17 +63,17 @@ public sealed class ShortcutsPage : SettingsPage
         _page.Body.Children.Clear();
 
         var top = SettingsUi.Section(_page.Body, null, id: "shortcuts-section");
-        top.Children.Add(SettingsUi.Card("Single-key shortcuts", "Turn off if you use a screen reader or keyboard tools that use the same keys. Shortcuts with Ctrl keep working.",
-            _live.Switch(() => Ctx.A("shortcuts", "default") == "default", v => _ = Ctx.SetAccountAsync("shortcuts", v ? "default" : "off"), "Single-key shortcuts", "shortcuts-single-key"),
+        top.Children.Add(SettingsUi.Card(Loc.Get("Shortcuts_SingleKey"), Loc.Get("Shortcuts_SingleKeyHelp"),
+            _live.Switch(() => Ctx.A("shortcuts", "default") == "default", v => _ = Ctx.SetAccountAsync("shortcuts", v ? "default" : "off"), Loc.Get("Shortcuts_SingleKey"), "shortcuts-single-key"),
             Glyphs.Keyboard, "shortcuts-single-key-card"));
 
         foreach (var g in ShortcutModel.Groups)
         {
-            var section = SettingsUi.Section(_page.Body, g, id: "shortcuts-group-" + g.ToLowerInvariant().Replace(' ', '-'));
+            var section = SettingsUi.Section(_page.Body, GroupLabel(g), id: "shortcuts-group-" + g.ToLowerInvariant().Replace(' ', '-'));
             foreach (var x in ShortcutModel.All.Where(x => x.Group == g))
                 section.Children.Add(x.Rebindable ? Row(x) : SendRow(x));
             foreach (var f in ShortcutModel.Fixed.Where(f => f.Group == g))
-                section.Children.Add(SettingsUi.Card(f.Label, "Always this key.", GeneralUi.Keys(f.Keys), id: "shortcuts-row-" + Safe(f.Id)));
+                section.Children.Add(SettingsUi.Card(f.Label, Loc.Get("Shortcuts_AlwaysThisKey"), GeneralUi.Keys(f.Keys), id: "shortcuts-row-" + Safe(f.Id)));
         }
     }
 
@@ -72,7 +83,7 @@ public sealed class ShortcutsPage : SettingsPage
         var keys = new ContentControl { IsTabStop = false, Content = GeneralUi.Keys(Ctx.A("sendShortcut", "mod+enter")) };
         _live.Add(() => keys.Content = GeneralUi.Keys(Ctx.A("sendShortcut", "mod+enter")));
         return SettingsUi.Card(x.Label,
-            GeneralUi.CaptionWithLink("Follows “Send with”.", "Change it in Reading & sending", () => Ctx.Navigate("reading"), "shortcuts-send-with-link"),
+            GeneralUi.CaptionWithLink(Loc.Get("Shortcuts_FollowsSendWith"), Loc.Get("Shortcuts_ChangeInReading"), () => Ctx.Navigate("reading"), "shortcuts-send-with-link"),
             keys, id: "shortcuts-row-" + Safe(x.Id));
     }
 
@@ -90,7 +101,7 @@ public sealed class ShortcutsPage : SettingsPage
             var isCustom = custom.ContainsKey(x.Id);
             // Bindings saved before conflicts were refused can still overlap.
             var clash = ShortcutModel.FindConflict(x.Id, keys, custom);
-            SettingsUi.SetError(clashText, clash is null ? null : $"Also used by “{ShortcutModel.Label(clash)}”: only one of them works. Change one.");
+            SettingsUi.SetError(clashText, clash is null ? null : Loc.Format("Shortcuts_Clash", ShortcutModel.Label(clash)));
 
             // Rebuilt only when this row's keys changed, so focus stays put otherwise.
             var sig = keys + "|" + isCustom;
@@ -101,18 +112,18 @@ public sealed class ShortcutsPage : SettingsPage
             if (!isCustom)
                 foreach (var alt in (x.Alt ?? []).Take(1))
                 {
-                    var or = SettingsUi.Caption("or");
+                    var or = SettingsUi.Caption(Loc.Get("Shortcuts_Or"));
                     or.VerticalAlignment = VerticalAlignment.Center;
                     shown.Children.Add(or);
                     shown.Children.Add(GeneralUi.Keys(alt));
                 }
             shown.Margin = new Thickness(0, 0, 8, 0);
             controls.Children.Add(shown);
-            controls.Children.Add(SettingsUi.Button("Change", () => _ = Change(x), ButtonKind.Subtle, id: "shortcuts-change-" + sid));
+            controls.Children.Add(SettingsUi.Button(Loc.Get("Shortcuts_Change"), () => _ = Change(x), ButtonKind.Subtle, id: "shortcuts-change-" + sid));
             if (keys.Length > 0)
-                controls.Children.Add(SettingsUi.Button("Remove", () => _ = SetKeys(x.Id, ""), ButtonKind.Subtle, id: "shortcuts-remove-" + sid));
+                controls.Children.Add(SettingsUi.Button(Loc.Get("Shortcuts_Remove"), () => _ = SetKeys(x.Id, ""), ButtonKind.Subtle, id: "shortcuts-remove-" + sid));
             if (isCustom)
-                controls.Children.Add(SettingsUi.Button("Reset", () => _ = SetKeys(x.Id, null), ButtonKind.Subtle, id: "shortcuts-reset-" + sid));
+                controls.Children.Add(SettingsUi.Button(Loc.Get("Shortcuts_Reset"), () => _ = SetKeys(x.Id, null), ButtonKind.Subtle, id: "shortcuts-reset-" + sid));
         }
 
         Render();
@@ -124,7 +135,7 @@ public sealed class ShortcutsPage : SettingsPage
     {
         var keys = await ShortcutRecorderDialog.RecordAsync(Ctx, x.Id, Custom());
         if (keys is null) return;
-        Ctx.Saved("Shortcut changed");
+        Ctx.Saved(Loc.Get("Shortcuts_Changed"));
         await SetKeys(x.Id, keys);
     }
 }

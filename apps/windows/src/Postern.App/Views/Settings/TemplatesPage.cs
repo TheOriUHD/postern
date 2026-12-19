@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -18,10 +19,10 @@ public sealed partial class TemplatesPage : SettingsPage, ISettingsTarget
 
     public TemplatesPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Templates", "Text you send often. Type ; and the template's shortcut while writing to insert it.");
-        p.Actions.Children.Add(SettingsUi.Button("New template", () => _ = EditAsync(null), ButtonKind.Accent, Glyphs.Add, "templates-new"));
+        var p = NewPage(Loc.Get("Templates_Title"), Loc.Get("Templates_Description"));
+        p.Actions.Children.Add(SettingsUi.Button(Loc.Get("Templates_New"), () => _ = EditAsync(null), ButtonKind.Accent, Glyphs.Add, "templates-new"));
         var section = SettingsUi.Section(p.Body, null, id: "templates-list");
-        _loader = new Loader<List<JsonObject>>(Ctx, "your templates", FetchAsync, Render, notAvailable: "templates");
+        _loader = new Loader<List<JsonObject>>(Ctx, Loc.Get("Templates_WhatTemplates"), FetchAsync, Render, notAvailable: Loc.Get("Templates_WhatNotAvailable"));
         section.Children.Add(_loader.View);
         _loader.Reload();
     }
@@ -60,7 +61,7 @@ public sealed partial class TemplatesPage : SettingsPage, ISettingsTarget
         var sp = new StackPanel { Spacing = 4 };
         if (templates.Count == 0)
         {
-            sp.Children.Add(SettingsUi.Empty("No templates yet.", Glyphs.Of(0xE8A5)));
+            sp.Children.Add(SettingsUi.Empty(Loc.Get("Templates_Empty"), Glyphs.Of(0xE8A5)));
             return sp;
         }
         foreach (var tp in templates) sp.Children.Add(Row(tp));
@@ -89,8 +90,8 @@ public sealed partial class TemplatesPage : SettingsPage, ISettingsTarget
             header = SettingsUi.HStack(8, title, chip);
         }
         var controls = SettingsUi.HStack(4,
-            SettingsUi.Button("Edit", () => _ = EditAsync(tp), ButtonKind.Subtle, id: $"templates-edit-{id}"),
-            SettingsUi.IconButton(Glyphs.Delete, $"Delete the template {name}", () => _ = DeleteAsync(tp), $"templates-delete-{id}"));
+            SettingsUi.Button(Loc.Get("Templates_Edit"), () => _ = EditAsync(tp), ButtonKind.Subtle, id: $"templates-edit-{id}"),
+            SettingsUi.IconButton(Glyphs.Delete, Loc.Format("Templates_DeleteName", name), () => _ = DeleteAsync(tp), $"templates-delete-{id}"));
         var card = SettingsUi.Card(header, Preview(RuleModel.Str(tp, "html")), controls, Glyphs.Of(0xE8A5), $"templates-row-{id}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, name);
         return card;
@@ -109,7 +110,7 @@ public sealed partial class TemplatesPage : SettingsPage, ISettingsTarget
     {
         var id = RuleModel.Str(tp, "id");
         var name = RuleModel.Str(tp, "name");
-        await ConfirmRunAsync($"Delete the template “{name}”?", "Its text is gone for good. Messages you already wrote with it stay as they are.", "Delete template", $"The template “{name}” was deleted.", async () =>
+        await ConfirmRunAsync(Loc.Format("Templates_DeleteTitle", name), Loc.Get("Templates_DeleteBody"), Loc.Get("Templates_DeleteTemplate"), Loc.Format("Templates_Deleted", name), async () =>
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/templates/{Uri.EscapeDataString(id)}");
             _loader.Update(list => [.. list.Where(x => RuleModel.Str(x, "id") != id)]);

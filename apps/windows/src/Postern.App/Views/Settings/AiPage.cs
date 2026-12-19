@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -25,7 +26,7 @@ public sealed class AiPage : SettingsPage
 
     public AiPage(SettingsContext ctx) : base(ctx)
     {
-        _page = NewPage("AI assist", "Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize or Draft with AI.");
+        _page = NewPage(Loc.Get("Ai_Title"), Loc.Get("Ai_Description"));
         Hook(() => Ctx.SettingsChanged += OnSettings, () => Ctx.SettingsChanged -= OnSettings);
         if (Ctx.SettingsLoaded) Build();
         else _page.Body.Children.Add(SettingsUi.Spinner());
@@ -48,19 +49,19 @@ public sealed class AiPage : SettingsPage
         if (!Ctx.Has("ai"))
         {
             var s = SettingsUi.Section(_page.Body, null, id: "ai-section");
-            s.Children.Add(SettingsUi.Card("AI assist isn't turned on for your Hub", "A Hub admin can turn it on.", glyph: Glyphs.Sparkle, id: "ai-unavailable"));
+            s.Children.Add(SettingsUi.Card(Loc.Get("Ai_UnavailableTitle"), Loc.Get("Ai_UnavailableDescription"), glyph: Glyphs.Sparkle, id: "ai-unavailable"));
             return;
         }
 
         var top = SettingsUi.Section(_page.Body, null, id: "ai-section");
-        top.Children.Add(SettingsUi.Card("Show AI buttons", "Adds Summarize to conversations and Draft with AI to replies.",
-            _live.Switch(() => Ctx.ABool("aiEnabled"), v => _ = Ctx.SetAccountAsync("aiEnabled", v), "Show AI buttons", "ai-enabled"),
+        top.Children.Add(SettingsUi.Card(Loc.Get("Ai_ShowButtons"), Loc.Get("Ai_ShowButtonsDescription"),
+            _live.Switch(() => Ctx.ABool("aiEnabled"), v => _ = Ctx.SetAccountAsync("aiEnabled", v), Loc.Get("Ai_ShowButtons"), "ai-enabled"),
             Glyphs.Sparkle, "ai-enabled-card"));
 
-        var service = SettingsUi.Section(_page.Body, "AI service", id: "ai-section-service");
-        _config = new Loader<JsonObject>(Ctx, "the AI settings",
+        var service = SettingsUi.Section(_page.Body, Loc.Get("Ai_Service"), id: "ai-section-service");
+        _config = new Loader<JsonObject>(Ctx, Loc.Get("Ai_LoadSettings"),
             async () => await Ctx.Api.GetJsonAsync("/api/v1/ai/config") as JsonObject ?? new JsonObject(),
-            Form, notAvailable: "AI assist");
+            Form, notAvailable: Loc.Get("Ai_Title"));
         _config.Arrived += c =>
         {
             Take(c);
@@ -82,27 +83,27 @@ public sealed class AiPage : SettingsPage
         var hasKey = RuleModel.Bool(cfg, "hasKey", false);
         var sp = new StackPanel { Spacing = 4 };
 
-        var provider = SettingsUi.Choice([("anthropic", "Anthropic"), ("openai-compatible", "OpenAI-compatible or local")], _provider, v => { }, "Provider", "ai-provider", 240);
+        var provider = SettingsUi.Choice([("anthropic", "Anthropic"), ("openai-compatible", Loc.Get("Ai_ProviderOpenAi"))], _provider, v => { }, Loc.Get("Ai_Provider"), "ai-provider", 240);
 
         var modelDesc = SettingsUi.Caption("");
         var model = new TextBox { Text = _model, Width = 280, IsSpellCheckEnabled = false };
-        SettingsUi.WithId(model, "ai-model", "Model");
+        SettingsUi.WithId(model, "ai-model", Loc.Get("Ai_Model"));
         model.TextChanged += (s, e) => _model = model.Text;
 
         var url = new TextBox { Text = _baseUrl, Width = 280, IsSpellCheckEnabled = false, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
-        SettingsUi.WithId(url, "ai-url", "Web address");
+        SettingsUi.WithId(url, "ai-url", Loc.Get("Ai_WebAddress"));
         url.TextChanged += (s, e) => _baseUrl = url.Text;
-        var urlCard = SettingsUi.Card("Web address", "For example http://ollama.local:11434/v1", url, Glyphs.Globe, "ai-url-card");
+        var urlCard = SettingsUi.Card(Loc.Get("Ai_WebAddress"), Loc.Get("Ai_WebAddressHint"), url, Glyphs.Globe, "ai-url-card");
 
         var key = new PasswordBox { Password = _apiKey, Width = 280, PlaceholderText = hasKey ? "••••••••" : "", FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas") };
-        SettingsUi.WithId(key, "ai-key", "API key");
+        SettingsUi.WithId(key, "ai-key", Loc.Get("Ai_ApiKey"));
         key.PasswordChanged += (s, e) => _apiKey = key.Password;
 
         void Sync()
         {
             modelDesc.Text = _provider == "anthropic"
-                ? "For example claude-haiku-5-5 for summaries, claude-sonnet-5-5 for drafting."
-                : "The model name your service expects.";
+                ? Loc.Get("Ai_ModelHintAnthropic")
+                : Loc.Get("Ai_ModelHintOther");
             urlCard.Visibility = _provider == "openai-compatible" ? Visibility.Visible : Visibility.Collapsed;
         }
         provider.SelectionChanged += (s, e) =>
@@ -113,7 +114,7 @@ public sealed class AiPage : SettingsPage
         };
         Sync();
 
-        var save = SettingsUi.AsyncButton("Save", Save, ButtonKind.Accent, id: "ai-save");
+        var save = SettingsUi.AsyncButton(Loc.Get("Ai_Save"), Save, ButtonKind.Accent, id: "ai-save");
         void Submit()
         {
             if (!_busy && save.IsEnabled) _ = SaveFromEnter(save);
@@ -122,11 +123,11 @@ public sealed class AiPage : SettingsPage
         SettingsUi.OnEnter(url, Submit);
         SettingsUi.OnEnter(key, Submit);
 
-        sp.Children.Add(SettingsUi.Card("Provider", null, provider, Glyphs.Cloud, "ai-provider-card"));
-        sp.Children.Add(SettingsUi.Card("Model", modelDesc, model, Glyphs.Sparkle, "ai-model-card"));
+        sp.Children.Add(SettingsUi.Card(Loc.Get("Ai_Provider"), null, provider, Glyphs.Cloud, "ai-provider-card"));
+        sp.Children.Add(SettingsUi.Card(Loc.Get("Ai_Model"), modelDesc, model, Glyphs.Sparkle, "ai-model-card"));
         sp.Children.Add(urlCard);
-        sp.Children.Add(SettingsUi.Card("API key",
-            hasKey ? "A key is saved on your Hub. Enter a new one to replace it." : "Saved on your Hub, encrypted.",
+        sp.Children.Add(SettingsUi.Card(Loc.Get("Ai_ApiKey"),
+            hasKey ? Loc.Get("Ai_KeySaved") : Loc.Get("Ai_KeyHint"),
             key, Glyphs.Key, "ai-key-card"));
         save.HorizontalAlignment = HorizontalAlignment.Right;
         save.Margin = new Thickness(0, 8, 0, 0);
@@ -162,11 +163,11 @@ public sealed class AiPage : SettingsPage
             _apiKey = "";
             Take(c);
             _config.SetData(c);
-            Ctx.Saved("AI settings saved");
+            Ctx.Saved(Loc.Get("Ai_Saved"));
         }
         catch (Exception e)
         {
-            Ctx.Toast($"The AI settings weren't saved. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Ai_NotSaved", SettingsText.ErrorText(e)), error: true);
         }
         finally
         {

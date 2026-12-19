@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
 using Postern.App.Services;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Rendering;
 using Postern.Core.Search;
@@ -27,7 +28,7 @@ public sealed partial class MailPage : UserControl
     private readonly List<NavItem> _nav = [];
     private NavItem? _currentNav;
     private ThreadListQuery _query = new() { View = "inbox" };
-    private string _listTitle = "Inbox";
+    private string _listTitle = Loc.Get("MailNav_Inbox");
     private ThreadCollection? _threads;
     private CancellationTokenSource? _listCts;
     private CancellationTokenSource? _readerCts;
@@ -117,12 +118,12 @@ public sealed partial class MailPage : UserControl
     {
         var broken = _s.State.Mailboxes.FirstOrDefault(m => m.Status == "auth_error");
         if (_restarting)
-            ShowBar(InfoBarSeverity.Warning, "Reconnecting to your mail…", "Postern's mail service stopped and is starting again.", null);
+            ShowBar(InfoBarSeverity.Warning, Loc.Get("MailBar_ReconnectingTitle"), Loc.Get("MailBar_ReconnectingMessage"), null);
         else if (!_s.HubOnline)
-            ShowBar(InfoBarSeverity.Informational, "Your Hub can't be reached", "Mail still arrives on this computer. Changes are saved and sync when the Hub is back.", null);
+            ShowBar(InfoBarSeverity.Informational, Loc.Get("MailBar_HubOfflineTitle"), Loc.Get("MailBar_HubOfflineMessage"), null);
         else if (broken is not null)
-            ShowBar(InfoBarSeverity.Warning, $"{broken.Email} needs you to sign in again",
-                broken.StatusMessage ?? "Its mail provider stopped accepting the saved sign-in. Fix it in your Hub's settings.", ("Open the Hub", OpenHub));
+            ShowBar(InfoBarSeverity.Warning, Loc.Format("MailBar_SignInAgainTitle", broken.Email),
+                broken.StatusMessage ?? Loc.Get("MailBar_SignInAgainMessage"), (Loc.Get("MailBar_OpenHub"), OpenHub));
         else
             ConnectionBar.IsOpen = false;
         UpdateSyncStatus();
@@ -139,13 +140,13 @@ public sealed partial class MailPage : UserControl
         }
         var pct = ListModel.SyncPercent(_s.State.Mailboxes);
         var connecting = busy.All(m => m.Status == "connecting");
-        SyncStatusText.Text = connecting ? "Connecting to your mail" : busy.Count == 1 ? $"Downloading {busy[0].Email}" : $"Downloading {busy.Count} mailboxes";
-        SyncStatusPercent.Text = connecting ? "" : $"{pct}%";
+        SyncStatusText.Text = connecting ? Loc.Get("MailNav_Connecting") : Loc.Plural("MailNav_Downloading", busy.Count, busy[0].Email);
+        SyncStatusPercent.Text = connecting ? "" : Loc.Format("MailNav_Percent", pct);
         SyncStatusBar.IsIndeterminate = connecting;
         SyncStatusBar.Value = pct;
-        var tip = string.Join("\n", busy.Select(m => $"{m.Email}: {(m.Status == "connecting" ? "connecting" : $"{Math.Round(m.Backfill.Progress * 100)}%")}"));
+        var tip = string.Join("\n", busy.Select(m => m.Status == "connecting" ? Loc.Format("MailNav_SyncTipConnecting", m.Email) : Loc.Format("MailNav_SyncTipProgress", m.Email, Math.Round(m.Backfill.Progress * 100))));
         ToolTipService.SetToolTip(SyncStatus, tip);
-        AutomationProperties.SetName(SyncStatus, connecting ? "Connecting to your mail" : $"Downloading mail, {pct}% done");
+        AutomationProperties.SetName(SyncStatus, connecting ? Loc.Get("MailNav_Connecting") : Loc.Format("MailNav_DownloadingAutomation", pct));
         SyncStatus.Visibility = Visibility.Visible;
     }
 
@@ -159,7 +160,7 @@ public sealed partial class MailPage : UserControl
         AccountHub.Text = string.IsNullOrEmpty(hubName) ? host : hubName;
         var tip = string.Join("\n", new[] { user?.Email, string.IsNullOrEmpty(hubName) ? host : $"{hubName} · {host}" }.Where(t => !string.IsNullOrEmpty(t)));
         ToolTipService.SetToolTip(AccountButton, tip);
-        AutomationProperties.SetName(AccountButton, $"Account: {AccountName.Text}, {tip.Replace("\n", ", ")}");
+        AutomationProperties.SetName(AccountButton, Loc.Format("MailNav_AccountAutomation", AccountName.Text, tip.Replace("\n", ", ")));
     }
 
     private void ShowBar(InfoBarSeverity severity, string title, string message, (string Label, Action Act)? action)
@@ -214,24 +215,24 @@ public sealed partial class MailPage : UserControl
             Unread = n > 0 ? UnreadText(n) : "", CountKind = kind,
             Query = new ThreadListQuery { View = id },
         });
-        View("inbox", "Inbox", "\uE715", true);
-        View("starred", "Starred", "\uE734", true);
-        View("snoozed", "Snoozed", "\uE823", true);
-        View("followups", "Follow-ups", "\uEA8F", true);
-        if (_s.SettingBool("screener", false)) View("screener", "Screener", "\uE8FA", true);
-        Special("drafts", "Drafts", "\uE70F", _draftCount, "items");
+        View("inbox", Loc.Get("MailNav_Inbox"), "\uE715", true);
+        View("starred", Loc.Get("MailNav_Starred"), "\uE734", true);
+        View("snoozed", Loc.Get("MailNav_Snoozed"), "\uE823", true);
+        View("followups", Loc.Get("MailNav_Followups"), "\uEA8F", true);
+        if (_s.SettingBool("screener", false)) View("screener", Loc.Get("MailNav_Screener"), "\uE8FA", true);
+        Special("drafts", Loc.Get("MailNav_Drafts"), "\uE70F", _draftCount, "items");
         if (_outboxCount + _outboxFailed > 0 || _query.View == "scheduled")
-            Special("scheduled", "Scheduled", "\uE916", _outboxFailed > 0 ? _outboxFailed : _outboxCount, _outboxFailed > 0 ? "failed" : "items");
-        View("sent", "Sent", "\uE724", false);
-        View("all", "All mail", "\uE8F1", false);
-        View("archive", "Archive", "\uE7B8", false);
-        View("spam", "Spam", "\uE7BA", false);
-        View("trash", "Trash", "\uE74D", false);
+            Special("scheduled", Loc.Get("MailNav_Scheduled"), "\uE916", _outboxFailed > 0 ? _outboxFailed : _outboxCount, _outboxFailed > 0 ? "failed" : "items");
+        View("sent", Loc.Get("MailNav_Sent"), "\uE724", false);
+        View("all", Loc.Get("MailNav_AllMail"), "\uE8F1", false);
+        View("archive", Loc.Get("MailNav_Archive"), "\uE7B8", false);
+        View("spam", Loc.Get("MailNav_Spam"), "\uE7BA", false);
+        View("trash", Loc.Get("MailNav_Trash"), "\uE74D", false);
         AddFavorites(items);
 
         if (state.Spaces.Count > 0)
         {
-            items.Add(new NavItem { Kind = NavKind.Section, Key = "section:spaces", Label = "Spaces" });
+            items.Add(new NavItem { Kind = NavKind.Section, Key = "section:spaces", Label = Loc.Get("MailNav_Spaces") });
             foreach (var sp in state.Spaces)
                 items.Add(new NavItem
                 {
@@ -242,7 +243,7 @@ public sealed partial class MailPage : UserControl
 
         if (state.Tags.Count > 0)
         {
-            items.Add(new NavItem { Kind = NavKind.Section, Key = "section:tags", Label = "Tags" });
+            items.Add(new NavItem { Kind = NavKind.Section, Key = "section:tags", Label = Loc.Get("MailNav_Tags") });
             foreach (var tag in state.Tags)
                 items.Add(new NavItem
                 {
@@ -253,7 +254,7 @@ public sealed partial class MailPage : UserControl
         }
 
         // The heading stays without mailboxes too: its "+" adds the first one.
-        items.Add(new NavItem { Kind = NavKind.Section, Key = "section:mailboxes", Label = "Mailboxes", SectionAction = "Add a mailbox" });
+        items.Add(new NavItem { Kind = NavKind.Section, Key = "section:mailboxes", Label = Loc.Get("MailNav_Mailboxes"), SectionAction = Loc.Get("MailNav_AddMailbox") });
         if (state.Mailboxes.Count > 0)
         {
             foreach (var mb in state.Mailboxes)
@@ -262,7 +263,7 @@ public sealed partial class MailPage : UserControl
                 items.Add(new NavItem
                 {
                     // Its inbox, narrowed to it: the list says "Inbox" with an "Only {email}" chip (web).
-                    Kind = NavKind.Mailbox, Key = "mailbox:" + mb.Id, MailboxId = mb.Id, Label = mb.Email, Title = "Inbox",
+                    Kind = NavKind.Mailbox, Key = "mailbox:" + mb.Id, MailboxId = mb.Id, Label = mb.Email, Title = Loc.Get("MailNav_Inbox"),
                     Marker = Ui.Brush(mb.Color), Expandable = true, Expanded = expanded,
                     Unread = UnreadText(_counts?.Mailboxes.GetValueOrDefault(mb.Id)?.InboxUnread ?? 0),
                     Query = new ThreadListQuery { View = "inbox", Mailbox = mb.Id },
@@ -423,7 +424,7 @@ public sealed partial class MailPage : UserControl
         var query = _query;
         ListTitle.Text = _listTitle;
         UpdateListSubtitle();
-        PlaceChanged?.Invoke(_searchText is null ? _listTitle : "Search");
+        PlaceChanged?.Invoke(_searchText is null ? _listTitle : Loc.Get("MailSearch_Title"));
         UpdateSearchPlaceholder();
         UpdateSplitTabs();
         if (IsSpecialView)
@@ -491,7 +492,7 @@ public sealed partial class MailPage : UserControl
             Log.Info("threads: " + e.Message);
             if (_threads.RowCount == 0)
             {
-                SetEmpty("\uE783", "Couldn't load this list", e.Message);
+                SetEmpty("\uE783", Loc.Get("MailList_LoadFailed"), e.Message);
                 ListEmpty.Visibility = Visibility.Visible;
             }
         }
@@ -505,16 +506,16 @@ public sealed partial class MailPage : UserControl
     {
         if (_query.View == "search")
         {
-            ListSubtitle.Text = "All mailboxes";
+            ListSubtitle.Text = Loc.Get("MailList_SearchSubtitle");
             return;
         }
         var count = _currentNav?.Unread;
         ListSubtitle.Text = string.IsNullOrEmpty(count) ? "" : _currentNav!.CountKind switch
         {
-            "failed" => $"{count} not sent",
-            "items" when _query.View == "drafts" => count == "1" ? "1 draft" : $"{count} drafts",
-            "items" => $"{count} waiting",
-            _ => $"{count} unread",
+            "failed" => Loc.Format("MailList_SubtitleFailed", count),
+            "items" when _query.View == "drafts" => Loc.Format(count == "1" ? "MailList_SubtitleDraftOne" : "MailList_SubtitleDraftOther", count),
+            "items" => Loc.Format("MailList_SubtitleWaiting", count),
+            _ => Loc.Format("MailList_SubtitleUnread", count),
         };
     }
 
@@ -613,7 +614,7 @@ public sealed partial class MailPage : UserControl
         _shownMessage = null;
         Reader.Visibility = Visibility.Collapsed;
         ReaderEmpty.Visibility = Visibility.Visible;
-        ReaderEmptyText.Text = "Select a conversation to read it";
+        ReaderEmptyText.Text = Loc.Get("MailRead_SelectPrompt");
         OnThreadClosed();
         UpdatePaneVisibility();
     }
@@ -637,12 +638,12 @@ public sealed partial class MailPage : UserControl
             ReaderFailed.Visibility = Visibility.Collapsed;
             Reader.Visibility = Visibility.Visible;
             UpdatePaneVisibility();
-            ReaderSubject.Text = string.IsNullOrWhiteSpace(d.Thread.Subject) ? "(no subject)" : d.Thread.Subject;
+            ReaderSubject.Text = string.IsNullOrWhiteSpace(d.Thread.Subject) ? Loc.Get("Mail_NoSubject") : d.Thread.Subject;
             var mb = d.Thread.MailboxIds.Select(_s.State.Mailbox).FirstOrDefault(m => m is not null);
             ReaderMailbox.Text = mb?.Email ?? "";
             ReaderMailboxChip.Background = Ui.Brush(mb?.Color);
             ReaderMailboxChip.Visibility = mb is null ? Visibility.Collapsed : Visibility.Visible;
-            ReaderCount.Text = d.Messages.Count > 1 ? $"{d.Messages.Count} messages" : "";
+            ReaderCount.Text = d.Messages.Count > 1 ? Loc.Plural("MailRead_MessageCount", d.Messages.Count) : "";
 
             UpdateReaderChrome();
             if (!keepMessage) _ = MarkReadOnOpenAsync(d);
@@ -700,15 +701,15 @@ public sealed partial class MailPage : UserControl
         MsgFrom.Text = string.IsNullOrEmpty(m.From.Name) ? m.From.Email : $"{m.From.Name} <{m.From.Email}>";
         MsgAvatar.Address = m.From;
         var to = new List<string>();
-        if (m.To.Count > 0) to.Add("To " + Ui.People(m.To));
-        if (m.Cc.Count > 0) to.Add("Cc " + Ui.People(m.Cc));
+        if (m.To.Count > 0) to.Add(Loc.Format("MailRead_To", Ui.People(m.To)));
+        if (m.Cc.Count > 0) to.Add(Loc.Format("MailRead_Cc", Ui.People(m.Cc)));
         MsgTo.Text = string.Join("  ·  ", to);
         MsgDate.Text = Ui.LongDate(m.Date);
         PinTheme(WarningBar);
         WarningBar.IsOpen = m.Warnings.Count > 0;
         if (m.Warnings.Count > 0)
         {
-            WarningBar.Title = "Be careful with this message";
+            WarningBar.Title = Loc.Get("MailRead_WarningTitle");
             WarningBar.Message = string.Join(" ", m.Warnings.Select(w => w.Message));
         }
         ShowAttachments(m);
@@ -819,7 +820,7 @@ public sealed partial class MailPage : UserControl
         catch (Exception e)
         {
             Log.Info("reading pane: WebView2 failed: " + e.Message);
-            ShowBodyMessage("Postern needs the Microsoft Edge WebView2 Runtime to show messages. It comes with Windows 11; install it from microsoft.com/edge/webview2.");
+            ShowBodyMessage(Loc.Get("MailRead_WebViewMissing"));
         }
     }
 
@@ -842,7 +843,7 @@ public sealed partial class MailPage : UserControl
         var doc = MailDocument.Build(body, _s.Api?.BaseUrl, dark);
         if (doc is null)
         {
-            ShowBodyMessage(body.Text is { Length: > 0 } t ? t : "This message is too large to show here.");
+            ShowBodyMessage(body.Text is { Length: > 0 } t ? t : Loc.Get("MailRead_TooLarge"));
             return;
         }
         BodyMessagePanel.Visibility = Visibility.Collapsed;
@@ -881,7 +882,7 @@ public sealed partial class MailPage : UserControl
         var u = Services.Updates.Updater.Current;
         var ready = u.State == Services.Updates.UpdateState.Ready;
         UpdateLink.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
-        if (ready) ToolTipService.SetToolTip(UpdateLink, $"Postern {u.NewVersion} is ready. Restart Postern to install it.");
+        if (ready) ToolTipService.SetToolTip(UpdateLink, Loc.Format("MailNav_UpdateReadyTip", u.NewVersion));
     }
 
     private void OnRestartToUpdate(object sender, RoutedEventArgs e) => Services.Updates.Updater.Current.RestartToUpdate();
@@ -897,10 +898,10 @@ public sealed partial class MailPage : UserControl
         var confirm = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Sign out of this computer?",
-            Content = "Postern removes the copy of your mail on this computer. Your mail stays in your mailboxes and on your other devices.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = Loc.Get("MailNav_SignOutTitle"),
+            Content = Loc.Get("MailNav_SignOutBody"),
+            PrimaryButtonText = Loc.Get("MailNav_SignOutButton"),
+            CloseButtonText = Loc.Get("MailAct_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await confirm.ShowAsync() == ContentDialogResult.Primary) SignOutRequested?.Invoke();

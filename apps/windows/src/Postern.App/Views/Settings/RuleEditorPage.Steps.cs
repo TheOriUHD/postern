@@ -3,6 +3,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using static Postern.App.Views.Settings.SettingsUi;
 
@@ -15,14 +16,14 @@ public sealed partial class RuleEditorPage
 
     private void BuildThenSection()
     {
-        var cards = SectionHead("Then", null, "rule-then");
+        var cards = SectionHead(Loc.Get("RuleEditor_Then"), null, "rule-then");
         _thenList = new StackPanel { Spacing = 4 };
         cards.Children.Add(_thenList);
 
         var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
         menu.Opening += (s, e) => FillAddMenu(menu);
-        var add = new DropDownButton { Content = HStack(8, Icon(Glyphs.Add, 14), new TextBlock { Text = "Add a step" }), Flyout = menu, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        WithId(add, "rule-then-add", "Add a step");
+        var add = new DropDownButton { Content = HStack(8, Icon(Glyphs.Add, 14), new TextBlock { Text = Loc.Get("RuleEditor_AddStep") }), Flyout = menu, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        WithId(add, "rule-then-add", Loc.Get("RuleEditor_AddStep"));
         _refreshers.Add(() => add.IsEnabled = _d.Then.Count < 20);
         cards.Children.Add(add);
 
@@ -31,19 +32,19 @@ public sealed partial class RuleEditorPage
         {
             var t = RuleModel.TerminalItem(_d);
             terminalNote.Visibility = t is null ? Visibility.Collapsed : Visibility.Visible;
-            if (t is not null) terminalNote.Text = $"“{RuleModel.ThenLabel(t.Type)}” takes the message out of its folder, so it runs last. A rule can do that only once.";
+            if (t is not null) terminalNote.Text = Loc.Format("RuleEditor_Terminal", RuleModel.ThenLabel(t.Type));
         });
         cards.Children.Add(terminalNote);
         cards.Children.Add(SectionError("then", "rule-then-error"));
 
-        var stop = new CheckBox { Content = "Skip the rules below this one", IsChecked = _d.StopProcessing, Margin = new Thickness(0, 8, 0, 0) };
+        var stop = new CheckBox { Content = Loc.Get("RuleEditor_Stop"), IsChecked = _d.StopProcessing, Margin = new Thickness(0, 8, 0, 0) };
         WithId(stop, "rule-stop");
         stop.Click += (s, e) =>
         {
             _d.StopProcessing = stop.IsChecked == true;
             Changed();
         };
-        var stopNote = Caption("While the rule is in Test, the rules below still run.");
+        var stopNote = Caption(Loc.Get("RuleEditor_StopNote"));
         _refreshers.Add(() => stopNote.Visibility = _d.StopProcessing && _d.Mode == "test" ? Visibility.Visible : Visibility.Collapsed);
         cards.Children.Add(stop);
         cards.Children.Add(stopNote);
@@ -69,8 +70,8 @@ public sealed partial class RuleEditorPage
             {
                 var why = RuleModel.CannotAdd(_d, type);
                 var item = new MenuFlyoutItem { Text = RuleModel.ThenLabel(type), IsEnabled = why is null };
-                if (why == "terminal" && terminal is not null) item.KeyboardAcceleratorTextOverride = "Only one";
-                else if (why == "conflict") item.KeyboardAcceleratorTextOverride = "Conflicts";
+                if (why == "terminal" && terminal is not null) item.KeyboardAcceleratorTextOverride = Loc.Get("RuleEditor_OnlyOne");
+                else if (why == "conflict") item.KeyboardAcceleratorTextOverride = Loc.Get("RuleEditor_Conflicts");
                 if (RuleModel.SendingSteps.Contains(type)) item.Icon = new FontIcon { Glyph = Glyphs.Send };
                 WithId(item, $"rule-then-add-{type}");
                 var t = type;
@@ -123,21 +124,21 @@ public sealed partial class RuleEditorPage
         var count = _d.Then.Count;
         var label = RuleModel.ThenLabel(type);
 
-        var up = IconButton(Glyphs.ChevronUp, "Move up", () => MoveStep(index, -1), $"{idp}-up");
+        var up = IconButton(Glyphs.ChevronUp, Loc.Get("Rules_MoveUp"), () => MoveStep(index, -1), $"{idp}-up");
         up.IsEnabled = index > 0;
-        var down = IconButton(Glyphs.ChevronDown, "Move down", () => MoveStep(index, 1), $"{idp}-down");
+        var down = IconButton(Glyphs.ChevronDown, Loc.Get("Rules_MoveDown"), () => MoveStep(index, 1), $"{idp}-down");
         down.IsEnabled = index < count - 1;
-        var remove = IconButton(Glyphs.Cancel, "Remove", () =>
+        var remove = IconButton(Glyphs.Cancel, Loc.Get("RuleEditor_Remove"), () =>
         {
             _d.Then.Remove(item);
             RebuildThen(null);
             Changed();
         }, $"{idp}-remove");
-        WithId(remove, $"{idp}-remove", $"Remove {label}");
+        WithId(remove, $"{idp}-remove", Loc.Format("RuleEditor_RemoveStep", label));
         var tools = HStack(0, up, down, remove);
         tools.VerticalAlignment = VerticalAlignment.Top;
 
-        var name = HStack(8, Strong(label), RuleModel.IsSending(a) ? Badge("Sends mail", Tone.Accent) : null);
+        var name = HStack(8, Strong(label), RuleModel.IsSending(a) ? Badge(Loc.Get("RuleEditor_SendsMail"), Tone.Accent) : null);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.MinWidth = 140;
 
@@ -150,17 +151,17 @@ public sealed partial class RuleEditorPage
             case "move":
             case "copy":
             {
-                var options = new List<(string, string)> { ("", "Pick a folder") };
+                var options = new List<(string, string)> { ("", Loc.Get("RuleEditor_PickFolder")) };
                 foreach (var m in Ctx.State.Mailboxes)
                     foreach (var f in Ctx.State.FoldersOf(m.Id).Where(f => f.Role is "custom" or "archive"))
                         options.Add((f.Id, $"{m.Email.Split('@')[0]} / {f.Path}"));
                 var current = RuleModel.Str(a, "folderId");
-                if (current.Length > 0 && options.All(o => o.Item1 != current)) options.Add((current, "Unknown folder"));
+                if (current.Length > 0 && options.All(o => o.Item1 != current)) options.Add((current, Loc.Get("RuleEditor_UnknownFolder")));
                 var c = Choice(options, current, v =>
                 {
                     item.A["folderId"] = v;
                     Changed();
-                }, "Folder", $"{idp}-folder", 220);
+                }, Loc.Get("RuleEditor_Folder"), $"{idp}-folder", 220);
                 c.HorizontalAlignment = HorizontalAlignment.Stretch;
                 controls = c;
                 fields.Add(("folderId", c));
@@ -168,39 +169,39 @@ public sealed partial class RuleEditorPage
             }
             case "addTag":
             {
-                var options = new List<(string, string)> { ("", "Pick a tag") };
+                var options = new List<(string, string)> { ("", Loc.Get("RuleEditor_PickTag")) };
                 options.AddRange(Ctx.State.Tags.Select(t => (t.Id, t.Name)));
                 var current = RuleModel.Str(a, "tagId");
-                if (current.Length > 0 && options.All(o => o.Item1 != current)) options.Add((current, "Unknown tag"));
+                if (current.Length > 0 && options.All(o => o.Item1 != current)) options.Add((current, Loc.Get("RuleEditor_UnknownTag")));
                 var c = Choice(options, current, v =>
                 {
                     item.A["tagId"] = v;
                     Changed();
-                }, "Tag", $"{idp}-tag", 220);
+                }, Loc.Get("RuleEditor_Tag"), $"{idp}-tag", 220);
                 c.HorizontalAlignment = HorizontalAlignment.Stretch;
                 controls = c;
                 fields.Add(("tagId", c));
                 break;
             }
             case "category":
-                controls = Stretch(Choice([("people", "People"), ("notifications", "Notifications"), ("newsletters", "Newsletters")], RuleModel.Str(a, "category"), v =>
+                controls = Stretch(Choice([("people", Loc.Get("RuleEditor_CatPeople")), ("notifications", Loc.Get("RuleEditor_CatNotifications")), ("newsletters", Loc.Get("RuleEditor_CatNewsletters"))], RuleModel.Str(a, "category"), v =>
                 {
                     item.A["category"] = v;
                     Changed();
-                }, "Inbox tab", $"{idp}-category", 220));
+                }, Loc.Get("RuleEditor_InboxTab"), $"{idp}-category", 220));
                 break;
             case "notify":
-                controls = Stretch(Choice([("always", "Always"), ("never", "Never")], RuleModel.Str(a, "notify"), v =>
+                controls = Stretch(Choice([("always", Loc.Get("RuleEditor_Always")), ("never", Loc.Get("RuleEditor_Never"))], RuleModel.Str(a, "notify"), v =>
                 {
                     item.A["notify"] = v;
                     Changed();
-                }, "Notify me", $"{idp}-notify", 220));
+                }, Loc.Get("RuleEditor_NotifyMe"), $"{idp}-notify", 220));
                 break;
             case "delete":
             {
-                var permanent = new CheckBox { Content = "Delete for good instead of moving to Trash", IsChecked = RuleModel.Bool(a, "permanent", false) };
+                var permanent = new CheckBox { Content = Loc.Get("RuleEditor_Permanent"), IsChecked = RuleModel.Bool(a, "permanent", false) };
                 WithId(permanent, $"{idp}-permanent");
-                var keep = Caption(SettingsText.Plural(_retentionDays, "Your Hub keeps a copy for {n} day, so you can still get it back.", "Your Hub keeps a copy for {n} days, so you can still get it back."));
+                var keep = Caption(Loc.Plural("RuleEditor_KeepCopy", _retentionDays));
                 keep.Margin = new Thickness(28, -6, 0, 0);
                 void Show() => keep.Visibility = permanent.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
                 permanent.Click += (s, e) =>
@@ -216,27 +217,27 @@ public sealed partial class RuleEditorPage
             }
             case "redirect":
             {
-                var to = AddressList(item, "Redirect to", $"{idp}-to");
+                var to = AddressList(item, Loc.Get("RuleEditor_RedirectTo"), $"{idp}-to");
                 controls = to;
                 fields.Add(("to", to));
-                var prefix = new TextBox { Text = RuleModel.Str(a, "subjectPrefix"), PlaceholderText = "Nothing", Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
-                WithId(prefix, $"{idp}-prefix", "Put before the subject");
+                var prefix = new TextBox { Text = RuleModel.Str(a, "subjectPrefix"), PlaceholderText = Loc.Get("RuleEditor_Nothing"), Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
+                WithId(prefix, $"{idp}-prefix", Loc.Get("RuleEditor_Prefix"));
                 prefix.TextChanged += (s, e) =>
                 {
                     item.A["subjectPrefix"] = prefix.Text;
                     Changed();
                 };
-                extra.Children.Add(VStack(4, Caption("Put before the subject"), prefix));
+                extra.Children.Add(VStack(4, Caption(Loc.Get("RuleEditor_Prefix")), prefix));
                 fields.Add(("subjectPrefix", prefix));
                 break;
             }
             case "forward":
             {
-                var to = AddressList(item, "Forward to", $"{idp}-to");
+                var to = AddressList(item, Loc.Get("RuleEditor_ForwardTo"), $"{idp}-to");
                 controls = to;
                 fields.Add(("to", to));
-                var comment = new TextBox { Text = RuleModel.Str(a, "comment"), PlaceholderText = "Note above the forwarded message (optional)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56, HorizontalAlignment = HorizontalAlignment.Stretch };
-                WithId(comment, $"{idp}-comment", "Note above the forwarded message");
+                var comment = new TextBox { Text = RuleModel.Str(a, "comment"), PlaceholderText = Loc.Get("RuleEditor_NoteOptional"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56, HorizontalAlignment = HorizontalAlignment.Stretch };
+                WithId(comment, $"{idp}-comment", Loc.Get("RuleEditor_Note"));
                 comment.TextChanged += (s, e) =>
                 {
                     item.A["comment"] = comment.Text;
@@ -244,14 +245,14 @@ public sealed partial class RuleEditorPage
                 };
                 extra.Children.Add(comment);
                 fields.Add(("comment", comment));
-                extra.Children.Add(Check(item, "asAttachment", false, "Forward as an attachment", $"{idp}-attachment"));
-                extra.Children.Add(Check(item, "keepSentCopy", true, "Keep a copy in Sent", $"{idp}-keep-sent"));
+                extra.Children.Add(Check(item, "asAttachment", false, Loc.Get("RuleEditor_AsAttachment"), $"{idp}-attachment"));
+                extra.Children.Add(Check(item, "keepSentCopy", true, Loc.Get("RuleEditor_KeepSent"), $"{idp}-keep-sent"));
                 break;
             }
             case "reply":
             {
-                var text = new TextBox { Text = RuleModel.Str(a, "text"), PlaceholderText = "Thanks for your message. I'm away until Monday.", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 76, HorizontalAlignment = HorizontalAlignment.Stretch };
-                WithId(text, $"{idp}-text", "Reply text");
+                var text = new TextBox { Text = RuleModel.Str(a, "text"), PlaceholderText = Loc.Get("RuleEditor_ReplyPlaceholder"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 76, HorizontalAlignment = HorizontalAlignment.Stretch };
+                WithId(text, $"{idp}-text", Loc.Get("RuleEditor_ReplyText"));
                 text.TextChanged += (s, e) =>
                 {
                     item.A["text"] = text.Text;
@@ -259,14 +260,14 @@ public sealed partial class RuleEditorPage
                 };
                 extra.Children.Add(text);
                 fields.Add(("text", text));
-                extra.Children.Add(Caption("Sent at most once a day to each sender, and never to newsletters or no-reply addresses."));
-                extra.Children.Add(Check(item, "keepSentCopy", true, "Keep a copy in Sent", $"{idp}-keep-sent"));
+                extra.Children.Add(Caption(Loc.Get("RuleEditor_ReplyNote")));
+                extra.Children.Add(Check(item, "keepSentCopy", true, Loc.Get("RuleEditor_KeepSent"), $"{idp}-keep-sent"));
                 break;
             }
             case "webhook":
             {
                 var url = new TextBox { Text = RuleModel.Str(a, "url"), PlaceholderText = "https://example.com/hook", FontFamily = new FontFamily("Cascadia Mono, Consolas"), IsSpellCheckEnabled = false, HorizontalAlignment = HorizontalAlignment.Stretch, InputScope = Scope(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) };
-                WithId(url, $"{idp}-url", "Web address");
+                WithId(url, $"{idp}-url", Loc.Get("RuleEditor_WebAddress"));
                 url.TextChanged += (s, e) =>
                 {
                     item.A["url"] = url.Text;
@@ -274,13 +275,13 @@ public sealed partial class RuleEditorPage
                 };
                 controls = url;
                 fields.Add(("url", url));
-                extra.Children.Add(Caption("Gets the rule name, mailbox, sender and subject. Never the message text."));
+                extra.Children.Add(Caption(Loc.Get("RuleEditor_WebhookNote")));
                 break;
             }
             case "notifyMessage":
             {
-                var msg = new TextBox { Text = RuleModel.Str(a, "message"), PlaceholderText = "Same as for new mail", HorizontalAlignment = HorizontalAlignment.Stretch };
-                WithId(msg, $"{idp}-message", "Notification text");
+                var msg = new TextBox { Text = RuleModel.Str(a, "message"), PlaceholderText = Loc.Get("RuleEditor_SameAsNew"), HorizontalAlignment = HorizontalAlignment.Stretch };
+                WithId(msg, $"{idp}-message", Loc.Get("RuleEditor_NotifText"));
                 msg.TextChanged += (s, e) =>
                 {
                     item.A["message"] = msg.Text;
@@ -288,7 +289,7 @@ public sealed partial class RuleEditorPage
                 };
                 controls = msg;
                 fields.Add(("message", msg));
-                extra.Children.Add(Check(item, "alertChannels", false, "Also send it to your alert channels", $"{idp}-alert-channels"));
+                extra.Children.Add(Check(item, "alertChannels", false, Loc.Get("RuleEditor_AlsoChannels"), $"{idp}-alert-channels"));
                 break;
             }
         }

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using static Postern.App.Views.Settings.SettingsUi;
 
@@ -48,7 +49,7 @@ public sealed partial class RuleEditorPage : SettingsPage
         _d = RuleModel.FromRule(rule);
         _initial = Snapshot();
 
-        var p = NewPage(rule is null ? "New rule" : "Edit rule", "Rules run on your Hub for every new message, even when all your devices are off.");
+        var p = NewPage(rule is null ? Loc.Get("Rules_New") : Loc.Get("RuleEditor_Edit"), Loc.Get("RuleEditor_Subtitle"));
         foreach (var b in SaveButtons("top")) p.Actions.Children.Add(b);
 
         BuildForm(rule);
@@ -87,9 +88,9 @@ public sealed partial class RuleEditorPage : SettingsPage
 
     private UIElement[] SaveButtons(string where)
     {
-        var cancel = Button("Cancel", () => Ctx.Pop(), id: $"rule-cancel-{where}");
-        var apply = AsyncButton("Save and apply to mail I already have", () => SaveAsync(true), id: $"rule-save-apply-{where}");
-        var save = AsyncButton("Save", () => SaveAsync(false), ButtonKind.Accent, id: $"rule-save-{where}");
+        var cancel = Button(Loc.Get("RuleEditor_Cancel"), () => Ctx.Pop(), id: $"rule-cancel-{where}");
+        var apply = AsyncButton(Loc.Get("RuleEditor_SaveApply"), () => SaveAsync(true), id: $"rule-save-apply-{where}");
+        var save = AsyncButton(Loc.Get("RuleEditor_Save"), () => SaveAsync(false), ButtonKind.Accent, id: $"rule-save-{where}");
         _busyButtons.AddRange([cancel, apply, save]);
         return [cancel, apply, save];
     }
@@ -104,7 +105,7 @@ public sealed partial class RuleEditorPage : SettingsPage
     {
         if (_saving) return false;
         if (!Dirty) return true;
-        return await Ctx.ConfirmAsync("Discard your changes?", "The changes to this rule aren't saved yet.", "Discard", danger: true, cancel: "Keep editing");
+        return await Ctx.ConfirmAsync(Loc.Get("RuleEditor_DiscardTitle"), Loc.Get("RuleEditor_DiscardBody"), Loc.Get("RuleEditor_Discard"), danger: true, cancel: Loc.Get("RuleEditor_KeepEditing"));
     }
 
     /// <summary>After every change by the person: the Hub's old field errors go, the view and the test follow.</summary>
@@ -179,13 +180,13 @@ public sealed partial class RuleEditorPage : SettingsPage
                 var res = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/{Uri.EscapeDataString(RuleModel.Str(saved, "id"))}/apply");
                 var matched = (long)(RuleModel.Num(res?["matched"]) ?? 0);
                 if (RuleModel.Bool(res, "simulated", false))
-                    Ctx.Toast(SettingsText.Plural(matched, "Rule saved. It's in Test, so nothing was changed: {n} conversation you already have matches.", "Rule saved. It's in Test, so nothing was changed: {n} conversations you already have match."));
+                    Ctx.Toast(Loc.Plural("RuleEditor_AppliedTest", matched));
                 else
-                    Ctx.Toast(SettingsText.Plural(matched, "Rule saved and applied to {n} conversation you already have.", "Rule saved and applied to {n} conversations you already have."));
+                    Ctx.Toast(Loc.Plural("RuleEditor_Applied", matched));
             }
             else
             {
-                Ctx.Saved("Rule saved");
+                Ctx.Saved(Loc.Get("RuleEditor_Saved"));
             }
             _saving = false;
             StopTest();
@@ -198,12 +199,12 @@ public sealed partial class RuleEditorPage : SettingsPage
             {
                 _server = new Dictionary<string, string> { [RuleModel.FieldKeyForPath(_d, fe.Path)] = fe.Message };
                 RefreshView();
-                Ctx.Toast("The rule wasn't saved. Check the marked field.", error: true);
+                Ctx.Toast(Loc.Get("RuleEditor_CheckField"), error: true);
                 FocusFirstError();
             }
             else
             {
-                Ctx.Toast($"The rule wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+                Ctx.Toast(Loc.Format("RuleEditor_NotSaved", SettingsText.ErrorText(e)), error: true);
             }
         }
         finally
@@ -262,8 +263,8 @@ public sealed partial class RuleEditorPage : SettingsPage
     private void BuildForm(JsonObject? rule)
     {
         // Name
-        var name = new TextBox { Text = _d.Name, PlaceholderText = "For example: Receipts, tag and archive", HorizontalAlignment = HorizontalAlignment.Stretch };
-        WithId(name, "rule-name", "Name");
+        var name = new TextBox { Text = _d.Name, PlaceholderText = Loc.Get("RuleEditor_NamePlaceholder"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        WithId(name, "rule-name", Loc.Get("RuleEditor_Name"));
         name.TextChanged += (s, e) =>
         {
             _d.Name = name.Text;
@@ -274,12 +275,12 @@ public sealed partial class RuleEditorPage : SettingsPage
         var nameErr = ErrLabel(name, "rule-name-error");
         _refreshers.Add(() => SetError(nameErr, Err("name")));
         var general = Section(_form, null);
-        general.Children.Add(Card("Name", null, VStack(4, name, nameErr), stack: true, id: "rule-name-card"));
+        general.Children.Add(Card(Loc.Get("RuleEditor_Name"), null, VStack(4, name, nameErr), stack: true, id: "rule-name-card"));
 
         // Mode
         var group = "rule-mode-" + Guid.NewGuid().ToString("N");
-        var live = new RadioButton { Content = "Live", GroupName = group, MinWidth = 0 };
-        var test = new RadioButton { Content = "Test", GroupName = group, MinWidth = 0 };
+        var live = new RadioButton { Content = Loc.Get("RuleEditor_Live"), GroupName = group, MinWidth = 0 };
+        var test = new RadioButton { Content = Loc.Get("Rules_ModeTest"), GroupName = group, MinWidth = 0 };
         WithId(live, "rule-mode-live");
         WithId(test, "rule-mode-test");
         void PickMode(string m)
@@ -292,40 +293,40 @@ public sealed partial class RuleEditorPage : SettingsPage
         live.Checked += (s, e) => PickMode("live");
         test.Checked += (s, e) => PickMode("test");
         var modeHint = Caption("");
-        var sendTest = Info(null, "This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live.", InfoBarSeverity.Informational, id: "rule-mode-callout");
-        var sendLive = Info(null, "This rule sends mail as soon as you save it.", InfoBarSeverity.Warning, id: "rule-mode-warning");
+        var sendTest = Info(null, Loc.Get("RuleEditor_SendTest"), InfoBarSeverity.Informational, id: "rule-mode-callout");
+        var sendLive = Info(null, Loc.Get("RuleEditor_SendLive"), InfoBarSeverity.Warning, id: "rule-mode-warning");
         _refreshers.Add(() =>
         {
             live.IsChecked = _d.Mode == "live";
             test.IsChecked = _d.Mode == "test";
-            modeHint.Text = _d.Mode == "live" ? "Steps run on new mail." : "Nothing is changed or sent. Each step is written to the activity log as simulated.";
+            modeHint.Text = _d.Mode == "live" ? Loc.Get("RuleEditor_HintLive") : Loc.Get("RuleEditor_HintTest");
             var sending = RuleModel.HasSendingStep(_d);
             sendTest.Visibility = sending && _d.Mode == "test" ? Visibility.Visible : Visibility.Collapsed;
             sendLive.Visibility = sending && _d.Mode == "live" ? Visibility.Visible : Visibility.Collapsed;
         });
         var radios = HStack(16, live, test);
-        AutomationPropertiesName(radios, "Mode");
-        general.Children.Add(Card("Mode", modeHint, VStack(8, radios, sendTest, sendLive), stack: true, id: "rule-mode-card"));
+        AutomationPropertiesName(radios, Loc.Get("RuleEditor_Mode"));
+        general.Children.Add(Card(Loc.Get("RuleEditor_Mode"), modeHint, VStack(8, radios, sendTest, sendLive), stack: true, id: "rule-mode-card"));
 
         // In mailboxes
         general.Children.Add(MailboxesCard());
 
         // When
-        var match = Choice([("all", "all of these match"), ("any", "any of these matches")], _d.Match, v =>
+        var match = Choice([("all", Loc.Get("RuleEditor_MatchAll")), ("any", Loc.Get("RuleEditor_MatchAny"))], _d.Match, v =>
         {
             _d.Match = v;
             Changed();
-        }, "Which conditions must match", "rule-match", 180);
+        }, Loc.Get("RuleEditor_MatchName"), "rule-match", 180);
         _refreshers.Add(() => match.Visibility = _d.Conditions.Count > 1 ? Visibility.Visible : Visibility.Collapsed);
-        BuildConditionSection("conditions", "When", match, "Condition", "Add a condition");
+        BuildConditionSection("conditions", Loc.Get("RuleEditor_When"), match, Loc.Get("RuleEditor_Condition"), Loc.Get("RuleEditor_AddCondition"));
 
-        var anyHint = Caption("any of these matches");
+        var anyHint = Caption(Loc.Get("RuleEditor_MatchAny"));
         _refreshers.Add(() => anyHint.Visibility = _d.Exceptions.Count > 0 ? Visibility.Visible : Visibility.Collapsed);
-        BuildConditionSection("exceptions", "Except when", anyHint, "Exception", "Add an exception");
+        BuildConditionSection("exceptions", Loc.Get("RuleEditor_ExceptWhen"), anyHint, Loc.Get("RuleEditor_Exception"), Loc.Get("RuleEditor_AddException"));
 
         // Advanced
         var query = new TextBox { Text = _d.Query, PlaceholderText = "from:@acme.com OR subject:invoice", FontFamily = new FontFamily("Cascadia Mono, Consolas"), HorizontalAlignment = HorizontalAlignment.Stretch, IsSpellCheckEnabled = false };
-        WithId(query, "rule-query", "Search");
+        WithId(query, "rule-query", Loc.Get("RuleEditor_Search"));
         query.TextChanged += (s, e) =>
         {
             _d.Query = query.Text;
@@ -336,12 +337,12 @@ public sealed partial class RuleEditorPage : SettingsPage
         _refreshers.Add(() => SetError(queryErr, Err("query")));
         var adv = new Expander
         {
-            Header = "Advanced: match with a search",
+            Header = Loc.Get("RuleEditor_Advanced"),
             IsExpanded = (rule is not null && RuleModel.Str(rule, "query").Trim().Length > 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = VStack(6, Text("Search", "BodyStrongTextBlockStyle"), query,
-                Caption("Written like a search: from:, to:, subject:, has:attachment, list:, -word, OR. When set, mail must match the search and the conditions above."), queryErr),
+            Content = VStack(6, Text(Loc.Get("RuleEditor_Search"), "BodyStrongTextBlockStyle"), query,
+                Caption(Loc.Get("RuleEditor_AdvancedHint")), queryErr),
         };
         WithId(adv, "rule-advanced");
         // Opens by itself when the Hub's error is about the search.
@@ -355,7 +356,7 @@ public sealed partial class RuleEditorPage : SettingsPage
         BuildThenSection();
 
         // Anything the Hub said that isn't about one field.
-        var formErr = Info("The rule wasn't saved.", "", InfoBarSeverity.Error, id: "rule-form-error");
+        var formErr = Info(Loc.Get("RuleEditor_NotSavedTitle"), "", InfoBarSeverity.Error, id: "rule-form-error");
         _refreshers.Add(() =>
         {
             var m = Err("form");
@@ -370,8 +371,8 @@ public sealed partial class RuleEditorPage : SettingsPage
     private Border MailboxesCard()
     {
         var panel = new StackPanel { Spacing = 2 };
-        var all = new CheckBox { Content = "All" };
-        WithId(all, "rule-mailboxes-all", "All mailboxes");
+        var all = new CheckBox { Content = Loc.Get("RuleEditor_All") };
+        WithId(all, "rule-mailboxes-all", Loc.Get("RuleEditor_AllMailboxes"));
         panel.Children.Add(all);
         var boxes = new List<(string Id, CheckBox Box)>();
         var known = Ctx.State.Mailboxes;
@@ -406,7 +407,7 @@ public sealed partial class RuleEditorPage : SettingsPage
             all.IsChecked = _d.MailboxIds.Count == 0;
             foreach (var (id, box) in boxes) box.IsChecked = _d.MailboxIds.Contains(id);
         });
-        return Card("In mailboxes", null, panel, stack: true, id: "rule-mailboxes-card");
+        return Card(Loc.Get("RuleEditor_InMailboxes"), null, panel, stack: true, id: "rule-mailboxes-card");
     }
 
     /// <summary>A section heading with something on its right (the all/any choice), then the cards panel.</summary>

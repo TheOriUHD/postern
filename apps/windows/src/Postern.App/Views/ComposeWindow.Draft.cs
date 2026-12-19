@@ -8,6 +8,7 @@ using Postern.App.Services;
 using Postern.App.Views.Settings;
 using Postern.Core.Api;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 
 namespace Postern.App.Views;
@@ -48,7 +49,7 @@ public sealed partial class ComposeWindow
     private JsonObject? _conflict;
     private bool _conflictShown;
 
-    private PosternApiClient Api => _session.Api ?? throw new PosternApiException(null, "network", "Postern's mail service isn't running.");
+    private PosternApiClient Api => _session.Api ?? throw new PosternApiException(null, "network", Loc.Get("Compose_ServiceNotRunning"));
     private bool IsReply => _replyMode is not null;
     private Identity? CurrentIdentity => _identities.FirstOrDefault(i => i.Id == _identityId);
 
@@ -95,7 +96,7 @@ public sealed partial class ComposeWindow
                     await editorInit;
                     if (draft is null)
                     {
-                        ShowLoadFailed("This draft is gone. It may have been sent or deleted on another device.");
+                        ShowLoadFailed(Loc.Get("Compose_DraftGone"));
                         return;
                     }
                     ApplyDraft(draft);
@@ -127,19 +128,19 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: load failed: " + e.Message);
-            ShowLoadFailed(_req.Mode == "draft" ? "Couldn't open the draft. " + e.Message : _req.MessageId is not null ? "Couldn't load the message you are answering. " + e.Message : e.Message);
+            ShowLoadFailed(_req.Mode == "draft" ? Loc.Format("Compose_LoadDraftFailed", e.Message) : _req.MessageId is not null ? Loc.Format("Compose_LoadOriginalFailed", e.Message) : e.Message);
         }
         catch (Exception e)
         {
             Log.Info("compose: load failed: " + e);
-            ShowLoadFailed("Couldn't open the message. " + e.Message);
+            ShowLoadFailed(Loc.Format("Compose_LoadFailed", e.Message));
         }
     }
 
     private void ShowLoadFailed(string text)
     {
         _loading.Visibility = Visibility.Visible;
-        ShowInfo(text, InfoBarSeverity.Error, "Couldn't open this message", "Try again", () => _ = LoadAsync());
+        ShowInfo(text, InfoBarSeverity.Error, Loc.Get("Compose_LoadFailedTitle"), Loc.Get("Compose_TryAgain"), () => _ = LoadAsync());
     }
 
     private void FocusFirst()
@@ -185,7 +186,7 @@ public sealed partial class ComposeWindow
             row.Children.Add(new TextBlock { Text = i.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             if (i.Id == _smartFrom && i.Id != _identityId)
             {
-                var hint = new TextBlock { Text = "suggested", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+                var hint = new TextBlock { Text = Loc.Get("Compose_Suggested"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
                 _brushes.Set(hint, TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
                 row.Children.Add(hint);
             }
@@ -266,7 +267,7 @@ public sealed partial class ComposeWindow
             for (var i = 0; i < ids.Count; i++)
             {
                 var n = i < names.Count ? names[i] : null;
-                _attachments.Add(new Upload(ids[i], n?.Filename ?? $"Attachment {i + 1}", n?.ContentType ?? "application/octet-stream", n?.Size ?? 0, null));
+                _attachments.Add(new Upload(ids[i], n?.Filename ?? Loc.Format("Compose_AttachmentN", i + 1), n?.ContentType ?? "application/octet-stream", n?.Size ?? 0, null));
             }
             _includeOriginalAttachments = false;
         }
@@ -419,15 +420,15 @@ public sealed partial class ComposeWindow
         var forward = _replyMode == "forward";
         string? status = _quoteState switch
         {
-            "loading" => forward ? "Loading the message you are forwarding…" : "Loading the message you are answering…",
-            "failed" => (forward ? "The message you are forwarding could not be loaded, so it can't be sent yet. " : "The message you are answering could not be loaded. Your reply can still go out, without the quoted text. "),
+            "loading" => Loc.Get(forward ? "Compose_QuoteLoadingForward" : "Compose_QuoteLoadingReply"),
+            "failed" => Loc.Get(forward ? "Compose_QuoteFailedForward" : "Compose_QuoteFailedReply"),
             _ => null,
         };
         var text = _quoteState == "ready" && _quote.Length > 0 ? DraftHtml.ToText(QuoteInner(_quote)) : null;
         _editor.SetQuote(text, _showQuote, canRemove: !forward, status);
         if (_includeOriginalAttachments)
         {
-            var link = new HyperlinkButton { Content = "Leave them out", Padding = new Thickness(4, 0, 4, 0), FontSize = 12 };
+            var link = new HyperlinkButton { Content = Loc.Get("Compose_LeaveOut"), Padding = new Thickness(4, 0, 4, 0), FontSize = 12 };
             AutomationProperties.SetAutomationId(link, "ComposeLeaveOriginals");
             link.Click += (_, _) =>
             {
@@ -436,7 +437,7 @@ public sealed partial class ComposeWindow
                 Bump();
             };
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var t = new TextBlock { Text = "The original attachments will be included.", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var t = new TextBlock { Text = Loc.Get("Compose_OriginalAttachmentsHint"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             _brushes.Set(t, TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             sp.Children.Add(t);
             sp.Children.Add(link);
@@ -461,7 +462,7 @@ public sealed partial class ComposeWindow
         _signatureRemoved = true;
         PushSignature();
         Bump();
-        ShowInfo("Signature left off this message", InfoBarSeverity.Informational, null, "Undo", RestoreSignature);
+        ShowInfo(Loc.Get("Compose_SignatureLeftOff"), InfoBarSeverity.Informational, null, Loc.Get("Compose_Undo"), RestoreSignature);
     }
 
     private void RestoreSignature()
@@ -488,7 +489,7 @@ public sealed partial class ComposeWindow
         _quoteState = "none";
         PushQuote();
         Bump();
-        ShowInfo("Quoted text removed", InfoBarSeverity.Informational, null, "Undo", () =>
+        ShowInfo(Loc.Get("Compose_QuoteRemoved"), InfoBarSeverity.Informational, null, Loc.Get("Compose_Undo"), () =>
         {
             _quote = previous;
             _quoteState = "ready";
@@ -506,7 +507,7 @@ public sealed partial class ComposeWindow
         PushQuote();
         _editor.AppendHtml(PasteSanitizer.Sanitize(QuoteInner(html)) is { Length: > 0 } clean ? "<blockquote>" + clean + "</blockquote>" : "");
         Bump();
-        ShowInfo("The quoted text is now part of your message.", InfoBarSeverity.Informational);
+        ShowInfo(Loc.Get("Compose_QuoteNowYours"), InfoBarSeverity.Informational);
     }
 
     // ───────────────────────────────────────────── saving ──
@@ -555,12 +556,12 @@ public sealed partial class ComposeWindow
         _saveError = error;
         _status.Text = state switch
         {
-            "saving" => "Saving…",
-            "saved" => "Saved",
-            "error" => "Not saved",
+            "saving" => Loc.Get("Compose_Saving"),
+            "saved" => Loc.Get("Compose_Saved"),
+            "error" => Loc.Get("Compose_NotSaved"),
             _ => "",
         };
-        AutomationProperties.SetName(_status, _status.Text.Length > 0 ? _status.Text : "Not saved yet");
+        AutomationProperties.SetName(_status, _status.Text.Length > 0 ? _status.Text : Loc.Get("Compose_NotSavedYetName"));
     }
 
     private async Task SaveNowAsync()
@@ -633,7 +634,7 @@ public sealed partial class ComposeWindow
     /// </summary>
     private async Task<string?> SaveAsync(bool force = false, bool must = false)
     {
-        if (!_loaded) throw new InvalidOperationException("This message is still loading.");
+        if (!_loaded) throw new InvalidOperationException(Loc.Get("Compose_StillLoading"));
         _saveTimer?.Stop();
         while (_inflight is { } running)
         {
@@ -744,7 +745,7 @@ public sealed partial class ComposeWindow
         }
     }
 
-    private static PosternApiException Unexpected() => new(null, "invalid_response", "Unexpected answer from the mail service.");
+    private static PosternApiException Unexpected() => new(null, "invalid_response", Loc.Get("Compose_UnexpectedAnswer"));
 
     private static JsonObject? ConflictDraft(PosternApiException e)
     {
@@ -781,11 +782,11 @@ public sealed partial class ComposeWindow
         {
             var d = new ContentDialog
             {
-                Title = "This draft was changed on another device",
-                Content = new TextBlock { Text = "Which version do you want to keep?", TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = "Keep mine",
-                SecondaryButtonText = "Use the other version",
-                CloseButtonText = "Decide later",
+                Title = Loc.Get("Compose_ConflictTitle"),
+                Content = new TextBlock { Text = Loc.Get("Compose_ConflictQuestion"), TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = Loc.Get("Compose_KeepMine"),
+                SecondaryButtonText = Loc.Get("Compose_UseOther"),
+                CloseButtonText = Loc.Get("Compose_DecideLater"),
                 DefaultButton = ContentDialogButton.Primary,
             };
             var r = await DialogAsync(d);
@@ -798,7 +799,7 @@ public sealed partial class ComposeWindow
             {
                 ApplyDraft(theirs);
             }
-            else ShowInfo("This draft was changed on another device. Saving waits until you choose which version to keep.", InfoBarSeverity.Warning, null, "Choose", () => _ = ResolveConflictAsync());
+            else ShowInfo(Loc.Get("Compose_ConflictWaiting"), InfoBarSeverity.Warning, null, Loc.Get("Compose_Choose"), () => _ = ResolveConflictAsync());
         }
         finally
         {
@@ -814,7 +815,7 @@ public sealed partial class ComposeWindow
         }
         catch (Exception e) when (e is PosternApiException or InvalidOperationException)
         {
-            ShowInfo(e.Message, InfoBarSeverity.Error, "Not saved yet.");
+            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"));
         }
     }
 
@@ -849,7 +850,7 @@ public sealed partial class ComposeWindow
                     }
                     catch (PosternApiException e)
                     {
-                        Notify(_session, new ComposeNotice("Couldn't delete the empty draft. It is still in Drafts. " + e.Message, Error: true));
+                        Notify(_session, new ComposeNotice(Loc.Format("Compose_DeleteEmptyFailed", e.Message), Error: true));
                     }
                 }
                 return;
@@ -864,13 +865,13 @@ public sealed partial class ComposeWindow
                 catch (Exception e) when (e is PosternApiException or InvalidOperationException)
                 {
                     _closing = false;
-                    ShowInfo((_conflict is not null ? "Choose which version to keep first. " : e.Message + " ") + "Keep this window open: your text is only here until it can be saved.", InfoBarSeverity.Error, "Not saved yet.", "Try again", () => _ = CloseAndKeepAsync());
+                    ShowInfo(_conflict is not null ? Loc.Get("Compose_KeepOpenConflict") : Loc.Format("Compose_KeepOpenError", e.Message), InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"), Loc.Get("Compose_TryAgain"), () => _ = CloseAndKeepAsync());
                     return;
                 }
             }
             var say = (unsaved || _wrote) && _draftId is not null;
             ForceClose();
-            if (say) Notify(_session, new ComposeNotice("Saved to Drafts"));
+            if (say) Notify(_session, new ComposeNotice(Loc.Get("Compose_SavedToDrafts")));
         }
         finally
         {
@@ -882,7 +883,7 @@ public sealed partial class ComposeWindow
     {
         if (_sending) return;
         var untouched = _draftId is null && !await HasUserContentAsync();
-        if (!untouched && !await ConfirmAsync("Discard this draft?", "The message is deleted and can't be brought back.", "Discard", "Cancel", danger: true)) return;
+        if (!untouched && !await ConfirmAsync(Loc.Get("Compose_DiscardTitle"), Loc.Get("Compose_DiscardText"), Loc.Get("Compose_Discard"), Loc.Get("Compose_Cancel"), danger: true)) return;
         _closing = true;
         StopTimers();
         while (_inflight is { } running)
@@ -903,15 +904,15 @@ public sealed partial class ComposeWindow
         try
         {
             await Api.SendJsonAsync(HttpMethod.Delete, "/api/v1/drafts/" + Uri.EscapeDataString(id));
-            Notify(_session, new ComposeNotice("Draft discarded"));
+            Notify(_session, new ComposeNotice(Loc.Get("Compose_DraftDiscarded")));
         }
         catch (PosternApiException e) when (e.Code == "not_found")
         {
-            Notify(_session, new ComposeNotice("Draft discarded"));
+            Notify(_session, new ComposeNotice(Loc.Get("Compose_DraftDiscarded")));
         }
         catch (PosternApiException e)
         {
-            Notify(_session, new ComposeNotice("Couldn't delete the draft. It is still in Drafts. " + e.Message, Error: true));
+            Notify(_session, new ComposeNotice(Loc.Format("Compose_DeleteFailed", e.Message), Error: true));
         }
     }
 }

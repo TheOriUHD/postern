@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Json;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Settings;
 using Postern.Core.State;
@@ -22,7 +23,7 @@ public sealed class TagsPage : SettingsPage
     private readonly StackPanel _list = new() { Spacing = 4 };
     private readonly KeyedRows _rows;
     private readonly Optimistic<Tag> _ov = new(t => t.Id);
-    private readonly Border _empty = SettingsUi.Empty("No tags yet. Add one below, or tag a conversation with L.", Glyphs.Tag);
+    private readonly Border _empty = SettingsUi.Empty(Loc.Get("Tags_Empty"), Glyphs.Tag);
     private readonly TextBox _newName;
     private readonly Button _add;
     private Dictionary<string, int> _counts = [];
@@ -32,19 +33,19 @@ public sealed class TagsPage : SettingsPage
 
     public TagsPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Tags", "One set of tags for all your mailboxes. They are saved as Gmail labels, Outlook categories or keywords at your mail provider.");
+        var p = NewPage(Loc.Get("Tags_Title"), Loc.Get("Tags_Description"));
         AutomationProperties.SetAutomationId(_list, "tags-list");
         _rows = new KeyedRows(_list);
 
-        _newName = new TextBox { PlaceholderText = "New tag", MaxLength = 60, Width = 280 };
-        AutomationProperties.SetName(_newName, "New tag name");
+        _newName = new TextBox { PlaceholderText = Loc.Get("Tags_New"), MaxLength = 60, Width = 280 };
+        AutomationProperties.SetName(_newName, Loc.Get("Tags_NewName"));
         AutomationProperties.SetAutomationId(_newName, "tags-new-name");
-        _add = SettingsUi.Button("Add", () => _ = AddAsync(), ButtonKind.Standard, Glyphs.Add, "tags-add");
+        _add = SettingsUi.Button(Loc.Get("Tags_Add"), () => _ = AddAsync(), ButtonKind.Standard, Glyphs.Add, "tags-add");
         _add.IsEnabled = false;
         _newName.TextChanged += (_, _) => _add.IsEnabled = !_busy && _newName.Text.Trim().Length > 0;
         SettingsUi.OnEnter(_newName, () => _ = AddAsync());
         var addRow = SettingsUi.Card(SettingsUi.HStack(8, _newName, _add), null, null, Glyphs.Add, "tags-add-row");
-        AutomationProperties.SetName(addRow, "New tag");
+        AutomationProperties.SetName(addRow, Loc.Get("Tags_New"));
 
         _section.Children.Add(_list);
         _section.Children.Add(addRow);
@@ -120,11 +121,11 @@ public sealed class TagsPage : SettingsPage
             var shown = saved?.Name ?? v;
             _rows.SetSig(id, Sig(shown, Cur(id)?.Color ?? tg.Color, Count(id)));
             _ov.Settled(_ov.Add(id, t => t is null ? null : t with { Name = shown }, t => t is null || t.Name == shown));
-        }, "Tag name", required: true, id: "tags-name-" + id, width: 240);
-        var picker = SettingsUi.ColorPicker(tg.Color, c => _ = SetColorAsync(id, c), "Tag color", "tags-color-" + id);
-        var del = SettingsUi.IconButton(Glyphs.Delete, $"Delete the tag {tg.Name}", () => _ = DeleteAsync(id), "tags-delete-" + id);
-        ToolTipService.SetToolTip(del, "Delete tag");
-        var card = SettingsUi.Card(name, SettingsText.Plural(n, "{n} conversation", "{n} conversations"), SettingsUi.HStack(8, picker, del), id: "tags-row-" + id);
+        }, Loc.Get("Tags_Name"), required: true, id: "tags-name-" + id, width: 240);
+        var picker = SettingsUi.ColorPicker(tg.Color, c => _ = SetColorAsync(id, c), Loc.Get("Tags_Color"), "tags-color-" + id);
+        var del = SettingsUi.IconButton(Glyphs.Delete, Loc.Format("Tags_DeleteName", tg.Name), () => _ = DeleteAsync(id), "tags-delete-" + id);
+        ToolTipService.SetToolTip(del, Loc.Get("Tags_DeleteTag"));
+        var card = SettingsUi.Card(name, Loc.Plural("Tags_Conversations", n), SettingsUi.HStack(8, picker, del), id: "tags-row-" + id);
         AutomationProperties.SetName(card, tg.Name);
         return card;
     }
@@ -143,7 +144,7 @@ public sealed class TagsPage : SettingsPage
         catch (Exception ex)
         {
             _ov.Drop(e);
-            Ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(ex)}", error: true);
+            Ctx.Toast(Loc.Format("SettingsUi_NotSaved", SettingsText.ErrorText(ex)), error: true);
         }
         Refresh();
     }
@@ -153,12 +154,12 @@ public sealed class TagsPage : SettingsPage
         if (Cur(id) is not { } tg) return;
         var n = Count(id);
         await SettingsKit.ConfirmRunAsync(Ctx,
-            $"Delete the tag “{tg.Name}”?",
+            Loc.Format("Tags_DeleteTitle", tg.Name),
             n > 0
-                ? SettingsText.Plural(n, "It is taken off {n} conversation. The conversation itself stays.", "It is taken off {n} conversations. The conversations themselves stay.")
-                : "No conversation uses it.",
-            "Delete tag", danger: true,
-            $"The tag “{tg.Name}” was deleted.",
+                ? Loc.Plural("Tags_DeleteBody", n)
+                : Loc.Get("Tags_DeleteBodyNone"),
+            Loc.Get("Tags_DeleteTag"), danger: true,
+            Loc.Format("Tags_Deleted", tg.Name),
             async () =>
             {
                 await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/tags/{Uri.EscapeDataString(id)}");
@@ -190,7 +191,7 @@ public sealed class TagsPage : SettingsPage
         }
         catch (Exception e)
         {
-            Ctx.Toast($"The tag wasn't added. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Tags_AddFailed", SettingsText.ErrorText(e)), error: true);
         }
         finally
         {

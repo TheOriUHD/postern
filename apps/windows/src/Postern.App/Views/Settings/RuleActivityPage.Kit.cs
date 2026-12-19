@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -65,7 +66,7 @@ internal static class RulePagesKit
         }
         catch (Exception e)
         {
-            ctx.Toast($"Couldn't load more. {SettingsText.ErrorText(e)}", error: true);
+            ctx.Toast(Loc.Format("RuleKit_LoadMoreFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -73,7 +74,7 @@ internal static class RulePagesKit
     public static UIElement? ShowOlder(PagedList d, Func<Task> loadMore, string id)
     {
         if (d.Next is null) return null;
-        var b = SettingsUi.AsyncButton("Show older", loadMore, id: id);
+        var b = SettingsUi.AsyncButton(Loc.Get("RuleKit_ShowOlder"), loadMore, id: id);
         b.HorizontalAlignment = HorizontalAlignment.Center;
         b.Margin = new Thickness(0, 8, 0, 0);
         return b;
@@ -96,9 +97,9 @@ internal static class RulePagesKit
 
     public static string ListDate(JsonNode? at) => SettingsText.Date(at) is { } d ? SettingsText.ListDate(d) : "";
 
-    public static string MailboxEmail(SettingsContext ctx, string id) => ctx.State.Mailbox(id)?.Email ?? "a removed mailbox";
+    public static string MailboxEmail(SettingsContext ctx, string id) => ctx.State.Mailbox(id)?.Email ?? Loc.Get("RuleKit_RemovedMailbox");
 
-    public static string Subject(JsonObject o) => RuleModel.Str(o, "subject") is { Length: > 0 } s ? s : "(no subject)";
+    public static string Subject(JsonObject o) => RuleModel.Str(o, "subject") is { Length: > 0 } s ? s : Loc.Get("RuleKit_NoSubject");
 
     /// <summary>A line of secondary text, red when it reports a failure.</summary>
     public static TextBlock Detail(string text, bool error = false)
@@ -135,7 +136,7 @@ internal static class RulePagesKit
     /// <summary>Downloads a message as .eml into a file the person picks (web: downloadEml).</summary>
     public static async Task DownloadEmlAsync(SettingsContext ctx, string apiPath, string subject, string id)
     {
-        var file = await ctx.PickSaveFileAsync(SettingsText.EmlName(subject, id), ".eml", "Email message");
+        var file = await ctx.PickSaveFileAsync(SettingsText.EmlName(subject, id), ".eml", Loc.Get("RuleKit_EmlType"));
         if (file is null) return;
         try
         {
@@ -147,7 +148,7 @@ internal static class RulePagesKit
                 mem.Position = 0;
                 await mem.CopyToAsync(s);
             }
-            ctx.Toast($"Saved {file.Name}");
+            ctx.Toast(Loc.Format("RuleKit_Saved", file.Name));
         }
         catch (Exception e)
         {
@@ -159,7 +160,7 @@ internal static class RulePagesKit
             {
                 // the empty file stays; nothing else to do
             }
-            ctx.Toast(SettingsText.IsNotImplemented(e) ? "Your Hub can't do this yet." : $"The download didn't work. {SettingsText.ErrorText(e)}", error: true);
+            ctx.Toast(SettingsText.IsNotImplemented(e) ? Loc.Get("RuleKit_HubCannot") : Loc.Format("RuleKit_DownloadFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 

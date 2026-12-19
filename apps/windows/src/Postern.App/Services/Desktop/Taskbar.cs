@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Postern.Core.Desktop;
 using static Postern.App.Services.Desktop.Native;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services.Desktop;
 
@@ -52,7 +53,7 @@ public static class Taskbar
                 if (_list == 0) _list = CreateTaskbarList();
                 if (_list == 0) return;
                 var icon = text.Length == 0 ? 0 : BadgeIcon(text, accent);
-                var hr = SetOverlayIcon(_list, hwnd, icon, text.Length == 0 ? "" : $"{unread} unread");
+                var hr = SetOverlayIcon(_list, hwnd, icon, text.Length == 0 ? "" : Loc.Format("Taskbar_UnreadCount", unread));
                 if (_overlay != 0) DestroyIcon(_overlay);
                 _overlay = icon;
                 if (hr != 0) _shown = "";
@@ -165,8 +166,8 @@ public static class Taskbar
             var iid = typeof(IObjectArray).GUID;
             list.BeginList(out _, ref iid, out _);
             var tasks = (IObjectCollection)new CEnumerableObjectCollection();
-            tasks.AddObject(Link(exe, "--compose", "New message", "Write a new message", 0));
-            tasks.AddObject(Link(exe, "--inbox", "Inbox", "Open your Inbox", 0));
+            tasks.AddObject(Link(exe, "--compose", Loc.Get("Taskbar_NewMessage"), Loc.Get("Taskbar_NewMessageDesc"), 0));
+            tasks.AddObject(Link(exe, "--inbox", Loc.Get("Taskbar_Inbox"), Loc.Get("Taskbar_InboxDesc"), 0));
             list.AddUserTasks((IObjectArray)tasks);
             list.CommitList();
             Log.Info("taskbar: jump list set (New message, Inbox)");

@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Postern.App.Services;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 
 namespace Postern.App.Views;
@@ -58,7 +59,7 @@ public sealed partial class MailPage
         var panel = new Compose.WrapPanel { HorizontalSpacing = 2, VerticalSpacing = 0, StretchLast = false };
         var text = new TextBlock
         {
-            Text = "Images from the internet are hidden, so the sender can't tell you opened this.",
+            Text = Loc.Get("MailImages_Hidden"),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
             TextWrapping = TextWrapping.Wrap,
@@ -71,14 +72,14 @@ public sealed partial class MailPage
             b.Click += async (_, _) => await act();
             return b;
         }
-        panel.Children.Add(Link("Show images", "ImagesShow", async () => { if (_shownMessage is { } sm) await ShowMessageAsync(sm, "load"); }));
+        panel.Children.Add(Link(Loc.Get("MailImages_Show"), "ImagesShow", async () => { if (_shownMessage is { } sm) await ShowMessageAsync(sm, "load"); }));
         var sender = m.From.Email;
         if (sender.Length > 0 && !IsOwnAddress(sender))
         {
-            panel.Children.Add(Link($"Always from {sender}", "ImagesAlwaysSender", () => AllowImages(sender)));
+            panel.Children.Add(Link(Loc.Format("MailImages_AlwaysFrom", sender), "ImagesAlwaysSender", () => AllowImages(sender)));
             var domain = sender.Contains('@') ? sender[(sender.IndexOf('@') + 1)..] : "";
             if (domain.Length > 0 && !FreeMail.Contains(domain))
-                panel.Children.Add(Link($"Always from {domain}", "ImagesAlwaysDomain", () => AllowImages("@" + domain)));
+                panel.Children.Add(Link(Loc.Format("MailImages_AlwaysFrom", domain), "ImagesAlwaysDomain", () => AllowImages("@" + domain)));
         }
         ImagesContent.Content = panel;
     }
@@ -104,26 +105,26 @@ public sealed partial class MailPage
     /// <summary>The web's empty-list copy per view; {key} becomes the bound shortcut.</summary>
     private void SetEmptyFor(ThreadListQuery q)
     {
-        string Key(string id, string with, string without) => KeyHint(id) is { Length: > 0 } k ? with.Replace("{key}", k, StringComparison.Ordinal) : without;
+        string Key(string id, string with, string without) => KeyHint(id) is { Length: > 0 } k ? Loc.Format(with, k) : Loc.Get(without);
         var view = q.View;
-        if (view.StartsWith("folder:", StringComparison.Ordinal)) { SetEmpty("\uE8B7", "This folder is empty", "Conversations you move here show up in this list."); return; }
-        if (view.StartsWith("tag:", StringComparison.Ordinal)) { SetEmpty("\uE8EC", "Nothing tagged yet", Key("thread.tag", "Press {key} on a conversation to tag it.", "Tag a conversation to find it here.")); return; }
+        if (view.StartsWith("folder:", StringComparison.Ordinal)) { SetEmpty("\uE8B7", Loc.Get("MailEmpty_FolderTitle"), Loc.Get("MailEmpty_FolderBody")); return; }
+        if (view.StartsWith("tag:", StringComparison.Ordinal)) { SetEmpty("\uE8EC", Loc.Get("MailEmpty_TagTitle"), Key("thread.tag", "MailEmpty_TagBodyKey", "MailEmpty_TagBody")); return; }
         switch (view)
         {
-            case "inbox": SetEmpty("\uE73E", "Nothing left to sort", _s.State.Mailboxes.Count > 1 ? $"Every inbox is clear, all {_s.State.Mailboxes.Count} of them." : "Your inbox is clear."); break;
-            case "starred": SetEmpty("\uE734", "No starred conversations", Key("thread.star", "Press {key} on a conversation to keep it close.", "Star a conversation to keep it close.")); break;
-            case "snoozed": SetEmpty("\uE823", "Nothing snoozed", Key("thread.snooze", "Press {key} to hide a conversation until you need it.", "Snooze a conversation to hide it until you need it.")); break;
-            case "followups": SetEmpty("\uEA8F", "No follow-ups", "Set a follow-up when you send, and you'll be reminded if nobody replies."); break;
-            case "screener": SetEmpty("\uE8FA", "No new senders waiting", "People who write to you for the first time wait here until you let them in."); break;
-            case "sent": SetEmpty("\uE724", "Nothing sent yet", "Messages you send from any mailbox show up here."); break;
-            case "archive": SetEmpty("\uE7B8", "Archive is empty", "Archived conversations stay here and can be searched."); break;
-            case "all": SetEmpty("\uE8F1", "No mail yet", "Mail from every mailbox you connect shows up here."); break;
-            case "spam": SetEmpty("\uE7BA", "No spam", "Nothing in your spam folders."); break;
-            case "trash": SetEmpty("\uE74D", "Trash is empty", "Deleted conversations stay here until your mail provider clears them."); break;
+            case "inbox": SetEmpty("\uE73E", Loc.Get("MailList_EmptyZeroTitle"), _s.State.Mailboxes.Count > 1 ? Loc.Format("MailList_EmptyZeroBodyMany", _s.State.Mailboxes.Count) : Loc.Get("MailList_EmptyZeroBodyOne")); break;
+            case "starred": SetEmpty("\uE734", Loc.Get("MailEmpty_StarredTitle"), Key("thread.star", "MailEmpty_StarredBodyKey", "MailEmpty_StarredBody")); break;
+            case "snoozed": SetEmpty("\uE823", Loc.Get("MailEmpty_SnoozedTitle"), Key("thread.snooze", "MailEmpty_SnoozedBodyKey", "MailEmpty_SnoozedBody")); break;
+            case "followups": SetEmpty("\uEA8F", Loc.Get("MailEmpty_FollowupsTitle"), Loc.Get("MailEmpty_FollowupsBody")); break;
+            case "screener": SetEmpty("\uE8FA", Loc.Get("MailEmpty_ScreenerTitle"), Loc.Get("MailEmpty_ScreenerBody")); break;
+            case "sent": SetEmpty("\uE724", Loc.Get("MailEmpty_SentTitle"), Loc.Get("MailEmpty_SentBody")); break;
+            case "archive": SetEmpty("\uE7B8", Loc.Get("MailEmpty_ArchiveTitle"), Loc.Get("MailEmpty_ArchiveBody")); break;
+            case "all": SetEmpty("\uE8F1", Loc.Get("MailEmpty_AllTitle"), Loc.Get("MailEmpty_AllBody")); break;
+            case "spam": SetEmpty("\uE7BA", Loc.Get("MailEmpty_SpamTitle"), Loc.Get("MailEmpty_SpamBody")); break;
+            case "trash": SetEmpty("\uE74D", Loc.Get("MailEmpty_TrashTitle"), Loc.Get("MailEmpty_TrashBody")); break;
             case "search":
-                SetEmpty("\uE721", "No results", (_searchText is { Length: > 0 } st ? $"Nothing matches “{st}”. " : "") + "Try fewer words, or narrow it down with from:, has:attachment or older_than:30d.");
+                SetEmpty("\uE721", Loc.Get("MailEmpty_SearchTitle"), (_searchText is { Length: > 0 } st ? Loc.Format("MailEmpty_SearchNothingMatches", st) + " " : "") + Loc.Get("MailEmpty_SearchHint"));
                 break;
-            default: SetEmpty("\uE715", "Nothing here", "No conversations in this list."); break;
+            default: SetEmpty("\uE715", Loc.Get("MailList_EmptyFilteredTitle"), Loc.Get("MailList_EmptyFilteredBody")); break;
         }
     }
 
@@ -156,21 +157,21 @@ public sealed partial class MailPage
         };
         var info = new StackPanel { Spacing = 2 };
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        title.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(inv.Summary) ? "Invitation" : inv.Summary, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
-        if (canceled) title.Children.Add(new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 1, 6, 2), Background = Ui.Brush("#c42b1c"), Child = new TextBlock { Text = "Canceled", FontSize = 11, Foreground = Ui.Brush("#ffffff") } });
+        title.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(inv.Summary) ? Loc.Get("MailInvite_Title") : inv.Summary, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
+        if (canceled) title.Children.Add(new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 1, 6, 2), Background = Ui.Brush("#c42b1c"), Child = new TextBlock { Text = Loc.Get("MailInvite_Canceled"), FontSize = 11, Foreground = Ui.Brush("#ffffff") } });
         info.Children.Add(title);
         info.Children.Add(new TextBlock { Text = when, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] });
         if (!string.IsNullOrEmpty(inv.Location)) info.Children.Add(new TextBlock { Text = inv.Location, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
         var going = inv.Attendees.Count(a => a.Status == "accepted");
         var parts = new List<string>();
-        if (inv.Attendees.Count > 0) parts.Add($"{inv.Attendees.Count} invited");
-        if (going > 0) parts.Add($"{going} going");
-        if (inv.Organizer is { } org) parts.Add("organized by " + (string.IsNullOrEmpty(org.Name) ? org.Email : org.Name));
+        if (inv.Attendees.Count > 0) parts.Add(Loc.Plural("MailInvite_Invited", inv.Attendees.Count));
+        if (going > 0) parts.Add(Loc.Plural("MailInvite_Going", going));
+        if (inv.Organizer is { } org) parts.Add(Loc.Format("MailInvite_OrganizedBy", string.IsNullOrEmpty(org.Name) ? org.Email : org.Name));
         if (parts.Count > 0) info.Children.Add(new TextBlock { Text = string.Join(" · ", parts), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush") });
         if (inv.Method.Equals("REQUEST", StringComparison.OrdinalIgnoreCase) && !canceled)
         {
             var rsvp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var (label, value) in new[] { ("Going", "accepted"), ("Maybe", "tentative"), ("Can't go", "declined") })
+            foreach (var (label, value) in new[] { (Loc.Get("MailInvite_Going"), "accepted"), (Loc.Get("MailInvite_Maybe"), "tentative"), (Loc.Get("MailInvite_CantGo"), "declined") })
             {
                 var b = new ToggleButton { Content = label, IsChecked = inv.MyStatus == value };
                 AutomationProperties.SetAutomationId(b, "Rsvp-" + value);
@@ -216,13 +217,13 @@ public sealed partial class MailPage
                     rows.Add(new SpecialRow
                     {
                         Id = (string?)d["id"] ?? "", Kind = "draft", Json = d, Glyph = "",
-                        Title = to.Length > 0 ? to : "(no recipients)",
-                        Subtitle = (string?)d["subject"] is { Length: > 0 } subj ? subj : "(no subject)",
+                        Title = to.Length > 0 ? to : Loc.Get("MailSpecial_NoRecipients"),
+                        Subtitle = (string?)d["subject"] is { Length: > 0 } subj ? subj : Loc.Get("Mail_NoSubject"),
                         Error = Preview((string?)d["html"]),
                         Meta = DateTimeOffset.TryParse((string?)d["updatedAt"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var u) ? Ui.ShortDate(u) : "",
                     });
                 }
-                SetEmpty("\uE70F", "No drafts", "Messages you start and don't send are kept here.");
+                SetEmpty("\uE70F", Loc.Get("MailSpecial_NoDraftsTitle"), Loc.Get("MailSpecial_NoDraftsBody"));
             }
             else
             {
@@ -238,13 +239,13 @@ public sealed partial class MailPage
                     rows.Add(new SpecialRow
                     {
                         Id = (string?)o["id"] ?? "", Kind = "outbox", Json = o, Glyph = failed ? "" : "", Failed = failed,
-                        Title = Addresses(o["to"]) is { Length: > 0 } to ? to : "(no recipients)",
-                        Subtitle = (string?)o["subject"] is { Length: > 0 } subj ? subj : "(no subject)",
-                        Meta = failed ? "Not sent" : (string?)o["status"] == "sending" ? "Sending…" : "Sends " + Core.Commands.Presets.Describe(at.LocalDateTime, DateTime.Now),
-                        Error = failed ? ((string?)o["error"] ?? "It couldn't be sent.") : device ? "Sends from this device · Will be handed to your Hub when it's reachable" : "",
+                        Title = Addresses(o["to"]) is { Length: > 0 } to ? to : Loc.Get("MailSpecial_NoRecipients"),
+                        Subtitle = (string?)o["subject"] is { Length: > 0 } subj ? subj : Loc.Get("Mail_NoSubject"),
+                        Meta = failed ? Loc.Get("MailSpecial_NotSent") : (string?)o["status"] == "sending" ? Loc.Get("MailSpecial_Sending") : Loc.Format("MailSpecial_Sends", Core.Commands.Presets.Describe(at.LocalDateTime, DateTime.Now)),
+                        Error = failed ? ((string?)o["error"] ?? Loc.Get("MailSpecial_CouldntSend")) : device ? Loc.Get("MailSpecial_FromDevice") : "",
                     });
                 }
-                SetEmpty("\uE916", "Nothing scheduled", "Messages you send later wait here until it's time.");
+                SetEmpty("\uE916", Loc.Get("MailSpecial_NothingScheduledTitle"), Loc.Get("MailSpecial_NothingScheduledBody"));
             }
             SpecialList.ItemsSource = rows;
             ListEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -252,7 +253,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             SpecialList.ItemsSource = null;
-            SetEmpty("\uE783", "Couldn't load this list", e.Message);
+            SetEmpty("\uE783", Loc.Get("MailList_LoadFailed"), e.Message);
             ListEmpty.Visibility = Visibility.Visible;
         }
         finally
@@ -285,13 +286,13 @@ public sealed partial class MailPage
         var f = new MenuFlyout();
         if (row.Kind == "draft")
         {
-            f.Items.Add(Item("Open", Glyph.Compose, () => { ComposeWindow.Open(_s, new ComposeRequest("draft", DraftId: row.Id)); return Task.CompletedTask; }, auto: "DraftOpen"));
-            f.Items.Add(Item("Delete draft", Glyph.Delete, () => DeleteDraftAsync(row), auto: "DraftDelete"));
+            f.Items.Add(Item(Loc.Get("MailSpecial_Open"), Glyph.Compose, () => { ComposeWindow.Open(_s, new ComposeRequest("draft", DraftId: row.Id)); return Task.CompletedTask; }, auto: "DraftOpen"));
+            f.Items.Add(Item(Loc.Get("MailSpecial_DeleteDraft"), Glyph.Delete, () => DeleteDraftAsync(row), auto: "DraftDelete"));
         }
         else
         {
-            f.Items.Add(Item(row.Failed ? "Try again" : "Send now", "", () => OutboxAsync(row, "send-now"), auto: "OutboxSendNow"));
-            f.Items.Add(Item(row.Failed ? "Edit" : "Stop and edit", "", () => OutboxAsync(row, "cancel"), auto: "OutboxEdit"));
+            f.Items.Add(Item(row.Failed ? Loc.Get("MailSpecial_TryAgain") : Loc.Get("MailSpecial_SendNow"), "", () => OutboxAsync(row, "send-now"), auto: "OutboxSendNow"));
+            f.Items.Add(Item(row.Failed ? Loc.Get("MailSpecial_Edit") : Loc.Get("MailSpecial_StopAndEdit"), "", () => OutboxAsync(row, "cancel"), auto: "OutboxEdit"));
         }
         return f;
     }
@@ -304,7 +305,7 @@ public sealed partial class MailPage
         SpecialList.ItemsSource = left;
         ListEmpty.Visibility = left.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var undone = false;
-        ShowNote("Draft deleted", actionLabel: "Undo", action: () =>
+        ShowNote(Loc.Get("MailSpecial_DraftDeleted"), actionLabel: Loc.Get("MailAct_Undo"), action: () =>
         {
             undone = true;
             _ = LoadSpecialAsync();
@@ -319,24 +320,24 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote("Couldn't delete the draft. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailSpecial_DeleteDraftFailed", e.Message), error: true);
             _ = LoadSpecialAsync();
         }
     }
 
     private async Task OutboxAsync(SpecialRow row, string action)
     {
-        if (action == "cancel" && !row.Failed && !await ConfirmAsync("Stop sending this message?", "It goes back to your drafts, where you can change it and send it again.", "Stop and edit"))
+        if (action == "cancel" && !row.Failed && !await ConfirmAsync(Loc.Get("MailSpecial_StopTitle"), Loc.Get("MailSpecial_StopBody"), Loc.Get("MailSpecial_StopAndEdit")))
             return;
         try
         {
             var res = await _s.Api!.SendJsonAsync(HttpMethod.Post, $"/api/v1/outbox/{Uri.EscapeDataString(row.Id)}/{action}");
             if (action == "cancel" && (string?)res?["id"] is { } draftId) ComposeWindow.Open(_s, new ComposeRequest("draft", DraftId: draftId));
-            else ShowNote(row.Failed ? "Trying again" : "Sending now");
+            else ShowNote(row.Failed ? Loc.Get("MailSpecial_TryingAgain") : Loc.Get("MailSpecial_SendingNow"));
         }
         catch (PosternApiException e)
         {
-            ShowNote((action == "cancel" ? "Couldn't stop it. " : "Couldn't send it. ") + e.Message, error: true);
+            ShowNote(Loc.Format(action == "cancel" ? "MailSpecial_StopFailed" : "MailSpecial_SendFailed", e.Message), error: true);
         }
         await LoadDraftCountsAsync();
         await LoadSpecialAsync();
@@ -358,7 +359,7 @@ public sealed partial class MailPage
             SetDraftsAndOutbox(drafts?["drafts"] as JsonArray, items);
             BuildNav();
             FailedBanner.IsOpen = _outboxFailed > 0 && _query.View != "scheduled";
-            FailedBanner.Title = _outboxFailed == 1 ? "1 message couldn't be sent." : $"{_outboxFailed} messages couldn't be sent.";
+            FailedBanner.Title = Loc.Plural("MailSpecial_FailedBanner", _outboxFailed);
         }
         catch (PosternApiException e)
         {
@@ -371,6 +372,20 @@ public sealed partial class MailPage
     // ─────────────────────────────────── palette and help ──
 
     /// <summary>Ctrl+K: every command by name, with its shortcut (web CommandPalette).</summary>
+    private static string GroupName(string group) => group switch
+    {
+        "Conversation" => Loc.Get("MailPalette_GroupConversation"),
+        "Compose" => Loc.Get("MailPalette_GroupCompose"),
+        "Navigation" => Loc.Get("MailPalette_GroupNavigation"),
+        "Go to" => Loc.Get("MailPalette_GroupGoTo"),
+        "Folders" => Loc.Get("MailPalette_GroupFolders"),
+        "Tags" => Loc.Get("MailPalette_GroupTags"),
+        "Spaces" => Loc.Get("MailPalette_GroupSpaces"),
+        "App" => Loc.Get("MailPalette_GroupApp"),
+        "Search" => Loc.Get("MailPalette_GroupSearch"),
+        _ => group,
+    };
+
     private async Task ShowPaletteAsync()
     {
         // The web's palette (features/palette/commands.ts): conversation commands only when there is
@@ -386,7 +401,7 @@ public sealed partial class MailPage
             if (sc.Id is "thread.reply" or "thread.replyAll" or "thread.forward" && _shownThreadId is null) continue;
             var id = sc.Id;
             Add(sc.Label, sc.Group == "Conversation" && id == "app.undo" ? "App" : sc.Group, () => RunShortcutAsync(id), KeyHint(id));
-            if (id == "select.all") Add("Clear selection", "Navigation", Do(ClearSelection));
+            if (id == "select.all") Add(Loc.Get("MailPalette_ClearSelection"), "Navigation", Do(ClearSelection));
         }
         try
         {
@@ -394,7 +409,7 @@ public sealed partial class MailPage
             if (_s.Api is { } api && await api.GetJsonAsync("/api/v1/identities") is { } ids)
                 foreach (var i in (ids["identities"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>())
                     if ((string?)i["id"] is { } iid && (string?)i["email"] is { Length: > 0 } email)
-                        Add($"New message from {email}", "Compose", Do(() => ComposeWindow.Open(_s, new ComposeRequest("new", IdentityId: iid))));
+                        Add(Loc.Format("MailPalette_NewFrom", email), "Compose", Do(() => ComposeWindow.Open(_s, new ComposeRequest("new", IdentityId: iid))));
         }
         catch (PosternApiException)
         {
@@ -405,38 +420,38 @@ public sealed partial class MailPage
             var key = n.Key;
             var (label, group) = n.Kind switch
             {
-                NavKind.Mailbox => ($"Inbox of {n.Label}", "Go to"),
+                NavKind.Mailbox => (Loc.Format("MailPalette_InboxOf", n.Label), "Go to"),
                 NavKind.Folder => ($"{n.Title}", "Folders"),
                 NavKind.Tag => ($"{n.Label}", "Tags"),
-                NavKind.Space => ($"Switch to {n.Label}", "Spaces"),
-                _ => ($"Go to {n.Title}", "Go to"),
+                NavKind.Space => (Loc.Format("MailPalette_SwitchTo", n.Label), "Spaces"),
+                _ => (Loc.Format("MailPalette_GoTo", n.Title), "Go to"),
             };
             // The g-shortcuts already offer "Go to Sent" etc. with their keys; one entry each.
             if (commands.Any(c => c.Label.Equals(label, StringComparison.CurrentCultureIgnoreCase))) continue;
             Add(label, group, Do(() => SelectNav(key)));
         }
-        if (_nav.Any(n => n.Kind == NavKind.Space)) Add("Show all mailboxes", "Spaces", Do(() => SelectNav("view:inbox")));
+        if (_nav.Any(n => n.Kind == NavKind.Space)) Add(Loc.Get("MailList_ShowAllMailboxes"), "Spaces", Do(() => SelectNav("view:inbox")));
         var admin = _s.State.User?.Role == "admin";
         foreach (var sec in Postern.Core.Settings.SettingsSections.Visible(admin))
         {
             var id = sec.Id;
-            Add($"Settings: {sec.Label}", "App", Do(() => Settings.SettingsWindow.Open(_s, id)));
+            Add(Loc.Format("MailPalette_Settings", sec.Label), "App", Do(() => Settings.SettingsWindow.Open(_s, id)));
         }
-        Add("Add a mailbox…", "App", Do(() => Settings.SettingsWindow.Open(_s, "mailboxes/add")));
-        Add("Connect a device…", "App", Do(() => Settings.SettingsWindow.Open(_s, "devices/pair")));
-        foreach (var (label, value) in new[] { ("Theme: dark", "dark"), ("Theme: light", "light"), ("Theme: match system", "system") })
+        Add(Loc.Get("MailPalette_AddMailbox"), "App", Do(() => Settings.SettingsWindow.Open(_s, "mailboxes/add")));
+        Add(Loc.Get("MailPalette_ConnectDevice"), "App", Do(() => Settings.SettingsWindow.Open(_s, "devices/pair")));
+        foreach (var (label, value) in new[] { (Loc.Get("MailPalette_ThemeDark"), "dark"), (Loc.Get("MailPalette_ThemeLight"), "light"), (Loc.Get("MailPalette_ThemeSystem"), "system") })
             if (_s.Setting("theme", "system") != value) Add(label, "App", () => SetAccountSettingAsync("theme", value));
         var compact = _s.Setting("density", "comfortable") == "compact";
-        Add(compact ? "Density: comfortable" : "Density: compact", "App", () => SetAccountSettingAsync("density", compact ? "comfortable" : "compact"));
-        foreach (var (label, value) in new[] { ("Reading pane: right", "right"), ("Reading pane: bottom", "bottom"), ("Reading pane: off", "off") })
+        Add(Loc.Get(compact ? "MailPalette_DensityComfortable" : "MailPalette_DensityCompact"), "App", () => SetAccountSettingAsync("density", compact ? "comfortable" : "compact"));
+        foreach (var (label, value) in new[] { (Loc.Get("MailPalette_PaneRight"), "right"), (Loc.Get("MailPalette_PaneBottom"), "bottom"), (Loc.Get("MailPalette_PaneOff"), "off") })
             if (_s.Setting("readingPane", "right") != value) Add(label, "App", () => SetAccountSettingAsync("readingPane", value));
-        Add("Check for new mail", "App", CheckMailAsync, "F5");
-        Add("Open the Hub in your browser", "App", Do(OpenHub));
-        Add("Sign out", "App", Do(() => OnSignOut(this, new RoutedEventArgs())));
+        Add(Loc.Get("MailPalette_CheckMail"), "App", CheckMailAsync, "F5");
+        Add(Loc.Get("MailPalette_OpenHub"), "App", Do(OpenHub));
+        Add(Loc.Get("MailPalette_SignOut"), "App", Do(() => OnSignOut(this, new RoutedEventArgs())));
         string[] order = ["Conversation", "Compose", "Navigation", "Go to", "Folders", "Tags", "Spaces", "App"];
         commands = [.. commands.Select((c, i) => (c, i)).OrderBy(x => Array.IndexOf(order, x.c.Group) is var g && g < 0 ? order.Length : g).ThenBy(x => x.i).Select(x => x.c)];
 
-        var box = new AutoSuggestBox { PlaceholderText = "Type a command or search…", QueryIcon = new SymbolIcon(Symbol.Find) };
+        var box = new AutoSuggestBox { PlaceholderText = Loc.Get("MailPalette_Placeholder"), QueryIcon = new SymbolIcon(Symbol.Find) };
         AutomationProperties.SetAutomationId(box, "PaletteBox");
         var list = new ListView { Height = 360, SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true };
         AutomationProperties.SetAutomationId(list, "PaletteList");
@@ -445,9 +460,9 @@ public sealed partial class MailPage
         void Fill(string q)
         {
             list.Items.Clear();
-            var shown = commands.Where(c => q.Length == 0 || WordPrefixMatch(q, c.Label + " " + c.Group)).ToList();
+            var shown = commands.Where(c => q.Length == 0 || WordPrefixMatch(q, c.Label + " " + GroupName(c.Group))).ToList();
             // Typed text can always be searched for (web: the "Search mail" group).
-            if (q.Length > 0) shown.Add(($"Search mail for “{q}”", "Search", "", Do(() => SubmitSearch(q))));
+            if (q.Length > 0) shown.Add((Loc.Format("MailPalette_SearchFor", q), "Search", "", Do(() => SubmitSearch(q))));
             foreach (var c in shown)
             {
                 var row = new Grid { ColumnSpacing = 12, Tag = c.Run };
@@ -485,7 +500,7 @@ public sealed partial class MailPage
         {
             XamlRoot = XamlRoot,
             Content = new StackPanel { Spacing = 8, Width = 520, Children = { box, list } },
-            CloseButtonText = "Close",
+            CloseButtonText = Loc.Get("MailAct_Close"),
             RequestedTheme = ActualTheme,
         };
         Roomy(dialog);
@@ -502,7 +517,7 @@ public sealed partial class MailPage
         foreach (var group in Postern.Core.Settings.ShortcutModel.Groups)
         {
             var g = new StackPanel { Spacing = 4 };
-            g.Children.Add(new TextBlock { Text = group, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
+            g.Children.Add(new TextBlock { Text = GroupName(group), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
             var rows = Postern.Core.Settings.ShortcutModel.All.Where(s => s.Group == group).Select(s => (s.Label, KeyHint(s.Id)))
                 .Concat(Postern.Core.Settings.ShortcutModel.Fixed.Where(f => f.Group == group).Select(f => (f.Label, Postern.Core.Settings.ShortcutModel.Display(f.Keys))));
             foreach (var (label, keys) in rows)
@@ -518,15 +533,15 @@ public sealed partial class MailPage
             }
             panel.Children.Add(g);
         }
-        var settings = new HyperlinkButton { Content = "Change them in Settings" };
+        var settings = new HyperlinkButton { Content = Loc.Get("MailHelp_ChangeInSettings") };
         settings.Click += (_, _) => Settings.SettingsWindow.Open(_s, "shortcuts");
         panel.Children.Add(settings);
         var help = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Keyboard shortcuts",
+            Title = Loc.Get("MailHelp_Title"),
             Content = new ScrollViewer { Content = panel, MaxHeight = 520 },
-            CloseButtonText = "Close",
+            CloseButtonText = Loc.Get("MailAct_Close"),
             RequestedTheme = ActualTheme,
         };
         Roomy(help);
@@ -558,7 +573,7 @@ public sealed partial class MailPage
         {
             _s.SetSettings(before, _s.DeviceSettings);
             if (key == "theme" && !AppSession.ThemeForced) AppTheme.Set(AppTheme.Parse(_s.Setting("theme", "system")));
-            ShowNote("That setting wasn't saved. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailPalette_SettingNotSaved", e.Message), error: true);
         }
     }
 
@@ -574,7 +589,7 @@ public sealed partial class MailPage
         var chords = keys.Split(" then ", StringSplitOptions.RemoveEmptyEntries);
         for (var i = 0; i < chords.Length; i++)
         {
-            if (i > 0) row.Children.Add(new TextBlock { Text = "then", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush") });
+            if (i > 0) row.Children.Add(new TextBlock { Text = Loc.Get("MailKeys_Then"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush") });
             // "Ctrl++" keeps its plus key.
             var parts = chords[i].EndsWith("++", StringComparison.Ordinal) ? [.. chords[i][..^2].Split('+'), "+"] : chords[i].Split('+');
             foreach (var key in parts.Where(p => p.Length > 0))
@@ -583,7 +598,7 @@ public sealed partial class MailPage
                     MinWidth = 22, Padding = new Thickness(6, 1, 6, 2), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1, 1, 1, 2),
                     Background = Settings.SettingsUi.Res("ControlFillColorDefaultBrush"),
                     BorderBrush = Settings.SettingsUi.Res("ControlStrokeColorDefaultBrush"),
-                    Child = new TextBlock { Text = key, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush") },
+                    Child = new TextBlock { Text = key switch { "Ctrl" => Loc.Get("MailKeys_Ctrl"), "Shift" => Loc.Get("MailKeys_Shift"), _ => key }, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush") },
                 });
         }
         return row;

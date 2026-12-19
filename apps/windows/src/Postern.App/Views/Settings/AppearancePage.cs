@@ -24,7 +24,7 @@ public sealed class AppearancePage : SettingsPage
 
     public AppearancePage(SettingsContext ctx) : base(ctx)
     {
-        _page = NewPage("Appearance", "Synced to all your devices.");
+        _page = NewPage(Loc.Get("Appearance_Title"), Loc.Get("Appearance_Description"));
         Hook(() => Ctx.SettingsChanged += OnSettings, () => Ctx.SettingsChanged -= OnSettings);
         if (Ctx.SettingsLoaded) Build();
         else _page.Body.Children.Add(SettingsUi.Spinner());
@@ -48,29 +48,29 @@ public sealed class AppearancePage : SettingsPage
         _page.Body.Children.Clear();
         var s = SettingsUi.Section(_page.Body, null, id: "appearance-section");
 
-        s.Children.Add(SettingsUi.Card("Theme", null,
-            _live.Choice([("light", "Light"), ("dark", "Dark"), ("system", "System")], () => Ctx.A("theme", "system"), v => Set("theme", v), "Theme", "appearance-theme"),
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Theme"), null,
+            _live.Choice([("light", Loc.Get("Appearance_ThemeLight")), ("dark", Loc.Get("Appearance_ThemeDark")), ("system", Loc.Get("Appearance_ThemeSystem"))], () => Ctx.A("theme", "system"), v => Set("theme", v), Loc.Get("Appearance_Theme"), "appearance-theme"),
             Glyphs.Of(0xE790), "appearance-theme-card"));
 
         var accentDesc = SettingsUi.VStack(1,
-            SettingsUi.Caption("The color of selected items and main buttons."),
-            SettingsUi.Caption("Applies to the web and phone apps."));
-        s.Children.Add(SettingsUi.Card("Accent color", accentDesc, AccentPicker(), Glyphs.Of(0xE771), "appearance-accent-card"));
+            SettingsUi.Caption(Loc.Get("Appearance_AccentDescription1")),
+            SettingsUi.Caption(Loc.Get("Appearance_AccentDescription2")));
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Accent"), accentDesc, AccentPicker(), Glyphs.Of(0xE771), "appearance-accent-card"));
 
-        s.Children.Add(SettingsUi.Card("Density", "Compact fits more conversations on screen.",
-            _live.Choice([("comfortable", "Comfortable"), ("compact", "Compact")], () => Ctx.A("density", "comfortable"), v => Set("density", v), "Density", "appearance-density"),
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Density"), Loc.Get("Appearance_DensityDescription"),
+            _live.Choice([("comfortable", Loc.Get("Appearance_DensityComfortable")), ("compact", Loc.Get("Appearance_DensityCompact"))], () => Ctx.A("density", "comfortable"), v => Set("density", v), Loc.Get("Appearance_Density"), "appearance-density"),
             Glyphs.Of(0xE8FD), "appearance-density-card"));
 
-        s.Children.Add(SettingsUi.Card("Reading pane", "Where an open conversation appears next to the list.",
-            _live.Choice([("right", "Right"), ("bottom", "Bottom"), ("off", "Off")], () => Ctx.A("readingPane", "right"), v => Set("readingPane", v), "Reading pane", "appearance-reading-pane"),
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_ReadingPane"), Loc.Get("Appearance_ReadingPaneDescription"),
+            _live.Choice([("right", Loc.Get("Appearance_PaneRight")), ("bottom", Loc.Get("Appearance_PaneBottom")), ("off", Loc.Get("Appearance_PaneOff"))], () => Ctx.A("readingPane", "right"), v => Set("readingPane", v), Loc.Get("Appearance_ReadingPane"), "appearance-reading-pane"),
             Glyphs.Of(0xE89F), "appearance-reading-pane-card"));
 
-        s.Children.Add(SettingsUi.Card("Fold messages you've read", "In a conversation, only the newest and unread messages open in full. Turn off to open every message.",
-            _live.Switch(() => Ctx.ABool("conversationView", true), v => _ = Ctx.SetAccountAsync("conversationView", v), "Fold messages you've read", "appearance-fold"),
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_Fold"), Loc.Get("Appearance_FoldDescription"),
+            _live.Switch(() => Ctx.ABool("conversationView", true), v => _ = Ctx.SetAccountAsync("conversationView", v), Loc.Get("Appearance_Fold"), "appearance-fold"),
             Glyphs.Of(0xE8BD), "appearance-fold-card"));
 
-        s.Children.Add(SettingsUi.Card("Time format", null,
-            _live.Choice([("system", "System"), ("12h", "12-hour"), ("24h", "24-hour")], () => Ctx.A("timeFormat", "system"), v => Set("timeFormat", v), "Time format", "appearance-time-format"),
+        s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_TimeFormat"), null,
+            _live.Choice([("system", Loc.Get("Appearance_ThemeSystem")), ("12h", Loc.Get("Appearance_Time12")), ("24h", Loc.Get("Appearance_Time24"))], () => Ctx.A("timeFormat", "system"), v => Set("timeFormat", v), Loc.Get("Appearance_TimeFormat"), "appearance-time-format"),
             Glyphs.Clock, "appearance-time-format-card"));
 
         s.Children.Add(SettingsUi.Card(Loc.Get("Language_Title"), Loc.Get("Language_Description"), LanguagePicker(), Glyphs.Of(0xE774), "appearance-language-card"));
@@ -105,7 +105,7 @@ public sealed class AppearancePage : SettingsPage
     private StackPanel AccentPicker()
     {
         var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(sp, "Accent color");
+        AutomationProperties.SetName(sp, Loc.Get("Appearance_Accent"));
         AutomationProperties.SetAutomationId(sp, "appearance-accent");
         string Current() => (SettingsValidation.HexColor(Ctx.A("accent", "#3b6cf6")) ?? "#3b6cf6").ToLowerInvariant();
         var shown = Current();
@@ -151,7 +151,7 @@ public sealed class AppearancePage : SettingsPage
             buttons.Add((c, b));
             sp.Children.Add(b);
         }
-        custom = Swatch(null, "Custom color", out customFill);
+        custom = Swatch(null, Loc.Get("SettingsUi_CustomColor"), out customFill);
         AutomationProperties.SetAutomationId(custom, "appearance-accent-custom");
         var plus = SettingsUi.Icon(Glyphs.Add, 10);
         plus.HorizontalAlignment = HorizontalAlignment.Center;

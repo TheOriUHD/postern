@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using Postern.App.Services;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -15,7 +16,7 @@ namespace Postern.App.Views.Settings;
 /// </summary>
 public sealed class HtmlEditor : UserControl
 {
-    private const string FilesRefused = "Pictures from your computer can't go into a signature or template. Copy a picture from a web page instead.";
+    private static string FilesRefused => Loc.Get("HtmlEditor_FilesRefused");
     private static Task<CoreWebView2Environment>? _environment;
 
     private readonly WebView2 _web = new() { MinHeight = 160 };
@@ -36,12 +37,12 @@ public sealed class HtmlEditor : UserControl
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         void Cmd(string glyph, string label, string script, string auto) =>
             bar.Children.Add(SettingsUi.IconButton(glyph, label, () => Exec(script), auto));
-        Cmd(Glyphs.Bold, "Bold", "document.execCommand('bold')", "editor-bold");
-        Cmd(Glyphs.Italic, "Italic", "document.execCommand('italic')", "editor-italic");
-        Cmd(Glyphs.Underline, "Underline", "document.execCommand('underline')", "editor-underline");
-        Cmd(Glyphs.List, "Bulleted list", "document.execCommand('insertUnorderedList')", "editor-bullets");
-        bar.Children.Add(SettingsUi.IconButton(Glyphs.Link, "Link", async () => await AddLinkAsync(), "editor-link"));
-        Cmd(Glyphs.Cancel, "Clear formatting", "document.execCommand('removeFormat');document.execCommand('unlink')", "editor-clear");
+        Cmd(Glyphs.Bold, Loc.Get("HtmlEditor_Bold"), "document.execCommand('bold')", "editor-bold");
+        Cmd(Glyphs.Italic, Loc.Get("HtmlEditor_Italic"), "document.execCommand('italic')", "editor-italic");
+        Cmd(Glyphs.Underline, Loc.Get("HtmlEditor_Underline"), "document.execCommand('underline')", "editor-underline");
+        Cmd(Glyphs.List, Loc.Get("HtmlEditor_Bullets"), "document.execCommand('insertUnorderedList')", "editor-bullets");
+        bar.Children.Add(SettingsUi.IconButton(Glyphs.Link, Loc.Get("HtmlEditor_Link"), async () => await AddLinkAsync(), "editor-link"));
+        Cmd(Glyphs.Cancel, Loc.Get("HtmlEditor_ClearFormatting"), "document.execCommand('removeFormat');document.execCommand('unlink')", "editor-clear");
 
         var frame = new Border
         {
@@ -83,9 +84,9 @@ public sealed class HtmlEditor : UserControl
 
     private async Task AddLinkAsync()
     {
-        var box = new TextBox { PlaceholderText = "https://", Header = "Web address" };
+        var box = new TextBox { PlaceholderText = "https://", Header = Loc.Get("HtmlEditor_WebAddress") };
         AutomationProperties.SetAutomationId(box, "editor-link-url");
-        var d = SettingsUi.Dialog("Add a link", box, "Add link", width: 380);
+        var d = SettingsUi.Dialog(Loc.Get("HtmlEditor_AddLinkTitle"), box, Loc.Get("HtmlEditor_AddLinkButton"), width: 380);
         if (await _ctx.ShowDialogAsync(d) != ContentDialogResult.Primary) return;
         var url = box.Text.Trim();
         if (url.Length == 0) return;
@@ -130,7 +131,7 @@ public sealed class HtmlEditor : UserControl
         catch (Exception e)
         {
             Log.Info("settings editor: WebView2 failed: " + e.Message);
-            Content = SettingsUi.Info("The editor can't start", "Postern needs the Microsoft Edge WebView2 Runtime. It comes with Windows 11; install it from microsoft.com/edge/webview2.", InfoBarSeverity.Error);
+            Content = SettingsUi.Info(Loc.Get("HtmlEditor_CantStart"), Loc.Get("HtmlEditor_NeedsWebView"), InfoBarSeverity.Error);
         }
     }
 

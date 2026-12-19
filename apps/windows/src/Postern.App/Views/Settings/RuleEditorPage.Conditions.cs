@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using static Postern.App.Views.Settings.SettingsUi;
 
@@ -72,13 +73,13 @@ public sealed partial class RuleEditorPage
             Changed();
         }, rowLabel, $"{idp}-kind", 150);
 
-        var remove = IconButton(Glyphs.Cancel, "Remove", () =>
+        var remove = IconButton(Glyphs.Cancel, Loc.Get("RuleEditor_Remove"), () =>
         {
             ListOf(path).Remove(item);
             RebuildConditions(path, rowLabel, null);
             Changed();
         }, $"{idp}-remove");
-        WithId(remove, $"{idp}-remove", "Remove this condition");
+        WithId(remove, $"{idp}-remove", Loc.Get("RuleEditor_RemoveCondition"));
 
         // Line one: kind, the choices, remove. Line two (when there is one): what to look for.
         var line = new Grid { ColumnSpacing = 8 };
@@ -105,26 +106,26 @@ public sealed partial class RuleEditorPage
                 var parts = isAddress ? RuleModel.AddressParts : RuleModel.TextParts;
                 var ops = isAddress ? RuleModel.AddressOps : RuleModel.TextOps;
                 var value = new TextBox { Text = S(c, "value"), HorizontalAlignment = HorizontalAlignment.Stretch, IsSpellCheckEnabled = !isAddress };
-                WithId(value, $"{idp}-value", isAddress ? "Address to look for" : "Text to look for");
+                WithId(value, $"{idp}-value", isAddress ? Loc.Get("RuleEditor_AddressToFind") : Loc.Get("RuleEditor_TextToFind"));
                 void Look()
                 {
                     var op = S(item.C, "op");
                     value.FontFamily = op == "regex" ? MonoFont : (FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"];
                     value.PlaceholderText = isAddress
-                        ? op == "domain" ? "acme.com" : op == "regex" ? "^billing@" : "name or address"
-                        : op == "regex" ? "invoice|receipt" : "text";
+                        ? op == "domain" ? "acme.com" : op == "regex" ? "^billing@" : Loc.Get("RuleEditor_PhName")
+                        : op == "regex" ? Loc.Get("RuleEditor_PhRegexText") : Loc.Get("RuleEditor_PhText");
                 }
                 choices.Children.Add(Choice([.. parts], S(c, "part"), v =>
                 {
                     item.C["part"] = v;
                     Changed();
-                }, isAddress ? "Which address" : "Which text", $"{idp}-part", 120));
+                }, isAddress ? Loc.Get("RuleEditor_WhichAddress") : Loc.Get("RuleEditor_WhichText"), $"{idp}-part", 120));
                 choices.Children.Add(Choice([.. ops], S(c, "op"), v =>
                 {
                     item.C["op"] = v;
                     Look();
                     Changed();
-                }, "How to compare", $"{idp}-op", 150));
+                }, Loc.Get("RuleEditor_HowCompare"), $"{idp}-op", 150));
                 value.TextChanged += (s, e) =>
                 {
                     item.C["value"] = value.Text;
@@ -139,7 +140,7 @@ public sealed partial class RuleEditorPage
             case "header":
             {
                 var name = new AutoSuggestBox { Text = S(c, "name"), PlaceholderText = "List-Id", Width = 200, FontFamily = MonoFont };
-                WithId(name, $"{idp}-name", "Header name");
+                WithId(name, $"{idp}-name", Loc.Get("RuleEditor_HeaderName"));
                 name.TextChanged += (s, e) =>
                 {
                     if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
@@ -161,7 +162,7 @@ public sealed partial class RuleEditorPage
                 };
                 name.SuggestionChosen += (s, e) => name.Text = e.SelectedItem?.ToString() ?? name.Text;
                 var value = new TextBox { Text = S(c, "value"), HorizontalAlignment = HorizontalAlignment.Stretch, IsSpellCheckEnabled = false };
-                WithId(value, $"{idp}-value", "Header value to look for");
+                WithId(value, $"{idp}-value", Loc.Get("RuleEditor_HeaderValue"));
                 void Look()
                 {
                     var op = S(item.C, "op");
@@ -182,7 +183,7 @@ public sealed partial class RuleEditorPage
                     }
                     Look();
                     Changed();
-                }, "How to compare", $"{idp}-op", 150));
+                }, Loc.Get("RuleEditor_HowCompare"), $"{idp}-op", 150));
                 value.TextChanged += (s, e) =>
                 {
                     if (S(item.C, "op") is "exists" or "not_exists") return;
@@ -209,11 +210,11 @@ public sealed partial class RuleEditorPage
             }
             case "size":
             {
-                choices.Children.Add(Choice([("gt", "Larger than"), ("lt", "Smaller than")], S(c, "op"), v =>
+                choices.Children.Add(Choice([("gt", Loc.Get("RuleEditor_Larger")), ("lt", Loc.Get("RuleEditor_Smaller"))], S(c, "op"), v =>
                 {
                     item.C["op"] = v;
                     Changed();
-                }, "Larger or smaller", $"{idp}-op", 140));
+                }, Loc.Get("RuleEditor_LargerOrSmaller"), $"{idp}-op", 140));
                 var kb = new NumberBox
                 {
                     Minimum = 1,
@@ -223,7 +224,7 @@ public sealed partial class RuleEditorPage
                     SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
                     SmallChange = 100,
                 };
-                WithId(kb, $"{idp}-kb", "Size in KB");
+                WithId(kb, $"{idp}-kb", Loc.Get("RuleEditor_SizeKb"));
                 kb.ValueChanged += (s, e) =>
                 {
                     var v = e.NewValue;
@@ -240,7 +241,7 @@ public sealed partial class RuleEditorPage
             case "received_time":
             {
                 var days = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-                AutomationPropertiesName(days, "Days");
+                AutomationPropertiesName(days, Loc.Get("RuleEditor_Days"));
                 for (var d = 0; d < 7; d++)
                 {
                     var day = d;
@@ -257,11 +258,11 @@ public sealed partial class RuleEditorPage
                     };
                     days.Children.Add(chip);
                 }
-                var from = TimeBox(item, "from", $"{idp}-from", "From");
-                var to = TimeBox(item, "to", $"{idp}-to", "To");
-                var fromWord = Caption("from");
+                var from = TimeBox(item, "from", $"{idp}-from", Loc.Get("RuleEditor_TimeFrom"));
+                var to = TimeBox(item, "to", $"{idp}-to", Loc.Get("RuleEditor_TimeTo"));
+                var fromWord = Caption(Loc.Get("RuleEditor_WordFrom"));
                 fromWord.VerticalAlignment = VerticalAlignment.Center;
-                var toWord = Caption("to");
+                var toWord = Caption(Loc.Get("RuleEditor_WordTo"));
                 toWord.VerticalAlignment = VerticalAlignment.Center;
                 body.Children.Add(days);
                 body.Children.Add(HStack(8, fromWord, from, toWord, to));
@@ -272,8 +273,8 @@ public sealed partial class RuleEditorPage
             }
         }
 
-        var slow = Caption("This needs the message text, so the rule may run a little later.");
-        var midnight = Caption("Runs over midnight.");
+        var slow = Caption(Loc.Get("RuleEditor_NeedsBody"));
+        var midnight = Caption(Loc.Get("RuleEditor_Midnight"));
         var focusFor = fieldErrorKeys.Count > 0 ? fieldErrorKeys[0].Box : kind;
         var err = ErrLabel(focusFor, $"{idp}-error");
         body.Children.Add(slow);

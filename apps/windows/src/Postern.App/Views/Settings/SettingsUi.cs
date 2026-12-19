@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using Windows.System;
 using Windows.UI;
@@ -432,7 +433,7 @@ public static class SettingsUi
 
     public static ToggleSwitch Toggle(bool on, Action<bool> changed, string name, string? id = null)
     {
-        var t = new ToggleSwitch { IsOn = on, MinWidth = 0, OnContent = "On", OffContent = "Off", FlowDirection = FlowDirection.LeftToRight };
+        var t = new ToggleSwitch { IsOn = on, MinWidth = 0, OnContent = Loc.Get("SettingsUi_On"), OffContent = Loc.Get("SettingsUi_Off"), FlowDirection = FlowDirection.LeftToRight };
         AutomationProperties.SetName(t, name);
         if (id is not null) AutomationProperties.SetAutomationId(t, id);
         var settled = on;
@@ -505,7 +506,7 @@ public static class SettingsUi
             catch (Exception e)
             {
                 tb.Text = saved;
-                ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+                ctx.Toast(Loc.Format("SettingsUi_NotSaved", SettingsText.ErrorText(e)), error: true);
             }
             finally
             {
@@ -652,21 +653,23 @@ public static class SettingsUi
 
     /// <summary>The Hub can't be reached (only when this device gets mail itself); web: HubOffline.</summary>
     public static StackPanel HubOffline(SettingsContext ctx, string? what = null, Action? retry = null) =>
-        State(Glyphs.Cloud, "Your Hub can't be reached",
-            $"{what ?? "This page comes from your Hub"}{(ctx.HubHost is { } h ? $" ({h})" : "")}. Mail keeps working on this device, and your changes are sent when the Hub is back.",
-            retry is null ? null : Button("Try again", retry, id: "settings-hub-retry"), "settings-hub-offline");
+        State(Glyphs.Cloud, Loc.Get("SettingsUi_HubOfflineTitle"),
+            ctx.HubHost is { } h
+                ? Loc.Format("SettingsUi_HubOfflineBodyHost", what ?? Loc.Get("SettingsUi_HubOfflineDefaultWhat"), h)
+                : Loc.Format("SettingsUi_HubOfflineBody", what ?? Loc.Get("SettingsUi_HubOfflineDefaultWhat")),
+            retry is null ? null : Button(Loc.Get("SettingsUi_TryAgain"), retry, id: "settings-hub-retry"), "settings-hub-offline");
 
     /// <summary>A feature this Hub doesn't have yet (HTTP 501); web: NotAvailable.</summary>
     public static StackPanel NotAvailable(string what) =>
-        State(Glyphs.Hourglass, "Not available on this Hub yet", $"Your Hub doesn't have {what} yet. It comes with a Hub update. Everything else works as usual.", id: "settings-not-available");
+        State(Glyphs.Hourglass, Loc.Get("SettingsUi_NotAvailableTitle"), Loc.Format("SettingsUi_NotAvailableBody", what), id: "settings-not-available");
 
     /// <summary>"Couldn't load … — Try again": a failed list never pretends to be empty.</summary>
     public static InfoBar LoadError(string what, Exception? error, Action retry)
     {
-        var b = new Button { Content = "Try again" };
+        var b = new Button { Content = Loc.Get("SettingsUi_TryAgain") };
         b.Click += (_, _) => retry();
         AutomationProperties.SetAutomationId(b, "settings-load-retry");
-        return Info($"Couldn't load {what}.", SettingsText.ErrorText(error ?? new Exception("failed")), InfoBarSeverity.Error, id: "settings-load-error", action: b);
+        return Info(Loc.Format("SettingsUi_LoadError", what), SettingsText.ErrorText(error ?? new Exception("failed")), InfoBarSeverity.Error, id: "settings-load-error", action: b);
     }
 
     // ───────────────────────────── colours ──
@@ -724,7 +727,7 @@ public static class SettingsUi
             buttons.Add((c, b));
             sp.Children.Add(b);
         }
-        custom = Swatch(null, "Custom color");
+        custom = Swatch(null, Loc.Get("SettingsUi_CustomColor"));
         var plus = Icon(Glyphs.Add, 10);
         plus.HorizontalAlignment = HorizontalAlignment.Center;
         ((Grid)custom.Content).Children.Add(plus);
@@ -783,7 +786,7 @@ public static class SettingsUi
         }
         var path = new Microsoft.UI.Xaml.Shapes.Path { Data = geo, Fill = new SolidColorBrush(Colors.Black) };
         var b = new Border { Width = size, Height = size, Background = new SolidColorBrush(Colors.White), CornerRadius = new CornerRadius(8), Child = path };
-        AutomationProperties.SetName(b, "QR code");
+        AutomationProperties.SetName(b, Loc.Get("SettingsUi_QrCode"));
         if (id is not null) AutomationProperties.SetAutomationId(b, id);
         return b;
     }
@@ -791,8 +794,9 @@ public static class SettingsUi
     // ───────────────────────────── dialogs ──
 
     /// <summary>A ContentDialog with a form body; the caller wires PrimaryButtonClick (set args.Cancel to keep it open).</summary>
-    public static ContentDialog Dialog(string title, UIElement content, string primary, string close = "Cancel", string? secondary = null, bool danger = false, double width = 480)
+    public static ContentDialog Dialog(string title, UIElement content, string primary, string? close = null, string? secondary = null, bool danger = false, double width = 480)
     {
+        close ??= Loc.Get("SettingsUi_Cancel");
         var d = new ContentDialog
         {
             Title = title,

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using static Postern.App.Services.Desktop.Native;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services.Desktop;
 
@@ -27,7 +28,7 @@ public sealed class TrayIcon : IDisposable
     public event Action? QuitRequested;
     public event Action? UpdateRequested;
 
-    /// <summary>A downloaded update waits: the menu offers "Restart to update".</summary>
+    /// <summary>A downloaded update waits: the menu offers Loc.Get("Tray_RestartToUpdate").</summary>
     public bool UpdateReady { get; set; }
 
     public TrayIcon()
@@ -123,11 +124,11 @@ public sealed class TrayIcon : IDisposable
     private void ShowMenu()
     {
         var menu = CreatePopupMenu();
-        AppendMenu(menu, MF_STRING, IdOpen, "Open Postern");
-        AppendMenu(menu, MF_STRING, IdCompose, "New message");
+        AppendMenu(menu, MF_STRING, IdOpen, Loc.Get("Tray_Open"));
+        AppendMenu(menu, MF_STRING, IdCompose, Loc.Get("Tray_NewMessage"));
         AppendMenu(menu, MF_SEPARATOR, 0, null);
-        if (UpdateReady) AppendMenu(menu, MF_STRING, IdUpdate, "Restart to update");
-        AppendMenu(menu, MF_STRING, IdQuit, "Quit Postern");
+        if (UpdateReady) AppendMenu(menu, MF_STRING, IdUpdate, Loc.Get("Tray_RestartToUpdate"));
+        AppendMenu(menu, MF_STRING, IdQuit, Loc.Get("Tray_Quit"));
         SetMenuDefaultItem(menu, IdOpen, 0);
         GetCursorPos(out var p);
         // The menu closes when clicked elsewhere only if its owner is the foreground window.

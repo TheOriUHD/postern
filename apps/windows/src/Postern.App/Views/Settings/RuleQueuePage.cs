@@ -3,6 +3,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -17,45 +18,45 @@ public sealed class RuleQueuePage : SettingsPage
 
     private static string StatusLabel(string s) => s switch
     {
-        "waiting" => "Waiting",
-        "sending" => "Sending",
-        "paused" => "Paused",
-        "needs_attention" => "Needs you",
-        "sent" => "Sent",
-        "restored" => "Put back",
+        "waiting" => Loc.Get("RuleQueue_StWaiting"),
+        "sending" => Loc.Get("RuleQueue_StSending"),
+        "paused" => Loc.Get("RuleQueue_StPaused"),
+        "needs_attention" => Loc.Get("RuleQueue_NeedsYou"),
+        "sent" => Loc.Get("RuleQueue_StSent"),
+        "restored" => Loc.Get("RuleQueue_StRestored"),
         _ => s,
     };
 
     private static string StageLabel(string s) => s switch
     {
-        "pending" => "Not started",
-        "custody_saved" => "Copy saved",
-        "source_removed" => "Taken out of the mailbox",
-        "queued" => "Ready to send",
-        "sent" => "Sent",
-        "done" => "Done",
+        "pending" => Loc.Get("RuleQueue_SgPending"),
+        "custody_saved" => Loc.Get("RuleQueue_SgCustody"),
+        "source_removed" => Loc.Get("RuleQueue_SgRemoved"),
+        "queued" => Loc.Get("RuleQueue_SgQueued"),
+        "sent" => Loc.Get("RuleQueue_StSent"),
+        "done" => Loc.Get("RuleQueue_SgDone"),
         _ => s,
     };
 
     private static string? ErrorLabel(string c) => c switch
     {
-        "temporary" => "The mail server had a problem. It is tried again.",
-        "auth" => "The mailbox needs you to sign in again.",
-        "rejected" => "The mail was refused.",
-        "limit" => "A daily limit was reached.",
-        "breaker" => "Sending is paused because many messages went out in a short time.",
-        "unconfirmed" => "We could not confirm whether this was sent. Check your Sent folder or ask a recipient; Retry sends it again.",
+        "temporary" => Loc.Get("RuleQueue_ErTemporary"),
+        "auth" => Loc.Get("RuleQueue_ErAuth"),
+        "rejected" => Loc.Get("RuleQueue_ErRejected"),
+        "limit" => Loc.Get("RuleQueue_ErLimit"),
+        "breaker" => Loc.Get("RuleQueue_ErBreaker"),
+        "unconfirmed" => Loc.Get("RuleQueue_ErUnconfirmed"),
         _ => null,
     };
 
     private static string KindWord(string k) => k switch
     {
-        "redirect" => "Redirect",
-        "forward" => "Forward",
-        "reply" => "Automatic reply",
-        "capture" => "Capture",
-        "delete" => "Permanent delete",
-        "copy" => "Copy",
+        "redirect" => Loc.Get("RuleQueue_KRedirect"),
+        "forward" => Loc.Get("RuleQueue_KForward"),
+        "reply" => Loc.Get("RuleQueue_KReply"),
+        "capture" => Loc.Get("RuleQueue_KCapture"),
+        "delete" => Loc.Get("RuleQueue_KDelete"),
+        "copy" => Loc.Get("RuleQueue_KCopy"),
         _ => k,
     };
 
@@ -118,21 +119,21 @@ public sealed class RuleQueuePage : SettingsPage
 
     public RuleQueuePage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Sending queue", "Mail your rules send, like redirects and forwards, and where each message is. Nothing here is lost: a message that can't be sent waits for you.");
+        var p = NewPage(Loc.Get("RuleQueue_Title"), Loc.Get("RuleQueue_Subtitle"));
         var section = SettingsUi.Section(p.Body, null, id: "queue-list");
         _filter = _attention > 0 ? "attention" : "all";
         _tools = RulePagesKit.Segmented(
-            [("attention", AttentionLabel()), ("open", "Not sent yet"), ("all", "All")],
+            [("attention", AttentionLabel()), ("open", Loc.Get("RuleQueue_NotSent")), ("all", Loc.Get("RuleQueue_All"))],
             _filter, v =>
             {
                 _filter = v;
                 _gen++;
                 _load!.Reload();
-            }, "Show", "queue-filter", out var items);
+            }, Loc.Get("RuleKit_Show"), "queue-filter", out var items);
         _attentionItem = items["attention"];
         _tools.Margin = new Thickness(-8, 0, 0, 8);
         section.Children.Add(_tools);
-        _load = new Loader<PagedList>(ctx, "the sending queue", () => FetchAsync(null), Render, notAvailable: "the sending queue");
+        _load = new Loader<PagedList>(ctx, Loc.Get("RuleQueue_LoadWhat"), () => FetchAsync(null), Render, notAvailable: Loc.Get("RuleQueue_LoadWhat"));
         section.Children.Add(_load.View);
         _load.Reload();
     }
@@ -147,7 +148,7 @@ public sealed class RuleQueuePage : SettingsPage
         _load.Reload();
     }
 
-    private static string AttentionLabel() => _attention > 0 ? $"Needs you {SettingsText.Count(_attention)}" : "Needs you";
+    private static string AttentionLabel() => _attention > 0 ? Loc.Format("RuleQueue_NeedsYouCount", SettingsText.Count(_attention)) : Loc.Get("RuleQueue_NeedsYou");
 
     private void SetAttention(int n)
     {
@@ -188,12 +189,12 @@ public sealed class RuleQueuePage : SettingsPage
         if (d.Items.Count == 0)
             return SettingsUi.Empty(_filter switch
             {
-                "attention" => "Nothing needs you. Rule mail is on its way.",
-                "open" => "Everything was sent.",
-                _ => "Nothing yet. When a rule redirects, forwards or replies, the message shows up here.",
+                "attention" => Loc.Get("RuleQueue_EmptyAttention"),
+                "open" => Loc.Get("RuleQueue_EmptyOpen"),
+                _ => Loc.Get("RuleQueue_EmptyAll"),
             }, Glyphs.Send);
         var list = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetName(list, "Sending queue");
+        AutomationProperties.SetName(list, Loc.Get("RuleQueue_Title"));
         foreach (var o in d.Items) list.Children.Add(Row(o));
         var gen = _gen;
         if (RulePagesKit.ShowOlder(d, () => RulePagesKit.LoadMoreAsync(Ctx, _load, FetchAsync, () => gen == _gen), "queue-more") is { } more)
@@ -224,7 +225,7 @@ public sealed class RuleQueuePage : SettingsPage
         var header = RulePagesKit.HeaderLine(subject, SettingsUi.Badge(StatusLabel(status), tone));
 
         var lines = new StackPanel { Spacing = 3 };
-        lines.Children.Add(SettingsUi.Caption(KindWord(kind) + (to.Count > 0 ? $" to {string.Join(", ", to)}" : "")));
+        lines.Children.Add(SettingsUi.Caption(to.Count > 0 ? Loc.Format("RuleQueue_KindTo", KindWord(kind), string.Join(", ", to)) : KindWord(kind)));
         lines.Children.Add(SettingsUi.Caption(mailbox + (rule.Length > 0 ? $" · {rule}" : "")));
         lines.Children.Add(StagesView(stage));
 
@@ -239,34 +240,34 @@ public sealed class RuleQueuePage : SettingsPage
             lines.Children.Add(RulePagesKit.Detail(string.Join(" ", parts), status == "needs_attention"));
         }
         if (errorClass == "auth" && open)
-            lines.Children.Add(SettingsUi.Link($"Sign in to {mailbox} again", () => Ctx.Navigate("mailboxes"), $"queue-signin-{id}"));
+            lines.Children.Add(SettingsUi.Link(Loc.Format("RuleQueue_SignIn", mailbox), () => Ctx.Navigate("mailboxes"), $"queue-signin-{id}"));
         if (o["bounce"] is JsonObject bounce)
-            lines.Children.Add(RulePagesKit.Detail($"Bounced {SettingsText.InSentence(RulePagesKit.ListDate(bounce["at"]))}: {RuleModel.Str(bounce, "reason")}", true));
+            lines.Children.Add(RulePagesKit.Detail(Loc.Format("RuleQueue_Bounced", SettingsText.InSentence(RulePagesKit.ListDate(bounce["at"])), RuleModel.Str(bounce, "reason")), true));
 
         var attempts = (long)(RuleModel.Num(o["attempts"]) ?? 0);
-        var tries = SettingsText.Plural(attempts, "{n} try", "{n} tries");
+        var tries = Loc.Plural("RuleQueue_Tries", attempts);
         if (SettingsText.Date(o["nextAttemptAt"]) is { } next && open && status != "needs_attention")
-            tries += $" · next try {SettingsText.InSentence(SettingsText.FutureDate(next))}";
+            tries += " · " + Loc.Format("RuleQueue_NextTry", SettingsText.InSentence(SettingsText.FutureDate(next)));
         lines.Children.Add(SettingsUi.Caption(tries));
 
         var actions = SettingsUi.HStack(8);
         actions.Margin = new Thickness(0, 6, 0, 0);
         if (open)
         {
-            var retry = SettingsUi.AsyncButton("Retry", () => RetryAsync(o), glyph: Glyphs.Refresh, id: $"queue-retry-{id}");
+            var retry = SettingsUi.AsyncButton(Loc.Get("RuleQueue_Retry"), () => RetryAsync(o), glyph: Glyphs.Refresh, id: $"queue-retry-{id}");
             if (sending) retry.IsEnabled = false;
             actions.Children.Add(retry);
             if (kind is "redirect" or "forward")
             {
-                var rec = SettingsUi.Button("Change recipient", () => _ = RecipientsAsync(o), id: $"queue-recipients-{id}");
+                var rec = SettingsUi.Button(Loc.Get("RuleQueue_ChangeRecipient"), () => _ = RecipientsAsync(o), id: $"queue-recipients-{id}");
                 if (sending) rec.IsEnabled = false;
                 actions.Children.Add(rec);
             }
-            var restore = SettingsUi.Button(kind == "copy" ? "Cancel copy" : "Restore to mailbox", () => _ = RestoreAsync(o, mailbox), id: $"queue-restore-{id}");
+            var restore = SettingsUi.Button(kind == "copy" ? Loc.Get("RuleQueue_CancelCopy") : Loc.Get("RuleQueue_Restore"), () => _ = RestoreAsync(o, mailbox), id: $"queue-restore-{id}");
             if (sending) restore.IsEnabled = false;
             actions.Children.Add(restore);
         }
-        actions.Children.Add(SettingsUi.AsyncButton("Download .eml",
+        actions.Children.Add(SettingsUi.AsyncButton(Loc.Get("RuleQueue_Download"),
             () => RulePagesKit.DownloadEmlAsync(Ctx, $"/api/v1/rules/queue/{RulePagesKit.Enc(id)}/eml", RuleModel.Str(o, "subject"), id),
             ButtonKind.Subtle, Glyphs.Download, $"queue-download-{id}"));
         lines.Children.Add(actions);
@@ -280,7 +281,7 @@ public sealed class RuleQueuePage : SettingsPage
         var idx = Array.IndexOf(Stages, stage);
         var sp = SettingsUi.HStack(6);
         sp.Margin = new Thickness(0, 4, 0, 2);
-        AutomationProperties.SetName(sp, $"Progress: {StageLabel(stage)}");
+        AutomationProperties.SetName(sp, Loc.Format("RuleQueue_Progress", StageLabel(stage)));
         for (var i = 0; i < Stages.Length; i++)
         {
             if (i > 0)
@@ -301,7 +302,7 @@ public sealed class RuleQueuePage : SettingsPage
             {
                 t.FontWeight = FontWeights.SemiBold;
                 t.Foreground = SettingsUi.Res("AccentTextFillColorPrimaryBrush");
-                AutomationProperties.SetName(t, $"{t.Text} (current step)");
+                AutomationProperties.SetName(t, Loc.Format("RuleQueue_CurrentStep", t.Text));
                 sp.Children.Add(t);
             }
             else
@@ -320,11 +321,11 @@ public sealed class RuleQueuePage : SettingsPage
         {
             var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/queue/{RulePagesKit.Enc(RuleModel.Str(o, "id"))}/retry");
             if (r is JsonObject n) Changed(n);
-            Ctx.Toast("Trying again shortly.");
+            Ctx.Toast(Loc.Get("RuleQueue_RetryToast"));
         }
         catch (Exception e)
         {
-            Ctx.Toast($"It wasn't retried. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("RuleQueue_RetryFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -338,10 +339,10 @@ public sealed class RuleQueuePage : SettingsPage
             if (r is JsonObject n) Changed(n);
         }
         return kind == "copy"
-            ? RulePagesKit.ConfirmRunAsync(Ctx, "Cancel this copy?", "The message is not copied. It stays where it is.", "Cancel copy", false, "Cancelled.", Run)
-            : RulePagesKit.ConfirmRunAsync(Ctx, "Restore to mailbox?",
-                IsSendingKind(kind) ? $"The message goes back into {mailbox} and is not sent." : $"The message goes back into {mailbox}.",
-                "Restore", false, $"Put back in {mailbox}.", Run);
+            ? RulePagesKit.ConfirmRunAsync(Ctx, Loc.Get("RuleQueue_CancelCopyTitle"), Loc.Get("RuleQueue_CancelCopyBody"), Loc.Get("RuleQueue_CancelCopy"), false, Loc.Get("RuleQueue_Cancelled"), Run)
+            : RulePagesKit.ConfirmRunAsync(Ctx, Loc.Get("RuleQueue_RestoreTitle"),
+                IsSendingKind(kind) ? Loc.Format("RuleQueue_RestoreBodySend", mailbox) : Loc.Format("RuleQueue_RestoreBody", mailbox),
+                Loc.Get("RuleQueue_RestoreButton"), false, Loc.Format("RuleQueue_PutBack", mailbox), Run);
     }
 
     /// <summary>"Change recipient" (web: RecipientsDialog).</summary>
@@ -350,13 +351,13 @@ public sealed class RuleQueuePage : SettingsPage
         var id = RuleModel.Str(o, "id");
         var box = new TextBox
         {
-            Header = "Send to",
+            Header = Loc.Get("RuleQueue_SendTo"),
             Text = string.Join(", ", RuleModel.StrList(o["to"])),
             IsSpellCheckEnabled = false,
             InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } },
         };
         AutomationProperties.SetAutomationId(box, "queue-recipients-to");
-        var hint = SettingsUi.Hint("Separate several addresses with commas.");
+        var hint = SettingsUi.Hint(Loc.Get("RuleQueue_SeparateHint"));
         var err = SettingsUi.FieldError(null, "queue-recipients-error");
         void ShowError(string? text)
         {
@@ -364,8 +365,8 @@ public sealed class RuleQueuePage : SettingsPage
             hint.Visibility = text is null ? Visibility.Visible : Visibility.Collapsed;
         }
         box.TextChanged += (s, e) => ShowError(null);
-        var body = SettingsUi.VStack(8, SettingsUi.Text("The message is sent to the new address. The rule itself stays as it is."), box, hint, err);
-        var d = SettingsUi.Dialog("Change recipient", body, "Send to this address", width: 440);
+        var body = SettingsUi.VStack(8, SettingsUi.Text(Loc.Get("RuleQueue_RecipientBody")), box, hint, err);
+        var d = SettingsUi.Dialog(Loc.Get("RuleQueue_ChangeRecipient"), body, Loc.Get("RuleQueue_SendToThis"), width: 440);
         AutomationProperties.SetAutomationId(d, "queue-recipients-dialog");
         SettingsUi.OnPrimary(d, async () =>
         {
@@ -380,7 +381,7 @@ public sealed class RuleQueuePage : SettingsPage
                 var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/queue/{RulePagesKit.Enc(id)}/recipients",
                     new JsonObject { ["to"] = new JsonArray(to.Select(x => (JsonNode?)x).ToArray()) });
                 if (r is JsonObject n) Changed(n);
-                Ctx.Toast("Recipient changed. It is sent again shortly.");
+                Ctx.Toast(Loc.Get("RuleQueue_RecipientChanged"));
                 return true;
             }
             catch (Exception e)
