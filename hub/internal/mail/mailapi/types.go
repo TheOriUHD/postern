@@ -144,6 +144,15 @@ type CalendarInvite struct {
 	Organizer *Address         `json:"organizer,omitempty"`
 	Attendees []InviteAttendee `json:"attendees"`
 	MyStatus  string           `json:"myStatus,omitempty"`
+	// RecurrenceID: the invite is about one occurrence of a repeating event
+	// (its original start, UTC).
+	RecurrenceID string `json:"recurrenceId,omitempty"`
+	Recurring    bool   `json:"recurring,omitempty"`
+	RRule        string `json:"rrule,omitempty"`
+	Description  string `json:"description,omitempty"`
+	TimeZone     string `json:"timeZone,omitempty"`
+	Counter      bool   `json:"counter,omitempty"`
+	Sequence     int    `json:"-"`
 }
 
 // ListUnsubscribe is protocol Message.listUnsubscribe.
@@ -399,6 +408,13 @@ type Command struct {
 	Split   string `json:"split,omitempty"`
 	Space   string `json:"space,omitempty"`
 	Mailbox string `json:"mailbox,omitempty"`
+	// invite.respond / invite.propose: a note to the organizer;
+	// sendResponse false records the answer without telling the organizer.
+	Comment      string `json:"comment,omitempty"`
+	SendResponse *bool  `json:"sendResponse,omitempty"`
+	// invite.propose: the proposed new time (ISO dates).
+	Start string `json:"start,omitempty"`
+	End   string `json:"end,omitempty"`
 }
 
 // CommandError is protocol CommandResult.error.
