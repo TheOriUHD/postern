@@ -46,7 +46,11 @@ In **Settings → Tags**:
 | Delete | The bin icon. Postern asks first: **It is taken off 3 conversations. The conversations themselves stay.** |
 
 Each tag shows how many conversations carry it. Renaming a tag keeps it working at the provider:
-the stored keyword does not change (see below).
+an IMAP or JMAP keyword does not change (see below), and on Microsoft 365 and Outlook.com the
+messages move to a category with the new name. A Gmail label keeps its old name in Gmail.
+Deleting a tag also takes its label, category or keyword off the messages at the provider, so it
+doesn't come back with the next sync (an emptied Gmail label stays in Gmail until you delete it
+there).
 
 ## Apply and remove tags
 
@@ -84,7 +88,7 @@ them. Each provider stores them differently:
 | Gmail and Google Workspace | A Gmail label with the tag's name | An existing label with the same name is reused; otherwise Postern creates it. The label also shows up as a folder in Postern and in Gmail. |
 | Microsoft 365 and Outlook.com | An Outlook category with the tag's name | Categories that you set in Outlook map to a Postern tag only if a tag with that name exists. |
 | IMAP (iCloud, Yahoo, Fastmail over IMAP, other servers) | An IMAP keyword `$MC_` plus the tag's short form, for example `$MC_clients` | A keyword of this form found on a message creates the tag in Postern. |
-| JMAP (Fastmail) | A keyword, as for IMAP | |
+| JMAP (Fastmail) | A keyword, as for IMAP | Tags made with an earlier version as a JMAP mailbox stay mailboxes. |
 
 The short form is the tag name in lower case, with letters and digits kept and spaces, dots,
 slashes and underscores turned into `-` ("To do" becomes `to-do`). It is fixed when the tag is
