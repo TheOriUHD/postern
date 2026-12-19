@@ -39,7 +39,10 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("sidebar.subscriptions")
+                AttachmentsSidebarEntry(model: model)
             }
+
+            SavedSearchesSection(model: model)
 
             if !store.spaces.isEmpty {
                 Section("Spaces") {

@@ -47,7 +47,10 @@ struct MailboxesView: View {
                     Label("Subscriptions", systemImage: "newspaper")
                 }
                 .foregroundStyle(.primary)
+                AttachmentsMailboxRow(model: model)
             }
+
+            SavedSearchesSection(model: model)
 
             ForEach(visibleMailboxes) { mailbox in
                 Section {

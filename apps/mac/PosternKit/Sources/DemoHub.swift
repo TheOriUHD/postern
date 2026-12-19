@@ -1,5 +1,8 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import os
+import UniformTypeIdentifiers
 
 /// "Try the demo": a Hub that lives in memory and answers from a snapshot of made-up mail, so the
 /// app can be tried (and reviewed) without a server. Nothing leaves the device or is kept.
@@ -16,6 +19,7 @@ public final class DemoHub: @unchecked Sendable {
     private let bodies: [String: Object]
     private let contacts: Any
     private var drafts: [Object] = []
+    private var uploads: [String: Object] = [:]
     private var cursor: Int64
 
     /// `snapshot`: the bundled demo.json. Its dates move so that it was captured just now.
@@ -38,6 +42,20 @@ public final class DemoHub: @unchecked Sendable {
         bodies = root["bodies"] as? [String: Object] ?? [:]
         contacts = root["contacts"] ?? ["contacts": []]
         cursor = (boot["cursor"] as? NSNumber)?.int64Value ?? 1
+        // Search depth: top results, server search, saved searches and the attachment list,
+        // with one saved search to show in the sidebar.
+        if var hub = bootstrap["hub"] as? Object {
+            var caps = hub["capabilities"] as? [String] ?? []
+            for c in ["searchTop", "searchServer", "savedSearches", "attachmentList"] where !caps.contains(c) { caps.append(c) }
+            hub["capabilities"] = caps
+            bootstrap["hub"] = hub
+        }
+        var splits = bootstrap["splits"] as? [Object] ?? []
+        if !splits.contains(where: { $0["placement"] as? String == "sidebar" }) {
+            splits.append(["id": "spl_demo_receipts", "name": "Invoices & Tickets", "builtin": false, "query": "invoice OR ticket OR receipt",
+                           "enabled": true, "sortOrder": splits.count, "placement": "sidebar"])
+            bootstrap["splits"] = splits
+        }
     }
 
     /// An API client that talks to this demo and nothing else.
@@ -71,7 +89,8 @@ public final class DemoHub: @unchecked Sendable {
         let path = parts.path.split(separator: "/").dropFirst(2).map(String.init) // without api/v1
         let query = Dictionary((parts.queryItems ?? []).compactMap { q in q.value.map { (q.name, $0) } }, uniquingKeysWith: { a, _ in a })
         let method = request.httpMethod ?? "GET"
-        let body = Self.object(request)
+        let raw = Self.data(request)
+        let body = raw.flatMap { try? JSONSerialization.jsonObject(with: $0) as? Object } ?? [:]
 
         switch (method, path.first ?? "", path.count) {
         case ("GET", "info", 1): return ok(bootstrap["hub"] ?? [:])
@@ -136,12 +155,55 @@ public final class DemoHub: @unchecked Sendable {
             return ok(["id": "out_demo", "draftId": path[1], "identityId": d["identityId"] ?? "", "subject": d["subject"] ?? "", "to": d["to"] ?? [], "status": "sent", "sendAt": now, "isUndoWindow": false, "createdAt": now])
         case ("GET", "outbox", 1): return ok(["outbox": []])
         case ("POST", "compose", 2): return ok(prefill(body))
+        case ("GET", "search", 2) where path[1] == "suggest": return ok(["suggestions": suggest(query["q"] ?? "")])
+        case ("GET", "search", 2) where path[1] == "top":
+            let q = query["q"] ?? ""
+            guard SearchQuery.hasFreeText(q) else { return ok(["threads": []]) }
+            let terms = SearchQuery.highlightTerms(q)
+            let found = list(["view": "search", "q": q, "space": query["space"], "mailbox": query["mailbox"]].compactMapValues { $0 })
+            let ranked = found.enumerated().sorted { a, b in
+                func score(_ t: Object) -> Int {
+                    let subject = (t["subject"] as? String ?? "").lowercased()
+                    return terms.filter { subject.contains($0) }.count
+                }
+                let sa = score(a.element), sb = score(b.element)
+                return sa != sb ? sa > sb : a.offset < b.offset
+            }.map(\.element)
+            return ok(["threads": Array(ranked.prefix(min(10, Int(query["limit"] ?? "") ?? 3)))])
+        case ("POST", "search", 2) where path[1] == "server": return ok(serverSearch(body))
+        case ("GET", "splits", 1): return ok(["splits": bootstrap["splits"] ?? []])
+        case ("POST", "splits", 1):
+            var splits = bootstrap["splits"] as? [Object] ?? []
+            var s = body
+            s["id"] = body["id"] as? String ?? "spl_demo\(splits.count + 1)"
+            s["builtin"] = false
+            s["enabled"] = body["enabled"] ?? true
+            s["sortOrder"] = body["sortOrder"] ?? splits.count
+            splits.append(s)
+            bootstrap["splits"] = splits
+            cursor += 1
+            return ok(s)
+        case ("PATCH", "splits", 2):
+            var splits = bootstrap["splits"] as? [Object] ?? []
+            guard let i = splits.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "This saved search is gone.") }
+            for key in ["name", "query", "enabled", "sortOrder", "placement"] { if let v = body[key] { splits[i][key] = v } }
+            bootstrap["splits"] = splits
+            cursor += 1
+            return ok(splits[i])
+        case ("DELETE", "splits", 2):
+            bootstrap["splits"] = (bootstrap["splits"] as? [Object] ?? []).filter { $0["id"] as? String != path[1] }
+            cursor += 1
+            return (204, Data())
+        case ("GET", "attachments", 1): return ok(attachmentPage(query))
+        case ("GET", "attachments", 2):
+            return file(path[1]).map { (200, $0) } ?? fail(404, "not_found", "This attachment is gone.")
+        case ("POST", "uploads", 1): return ok(upload(raw ?? Data()))
         default:
             return fail(409, "demo", "This isn’t part of the demo. Connect your own Hub to use it.")
         }
     }
 
-    private static func object(_ request: URLRequest) -> Object {
+    private static func data(_ request: URLRequest) -> Data? {
         var data = request.httpBody
         if data == nil, let stream = request.httpBodyStream {
             // URLSession hands a protocol the body as a stream.
@@ -156,7 +218,7 @@ public final class DemoHub: @unchecked Sendable {
             }
             data = all
         }
-        return data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? Object } ?? [:]
+        return data
     }
 
     private func ok(_ value: Any) -> (Int, Data) { (200, (try? JSONSerialization.data(withJSONObject: value)) ?? Data()) }
@@ -191,6 +253,7 @@ public final class DemoHub: @unchecked Sendable {
         case "screener": return t["screened"] as? Bool == true
         case "all", "search": return !binned
         default:
+            if view.hasPrefix("saved:") { return !binned }
             if view.hasPrefix("folder:") { return folders.contains(String(view.dropFirst(7))) }
             if view.hasPrefix("tag:") { return (t["tagIds"] as? [String] ?? []).contains(String(view.dropFirst(4))) }
             return false
@@ -207,21 +270,17 @@ public final class DemoHub: @unchecked Sendable {
         let view = query["view"] ?? "inbox"
         let roles = folderRoles
         let boxes = scope(space: query["space"], mailbox: query["mailbox"])
-        let words = (query["q"] ?? "").lowercased().split(separator: " ").filter { !$0.contains(":") }
-        let filters = Set((query["q"] ?? "").lowercased().split(separator: " ").filter { $0.contains(":") })
+        var q = query["q"] ?? ""
+        if view.hasPrefix("saved:") { q = savedQuery(String(view.dropFirst(6))) ?? "" }
+        // A search that names Trash or Spam looks there too.
+        let binnedToo = view == "search" && ["in:trash", "in:spam"].contains { q.lowercased().contains($0) }
         return threads.filter { t in
-            guard contains(t, view: view, roles: roles) else { return false }
+            guard contains(t, view: view, roles: roles) || (binnedToo && contains(t, view: "all", roles: [:])) else { return false }
             if let boxes, boxes.isDisjoint(with: t["mailboxIds"] as? [String] ?? []) { return false }
             if view == "inbox", let split = query["split"], !split.isEmpty,
                let s = (bootstrap["splits"] as? [Object])?.first(where: { $0["id"] as? String == split }),
                let category = Self.category(of: s), t["category"] as? String != category { return false }
-            if filters.contains("is:unread"), (t["unreadCount"] as? Int ?? 0) == 0 { return false }
-            if filters.contains("is:starred"), t["flagged"] as? Bool != true { return false }
-            if filters.contains("has:attachment"), t["hasAttachments"] as? Bool != true { return false }
-            if filters.contains("is:vip"), t["isVip"] as? Bool != true { return false }
-            let people = (t["participants"] as? [Object] ?? []).map { "\($0["name"] ?? "") \($0["email"] ?? "")" }.joined(separator: " ")
-            let text = "\(t["subject"] ?? "") \(t["snippet"] ?? "") \(people)".lowercased()
-            return words.allSatisfy { text.contains($0) }
+            return matches(t, q, roles: roles)
         }
         .sorted { a, b in
             let pa = a["pinned"] as? Bool == true, pb = b["pinned"] as? Bool == true
@@ -249,6 +308,11 @@ public final class DemoHub: @unchecked Sendable {
         for s in bootstrap["splits"] as? [Object] ?? [] {
             guard let id = s["id"] as? String, let c = Self.category(of: s) else { continue }
             splits[id] = pair(inbox.filter { $0["category"] as? String == c })
+        }
+        for s in bootstrap["splits"] as? [Object] ?? [] where s["placement"] as? String == "sidebar" {
+            guard let id = s["id"] as? String else { continue }
+            let q = s["query"] as? String ?? ""
+            splits[id] = pair(mine.filter { contains($0, view: "saved:\(id)", roles: roles) && matches($0, q, roles: roles) })
         }
         var perMailbox: Object = [:]
         for m in bootstrap["mailboxes"] as? [Object] ?? [] {
@@ -364,13 +428,261 @@ public final class DemoHub: @unchecked Sendable {
         }
     }
 
+    // MARK: Search depth
+
+    private func savedQuery(_ id: String) -> String? {
+        (bootstrap["splits"] as? [Object])?.first { $0["id"] as? String == id }?["query"] as? String
+    }
+
+    /// The query language, roughly: words, "phrases", -negation, OR, and the common operators.
+    private func matches(_ t: Object, _ q: String, roles: [String: String]) -> Bool {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        return q.components(separatedBy: " OR ").contains { alternative in
+            SearchQuery.tokens(alternative).allSatisfy { tok in
+                let hit = matches(t, tok, roles: roles)
+                return tok.negated ? !hit : hit
+            }
+        }
+    }
+
+    private func matches(_ t: Object, _ tok: SearchQuery.Token, roles: [String: String]) -> Bool {
+        let v = tok.value.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "(){}"))
+        let people = (t["participants"] as? [Object] ?? []).map { "\($0["name"] ?? "") \($0["email"] ?? "")" }.joined(separator: " ").lowercased()
+        let files = attachments(of: t)
+        let subject = (t["subject"] as? String ?? "").lowercased()
+        let snippet = (t["snippet"] as? String ?? "").lowercased()
+        let folders = t["folderIds"] as? [String] ?? []
+        let date = (t["lastMessageAt"] as? String).flatMap(APIJSON.parseDate) ?? Date()
+        switch tok.op {
+        case nil:
+            return v.isEmpty || "\(subject) \(snippet) \(people) \(files.map { $0.1["filename"] as? String ?? "" }.joined(separator: " "))".lowercased().contains(v)
+        case "subject": return subject.contains(v)
+        case "body": return snippet.contains(v)
+        case "from":
+            let from = t["lastFrom"] as? Object ?? [:]
+            return "\(from["name"] ?? "") \(from["email"] ?? "")".lowercased().contains(v) || people.contains(v)
+        case "to", "cc": return people.contains(v)
+        case "filename": return files.contains { ($0.1["filename"] as? String ?? "").lowercased().contains(v) }
+        case "is":
+            switch v {
+            case "unread": return (t["unreadCount"] as? Int ?? 0) > 0
+            case "read": return (t["unreadCount"] as? Int ?? 0) == 0
+            case "starred": return t["flagged"] as? Bool == true
+            case "pinned": return t["pinned"] as? Bool == true
+            case "vip": return t["isVip"] as? Bool == true
+            case "muted": return t["muted"] as? Bool == true
+            case "snoozed": return t["snoozedUntil"] is String
+            default: return true
+            }
+        case "has":
+            switch v {
+            case "attachment": return t["hasAttachments"] as? Bool == true
+            case "invite": return files.contains { ($0.1["contentType"] as? String ?? "").contains("calendar") }
+            case "link": return true
+            default: return files.contains { Self.kind($0.1) == v }
+            }
+        case "in":
+            switch v {
+            case "inbox": return t["inInbox"] as? Bool == true
+            case "all": return true
+            case "sent", "archive", "trash", "spam", "drafts": return folders.contains { roles[$0] == v }
+            default:
+                let names = (bootstrap["folders"] as? [Object] ?? []).filter { folders.contains($0["id"] as? String ?? "") }
+                return names.contains { ($0["name"] as? String ?? "").lowercased() == v || ($0["path"] as? String ?? "").lowercased() == v }
+            }
+        case "mailbox":
+            let boxes = (bootstrap["mailboxes"] as? [Object] ?? []).filter { ($0["email"] as? String ?? "").lowercased().contains(v) }.compactMap { $0["id"] as? String }
+            return !Set(boxes).isDisjoint(with: t["mailboxIds"] as? [String] ?? [])
+        case "tag":
+            let tags = (bootstrap["tags"] as? [Object] ?? []).filter { ($0["name"] as? String ?? "").lowercased() == v }.compactMap { $0["id"] as? String }
+            return !Set(tags).isDisjoint(with: t["tagIds"] as? [String] ?? [])
+        case "newer_than", "older_than":
+            guard let n = Double(v.dropLast()), let unit = v.last else { return true }
+            let days: Double = switch unit { case "w": n * 7; case "m": n * 30; case "y": n * 365; default: n }
+            let cut = Date().addingTimeInterval(-days * 86_400)
+            return tok.op == "newer_than" ? date >= cut : date < cut
+        case "after", "before", "newer", "older":
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd"
+            guard let d = f.date(from: v) ?? { f.dateFormat = "yyyy/MM/dd"; return f.date(from: v) }() else { return true }
+            return tok.op == "after" || tok.op == "newer" ? date >= d : date < d
+        default:
+            return true
+        }
+    }
+
+    /// (message, attachment) for every file of a conversation, pictures in the text left out.
+    private func attachments(of t: Object) -> [(Object, Object)] {
+        (messages[t["id"] as? String ?? ""] ?? []).flatMap { m in
+            (m["attachments"] as? [Object] ?? []).filter { $0["inline"] as? Bool != true }.map { (m, $0) }
+        }
+    }
+
+    private static func kind(_ a: Object) -> String {
+        let type = (a["contentType"] as? String ?? "").lowercased()
+        let ext = ((a["filename"] as? String ?? "") as NSString).pathExtension.lowercased()
+        if type.hasPrefix("image/") { return "image" }
+        if type == "application/pdf" || ext == "pdf" { return "pdf" }
+        if ["doc", "docx", "odt", "rtf", "txt", "pages", "md"].contains(ext) || type.contains("word") { return "document" }
+        if ["xls", "xlsx", "ods", "csv", "numbers"].contains(ext) || type.contains("sheet") || type.contains("excel") { return "spreadsheet" }
+        if ["ppt", "pptx", "odp", "key"].contains(ext) || type.contains("presentation") || type.contains("powerpoint") { return "presentation" }
+        if ["zip", "gz", "tgz", "tar", "7z", "rar"].contains(ext) || type.contains("zip") { return "archive" }
+        if type.hasPrefix("audio/") { return "audio" }
+        if type.hasPrefix("video/") { return "video" }
+        return "other"
+    }
+
+    private func suggest(_ q: String) -> [Object] {
+        let last = (q.split(separator: " ", omittingEmptySubsequences: false).last.map(String.init) ?? "").lowercased()
+        guard !last.isEmpty else { return [] }
+        let operators = ["from:", "to:", "subject:", "body:", "has:attachment", "has:pdf", "has:document", "has:spreadsheet",
+                         "has:presentation", "has:image", "is:unread", "is:starred", "in:sent", "in:archive", "newer_than:7d"]
+        var out: [Object] = operators.filter { $0.hasPrefix(last) && $0 != last }.map { ["kind": "operator", "label": $0, "insert": $0] }
+        if !last.contains(":") {
+            let all = (contacts as? Object)?["contacts"] as? [Object] ?? []
+            for c in all {
+                guard let email = (c["emails"] as? [String])?.first, "\(c["name"] ?? "") \(email)".lowercased().contains(last) else { continue }
+                out.append(["kind": "contact", "label": "\(c["name"] as? String ?? email) <\(email)>", "insert": "from:\(email)"])
+            }
+        }
+        return Array(out.prefix(8))
+    }
+
+    /// Like the providers' own search: also finds words that are only in the message text.
+    private func serverSearch(_ input: Object) -> Object {
+        let q = input["q"] as? String ?? ""
+        let roles = folderRoles
+        let boxes = scope(space: input["space"] as? String, mailbox: (input["mailbox"] as? String).flatMap { $0.contains(",") ? nil : $0 })
+        let words = SearchQuery.highlightTerms(q)
+        let found = threads.filter { t in
+            guard contains(t, view: "search", roles: roles) else { return false }
+            if let boxes, boxes.isDisjoint(with: t["mailboxIds"] as? [String] ?? []) { return false }
+            if matches(t, q, roles: roles) { return true }
+            guard !words.isEmpty else { return false }
+            let text = (messages[t["id"] as? String ?? ""] ?? []).compactMap { m -> String? in
+                let b = bodies[m["id"] as? String ?? ""]
+                return (b?["text"] as? String) ?? (b?["html"] as? String)
+            }.joined(separator: " ").lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+        .sorted { ($0["lastMessageAt"] as? String ?? "") > ($1["lastMessageAt"] as? String ?? "") }
+        let mailboxes = (bootstrap["mailboxes"] as? [Object] ?? []).compactMap { $0["id"] as? String }.filter { boxes?.contains($0) ?? true }
+        return ["threads": found, "mailboxes": mailboxes.map { id -> Object in
+            ["mailboxId": id, "status": "searched", "matches": found.filter { ($0["mailboxIds"] as? [String] ?? []).contains(id) }.count]
+        }]
+    }
+
+    private func attachmentPage(_ query: [String: String]) -> Object {
+        let roles = folderRoles
+        let boxes = scope(space: query["space"], mailbox: query["mailbox"])
+        let kind = query["kind"] ?? "all"
+        let from = (query["from"] ?? "").lowercased()
+        let name = (query["q"] ?? "").lowercased()
+        var items: [Object] = []
+        for t in threads where contains(t, view: "all", roles: roles) {
+            if let boxes, boxes.isDisjoint(with: t["mailboxIds"] as? [String] ?? []) { continue }
+            for (m, a) in attachments(of: t) {
+                let k = Self.kind(a)
+                if kind != "all", k != kind { continue }
+                let sender = m["from"] as? Object ?? [:]
+                if !from.isEmpty, !"\(sender["name"] ?? "") \(sender["email"] ?? "")".lowercased().contains(from) { continue }
+                if !name.isEmpty, !(a["filename"] as? String ?? "").lowercased().contains(name) { continue }
+                var item = a
+                item["kind"] = k
+                item["messageId"] = m["id"] ?? ""
+                item["threadId"] = t["id"] ?? ""
+                item["mailboxId"] = m["mailboxId"] ?? (t["mailboxIds"] as? [String])?.first ?? ""
+                item["from"] = sender
+                item["subject"] = m["subject"] ?? t["subject"] ?? ""
+                item["date"] = m["date"] ?? t["lastMessageAt"] ?? ""
+                items.append(item)
+            }
+        }
+        items.sort { ($0["date"] as? String ?? "") > ($1["date"] as? String ?? "") }
+        let start = Int(query["cursor"] ?? "") ?? 0
+        let limit = min(200, max(1, Int(query["limit"] ?? "") ?? 50))
+        let page = Array(items.dropFirst(start).prefix(limit))
+        let next = start + page.count < items.count ? String(start + page.count) : nil
+        return ["attachments": page, "nextCursor": next.map { $0 as Any } ?? NSNull()]
+    }
+
+    /// Made-up file contents: a picture for images, a one-page PDF for PDFs, a line of text otherwise.
+    private func file(_ id: String) -> Data? {
+        let a = uploads[id] ?? threads.lazy.flatMap { self.attachments(of: $0) }.first { $0.1["id"] as? String == id }?.1
+        guard let a else { return nil }
+        let seed = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+        switch Self.kind(a) {
+        case "image": return Self.picture(seed: seed)
+        case "pdf": return Self.pdf(seed: seed)
+        default: return Data("A file from the Postern demo: \(a["filename"] as? String ?? "")\n".utf8)
+        }
+    }
+
+    private static func picture(seed: Int) -> Data {
+        let w = 640, h = 420
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return Data() }
+        let skies: [(CGFloat, CGFloat, CGFloat)] = [(0.98, 0.62, 0.35), (0.35, 0.62, 0.92), (0.55, 0.40, 0.78), (0.95, 0.45, 0.50)]
+        let sky = skies[seed % skies.count]
+        let colors = [CGColor(red: sky.0, green: sky.1, blue: sky.2, alpha: 1), CGColor(red: 0.10, green: 0.18, blue: 0.30, alpha: 1)] as CFArray
+        if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+            ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: h), end: .zero, options: [])
+        }
+        ctx.setFillColor(CGColor(red: 1, green: 0.93, blue: 0.75, alpha: 0.9))
+        ctx.fillEllipse(in: CGRect(x: 120 + seed % 300, y: 200, width: 110, height: 110))
+        ctx.setFillColor(CGColor(red: 0.06, green: 0.12, blue: 0.16, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: 120))
+        guard let image = ctx.makeImage() else { return Data() }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out as CFMutableData, UTType.png.identifier as CFString, 1, nil) else { return Data() }
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+        return out as Data
+    }
+
+    private static func pdf(seed: Int) -> Data {
+        let out = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(data: out as CFMutableData), let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return Data() }
+        ctx.beginPDFPage(nil)
+        ctx.setFillColor(CGColor(red: 0.23, green: 0.42, blue: 0.96, alpha: 1))
+        ctx.fill(CGRect(x: 60, y: 742, width: 220, height: 28))
+        ctx.setFillColor(CGColor(gray: 0.75, alpha: 1))
+        for i in 0..<18 {
+            let width = CGFloat(300 + (seed >> (i % 8) & 0xff))
+            ctx.fill(CGRect(x: 60, y: 690 - CGFloat(i) * 30, width: min(475, width), height: 10))
+        }
+        ctx.endPDFPage()
+        ctx.closePDF()
+        return out as Data
+    }
+
+    /// POST /uploads: remembers the file's name and type (multipart, field "file").
+    private func upload(_ body: Data) -> Object {
+        let text = String(decoding: body.prefix(4096), as: UTF8.self)
+        func capture(_ pattern: String) -> String? {
+            guard let re = try? NSRegularExpression(pattern: pattern),
+                  let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let r = Range(m.range(at: 1), in: text) else { return nil }
+            return String(text[r])
+        }
+        let id = "upl_demo\(uploads.count + 1)"
+        let u: Object = ["id": id, "filename": capture(#"filename="([^"]*)""#) ?? "file",
+                         "contentType": capture(#"name="file"[^\r\n]*\r\nContent-Type: ([^\r\n]+)"#) ?? "application/octet-stream",
+                         "size": max(0, body.count - 300)]
+        uploads[id] = u
+        return u
+    }
+
     private func save(draft input: Object, id: String?) -> Object {
         let id = id ?? "drf_demo\(drafts.count + 1)"
         let now = APIJSON.formatDate(Date())
         let old = drafts.first { $0["id"] as? String == id }
         var d = input
         d["id"] = id
-        d["attachments"] = [Object]()
+        d["attachments"] = (input["attachmentIds"] as? [String] ?? []).compactMap { uploads[$0] }
         d["createdAt"] = old?["createdAt"] ?? now
         d["updatedAt"] = now
         drafts.removeAll { $0["id"] as? String == id }
