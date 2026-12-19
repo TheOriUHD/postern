@@ -1,4 +1,4 @@
-import { displayName, formatAddress, isFreemailDomain, siteDomainOf } from "@postern/core";
+import { displayName, formatAddress, htmlToText, isFreemailDomain, siteDomainOf } from "@postern/core";
 import type { Address, ID, Message, MessageBody, ThreadSummary } from "@postern/protocol";
 import {
   AlarmClock,
@@ -13,10 +13,13 @@ import {
   Copy,
   CornerUpLeft,
   Crown,
+  Download,
   ExternalLink,
+  FileDown,
   Forward,
   FolderInput,
   Inbox,
+  Languages,
   Mail,
   MoreHorizontal,
   Pin,
@@ -28,6 +31,7 @@ import {
   Sparkles,
   Star,
   Tag as TagIcon,
+  TextQuote,
   Trash2,
   TriangleAlert,
   X,
@@ -35,6 +39,7 @@ import {
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { desktop } from "../../app/client";
 import { useCollection, useDateFormat, useHasCapability, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useThread, useThreadMessages } from "../../app/hooks";
+import { toast } from "sonner";
 import { useMC } from "../../app/session";
 import { ui, useMailRoute, viewPath } from "../../app/ui";
 import { useConfirm } from "../../components/confirm";
@@ -51,7 +56,9 @@ import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { MailBody, TextBody } from "./MailBody";
-import { whenPrintable } from "./printReady";
+import { printable, snapshot } from "./printReady";
+import { direct as canDragOut, downloadEml, dragMessageOut, MessageDetails, printMail, SignatureBadge, translateMessage, TranslationBar, useAiReady, type Translation } from "./MessageTools";
+import { readingZoom } from "./readingZoom";
 
 export function ReadingPane({ threadId }: { threadId: ID | null }) {
   if (!threadId) return <ReadingPlaceholder />;
@@ -169,7 +176,29 @@ function useBody(messageId: ID, enabled: boolean) {
 }
 
 function printConversation() {
-  window.dispatchEvent(new Event("mc:print-conversation"));
+  printMail();
+}
+
+/** The message as plain text (`?format=text`), for "Show as plain text". */
+function useTextBody(messageId: ID, enabled: boolean, html: MessageBody | undefined) {
+  const mc = useMC();
+  const [state, setState] = useState<{ body?: MessageBody; error?: unknown } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const ctrl = new AbortController();
+    setState(null);
+    mc.api.messages
+      .textBody(messageId, ctrl.signal)
+      .then((body) => setState({ body }))
+      .catch((error: unknown) => !ctrl.signal.aborted && setState({ error }));
+    return () => ctrl.abort();
+  }, [enabled, messageId, mc, attempt]);
+  // An older Hub answers with the usual body: its text part, else the HTML's text.
+  let text = state?.body?.text;
+  if (state?.body && !text && state.body.html) text = htmlToText(state.body.html);
+  if (state?.error && html?.text) text = html.text;
+  return { text, quoteLine: state?.body?.text ? state.body.quoteLine : undefined, error: text === undefined ? state?.error : undefined, loading: !state, retry: () => setAttempt((a) => a + 1) };
 }
 
 interface CardProps {
@@ -194,6 +223,17 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
   const kReplyAll = useShortcutKeys("thread.replyAll");
   const kForward = useShortcutKeys("thread.forward");
   const { body, error, retry, loadImages, loadingImages } = useBody(m.id, expanded);
+  const mc = useMC();
+  const aiReady = useAiReady();
+  const zoom = readingZoom.useStore((s) => s.zoom);
+  // Session only: the next time the message opens formatted again.
+  const [plain, setPlain] = useState(false);
+  const textBody = useTextBody(m.id, expanded && plain, body);
+  const [translation, setTranslation] = useState<Translation | null>(null);
+  const translate = () => {
+    setTranslation({ status: "loading" });
+    void translateMessage(mc, m.id).then(setTranslation);
+  };
   const [sourceOpen, setSourceOpen] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
   const [hasQuote, setHasQuote] = useState(false);
@@ -247,8 +287,15 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
   );
 
   return (
-    <article className={cx("msg", !m.seen && "is-unread")} aria-label={t("Message from {name}", { name })}>
-      <header className="msg-head">
+    <article className={cx("msg", !m.seen && "is-unread")} aria-label={t("Message from {name}", { name })} data-msg-id={m.id}>
+      {/* Dragged out of the window, the message becomes an .eml file. */}
+      <header
+        className="msg-head"
+        // Dragging the header out saves the message as .eml (Chromium); only where the browser
+        // can fetch the file itself, so the header text stays selectable everywhere else.
+        draggable={canDragOut(mc) || undefined}
+        onDragStart={(e) => dragMessageOut(e, mc, m)}
+      >
         {isLast ? (
           <div className="msg-head-main">{who}</div>
         ) : (
@@ -257,6 +304,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           </button>
         )}
         <div className="msg-side">
+          {body?.signature && <SignatureBadge sig={body.signature} />}
           {body && body.trackersBlocked > 0 && (
             <Tip label={plural(body.trackersBlocked, "{n} tracker blocked", "{n} trackers blocked")}>
               <span className="trackers" tabIndex={0} role="img" aria-label={plural(body.trackersBlocked, "{n} tracker blocked", "{n} trackers blocked")}>
@@ -267,6 +315,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           <time className="msg-date tabular" dateTime={m.date}>
             {fmt.full(m.date)}
           </time>
+          <MessageDetails m={m} date={fmt.full(m.date)} />
           <IconButton size="sm" label={isLast ? t("Reply") : t("Reply to this message")} keys={isLast ? kReply : undefined} onClick={() => reply("reply")}>
             <Reply />
           </IconButton>
@@ -298,8 +347,33 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
                   {vip ? t("Remove from VIPs") : t("Mark sender as VIP")}
                 </MenuItem>
               )}
+              <MenuSep />
+              {plain ? (
+                <MenuItem icon={<TextQuote />} onSelect={() => setPlain(false)}>
+                  {t("Show formatted")}
+                </MenuItem>
+              ) : (
+                <MenuItem icon={<TextQuote />} onSelect={() => setPlain(true)}>
+                  {t("Show as plain text")}
+                </MenuItem>
+              )}
+              {aiReady && (
+                <MenuItem icon={<Languages />} onSelect={translation ? () => setTranslation(null) : translate}>
+                  {translation ? t("Show original") : t("Translate")}
+                </MenuItem>
+              )}
               <MenuItem icon={<Code />} onSelect={() => setSourceOpen(true)}>
                 {t("View source")}
+              </MenuItem>
+              <MenuItem icon={<Download />} onSelect={() => void downloadEml(mc, m)}>
+                {t("Download .eml")}
+              </MenuItem>
+              <MenuSep />
+              <MenuItem icon={<Printer />} onSelect={() => printMail({ messageId: m.id })}>
+                {t("Print this message")}
+              </MenuItem>
+              <MenuItem icon={<FileDown />} onSelect={() => printMail({ messageId: m.id, pdf: true })}>
+                {t("Save as PDF")}
               </MenuItem>
               <MenuItem icon={<Printer />} onSelect={printConversation}>
                 {t("Print conversation")}
@@ -376,15 +450,45 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
         </div>
       )}
 
-      <div className="msg-body">
-        {!body && !error && (
+      {translation && <TranslationBar tr={translation} onOriginal={() => setTranslation(null)} onRetry={translate} />}
+      {plain && !translation && (
+        <div className="view-bar" role="status">
+          <TextQuote aria-hidden />
+          <span className="view-bar-text">{t("Plain text")}</span>
+          <button type="button" className="link-btn" onClick={() => setPlain(false)}>
+            {t("Show formatted")}
+          </button>
+        </div>
+      )}
+
+      <div className="msg-body" style={zoom !== 1 ? ({ zoom } as React.CSSProperties) : undefined}>
+        {translation?.status === "done" ? (
+          <TextBody text={translation.text ?? ""} />
+        ) : plain ? (
+          textBody.text !== undefined ? (
+            <TextBody text={textBody.text} quoteLine={textBody.quoteLine} />
+          ) : textBody.error ? (
+            <div className="msg-error" role="alert">
+              <p>{t("Couldn't load this message. {reason}", { reason: errorText(textBody.error) })}</p>
+              <button type="button" className="btn btn-sm" onClick={textBody.retry}>
+                {t("Try again")}
+              </button>
+            </div>
+          ) : (
+            <div className="msg-loading" aria-busy="true" aria-label={t("Loading the message")}>
+              <div className="skeleton" style={{ width: "72%", height: 12 }} />
+              <div className="skeleton" style={{ width: "54%", height: 12 }} />
+            </div>
+          )
+        ) : null}
+        {!translation?.text && !plain && !body && !error && (
           <div className="msg-loading" aria-busy="true" aria-label={t("Loading the message")}>
             <div className="skeleton" style={{ width: "72%", height: 12 }} />
             <div className="skeleton" style={{ width: "88%", height: 12 }} />
             <div className="skeleton" style={{ width: "54%", height: 12 }} />
           </div>
         )}
-        {error && !body ? (
+        {!translation?.text && !plain && error && !body ? (
           <div className="msg-error" role="alert">
             <p>{m.bodyState === "unavailable" ? t("This message's content isn't available from your mail provider.") : t("Couldn't load this message. {reason}", { reason: errorText(error) })}</p>
             {m.bodyState !== "unavailable" && (
@@ -394,8 +498,12 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
             )}
           </div>
         ) : null}
-        {body?.html ? <MailBody html={body.html} dark={theme === "dark"} title={m.subject || t("Message")} showQuote={showQuote} onQuote={setHasQuote} /> : body?.text ? <TextBody text={body.text} /> : null}
-        {body?.html && hasQuote && (
+        {translation?.status === "done" || plain ? null : body?.html ? (
+          <MailBody html={body.html} dark={theme === "dark"} title={m.subject || t("Message")} showQuote={showQuote} onQuote={setHasQuote} />
+        ) : body?.text ? (
+          <TextBody text={body.text} quoteLine={body.quoteLine} />
+        ) : null}
+        {!plain && translation?.status !== "done" && body?.html && hasQuote && (
           <button type="button" className="quote-toggle msg-quote-toggle" onClick={() => setShowQuote((s) => !s)} aria-expanded={showQuote}>
             <MoreHorizontal aria-hidden />
             <span className="sr-only">{showQuote ? t("Hide quoted text") : t("Show quoted text")}</span>
@@ -403,7 +511,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
         )}
       </div>
 
-      <AttachmentList attachments={m.attachments} hasInvite={!!m.invite} />
+      <AttachmentList attachments={m.attachments} hasInvite={!!m.invite} messageId={m.id} subject={m.subject} />
       <SourceDialog open={sourceOpen} onOpenChange={setSourceOpen} messageId={m.id} />
     </article>
   );
@@ -639,6 +747,63 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
   );
 }
 
+/**
+ * Prints once the messages to print have drawn: no body still loading, images and fonts in, and
+ * the sandboxed frames sized (they measure themselves on the next frames). Gives up waiting after
+ * 10 seconds and prints what is there. `only`: print just that message.
+ */
+function printWhenReady(only: ID | null, pdf: boolean): () => void {
+  let stopped = false;
+  const started = Date.now();
+  const body = document.body;
+  const target = () => (only ? document.querySelector<HTMLElement>(`.reading-pane .msg[data-msg-id="${CSS.escape(only)}"]`) : document.querySelector<HTMLElement>(".reading-pane .msgs"));
+  const ready = () => {
+    const root = target();
+    if (!root) return false;
+    // Every body fetched and every frame loaded with its pictures (printReady), then the rest.
+    if (!printable(snapshot(root)) || root.querySelector('[aria-busy="true"]')) return false;
+    for (const img of root.querySelectorAll("img")) if (!img.complete) return false;
+    for (const host of root.querySelectorAll(".mail-inline")) {
+      for (const img of host.shadowRoot?.querySelectorAll("img") ?? []) if (!img.complete) return false;
+    }
+    return true;
+  };
+  const cleanup = () => {
+    body.classList.remove("is-printing", "is-printing-one");
+    document.querySelector(".msg.is-print-target")?.classList.remove("is-print-target");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  if (pdf) toast(t("Choose “Save as PDF” as the printer."), { id: "print-pdf", duration: 6000 });
+  cleanup();
+  const tick = () => {
+    if (stopped) return;
+    if (!ready() && Date.now() - started < 10_000) {
+      setTimeout(tick, 100);
+      return;
+    }
+    body.classList.add("is-printing");
+    if (only) {
+      body.classList.add("is-printing-one");
+      target()?.classList.add("is-print-target");
+    }
+    // Two frames for the frames to take their measured height, then fonts.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        void (document.fonts?.ready ?? Promise.resolve()).then(() => {
+          if (stopped) return;
+          // The print classes only act on paper (@media print): left until afterprint.
+          window.addEventListener("afterprint", cleanup);
+          window.print();
+        });
+      }),
+    );
+  };
+  setTimeout(tick, 50);
+  return () => {
+    stopped = true;
+  };
+}
+
 const NO_IDS: readonly ID[] = [];
 const idCache = new WeakMap<readonly Message[], readonly ID[]>();
 /** The ids of a message list, the same array for the same list (the store keeps the list's identity). */
@@ -736,21 +901,23 @@ function ThreadView({ threadId }: { threadId: ID }) {
     setExpanded(s);
   }, [messages, expanded, settings.conversationView]);
 
-  // Printing shows every message.
+  // Printing shows every message (or the one asked for), once its body is there.
   useEffect(() => {
-    const onPrint = () => {
+    let cancel: (() => void) | null = null;
+    const onPrint = (e: Event) => {
+      const opts = ((e as CustomEvent<{ messageId?: ID; pdf?: boolean } | null>).detail ?? {}) as { messageId?: ID; pdf?: boolean };
       const all = mc.store.threadMessages(threadId) ?? [];
-      setExpanded(new Set(all.map((m) => m.id)));
-      setShowAll(true);
-      document.body.classList.add("is-printing");
-      // Every body fetched and drawn, pictures included, then print.
-      void whenPrintable(document.querySelector(".reading-pane") ?? document).then(() => {
-        window.print();
-        document.body.classList.remove("is-printing");
-      });
+      const only = opts.messageId;
+      setExpanded((prev) => (only ? new Set([...(prev ?? []), only]) : new Set(all.map((m) => m.id))));
+      if (!only) setShowAll(true);
+      cancel?.();
+      cancel = printWhenReady(only ?? null, !!opts.pdf);
     };
     window.addEventListener("mc:print-conversation", onPrint);
-    return () => window.removeEventListener("mc:print-conversation", onPrint);
+    return () => {
+      window.removeEventListener("mc:print-conversation", onPrint);
+      cancel?.();
+    };
   }, [mc, threadId]);
 
   const toggle = useCallback(

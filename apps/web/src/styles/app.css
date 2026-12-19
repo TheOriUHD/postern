@@ -3228,3 +3228,247 @@ mark.hl {
     inset: calc((22px - var(--hit)) / 2);
   }
 }
+
+/* ─────────────────────────── reading depth ── */
+
+/* Quoted history of a text body, folded behind "…". */
+.text-quote {
+  color: var(--muted);
+}
+.text-quote.is-folded {
+  display: none;
+}
+.text-body .msg-quote-toggle {
+  margin: 6px 0 0;
+}
+
+/* The real address of the link under the pointer. */
+.link-tip {
+  position: fixed;
+  z-index: var(--z-menu);
+  max-width: 320px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.link-tip.is-mismatch {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--danger) 45%, transparent),
+    var(--shadow-pop);
+}
+.host-text b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.link-check-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.link-check-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--surface);
+}
+.link-check-card {
+  width: min(440px, 100%);
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: 14px;
+}
+.link-check-card .dialog-footer {
+  padding: 0;
+}
+
+/* Signature badge next to the date. */
+.sig-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.sig-badge svg {
+  width: 13px;
+  height: 13px;
+}
+.sig-badge.is-good {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.sig-badge.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.sig-badge.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* "Show details" and the signature's details. */
+.details-pop {
+  display: grid;
+  gap: 8px;
+  max-width: min(440px, calc(100vw - 32px));
+  font-size: 12.5px;
+}
+.details-pop-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 650;
+}
+.details-pop-title svg {
+  width: 15px;
+  height: 15px;
+}
+.details-pop-title.is-good {
+  color: var(--ok);
+}
+.details-pop-title.is-bad {
+  color: var(--danger);
+}
+.details-pop-title.is-warn {
+  color: var(--warn);
+}
+.details-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+.details-grid dt {
+  color: var(--muted);
+  text-align: right;
+}
+.details-grid dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.details-grid .details-row {
+  display: contents;
+}
+.details-grid .mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.details-sec {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.details-sec svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.auth-verdict.is-good {
+  color: var(--ok);
+}
+.auth-verdict.is-bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+.details-note {
+  margin: 0;
+}
+
+/* "Plain text" / "Translated from German" above a body. */
+.view-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.view-bar > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+.view-bar-text {
+  flex: 1;
+  min-width: 0;
+}
+.view-bar.is-error {
+  background: var(--danger-soft);
+}
+
+/* "Download all" next to the attachment count. */
+.atts-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.atts-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.atts-all svg {
+  width: 13px;
+  height: 13px;
+}
+.lightbox-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* An attached message, opened. */
+.embedded-dialog .dialog-body {
+  padding-left: 0;
+  padding-right: 0;
+}
+.embedded-scroll .msg-head {
+  padding-top: 0;
+}
+.embedded-scroll .atts {
+  margin: 0 16px;
+}
+
+/* Settings → Import and export. */
+.imp-result {
+  margin: 0;
+  color: var(--ink);
+}
+.imp-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+@media print {
+  body.is-printing-one .reading-pane .msg:not(.is-print-target),
+  body.is-printing-one .reading-pane .msg-more,
+  body.is-printing .view-bar .link-btn,
+  body.is-printing .msg-details-btn,
+  body.is-printing .sig-badge {
+    display: none !important;
+  }
+  body.is-printing .text-quote.is-folded {
+    display: inline;
+  }
+}

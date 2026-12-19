@@ -10,6 +10,7 @@ import { t } from "../../lib/i18n";
 import { undoLast } from "../../lib/undo";
 import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "../mail/actions";
+import { zoomReading } from "../mail/readingZoom";
 import { SETTINGS_SECTIONS } from "../settings/sections";
 
 export interface Cmd {
@@ -258,6 +259,9 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "app.pane.bottom", label: t("Reading pane: bottom"), group: t("App"), run: () => updateSettings({ readingPane: "bottom" }) },
       { id: "app.pane.off", label: t("Reading pane: off"), group: t("App"), run: () => updateSettings({ readingPane: "off" }) },
       { id: "app.sidebar", label: t("Show or hide the sidebar"), group: t("App"), shortcut: "app.sidebar", keywords: "toggle collapse", run: toggleSidebar },
+      { id: "view.textBigger", label: t("Bigger text"), group: t("App"), shortcut: "view.textBigger", keywords: "zoom font size larger", run: () => zoomReading(1) },
+      { id: "view.textSmaller", label: t("Smaller text"), group: t("App"), shortcut: "view.textSmaller", keywords: "zoom font size", run: () => zoomReading(-1) },
+      { id: "view.textReset", label: t("Reset text size"), group: t("App"), shortcut: "view.textReset", keywords: "zoom font size 100", run: () => zoomReading(0) },
       { id: "app.undo", label: t("Undo the last action"), group: t("App"), shortcut: "app.undo", run: () => void undoLastAction() },
       { id: "app.help", label: t("Keyboard shortcuts"), group: t("App"), shortcut: "app.help", run: () => ui.set({ helpOpen: true }) },
       { id: "app.palette", label: t("Command palette"), group: t("App"), shortcut: "app.palette", run: () => ui.set({ paletteOpen: !ui.get().paletteOpen }) },

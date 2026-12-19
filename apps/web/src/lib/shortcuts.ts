@@ -58,6 +58,10 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: "app.help", label: N_("Keyboard shortcuts"), group: "App", keys: "?" },
   // "." sits on the same key on every keyboard layout; "\" needs Option or AltGr on many.
   { id: "app.sidebar", label: N_("Show or hide the sidebar"), group: "App", keys: "mod+.", alt: ["mod+\\"] },
+  // Text size of messages; the browser's own zoom (⌘+ / Ctrl+) stays the browser's.
+  { id: "view.textBigger", label: N_("Bigger text"), group: "App", keys: "+", alt: ["="] },
+  { id: "view.textSmaller", label: N_("Smaller text"), group: "App", keys: "-" },
+  { id: "view.textReset", label: N_("Reset text size"), group: "App", keys: "0" },
 ];
 
 /** Keys that always do the same thing and can't be changed; listed in the help so they can be found. */
