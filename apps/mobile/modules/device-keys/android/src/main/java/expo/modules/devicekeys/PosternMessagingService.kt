@@ -50,7 +50,7 @@ class PosternMessagingService : ExpoFirebaseMessagingService() {
       val next = HashMap(data)
       next.remove("sealed")
       next.remove("body") // a JSON "body" would replace the data the app reads from the notification
-      next["title"] = preview.optString("title").ifBlank { data["title"] ?: "New mail" }
+      next["title"] = preview.optString("title").ifBlank { data["title"] ?: getString(R.string.postern_new_mail) }
       val text = listOf(preview.optString("subtitle"), preview.optString("body")).map { it.trim() }.filter { it.isNotEmpty() }
       if (text.isNotEmpty()) next["message"] = text.joinToString("\n")
       preview.optString("messageIdHeader").takeIf { it.isNotEmpty() }?.let { next["messageIdHeader"] = it }
@@ -100,7 +100,7 @@ class PosternMessagingService : ExpoFirebaseMessagingService() {
   private fun postUnlockNotification() {
     val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
-      nm.createNotificationChannel(NotificationChannel(CHANNEL, "New mail", NotificationManager.IMPORTANCE_HIGH))
+      nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.postern_new_mail), NotificationManager.IMPORTANCE_HIGH))
     }
     val launch = packageManager.getLaunchIntentForPackage(packageName)
     val tap = launch?.let {
@@ -109,8 +109,8 @@ class PosternMessagingService : ExpoFirebaseMessagingService() {
     val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
     builder
       .setSmallIcon(smallIcon())
-      .setContentTitle("Your mail is locked")
-      .setContentText("Open Postern to unlock your mail.")
+      .setContentTitle(getString(R.string.postern_locked_title))
+      .setContentText(getString(R.string.postern_locked_text))
       .setAutoCancel(true)
       .setCategory(Notification.CATEGORY_STATUS)
     accentColor()?.let { builder.setColor(it) }

@@ -8,6 +8,7 @@ import { anyUnread, anyUnstarred, type ThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
 import { useSelectedIds, type SelectionStore } from "@/data/selection";
 import { MOVE_TO_TRASH, STAR, TRASH, UNSTAR } from "@/lib/copy";
+import { t, tc } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, motion } from "@/theme/tokens";
 
@@ -52,11 +53,11 @@ export const BulkBar = memo(function BulkBar({ view, selection, actions, run }: 
     >
       {inTrash ? (
         <>
-          <BulkButton icon="inbox" label="Inbox" a11y="Move to Inbox" disabled={none} onPress={() => run((ids) => actions.moveToInbox(ids), true)} />
+          <BulkButton icon="inbox" label={t("Inbox")} a11y={t("Move to Inbox")} disabled={none} onPress={() => run((ids) => actions.moveToInbox(ids), true)} />
           <BulkButton
             icon="trash"
-            label="Delete"
-            a11y="Delete forever"
+            label={t("Delete")}
+            a11y={t("Delete forever")}
             danger
             disabled={none}
             onPress={() => {
@@ -68,24 +69,24 @@ export const BulkBar = memo(function BulkBar({ view, selection, actions, run }: 
       ) : (
         <>
           {view === "archive" || (view === "search" && allArchived) ? (
-            <BulkButton icon="inbox" label="Inbox" a11y="Move to Inbox" disabled={none} onPress={() => run((ids) => actions.moveToInbox(ids), view === "archive")} />
+            <BulkButton icon="inbox" label={t("Inbox")} a11y={t("Move to Inbox")} disabled={none} onPress={() => run((ids) => actions.moveToInbox(ids), view === "archive")} />
           ) : (
-            <BulkButton icon="archive" label="Archive" disabled={none} onPress={() => run((ids) => actions.archive(ids), archiveRemoves)} />
+            <BulkButton icon="archive" label={tc("verb", "Archive")} disabled={none} onPress={() => run((ids) => actions.archive(ids), archiveRemoves)} />
           )}
           <BulkButton icon="trash" label={TRASH} a11y={MOVE_TO_TRASH} disabled={none} onPress={() => run((ids) => actions.trash(ids), view !== "search")} />
         </>
       )}
       <BulkButton
         icon={markRead ? "markRead" : "markUnread"}
-        label={markRead ? "Read" : "Unread"}
-        a11y={markRead ? "Mark as read" : "Mark as unread"}
+        label={markRead ? t("Read") : t("Unread")}
+        a11y={markRead ? t("Mark as read") : t("Mark as unread")}
         disabled={none}
         onPress={() => run((ids) => actions.markRead(ids, markRead), false)}
       />
       <BulkButton icon={star ? "starred" : "starFill"} label={star ? STAR : UNSTAR} disabled={none} onPress={() => run((ids) => actions.flag(ids, star), false)} />
-      <BulkButton icon="snoozed" label="Snooze" disabled={none} onPress={() => run((ids) => actions.openSnooze(ids), false)} />
-      <BulkButton icon="move" label="Move" disabled={none} onPress={() => run((ids) => actions.openMove(ids), false)} />
-      <BulkButton icon="tag" label="Tags" disabled={none} onPress={() => run((ids) => actions.openTags(ids), false)} />
+      <BulkButton icon="snoozed" label={t("Snooze")} disabled={none} onPress={() => run((ids) => actions.openSnooze(ids), false)} />
+      <BulkButton icon="move" label={t("Move")} disabled={none} onPress={() => run((ids) => actions.openMove(ids), false)} />
+      <BulkButton icon="tag" label={t("Tags")} disabled={none} onPress={() => run((ids) => actions.openTags(ids), false)} />
     </Animated.View>
   );
 });

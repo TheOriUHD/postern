@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Api;
 
@@ -40,7 +41,7 @@ public sealed partial class PosternApiClient
         catch (Exception e) when (e is FormatException or InvalidOperationException)
         {
         }
-        if (k is not { Length: 32 }) throw new PosternApiException(null, "invalid_response", "The mail service unlocked your data but sent no usable key.");
+        if (k is not { Length: 32 }) throw new PosternApiException(null, "invalid_response", Loc.Get("Api_NoKey"));
         return k;
     }
 }

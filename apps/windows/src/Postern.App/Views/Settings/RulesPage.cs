@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using static Postern.App.Views.Settings.SettingsUi;
 
@@ -30,11 +31,11 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
 
     public RulesPage(SettingsContext ctx) : base(ctx)
     {
-        _page = NewPage("Rules", "Sort new mail automatically, in all your mailboxes. Rules run on your Hub, from top to bottom.");
-        _new = Button("New rule", () => OpenEditor(null), ButtonKind.Accent, Glyphs.Add, "rules-new");
+        _page = NewPage(Loc.Get("Rules_Title"), Loc.Get("Rules_Subtitle"));
+        _new = Button(Loc.Get("Rules_New"), () => OpenEditor(null), ButtonKind.Accent, Glyphs.Add, "rules-new");
         _page.Actions.Children.Add(_new);
         _alerts = new RuleOpenAlerts(ctx);
-        _rules = new Loader<List<JsonObject>>(ctx, "your rules", FetchRulesAsync, RenderRules, notAvailable: "rules");
+        _rules = new Loader<List<JsonObject>>(ctx, Loc.Get("Rules_LoadWhat"), FetchRulesAsync, RenderRules, notAvailable: Loc.Get("Rules_NotAvailableWhat"));
         _rules.Arrived += _ => OpenPendingTarget();
         _limits = new RuleLimitsSection(ctx, s => _ruleSettings = s);
         _content.Children.Add(_alerts.View);
@@ -49,7 +50,7 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
     {
         if (Ctx.State.Hub is not null && !Ctx.Has("rules"))
         {
-            _gate.Content = NotAvailable("rules");
+            _gate.Content = NotAvailable(Loc.Get("Rules_NotAvailableWhat"));
             _new.Visibility = Visibility.Collapsed;
             return;
         }
@@ -116,7 +117,7 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
         var sec = Section(host, null, id: "rules-list");
         if (rules.Count == 0)
         {
-            sec.Children.Add(Empty("No rules yet. A rule can tag, archive or move mail as it arrives.", Glyphs.Filter));
+            sec.Children.Add(Empty(Loc.Get("Rules_Empty"), Glyphs.Filter));
             return host;
         }
         for (var i = 0; i < rules.Count; i++) sec.Children.Add(RuleCard(rules, i));
@@ -136,8 +137,8 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
         else
             desc.Inlines.Add(new Run { Text = RuleModel.MatchText(r) });
         var count = (long)(RuleModel.Num(r["matchCount"]) ?? 0);
-        var tail = " · " + SettingsText.Plural(count, "matched {n} time", "matched {n} times");
-        if (SettingsText.Date(r["lastMatchedAt"]) is { } last) tail += " · " + $"last {SettingsText.InSentence(SettingsText.ListDate(last))}";
+        var tail = " · " + Loc.Plural("Rules_Matched", count);
+        if (SettingsText.Date(r["lastMatchedAt"]) is { } last) tail += " · " + Loc.Format("Rules_LastMatched", SettingsText.InSentence(SettingsText.ListDate(last)));
         desc.Inlines.Add(new Run { Text = tail });
         UIElement description = desc;
         if (RuleModel.Str(r, "mode") == "test")
@@ -145,7 +146,7 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
             var g = new Grid { ColumnSpacing = 6 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var badge = Badge("Test", Tone.Accent);
+            var badge = Badge(Loc.Get("Rules_ModeTest"), Tone.Accent);
             badge.VerticalAlignment = VerticalAlignment.Top;
             g.Children.Add(badge);
             Grid.SetColumn(desc, 1);
@@ -153,16 +154,16 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
             description = g;
         }
 
-        var toggle = Toggle(RuleModel.Bool(r, "enabled", true), v => _ = SetEnabledAsync(r, v), $"Use the rule {name}", $"rules-row-{id}-enabled");
-        var up = IconButton(Glyphs.ChevronUp, "Move up", () => _ = MoveAsync(i, -1), $"rules-row-{id}-up");
-        WithId(up, $"rules-row-{id}-up", $"Move {name} up");
+        var toggle = Toggle(RuleModel.Bool(r, "enabled", true), v => _ = SetEnabledAsync(r, v), Loc.Format("Rules_UseRule", name), $"rules-row-{id}-enabled");
+        var up = IconButton(Glyphs.ChevronUp, Loc.Get("Rules_MoveUp"), () => _ = MoveAsync(i, -1), $"rules-row-{id}-up");
+        WithId(up, $"rules-row-{id}-up", Loc.Format("Rules_MoveRuleUp", name));
         up.IsEnabled = i > 0 && !_moving;
-        var down = IconButton(Glyphs.ChevronDown, "Move down", () => _ = MoveAsync(i, 1), $"rules-row-{id}-down");
-        WithId(down, $"rules-row-{id}-down", $"Move {name} down");
+        var down = IconButton(Glyphs.ChevronDown, Loc.Get("Rules_MoveDown"), () => _ = MoveAsync(i, 1), $"rules-row-{id}-down");
+        WithId(down, $"rules-row-{id}-down", Loc.Format("Rules_MoveRuleDown", name));
         down.IsEnabled = i < rules.Count - 1 && !_moving;
-        var edit = Button("Edit", () => OpenEditor(r), ButtonKind.Subtle, id: $"rules-row-{id}-edit");
-        var del = IconButton(Glyphs.Delete, "Delete", () => _ = DeleteAsync(r), $"rules-row-{id}-delete");
-        WithId(del, $"rules-row-{id}-delete", $"Delete the rule {name}");
+        var edit = Button(Loc.Get("Rules_Edit"), () => OpenEditor(r), ButtonKind.Subtle, id: $"rules-row-{id}-edit");
+        var del = IconButton(Glyphs.Delete, Loc.Get("Rules_Delete"), () => _ = DeleteAsync(r), $"rules-row-{id}-delete");
+        WithId(del, $"rules-row-{id}-delete", Loc.Format("Rules_DeleteRuleName", name));
         var controls = HStack(4, toggle, up, down, edit, del);
         return Card(name, description, controls, Glyphs.Filter, id: $"rules-row-{id}");
     }
@@ -192,7 +193,7 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
         catch (Exception e)
         {
             Replace(before);
-            Ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Rules_NotSaved", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -229,7 +230,7 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
             _moving = false;
             Replace(a);
             Replace(b);
-            Ctx.Toast($"The order wasn't changed. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Rules_OrderNotChanged", SettingsText.ErrorText(e)), error: true);
         }
         finally
         {
@@ -243,13 +244,13 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
     private async Task DeleteAsync(JsonObject r)
     {
         var name = RuleModel.Str(r, "name");
-        if (!await Ctx.ConfirmAsync($"Delete the rule “{name}”?", "New mail is no longer sorted by it. Mail it already sorted stays where it is.", "Delete rule", danger: true)) return;
+        if (!await Ctx.ConfirmAsync(Loc.Format("Rules_DeleteTitle", name), Loc.Get("Rules_DeleteBody"), Loc.Get("Rules_DeleteButton"), danger: true)) return;
         var id = RuleModel.Str(r, "id");
         try
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/rules/{Uri.EscapeDataString(id)}");
             _rules.Update(list => [.. list.Where(x => RuleModel.Str(x, "id") != id)]);
-            Ctx.Toast($"The rule “{name}” was deleted.");
+            Ctx.Toast(Loc.Format("Rules_Deleted", name));
         }
         catch (Exception e)
         {
@@ -266,6 +267,6 @@ public sealed class RulesPage : SettingsPage, ISettingsTarget
         {
             if (_rules.Data is not null) Replace(saved);
         });
-        Ctx.Push(rule is null ? "New rule" : RuleModel.Str(rule, "name"), editor);
+        Ctx.Push(rule is null ? Loc.Get("Rules_New") : RuleModel.Str(rule, "name"), editor);
     }
 }

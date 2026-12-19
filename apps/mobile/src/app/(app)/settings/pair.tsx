@@ -6,6 +6,7 @@ import QRCode from "react-native-qrcode-svg";
 
 import { Button, EmptyState, ErrorState, Spinner, Text } from "@/components/ui";
 import { useClient, useIsDemo } from "@/data/ClientProvider";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
 import { mono } from "@/theme/typography";
@@ -49,8 +50,8 @@ export default function ConnectDevice() {
   }, [client]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
 
   const remaining = code ? Math.max(0, Math.round((Date.parse(code.expiresAt) - now) / 1000)) : 0;
@@ -59,18 +60,18 @@ export default function ConnectDevice() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
       <Text variant="body" tone="secondary" style={styles.center}>
-        On the new device, open Postern and choose “Scan QR code”. You&apos;ll be asked to approve it here.
+        {t("On the new device, open Postern and choose “Scan QR code”. You'll be asked to approve it here.")}
       </Text>
       {error ? (
         isHubUnreachableError(error) ? (
           <EmptyState
             icon="hubOffline"
-            title="Can't reach your Hub"
-            message="Connecting a device needs your Hub. Try again once it's back."
-            action={<Button title="Try again" kind="tinted" onPress={() => void create()} />}
+            title={t("Can't reach your Hub")}
+            message={t("Connecting a device needs your Hub. Try again once it's back.")}
+            action={<Button title={t("Try again")} kind="tinted" onPress={() => void create()} />}
           />
         ) : (
-          <ErrorState error={error} title="No code could be made" fallback="Try again in a moment." onRetry={() => void create()} />
+          <ErrorState error={error} title={t("No code could be made")} fallback={t("Try again in a moment.")} onRetry={() => void create()} />
         )
       ) : null}
       {!code && !error ? <Spinner style={styles.spinner} /> : null}
@@ -80,7 +81,7 @@ export default function ConnectDevice() {
             style={[styles.qr, expired && styles.expired]}
             accessible
             accessibilityRole="image"
-            accessibilityLabel={`QR code to connect a device. Code ${code.code.split("").join(" ")}`}
+            accessibilityLabel={t("QR code to connect a device. Code {code}", { code: code.code.split("").join(" ") })}
           >
             <QRCode value={code.qr} size={232} backgroundColor="#FFFFFF" color="#0B0B0F" quietZone={14} ecl="M" />
           </View>
@@ -88,12 +89,13 @@ export default function ConnectDevice() {
             {code.code}
           </Text>
           <Text variant="footnote" tone={expired ? "danger" : "secondary"} accessibilityLiveRegion="polite">
-            {expired ? "This code has run out." : `Valid for ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}
+            {expired ? t("This code has run out.") : t("Valid for {time}", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` })}
           </Text>
-          {expired ? <Button title="New code" onPress={() => void create()} /> : null}
+          {expired ? <Button title={t("New code")} onPress={() => void create()} /> : null}
           <Text variant="footnote" tone="secondary" style={styles.center} selectable>
-            No camera on the other device? Choose “Enter the code instead” there, or open {code.url}.
-            {demo ? " (Codes from the demo don't work on real devices.)" : ""}
+            {demo
+              ? t("No camera on the other device? Choose “Enter the code instead” there, or open {url}. (Codes from the demo don't work on real devices.)", { url: code.url })
+              : t("No camera on the other device? Choose “Enter the code instead” there, or open {url}.", { url: code.url })}
           </Text>
         </View>
       ) : null}

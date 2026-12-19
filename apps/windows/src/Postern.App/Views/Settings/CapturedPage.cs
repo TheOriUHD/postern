@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -14,10 +15,10 @@ public sealed class CapturedPage : SettingsPage
 {
     internal static string KindLabel(string kind) => kind switch
     {
-        "capture" => "Captured",
-        "redirect_source" => "Redirected",
-        "deleted" => "Deleted for good",
-        "outgoing" => "Sent by a rule",
+        "capture" => Loc.Get("Captured_KindCapture"),
+        "redirect_source" => Loc.Get("Captured_KindRedirect"),
+        "deleted" => Loc.Get("Captured_KindDeleted"),
+        "outgoing" => Loc.Get("Captured_KindOutgoing"),
         _ => kind,
     };
 
@@ -30,19 +31,19 @@ public sealed class CapturedPage : SettingsPage
 
     public CapturedPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Captured mail", "Mail your rules took out of a mailbox and kept on your Hub. Read it, download it, or put it back.");
+        var p = NewPage(Loc.Get("Captured_Title"), Loc.Get("Captured_Description"));
         var section = SettingsUi.Section(p.Body, null, id: "captured-list");
         _tools = RulePagesKit.Segmented(
-            [("all", "All"), ("capture", "Captured"), ("redirect_source", "Redirected"), ("deleted", "Deleted for good")],
+            [("all", Loc.Get("Captured_FilterAll")), ("capture", Loc.Get("Captured_KindCapture")), ("redirect_source", Loc.Get("Captured_KindRedirect")), ("deleted", Loc.Get("Captured_KindDeleted"))],
             _kind, v =>
             {
                 _kind = v;
                 _gen++;
                 _load!.Reload();
-            }, "Show", "captured-kind", out _);
+            }, Loc.Get("Captured_Show"), "captured-kind", out _);
         _tools.Margin = new Thickness(-8, 0, 0, 8);
         section.Children.Add(_tools);
-        _load = new Loader<PagedList>(ctx, "captured mail", () => FetchAsync(null), Render, notAvailable: "captured mail");
+        _load = new Loader<PagedList>(ctx, Loc.Get("Captured_LoadWhat"), () => FetchAsync(null), Render, notAvailable: Loc.Get("Captured_LoadWhat"));
         section.Children.Add(_load.View);
         _load.Reload();
     }
@@ -77,9 +78,9 @@ public sealed class CapturedPage : SettingsPage
     private UIElement Render(PagedList d)
     {
         if (d.Items.Count == 0)
-            return SettingsUi.Empty(_kind == "all" ? "Nothing here. A rule with “Capture” keeps mail here instead of in the mailbox." : "Nothing of this kind.", Glyphs.Archive);
+            return SettingsUi.Empty(_kind == "all" ? Loc.Get("Captured_EmptyAll") : Loc.Get("Captured_EmptyKind"), Glyphs.Archive);
         var list = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetName(list, "Captured mail");
+        AutomationProperties.SetName(list, Loc.Get("Captured_Title"));
         foreach (var c in d.Items) list.Children.Add(Row(c));
         var gen = _gen;
         if (RulePagesKit.ShowOlder(d, () => RulePagesKit.LoadMoreAsync(Ctx, _load, FetchAsync, () => gen == _gen), "captured-more") is { } more)
@@ -97,11 +98,11 @@ public sealed class CapturedPage : SettingsPage
         var rule = RuleModel.Str(c, "ruleName");
         var header = RulePagesKit.HeaderLine(subject,
             kind != "capture" ? SettingsUi.Badge(KindLabel(kind)) : null,
-            RuleModel.Str(c, "restoredAt").Length > 0 ? SettingsUi.Badge("Put back", Tone.Success) : null);
+            RuleModel.Str(c, "restoredAt").Length > 0 ? SettingsUi.Badge(Loc.Get("Captured_PutBack"), Tone.Success) : null);
         var lines = new StackPanel { Spacing = 2 };
         lines.Children.Add(SettingsUi.Caption(sender));
         lines.Children.Add(SettingsUi.Caption(RulePagesKit.MailboxEmail(Ctx, RuleModel.Str(c, "mailboxId")) + (rule.Length > 0 ? $" · {rule}" : "")));
-        lines.Children.Add(SettingsUi.Caption(RuleModel.Str(c, "expiresAt").Length > 0 ? $"Kept until {RulePagesKit.ListDate(c["expiresAt"])}" : "Kept until you delete it"));
+        lines.Children.Add(SettingsUi.Caption(RuleModel.Str(c, "expiresAt").Length > 0 ? Loc.Format("Captured_KeptUntil", RulePagesKit.ListDate(c["expiresAt"])) : Loc.Get("Captured_KeptForever")));
 
         var side = SettingsUi.HStack(12, RulePagesKit.Time(c["createdAt"]), SettingsUi.Icon(Glyphs.ChevronRight, 12));
         var card = SettingsUi.Card(header, lines, side);

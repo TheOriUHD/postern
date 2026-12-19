@@ -9,6 +9,7 @@ import { useDateFormat } from "@/data/dateFormat";
 import { mailboxHealth } from "@/data/health";
 import { useConnection, useStoreSelect, type ListMeta } from "@/data/hooks";
 import { viewEmpty, viewIcon } from "@/data/views";
+import { t } from "@/lib/i18n";
 import { updatedText } from "@/lib/syncLabel";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
@@ -50,7 +51,7 @@ function makeSyncSelector(mailbox: string | undefined, spaceId: ID | undefined):
       if (out.attentionTone === "error") continue;
       out.attentionId = m.id;
       out.attentionTone = h.tone;
-      out.attentionText = m.status === "auth_error" ? `${m.email} needs you to sign in again.` : m.status === "paused" ? `${m.email} is paused.` : h.label;
+      out.attentionText = m.status === "auth_error" ? t("{email} needs you to sign in again.", { email: m.email }) : m.status === "paused" ? t("{email} is paused.", { email: m.email }) : h.label;
     }
     return out;
   };
@@ -91,8 +92,8 @@ export const ListStatus = memo(function ListStatus({ query, refreshFailed }: { q
   // "Updated 5 minutes ago" has to keep counting while the screen is open.
   const [, tick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
   }, []);
 
   let text: string | null = null;
@@ -100,27 +101,27 @@ export const ListStatus = memo(function ListStatus({ query, refreshFailed }: { q
   let tone: "secondary" | "warn" | "error" = "secondary";
   let onPress: (() => void) | undefined;
 
-  if (demo) text = "Demo mode · sample mail, nothing is sent";
+  if (demo) text = t("Demo mode · sample mail, nothing is sent");
   else if (summary.attentionTone === "error" && summary.attentionId) {
     text = summary.attentionText;
     tone = "error";
     const id = summary.attentionId;
     onPress = () => router.push({ pathname: "/settings/mailbox/[id]", params: { id } });
   } else if (refreshFailed) {
-    text = "Couldn't refresh. Pull down to try again.";
+    text = t("Couldn't refresh. Pull down to try again.");
     tone = "warn";
   } else if (summary.downloading !== null) {
-    text = `Downloading your mail · ${summary.downloading}%`;
+    text = t("Downloading your mail · {n}%", { n: summary.downloading });
     busy = true;
   } else if (summary.attentionText) {
     text = summary.attentionText;
     tone = "warn";
-  } else if (connection.status === "offline") text = "Showing saved mail";
+  } else if (connection.status === "offline") text = t("Showing saved mail");
   else if (summary.connecting || connection.status === "connecting") {
-    text = "Connecting…";
+    text = t("Connecting…");
     busy = true;
   } else if (connection.syncing) {
-    text = "Checking for mail…";
+    text = t("Checking for mail…");
     busy = true;
   } else if (connection.lastSyncAt) text = updatedText(new Date(connection.lastSyncAt), fmt);
 
@@ -161,35 +162,35 @@ export const ListEmpty = memo(function ListEmpty({ query, meta, searching }: { q
     return (
       <ErrorState
         error={meta.loadError}
-        title={searching ? "Search didn't work" : "Couldn't load this list"}
-        fallback="Something went wrong. Try again."
+        title={searching ? t("Search didn't work") : t("Couldn't load this list")}
+        fallback={t("Something went wrong. Try again.")}
         onRetry={() => void client.cache.load(query, { force: true })}
       />
     );
   }
   if (!meta.loaded) {
     return (
-      <View style={styles.loading} accessible accessibilityLabel={searching ? "Searching" : "Loading"}>
+      <View style={styles.loading} accessible accessibilityLabel={searching ? t("Searching") : t("Loading")}>
         <Spinner />
       </View>
     );
   }
-  if (searching) return <EmptyState icon="search" title="No results" message="Try fewer words, or check the spelling." />;
+  if (searching) return <EmptyState icon="search" title={t("No results")} message={t("Try fewer words, or check the spelling.")} />;
   if (!demo && summary.total === 0) {
     return (
       <EmptyState
         icon="mail"
-        title="Add your first mailbox"
-        message="Connect a mail account and your conversations show up here."
-        action={<Button title="Add mailbox" kind="tinted" onPress={() => router.push("/settings/add-mailbox")} style={styles.emptyAction} />}
+        title={t("Add your first mailbox")}
+        message={t("Connect a mail account and your conversations show up here.")}
+        action={<Button title={t("Add mailbox")} kind="tinted" onPress={() => router.push("/settings/add-mailbox")} style={styles.emptyAction} />}
       />
     );
   }
   if (summary.downloading !== null) {
-    return <EmptyState icon="sync" title="Downloading your mail…" message={`${summary.downloading}% so far. Conversations show up here as they arrive.`} />;
+    return <EmptyState icon="sync" title={t("Downloading your mail…")} message={t("{n}% so far. Conversations show up here as they arrive.", { n: summary.downloading })} />;
   }
-  if (summary.connecting) return <EmptyState icon="sync" title="Connecting to your mailbox…" message="Your mail shows up here in a moment." />;
-  return <EmptyState icon={viewIcon(view)} title={view === "inbox" ? "Inbox zero" : "Nothing here"} message={viewEmpty(view)} />;
+  if (summary.connecting) return <EmptyState icon="sync" title={t("Connecting to your mailbox…")} message={t("Your mail shows up here in a moment.")} />;
+  return <EmptyState icon={viewIcon(view)} title={view === "inbox" ? t("Inbox zero") : t("Nothing here")} message={viewEmpty(view)} />;
 });
 
 // ───────────────────────────────────────────────────────────── footer ──
@@ -208,14 +209,14 @@ export const ListFooter = memo(function ListFooter({ query, meta, bottomSpace }:
         <Pressable
           onPress={() => void client.cache.loadMore(query)}
           accessibilityRole="button"
-          accessibilityLabel="Couldn't load more conversations. Try again"
+          accessibilityLabel={t("Couldn't load more conversations. Try again")}
           style={({ pressed }) => [styles.retry, pressed && { backgroundColor: p.fill }]}
         >
           <Icon name="refresh" size={16} color={p.accent} />
           <View style={styles.flexShrink}>
-            <Text variant="subhead">Couldn&apos;t load more conversations.</Text>
+            <Text variant="subhead">{t("Couldn't load more conversations.")}</Text>
             <Text variant="subhead" tone="accent" weight="600">
-              Try again
+              {t("Try again")}
             </Text>
           </View>
         </Pressable>

@@ -25,9 +25,8 @@
             <Image Source="ms-appx:///Assets/Postern-256.png" Width="18" Height="18" VerticalAlignment="Center" />
             <TextBlock x:Name="TitleText" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
                        Style="{StaticResource CaptionTextBlockStyle}" Text="Postern" />
-            <AutoSuggestBox x:Name="SearchBox" Grid.Column="2" MaxWidth="520" Margin="24,0" VerticalAlignment="Center"
-                            PlaceholderText="Search mail" QueryIcon="Find" Visibility="Collapsed"
-                            AutomationProperties.Name="Search mail" />
+            <AutoSuggestBox x:Name="SearchBox" x:Uid="Main_SearchBox" Grid.Column="2" MaxWidth="520" Margin="24,0" VerticalAlignment="Center"
+                            QueryIcon="Find" Visibility="Collapsed" />
         </Grid>
 
         <ContentControl x:Name="Host" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False" />

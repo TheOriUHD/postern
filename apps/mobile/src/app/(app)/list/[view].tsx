@@ -31,6 +31,7 @@ import { UNIFIED, viewTitle } from "@/data/views";
 import { useColumns } from "@/lib/columns";
 import { bySortOrder } from "@/lib/sort";
 import { haptic } from "@/lib/haptics";
+import { formatCount, t } from "@/lib/i18n";
 import { actionSheet } from "@/lib/sheet";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
@@ -209,8 +210,8 @@ function ThreadListScreen() {
   // After a page arrived (or failed, or the list changed) the same rows may still be on
   // screen without any scroll event: report again so paging never waits for a nudge.
   useEffect(() => {
-    const t = setTimeout(reportViewport, 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(reportViewport, 0);
+    return () => clearTimeout(timer);
   }, [reportViewport, ids, meta.loadingMore, meta.loaded]);
 
   const onEndReached = useCallback(() => {
@@ -351,7 +352,7 @@ function ThreadListScreen() {
         <View style={styles.columns}>
           <View style={{ width: columns.listWidth, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: p.separator }}>{column}</View>
           <View style={[styles.detail, { backgroundColor: p.background }]}>
-            {current ? <ThreadScreen key={current} id={current} pane={pane} /> : <EmptyState icon="mail" title="No conversation selected" />}
+            {current ? <ThreadScreen key={current} id={current} pane={pane} /> : <EmptyState icon="mail" title={t("No conversation selected")} />}
           </View>
         </View>
       ) : (
@@ -407,16 +408,16 @@ const ListHeader = memo(function ListHeader({
     const folderIds = readableFolders(client.store, query);
     actionSheet({
       options: [
-        { label: "Select conversations", onPress: () => selection.begin() },
+        { label: t("Select conversations"), onPress: () => selection.begin() },
         ...(folderIds.length
           ? [
               {
-                label: "Mark all as read",
+                label: t("Mark all as read"),
                 onPress: () =>
                   actionSheet({
-                    title: `Mark everything in ${title} as read?`,
-                    message: "This includes conversations that are not loaded yet.",
-                    options: [{ label: "Mark all as read", onPress: () => actions.markFoldersRead(folderIds, title) }],
+                    title: t("Mark everything in {folder} as read?", { folder: title }),
+                    message: t("This includes conversations that are not loaded yet."),
+                    options: [{ label: t("Mark all as read"), onPress: () => actions.markFoldersRead(folderIds, title) }],
                   }),
               },
             ]
@@ -428,23 +429,23 @@ const ListHeader = memo(function ListHeader({
   return (
     <Stack.Screen
       options={{
-        title: selecting ? (selected.length ? `${selected.length} selected` : "Select conversations") : title,
+        title: selecting ? (selected.length ? t("{n} selected", { n: formatCount(selected.length) }) : t("Select conversations")) : title,
         // A large title over two columns belongs to neither; beside the sidebar there is nothing to go back to.
         headerLargeTitleEnabled: Platform.OS === "ios" && !split,
         headerBackVisible: !selecting && !sidebar,
         gestureEnabled: !selecting && !sidebar,
         fullScreenGestureEnabled: fullScreenBack,
         headerLeft: selecting
-          ? () => <TextButton title={allSelected ? "Deselect all" : meta.hasMore ? `Select first ${meta.count}` : "Select all"} onPress={selectAll} disabled={meta.count === 0} />
+          ? () => <TextButton title={allSelected ? t("Deselect all") : meta.hasMore ? t("Select first {n}", { n: formatCount(meta.count) }) : t("Select all")} onPress={selectAll} disabled={meta.count === 0} />
           : undefined,
         headerRight: () =>
           selecting ? (
-            <TextButton title="Done" bold onPress={() => selection.clear()} />
+            <TextButton title={t("Done")} bold onPress={() => selection.clear()} />
           ) : (
             <View style={styles.headerRight}>
-              <HeaderButton icon="moreCircle" label={`More actions for ${title}`} onPress={openMenu} />
-              <HeaderButton icon="search" label={`Search ${title}`} onPress={() => router.push(searchHref(query))} />
-              <HeaderButton icon="compose" label="New message" onPress={() => router.push("/compose")} />
+              <HeaderButton icon="moreCircle" label={t("More actions for {folder}", { folder: title })} onPress={openMenu} />
+              <HeaderButton icon="search" label={t("Search {folder}", { folder: title })} onPress={() => router.push(searchHref(query))} />
+              <HeaderButton icon="compose" label={t("New message")} onPress={() => router.push("/compose")} />
             </View>
           ),
       }}
@@ -516,7 +517,7 @@ const SplitChips = memo(function SplitChips({
     // scrollsToTop off: with a second scroll view claiming it, tapping the status bar would do nothing.
     <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">
       <Chip
-        label="All"
+        label={t("All")}
         selected={!selected}
         onPress={() => {
           haptic.selection();
@@ -530,8 +531,8 @@ const SplitChips = memo(function SplitChips({
           return (
             <Chip
               key={s.id}
-              label={unread > 0 ? `${s.name} ${unread}` : s.name}
-              accessibilityLabel={unread > 0 ? `${s.name}, ${unread} unread` : s.name}
+              label={unread > 0 ? `${s.name} ${formatCount(unread)}` : s.name}
+              accessibilityLabel={unread > 0 ? t("{name}, {n} unread", { name: s.name, n: formatCount(unread) }) : s.name}
               selected={selected === s.id}
               onPress={() => {
                 haptic.selection();
@@ -553,7 +554,7 @@ const MailboxChips = memo(function MailboxChips({ mailboxes, selected, onSelect 
           label={chipLabel(m.email, mailboxes)}
           color={m.color}
           selected={selected.includes(m.id)}
-          accessibilityLabel={selected.length && !selected.includes(m.id) ? `Also ${m.email}` : `Only ${m.email}`}
+          accessibilityLabel={selected.length && !selected.includes(m.id) ? t("Also {email}", { email: m.email }) : t("Only {email}", { email: m.email })}
           onPress={() => {
             haptic.selection();
             onSelect(m.id);

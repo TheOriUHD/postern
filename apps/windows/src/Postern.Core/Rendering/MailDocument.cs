@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Rendering;
 
@@ -78,7 +79,7 @@ public static partial class MailDocument
         sb.Append("</style></head><body>");
         if (!plain) sb.Append("<input type=\"checkbox\" id=\"mc-q\" aria-hidden=\"true\">");
         sb.Append("<div id=\"mc-root\">").Append(inner).Append("</div>");
-        if (!plain) sb.Append("<label for=\"mc-q\" class=\"mc-qt\" title=\"Show quoted text\" aria-label=\"Show quoted text\">&#8230;</label>");
+        if (!plain) sb.Append("<label for=\"mc-q\" class=\"mc-qt\" title=\"" + WebUtility.HtmlEncode(Loc.Get("Doc_ShowQuoted")) + "\" aria-label=\"" + WebUtility.HtmlEncode(Loc.Get("Doc_ShowQuoted")) + "\">&#8230;</label>");
         sb.Append("</body></html>");
         return sb.Length > MaxDocumentChars ? null : sb.ToString();
     }
@@ -96,7 +97,7 @@ public static partial class MailDocument
     {
         string Inner(MessageBody? b, bool textOnly)
         {
-            if (b is null) return "<p class=\"mc-missing\">This message's text isn't available on this computer.</p>";
+            if (b is null) return "<p class=\"mc-missing\">" + E(Loc.Get("Doc_MissingBody")).Replace("&#39;", "'") + "</p>";
             if (!textOnly && !string.IsNullOrEmpty(b.Html)) return engineOrigin is null ? b.Html! : AbsolutizeApiUrls(b.Html!, engineOrigin);
             return TextAsHtml(b.Text ?? "");
         }
@@ -124,14 +125,14 @@ public static partial class MailDocument
             sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}");
             sb.Append("@media print{html,body{background:#fff!important;color:#000!important;padding:0;} .mc-head,.mc-head b{color:#000!important;}");
             sb.Append(" .mc-sheet{box-shadow:none;border-radius:0;padding:8px 0 0;border-top:1px solid #999;} .mc-msg{margin-bottom:24px;}}");
-            sb.Append("</style></head><body><h1 class=\"mc-subject\">").Append(E(string.IsNullOrWhiteSpace(subject) ? "(no subject)" : subject)).Append("</h1>");
+            sb.Append("</style></head><body><h1 class=\"mc-subject\">").Append(E(string.IsNullOrWhiteSpace(subject) ? Loc.Get("Doc_NoSubject") : subject)).Append("</h1>");
             foreach (var p in parts)
             {
                 sb.Append("<section class=\"mc-msg\"><div class=\"mc-head\"><span class=\"mc-date\">").Append(E(p.Date)).Append("</span>");
                 sb.Append("<b>").Append(E(p.From)).Append("</b>");
-                if (!string.IsNullOrEmpty(p.To)) sb.Append("<br>To: ").Append(E(p.To));
-                if (!string.IsNullOrEmpty(p.Cc)) sb.Append("<br>Cc: ").Append(E(p.Cc));
-                if (p.Attachments.Count > 0) sb.Append("<div class=\"mc-att\">Attachments: ").Append(E(string.Join(", ", p.Attachments))).Append("</div>");
+                if (!string.IsNullOrEmpty(p.To)) sb.Append("<br>").Append(E(Loc.Get("Doc_To"))).Append(' ').Append(E(p.To));
+                if (!string.IsNullOrEmpty(p.Cc)) sb.Append("<br>").Append(E(Loc.Get("Doc_Cc"))).Append(' ').Append(E(p.Cc));
+                if (p.Attachments.Count > 0) sb.Append("<div class=\"mc-att\">").Append(E(Loc.Get("Doc_Attachments"))).Append(' ').Append(E(string.Join(", ", p.Attachments))).Append("</div>");
                 sb.Append("</div><div class=\"mc-sheet\">").Append(Inner(p.Body, textOnly)).Append("</div></section>");
             }
             sb.Append("</body></html>");

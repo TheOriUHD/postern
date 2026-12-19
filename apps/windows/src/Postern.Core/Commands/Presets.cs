@@ -1,3 +1,5 @@
+using Postern.Core.Localization;
+
 namespace Postern.Core.Commands;
 
 /// <summary>A named moment offered in a time menu (snooze, follow-up, send later).</summary>
@@ -20,37 +22,37 @@ public static class Presets
         {
             var later = now.AddHours(3);
             later = new DateTime(later.Year, later.Month, later.Day, later.Hour, 0, 0, later.Kind);
-            if (later.Hour >= hour + 2 && later.Day == now.Day) o.Add(new("laterToday", "Later today", later));
+            if (later.Hour >= hour + 2 && later.Day == now.Day) o.Add(new("laterToday", Loc.Get("Preset_LaterToday"), later));
         }
-        if (hour < 17) o.Add(new("thisEvening", "This evening", At(now, 18)));
-        o.Add(new("tomorrow", "Tomorrow", At(now.AddDays(1), DefaultHour)));
-        if (dow is >= 1 and <= 4) o.Add(new("thisWeekend", "This weekend", At(now.AddDays(6 - dow), 9)));
+        if (hour < 17) o.Add(new("thisEvening", Loc.Get("Preset_ThisEvening"), At(now, 18)));
+        o.Add(new("tomorrow", Loc.Get("Preset_Tomorrow"), At(now.AddDays(1), DefaultHour)));
+        if (dow is >= 1 and <= 4) o.Add(new("thisWeekend", Loc.Get("Preset_ThisWeekend"), At(now.AddDays(6 - dow), 9)));
         var toMonday = (8 - dow) % 7;
         if (toMonday == 0) toMonday = 7;
         if (toMonday < 2) toMonday += 7;
-        o.Add(new("nextWeek", "Next week", At(now.AddDays(toMonday), DefaultHour)));
-        o.Add(new("nextMonth", "In a month", At(now.AddMonths(1), DefaultHour)));
+        o.Add(new("nextWeek", Loc.Get("Preset_NextWeek"), At(now.AddDays(toMonday), DefaultHour)));
+        o.Add(new("nextMonth", Loc.Get("Preset_InAMonth"), At(now.AddMonths(1), DefaultHour)));
         return o;
     }
 
     /// <summary>Follow-up presets (web FollowUpPicker): all at 08:00.</summary>
     public static List<TimePreset> FollowUp(DateTime now) =>
     [
-        new("tomorrow", "Tomorrow", At(now.AddDays(1), DefaultHour)),
-        new("3days", "In 3 days", At(now.AddDays(3), DefaultHour)),
-        new("week", "In a week", At(now.AddDays(7), DefaultHour)),
-        new("2weeks", "In 2 weeks", At(now.AddDays(14), DefaultHour)),
+        new("tomorrow", Loc.Get("Preset_Tomorrow"), At(now.AddDays(1), DefaultHour)),
+        new("3days", Loc.Get("Preset_In3Days"), At(now.AddDays(3), DefaultHour)),
+        new("week", Loc.Get("Preset_InAWeek"), At(now.AddDays(7), DefaultHour)),
+        new("2weeks", Loc.Get("Preset_In2Weeks"), At(now.AddDays(14), DefaultHour)),
     ];
 
     /// <summary>Send-later presets (web compose SendLater).</summary>
     public static List<TimePreset> SendLater(DateTime now)
     {
         var o = new List<TimePreset>();
-        if (now.Hour < 16) o.Add(new("evening", "This evening", At(now, 18)));
-        o.Add(new("tomorrowMorning", "Tomorrow morning", At(now.AddDays(1), 8)));
-        o.Add(new("tomorrowAfternoon", "Tomorrow afternoon", At(now.AddDays(1), 13)));
+        if (now.Hour < 16) o.Add(new("evening", Loc.Get("Preset_ThisEvening"), At(now, 18)));
+        o.Add(new("tomorrowMorning", Loc.Get("Preset_TomorrowMorning"), At(now.AddDays(1), 8)));
+        o.Add(new("tomorrowAfternoon", Loc.Get("Preset_TomorrowAfternoon"), At(now.AddDays(1), 13)));
         var toMonday = ((8 - (int)now.DayOfWeek) % 7) is 0 ? 7 : (8 - (int)now.DayOfWeek) % 7;
-        o.Add(new("monday", "Monday morning", At(now.AddDays(toMonday), 8)));
+        o.Add(new("monday", Loc.Get("Preset_MondayMorning"), At(now.AddDays(toMonday), 8)));
         return o;
     }
 
@@ -60,21 +62,23 @@ public static class Presets
     /// </summary>
     public static string Hint(TimePreset p, DateTime now, System.Globalization.CultureInfo? culture = null)
     {
-        var d = Describe(p.Local, now, culture);
-        foreach (var day in new[] { "today ", "tomorrow ", "Today ", "Tomorrow " })
-            if (d.StartsWith(day, StringComparison.Ordinal) && p.Label.Contains(day.Trim(), StringComparison.OrdinalIgnoreCase)) return d[day.Length..];
-        if (d.StartsWith("today ", StringComparison.OrdinalIgnoreCase) && p.Id is "thisEvening" or "evening") return d[6..];
-        return d;
+        culture ??= Loc.Culture;
+        var sameDay = p.Local.Date == now.Date;
+        var nextDay = p.Local.Date == now.Date.AddDays(1);
+        // The label already names the day ("Later today", "Tomorrow morning"): show only the time.
+        if ((sameDay && p.Id is "laterToday" or "thisEvening" or "evening") || (nextDay && p.Id is "tomorrow" or "tomorrowMorning" or "tomorrowAfternoon"))
+            return p.Local.ToString("t", culture);
+        return Describe(p.Local, now, culture);
     }
 
     /// <summary>"Tue 08:00", "Tomorrow 08:00", "Dec 24, 09:00": how a chosen time is said in menus and notes.</summary>
     public static string Describe(DateTime when, DateTime now, System.Globalization.CultureInfo? culture = null)
     {
-        culture ??= System.Globalization.CultureInfo.CurrentCulture;
+        culture ??= Loc.Culture;
         var time = when.ToString("t", culture);
-        if (when.Date == now.Date) return "today " + time;
-        if (when.Date == now.Date.AddDays(1)) return "tomorrow " + time;
+        if (when.Date == now.Date) return Loc.Format("Date_TodayTime", time);
+        if (when.Date == now.Date.AddDays(1)) return Loc.Format("Date_TomorrowTime", time);
         if (when < now.AddDays(7)) return when.ToString("ddd", culture) + " " + time;
-        return when.ToString(when.Year == now.Year ? "MMM d" : "MMM d, yyyy", culture) + ", " + time;
+        return when.ToString(Loc.Get(when.Year == now.Year ? "Date_MonthDay" : "Date_MonthDayYear"), culture) + ", " + time;
     }
 }

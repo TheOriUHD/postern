@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { Platform } from "react-native";
 
 import { deviceNoun } from "@/lib/device";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 // A pairing link that opens the app (signed out) lands on the pairing screen with the welcome
@@ -25,12 +26,12 @@ export default function ConnectLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="hub" options={{ title: "Connect to your Hub", headerLargeTitleEnabled: false }} />
+      <Stack.Screen name="hub" options={{ title: t("Connect to your Hub"), headerLargeTitleEnabled: false }} />
       <Stack.Screen
         name="scan"
         options={{ presentation: "fullScreenModal", headerShown: false, contentStyle: { backgroundColor: "#000" } }}
       />
-      <Stack.Screen name="pairing" options={{ title: `Connect this ${deviceNoun()}`, gestureEnabled: false }} />
+      <Stack.Screen name="pairing" options={{ title: t("Connect this {device}", { device: deviceNoun() }), gestureEnabled: false }} />
     </Stack>
   );
 }

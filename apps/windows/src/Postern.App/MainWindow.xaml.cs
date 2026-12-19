@@ -11,6 +11,7 @@ using Postern.Core.Compose;
 using Postern.Core.Desktop;
 using Postern.Core.Models;
 using Windows.Graphics;
+using Postern.Core.Localization;
 
 namespace Postern.App;
 
@@ -366,7 +367,7 @@ public sealed partial class MainWindow : Window
             Log.Info($"notification: {a.Action} -> thread {(id is null ? "(none)" : "found")}");
             if (id is null)
             {
-                if (a.Action is "open" or "reply") _mail?.ShowNotice("That message isn't on this device yet. Try again in a moment.");
+                if (a.Action is "open" or "reply") _mail?.ShowNotice(Loc.Get("Shell_MessageNotOnDevice"));
                 return;
             }
             switch (a.Action)

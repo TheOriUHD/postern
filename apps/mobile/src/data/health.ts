@@ -1,5 +1,7 @@
 import type { Mailbox } from "@postern/protocol";
 
+import { t } from "@/lib/i18n";
+
 export interface MailboxHealth {
   /**
    * One line or sentence for the user. For a mailbox that can't sync this is the
@@ -13,7 +15,7 @@ export interface MailboxHealth {
 }
 
 /** Shown when a mailbox can't sync and the server gave no sentence. */
-export const SYNC_TROUBLE = "Mail isn't updating right now. Trying again shortly.";
+export const SYNC_TROUBLE = t("Mail isn't updating right now. Trying again shortly.");
 
 /** A mailbox that could not sync for this long is worth pointing out in Settings. */
 const ATTENTION_AFTER_MS = 15 * 60_000;
@@ -22,17 +24,17 @@ const ATTENTION_AFTER_MS = 15 * 60_000;
 export function mailboxHealth(m: Mailbox): MailboxHealth | null {
   switch (m.status) {
     case "connecting":
-      return { label: "Connecting…", short: "Connecting…", tone: "info" };
+      return { label: t("Connecting…"), short: t("Connecting…"), tone: "info" };
     case "backfilling": {
       const percent = Math.round((m.backfill?.progress ?? 0) * 100);
-      return { label: `Downloading your mail · ${percent}%`, short: `Downloading · ${percent}%`, tone: "info" };
+      return { label: t("Downloading your mail · {percent}%", { percent }), short: t("Downloading · {percent}%", { percent }), tone: "info" };
     }
     case "degraded":
-      return { label: m.statusMessage?.trim() || SYNC_TROUBLE, short: "Not updating", tone: "warn" };
+      return { label: m.statusMessage?.trim() || SYNC_TROUBLE, short: t("Not updating"), tone: "warn" };
     case "auth_error":
-      return { label: "Sign-in needed", short: "Sign-in needed", tone: "error" };
+      return { label: t("Sign-in needed"), short: t("Sign-in needed"), tone: "error" };
     case "paused":
-      return { label: "Paused", short: "Paused", tone: "warn" };
+      return { label: t("Paused"), short: t("Paused"), tone: "warn" };
     default:
       return null;
   }

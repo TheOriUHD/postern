@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -15,18 +16,18 @@ public sealed class AlertChannelsSection : StackPanel
     public AlertChannelsSection(SettingsContext ctx)
     {
         Spacing = 28;
-        var cards = SettingsUi.Section(this, "Alerts about rules",
-            "Get a message elsewhere when rule mail needs you: sending was paused, a message couldn't be sent, or a mailbox needs you to sign in.",
+        var cards = SettingsUi.Section(this, Loc.Get("Alerts_Title"),
+            Loc.Get("Alerts_Description"),
             id: "alerts-channels");
-        var load = new Loader<JsonObject>(ctx, "the rule settings",
-            async () => await ctx.Api.GetJsonAsync("/api/v1/alerts/channels") as JsonObject ?? throw new InvalidOperationException("Unexpected answer from the mail service."),
+        var load = new Loader<JsonObject>(ctx, Loc.Get("Alerts_LoadSettings"),
+            async () => await ctx.Api.GetJsonAsync("/api/v1/alerts/channels") as JsonObject ?? throw new InvalidOperationException(Loc.Get("Alerts_Unexpected")),
             channels =>
             {
                 var holder = new ChannelsHolder(channels);
                 var sp = new StackPanel { Spacing = 4 };
                 foreach (var k in AlertChannelModel.Kinds) sp.Children.Add(new ChannelEditor(ctx, k, holder));
                 return sp;
-            }, notAvailable: "alerts");
+            }, notAvailable: Loc.Get("Alerts_NotAvailable"));
         cards.Children.Add(load.View);
         load.Reload();
     }
@@ -68,12 +69,12 @@ public sealed class AlertChannelsSection : StackPanel
             _enabled = saved.Enabled;
             var id = $"alerts-{kind}";
 
-            _toggle = SettingsUi.Toggle(saved.Enabled, OnToggle, $"Send alerts to {name}", $"{id}-toggle");
+            _toggle = SettingsUi.Toggle(saved.Enabled, OnToggle, Loc.Format("Alerts_SendTo", name), $"{id}-toggle");
             var description = kind switch
             {
-                "ntfy" => "Push messages through ntfy.sh or your own ntfy server.",
-                "discord" => "A message in a Discord channel.",
-                _ => "Push messages through your Gotify server.",
+                "ntfy" => Loc.Get("Alerts_NtfyDescription"),
+                "discord" => Loc.Get("Alerts_DiscordDescription"),
+                _ => Loc.Get("Alerts_GotifyDescription"),
             };
             var head = SettingsUi.Card(name, description, _toggle, glyph: kind == "discord" ? Glyphs.People : Glyphs.Bell, id: id);
             Children.Add(head);
@@ -81,19 +82,19 @@ public sealed class AlertChannelsSection : StackPanel
             var form = new StackPanel { Spacing = 12 };
             if (kind != "discord")
             {
-                _server = new TextBox { Header = "Server", Text = saved.Server, IsSpellCheckEnabled = false, PlaceholderText = kind == "ntfy" ? "https://ntfy.sh" : "https://gotify.example.com" };
+                _server = new TextBox { Header = Loc.Get("Alerts_Server"), Text = saved.Server, IsSpellCheckEnabled = false, PlaceholderText = kind == "ntfy" ? "https://ntfy.sh" : "https://gotify.example.com" };
                 AutomationProperties.SetAutomationId(_server, $"{id}-server");
                 _server.TextChanged += (s, e) => Refresh();
                 form.Children.Add(_server);
             }
             if (kind == "ntfy")
             {
-                _topic = new TextBox { Header = "Topic", Text = saved.Topic, IsSpellCheckEnabled = false, PlaceholderText = "my-mail-alerts" };
+                _topic = new TextBox { Header = Loc.Get("Alerts_Topic"), Text = saved.Topic, IsSpellCheckEnabled = false, PlaceholderText = "my-mail-alerts" };
                 AutomationProperties.SetAutomationId(_topic, $"{id}-topic");
                 _topic.TextChanged += (s, e) => Refresh();
                 form.Children.Add(_topic);
             }
-            _secret = new PasswordBox { Header = kind == "discord" ? "Webhook address" : kind == "ntfy" ? "Access token (optional)" : "App token" };
+            _secret = new PasswordBox { Header = kind == "discord" ? Loc.Get("Alerts_WebhookAddress") : kind == "ntfy" ? Loc.Get("Alerts_AccessToken") : Loc.Get("Alerts_AppToken") };
             AutomationProperties.SetAutomationId(_secret, $"{id}-secret");
             _secret.PasswordChanged += (s, e) =>
             {
@@ -101,7 +102,7 @@ public sealed class AlertChannelsSection : StackPanel
                 Refresh();
             };
             form.Children.Add(_secret);
-            _clear = SettingsUi.Link("Remove it", () =>
+            _clear = SettingsUi.Link(Loc.Get("Alerts_Remove"), () =>
             {
                 _clearSecret = true;
                 Refresh();
@@ -112,8 +113,8 @@ public sealed class AlertChannelsSection : StackPanel
             _error.IsOpen = false;
             form.Children.Add(_error);
 
-            _test = SettingsUi.Button("Send test", () => _ = TestAsync(), id: $"{id}-test");
-            _save = SettingsUi.Button("Save", () => _ = SaveAsync(), ButtonKind.Accent, id: $"{id}-save");
+            _test = SettingsUi.Button(Loc.Get("Alerts_SendTest"), () => _ = TestAsync(), id: $"{id}-test");
+            _save = SettingsUi.Button(Loc.Get("Alerts_Save"), () => _ = SaveAsync(), ButtonKind.Accent, id: $"{id}-save");
             var buttons = SettingsUi.HStack(8, _test, _save);
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             form.Children.Add(buttons);
@@ -134,7 +135,7 @@ public sealed class AlertChannelsSection : StackPanel
             var d = Draft();
             var dirty = AlertChannelModel.Dirty(d, AlertChannelModel.Draft(_holder.Channels, _kind));
             _fields.Visibility = _enabled ? Visibility.Visible : Visibility.Collapsed;
-            _secret.PlaceholderText = _clearSecret ? "Will be removed" : SecretSet ? "Saved. Type to replace it." : _kind == "discord" ? "https://discord.com/api/webhooks/…" : "";
+            _secret.PlaceholderText = _clearSecret ? Loc.Get("Alerts_WillBeRemoved") : SecretSet ? Loc.Get("Alerts_SavedReplace") : _kind == "discord" ? "https://discord.com/api/webhooks/…" : "";
             _clear.Visibility = SecretSet && d.Secret.Length == 0 && !_clearSecret ? Visibility.Visible : Visibility.Collapsed;
             _save.IsEnabled = !_busy && dirty;
             _test.IsEnabled = !_busy;
@@ -200,12 +201,12 @@ public sealed class AlertChannelsSection : StackPanel
             try
             {
                 var r = await _ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/alerts/channels/test", new JsonObject { ["channel"] = _kind });
-                if (RuleModel.Bool(r, "ok", false)) _ctx.Toast($"Test sent to {name}. Check that it arrived.");
-                else _ctx.Toast($"The test didn't arrive. {RuleModel.Str(r, "error")}", error: true);
+                if (RuleModel.Bool(r, "ok", false)) _ctx.Toast(Loc.Format("Alerts_TestSent", name));
+                else _ctx.Toast(Loc.Format("Alerts_TestFailed", RuleModel.Str(r, "error")), error: true);
             }
             catch (Exception e)
             {
-                _ctx.Toast($"The test didn't arrive. {SettingsText.ErrorText(e)}", error: true);
+                _ctx.Toast(Loc.Format("Alerts_TestFailed", SettingsText.ErrorText(e)), error: true);
             }
             finally
             {

@@ -3,6 +3,8 @@ import type { AuthResult } from "@postern/protocol";
 import * as Crypto from "expo-crypto";
 
 import { getPrefs, setPrefs } from "@/data/prefs";
+import { HUB_AWAY } from "@/lib/copy";
+import { t } from "@/lib/i18n";
 import type { StoredSession } from "@/lib/session";
 
 import * as WatchLink from "../../modules/watch-link";
@@ -83,7 +85,7 @@ async function pairWatch(session: HubSession, api: ApiClient): Promise<AuthResul
     for (let i = 0; ; i++) {
       const s = await api.pairing.status(claim.claimId, claim.pollToken);
       if (s.status === "approved" && s.auth?.token) return s.auth;
-      if (s.status !== "pending" || i >= 10) throw new WatchSetupError("hub", "Your Hub didn't finish the sign-in for the watch. Try again.");
+      if (s.status !== "pending" || i >= 10) throw new WatchSetupError("hub", t("Your Hub didn't finish the sign-in for the watch. Try again."));
       await new Promise((r) => setTimeout(r, 500));
     }
   } finally {
@@ -98,9 +100,9 @@ export function watchStatus(): WatchLink.WatchStatus {
 
 /** Why the watch can't be connected now, in words; null when it can. */
 export function watchProblem(status: WatchLink.WatchStatus = WatchLink.watchStatus()): string | null {
-  if (!status.supported) return "This iPhone can't connect to an Apple Watch.";
-  if (!status.paired) return "No Apple Watch is paired with this iPhone.";
-  if (!status.appInstalled) return "Install Postern on your Apple Watch first: open the Watch app on this iPhone, then Available Apps.";
+  if (!status.supported) return t("This iPhone can't connect to an Apple Watch.");
+  if (!status.paired) return t("No Apple Watch is paired with this iPhone.");
+  if (!status.appInstalled) return t("Install Postern on your Apple Watch first: open the Watch app on this iPhone, then Available Apps.");
   return null;
 }
 
@@ -121,7 +123,7 @@ export async function connectWatch(session: HubSession): Promise<{ deviceId: str
     auth = await signInWatch(session, api);
   } catch (err) {
     if (err instanceof WatchSetupError) throw err;
-    const reason = err instanceof ApiError && err.isNetwork ? "Your Hub can't be reached right now." : "Your Hub didn't allow a sign-in for the watch.";
+    const reason = err instanceof ApiError && err.isNetwork ? HUB_AWAY : t("Your Hub didn't allow a sign-in for the watch.");
     throw new WatchSetupError("hub", reason);
   }
   const deviceId = auth.device.id;
@@ -145,7 +147,7 @@ export async function connectWatch(session: HubSession): Promise<{ deviceId: str
     await api.devices.revoke(deviceId).catch(() => undefined);
     setPrefs({ watchDeviceId: null });
     publishPhoneState(session);
-    throw new WatchSetupError("notDelivered", "The watch couldn't be reached. Open Postern on your Apple Watch and try again.");
+    throw new WatchSetupError("notDelivered", t("The watch couldn't be reached. Open Postern on your Apple Watch and try again."));
   }
   return { deviceId, delivery };
 }

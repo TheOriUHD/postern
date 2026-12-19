@@ -46,7 +46,7 @@
                 </StackPanel>
                 <Button Grid.Column="3" Visibility="{x:Bind ChevronVisibility}" Click="OnToggleMailbox"
                         Width="28" Height="28" Padding="0" Background="Transparent" BorderThickness="0"
-                        AutomationProperties.Name="Show or hide folders" ToolTipService.ToolTip="Show or hide folders">
+                        x:Uid="MailPage_NavToggle">
                     <FontIcon Glyph="{x:Bind Chevron, Mode=OneWay}" FontSize="10" />
                 </Button>
             </Grid>
@@ -78,8 +78,8 @@
                         <TextBlock x:Name="SenderText" Grid.Column="1" Text="{x:Bind Sender}" FontWeight="{x:Bind SenderWeight}" TextTrimming="CharacterEllipsis" />
                         <!-- VIP sender (the web's crown). -->
                         <Border Grid.Column="2" Visibility="{x:Bind VipChip}" CornerRadius="4" Padding="4,0,4,1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" ToolTipService.ToolTip="VIP">
-                            <TextBlock Text="VIP" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" x:Uid="MailPage_VipBorder">
+                            <TextBlock x:Uid="MailPage_VipText" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                         </Border>
                         <TextBlock Grid.Column="3" Text="{x:Bind Count}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Margin="6,0,0,0"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -96,13 +96,13 @@
                         <TextBlock x:Name="SubjectText" Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <Border Visibility="{x:Bind DraftChip}" CornerRadius="6" Padding="5,0,5,1" Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}">
-                                <TextBlock Text="Draft" FontSize="11" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                <TextBlock x:Uid="MailPage_DraftText" FontSize="11" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                             </Border>
-                            <FontIcon Glyph="&#xE840;" FontSize="12" Visibility="{x:Bind PinIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Pinned" />
-                            <FontIcon Glyph="&#xE74F;" FontSize="12" Visibility="{x:Bind MuteIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Muted" />
-                            <FontIcon Glyph="&#xEA8F;" FontSize="12" Visibility="{x:Bind FollowUpIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Follow-up set" />
-                            <FontIcon Glyph="&#xE723;" FontSize="12" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Attachments" />
-                            <FontIcon Glyph="&#xE735;" FontSize="12" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" ToolTipService.ToolTip="Starred" />
+                            <FontIcon Glyph="&#xE840;" FontSize="12" Visibility="{x:Bind PinIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconPinned" />
+                            <FontIcon Glyph="&#xE74F;" FontSize="12" Visibility="{x:Bind MuteIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconMuted" />
+                            <FontIcon Glyph="&#xEA8F;" FontSize="12" Visibility="{x:Bind FollowUpIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconFollowUp" />
+                            <FontIcon Glyph="&#xE723;" FontSize="12" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconAttachments" />
+                            <FontIcon Glyph="&#xE735;" FontSize="12" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" x:Uid="MailPage_IconStarred" />
                         </StackPanel>
                     </Grid>
                     <TextBlock x:Name="SnippetText" Text="{x:Bind Snippet}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"
@@ -123,16 +123,16 @@
                         Padding="2" CornerRadius="6" BorderThickness="1" Canvas.ZIndex="5"
                         Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="1">
-                        <Button Tag="archive" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Archive" AutomationProperties.AutomationId="RowArchive">
+                        <Button Tag="archive" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" x:Uid="MailPage_RowArchive" AutomationProperties.AutomationId="RowArchive">
                             <FontIcon Glyph="&#xE7B8;" FontSize="13" />
                         </Button>
-                        <Button Tag="trash" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Move to Trash" AutomationProperties.AutomationId="RowTrash">
+                        <Button Tag="trash" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" x:Uid="MailPage_RowTrash" AutomationProperties.AutomationId="RowTrash">
                             <FontIcon Glyph="&#xE74D;" FontSize="13" />
                         </Button>
                         <Button Tag="read" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind ReadLabel}" AutomationProperties.AutomationId="RowRead">
                             <FontIcon Glyph="{x:Bind ReadGlyph}" FontSize="13" />
                         </Button>
-                        <Button Tag="snooze" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Snooze" AutomationProperties.AutomationId="RowSnooze">
+                        <Button Tag="snooze" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" x:Uid="MailPage_RowSnooze" AutomationProperties.AutomationId="RowSnooze">
                             <FontIcon Glyph="&#xE823;" FontSize="13" />
                         </Button>
                         <Button Tag="star" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind StarLabel}" AutomationProperties.AutomationId="RowStar">
@@ -163,7 +163,7 @@
                     <Run Text="{x:Bind Subject}" FontWeight="{x:Bind SubjectWeight}" /><Run Text="  " /><Run Text="{x:Bind Snippet}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </TextBlock>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Text="VIP" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="{x:Bind VipChip}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                    <TextBlock x:Uid="MailPage_VipText" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="{x:Bind VipChip}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <FontIcon Glyph="&#xE840;" FontSize="11" Visibility="{x:Bind PinIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <FontIcon Glyph="&#xE723;" FontSize="11" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <FontIcon Glyph="&#xE735;" FontSize="11" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" />
@@ -175,16 +175,16 @@
                         Padding="2" CornerRadius="6" BorderThickness="1" Canvas.ZIndex="5"
                         Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="1">
-                        <Button Tag="archive" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Archive" AutomationProperties.AutomationId="RowArchive">
+                        <Button Tag="archive" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" x:Uid="MailPage_RowArchive" AutomationProperties.AutomationId="RowArchive">
                             <FontIcon Glyph="&#xE7B8;" FontSize="13" />
                         </Button>
-                        <Button Tag="trash" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Move to Trash" AutomationProperties.AutomationId="RowTrash">
+                        <Button Tag="trash" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" x:Uid="MailPage_RowTrash" AutomationProperties.AutomationId="RowTrash">
                             <FontIcon Glyph="&#xE74D;" FontSize="13" />
                         </Button>
                         <Button Tag="read" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind ReadLabel}" AutomationProperties.AutomationId="RowRead">
                             <FontIcon Glyph="{x:Bind ReadGlyph}" FontSize="13" />
                         </Button>
-                        <Button Tag="snooze" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="Snooze" AutomationProperties.AutomationId="RowSnooze">
+                        <Button Tag="snooze" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" x:Uid="MailPage_RowSnooze" AutomationProperties.AutomationId="RowSnooze">
                             <FontIcon Glyph="&#xE823;" FontSize="13" />
                         </Button>
                         <Button Tag="star" Click="OnRowQuickAction" Style="{StaticResource RowActionButton}" AutomationProperties.Name="{x:Bind StarLabel}" AutomationProperties.AutomationId="RowStar">
@@ -334,15 +334,14 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Button x:Name="NewMessageButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="4,0,4,8" Padding="12,7"
-                    Click="OnNewMessage" AutomationProperties.AutomationId="NewMessageButton" AutomationProperties.Name="New message"
-                    ToolTipService.ToolTip="New message (Ctrl+N)">
+                    Click="OnNewMessage" AutomationProperties.AutomationId="NewMessageButton" x:Uid="MailPage_NewMessage">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE932;" FontSize="14" />
-                    <TextBlock Text="New message" />
+                    <TextBlock x:Uid="MailPage_NewMessageText" />
                 </StackPanel>
             </Button>
             <ListView x:Name="NavList" Grid.Row="1" SelectionMode="Single" ItemTemplateSelector="{StaticResource NavSelector}"
-                      SelectionChanged="OnNavSelectionChanged" AutomationProperties.Name="Mailboxes and folders" AutomationProperties.AutomationId="NavList"
+                      SelectionChanged="OnNavSelectionChanged" x:Uid="MailPage_NavList" AutomationProperties.AutomationId="NavList"
                       AllowDrop="True" DragOver="OnNavDragOver" Drop="OnNavDrop">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
@@ -354,7 +353,7 @@
             <!-- Rule mail that couldn't be sent waits for the person (web Sidebar RuleQueueLink). -->
             <Button x:Name="RuleQueueLink" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     Background="Transparent" BorderThickness="0" Padding="12,7,10,7" Margin="0,4,0,0" Click="OnRuleQueueLink"
-                    AutomationProperties.AutomationId="RuleQueueLink" ToolTipService.ToolTip="Open the rule sending queue">
+                    AutomationProperties.AutomationId="RuleQueueLink" x:Uid="MailPage_RuleQueueLink">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="20" />
@@ -362,7 +361,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE7BA;" FontSize="15" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                    <TextBlock Grid.Column="1" Text="Rule mail needs you" Foreground="{ThemeResource SystemFillColorCautionBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock x:Uid="MailPage_RuleQueueText" Grid.Column="1" Foreground="{ThemeResource SystemFillColorCautionBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock x:Name="RuleQueueCount" Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" VerticalAlignment="Center"
                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                 </Grid>
@@ -370,14 +369,14 @@
             <!-- A downloaded update waits (Services/Updates/Updater.cs): install it now. -->
             <Button x:Name="UpdateLink" Grid.Row="3" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     Background="Transparent" BorderThickness="0" Padding="12,7,10,7" Margin="0,4,0,0" Click="OnRestartToUpdate"
-                    AutomationProperties.AutomationId="UpdateLink" AutomationProperties.Name="Restart to update">
+                    AutomationProperties.AutomationId="UpdateLink" x:Uid="MailPage_UpdateLink">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="20" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE777;" FontSize="15" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="Restart to update" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock x:Uid="MailPage_UpdateText" Grid.Column="1" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </Grid>
             </Button>
             <!-- Mail still downloading (a new mailbox, the first sync): how far along, as on the Mac and the web. -->
@@ -395,7 +394,7 @@
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE896;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     <TextBlock x:Name="SyncStatusText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Downloading mail" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                               x:Uid="MailPage_SyncText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock x:Name="SyncStatusPercent" Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                VerticalAlignment="Center" />
                 </Grid>
@@ -403,7 +402,7 @@
             </Grid>
             <Button x:Name="AccountButton" Grid.Row="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     Background="Transparent" BorderThickness="0" Padding="10,8" Margin="0,4,0,0"
-                    AutomationProperties.Name="Account">
+                    x:Uid="MailPage_AccountButton">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -417,17 +416,17 @@
                 </Grid>
                 <Button.Flyout>
                     <MenuFlyout Placement="TopEdgeAlignedLeft">
-                        <MenuFlyoutItem Text="Settings" Click="OnOpenSettings" AutomationProperties.AutomationId="SettingsMenuItem">
+                        <MenuFlyoutItem x:Uid="MailPage_MenuSettings" Click="OnOpenSettings" AutomationProperties.AutomationId="SettingsMenuItem">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="Open the Hub in your browser" Click="OnOpenHub">
+                        <MenuFlyoutItem x:Uid="MailPage_MenuOpenHub" Click="OnOpenHub">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="Open the log folder" Click="OnOpenLogs">
+                        <MenuFlyoutItem x:Uid="MailPage_MenuOpenLogs" Click="OnOpenLogs">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE838;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
-                        <MenuFlyoutItem Text="Sign out of this computer…" Click="OnSignOut">
+                        <MenuFlyoutItem x:Uid="MailPage_MenuSignOut" Click="OnSignOut">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xF3B1;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                     </MenuFlyout>
@@ -457,7 +456,7 @@
                 <!-- The list narrowed to one mailbox (web ThreadList filter-chip). -->
                 <Button x:Name="FilterChip" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" Click="OnClearMailboxFilter" Margin="0,6,0,0"
                         Padding="8,3,8,4" CornerRadius="13" MinHeight="0" HorizontalAlignment="Left"
-                        AutomationProperties.AutomationId="FilterChip" AutomationProperties.Name="Show all mailboxes" ToolTipService.ToolTip="Show all mailboxes">
+                        AutomationProperties.AutomationId="FilterChip" x:Uid="MailPage_FilterChip">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <Ellipse x:Name="FilterChipDot" Width="8" Height="8" VerticalAlignment="Center" />
                         <TextBlock x:Name="FilterChipText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -467,25 +466,25 @@
                 </Button>
                 <!-- Unread by mailbox (web ThreadList UnreadSpectrum): built in code. -->
                 <StackPanel x:Name="Spectrum" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,8,4,0" Spacing="6"
-                            AutomationProperties.AutomationId="Spectrum" AutomationProperties.Name="Unread by mailbox" />
+                            AutomationProperties.AutomationId="Spectrum" x:Uid="MailPage_Spectrum" />
                 <SelectorBar x:Name="SplitTabs" Grid.Row="3" Grid.ColumnSpan="3" Margin="-12,4,0,-6" Visibility="Collapsed"
-                             SelectionChanged="OnSplitTabChanged" AutomationProperties.AutomationId="SplitTabs" AutomationProperties.Name="Inbox sections" />
+                             SelectionChanged="OnSplitTabChanged" AutomationProperties.AutomationId="SplitTabs" x:Uid="MailPage_SplitTabs" />
                 <StackPanel>
                     <TextBlock x:Name="ListTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ListTitle" />
                     <TextBlock x:Name="ListSubtitle" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
                 <Button Grid.Column="1" x:Name="SelectButton" Click="OnSelectMode" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
-                        ToolTipService.ToolTip="Select conversations" AutomationProperties.Name="Select conversations" AutomationProperties.AutomationId="SelectButton">
+                        x:Uid="MailPage_SelectButton" AutomationProperties.AutomationId="SelectButton">
                     <FontIcon Glyph="&#xE762;" FontSize="14" />
                 </Button>
                 <Button Grid.Column="2" x:Name="RefreshButton" Click="OnRefresh" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
-                        ToolTipService.ToolTip="Check for new mail (F5)" AutomationProperties.Name="Check for new mail" AutomationProperties.AutomationId="RefreshButton">
+                        x:Uid="MailPage_RefreshButton" AutomationProperties.AutomationId="RefreshButton">
                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
                 </Button>
             </Grid>
             <InfoBar x:Name="FailedBanner" Grid.Row="1" VerticalAlignment="Top" Margin="8,0,8,0" IsOpen="False" IsClosable="True" Severity="Error"
                      AutomationProperties.AutomationId="FailedBanner" Canvas.ZIndex="2">
-                <InfoBar.ActionButton><Button Content="Review" Click="OnReviewFailed" /></InfoBar.ActionButton>
+                <InfoBar.ActionButton><Button x:Uid="MailPage_ReviewButton" Click="OnReviewFailed" /></InfoBar.ActionButton>
             </InfoBar>
             <Grid x:Name="BulkHeader" Padding="8,6,4,6" ColumnSpacing="4" Visibility="Collapsed" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                 <Grid.ColumnDefinitions>
@@ -493,8 +492,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <Button Click="OnClearSelection" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Clear the selection (Esc)"
-                            AutomationProperties.Name="Clear the selection" AutomationProperties.AutomationId="ClearSelection">
+                    <Button Click="OnClearSelection" Background="Transparent" BorderThickness="0" x:Uid="MailPage_ClearSelection" AutomationProperties.AutomationId="ClearSelection">
                         <FontIcon Glyph="&#xE711;" FontSize="12" />
                     </Button>
                     <!-- The count with "Select all N" under it, so the actions keep their room in a narrow list. -->
@@ -512,7 +510,7 @@
                       ContextRequested="OnThreadContextRequested" CanDragItems="True" DragItemsStarting="OnThreadDragStarting"
                       ContainerContentChanging="OnThreadContainerChanging"
                       AutomationProperties.AutomationId="ThreadList"
-                      AutomationProperties.Name="Conversations">
+                      x:Uid="MailPage_ThreadList">
                 <ListView.Resources>
                     <!-- The only disabled items here are the section headers: full strength, not greyed. -->
                     <x:Double x:Key="ListViewItemDisabledThemeOpacity">1</x:Double>
@@ -530,7 +528,7 @@
                         <ProgressRing x:Name="ListMoreRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
                         <TextBlock x:Name="ListMoreText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="ListMoreText" />
-                        <Button x:Name="ListMoreRetry" Content="Try again" Click="OnRetryPage" Visibility="Collapsed" Padding="10,3"
+                        <Button x:Name="ListMoreRetry" x:Uid="MailPage_TryAgain" Click="OnRetryPage" Visibility="Collapsed" Padding="10,3"
                                 AutomationProperties.AutomationId="ListMoreRetry" />
                     </StackPanel>
                 </ListView.Footer>
@@ -538,9 +536,9 @@
             <StackPanel x:Name="ListEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed"
                         AutomationProperties.AutomationId="ListEmpty">
                 <ProgressBar x:Name="ListEmptyProgress" Width="180" Maximum="100" Visibility="Collapsed" Margin="0,0,0,8"
-                             AutomationProperties.AutomationId="ListEmptyProgress" AutomationProperties.Name="Downloading mail" />
+                             AutomationProperties.AutomationId="ListEmptyProgress" x:Uid="MailPage_EmptyProgress" />
                 <FontIcon x:Name="ListEmptyIcon" Glyph="&#xE715;" FontSize="32" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
-                <TextBlock x:Name="ListEmptyText" Text="No conversations here" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center"
+                <TextBlock x:Name="ListEmptyText" x:Uid="MailPage_EmptyText" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center"
                            AutomationProperties.AutomationId="ListEmptyText" />
                 <TextBlock x:Name="ListEmptyBody" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center"
                            TextWrapping="Wrap" MaxWidth="260" Visibility="Collapsed" AutomationProperties.AutomationId="ListEmptyBody" />
@@ -549,7 +547,7 @@
             </StackPanel>
             <ListView x:Name="SpecialList" Grid.Row="1" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True"
                       ItemTemplate="{StaticResource SpecialTemplate}" ItemClick="OnSpecialItemClick" ContextRequested="OnSpecialContextRequested"
-                      AutomationProperties.AutomationId="SpecialList" AutomationProperties.Name="Drafts or scheduled messages">
+                      AutomationProperties.AutomationId="SpecialList" x:Uid="MailPage_SpecialList">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -564,7 +562,7 @@
                 <InfoBar x:Name="UndoBar" IsOpen="False" IsClosable="True" Severity="Informational"
                          AutomationProperties.AutomationId="UndoBar">
                     <InfoBar.ActionButton>
-                        <Button x:Name="UndoButton" Content="Undo" Click="OnUndoClick" AutomationProperties.AutomationId="UndoButton" />
+                        <Button x:Name="UndoButton" x:Uid="MailPage_UndoButton" Click="OnUndoClick" AutomationProperties.AutomationId="UndoButton" />
                     </InfoBar.ActionButton>
                 </InfoBar>
             </Border>
@@ -592,7 +590,7 @@
                         </Grid.ColumnDefinitions>
                         <Button x:Name="ReaderBack" Visibility="Collapsed" Click="OnReaderBack" Background="Transparent" BorderThickness="0"
                                 VerticalAlignment="Center" Margin="8,0,0,0" Padding="8"
-                                ToolTipService.ToolTip="Back to the list (Esc)" AutomationProperties.Name="Back to the list" AutomationProperties.AutomationId="ReaderBack">
+                                x:Uid="MailPage_ReaderBack" AutomationProperties.AutomationId="ReaderBack">
                             <FontIcon Glyph="&#xE72B;" FontSize="14" />
                         </Button>
                         <CommandBar x:Name="ReaderBar" Grid.Column="1" DefaultLabelPosition="Right" HorizontalAlignment="Left"
@@ -602,11 +600,11 @@
                             <TextBlock x:Name="ReaderPos" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Margin="0,0,6,0"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="ReaderPos" />
                             <Button x:Name="ReaderNewer" Click="OnReaderNewer" Background="Transparent" BorderThickness="0" Padding="8"
-                                    AutomationProperties.Name="Newer" AutomationProperties.AutomationId="ReaderNewer">
+                                    x:Uid="MailPage_ReaderNewer" AutomationProperties.AutomationId="ReaderNewer">
                                 <FontIcon Glyph="&#xE70E;" FontSize="12" />
                             </Button>
                             <Button x:Name="ReaderOlder" Click="OnReaderOlder" Background="Transparent" BorderThickness="0" Padding="8" Width="32"
-                                    AutomationProperties.Name="Older" AutomationProperties.AutomationId="ReaderOlder">
+                                    x:Uid="MailPage_ReaderOlder" AutomationProperties.AutomationId="ReaderOlder">
                                 <Grid>
                                     <FontIcon x:Name="ReaderOlderIcon" Glyph="&#xE70D;" FontSize="12" />
                                     <ProgressRing x:Name="ReaderOlderRing" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
@@ -629,10 +627,10 @@
                     </StackPanel>
                     <!-- Summarize (Hub capability ai and the AI buttons setting; web AiSummary). -->
                     <Button x:Name="AiSummarize" Visibility="Collapsed" Click="OnAiSummarize" Background="Transparent" BorderThickness="0" Padding="6,4"
-                            Margin="-6,0,0,0" HorizontalAlignment="Left" AutomationProperties.Name="Summarize" AutomationProperties.AutomationId="AiSummarize">
+                            Margin="-6,0,0,0" HorizontalAlignment="Left" x:Uid="MailPage_AiSummarize" AutomationProperties.AutomationId="AiSummarize">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE945;" FontSize="13" />
-                            <TextBlock Text="Summarize" />
+                            <TextBlock x:Uid="MailPage_AiSummarizeText" />
                         </StackPanel>
                     </Button>
                     <Border x:Name="AiSummary" Visibility="Collapsed" CornerRadius="8" Padding="12,8,4,8" BorderThickness="1"
@@ -647,13 +645,13 @@
                             <FontIcon Glyph="&#xE945;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <ProgressRing x:Name="AiSummaryRing" Width="14" Height="14" IsActive="False" HorizontalAlignment="Left"
-                                              AutomationProperties.Name="Summarizing" AutomationProperties.AutomationId="AiSummaryRing" />
+                                              x:Uid="MailPage_AiSummaryRing" AutomationProperties.AutomationId="AiSummaryRing" />
                                 <TextBlock x:Name="AiSummaryText" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="AiSummaryText" />
-                                <HyperlinkButton x:Name="AiSummaryRetry" Content="Try again" Padding="0" Click="OnAiSummarize" Visibility="Collapsed"
+                                <HyperlinkButton x:Name="AiSummaryRetry" x:Uid="MailPage_TryAgain" Padding="0" Click="OnAiSummarize" Visibility="Collapsed"
                                                  AutomationProperties.AutomationId="AiSummaryRetry" />
                             </StackPanel>
                             <Button Grid.Column="2" Click="OnAiDismiss" Background="Transparent" BorderThickness="0" Padding="8" VerticalAlignment="Top"
-                                    ToolTipService.ToolTip="Dismiss summary" AutomationProperties.Name="Dismiss summary" AutomationProperties.AutomationId="AiSummaryDismiss">
+                                    x:Uid="MailPage_AiDismiss" AutomationProperties.AutomationId="AiSummaryDismiss">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" />
                             </Button>
                         </Grid>
@@ -665,7 +663,7 @@
                 </StackPanel>
 
                 <ListView x:Name="MessageList" Grid.Row="1" MaxHeight="220" SelectionMode="Single" ItemTemplateSelector="{StaticResource MessageSelector}"
-                          SelectionChanged="OnMessageSelectionChanged" Padding="16,0" AutomationProperties.Name="Messages in this conversation"
+                          SelectionChanged="OnMessageSelectionChanged" Padding="16,0" x:Uid="MailPage_MessageList"
                           ContextRequested="OnMessageContextRequested" AutomationProperties.AutomationId="MessageList" />
 
                 <StackPanel Grid.Row="2" Padding="24,8,24,8" Spacing="8" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
@@ -684,11 +682,11 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
                             <TextBlock x:Name="MsgDate" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                             <Button x:Name="MsgReply" Click="OnReplyMessage" Background="Transparent" BorderThickness="0" Padding="6"
-                                    ToolTipService.ToolTip="Reply" AutomationProperties.Name="Reply to this message" AutomationProperties.AutomationId="MsgReply">
+                                    x:Uid="MailPage_MsgReply" AutomationProperties.AutomationId="MsgReply">
                                 <FontIcon Glyph="&#xE8CA;" FontSize="14" />
                             </Button>
                             <Button x:Name="MsgMore" Background="Transparent" BorderThickness="0" Padding="6" Click="OnMessageMore"
-                                    ToolTipService.ToolTip="More for this message" AutomationProperties.Name="More for this message" AutomationProperties.AutomationId="MsgMore">
+                                    x:Uid="MailPage_MsgMore" AutomationProperties.AutomationId="MsgMore">
                                 <FontIcon Glyph="&#xE712;" FontSize="14" />
                             </Button>
                         </StackPanel>
@@ -708,7 +706,7 @@
                             <FontIcon Glyph="&#xE91B;" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <ContentPresenter x:Name="ImagesContent" Grid.Column="1" VerticalAlignment="Center" />
                             <Button Grid.Column="2" Click="OnHideImagesBar" Background="Transparent" BorderThickness="0" Padding="8" VerticalAlignment="Center"
-                                    ToolTipService.ToolTip="Hide this note" AutomationProperties.Name="Hide this note" AutomationProperties.AutomationId="ImagesBarClose">
+                                    x:Uid="MailPage_ImagesBarClose" AutomationProperties.AutomationId="ImagesBarClose">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" />
                             </Button>
                         </Grid>
@@ -727,7 +725,7 @@
                         <ListView x:Name="AttachmentThumbs" Grid.Row="1" Grid.ColumnSpan="2" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="200"
                                   ItemTemplate="{StaticResource AttachmentThumbTemplate}" ItemClick="OnAttachmentClick" Visibility="Collapsed"
                                   CanDragItems="True" DragItemsStarting="OnAttachmentDragStarting" ContextRequested="OnAttachmentContextRequested"
-                                  AutomationProperties.AutomationId="AttachmentThumbs" AutomationProperties.Name="Pictures">
+                                  AutomationProperties.AutomationId="AttachmentThumbs" x:Uid="MailPage_AttachmentThumbs">
                             <ListView.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <ItemsWrapGrid Orientation="Horizontal" />
@@ -743,12 +741,12 @@
                         </ListView>
                         <TextBlock x:Name="AttachmentsTitle" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="AttachmentsTitle" />
-                        <HyperlinkButton x:Name="SaveAllButton" Grid.Column="1" Content="Save all" Padding="6,2" Click="OnSaveAllAttachments"
-                                         AutomationProperties.AutomationId="SaveAllAttachments" ToolTipService.ToolTip="Save every attachment into a folder" />
+                        <HyperlinkButton x:Name="SaveAllButton" Grid.Column="1" x:Uid="MailPage_SaveAll" Padding="6,2" Click="OnSaveAllAttachments"
+                                         AutomationProperties.AutomationId="SaveAllAttachments" />
                         <ListView x:Name="Attachments" Grid.Row="2" Grid.ColumnSpan="2" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="124"
                                   ItemTemplate="{StaticResource AttachmentTemplate}" ItemClick="OnAttachmentClick"
                                   CanDragItems="True" DragItemsStarting="OnAttachmentDragStarting" ContextRequested="OnAttachmentContextRequested"
-                                  AutomationProperties.AutomationId="Attachments" AutomationProperties.Name="Attachments">
+                                  AutomationProperties.AutomationId="Attachments" x:Uid="MailPage_Attachments">
                             <ListView.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <ItemsWrapGrid Orientation="Horizontal" />
@@ -800,10 +798,10 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="ReplyBarForward" Grid.Column="2" Click="OnReplyBarForward" Background="Transparent" BorderThickness="0" Padding="10,8" VerticalAlignment="Center"
-                            AutomationProperties.Name="Forward" AutomationProperties.AutomationId="ReplyBarForward">
+                            x:Uid="MailPage_ReplyBarForward" AutomationProperties.AutomationId="ReplyBarForward">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE72D;" FontSize="14" />
-                            <TextBlock Text="Forward" />
+                            <TextBlock x:Uid="MailPage_ReplyBarForwardText" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -816,11 +814,11 @@
                     <StackPanel x:Name="BodyMessagePanel" Visibility="Collapsed" Margin="16" Spacing="10">
                         <TextBlock x:Name="BodyMessage" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="BodyMessage"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <Button x:Name="BodyRetry" Content="Try again" Visibility="Collapsed" Click="OnBodyRetry" AutomationProperties.AutomationId="BodyRetry" />
+                        <Button x:Name="BodyRetry" x:Uid="MailPage_TryAgain" Visibility="Collapsed" Click="OnBodyRetry" AutomationProperties.AutomationId="BodyRetry" />
                     </StackPanel>
                     <!-- While the text is on its way: three quiet lines (web MessageBody msg-loading). -->
                     <ContentControl x:Name="BodySkeleton" Visibility="Collapsed" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
-                                    AutomationProperties.AutomationId="BodySkeleton" AutomationProperties.Name="Loading the message">
+                                    AutomationProperties.AutomationId="BodySkeleton" x:Uid="MailPage_BodySkeleton">
                         <StackPanel x:Name="BodySkeletonBars" Spacing="10" Padding="16,18" VerticalAlignment="Top" Opacity="0.7">
                             <Grid Height="12">
                                 <Grid.ColumnDefinitions>
@@ -854,14 +852,14 @@
                 <TextBlock x:Name="ReaderFailedSubject" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                 <InfoBar x:Name="ReaderErrorBar" Severity="Error" IsOpen="True" IsClosable="False" AutomationProperties.AutomationId="ReaderErrorBar">
                     <InfoBar.ActionButton>
-                        <Button x:Name="ReaderErrorRetry" Content="Try again" Click="OnReaderRetry" AutomationProperties.AutomationId="ReaderErrorRetry" />
+                        <Button x:Name="ReaderErrorRetry" x:Uid="MailPage_TryAgain" Click="OnReaderRetry" AutomationProperties.AutomationId="ReaderErrorRetry" />
                     </InfoBar.ActionButton>
                 </InfoBar>
             </StackPanel>
 
             <StackPanel x:Name="ReaderEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
                 <Image Source="ms-appx:///Assets/Postern-256.png" Width="56" Height="56" Opacity="0.35" />
-                <TextBlock x:Name="ReaderEmptyText" Text="Select a conversation to read it" AutomationProperties.AutomationId="ReaderEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="ReaderEmptyText" x:Uid="MailPage_ReaderEmptyText" AutomationProperties.AutomationId="ReaderEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </Grid>
     </Grid>

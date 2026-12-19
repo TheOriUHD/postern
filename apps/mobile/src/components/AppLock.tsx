@@ -11,6 +11,7 @@ import { useClient } from "@/data/ClientProvider";
 import { getPrefs, setPrefs, subscribePrefs, usePref } from "@/data/prefs";
 import { useUpdateSettings } from "@/data/settings";
 import { deviceNoun } from "@/lib/device";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { motion } from "@/theme/tokens";
 
@@ -107,19 +108,19 @@ export function AppLock() {
         fadeOut();
         setPrefs({ appLock: false });
         void updateDevice({ appLock: false });
-        snack.show({ message: `App Lock was turned off because this ${deviceNoun()} has no passcode.`, duration: 6000 });
+        snack.show({ message: t("App Lock was turned off because this {device} has no passcode.", { device: deviceNoun() }), duration: 6000 });
         return;
       }
       const res = await LocalAuthentication.authenticateAsync({
-        promptMessage: "Unlock Postern",
-        cancelLabel: "Cancel",
+        promptMessage: t("Unlock Postern"),
+        cancelLabel: t("Cancel"),
         disableDeviceFallback: false,
       });
       if (res.success) {
         setLocked(false);
         fadeOut();
       } else if (res.error !== "user_cancel" && res.error !== "system_cancel" && res.error !== "app_cancel") {
-        setError(res.error === "lockout" ? "Too many tries. Unlock with your passcode." : "That didn't work. Try again.");
+        setError(res.error === "lockout" ? t("Too many tries. Unlock with your passcode.") : t("That didn't work. Try again."));
       }
     } finally {
       authenticating.current = false;
@@ -179,14 +180,14 @@ export function AppLock() {
       {locked ? (
         <>
           <Text variant="title2" accessibilityRole="header">
-            Postern is locked
+            {t("Postern is locked")}
           </Text>
           {error ? (
             <Text variant="subhead" tone="danger" style={styles.center} accessibilityLiveRegion="polite">
               {error}
             </Text>
           ) : null}
-          <Button title="Unlock" icon="faceId" onPress={() => void unlock()} style={styles.button} />
+          <Button title={t("Unlock")} icon="faceId" onPress={() => void unlock()} style={styles.button} />
         </>
       ) : null}
     </Animated.View>

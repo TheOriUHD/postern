@@ -18,6 +18,7 @@ import { usePref } from "@/data/prefs";
 import { BUILTIN_VIEWS, compareFolders, folderIcon } from "@/data/views";
 import { haptic } from "@/lib/haptics";
 import { useColumns } from "@/lib/columns";
+import { formatCount, plural, t } from "@/lib/i18n";
 import { bySortOrder } from "@/lib/sort";
 import { updatedText } from "@/lib/syncLabel";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -152,7 +153,7 @@ function sameFolders(a: Map<ID, FolderInfo[]>, b: Map<ID, FolderInfo[]>): boolea
 // ───────────────────────────────────────────────────────────── rows ──
 
 type Item =
-  | { kind: "row"; key: string; icon?: IconName; dot?: string; title: string; count: number; unit?: string; href?: Href; first: boolean; last: boolean; indent?: number; emphasize?: boolean; warn?: boolean }
+  | { kind: "row"; key: string; icon?: IconName; dot?: string; title: string; count: number; spoken?: string; href?: Href; first: boolean; last: boolean; indent?: number; emphasize?: boolean; warn?: boolean }
   | { kind: "mailbox"; key: string; mailbox: MailboxInfo; unread: number; collapsed: boolean }
   | { kind: "note"; key: string; mailboxId: ID; text: string; tone: "warn" | "error" }
   | { kind: "label"; key: string; title: string };
@@ -194,11 +195,11 @@ export default function Mailboxes() {
     <>
       <Stack.Screen
         options={{
-          headerLeft: () => <HeaderButton icon="settings" label="Settings" onPress={() => router.push("/settings")} />,
+          headerLeft: () => <HeaderButton icon="settings" label={t("Settings")} onPress={() => router.push("/settings")} />,
           headerRight: () => (
             <View style={styles.headerRight}>
-              <HeaderButton icon="search" label="Search" onPress={() => router.push("/search")} />
-              <HeaderButton icon="compose" label="New message" onPress={() => router.push("/compose")} />
+              <HeaderButton icon="search" label={t("Search")} onPress={() => router.push("/search")} />
+              <HeaderButton icon="compose" label={t("New message")} onPress={() => router.push("/compose")} />
             </View>
           ),
         }}
@@ -280,7 +281,7 @@ export function MailboxList({ onOpen: open, current, gutter = 0 }: { onOpen: (hr
               dot={item.dot}
               title={item.title}
               count={item.count}
-              unit={item.unit}
+              spoken={item.spoken}
               href={item.href}
               onOpen={open}
               first={item.first}
@@ -355,10 +356,10 @@ function buildItems(input: {
     const c = v.countKey ? counts?.views[v.countKey] : undefined;
     // Same rule as the web sidebar (viewCount): unread for these views, no counter for the others.
     const count = UNREAD_VIEWS.has(v.id) ? (c?.unread ?? 0) : 0;
-    views.push({ key: `v:${v.id}`, icon: BUILTIN_VIEWS[v.id]?.icon ?? "mail", title: v.label, count, unit: count ? "unread" : undefined, emphasize: v.id === "inbox", href: { pathname: "/list/[view]", params: { view: v.id, ...scope } } });
+    views.push({ key: `v:${v.id}`, icon: BUILTIN_VIEWS[v.id]?.icon ?? "mail", title: v.label, count, spoken: count ? t("{n} unread", { n: formatCount(count) }) : undefined, emphasize: v.id === "inbox", href: { pathname: "/list/[view]", params: { view: v.id, ...scope } } });
     if (v.id === "sent") {
-      views.push({ key: "v:drafts", icon: "drafts", title: "Drafts", count: draftCount, unit: draftCount === 1 ? "draft" : "drafts", href: "/drafts" });
-      if (outbox.scheduled + outbox.failed > 0) views.push({ key: "v:scheduled", icon: "scheduled", title: "Scheduled", count: outbox.failed > 0 ? outbox.failed : outbox.scheduled, unit: outbox.failed > 0 ? "couldn't be sent" : outbox.scheduled === 1 ? "item" : "items", warn: outbox.failed > 0, href: "/scheduled" });
+      views.push({ key: "v:drafts", icon: "drafts", title: t("Drafts"), count: draftCount, spoken: plural(draftCount, "{n} draft", "{n} drafts"), href: "/drafts" });
+      if (outbox.scheduled + outbox.failed > 0) views.push({ key: "v:scheduled", icon: "scheduled", title: t("Scheduled"), count: outbox.failed > 0 ? outbox.failed : outbox.scheduled, spoken: outbox.failed > 0 ? plural(outbox.failed, "{n} couldn't be sent", "{n} couldn't be sent") : plural(outbox.scheduled, "{n} item", "{n} items"), warn: outbox.failed > 0, href: "/scheduled" });
     }
   }
   out.push(...groupRows(views));
@@ -370,11 +371,11 @@ function buildItems(input: {
     const note: Item | null = m.problem && (m.tone === "warn" || m.tone === "error") ? { kind: "note", key: `n:${m.id}`, mailboxId: m.id, text: m.problem, tone: m.tone } : null;
     if (!isCollapsed) {
       const list = folders.get(m.id) ?? [];
-      if (!list.length) out.push(...groupRows([{ key: `nf:${m.id}`, icon: "folder", title: "No folders yet", count: 0 }]));
+      if (!list.length) out.push(...groupRows([{ key: `nf:${m.id}`, icon: "folder", title: t("No folders yet"), count: 0 }]));
       else
         out.push(
           ...groupRows(
-            list.map((f) => ({ key: `f:${f.id}`, icon: folderIcon(f.role), title: f.name, indent: f.depth, count: f.unread, unit: "unread", href: { pathname: "/list/[view]", params: { view: `folder:${f.id}` } } })),
+            list.map((f) => ({ key: `f:${f.id}`, icon: folderIcon(f.role), title: f.name, indent: f.depth, count: f.unread, spoken: t("{n} unread", { n: formatCount(f.unread) }), href: { pathname: "/list/[view]", params: { view: `folder:${f.id}` } } })),
           ),
         );
     }
@@ -382,8 +383,11 @@ function buildItems(input: {
   }
 
   if (tags.length) {
-    out.push({ kind: "label", key: "l:tags", title: "Tags" });
-    out.push(...groupRows(tags.map((t) => ({ key: `t:${t.id}`, dot: t.color, title: t.name, count: counts?.tags[t.id]?.unread ?? 0, unit: "unread", href: { pathname: "/list/[view]", params: { view: `tag:${t.id}` } } }))));
+    out.push({ kind: "label", key: "l:tags", title: t("Tags") });
+    out.push(...groupRows(tags.map((tag) => {
+          const unread = counts?.tags[tag.id]?.unread ?? 0;
+          return { key: `t:${tag.id}`, dot: tag.color, title: tag.name, count: unread, spoken: t("{n} unread", { n: formatCount(unread) }), href: { pathname: "/list/[view]", params: { view: `tag:${tag.id}` } } };
+        })));
   }
   return out;
 }
@@ -399,7 +403,7 @@ const SpaceChips = memo(function SpaceChips({ spaces, selected, onSelect }: { sp
   return (
     // scrollsToTop off: a second scroll view claiming it would stop the status-bar tap from scrolling the list.
     <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.spaces} accessibilityRole="tablist">
-      <Chip label="All mailboxes" icon="space" selected={!selected} onPress={() => pick(null)} />
+      <Chip label={t("All mailboxes")} icon="space" selected={!selected} onPress={() => pick(null)} />
       {spaces.map((s) => (
         <Chip key={s.id} label={s.icon && /\p{Extended_Pictographic}/u.test(s.icon) ? `${s.icon} ${s.name}` : s.name} color={s.color} selected={selected === s.id} onPress={() => pick(s.id)} />
       ))}
@@ -413,12 +417,12 @@ function AddFirstMailbox({ onAdd }: { onAdd: () => void }) {
     <View style={[styles.addCard, { backgroundColor: p.surface }]}>
       <Icon name="mail" size={28} color={p.accent} />
       <Text variant="headline" style={styles.center}>
-        Add your first mailbox
+        {t("Add your first mailbox")}
       </Text>
       <Text variant="subhead" tone="secondary" style={styles.center}>
-        Connect a mail account and your conversations show up here.
+        {t("Connect a mail account and your conversations show up here.")}
       </Text>
-      <Button title="Add mailbox" kind="tinted" onPress={onAdd} style={styles.addButton} />
+      <Button title={t("Add mailbox")} kind="tinted" onPress={onAdd} style={styles.addButton} />
     </View>
   );
 }
@@ -435,7 +439,7 @@ function SectionLabel({ title }: { title: string }) {
 function SectionNote({ text, tone, onPress }: { text: string; tone: "warn" | "error"; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityHint="Opens the mailbox's settings" style={({ pressed }) => [styles.note, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityHint={t("Opens the mailbox's settings")} style={({ pressed }) => [styles.note, pressed && styles.pressed]}>
       <Text variant="footnote" style={{ color: tone === "error" ? p.danger : p.warning }}>
         {text}
       </Text>
@@ -454,20 +458,20 @@ function StatusFooter({ bottom, troubled }: { bottom: number; troubled: number }
   const fmt = useDateFormat();
   const [, tick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
   }, []);
   const text = demo
-    ? "Demo mode · sample mail, nothing is sent"
+    ? t("Demo mode · sample mail, nothing is sent")
     : connection.status === "offline"
-      ? "Showing saved mail"
+      ? t("Showing saved mail")
       : troubled > 0
-        ? `${troubled} mailbox${troubled === 1 ? " can't" : "es can't"} update`
+        ? plural(troubled, "{n} mailbox can't update", "{n} mailboxes can't update")
         : connection.syncing
-        ? "Checking for mail…"
+        ? t("Checking for mail…")
         : connection.lastSyncAt
           ? updatedText(new Date(connection.lastSyncAt), fmt)
-          : "Connecting…";
+          : t("Connecting…");
   return (
     <Text variant="footnote" tone="secondary" style={[styles.footer, { marginBottom: bottom + space.xxl }, !demo && connection.status !== "offline" && troubled > 0 && { color: p.warning }]} accessibilityLiveRegion="polite">
       {text}
@@ -480,7 +484,7 @@ const SidebarRow = memo(function SidebarRow({
   dot,
   title,
   count,
-  unit,
+  spoken,
   href,
   onOpen,
   first,
@@ -494,7 +498,7 @@ const SidebarRow = memo(function SidebarRow({
   dot?: string;
   title: string;
   count: number;
-  unit?: string;
+  spoken?: string;
   href?: Href;
   onOpen: (href: Href) => void;
   first: boolean;
@@ -512,7 +516,7 @@ const SidebarRow = memo(function SidebarRow({
       disabled={!href}
       accessibilityRole={href ? "button" : "text"}
       accessibilityState={{ selected: active }}
-      accessibilityLabel={count > 0 ? `${title}, ${count}${unit ? ` ${unit}` : ""}` : title}
+      accessibilityLabel={count > 0 ? t("{title}, {count}", { title, count: spoken ?? formatCount(count) }) : title}
       android_ripple={{ color: p.fill }}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.fill : active ? p.accentSoft : p.surface }, first && styles.first, last && styles.last]}
     >
@@ -551,8 +555,12 @@ const MailboxHeader = memo(function MailboxHeader({
         style={({ pressed }) => [styles.mbTitle, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityState={{ selected: active }}
-        accessibilityLabel={`${mailbox.name} inbox${unread ? `, ${unread} unread` : ""}, ${mailbox.problem ?? mailbox.subtitle}`}
-        accessibilityHint={mailbox.attention ? "This mailbox needs your attention" : undefined}
+        accessibilityLabel={
+          unread
+            ? t("{name} inbox, {unread} unread, {status}", { name: mailbox.name, unread: formatCount(unread), status: mailbox.problem ?? mailbox.subtitle })
+            : t("{name} inbox, {status}", { name: mailbox.name, status: mailbox.problem ?? mailbox.subtitle })
+        }
+        accessibilityHint={mailbox.attention ? t("This mailbox needs your attention") : undefined}
       >
         <Dot color={mailbox.color} size={10} />
         {/* A section header: the address, and the provider underneath. Trouble is the section's footer. */}
@@ -570,7 +578,7 @@ const MailboxHeader = memo(function MailboxHeader({
         onPress={() => onToggle(mailbox.id)}
         style={({ pressed }) => [styles.disclosure, pressed && styles.pressed]}
         accessibilityRole="button"
-        accessibilityLabel={collapsed ? `Show folders of ${mailbox.email}` : `Hide folders of ${mailbox.email}`}
+        accessibilityLabel={collapsed ? t("Show folders of {email}", { email: mailbox.email }) : t("Hide folders of {email}", { email: mailbox.email })}
         accessibilityState={{ expanded: !collapsed }}
       >
         {/* iOS convention: a chevron that points right while closed and down while open. */}

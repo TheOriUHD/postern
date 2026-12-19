@@ -1,12 +1,13 @@
 using Microsoft.Win32;
 using Postern.Core.Desktop;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services.Desktop;
 
 /// <summary>
 /// What Postern writes to the registry, all under HKEY_CURRENT_USER and nothing else:
 ///
-///   Software\Classes\Postern.mailto                (default) "Postern mail link", "URL Protocol" ""
+///   Software\Classes\Postern.mailto                (default) Loc.Get("Registration_MailLink"), "URL Protocol" ""
 ///   Software\Classes\Postern.mailto\DefaultIcon     (default) "&lt;exe&gt;",0
 ///   Software\Classes\Postern.mailto\shell\open\command  (default) "&lt;exe&gt;" "%1"
 ///   Software\Postern\Capabilities                  ApplicationName "Postern", ApplicationDescription, ApplicationIcon
@@ -49,12 +50,12 @@ public static class Registration
         {
             var exe = Exe;
             var changed = 0;
-            changed += Set($@"Software\Classes\{ProgId}", "", "Postern mail link");
+            changed += Set($@"Software\Classes\{ProgId}", "", Loc.Get("Registration_MailLink"));
             changed += Set($@"Software\Classes\{ProgId}", "URL Protocol", "");
             changed += Set($@"Software\Classes\{ProgId}\DefaultIcon", "", $"\"{exe}\",0");
             changed += Set($@"Software\Classes\{ProgId}\shell\open\command", "", DesktopRules.Command(exe, "\"%1\""));
             changed += Set(CapabilitiesKey, "ApplicationName", "Postern");
-            changed += Set(CapabilitiesKey, "ApplicationDescription", "Mail for all your mailboxes, kept on your own Hub.");
+            changed += Set(CapabilitiesKey, "ApplicationDescription", Loc.Get("Registration_Description"));
             changed += Set(CapabilitiesKey, "ApplicationIcon", $"\"{exe}\",0");
             changed += Set(CapabilitiesKey + @"\URLAssociations", "mailto", ProgId);
             changed += Set(@"Software\RegisteredApplications", AppName, CapabilitiesKey);

@@ -9,6 +9,7 @@ using Postern.Core.Json;
 using Postern.Core.Models;
 using Postern.Core.Settings;
 using Windows.System;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -60,7 +61,7 @@ internal sealed record Discover(string Email, string Provider, string ProviderLa
 /// </summary>
 internal sealed class AddMailboxDialog
 {
-    public const string GoogleNeedsHub = "Connecting Google needs your Hub, which can't be reached right now";
+    public static string GoogleNeedsHub => Loc.Get("AddMailbox_GoogleNeedsHub");
 
     private enum Step { Email, Method, Password, Token, Device, Browser, Done }
 
@@ -88,7 +89,7 @@ internal sealed class AddMailboxDialog
     private AddMailboxDialog(SettingsContext ctx)
     {
         _ctx = ctx;
-        _d = SettingsUi.Dialog("Add a mailbox", new StackPanel(), "", width: 460);
+        _d = SettingsUi.Dialog(Loc.Get("AddMailbox_Title"), new StackPanel(), "", width: 460);
         _host = (ScrollViewer)_d.Content;
         AutomationProperties.SetAutomationId(_d, "add-mailbox-dialog");
         _d.PrimaryButtonClick += (s, a) =>
@@ -229,7 +230,7 @@ internal sealed class AddMailboxDialog
         var addr = address.Trim();
         if (!SettingsValidation.IsValidEmail(addr))
         {
-            _err = ("Enter a full email address", "For example name@example.com.", false);
+            _err = (Loc.Get("AddMailbox_EnterEmailTitle"), Loc.Get("AddMailbox_EnterEmailBody"), false);
             Render();
             return;
         }
@@ -273,7 +274,7 @@ internal sealed class AddMailboxDialog
         var domain = address[(address.LastIndexOf('@') + 1)..].ToLowerInvariant();
         if (domain is "gmail.com" or "googlemail.com")
         {
-            _err = ("Your Hub can't be reached", GoogleNeedsHub + ".", false);
+            _err = (Loc.Get("AddMailbox_HubUnreachableTitle"), GoogleNeedsHub + ".", false);
             Render();
             return;
         }
@@ -282,7 +283,7 @@ internal sealed class AddMailboxDialog
         _username = address;
         _advanced = true;
         GoTo(Step.Password, new Discover(address, "imap", domain, ["password"], null, null, null, null, null,
-            "Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This device connects to the mail server itself and passes the sign-in on to your Hub later."));
+            Loc.Get("AddMailbox_OfflineHelp")));
     }
 
     private async Task ChooseAsync(Discover d, string m)
@@ -300,7 +301,7 @@ internal sealed class AddMailboxDialog
         }
         if (m == "oauth" && HubOffline)
         {
-            _err = ("Your Hub can't be reached", GoogleNeedsHub + ".", false);
+            _err = (Loc.Get("AddMailbox_HubUnreachableTitle"), GoogleNeedsHub + ".", false);
             Render();
             return;
         }
@@ -396,13 +397,13 @@ internal sealed class AddMailboxDialog
                 }
                 if (status == "expired")
                 {
-                    _deviceStatus = "The code expired. Start again to get a new one.";
+                    _deviceStatus = Loc.Get("AddMailbox_CodeExpired");
                     Render();
                     return;
                 }
                 if (status == "error")
                 {
-                    _deviceStatus = SettingsText.Readable(ServerCfg.Str(s, "message")) ?? "Microsoft didn't allow access. Start again to get a new code.";
+                    _deviceStatus = SettingsText.Readable(ServerCfg.Str(s, "message")) ?? Loc.Get("AddMailbox_MicrosoftDenied");
                     Render();
                     return;
                 }
@@ -499,7 +500,7 @@ internal sealed class AddMailboxDialog
             }
             if (_closed) return;
             _busy = false;
-            _err = SettingsKit.IsTimeout(e) ? ("That didn't work", "That took too long. Check your connection and try again.", false) : ErrText(e);
+            _err = SettingsKit.IsTimeout(e) ? (Loc.Get("AddMailbox_DidntWorkTitle"), Loc.Get("AddMailbox_TookTooLong"), false) : ErrText(e);
             onError?.Invoke(e);
             Render();
         }
@@ -526,31 +527,31 @@ internal sealed class AddMailboxDialog
 
     private (string Title, string Body, bool Admin) ErrText(Exception e)
     {
-        if (SettingsText.IsHubUnreachable(e)) return ("Your Hub can't be reached", "This step needs your Hub. Mail keeps working on this device. Try again once it's back.", false);
+        if (SettingsText.IsHubUnreachable(e)) return (Loc.Get("AddMailbox_HubUnreachableTitle"), Loc.Get("AddMailbox_NeedsHubBody"), false);
         if (e is PosternApiException a)
         {
-            if (a.Code == "auth_failed") return ("The sign-in was rejected", SettingsText.Readable(a.Message) ?? "Check the password. Many providers need an app password when two-step verification is on.", false);
-            if (a.Code == "provider_error") return ("The mail server didn't answer", SettingsText.Readable(a.Message) ?? "Check the server settings below and try again.", false);
+            if (a.Code == "auth_failed") return (Loc.Get("AddMailbox_AuthFailedTitle"), SettingsText.Readable(a.Message) ?? Loc.Get("AddMailbox_AuthFailedBody"), false);
+            if (a.Code == "provider_error") return (Loc.Get("AddMailbox_ProviderErrorTitle"), SettingsText.Readable(a.Message) ?? Loc.Get("AddMailbox_ProviderErrorBody"), false);
             if (a.Code == "not_configured")
-                return ("This way of signing in isn't set up on your Hub",
-                    IsAdmin ? "Add the Google or Microsoft app details in Settings → Admin, then try again." : "Ask the admin of your Hub to set it up, or use an app password instead.", IsAdmin);
+                return (Loc.Get("AddMailbox_NotConfiguredTitle"),
+                    IsAdmin ? Loc.Get("AddMailbox_NotConfiguredAdmin") : Loc.Get("AddMailbox_NotConfiguredUser"), IsAdmin);
         }
-        return ("That didn't work", SettingsText.ErrorText(e), false);
+        return (Loc.Get("AddMailbox_DidntWorkTitle"), SettingsText.ErrorText(e), false);
     }
 
     private static string MethodLabel(Discover d, string m)
     {
         if (d.Provider == "microsoft")
         {
-            if (m == "oauth") return "Sign in with Microsoft";
-            if (m == "oauth_device" && d.AuthMethods.Contains("oauth")) return "Sign in with Microsoft using a code";
+            if (m == "oauth") return Loc.Get("AddMailbox_SignInMicrosoft");
+            if (m == "oauth_device" && d.AuthMethods.Contains("oauth")) return Loc.Get("AddMailbox_SignInMicrosoftCode");
         }
         return m switch
         {
-            "oauth" => "Sign in with Google",
-            "oauth_device" => "Sign in with Microsoft",
-            "password" => "Use a password",
-            "token" => "Use an API token",
+            "oauth" => Loc.Get("AddMailbox_SignInGoogle"),
+            "oauth_device" => Loc.Get("AddMailbox_SignInMicrosoft"),
+            "password" => Loc.Get("AddMailbox_UsePassword"),
+            "token" => Loc.Get("AddMailbox_UseToken"),
             _ => m,
         };
     }
@@ -563,19 +564,19 @@ internal sealed class AddMailboxDialog
         var info = _provider is null ? null : ProviderMarks.Info(_provider);
         _d.Title = _step switch
         {
-            Step.Email => info is not null && _provider != "other" ? $"Connect {info.Name}" : "Add a mailbox",
-            Step.Done => "Mailbox added",
-            _ => $"Connect {_disc?.ProviderLabel}",
+            Step.Email => info is not null && _provider != "other" ? Loc.Format("AddMailbox_ConnectProvider", info.Name) : Loc.Get("AddMailbox_Title"),
+            Step.Done => Loc.Get("AddMailbox_Added"),
+            _ => Loc.Format("AddMailbox_ConnectProvider", _disc?.ProviderLabel ?? ""),
         };
         _focus = null;
         var root = new StackPanel { Spacing = 14 };
-        if (_step == Step.Email && _provider is null) root.Children.Add(SettingsUi.Text("Where does your mail live? You can add more mailboxes later."));
+        if (_step == Step.Email && _provider is null) root.Children.Add(SettingsUi.Text(Loc.Get("AddMailbox_WhereLives")));
         if (_err is { } err)
         {
             Button? admin = null;
             if (err.Admin)
             {
-                admin = new Button { Content = "Open provider settings" };
+                admin = new Button { Content = Loc.Get("AddMailbox_OpenProviderSettings") };
                 AutomationProperties.SetAutomationId(admin, "add-mailbox-open-admin");
                 admin.Click += (_, _) =>
                 {
@@ -624,7 +625,7 @@ internal sealed class AddMailboxDialog
 
     private void UpdateButtons()
     {
-        string primary = "", secondary = "Back", close = "Cancel";
+        string primary = "", secondary = Loc.Get("AddMailbox_Back"), close = Loc.Get("AddMailbox_Cancel");
         var enabled = !_busy;
         switch (_step)
         {
@@ -634,27 +635,27 @@ internal sealed class AddMailboxDialog
             case Step.Email when _provider is "google" or "microsoft":
                 break;
             case Step.Email:
-                primary = "Continue";
+                primary = Loc.Get("AddMailbox_Continue");
                 enabled = !_busy && _email.Trim().Length > 0;
                 break;
             case Step.Method:
             case Step.Device:
                 break;
             case Step.Browser:
-                primary = "Open the sign-in page again";
+                primary = Loc.Get("AddMailbox_OpenSignInAgain");
                 enabled = !_busy && !HubOffline;
                 break;
             case Step.Password:
-                primary = _busy ? "Checking the connection…" : "Connect";
+                primary = _busy ? Loc.Get("AddMailbox_Checking") : Loc.Get("AddMailbox_Connect");
                 enabled = !_busy && _password.Length > 0;
                 break;
             case Step.Token:
-                primary = "Connect";
+                primary = Loc.Get("AddMailbox_Connect");
                 enabled = !_busy && _token.Trim().Length > 0;
                 break;
             case Step.Done:
-                primary = "Done";
-                secondary = "Add another";
+                primary = Loc.Get("AddMailbox_Done");
+                secondary = Loc.Get("AddMailbox_AddAnother");
                 close = "";
                 break;
         }
@@ -687,7 +688,7 @@ internal sealed class AddMailboxDialog
         _focus = box;
         if (info.Id is "google" or "microsoft")
         {
-            var text = info.Id == "google" ? "Sign in with Google" : "Sign in with Microsoft";
+            var text = info.Id == "google" ? Loc.Get("AddMailbox_SignInGoogle") : Loc.Get("AddMailbox_SignInMicrosoft");
             var b = ProviderMarks.BrandButton(info.Id, text, out _, out var ring, "add-mailbox-signin");
             ring.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
             b.IsEnabled = !_busy && _email.Trim().Length > 0;
@@ -729,7 +730,7 @@ internal sealed class AddMailboxDialog
     {
         if (!string.IsNullOrEmpty(d.Help)) root.Children.Add(SettingsUi.Caption(d.Help));
         var list = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetName(list, "Ways to sign in");
+        AutomationProperties.SetName(list, Loc.Get("AddMailbox_WaysToSignIn"));
         for (var i = 0; i < d.AuthMethods.Count; i++)
         {
             var m = d.AuthMethods[i];
@@ -742,7 +743,7 @@ internal sealed class AddMailboxDialog
             if (needsHub) note = SettingsUi.Caption(GoogleNeedsHub);
             else if (i == 0)
             {
-                note = SettingsUi.Caption("Recommended");
+                note = SettingsUi.Caption(Loc.Get("AddMailbox_Recommended"));
                 note.Foreground = SettingsUi.Res("AccentTextFillColorPrimaryBrush");
             }
             var texts = SettingsUi.VStack(0, name, note);
@@ -782,7 +783,7 @@ internal sealed class AddMailboxDialog
     private void RenderDevice(StackPanel root)
     {
         if (_flow is not { } f) return;
-        root.Children.Add(SettingsUi.Text("Open Microsoft's sign-in page and enter this code:"));
+        root.Children.Add(SettingsUi.Text(Loc.Get("AddMailbox_DeviceInstruction")));
         var code = new TextBlock
         {
             Text = f.UserCode,
@@ -793,11 +794,11 @@ internal sealed class AddMailboxDialog
             IsTextSelectionEnabled = true,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        AutomationProperties.SetName(code, "Code");
+        AutomationProperties.SetName(code, Loc.Get("AddMailbox_Code"));
         AutomationProperties.SetAutomationId(code, "add-mailbox-device-code");
         root.Children.Add(SettingsUi.CardBorder(code, new Thickness(16, 14, 16, 14)));
-        var copy = SettingsUi.Button("Copy code", () => _ctx.Copy(f.UserCode, "Code copied"), glyph: Glyphs.Copy, id: "add-mailbox-copy-code");
-        var open = SettingsUi.Button("Open microsoft.com/devicelogin", () => _ctx.OpenUrl(f.VerificationUri), ButtonKind.Accent, Glyphs.OpenInNew, "add-mailbox-open-devicelogin");
+        var copy = SettingsUi.Button(Loc.Get("AddMailbox_CopyCode"), () => _ctx.Copy(f.UserCode, Loc.Get("AddMailbox_CodeCopied")), glyph: Glyphs.Copy, id: "add-mailbox-copy-code");
+        var open = SettingsUi.Button(Loc.Get("AddMailbox_OpenDeviceLogin"), () => _ctx.OpenUrl(f.VerificationUri), ButtonKind.Accent, Glyphs.OpenInNew, "add-mailbox-open-devicelogin");
         var row = SettingsUi.HStack(8, copy, open);
         row.HorizontalAlignment = HorizontalAlignment.Center;
         root.Children.Add(row);
@@ -809,7 +810,7 @@ internal sealed class AddMailboxDialog
             t.Foreground = SettingsUi.Res("SystemFillColorCriticalBrush");
             wait = t;
         }
-        else wait = SettingsUi.HStack(8, new ProgressRing { Width = 16, Height = 16, IsActive = true }, SettingsUi.Caption("Waiting for you to finish on Microsoft's site…"));
+        else wait = SettingsUi.HStack(8, new ProgressRing { Width = 16, Height = 16, IsActive = true }, SettingsUi.Caption(Loc.Get("AddMailbox_WaitingMicrosoft")));
         if (wait is FrameworkElement fw) fw.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetLiveSetting(wait, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         AutomationProperties.SetAutomationId(wait, "add-mailbox-device-status");
@@ -822,15 +823,15 @@ internal sealed class AddMailboxDialog
         icon.Foreground = SettingsUi.Res("AccentTextFillColorPrimaryBrush");
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         root.Children.Add(icon);
-        var t = SettingsUi.Text($"Finish signing in to {d.ProviderLabel} in your browser.", "BodyStrongTextBlockStyle");
+        var t = SettingsUi.Text(Loc.Format("AddMailbox_FinishInBrowser", d.ProviderLabel), "BodyStrongTextBlockStyle");
         t.TextAlignment = TextAlignment.Center;
         t.HorizontalAlignment = HorizontalAlignment.Center;
         root.Children.Add(t);
-        var h = SettingsUi.Caption($"Your Hub keeps the sign-in, and {d.Email} appears here as soon as it's connected.");
+        var h = SettingsUi.Caption(Loc.Format("AddMailbox_HubKeepsSignIn", d.Email));
         h.TextAlignment = TextAlignment.Center;
         h.HorizontalAlignment = HorizontalAlignment.Center;
         root.Children.Add(h);
-        var wait = SettingsUi.HStack(8, new ProgressRing { Width = 16, Height = 16, IsActive = true }, SettingsUi.Caption("Waiting for your browser…"));
+        var wait = SettingsUi.HStack(8, new ProgressRing { Width = 16, Height = 16, IsActive = true }, SettingsUi.Caption(Loc.Get("AddMailbox_WaitingBrowser")));
         wait.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetAutomationId(wait, "add-mailbox-browser-wait");
         root.Children.Add(wait);
@@ -844,13 +845,13 @@ internal sealed class AddMailboxDialog
             Button? create = null;
             if (d.AppPasswordUrl is { Length: > 0 } url)
             {
-                create = SettingsUi.Button("Create an app password", () => _ctx.OpenUrl(url), glyph: Glyphs.OpenInNew, id: "add-mailbox-app-password");
+                create = SettingsUi.Button(Loc.Get("AddMailbox_CreateAppPassword"), () => _ctx.OpenUrl(url), glyph: Glyphs.OpenInNew, id: "add-mailbox-app-password");
             }
             var bar = SettingsUi.Info(null, d.Help, InfoBarSeverity.Informational, id: "add-mailbox-help", action: create);
             bar.IconSource = new FontIconSource { Glyph = Glyphs.Key };
             root.Children.Add(bar);
         }
-        var label = d.AppPasswordUrl is { Length: > 0 } ? "App password" : "Password";
+        var label = d.AppPasswordUrl is { Length: > 0 } ? Loc.Get("AddMailbox_AppPassword") : Loc.Get("AddMailbox_Password");
         var pw = new PasswordBox { Password = _password };
         AutomationProperties.SetName(pw, label);
         AutomationProperties.SetAutomationId(pw, "add-mailbox-password");
@@ -867,24 +868,24 @@ internal sealed class AddMailboxDialog
         _focus = pw;
 
         var name = new TextBox { Text = _displayName, PlaceholderText = _ctx.State.User?.Name ?? "" };
-        AutomationProperties.SetName(name, "Your name on outgoing mail");
+        AutomationProperties.SetName(name, Loc.Get("AddMailbox_YourName"));
         AutomationProperties.SetAutomationId(name, "add-mailbox-name");
         name.TextChanged += (_, _) => _displayName = name.Text;
         Enter(name, () =>
         {
             if (!_busy && _password.Length > 0) _ = SubmitPasswordAsync(d);
         });
-        root.Children.Add(SettingsKit.Field("Your name on outgoing mail", name));
+        root.Children.Add(SettingsKit.Field(Loc.Get("AddMailbox_YourName"), name));
 
         var user = new TextBox { Text = _username, IsSpellCheckEnabled = false };
-        AutomationProperties.SetName(user, "Username");
+        AutomationProperties.SetName(user, Loc.Get("AddMailbox_Username"));
         AutomationProperties.SetAutomationId(user, "add-mailbox-username");
         user.TextChanged += (_, _) => _username = user.Text;
         var adv = SettingsUi.VStack(14,
-            SettingsKit.Field("Username", user),
-            ServerFields("Incoming (IMAP)", _imap, "add-mailbox-imap", "imap.example.com"),
-            ServerFields("Outgoing (SMTP)", _smtp, "add-mailbox-smtp", "smtp.example.com"));
-        root.Children.Add(Advanced("Server settings", adv, "add-mailbox-server-settings"));
+            SettingsKit.Field(Loc.Get("AddMailbox_Username"), user),
+            ServerFields(Loc.Get("AddMailbox_Incoming"), _imap, "add-mailbox-imap", "imap.example.com"),
+            ServerFields(Loc.Get("AddMailbox_Outgoing"), _smtp, "add-mailbox-smtp", "smtp.example.com"));
+        root.Children.Add(Advanced(Loc.Get("AddMailbox_ServerSettings"), adv, "add-mailbox-server-settings"));
     }
 
     private Expander Advanced(string header, UIElement content, string id)
@@ -906,17 +907,17 @@ internal sealed class AddMailboxDialog
     private static StackPanel ServerFields(string label, ServerCfg cfg, string id, string placeholder)
     {
         var host = new TextBox { Text = cfg.Host, PlaceholderText = placeholder, IsSpellCheckEnabled = false, MinWidth = 180 };
-        AutomationProperties.SetName(host, $"{label} host");
+        AutomationProperties.SetName(host, Loc.Format("AddMailbox_ServerHost", label));
         AutomationProperties.SetAutomationId(host, id + "-host");
         host.TextChanged += (_, _) => cfg.Host = host.Text;
         var port = new NumberBox { Value = cfg.Port, Minimum = 1, Maximum = 65535, Width = 96, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden };
-        AutomationProperties.SetName(port, $"{label} port");
+        AutomationProperties.SetName(port, Loc.Format("AddMailbox_ServerPort", label));
         AutomationProperties.SetAutomationId(port, id + "-port");
         port.ValueChanged += (_, e) =>
         {
             if (!double.IsNaN(e.NewValue)) cfg.Port = (int)e.NewValue;
         };
-        var security = SettingsUi.Choice([("tls", "TLS"), ("starttls", "STARTTLS"), ("none", "None")], cfg.Security, v => cfg.Security = v, $"{label} security", id + "-security", 120);
+        var security = SettingsUi.Choice([("tls", "TLS"), ("starttls", "STARTTLS"), ("none", Loc.Get("AddMailbox_SecurityNone"))], cfg.Security, v => cfg.Security = v, Loc.Format("AddMailbox_ServerSecurity", label), id + "-security", 120);
         var g = new Grid { ColumnSpacing = 8 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -934,12 +935,12 @@ internal sealed class AddMailboxDialog
         if (!string.IsNullOrEmpty(d.Help)) root.Children.Add(SettingsUi.Caption(d.Help));
         if (d.AppPasswordUrl is { Length: > 0 } url)
         {
-            var b = SettingsUi.Button("Create a token", () => _ctx.OpenUrl(url), glyph: Glyphs.OpenInNew, id: "add-mailbox-create-token");
+            var b = SettingsUi.Button(Loc.Get("AddMailbox_CreateToken"), () => _ctx.OpenUrl(url), glyph: Glyphs.OpenInNew, id: "add-mailbox-create-token");
             b.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(b);
         }
         var token = new TextBox { Text = _token, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"), IsSpellCheckEnabled = false };
-        AutomationProperties.SetName(token, "API token");
+        AutomationProperties.SetName(token, Loc.Get("AddMailbox_ApiToken"));
         AutomationProperties.SetAutomationId(token, "add-mailbox-token");
         token.TextChanged += (_, _) =>
         {
@@ -950,13 +951,13 @@ internal sealed class AddMailboxDialog
         {
             if (!_busy && _token.Trim().Length > 0) _ = SubmitTokenAsync(d);
         });
-        root.Children.Add(SettingsKit.Field("API token", token));
+        root.Children.Add(SettingsKit.Field(Loc.Get("AddMailbox_ApiToken"), token));
         _focus = token;
         var session = new TextBox { Text = _sessionUrl, IsSpellCheckEnabled = false };
-        AutomationProperties.SetName(session, "Server address (JMAP session URL)");
+        AutomationProperties.SetName(session, Loc.Get("AddMailbox_ServerAddressJmap"));
         AutomationProperties.SetAutomationId(session, "add-mailbox-session-url");
         session.TextChanged += (_, _) => _sessionUrl = session.Text;
-        root.Children.Add(Advanced("Server address", SettingsKit.Field("Server address (JMAP session URL)", session), "add-mailbox-server-address"));
+        root.Children.Add(Advanced(Loc.Get("AddMailbox_ServerAddress"), SettingsKit.Field(Loc.Get("AddMailbox_ServerAddressJmap"), session), "add-mailbox-server-address"));
         if (_busy) root.Children.Add(SettingsUi.Spinner(18));
     }
 
@@ -980,20 +981,20 @@ internal sealed class AddMailboxDialog
             Child = check,
         };
         root.Children.Add(circle);
-        var title = SettingsUi.Text($"{mb?.Email ?? ""} is connected", "SubtitleTextBlockStyle");
+        var title = SettingsUi.Text(Loc.Format("AddMailbox_IsConnected", mb?.Email ?? ""), "SubtitleTextBlockStyle");
         title.TextAlignment = TextAlignment.Center;
         title.HorizontalAlignment = HorizontalAlignment.Center;
         root.Children.Add(title);
-        var hint = SettingsUi.Caption(done ? "All caught up. New mail arrives here and on your other devices." : "Your mail is downloading. You can start now; older messages keep arriving.");
+        var hint = SettingsUi.Caption(done ? Loc.Get("AddMailbox_AllCaughtUp") : Loc.Get("AddMailbox_Downloading"));
         hint.TextAlignment = TextAlignment.Center;
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         root.Children.Add(hint);
         var bar = new ProgressBar { Minimum = 0, Maximum = 100, Value = done ? 100 : pct, Height = 6 };
         if (SettingsValidation.HexColor(mb?.Color) is not null) bar.Foreground = SettingsUi.BrushOf(mb!.Color);
-        AutomationProperties.SetName(bar, "Download progress");
+        AutomationProperties.SetName(bar, Loc.Get("AddMailbox_DownloadProgress"));
         AutomationProperties.SetAutomationId(bar, "add-mailbox-progress");
         root.Children.Add(bar);
-        var status = SettingsUi.Caption(done ? "Up to date" : $"{pct}% downloaded");
+        var status = SettingsUi.Caption(done ? Loc.Get("AddMailbox_UpToDate") : Loc.Format("AddMailbox_PercentDownloaded", pct));
         status.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         root.Children.Add(status);

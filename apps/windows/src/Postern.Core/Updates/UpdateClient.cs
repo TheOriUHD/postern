@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Updates;
 
@@ -64,9 +65,9 @@ public static class UpdateRules
     public static void Verify(UpdateFile f, string publicKey = UpdateSignature.PublicKey)
     {
         if (string.IsNullOrEmpty(f.Sig))
-            throw new UpdateException("The update isn't signed, so Postern didn't download it.", $"{f.Name}: no signature in the manifest");
+            throw new UpdateException(Loc.Get("Update_NotSigned"), $"{f.Name}: no signature in the manifest");
         if (!UpdateSignature.Verify(f, publicKey))
-            throw new UpdateException("The update isn't signed by Postern, so it wasn't downloaded.", $"{f.Name}: signature does not verify");
+            throw new UpdateException(Loc.Get("Update_BadSignature"), $"{f.Name}: signature does not verify");
     }
 
     /// <summary>The sha512 (base64) of a file.</summary>
@@ -109,20 +110,20 @@ public sealed class UpdateClient(HttpClient http, Uri feedBase, string publicKey
         }
         catch (HttpRequestException e)
         {
-            throw new UpdateException("Postern couldn't reach the update server.", $"{uri}: {e.Message}", e);
+            throw new UpdateException(Loc.Get("Update_Unreachable"), $"{uri}: {e.Message}", e);
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new UpdateException("The update server didn't answer in time.", $"{uri}: timeout", e);
+            throw new UpdateException(Loc.Get("Update_ServerTimeout"), $"{uri}: timeout", e);
         }
         using (r)
         {
             if (r.StatusCode == HttpStatusCode.NotFound)
-                throw new UpdateException("There's no update information for this channel yet.", $"{uri}: 404");
+                throw new UpdateException(Loc.Get("Update_NoInfo"), $"{uri}: 404");
             if (!r.IsSuccessStatusCode)
-                throw new UpdateException("The update server had a problem. Postern will try again later.", $"{uri}: HTTP {(int)r.StatusCode}");
+                throw new UpdateException(Loc.Get("Update_ServerProblem"), $"{uri}: HTTP {(int)r.StatusCode}");
             var text = await r.Content.ReadAsStringAsync(ct);
-            if (text.Length > 1 << 20) throw new UpdateException("The update information couldn't be read.", "manifest larger than 1 MB");
+            if (text.Length > 1 << 20) throw new UpdateException(Loc.Get("Update_Unreadable"), "manifest larger than 1 MB");
             return UpdateManifest.Parse(text);
         }
     }
@@ -166,10 +167,10 @@ public sealed class UpdateClient(HttpClient http, Uri feedBase, string publicKey
                 if (r.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
                 {
                     File.Delete(part);
-                    throw new UpdateException("The download didn't finish. Postern will try again later.", $"{uri}: 416 at {have}");
+                    throw new UpdateException(Loc.Get("Update_Unfinished"), $"{uri}: 416 at {have}");
                 }
                 if (!r.IsSuccessStatusCode)
-                    throw new UpdateException("The update couldn't be downloaded. Postern will try again later.", $"{uri}: HTTP {(int)r.StatusCode}");
+                    throw new UpdateException(Loc.Get("Update_DownloadFailed"), $"{uri}: HTTP {(int)r.StatusCode}");
                 var append = have > 0 && r.StatusCode == HttpStatusCode.PartialContent;
                 if (!append) have = 0;
                 await using var input = await r.Content.ReadAsStreamAsync(ct);
@@ -184,7 +185,7 @@ public sealed class UpdateClient(HttpClient http, Uri feedBase, string publicKey
                         if (have > f.Size)
                         {
                             overflow = true;
-                            throw new UpdateException("The download was larger than announced, so Postern deleted it.", $"{uri}: more than {f.Size} bytes");
+                            throw new UpdateException(Loc.Get("Update_TooLarge"), $"{uri}: more than {f.Size} bytes");
                         }
                         await output.WriteAsync(buf.AsMemory(0, n), ct);
                         var p = (double)have / f.Size;
@@ -199,11 +200,11 @@ public sealed class UpdateClient(HttpClient http, Uri feedBase, string publicKey
         }
         catch (HttpRequestException e)
         {
-            throw new UpdateException("The download stopped. Postern will continue it later.", $"{uri}: {e.Message}", e);
+            throw new UpdateException(Loc.Get("Update_Stopped"), $"{uri}: {e.Message}", e);
         }
         catch (IOException e) when (e is not FileNotFoundException)
         {
-            throw new UpdateException("The download stopped. Postern will continue it later.", $"{uri}: {e.Message}", e);
+            throw new UpdateException(Loc.Get("Update_Stopped"), $"{uri}: {e.Message}", e);
         }
         catch (UpdateException) when (overflow)
         {
@@ -214,13 +215,13 @@ public sealed class UpdateClient(HttpClient http, Uri feedBase, string publicKey
         if (size != f.Size)
         {
             if (size > f.Size) File.Delete(part);
-            throw new UpdateException("The download didn't finish. Postern will try again later.", $"{f.Name}: {size} of {f.Size} bytes");
+            throw new UpdateException(Loc.Get("Update_Unfinished"), $"{f.Name}: {size} of {f.Size} bytes");
         }
         var sha = await UpdateRules.Sha512Async(part, ct);
         if (!string.Equals(sha, f.Sha512, StringComparison.Ordinal))
         {
             File.Delete(part);
-            throw new UpdateException("The downloaded update didn't match its signature, so Postern deleted it.", $"{f.Name}: sha512 {sha} != {f.Sha512}");
+            throw new UpdateException(Loc.Get("Update_Mismatch"), $"{f.Name}: sha512 {sha} != {f.Sha512}");
         }
         File.Move(part, target, overwrite: true);
         return target;

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Commands;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.State;
 
@@ -148,15 +149,15 @@ public sealed partial class MailPage
         var pos = ListModel.PositionOf(idx, ids.Count, total, complete);
         var text = pos is { } p ? ListModel.PositionText(p) : "";
         ReaderPos.Text = text;
-        AutomationProperties.SetName(ReaderPos, text.Length > 0 ? "Conversation " + text : "");
+        AutomationProperties.SetName(ReaderPos, text.Length > 0 ? Loc.Format("MailRead_PositionAutomation", text) : "");
         ReaderNewer.IsEnabled = idx > 0;
         ReaderOlder.IsEnabled = !(idx < 0 || (idx >= ids.Count - 1 && complete) || _loadingOlder);
         ReaderOlderIcon.Visibility = _loadingOlder ? Visibility.Collapsed : Visibility.Visible;
         ReaderOlderRing.Visibility = _loadingOlder ? Visibility.Visible : Visibility.Collapsed;
         ReaderOlderRing.IsActive = _loadingOlder;
-        AutomationProperties.SetItemStatus(ReaderOlder, _loadingOlder ? "Loading" : "");
-        ToolTipService.SetToolTip(ReaderNewer, KeyHint("nav.prev") is { Length: > 0 } kp ? $"Newer ({kp})" : "Newer");
-        ToolTipService.SetToolTip(ReaderOlder, KeyHint("nav.next") is { Length: > 0 } kn ? $"Older ({kn})" : "Older");
+        AutomationProperties.SetItemStatus(ReaderOlder, _loadingOlder ? Loc.Get("MailRead_Loading") : "");
+        ToolTipService.SetToolTip(ReaderNewer, KeyHint("nav.prev") is { Length: > 0 } kp ? Loc.Format("MailRead_NewerTip", kp) : Loc.Get("MailRead_Newer"));
+        ToolTipService.SetToolTip(ReaderOlder, KeyHint("nav.next") is { Length: > 0 } kn ? Loc.Format("MailRead_OlderTip", kn) : Loc.Get("MailRead_Older"));
     }
 
     private void GoToThread(string? id)
@@ -227,7 +228,7 @@ public sealed partial class MailPage
         ReaderFailedSubject.Text = string.IsNullOrWhiteSpace(subject) ? "" : subject;
         ReaderFailedSubject.Visibility = string.IsNullOrWhiteSpace(subject) ? Visibility.Collapsed : Visibility.Visible;
         PinTheme(ReaderErrorBar);
-        ReaderErrorBar.Message = "Couldn't open this conversation. " + e.Message;
+        ReaderErrorBar.Message = Loc.Format("MailRead_OpenConversationFailed", e.Message);
         ReaderErrorRetry.IsEnabled = true;
         UpdatePaneVisibility();
         Log.Info("reading pane: couldn't open the conversation: " + e.Message);
@@ -297,8 +298,8 @@ public sealed partial class MailPage
         catch (Exception ex) when (ex is PosternApiException or OperationCanceledException)
         {
             failed = true;
-            var reason = ex is PosternApiException pe ? pe.Message : "It took too long.";
-            text = "Couldn't summarize this conversation. " + reason;
+            var reason = ex is PosternApiException pe ? pe.Message : Loc.Get("MailRead_SummaryTookTooLong");
+            text = Loc.Format("MailRead_SummaryFailed", reason);
             Log.Info("ai: summarize failed: " + (ex is PosternApiException p2 ? p2.Code + " " : "") + reason);
         }
         if (run != _aiRun || _detail?.Thread.Id != threadId) return;
@@ -338,7 +339,7 @@ public sealed partial class MailPage
     private void ShowBodyError(Message m, PosternApiException e)
     {
         var unavailable = m.BodyState == "unavailable";
-        ShowBodyMessage(unavailable ? "This message's content isn't available from your mail provider." : "Couldn't load this message. " + e.Message);
+        ShowBodyMessage(unavailable ? Loc.Get("MailRead_BodyUnavailable") : Loc.Format("MailRead_BodyLoadFailed", e.Message));
         BodyRetry.Visibility = unavailable ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -492,7 +493,7 @@ public sealed partial class MailPage
         foreach (var o in items)
         {
             var names = string.Join(", ", (o["to"] as JsonArray ?? []).Select(DisplayName).Where(n => n.Length > 0));
-            var text = $"Sending your reply to {(names.Length > 0 ? names : "no recipients")}…";
+            var text = Loc.Format("MailRead_SendingReply", names.Length > 0 ? names : Loc.Get("MailRead_NoRecipients"));
             var row = new Grid
             {
                 ColumnSpacing = 10,
@@ -540,12 +541,12 @@ public sealed partial class MailPage
         }
         var replyAll = _s.Setting("defaultReply", "reply") == "replyAll";
         var draft = ThreadDraftId(d.Thread.Id);
-        ReplyBarText.Text = draft is not null ? "Continue your draft…" : replyAll ? "Reply all…" : "Reply…";
+        ReplyBarText.Text = draft is not null ? Loc.Get("MailRead_ContinueDraft") : replyAll ? Loc.Get("MailRead_ReplyAllBar") : Loc.Get("MailRead_ReplyBar");
         AutomationProperties.SetName(ReplyBarMain, ReplyBarText.Text);
         var keys = KeyHint(replyAll ? "thread.replyAll" : "thread.reply");
         ReplyBarKeysText.Text = keys;
         ReplyBarKeys.Visibility = keys.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ReplyBarAltText.Text = replyAll ? "Reply" : "Reply all";
+        ReplyBarAltText.Text = replyAll ? Loc.Get("MailRead_Reply") : Loc.Get("MailRead_ReplyAll");
         ReplyBarAltIcon.Glyph = replyAll ? Glyph.Reply : Glyph.ReplyAll;
         AutomationProperties.SetName(ReplyBarAlt, ReplyBarAltText.Text);
         ReplyBar.Visibility = Visibility.Visible;
@@ -679,10 +680,10 @@ public sealed partial class MailPage
             ToolTipService.SetToolTip(b, name);
             return b;
         }
-        var open = Bar(Glyph.NewWindow, null, $"Open {item.Name}", "PreviewOpen");
-        var download = Bar(Glyph.Save, "Download", $"Download {item.Name}", "PreviewDownload");
-        var close = Bar(Glyph.Cancel, null, "Close (Esc)", "PreviewClose");
-        AutomationProperties.SetName(close, "Close");
+        var open = Bar(Glyph.NewWindow, null, Loc.Format("MailPreview_Open", item.Name), "PreviewOpen");
+        var download = Bar(Glyph.Save, Loc.Get("MailPreview_Download"), Loc.Format("MailPreview_DownloadName", item.Name), "PreviewDownload");
+        var close = Bar(Glyph.Cancel, null, Loc.Get("MailPreview_CloseTip"), "PreviewClose");
+        AutomationProperties.SetName(close, Loc.Get("MailAct_Close"));
         open.Click += async (_, _) => await OpenAttachmentAsync(a);
         download.Click += async (_, _) =>
         {
@@ -710,7 +711,7 @@ public sealed partial class MailPage
 
         var body = new Grid { Width = width, Height = height - 56 };
         var ring = new ProgressRing { IsActive = true, Width = 28, Height = 28 };
-        AutomationProperties.SetName(ring, $"Loading {item.Name}");
+        AutomationProperties.SetName(ring, Loc.Format("MailPreview_LoadingName", item.Name));
         body.Children.Add(ring);
         var layout = new Grid { RowSpacing = 10 };
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -726,7 +727,7 @@ public sealed partial class MailPage
             body.Children.Clear();
             var t = new TextBlock
             {
-                Text = "This file can't be shown here. Download it to open it.",
+                Text = Loc.Get("MailPreview_CantShow"),
                 Foreground = Settings.SettingsUi.Res("TextFillColorSecondaryBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -778,7 +779,7 @@ public sealed partial class MailPage
                         ras.Seek(0);
                         await bmp.SetSourceAsync(ras);
                         var img = new Image { Source = bmp, Width = pageWidth, Stretch = Stretch.Uniform };
-                        AutomationProperties.SetName(img, $"Page {i + 1}");
+                        AutomationProperties.SetName(img, Loc.Format("MailPreview_Page", i + 1));
                         pages.Children.Add(new Border { Child = img, Background = new SolidColorBrush(Microsoft.UI.Colors.White), BorderThickness = new Thickness(1), BorderBrush = Settings.SettingsUi.Res("CardStrokeColorDefaultBrush") });
                     }
                     var scroll = new ScrollViewer { Content = pages, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -809,8 +810,8 @@ public sealed partial class MailPage
     private async Task<DateTime?> PickWhenAsync(string title, string primary, IReadOnlyList<TimePreset> presets)
     {
         var now = DateTime.Now;
-        var input = new TextBox { PlaceholderText = "Try “tomorrow 9am” or “next monday”", HorizontalAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetName(input, "When");
+        var input = new TextBox { PlaceholderText = Loc.Get("MailWhen_Placeholder"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(input, Loc.Get("MailWhen_Name"));
         AutomationProperties.SetAutomationId(input, "WhenText");
         var parsedText = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(parsedText, "WhenParsed");
@@ -846,7 +847,7 @@ public sealed partial class MailPage
             Title = title,
             Content = new StackPanel { Spacing = 10, Width = 340, Children = { input, parsedRow, list } },
             PrimaryButtonText = primary,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Loc.Get("MailAct_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -859,7 +860,7 @@ public sealed partial class MailPage
             var typed = text.Trim().Length > 0;
             parsedRow.Visibility = typed ? Visibility.Visible : Visibility.Collapsed;
             list.Visibility = typed ? Visibility.Collapsed : Visibility.Visible;
-            parsedText.Text = parsed is { } p ? Presets.Describe(p, DateTime.Now) : "Couldn't understand that time";
+            parsedText.Text = parsed is { } p ? Presets.Describe(p, DateTime.Now) : Loc.Get("MailWhen_NotUnderstood");
             parsedText.Foreground = Settings.SettingsUi.Res(parsed is null ? "SystemFillColorCriticalBrush" : "TextFillColorPrimaryBrush");
             d.IsPrimaryButtonEnabled = typed ? parsed is not null : list.SelectedItem is not null;
         }

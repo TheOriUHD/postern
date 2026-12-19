@@ -12,6 +12,7 @@ import { usePref } from "@/data/prefs";
 import { useUpdateSettings } from "@/data/settings";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { plural, t } from "@/lib/i18n";
 import { bySortOrder } from "@/lib/sort";
 import { watchStatus } from "@/lib/watch";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -40,7 +41,7 @@ export default function SettingsHome() {
     const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
     if (level === LocalAuthentication.SecurityLevel.NONE) {
       if (on) {
-        Alert.alert("Set a passcode first", `App Lock uses Face ID, Touch ID or the passcode of this ${deviceNoun()}. Set one up in the Settings app, then turn App Lock on.`);
+        Alert.alert(t("Set a passcode first"), t("App Lock uses Face ID, Touch ID or the passcode of this {device}. Set one up in the Settings app, then turn App Lock on.", { device: deviceNoun() }));
         return;
       }
       // Nothing to check against: let the user switch a lock off that could never open.
@@ -48,7 +49,7 @@ export default function SettingsHome() {
       return;
     }
     const res = await withSystemPrompt(() =>
-      LocalAuthentication.authenticateAsync({ promptMessage: on ? "Turn on App Lock" : "Turn off App Lock", cancelLabel: "Cancel", disableDeviceFallback: false }),
+      LocalAuthentication.authenticateAsync({ promptMessage: on ? t("Turn on App Lock") : t("Turn off App Lock"), cancelLabel: t("Cancel"), disableDeviceFallback: false }),
     );
     if (!res.success) return;
     // Just proven: turning it on here does not lock the app straight away.
@@ -58,16 +59,16 @@ export default function SettingsHome() {
 
   const confirmSignOut = () => {
     Alert.alert(
-      demo ? "Leave the demo?" : `Sign out of this ${deviceNoun()}?`,
+      demo ? t("Leave the demo?") : t("Sign out of this {device}?", { device: deviceNoun() }),
       demo
-        ? "The sample mail is discarded."
+        ? t("The sample mail is discarded.")
         : watchDeviceId
-          ? `Mail saved on this ${deviceNoun()} is removed and your Apple Watch is signed out too. Nothing changes in your mailboxes or on your other devices.`
-          : `Mail saved on this ${deviceNoun()} is removed. Nothing changes in your mailboxes or on your other devices.`,
+          ? t("Mail saved on this {device} is removed and your Apple Watch is signed out too. Nothing changes in your mailboxes or on your other devices.", { device: deviceNoun() })
+          : t("Mail saved on this {device} is removed. Nothing changes in your mailboxes or on your other devices.", { device: deviceNoun() }),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: demo ? "Leave demo" : "Sign out",
+          text: demo ? t("Leave demo") : t("Sign out"),
           style: "destructive",
           onPress: () => {
             haptic.medium();
@@ -91,7 +92,7 @@ export default function SettingsHome() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
       <Section>
         <Row
-          title={user?.name || "Your account"}
+          title={user?.name || t("Your account")}
           subtitle={[user?.email, hub?.name ?? hubUrl?.replace(/^https?:\/\//, "")].filter(Boolean).join(" · ")}
           leading={
             <View style={styles.avatar}>
@@ -104,39 +105,38 @@ export default function SettingsHome() {
         />
       </Section>
 
-      <Section title="Mail">
+      <Section title={t("Mail")}>
         <Row
-          title="Mailboxes"
+          title={t("Mailboxes")}
           icon="inboxFull"
           iconColor={p.accent}
-          value={problems ? `${problems} ${problems === 1 ? "needs" : "need"} attention` : String(mailboxes.length)}
+          value={problems ? plural(problems, "{n} needs attention", "{n} need attention") : String(mailboxes.length)}
           chevron
           onPress={() => go("/settings/mailboxes")}
         />
-        <Row title="Reading & sending" icon="mail" iconColor={p.tileBlue} chevron onPress={() => go("/settings/reading")} />
-        <Row title="Swipe actions" icon="swipe" iconColor={p.tileGreen} chevron onPress={() => go("/settings/swipe")} />
-        <Row title="Notifications" icon="notifications" iconColor={p.tileRed} chevron onPress={() => go("/settings/notifications")} />
-        <Row title="Appearance" icon="appearance" iconColor={p.tilePurple} chevron last onPress={() => go("/settings/appearance")} />
+        <Row title={t("Reading & sending")} icon="mail" iconColor={p.tileBlue} chevron onPress={() => go("/settings/reading")} />
+        <Row title={t("Swipe actions")} icon="swipe" iconColor={p.tileGreen} chevron onPress={() => go("/settings/swipe")} />
+        <Row title={t("Notifications")} icon="notifications" iconColor={p.tileRed} chevron onPress={() => go("/settings/notifications")} />
+        <Row title={t("Appearance")} icon="appearance" iconColor={p.tilePurple} chevron last onPress={() => go("/settings/appearance")} />
       </Section>
 
-      <Section title={`This ${deviceNoun()}`} footer="App Lock asks for Face ID, Touch ID or your passcode when you open Postern.">
-        <SwitchRow title="App Lock" icon="lock" iconColor={p.tileGraphite} value={deviceSettings.appLock} onValueChange={(v) => void setAppLock(v)} />
-        <Row title="Devices" icon="devices" iconColor={p.tileBlue} chevron onPress={() => go("/settings/devices")} />
-        {showWatch ? <Row title="Apple Watch" icon="watch" iconColor={p.tileGraphite} chevron onPress={() => go("/settings/watch")} /> : null}
-        <Row title="Security log" icon="security" iconColor={p.tileGraphite} chevron last onPress={() => go("/settings/security")} />
-      </Section>
-
-      <Section>
-        <Row title="About" icon="info" iconColor={p.tileGray} chevron last onPress={() => go("/settings/about")} />
+      <Section title={t("This {device}", { device: deviceNoun() })} footer={t("App Lock asks for Face ID, Touch ID or your passcode when you open Postern.")}>
+        <SwitchRow title={t("App Lock")} icon="lock" iconColor={p.tileGraphite} value={deviceSettings.appLock} onValueChange={(v) => void setAppLock(v)} />
+        <Row title={t("Devices")} icon="devices" iconColor={p.tileBlue} chevron onPress={() => go("/settings/devices")} />
+        {showWatch ? <Row title={t("Apple Watch")} icon="watch" iconColor={p.tileGraphite} chevron onPress={() => go("/settings/watch")} /> : null}
+        <Row title={t("Security log")} icon="security" iconColor={p.tileGraphite} chevron last onPress={() => go("/settings/security")} />
       </Section>
 
       <Section>
-        <Row title={demo ? "Leave demo" : "Sign out"} icon="logout" iconColor={p.danger} destructive last onPress={confirmSignOut} />
+        <Row title={t("About")} icon="info" iconColor={p.tileGray} chevron last onPress={() => go("/settings/about")} />
+      </Section>
+
+      <Section>
+        <Row title={demo ? t("Leave demo") : t("Sign out")} icon="logout" iconColor={p.danger} destructive last onPress={confirmSignOut} />
       </Section>
 
       <Text variant="footnote" tone="secondary" style={styles.version}>
-        Postern {Application.nativeApplicationVersion ?? "dev"}
-        {hub ? ` · Hub ${hub.version}` : ""}
+        {`Postern ${Application.nativeApplicationVersion ?? "dev"}${hub ? ` · Hub ${hub.version}` : ""}`}
       </Text>
     </ScrollView>
   );

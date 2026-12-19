@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using Postern.App.Services;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Compose;
 
@@ -54,7 +55,7 @@ internal sealed class ComposeEditor : Grid
     {
         _loadImage = loadImage;
         AutomationProperties.SetAutomationId(_web, "ComposeBody");
-        AutomationProperties.SetName(_web, "Message");
+        AutomationProperties.SetName(_web, Loc.Get("Compose_EditorName"));
         // Solid, matching the card (SolidBackgroundFillColorQuarternary): a transparent WebView2
         // showed the window's Mica instead of the card.
         _web.DefaultBackgroundColor = Surface(false);
@@ -133,8 +134,8 @@ internal sealed class ComposeEditor : Grid
                 IsOpen = true,
                 IsClosable = false,
                 Severity = InfoBarSeverity.Error,
-                Title = "The editor can't start",
-                Message = "Postern needs the Microsoft Edge WebView2 Runtime. It comes with Windows 11; install it from microsoft.com/edge/webview2.",
+                Title = Loc.Get("Compose_EditorFailedTitle"),
+                Message = Loc.Get("Compose_EditorFailedText"),
             });
             _ready.TrySetException(e);
         }
@@ -347,6 +348,12 @@ internal sealed class ComposeEditor : Grid
     // <i> → <em>, <strike> → <s>, text of list items and quotes in <p>, links with TipTap's
     // target/rel, an empty paragraph as <p></p>, a paragraph after a last block, TipTap's TrailingNode).
     // NOTE: no "{{" or "}}" inside the script: this is an interpolated raw string.
+    /// <summary>Text for the page's HTML: translated, escaped for markup and attributes.</summary>
+    private static string H(string key) => System.Net.WebUtility.HtmlEncode(Loc.Get(key));
+
+    /// <summary>Text for the page's script: translated, as a quoted script string.</summary>
+    private static string Js(string key) => JsonSerializer.Serialize(Loc.Get(key)).Replace("<", "\\u003C", StringComparison.Ordinal);
+
     private static string Page(string html, bool dark, bool sendOnEnter, string templatesJson) => $$"""
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
@@ -403,14 +410,14 @@ internal sealed class ComposeEditor : Grid
           body.dark #tplhint kbd{background:rgba(0,0,0,.12)}
         </style></head>
         <body class="{{(dark ? "dark" : "")}}"><div id="wrap">
-          <div id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Message body" data-placeholder="Write your message…"></div>
-          <div id="sig" role="group" aria-label="Signature"><span class="dash">—</span><div class="html"></div>
-            <span class="acts"><button id="sigEdit" class="icon" title="Edit the signature for this message" aria-label="Edit the signature for this message">&#xE70F;</button><button id="sigRemove" class="icon" title="Leave the signature off this message" aria-label="Leave the signature off this message">&#xE711;</button></span></div>
+          <div id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="{{H("Compose_EditorName")}}" data-placeholder="{{H("Compose_EditorPlaceholder")}}"></div>
+          <div id="sig" role="group" aria-label="{{H("Compose_SignatureGroup")}}"><span class="dash">—</span><div class="html"></div>
+            <span class="acts"><button id="sigEdit" class="icon" title="{{H("Compose_SigEdit")}}" aria-label="{{H("Compose_SigEdit")}}">&#xE70F;</button><button id="sigRemove" class="icon" title="{{H("Compose_SigRemove")}}" aria-label="{{H("Compose_SigRemove")}}">&#xE711;</button></span></div>
           <div id="qstatus" role="status"></div>
-          <div id="quote"><button id="qtoggle" class="pill" aria-expanded="false">··· Show quoted text</button><span id="qacts"><button id="qedit" class="link">Edit quoted text</button><button id="qremove" class="link">Remove</button></span>
-            <div id="qtext" tabindex="0" role="group" aria-label="Quoted text"></div></div>
+          <div id="quote"><button id="qtoggle" class="pill" aria-expanded="false">··· {{H("Compose_QuoteShow")}}</button><span id="qacts"><button id="qedit" class="link">{{H("Compose_QuoteEdit")}}</button><button id="qremove" class="link">{{H("Compose_QuoteRemoveLink")}}</button></span>
+            <div id="qtext" tabindex="0" role="group" aria-label="{{H("Compose_QuoteGroup")}}"></div></div>
         </div>
-        <div id="tplhint" role="status"><span>Insert template <strong id="tplname"></strong></span><kbd>Tab</kbd></div>
+        <div id="tplhint" role="status"><span>{{H("Compose_InsertTemplatePrefix")}} <strong id="tplname"></strong></span><kbd>Tab</kbd></div>
         <script>{{Linkify.Value}}</script>
         <script>
           const ed = document.getElementById('ed');
@@ -452,7 +459,7 @@ internal sealed class ComposeEditor : Grid
             st.textContent = status || ''; st.classList.toggle('on', !!status);
             q.classList.toggle('on', !!text); q.classList.toggle('open', !!shown);
             document.getElementById('qtext').textContent = text || '';
-            const t = document.getElementById('qtoggle'); t.textContent = shown ? '··· Hide quoted text' : '··· Show quoted text'; t.setAttribute('aria-expanded', shown ? 'true' : 'false');
+            const t = document.getElementById('qtoggle'); t.textContent = shown ? '··· ' + {{Js("Compose_QuoteHide")}} : '··· ' + {{Js("Compose_QuoteShow")}}; t.setAttribute('aria-expanded', shown ? 'true' : 'false');
             document.getElementById('qremove').style.display = canRemove ? '' : 'none'; }
           function queueState(){ if (stateQueued) return; stateQueued = true; requestAnimationFrame(() => { stateQueued = false;
             const q = c => { try { return document.queryCommandState(c); } catch { return false; } };

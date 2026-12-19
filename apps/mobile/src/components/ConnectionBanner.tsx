@@ -7,6 +7,7 @@ import { ENGINE_UNAVAILABLE } from "@/data/engine";
 import { useConnection, usePendingCommands } from "@/data/hooks";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
+import { plural, t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, motion, space } from "@/theme/tokens";
 
@@ -49,10 +50,6 @@ type Notice =
   | { kind: "fallback"; icon: IconName; title: string; body: string }
   | { kind: "starting" };
 
-function changes(n: number): string {
-  return `${n} change${n === 1 ? "" : "s"}`;
-}
-
 /**
  * What stands between the user and up-to-date mail, in one calm banner — or nothing.
  *
@@ -94,36 +91,42 @@ export function ConnectionBanner() {
     notice = {
       kind: "offline",
       icon: "offline",
-      title: "You're offline",
-      body: pending > 0 ? `Showing saved mail. ${changes(pending)} will be sent when you're back online.` : "Showing saved mail. Changes are sent when you're back online.",
+      title: t("You're offline"),
+      body:
+        pending > 0
+          ? plural(pending, "Showing saved mail. {n} change will be sent when you're back online.", "Showing saved mail. {n} changes will be sent when you're back online.")
+          : t("Showing saved mail. Changes are sent when you're back online."),
     };
   } else if (offline && !direct && c.offlineReason === "gateway") {
     notice = {
       kind: "gateway",
       icon: "hubOffline",
-      title: "Can't reach your Hub",
-      body: `The protection in front of your Hub is turning this ${deviceNoun()} away. Connect it again from the web app: ${CONNECT_DEVICE_PATH}.`,
+      title: t("Can't reach your Hub"),
+      body: t("The protection in front of your Hub is turning this {device} away. Connect it again from the web app: {path}.", { device: deviceNoun(), path: CONNECT_DEVICE_PATH }),
     };
   } else if (offline && !direct) {
     notice = {
       kind: "hub",
       icon: "hubOffline",
-      title: "Can't reach your Hub",
-      body: pending > 0 ? `Showing saved mail. ${changes(pending)} will be sent when it's back.` : "Showing saved mail. Changes are sent when it's back.",
+      title: t("Can't reach your Hub"),
+      body:
+        pending > 0
+          ? plural(pending, "Showing saved mail. {n} change will be sent when it's back.", "Showing saved mail. {n} changes will be sent when it's back.")
+          : t("Showing saved mail. Changes are sent when it's back."),
     };
   } else if (route?.mode === "hub" && route.fallback && route.fallback.code !== ENGINE_UNAVAILABLE && !dismissed) {
     notice = {
       kind: "fallback",
       icon: "info",
-      title: "Showing mail from your Hub",
-      body: `Mail couldn't be loaded on this ${deviceNoun()} just now, so this is your Hub's copy.`,
+      title: t("Showing mail from your Hub"),
+      body: t("Mail couldn't be loaded on this {device} just now, so this is your Hub's copy.", { device: deviceNoun() }),
     };
   } else if (waiting && slow) {
     notice = { kind: "starting" };
   }
 
   // iOS has no live regions: say it once when a banner appears.
-  const spoken = notice ? (notice.kind === "starting" ? "Getting your mail ready" : `${notice.title}. ${notice.body}`) : null;
+  const spoken = notice ? (notice.kind === "starting" ? t("Getting your mail ready") : t("{title}. {body}", { title: notice.title, body: notice.body })) : null;
   useEffect(() => {
     if (spoken) announceOnce(spoken);
   }, [spoken]);
@@ -132,10 +135,10 @@ export function ConnectionBanner() {
 
   if (notice.kind === "starting") {
     return (
-      <Animated.View entering={ENTER} exiting={EXIT} style={styles.slim} accessible accessibilityRole="text" accessibilityLabel="Getting your mail ready">
+      <Animated.View entering={ENTER} exiting={EXIT} style={styles.slim} accessible accessibilityRole="text" accessibilityLabel={t("Getting your mail ready")}>
         <ActivityIndicator size="small" color={p.textSecondary} />
         <Text variant="footnote" tone="secondary" numberOfLines={1} style={styles.flex}>
-          Getting your mail ready…
+          {t("Getting your mail ready…")}
         </Text>
       </Animated.View>
     );
@@ -168,14 +171,14 @@ export function ConnectionBanner() {
             onPress={() => void retry()}
             disabled={retrying}
             accessibilityRole="button"
-            accessibilityLabel="Try again"
+            accessibilityLabel={t("Try again")}
             accessibilityState={{ busy: retrying, disabled: retrying }}
             hitSlop={8}
             style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
           >
             {retrying ? <ActivityIndicator size="small" color={p.accent} /> : null}
             <Text variant="footnote" weight="600" tone="accent">
-              {retrying ? "Trying…" : "Try again"}
+              {retrying ? t("Trying…") : t("Try again")}
             </Text>
           </Pressable>
         ) : null}
@@ -184,7 +187,7 @@ export function ConnectionBanner() {
         <Pressable
           onPress={dismissFallback}
           accessibilityRole="button"
-          accessibilityLabel="Hide this note"
+          accessibilityLabel={t("Hide this note")}
           style={({ pressed }) => [styles.close, pressed && styles.pressed]}
         >
           <Icon name="close" size={12} color={p.textSecondary} weight="bold" />

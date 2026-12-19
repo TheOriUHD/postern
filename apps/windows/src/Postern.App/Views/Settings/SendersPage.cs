@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Postern.Core.Api;
 using Postern.Core.Commands;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using Postern.Core.State;
 using Windows.System;
@@ -39,18 +40,18 @@ public sealed class SendersPage : SettingsPage
 
     public SendersPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Senders", "People you marked as VIP, blocked, or whose images are always shown, and your Screener decisions. Change or clear them here.");
+        var p = NewPage(Loc.Get("Senders_Title"), Loc.Get("Senders_Description"));
         var section = SettingsUi.Section(p.Body, null);
 
-        _search = new TextBox { PlaceholderText = "Search senders", MinWidth = 240, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(_search, "Search senders");
+        _search = new TextBox { PlaceholderText = Loc.Get("Senders_Search"), MinWidth = 240, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_search, Loc.Get("Senders_Search"));
         AutomationProperties.SetAutomationId(_search, "senders-search");
         _search.TextChanged += (_, _) => RenderList();
         var searchIcon = SettingsUi.Icon(Glyphs.Search, 14);
         searchIcon.Foreground = SettingsUi.Res("TextFillColorSecondaryBrush");
         searchIcon.VerticalAlignment = VerticalAlignment.Center;
 
-        AutomationProperties.SetName(_filterBar, "Show");
+        AutomationProperties.SetName(_filterBar, Loc.Get("Senders_Show"));
         AutomationProperties.SetAutomationId(_filterBar, "senders-filter");
         foreach (var f in SenderModel.Filters)
         {
@@ -78,7 +79,7 @@ public sealed class SendersPage : SettingsPage
         tools.Children.Add(filterScroll);
         section.Children.Add(SettingsUi.CardBorder(tools));
         section.Children.Add(_status);
-        AutomationProperties.SetName(_list, "Senders");
+        AutomationProperties.SetName(_list, Loc.Get("Senders_Title"));
         AutomationProperties.SetAutomationId(_list, "senders-list");
         section.Children.Add(_list);
 
@@ -174,11 +175,11 @@ public sealed class SendersPage : SettingsPage
     {
         var text = f switch
         {
-            "vip" => "VIP",
-            "blocked" => "Blocked",
-            "images" => "Always show images",
-            "screened" => "Screener",
-            _ => "All",
+            "vip" => Loc.Get("Senders_Vip"),
+            "blocked" => Loc.Get("Senders_Blocked"),
+            "images" => Loc.Get("Senders_AlwaysImages"),
+            "screened" => Loc.Get("Senders_Screener"),
+            _ => Loc.Get("Senders_All"),
         };
         return f != "all" && n > 0 ? $"{text} {SettingsText.Count(n)}" : text;
     }
@@ -203,7 +204,7 @@ public sealed class SendersPage : SettingsPage
                 _status.Children.Add(SettingsUi.HubOffline(Ctx, null, Load));
                 return;
             }
-            _status.Children.Add(SettingsUi.LoadError(known ? "the newest list from your Hub" : "your senders", _error, Load));
+            _status.Children.Add(SettingsUi.LoadError(Loc.Get(known ? "Senders_WhatNewest" : "Senders_WhatSenders"), _error, Load));
         }
 
         var query = _search.Text;
@@ -215,13 +216,13 @@ public sealed class SendersPage : SettingsPage
         }
         if (!known && _error is null)
         {
-            _list.Children.Add(SettingsUi.Empty("Nobody here yet. Mark a sender as VIP, block one, or always show their images from the menu of a message.", Glyphs.People));
+            _list.Children.Add(SettingsUi.Empty(Loc.Get("Senders_Nobody"), Glyphs.People));
             return;
         }
         if (known && rows.Count == 0)
         {
             var q = query.Trim();
-            _list.Children.Add(SettingsUi.Empty(q.Length > 0 ? $"No senders match “{q}”." : "No senders in this list."));
+            _list.Children.Add(SettingsUi.Empty(q.Length > 0 ? Loc.Format("Senders_NoMatch", q) : Loc.Get("Senders_NoneInList")));
             return;
         }
         foreach (var s in rows) _list.Children.Add(Row(s));
@@ -238,34 +239,34 @@ public sealed class SendersPage : SettingsPage
         var clear = SenderModel.Clear(s);
 
         var states = new List<string>();
-        if (vip) states.Add("VIP");
-        if (blocked) states.Add("Blocked");
-        if (images) states.Add("Always show images");
-        if (decision == "allow") states.Add("Let in");
-        if (decision == "block") states.Add("Screened out");
+        if (vip) states.Add(Loc.Get("Senders_Vip"));
+        if (blocked) states.Add(Loc.Get("Senders_Blocked"));
+        if (images) states.Add(Loc.Get("Senders_AlwaysImages"));
+        if (decision == "allow") states.Add(Loc.Get("Senders_LetIn"));
+        if (decision == "block") states.Add(Loc.Get("Senders_ScreenedOut"));
 
         void One(SenderModel.Change c) => Change(s, [c], SenderModel.Message(c, email));
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        AutomationProperties.SetName(controls, $"Settings for {email}");
-        controls.Children.Add(StateToggle(vip, "VIP", Glyphs.Star, $"VIP: {email}", $"senders-vip-{id}", () => One(new("vip", !vip))));
-        controls.Children.Add(StateToggle(blocked, "Blocked", Glyphs.Block, $"Blocked: {email}", $"senders-block-{id}", () => One(new("blocked", !blocked))));
-        controls.Children.Add(StateToggle(images, "Always show images", Glyphs.Picture, $"Always show images from {email}", $"senders-images-{id}", () => One(new("images", !images))));
+        AutomationProperties.SetName(controls, Loc.Format("Senders_SettingsFor", email));
+        controls.Children.Add(StateToggle(vip, Loc.Get("Senders_Vip"), Glyphs.Star, Loc.Format("Senders_VipFor", email), $"senders-vip-{id}", () => One(new("vip", !vip))));
+        controls.Children.Add(StateToggle(blocked, Loc.Get("Senders_Blocked"), Glyphs.Block, Loc.Format("Senders_BlockedFor", email), $"senders-block-{id}", () => One(new("blocked", !blocked))));
+        controls.Children.Add(StateToggle(images, Loc.Get("Senders_AlwaysImages"), Glyphs.Picture, Loc.Format("Senders_ImagesFor", email), $"senders-images-{id}", () => One(new("images", !images))));
         if (decision is not null)
         {
-            controls.Children.Add(SettingsUi.Button(decision == "allow" ? "Screen out" : "Let in",
+            controls.Children.Add(SettingsUi.Button(Loc.Get(decision == "allow" ? "Senders_ScreenOut" : "Senders_LetInAction"),
                 () => One(new("screen", Decision: decision == "allow" ? "block" : "allow")), id: $"senders-screen-{id}"));
         }
         if (clear.Count > 0)
         {
-            var b = SettingsUi.Button("Clear", () => Change(s, clear, $"Cleared the settings for {email}"), ButtonKind.Subtle, id: $"senders-clear-{id}");
-            AutomationProperties.SetName(b, $"Clear VIP, Blocked and Always show images for {email}");
+            var b = SettingsUi.Button(Loc.Get("Senders_Clear"), () => Change(s, clear, Loc.Format("Senders_Cleared", email)), ButtonKind.Subtle, id: $"senders-clear-{id}");
+            AutomationProperties.SetName(b, Loc.Format("Senders_ClearFor", email));
             controls.Children.Add(b);
         }
 
         var header = SettingsUi.Text(email);
         header.IsTextSelectionEnabled = true;
-        var card = SettingsUi.Card(header, states.Count > 0 ? string.Join(" · ", states) : "Nothing set", controls, id: $"senders-row-{id}");
+        var card = SettingsUi.Card(header, states.Count > 0 ? string.Join(" · ", states) : Loc.Get("Senders_NothingSet"), controls, id: $"senders-row-{id}");
         AutomationProperties.SetName(card, email);
         return card;
     }
@@ -331,7 +332,7 @@ public sealed class SendersPage : SettingsPage
             await Send(id, email, back, current);
         };
         _lastUndo = undo;
-        Ctx.Toast(message, "Undo", undo, milliseconds: UndoMs);
+        Ctx.Toast(message, Loc.Get("Senders_Undo"), undo, milliseconds: UndoMs);
     }
 
     /// <summary>Applies the changes to the shown copy, sends them as mail commands, and puts the sender back on failure.</summary>
@@ -351,7 +352,7 @@ public sealed class SendersPage : SettingsPage
         {
             if (_senders.TryGetValue(id, out var now) && ReferenceEquals(now, next)) _senders[id] = before;
             RenderList();
-            Ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("SettingsUi_NotSaved", SettingsText.ErrorText(e)), error: true);
         }
     }
 }

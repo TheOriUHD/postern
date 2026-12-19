@@ -6,6 +6,7 @@ using Postern.Core.Engine;
 using Postern.Core.Live;
 using Postern.Core.Models;
 using Postern.Core.State;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services;
 
@@ -355,7 +356,7 @@ public sealed class AppSession : IAsyncDisposable
     /// </summary>
     public async Task UnlockWithPasswordAsync(string password)
     {
-        var api = Api ?? throw new PosternApiException(null, "network", "Not connected yet.");
+        var api = Api ?? throw new PosternApiException(null, "network", Loc.Get("Session_NotConnected"));
         var k = await api.UnlockWithPasswordAsync(password);
         KeyStore.SetAccountKey(k);
         System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
@@ -482,7 +483,7 @@ public sealed class AppSession : IAsyncDisposable
         Log.Info("signed out by the Hub");
         AccountStore.Delete();
         KeyStore.DeleteAll();
-        Problem = ("You were signed out", "This computer was removed from your Hub, or its sign-in expired. Sign in again to continue.");
+        Problem = (Loc.Get("Session_SignedOutTitle"), Loc.Get("Session_SignedOutDetail"));
         SetStatus(SessionStatus.SignedOut);
         _ = DisposeAsync().AsTask();
     }
@@ -506,11 +507,11 @@ public sealed class AppSession : IAsyncDisposable
         ProblemTechnical = string.Join(Environment.NewLine, e.Lines.Prepend(e.Message));
         Problem = e.Kind switch
         {
-            EngineFailureKind.Unavailable => ("Postern is incomplete", "The mail service that comes with Postern is missing. Reinstall Postern."),
-            EngineFailureKind.Timeout => ("Postern is taking too long to start", "Your mail did not open in time. Try again; if it keeps happening, restart your computer."),
+            EngineFailureKind.Unavailable => (Loc.Get("Session_IncompleteTitle"), Loc.Get("Session_IncompleteDetail")),
+            EngineFailureKind.Timeout => (Loc.Get("Session_TimeoutTitle"), Loc.Get("Session_TimeoutDetail")),
             _ when e.Lines.Any(l => l.Contains("another mail engine is running", StringComparison.OrdinalIgnoreCase)) =>
-                ("Postern is already running", "Another Postern window or an earlier copy is still using your mail. Close it, then try again."),
-            _ => ("Postern couldn't open your mail", "The mail service on this computer stopped. Try again; the details below help if it keeps happening."),
+                (Loc.Get("Session_AlreadyRunningTitle"), Loc.Get("Session_AlreadyRunningDetail")),
+            _ => (Loc.Get("Status_FailedTitle"), Loc.Get("Session_StoppedDetail")),
         };
         SetStatus(SessionStatus.Failed);
     }

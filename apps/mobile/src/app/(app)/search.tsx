@@ -25,17 +25,18 @@ import { scopeLabel, scopeTerms, type SearchScope } from "@/data/searchScope";
 import { SelectionStore, useSelectedIds, useSelecting } from "@/data/selection";
 import { openThread } from "@/data/threadNav";
 import { haptic } from "@/lib/haptics";
+import { formatCount, t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
 
 /** Plain-language filters for the start screen; each adds its operator to the query. */
 const FILTERS: { label: string; op: string; icon: IconName }[] = [
-  { label: "Unread", op: "is:unread", icon: "markUnread" },
-  { label: "Starred", op: "is:starred", icon: "starred" },
-  { label: "With attachments", op: "has:attachment", icon: "attach" },
-  { label: "From VIPs", op: "is:vip", icon: "vip" },
-  { label: "Last 7 days", op: "newer_than:7d", icon: "calendarClock" },
-  { label: "Invitations", op: "has:invite", icon: "calendar" },
+  { label: t("Unread"), op: "is:unread", icon: "markUnread" },
+  { label: t("Starred"), op: "is:starred", icon: "starred" },
+  { label: t("With attachments"), op: "has:attachment", icon: "attach" },
+  { label: t("From VIPs"), op: "is:vip", icon: "vip" },
+  { label: t("Last 7 days"), op: "newer_than:7d", icon: "calendarClock" },
+  { label: t("Invitations"), op: "has:invite", icon: "calendar" },
 ];
 const KIND_ICON: Record<SearchSuggestion["kind"], IconName> = { contact: "person", folder: "folder", tag: "tag", operator: "filter" };
 
@@ -97,8 +98,8 @@ export default function Search() {
   }
   useEffect(() => {
     if (!params.q) return;
-    const t = setTimeout(() => bar.current?.setText(params.q ?? ""), 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => bar.current?.setText(params.q ?? ""), 0);
+    return () => clearTimeout(timer);
   }, [params.q]);
 
   const scope: SearchScope = useMemo(
@@ -115,7 +116,7 @@ export default function Search() {
     const text = q.trim();
     if (!text) return;
     const ctrl = new AbortController();
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       client.api.search
         .suggest(q, ctrl.signal)
         .then((r) => {
@@ -124,7 +125,7 @@ export default function Search() {
         .catch(() => undefined);
     }, SUGGEST_AFTER_MS);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       ctrl.abort();
     };
   }, [client, q]);
@@ -134,8 +135,8 @@ export default function Search() {
   useEffect(() => {
     const trimmed = q.trim();
     if (!trimmed || /:\s*$/.test(trimmed)) return;
-    const t = setTimeout(() => setSubmitted(trimmed), SEARCH_AFTER_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSubmitted(trimmed), SEARCH_AFTER_MS);
+    return () => clearTimeout(timer);
   }, [q]);
 
   const setText = useCallback((text: string, submit: boolean) => {
@@ -173,7 +174,7 @@ export default function Search() {
   const searchBar = useMemo<SearchBarProps>(
     () => ({
       ref: bar,
-      placeholder: "Search mail",
+      placeholder: t("Search mail"),
       autoFocus: !params.q,
       autoCapitalize: "none" as const,
       hideWhenScrolling: false,
@@ -190,9 +191,9 @@ export default function Search() {
     <View style={styles.scopeRow}>
       <Chip
         icon="filter"
-        label={`In ${scopeText}`}
+        label={t("In {scope}", { scope: scopeText })}
         selected
-        accessibilityLabel={`Searching in ${scopeText}`}
+        accessibilityLabel={t("Searching in {scope}", { scope: scopeText })}
         onRemove={() => {
           haptic.selection();
           setScoped(false);
@@ -242,7 +243,7 @@ export default function Search() {
           ) : null}
 
           <Text variant="footnote" tone="secondary" style={styles.introLabel} accessibilityRole="header">
-            Filters
+            {t("Filters")}
           </Text>
           <View style={styles.chips}>
             {FILTERS.map((f) => (
@@ -254,16 +255,16 @@ export default function Search() {
             <>
               <View style={styles.sectionHead}>
                 <Text variant="footnote" tone="secondary" accessibilityRole="header">
-                  Recent searches
+                  {t("Recent searches")}
                 </Text>
-                <TextButton title="Clear" onPress={() => forgetSearches(client)} />
+                <TextButton title={t("Clear")} onPress={() => forgetSearches(client)} />
               </View>
               {recent.map((r) => (
                 <Pressable
                   key={r}
                   onPress={() => setText(r, true)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Search again for ${r}`}
+                  accessibilityLabel={t("Search again for {query}", { query: r })}
                   style={({ pressed }) => [styles.listRow, { borderBottomColor: p.separator }, pressed && { backgroundColor: p.fill }]}
                 >
                   <Icon name="history" size={18} color={p.textSecondary} />
@@ -282,7 +283,7 @@ export default function Search() {
             style={({ pressed }) => [styles.sectionHead, styles.advanced, pressed && styles.pressed]}
           >
             <Text variant="footnote" tone="secondary" accessibilityRole="header">
-              Advanced search
+              {t("Advanced search")}
             </Text>
             <Icon name={showOperators ? "chevronUp" : "chevronDown"} size={11} color={p.textSecondary} weight="semibold" />
           </Pressable>
@@ -292,7 +293,7 @@ export default function Search() {
                   key={o.op}
                   onPress={() => applySuggestion(o.op)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${o.description}: ${o.op}`}
+                  accessibilityLabel={t("{description}: {op}", { description: o.description, op: o.op })}
                   style={({ pressed }) => [styles.listRow, { borderBottomColor: p.separator }, pressed && { backgroundColor: p.fill }]}
                 >
                   <View style={styles.flex}>
@@ -322,7 +323,7 @@ const SuggestionRow = memo(function SuggestionRow({ suggestions, onPick }: { sug
   return (
     <ScrollView horizontal scrollsToTop={false} keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestionRow}>
       {suggestions.map((s) => (
-        <Chip key={`${s.kind}:${s.insert}`} icon={KIND_ICON[s.kind]} label={s.label} accessibilityLabel={`Add ${s.label} to the search`} onPress={() => onPick(s.insert)} />
+        <Chip key={`${s.kind}:${s.insert}`} icon={KIND_ICON[s.kind]} label={s.label} accessibilityLabel={t("Add {label} to the search", { label: s.label })} onPress={() => onPick(s.insert)} />
       ))}
     </ScrollView>
   );
@@ -381,8 +382,8 @@ function Results({
     }
   }, [client, query]);
   useEffect(() => {
-    const t = setTimeout(reportViewport, 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(reportViewport, 0);
+    return () => clearTimeout(timer);
   }, [reportViewport, ids, meta.loadingMore, meta.loaded]);
 
   const onOpen = useCallback(
@@ -433,7 +434,12 @@ function Results({
     }, [selecting, selection]),
   );
 
-  const count = meta.loaded && meta.count > 0 ? `${meta.count}${meta.hasMore ? "+" : ""} conversation${meta.count === 1 && !meta.hasMore ? "" : "s"}` : null;
+  const count =
+    meta.loaded && meta.count > 0
+      ? meta.count === 1 && !meta.hasMore
+        ? t("{n} conversation", { n: "1" })
+        : t("{n} conversations", { n: `${formatCount(meta.count)}${meta.hasMore ? "+" : ""}` })
+      : null;
   const listHeader = (
     <View>
       {header}
@@ -480,11 +486,11 @@ const SearchHeader = memo(function SearchHeader({ selection, searchBar }: { sele
   return (
     <Stack.Screen
       options={{
-        title: selecting ? (selected.length ? `${selected.length} selected` : "Select conversations") : "Search",
+        title: selecting ? (selected.length ? t("{n} selected", { n: formatCount(selected.length) }) : t("Select conversations")) : t("Search"),
         headerBackVisible: !selecting,
         gestureEnabled: !selecting,
         headerSearchBarOptions: searchBar,
-        headerRight: selecting ? () => <TextButton title="Done" bold onPress={() => selection.clear()} /> : undefined,
+        headerRight: selecting ? () => <TextButton title={t("Done")} bold onPress={() => selection.clear()} /> : undefined,
       }}
     />
   );

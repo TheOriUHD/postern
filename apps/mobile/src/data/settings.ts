@@ -3,6 +3,7 @@ import type { AccountSettings, DeviceSettings } from "@postern/protocol";
 import { useCallback } from "react";
 
 import { useSnackbar } from "@/components/Snackbar";
+import { t } from "@/lib/i18n";
 
 import { useClient } from "./ClientProvider";
 
@@ -125,7 +126,7 @@ export function useUpdateSettings() {
       try {
         await save(client, "account", patch as Values);
       } catch (err) {
-        snack.show({ id: "settings-error", message: userMessage(err, "That setting couldn't be saved. Try again."), tone: "error" });
+        snack.show({ id: "settings-error", message: userMessage(err, t("That setting couldn't be saved. Try again.")), tone: "error" });
       }
     },
     [client, snack],
@@ -136,7 +137,7 @@ export function useUpdateSettings() {
       try {
         await save(client, "device", patch as Values);
       } catch (err) {
-        snack.show({ id: "settings-error", message: userMessage(err, "That setting couldn't be saved. Try again."), tone: "error" });
+        snack.show({ id: "settings-error", message: userMessage(err, t("That setting couldn't be saved. Try again.")), tone: "error" });
       }
     },
     [client, snack],

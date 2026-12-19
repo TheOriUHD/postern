@@ -1,4 +1,5 @@
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.State;
 
@@ -169,8 +170,8 @@ public static class ListModel
     /// <summary>The position as the reading pane shows it: "{at} of {of}", with "+" when more exist.</summary>
     public static string PositionText((int At, int Of, bool More) p, System.Globalization.CultureInfo? culture = null)
     {
-        culture ??= System.Globalization.CultureInfo.CurrentCulture;
-        return $"{p.At.ToString("N0", culture)} of {p.Of.ToString("N0", culture)}{(p.More ? "+" : "")}";
+        culture ??= Loc.Culture;
+        return Loc.Format("List_Position", p.At.ToString("N0", culture), p.Of.ToString("N0", culture) + (p.More ? "+" : ""));
     }
 
     private static readonly System.Text.RegularExpressions.Regex ReplyPrefix = new(@"^\s*((re|fwd?|aw|wg|sv|antw)\s*:\s*)+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -229,7 +230,7 @@ public static class ListModel
     }
 
     /// <summary>"1 earlier message", "{n} earlier messages".</summary>
-    public static string EarlierText(int n) => n == 1 ? "1 earlier message" : $"{n.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)} earlier messages";
+    public static string EarlierText(int n) => Loc.Plural("List_Earlier", n);
 
     // ───────────────────────────── attachment thumbnails ──
 

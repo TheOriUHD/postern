@@ -87,6 +87,13 @@ public static class DesktopSettings
         }
     }
 
+    /// <summary>The app language: "system" (default), "en" or "de". Applies at the next start.</summary>
+    public static string Language
+    {
+        get => Str("language") is "en" or "de" ? Str("language")! : "system";
+        set => SetStr("language", value is "en" or "de" ? value : null);
+    }
+
     /// <summary>Mirrors the Run entry (the registry is the truth; this remembers the choice).</summary>
     public static bool OpenAtLogin
     {

@@ -8,27 +8,28 @@ import { useClient } from "@/data/ClientProvider";
 import { useDateFormat } from "@/data/dateFormat";
 import { useHubOffline } from "@/data/hooks";
 import { deviceNoun } from "@/lib/device";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 const LABEL: Record<SecurityEvent["kind"], string> = {
-  login: "Signed in",
-  login_failed: "Sign-in failed",
-  logout: "Signed out",
-  device_paired: "Device connected",
-  device_revoked: "Device signed out",
-  password_changed: "Password changed",
-  totp_enabled: "Two-step sign-in turned on",
-  totp_disabled: "Two-step sign-in turned off",
-  passkey_added: "Passkey added",
-  passkey_removed: "Passkey removed",
-  mailbox_added: "Mailbox added",
-  mailbox_removed: "Mailbox removed",
-  export: "Data exported",
-  vault_access: "Mailbox sign-ins sent to one of your devices",
-  encryption_enabled: "Encryption password turned on",
-  encryption_disabled: "Encryption password turned off",
-  password_recovered: "New password set with the recovery key",
-  recovery_failed: "Failed attempt with a recovery key",
+  login: t("Signed in"),
+  login_failed: t("Sign-in failed"),
+  logout: t("Signed out"),
+  device_paired: t("Device connected"),
+  device_revoked: t("Device signed out"),
+  password_changed: t("Password changed"),
+  totp_enabled: t("Two-step sign-in turned on"),
+  totp_disabled: t("Two-step sign-in turned off"),
+  passkey_added: t("Passkey added"),
+  passkey_removed: t("Passkey removed"),
+  mailbox_added: t("Mailbox added"),
+  mailbox_removed: t("Mailbox removed"),
+  export: t("Data exported"),
+  vault_access: t("Mailbox sign-ins sent to one of your devices"),
+  encryption_enabled: t("Encryption password turned on"),
+  encryption_disabled: t("Encryption password turned off"),
+  password_recovered: t("New password set with the recovery key"),
+  recovery_failed: t("Failed attempt with a recovery key"),
 };
 
 export default function SecurityLog() {
@@ -73,19 +74,19 @@ export default function SecurityLog() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
       {away ? (
-        <EmptyState icon="hubOffline" title="Can't reach your Hub" message={`The security log is kept on your Hub. Mail keeps working on this ${deviceNoun()}.`} />
+        <EmptyState icon="hubOffline" title={t("Can't reach your Hub")} message={t("The security log is kept on your Hub. Mail keeps working on this {device}.", { device: deviceNoun() })} />
       ) : error && !events ? (
-        <ErrorState error={error} title="The log couldn't be loaded" onRetry={() => void load()} />
+        <ErrorState error={error} title={t("The log couldn't be loaded")} onRetry={() => void load()} />
       ) : !events ? (
         <Spinner style={styles.spinner} />
       ) : events.length === 0 ? (
-        <EmptyState icon="security" title="Nothing yet" message="Sign-ins, new devices and changes to your account show up here." />
+        <EmptyState icon="security" title={t("Nothing yet")} message={t("Sign-ins, new devices and changes to your account show up here.")} />
       ) : (
         <Section>
           {events.map((e, i) => (
             <Row
               key={e.id}
-              title={LABEL[e.kind] ?? "Account activity"}
+              title={LABEL[e.kind] ?? t("Account activity")}
               // Dates use the same 12/24-hour setting as the rest of the app.
               subtitle={[df.fullDate(e.at), e.deviceName, e.ip, readableMessage(e.detail)?.replace(/\.$/, "")].filter(Boolean).join(" · ")}
               icon={e.kind === "login_failed" ? "warning" : e.kind.startsWith("device") ? "devices" : e.kind.startsWith("mailbox") ? "mail" : "key"}

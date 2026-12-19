@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -26,9 +27,9 @@ public sealed partial class AdminPage
 
     private static string SourceText(string source) => source switch
     {
-        "none" or "" => "Not set up",
-        "env" => "Set in the Hub's configuration",
-        _ => "Set up",
+        "none" or "" => Loc.Get("Admin_NotSetUp"),
+        "env" => Loc.Get("Admin_SourceEnv"),
+        _ => Loc.Get("Admin_SourceSet"),
     };
 
     private UIElement RenderProviders(JsonObject pr)
@@ -71,29 +72,29 @@ public sealed partial class AdminPage
         var source = RuleModel.Str(g, "source");
         var env = source == "env";
         var redirect = RuleModel.Str(g, "redirectUri");
-        var redirectRow = SettingsUi.HStack(4, SettingsUi.Mono(redirect, 13), SettingsUi.IconButton(Glyphs.Copy, "Copy redirect URI", () => Ctx.Copy(redirect, "Redirect URI copied"), "admin-google-redirect-copy"));
+        var redirectRow = SettingsUi.HStack(4, SettingsUi.Mono(redirect, 13), SettingsUi.IconButton(Glyphs.Copy, Loc.Get("Admin_CopyRedirect"), () => Ctx.Copy(redirect, Loc.Get("Admin_RedirectCopied")), "admin-google-redirect-copy"));
         var redirectBox = SettingsUi.CardBorder(redirectRow, new Thickness(10, 4, 4, 4));
         redirectBox.MinHeight = 0;
         redirectBox.Background = SettingsUi.Res("ControlFillColorSecondaryBrush");
         redirectBox.HorizontalAlignment = HorizontalAlignment.Left;
         redirectBox.Margin = new Thickness(0, 6, 0, 0);
         var step2 = SettingsUi.VStack(2,
-            SettingsUi.Text("Configure the OAuth consent screen: user type External, then Publish app so its status is “In production”."),
-            SettingsUi.Caption("Unverified is fine for personal use (up to 100 people). Don't leave it in Testing: Google then ends the sign-in after 7 days and every Gmail mailbox asks to sign in again each week."));
+            SettingsUi.Text(Loc.Get("Admin_GoogleStepConsent")),
+            SettingsUi.Caption(Loc.Get("Admin_GoogleStepConsentNote")));
         var steps = Steps(
-            SettingsUi.Text("In Google Cloud Console, create a project and enable the Gmail API."),
+            SettingsUi.Text(Loc.Get("Admin_GoogleStepProject")),
             step2,
-            SettingsUi.Text("Under Data Access, add the scope https://mail.google.com/."),
-            SettingsUi.VStack(0, SettingsUi.Text("Create an OAuth client ID of type “Web application” with exactly this redirect URI:"), redirectBox),
-            SettingsUi.Text("Paste the client ID and secret here."));
+            SettingsUi.Text(Loc.Get("Admin_GoogleStepScope")),
+            SettingsUi.VStack(0, SettingsUi.Text(Loc.Get("Admin_GoogleStepClient")), redirectBox),
+            SettingsUi.Text(Loc.Get("Admin_GoogleStepPaste")));
 
-        var id = new TextBox { Text = _gId, PlaceholderText = "Client ID", IsEnabled = !env, IsSpellCheckEnabled = false, MinWidth = 260 };
-        SettingsUi.WithId(id, "admin-google-client-id", "Google client ID");
-        var secret = new PasswordBox { Password = _gSecret, PlaceholderText = RuleModel.Bool(g, "hasSecret", false) ? "••••••••" : "Client secret", IsEnabled = !env, MinWidth = 220 };
-        SettingsUi.WithId(secret, "admin-google-client-secret", "Google client secret");
+        var id = new TextBox { Text = _gId, PlaceholderText = Loc.Get("Admin_ClientId"), IsEnabled = !env, IsSpellCheckEnabled = false, MinWidth = 260 };
+        SettingsUi.WithId(id, "admin-google-client-id", Loc.Get("Admin_GoogleClientIdName"));
+        var secret = new PasswordBox { Password = _gSecret, PlaceholderText = RuleModel.Bool(g, "hasSecret", false) ? "••••••••" : Loc.Get("Admin_ClientSecret"), IsEnabled = !env, MinWidth = 220 };
+        SettingsUi.WithId(secret, "admin-google-client-secret", Loc.Get("Admin_GoogleClientSecretName"));
         Button save = null!;
         void Sync() => save.IsEnabled = _gId.Trim().Length > 0 && !env && _providerBusy != "google";
-        save = SettingsUi.Button("Save", () => _ = SaveGoogleAsync(), ButtonKind.Accent, id: "admin-google-save");
+        save = SettingsUi.Button(Loc.Get("Admin_Save"), () => _ = SaveGoogleAsync(), ButtonKind.Accent, id: "admin-google-save");
         id.TextChanged += (_, _) =>
         {
             _gId = id.Text;
@@ -114,17 +115,17 @@ public sealed partial class AdminPage
         var source = RuleModel.Str(m, "source");
         var env = source == "env";
         var steps = Steps(
-            SettingsUi.Text("In the Azure portal, register an app (“Accounts in any organizational directory and personal Microsoft accounts”)."),
-            SettingsUi.Text("Under Authentication, enable “Allow public client flows”. People sign in with a code on Microsoft's page, so no redirect URI is needed."),
-            SettingsUi.Text("Add delegated permissions: IMAP.AccessAsUser.All, SMTP.Send, offline_access (or Mail.ReadWrite + Mail.Send for Graph)."));
+            SettingsUi.Text(Loc.Get("Admin_MsStepRegister")),
+            SettingsUi.Text(Loc.Get("Admin_MsStepPublic")),
+            SettingsUi.Text(Loc.Get("Admin_MsStepPermissions")));
 
-        var id = new TextBox { Text = _msId, PlaceholderText = "Application (client) ID", IsEnabled = !env, IsSpellCheckEnabled = false, MinWidth = 260 };
-        SettingsUi.WithId(id, "admin-microsoft-client-id", "Microsoft client ID");
+        var id = new TextBox { Text = _msId, PlaceholderText = Loc.Get("Admin_MsClientIdPlaceholder"), IsEnabled = !env, IsSpellCheckEnabled = false, MinWidth = 260 };
+        SettingsUi.WithId(id, "admin-microsoft-client-id", Loc.Get("Admin_MsClientIdName"));
         var tenant = new TextBox { Text = _msTenant, PlaceholderText = "common", IsEnabled = !env, IsSpellCheckEnabled = false, Width = 160 };
-        SettingsUi.WithId(tenant, "admin-microsoft-tenant", "Tenant");
+        SettingsUi.WithId(tenant, "admin-microsoft-tenant", Loc.Get("Admin_Tenant"));
         Button save = null!;
         void Sync() => save.IsEnabled = _msId.Trim().Length > 0 && !env && _providerBusy != "microsoft";
-        save = SettingsUi.Button("Save", () => _ = SaveMicrosoftAsync(), ButtonKind.Accent, id: "admin-microsoft-save");
+        save = SettingsUi.Button(Loc.Get("Admin_Save"), () => _ = SaveMicrosoftAsync(), ButtonKind.Accent, id: "admin-microsoft-save");
         id.TextChanged += (_, _) =>
         {
             _msId = id.Text;
@@ -169,11 +170,11 @@ public sealed partial class AdminPage
                 _providers?.SetData(n);
                 TakeProviderFields(n);
             }
-            Ctx.Saved("Google sign-in saved");
+            Ctx.Saved(Loc.Get("Admin_GoogleSaved"));
         }
         catch (Exception e)
         {
-            Ctx.Toast($"Google sign-in wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Admin_GoogleNotSaved", SettingsText.ErrorText(e)), error: true);
         }
         finally
         {
@@ -198,11 +199,11 @@ public sealed partial class AdminPage
                 _providers?.SetData(n);
                 TakeProviderFields(n);
             }
-            Ctx.Saved("Microsoft sign-in saved");
+            Ctx.Saved(Loc.Get("Admin_MsSaved"));
         }
         catch (Exception e)
         {
-            Ctx.Toast($"Microsoft sign-in wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Admin_MsNotSaved", SettingsText.ErrorText(e)), error: true);
         }
         finally
         {
@@ -215,7 +216,7 @@ public sealed partial class AdminPage
 
     private UIElement RenderHealth(List<JsonObject> list)
     {
-        if (list.Count == 0) return SettingsUi.Empty("Nobody has added a mailbox yet.", Glyphs.Mail);
+        if (list.Count == 0) return SettingsUi.Empty(Loc.Get("Admin_NoMailboxes"), Glyphs.Mail);
         var grid = new Grid { ColumnSpacing = 16, RowSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
@@ -232,7 +233,7 @@ public sealed partial class AdminPage
         }
 
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        string[] heads = ["Mailbox", "Owner", "Status", "Messages", "Behind by"];
+        string[] heads = [Loc.Get("Admin_HeadMailbox"), Loc.Get("Admin_HeadOwner"), Loc.Get("Admin_HeadStatus"), Loc.Get("Admin_HeadMessages"), Loc.Get("Admin_HeadBehind")];
         for (var c = 0; c < heads.Length; c++)
         {
             var h = SettingsUi.Caption(heads[c]);
@@ -267,7 +268,7 @@ public sealed partial class AdminPage
                 tech.Visibility = Visibility.Collapsed;
                 tech.Foreground = SettingsUi.Res("TextFillColorSecondaryBrush");
                 HyperlinkButton? toggle = null;
-                toggle = SettingsUi.Link("Technical details", () =>
+                toggle = SettingsUi.Link(Loc.Get("Admin_TechnicalDetails"), () =>
                 {
                     tech.Visibility = tech.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
                 }, "admin-health-details-" + RuleModel.Str(mb, "id"));

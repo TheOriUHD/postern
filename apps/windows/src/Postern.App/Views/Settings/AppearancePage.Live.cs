@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -123,14 +124,14 @@ internal static class GeneralUi
         {
             if (i > 0)
             {
-                var then = SettingsUi.Caption("then");
+                var then = SettingsUi.Caption(Loc.Get("AppearanceLive_KeysThen"));
                 then.VerticalAlignment = VerticalAlignment.Center;
                 then.Margin = new Thickness(2, 0, 2, 0);
                 sp.Children.Add(then);
             }
             foreach (var k in steps[i]) sp.Children.Add(Cap(k));
         }
-        AutomationProperties.SetName(sp, keys.Length == 0 ? "None" : ShortcutModel.Display(keys));
+        AutomationProperties.SetName(sp, keys.Length == 0 ? Loc.Get("AppearanceLive_KeysNone") : ShortcutModel.Display(keys));
         if (id is not null) AutomationProperties.SetAutomationId(sp, id);
         return sp;
     }

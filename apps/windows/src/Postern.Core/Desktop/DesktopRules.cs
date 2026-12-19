@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Desktop;
 
@@ -48,7 +49,7 @@ public static class DesktopRules
 
     /// <summary>The tray icon's tooltip.</summary>
     public static string TrayTooltip(int unread) => unread > 0
-        ? $"Postern · {unread.ToString(CultureInfo.CurrentCulture)} unread"
+        ? Loc.Format("Tray_Unread", unread.ToString(Loc.Culture))
         : "Postern";
 
     // ─────────────────────────────────────────── launches ──

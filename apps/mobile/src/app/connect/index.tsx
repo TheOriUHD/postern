@@ -10,6 +10,7 @@ import { Button, Text } from "@/components/ui";
 import { useSession } from "@/data/ClientProvider";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { motion, radius, space } from "@/theme/tokens";
 
@@ -37,7 +38,7 @@ export default function Welcome() {
       await startDemo();
     } catch (err) {
       setStarting(false);
-      Alert.alert("The demo couldn't start", userMessage(err, "Please try again."));
+      Alert.alert(t("The demo couldn't start"), userMessage(err, t("Please try again.")));
     }
   };
 
@@ -52,13 +53,13 @@ export default function Welcome() {
           source={require("@/assets/images/icon.png")}
           style={styles.logo}
           accessibilityIgnoresInvertColors
-          accessibilityLabel="Postern logo"
+          accessibilityLabel={t("Postern logo")}
         />
         <Text variant="largeTitle" style={styles.center} accessibilityRole="header">
           Postern
         </Text>
         <Text variant="body" tone="secondary" style={[styles.center, styles.tagline]}>
-          All your mailboxes in one place, synced through your own private Hub.
+          {t("All your mailboxes in one place, synced through your own private Hub.")}
         </Text>
       </Animated.View>
 
@@ -71,29 +72,28 @@ export default function Welcome() {
       <View style={styles.actions}>
         <Animated.View entering={reduced ? undefined : enter(0)}>
           <Button
-            title="Scan QR code"
+            title={t("Scan QR code")}
             icon="qr"
             onPress={() => router.push("/connect/scan")}
-            accessibilityHint="Opens the camera to scan the code shown by a device that is already signed in, or by your Hub's web app"
+            accessibilityHint={t("Opens the camera to scan the code shown by a device that is already signed in, or by your Hub's web app")}
           />
         </Animated.View>
         <Animated.View entering={reduced ? undefined : enter(1)}>
-          <Button title="Enter Hub address" icon="server" kind="tinted" onPress={() => router.push("/connect/hub")} />
+          <Button title={t("Enter Hub address")} icon="server" kind="tinted" onPress={() => router.push("/connect/hub")} />
         </Animated.View>
         <Animated.View entering={reduced ? undefined : enter(2)}>
           <Button
-            title="Try the demo"
+            title={t("Try the demo")}
             kind="plain"
             loading={starting}
             onPress={demo}
-            accessibilityHint="Explore the app with sample mailboxes. Nothing is sent."
+            accessibilityHint={t("Explore the app with sample mailboxes. Nothing is sent.")}
           />
         </Animated.View>
       </View>
 
       <Text variant="footnote" tone="secondary" style={[styles.center, styles.footer]}>
-        Your Hub is the server you or your family run. To connect this {deviceNoun()}, open Postern on a device that is already signed in, or your Hub&apos;s web app, and go to{" "}
-        {CONNECT_DEVICE_PATH}.
+        {t("Your Hub is the server you or your family run. To connect this {device}, open Postern on a device that is already signed in, or your Hub's web app, and go to {path}.", { device: deviceNoun(), path: CONNECT_DEVICE_PATH })}
       </Text>
     </ScrollView>
   );

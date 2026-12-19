@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Postern.Core.Api;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Windows.Foundation;
 using Windows.UI.Text;
@@ -57,6 +58,9 @@ internal static class Ui
         < 1024 * 1024 => $"{bytes / 1024.0:0} KB",
         _ => $"{bytes / (1024.0 * 1024):0.#} MB",
     };
+
+    /// <summary>"12 KB", or "about 12 KB" for a size that is only estimated.</summary>
+    public static string SizeText(bool estimated, long bytes) => estimated ? Loc.Format("MailRead_SizeAbout", Size(bytes)) : Size(bytes);
 
     public static string People(IEnumerable<Address> list) => string.Join(", ", list.Select(a => a.Display));
 }
@@ -118,8 +122,8 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public string AutomationName => string.IsNullOrEmpty(Unread) ? Label : CountKind switch
     {
         "items" => $"{Label}, {Unread}",
-        "failed" => $"{Label}, {Unread} not sent",
-        _ => $"{Label}, {Unread} unread",
+        "failed" => Loc.Format("MailNav_AutomationFailed", Label, Unread),
+        _ => Loc.Format("MailNav_AutomationUnread", Label, Unread),
     };
 }
 
@@ -155,7 +159,7 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public string Sender => Summary.Participants.Count > 1
         ? string.Join(", ", Summary.Participants.TakeLast(3).Select(p => FirstName(p)))
         : Summary.LastFrom.Display;
-    public string Subject => string.IsNullOrWhiteSpace(Summary.Subject) ? "(no subject)" : Summary.Subject;
+    public string Subject => string.IsNullOrWhiteSpace(Summary.Subject) ? Loc.Get("Mail_NoSubject") : Summary.Subject;
     public string Snippet => Summary.Snippet;
     public string? DateOverride { get; set; }
     public string Date => DateOverride ?? Ui.ShortDate(Summary.SortKey ?? Summary.LastMessageAt);
@@ -174,12 +178,19 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public List<TagChip> TagChips { get; init; } = [];
     public Visibility TagVisibility => TagChips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     public string AutomationName => IsHeader ? HeaderLabel! :
-        $"{(IsUnread ? "Unread, " : "")}{Summary.LastFrom.Display}{(Summary.IsVip ? ", VIP" : "")}, {Subject}, {Date}{(Summary.HasAttachments ? ", has attachments" : "")}";
+        string.Join(", ", new[]
+        {
+            IsUnread ? Loc.Get("MailList_Unread") : null,
+            Summary.LastFrom.Display + (Summary.IsVip ? ", " + Loc.Get("MailList_Vip") : ""),
+            Subject,
+            Date,
+            Summary.HasAttachments ? Loc.Get("MailList_HasAttachments") : null,
+        }.Where(p => p is not null));
 
     // The quick actions over a row under the pointer (web ThreadRow RowActions).
-    public string ReadLabel => IsUnread ? "Mark as read" : "Mark as unread";
+    public string ReadLabel => IsUnread ? Loc.Get("MailList_MarkRead") : Loc.Get("MailList_MarkUnread");
     public string ReadGlyph => IsUnread ? Glyph.Read : Glyph.Unread;
-    public string StarLabel => Summary.Flagged ? "Remove star" : "Star";
+    public string StarLabel => Summary.Flagged ? Loc.Get("MailList_Unstar") : Loc.Get("MailList_Star");
     public string StarGlyph => Summary.Flagged ? Glyph.StarFilled : Glyph.Star;
 
     public override string ToString() => AutomationName;
@@ -202,13 +213,13 @@ public sealed class MessageItem(Message m, Brush marker)
     public string From => Message.From.Display;
     public string FromAddress => Message.From.Email;
     public Address FromPerson => Message.From;
-    public string To => Message.To.Count == 0 ? "" : "To " + Ui.People(Message.To) + (Message.Cc.Count > 0 ? "; Cc " + Ui.People(Message.Cc) : "");
+    public string To => Message.To.Count == 0 ? "" : Loc.Format("MailRead_To", Ui.People(Message.To)) + (Message.Cc.Count > 0 ? "; " + Loc.Format("MailRead_Cc", Ui.People(Message.Cc)) : "");
     public string Date => Ui.ShortDate(Message.Date);
     public string LongDate => Ui.LongDate(Message.Date);
     public string Snippet => Message.Snippet;
     public FontWeight Weight => Message.Seen ? FontWeights.Normal : FontWeights.SemiBold;
     public Visibility AttachmentIcon => Message.Attachments.Any(a => !a.Inline) ? Visibility.Visible : Visibility.Collapsed;
-    public override string ToString() => $"{(Message.Seen ? "" : "Unread, ")}{From}, {Date}, {Snippet}";
+    public override string ToString() => $"{(Message.Seen ? "" : Loc.Get("MailList_Unread") + ", ")}{From}, {Date}, {Snippet}";
 }
 
 /// <summary>"{n} earlier messages" in a conversation's message list: a run of read messages folded away (web ThreadView msg-more).</summary>
@@ -240,8 +251,8 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
     private readonly Func<string?, CancellationToken, Task<ThreadPage>> _load;
     private readonly Func<ThreadSummary, ThreadItem> _wrap;
     private readonly Microsoft.UI.Dispatching.DispatcherQueue? _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-    private readonly ThreadItem _pinnedHeader = ThreadItem.Header("pinned", "Pinned");
-    private readonly ThreadItem _restHeader = ThreadItem.Header("rest", "Everything else");
+    private readonly ThreadItem _pinnedHeader = ThreadItem.Header("pinned", Loc.Get("MailList_Pinned"));
+    private readonly ThreadItem _restHeader = ThreadItem.Header("rest", Loc.Get("MailList_EverythingElse"));
     private string? _next;
     private bool _loading;
     private bool _fixing, _fixQueued;

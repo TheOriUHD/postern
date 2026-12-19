@@ -6,6 +6,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { Sidebar } from "@/components/Sidebar";
 import { useClient } from "@/data/ClientProvider";
 import { useColumns } from "@/lib/columns";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 // Mailboxes is always the bottom of the stack: a launch straight into the Inbox
@@ -83,7 +84,7 @@ export default function AppLayout() {
           >
             <Stack.Screen
               name="index"
-              options={{ title: "Mailboxes", headerLargeTitleEnabled: ios, contentStyle: { backgroundColor: p.groupedBackground }, headerStyle: groupedHeader }}
+              options={{ title: t("Mailboxes"), headerLargeTitleEnabled: ios, contentStyle: { backgroundColor: p.groupedBackground }, headerStyle: groupedHeader }}
             />
             <Stack.Screen
               name="list/[view]"
@@ -94,9 +95,9 @@ export default function AppLayout() {
               })}
             />
             <Stack.Screen name="thread/[id]" options={{ title: "", headerStyle: groupedHeader }} />
-            <Stack.Screen name="search" options={{ title: "Search" }} />
-            <Stack.Screen name="drafts" options={{ title: "Drafts", headerLargeTitleEnabled: ios, headerBackVisible: !sidebar, gestureEnabled: !sidebar }} />
-            <Stack.Screen name="scheduled" options={{ title: "Scheduled", headerLargeTitleEnabled: ios, headerBackVisible: !sidebar, gestureEnabled: !sidebar }} />
+            <Stack.Screen name="search" options={{ title: t("Search") }} />
+            <Stack.Screen name="drafts" options={{ title: t("Drafts"), headerLargeTitleEnabled: ios, headerBackVisible: !sidebar, gestureEnabled: !sidebar }} />
+            <Stack.Screen name="scheduled" options={{ title: t("Scheduled"), headerLargeTitleEnabled: ios, headerBackVisible: !sidebar, gestureEnabled: !sidebar }} />
             {/* Full screen on a wide screen: in a sheet that stops short of the bottom edge, the bar
                 above the keyboard floats too high and covers the line being typed. */}
             <Stack.Screen name="compose" options={{ presentation: split ? "fullScreenModal" : "modal", headerShown: true }} />

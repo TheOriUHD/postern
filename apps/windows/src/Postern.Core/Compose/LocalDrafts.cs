@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Compose;
 
@@ -83,7 +84,7 @@ public sealed class MemoryDraftCopyStore : IDraftCopyStore
 
     public void Set(string key, string value)
     {
-        if (value.Length > Limit) throw new IOException("There is not enough space on the disk.");
+        if (value.Length > Limit) throw new IOException(Loc.Get("Disk_Full"));
         _data[key] = value;
     }
 

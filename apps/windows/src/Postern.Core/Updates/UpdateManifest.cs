@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Updates;
 
@@ -31,17 +32,17 @@ public sealed record UpdateManifest(SemVersion Version, DateTimeOffset? Date, st
         }
         catch (JsonException e)
         {
-            throw new UpdateException("The update information couldn't be read.", e.Message);
+            throw new UpdateException(Loc.Get("Update_Unreadable"), e.Message);
         }
         using (doc)
         {
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) throw new UpdateException("The update information couldn't be read.", "not an object");
+            if (root.ValueKind != JsonValueKind.Object) throw new UpdateException(Loc.Get("Update_Unreadable"), "not an object");
             if (!root.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var s))
-                throw new UpdateException("The update information couldn't be read.", "no schema");
-            if (s != Schema) throw new UpdateException("This version of Postern can't read the new update information. Download Postern again from the website.", $"schema {s}");
+                throw new UpdateException(Loc.Get("Update_Unreadable"), "no schema");
+            if (s != Schema) throw new UpdateException(Loc.Get("Update_NewSchema"), $"schema {s}");
             if (Str(root, "version") is not { } vs || !SemVersion.TryParse(vs, out var version))
-                throw new UpdateException("The update information couldn't be read.", "no valid version");
+                throw new UpdateException(Loc.Get("Update_Unreadable"), "no valid version");
             DateTimeOffset? date = Str(root, "date") is { } ds && DateTimeOffset.TryParse(ds, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var d) ? d : null;
             var files = new Dictionary<string, UpdateFile>(StringComparer.Ordinal);
             if (root.TryGetProperty("files", out var fs) && fs.ValueKind == JsonValueKind.Object)

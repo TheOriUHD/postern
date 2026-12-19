@@ -4,6 +4,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from "react-native";
 
 import { FOLLOW_UP } from "@/lib/copy";
+import { plural, t } from "@/lib/i18n";
 import { useFontScale } from "@/theme/fontScale";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
@@ -78,24 +79,24 @@ export const ThreadRow = memo(function ThreadRow({
   const unread = thread.unreadCount > 0;
   const compact = ctx.density === "compact";
   const sentView = ctx.view === "sent";
-  const sender = sentView ? `To: ${recipientsLabel(thread, ctx.myEmails)}` : participantsLabel(thread, ctx.myEmails);
+  const sender = sentView ? t("To: {name}", { name: recipientsLabel(thread, ctx.myEmails) }) : participantsLabel(thread, ctx.myEmails);
   const date = formatListDate(thread.lastMessageAt, ctx.dates);
   const tags = thread.tagIds.length ? thread.tagIds.map((id) => ctx.tags.get(id)).filter((t): t is Tag => !!t) : NO_TAGS;
   const mailboxColors = ctx.showMailboxColors ? thread.mailboxIds.map((id) => ctx.mailboxColors.get(id)).filter((c): c is string => !!c) : NO_COLORS;
   const snoozed = isSnoozed(thread);
 
   const a11y = [
-    unread ? "Unread" : null,
-    thread.flagged ? "Starred" : null,
-    thread.pinned ? "Pinned" : null,
-    sentView ? sender : `From ${sender}`,
-    thread.subject || "No subject",
+    unread ? t("Unread") : null,
+    thread.flagged ? t("Starred") : null,
+    thread.pinned ? t("Pinned") : null,
+    sentView ? sender : t("From {name}", { name: sender }),
+    thread.subject || t("No subject"),
     thread.snippet,
     date,
-    thread.messageCount > 1 ? `${thread.messageCount} messages` : null,
-    thread.hasAttachments ? "Has attachments" : null,
-    thread.draftCount > 0 ? "Has a draft" : null,
-    selecting ? (selected ? "Selected" : "Not selected") : null,
+    thread.messageCount > 1 ? plural(thread.messageCount, "{n} message", "{n} messages") : null,
+    thread.hasAttachments ? t("Has attachments") : null,
+    thread.draftCount > 0 ? t("Has a draft") : null,
+    selecting ? (selected ? t("Selected") : t("Not selected")) : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -108,7 +109,7 @@ export const ThreadRow = memo(function ThreadRow({
       delayLongPress={350}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      accessibilityHint={selecting ? "Toggles selection" : onLongPress ? "Opens the conversation. Touch and hold to select." : "Opens the conversation."}
+      accessibilityHint={selecting ? t("Toggles selection") : onLongPress ? t("Opens the conversation. Touch and hold to select.") : t("Opens the conversation.")}
       accessibilityState={{ selected: selected || !!current }}
       accessibilityActions={actions}
       onAccessibilityAction={onAction ? (e: AccessibilityActionEvent) => onAction(e.nativeEvent.actionName) : undefined}
@@ -180,8 +181,8 @@ export const ThreadRow = memo(function ThreadRow({
         {snoozed || thread.followUpAt || tags.length || thread.screened ? (
           <View style={styles.chips}>
             {snoozed ? <Chip icon="snoozed" label={formatFutureDate(thread.snoozedUntil!, ctx.dates)} color={p.swipeSnooze} /> : null}
-            {thread.followUpAt ? <Chip icon="alarm" label={`${FOLLOW_UP} ${formatFutureDate(thread.followUpAt, ctx.dates)}`} color={p.warning} /> : null}
-            {thread.screened ? <Chip icon="screener" label="New sender" /> : null}
+            {thread.followUpAt ? <Chip icon="alarm" label={t("{followUp} {when}", { followUp: FOLLOW_UP, when: formatFutureDate(thread.followUpAt, ctx.dates) })} color={p.warning} /> : null}
+            {thread.screened ? <Chip icon="screener" label={t("New sender")} /> : null}
             {tags.slice(0, 3).map((t) => (
               <Chip key={t.id} label={t.name} color={t.color} />
             ))}

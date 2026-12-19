@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -12,7 +13,7 @@ namespace Postern.App.Views.Settings;
 /// </summary>
 public sealed class DevicesPage : SettingsPage, ISettingsTarget
 {
-    private const string OfflineWhat = "The list of your devices is kept on your Hub";
+    private static string OfflineWhat => Loc.Get("Devices_OfflineWhat");
 
     private readonly Loader<JsonArray> _devices;
     private readonly ContentControl _body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
@@ -21,11 +22,11 @@ public sealed class DevicesPage : SettingsPage, ISettingsTarget
 
     public DevicesPage(SettingsContext ctx) : base(ctx)
     {
-        var p = NewPage("Devices", "Everywhere you're signed in. Signing a device out ends its session and removes the mail saved on it the next time it connects.");
-        _pair = SettingsUi.Button("Connect a device", () => _ = PairDeviceDialog.ShowAsync(Ctx), ButtonKind.Accent, Glyphs.Add, "devices-pair");
+        var p = NewPage(Loc.Get("Devices_Title"), Loc.Get("Devices_Description"));
+        _pair = SettingsUi.Button(Loc.Get("Devices_Connect"), () => _ = PairDeviceDialog.ShowAsync(Ctx), ButtonKind.Accent, Glyphs.Add, "devices-pair");
         p.Actions.Children.Add(_pair);
 
-        _devices = new Loader<JsonArray>(Ctx, "your devices",
+        _devices = new Loader<JsonArray>(Ctx, Loc.Get("Devices_LoadWhat"),
             async () => (await Ctx.Api.GetJsonAsync("/api/v1/devices"))?["devices"] as JsonArray ?? [],
             Render, hubOfflineWhat: OfflineWhat);
         var section = SettingsUi.Section(p.Body, null, id: "devices-list");
@@ -61,14 +62,14 @@ public sealed class DevicesPage : SettingsPage, ISettingsTarget
         _wasOffline = HubAway;
         _body.Content = _wasOffline ? SettingsUi.HubOffline(Ctx, OfflineWhat, _devices.Reload) : _devices.View;
         _pair.IsEnabled = !_wasOffline;
-        ToolTipService.SetToolTip(_pair, _wasOffline ? "Connecting a device needs your Hub, which can't be reached right now" : null);
+        ToolTipService.SetToolTip(_pair, _wasOffline ? Loc.Get("Devices_PairNeedsHub") : null);
     }
 
     private sealed record Row(JsonNode Node, string Id, string Name, string Client, bool Current, DateTimeOffset LastSeen);
 
     private UIElement Render(JsonArray list)
     {
-        if (list.Count == 0) return SettingsUi.Empty("No devices are signed in.", Glyphs.Computer);
+        if (list.Count == 0) return SettingsUi.Empty(Loc.Get("Devices_None"), Glyphs.Computer);
         var me = Ctx.State.DeviceId;
         var rows = list.Where(n => n is not null).Select(n =>
         {
@@ -98,29 +99,29 @@ public sealed class DevicesPage : SettingsPage, ISettingsTarget
         var parts = new List<string>();
         // Sessions created without an app report no platform.
         if (!string.IsNullOrEmpty(platform) && !platform.Equals("unknown", StringComparison.OrdinalIgnoreCase)) parts.Add(platform);
-        parts.Add(r.Current ? "active now" : $"last seen {SettingsText.InSentence(SettingsText.ListDate(r.LastSeen))}");
+        parts.Add(r.Current ? Loc.Get("Devices_ActiveNow") : Loc.Format("Devices_LastSeen", SettingsText.InSentence(SettingsText.ListDate(r.LastSeen))));
         if (!string.IsNullOrEmpty(ip)) parts.Add(ip);
-        if (AccountKit.Bool(r.Node, "pushEnabled")) parts.Add("notifications on");
+        if (AccountKit.Bool(r.Node, "pushEnabled")) parts.Add(Loc.Get("Devices_NotificationsOn"));
         return string.Join(" · ", parts);
     }
 
     private Border DeviceCard(Row r)
     {
         var name = SettingsUi.Text(r.Name);
-        var header = SettingsUi.HStack(8, name, r.Current ? SettingsUi.Badge("This device", Tone.Accent) : null);
-        var rename = SettingsUi.Button("Rename", () => _ = RenameAsync(r), ButtonKind.Subtle, id: $"devices-rename-{r.Id}");
-        Button? signOut = r.Current ? null : SettingsUi.Button("Sign out…", () => _ = RevokeAsync(r), id: $"devices-signout-{r.Id}");
+        var header = SettingsUi.HStack(8, name, r.Current ? SettingsUi.Badge(Loc.Get("Devices_ThisDevice"), Tone.Accent) : null);
+        var rename = SettingsUi.Button(Loc.Get("Devices_Rename"), () => _ = RenameAsync(r), ButtonKind.Subtle, id: $"devices-rename-{r.Id}");
+        Button? signOut = r.Current ? null : SettingsUi.Button(Loc.Get("Devices_SignOut"), () => _ = RevokeAsync(r), id: $"devices-signout-{r.Id}");
         var card = SettingsUi.Card(header, Details(r), SettingsUi.HStack(8, rename, signOut), GlyphFor(r.Client), $"devices-row-{r.Id}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, r.Current ? $"{r.Name}, This device" : r.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, r.Current ? Loc.Format("Devices_NameThisDevice", r.Name) : r.Name);
         return card;
     }
 
     private async Task RenameAsync(Row r)
     {
         var box = new TextBox { Text = r.Name, MaxLength = 80 };
-        SettingsUi.WithId(box, "devices-rename-name", "Name");
+        SettingsUi.WithId(box, "devices-rename-name", Loc.Get("Devices_Name"));
         var err = SettingsUi.FieldError(null, "devices-rename-error");
-        var d = SettingsUi.Dialog("Rename device", SettingsUi.VStack(8, AccountKit.Field("Name", box), err), "Save");
+        var d = SettingsUi.Dialog(Loc.Get("Devices_RenameTitle"), SettingsUi.VStack(8, AccountKit.Field(Loc.Get("Devices_Name"), box), err), Loc.Get("Devices_Save"));
         SettingsUi.WithId(d, "devices-rename-dialog");
         var busy = false;
         box.TextChanged += (s, e) =>
@@ -165,7 +166,7 @@ public sealed class DevicesPage : SettingsPage, ISettingsTarget
             }
             catch (Exception e)
             {
-                SettingsUi.SetError(err, $"The name wasn't changed. {SettingsText.ErrorText(e)}");
+                SettingsUi.SetError(err, Loc.Format("Devices_NotRenamed", SettingsText.ErrorText(e)));
                 return false;
             }
             finally
@@ -174,15 +175,15 @@ public sealed class DevicesPage : SettingsPage, ISettingsTarget
             }
         });
         await Ctx.ShowDialogAsync(d);
-        if (renamed is not null) Ctx.Toast($"Renamed to {renamed}");
+        if (renamed is not null) Ctx.Toast(Loc.Format("Devices_RenamedTo", renamed));
     }
 
     private async Task RevokeAsync(Row r)
     {
         await AccountKit.ConfirmRunAsync(Ctx,
-            $"Sign out {r.Name}?",
-            "Its session ends now, and the mail saved on it is removed the next time it connects.",
-            "Sign out device", $"{r.Name} was signed out",
+            Loc.Format("Devices_SignOutTitle", r.Name),
+            Loc.Get("Devices_SignOutBody"),
+            Loc.Get("Devices_SignOutConfirm"), Loc.Format("Devices_WasSignedOut", r.Name),
             async () =>
             {
                 await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/devices/{Uri.EscapeDataString(r.Id)}");

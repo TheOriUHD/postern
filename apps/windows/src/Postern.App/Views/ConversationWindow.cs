@@ -11,6 +11,7 @@ using Postern.Core.Api;
 using Postern.Core.Models;
 using Postern.Core.Rendering;
 using Windows.Graphics;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views;
 
@@ -39,7 +40,7 @@ public sealed class ConversationWindow : Window
     private readonly Grid _root = new();
     private readonly TextBlock _title = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly WebView2 _web = new();
-    private readonly InfoBar _images = new() { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Informational, Margin = new Thickness(12, 0, 12, 8), Title = "Images from the internet are hidden", Message = "They can tell the sender that you opened this message." };
+    private readonly InfoBar _images = new() { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Informational, Margin = new Thickness(12, 0, 12, 8), Title = Loc.Get("Conversation_ImagesHiddenTitle"), Message = Loc.Get("Conversation_ImagesHiddenDetail") };
     private readonly ProgressRing _busy = new() { IsActive = true, Width = 28, Height = 28 };
     private readonly TextBlock _message = new() { Visibility = Visibility.Collapsed, Margin = new Thickness(24), TextWrapping = TextWrapping.Wrap };
     private bool _internal;
@@ -53,7 +54,7 @@ public sealed class ConversationWindow : Window
         _s = s;
         _threadId = threadId;
         _print = print;
-        Title = "Conversation · Postern";
+        Title = Loc.Format("Conversation_WindowTitle", Loc.Get("Conversation_Name"));
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -89,25 +90,25 @@ public sealed class ConversationWindow : Window
         }
         bar.Children.Add(icon);
         _title.Style = SettingsUi.StyleRes("CaptionTextBlockStyle");
-        _title.Text = "Conversation";
+        _title.Text = Loc.Get("Conversation_Name");
         AutomationProperties.SetAutomationId(_title, "ConversationTitle");
         Grid.SetColumn(_title, 1);
         bar.Children.Add(_title);
         var printButton = new Button
         {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "", FontSize = 14 }, new TextBlock { Text = "Print" } } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "", FontSize = 14 }, new TextBlock { Text = Loc.Get("Conversation_Print") } } },
             Background = Ui.Transparent,
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(printButton, "ConversationPrint");
-        ToolTipService.SetToolTip(printButton, "Print this conversation (Ctrl+P)");
+        ToolTipService.SetToolTip(printButton, Loc.Get("Conversation_PrintTip"));
         printButton.Click += (_, _) => Print();
         Grid.SetColumn(printButton, 2);
         bar.Children.Add(printButton);
         _root.Children.Add(bar);
 
-        var show = new Button { Content = "Show images" };
+        var show = new Button { Content = Loc.Get("Conversation_ShowImages") };
         AutomationProperties.SetAutomationId(show, "ConversationImages");
         show.Click += async (_, _) =>
         {
@@ -122,7 +123,7 @@ public sealed class ConversationWindow : Window
         card.Background = SettingsUi.Res("LayerFillColorDefaultBrush");
         card.BorderBrush = SettingsUi.Res("CardStrokeColorDefaultBrush");
         AutomationProperties.SetAutomationId(_web, "ConversationBody");
-        AutomationProperties.SetName(_web, "Conversation");
+        AutomationProperties.SetName(_web, Loc.Get("Conversation_Name"));
         _web.DefaultBackgroundColor = Microsoft.UI.Colors.Transparent;
         card.Children.Add(_web);
         card.Children.Add(_message);
@@ -224,7 +225,7 @@ public sealed class ConversationWindow : Window
         catch (Exception e)
         {
             Log.Info("conversation window: WebView2 failed: " + e.Message);
-            ShowMessage("Postern needs the Microsoft Edge WebView2 Runtime to show messages. It comes with Windows 11; install it from microsoft.com/edge/webview2.");
+            ShowMessage(Loc.Get("Conversation_WebView2Missing"));
             return false;
         }
     }
@@ -256,9 +257,9 @@ public sealed class ConversationWindow : Window
         try
         {
             var detail = await api.GetThreadAsync(_threadId);
-            var subject = string.IsNullOrWhiteSpace(detail.Thread.Subject) ? "(no subject)" : detail.Thread.Subject;
+            var subject = string.IsNullOrWhiteSpace(detail.Thread.Subject) ? Loc.Get("Conversation_NoSubject") : detail.Thread.Subject;
             _title.Text = subject;
-            Title = subject + " · Postern";
+            Title = Loc.Format("Conversation_WindowTitle", subject);
             var messages = detail.Messages.Where(m => !m.IsDraft).ToList();
             if (messages.Count == 0) messages = detail.Messages;
             var bodies = await Task.WhenAll(messages.Select(async m =>
@@ -285,7 +286,7 @@ public sealed class ConversationWindow : Window
             var doc = MailDocument.BuildConversation(subject, parts, api.BaseUrl, dark);
             if (doc is null)
             {
-                ShowMessage("This conversation is too large to show in one window.");
+                ShowMessage(Loc.Get("Conversation_TooLarge"));
                 return;
             }
             if (!await InitWebAsync()) return;
@@ -297,7 +298,7 @@ public sealed class ConversationWindow : Window
         catch (PosternApiException e)
         {
             Log.Info("conversation window: " + e.Message);
-            ShowMessage("Couldn't open the conversation. " + e.Message);
+            ShowMessage(Loc.Format("Conversation_OpenFailed", e.Message));
         }
     }
 

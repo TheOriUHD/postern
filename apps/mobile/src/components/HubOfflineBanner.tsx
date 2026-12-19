@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useClientRoute } from "@/data/ClientProvider";
 import { useEngineStatus } from "@/data/hooks";
 import { useDeviceOnline } from "@/data/rnLifecycle";
+import { plural, t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { motion, space } from "@/theme/tokens";
 
@@ -14,7 +15,7 @@ import { Text } from "./ui";
 const ENTER = FadeIn.duration(motion.enter).easing(motion.easeOut);
 const EXIT = FadeOut.duration(motion.exit);
 
-const LINE = "Can't reach your Hub — mail still works, changes sync later";
+const LINE = t("Can't reach your Hub — mail still works, changes sync later");
 
 /**
  * Mail is loaded on this device and the Hub can't be reached (DIRECT-MODE.md §11):
@@ -30,11 +31,11 @@ export function HubOfflineBanner() {
   const deviceOnline = useDeviceOnline();
   const show = direct && deviceOnline && !!status && !status.hubOnline;
   const n = status?.pendingChanges ?? 0;
-  const waiting = n > 0 ? ` ${n} change${n === 1 ? "" : "s"} waiting.` : "";
+  const label = n > 0 ? plural(n, "Can't reach your Hub. Mail still works, changes sync later. {n} change waiting.", "Can't reach your Hub. Mail still works, changes sync later. {n} changes waiting.") : t("Can't reach your Hub. Mail still works, changes sync later.");
 
   // iOS has no live regions: say it once when the note appears.
   useEffect(() => {
-    if (show) AccessibilityInfo.announceForAccessibility("Can't reach your Hub. Mail still works, changes sync later.");
+    if (show) AccessibilityInfo.announceForAccessibility(t("Can't reach your Hub. Mail still works, changes sync later."));
   }, [show]);
 
   if (!show) return null;
@@ -46,7 +47,7 @@ export function HubOfflineBanner() {
       accessible
       accessibilityRole="text"
       accessibilityLiveRegion="polite"
-      accessibilityLabel={`Can't reach your Hub. Mail still works, changes sync later.${waiting}`}
+      accessibilityLabel={label}
     >
       <Icon name="hubOffline" size={14} color={p.textSecondary} />
       <Text variant="footnote" tone="secondary" numberOfLines={2} style={styles.flex}>

@@ -1,6 +1,7 @@
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services.Desktop;
 
@@ -98,9 +99,9 @@ public static class Toasts
             var canAct = n.Kind is "mail" or "followup" or "snooze" && (n.ThreadId is not null || n.MessageIdHeader is not null);
             if (canAct)
             {
-                builder.AddButton(Button("Archive", "archive"));
-                builder.AddButton(Button("Mark read", "read"));
-                builder.AddButton(Button("Reply", "reply"));
+                builder.AddButton(Button(Loc.Get("Toast_Archive"), "archive"));
+                builder.AddButton(Button(Loc.Get("Toast_MarkRead"), "read"));
+                builder.AddButton(Button(Loc.Get("Toast_Reply"), "reply"));
             }
             if (!sound) builder.MuteAudio();
             var note = builder.BuildNotification();

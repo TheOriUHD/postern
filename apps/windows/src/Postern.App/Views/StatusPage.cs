@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views;
 
@@ -20,21 +21,21 @@ public sealed partial class StatusPage : UserControl
             panel.Children.Add(new TextBlock
             {
                 Text = mode == Mode.Starting
-                    ? (string.IsNullOrEmpty(hubName) ? "Opening your mail…" : $"Opening your mail from {hubName}…")
-                    : "Signing out…",
+                    ? (string.IsNullOrEmpty(hubName) ? Loc.Get("Status_Opening") : Loc.Format("Status_OpeningFromHub", hubName))
+                    : Loc.Get("Status_SigningOut"),
                 Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
         }
         else
         {
-            var (title, detail) = problem ?? ("Postern couldn't open your mail", "Try again.");
+            var (title, detail) = problem ?? (Loc.Get("Status_FailedTitle"), Loc.Get("Status_FailedDetail"));
             panel.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
             panel.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap });
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var retry = new Button { Content = "Try again", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            var retry = new Button { Content = Loc.Get("Status_TryAgain"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
             retry.Click += (_, _) => RetryRequested?.Invoke();
-            var signOut = new Button { Content = "Sign out of this computer" };
+            var signOut = new Button { Content = Loc.Get("Status_SignOutComputer") };
             signOut.Click += (_, _) => SignOutRequested?.Invoke();
             buttons.Children.Add(retry);
             buttons.Children.Add(signOut);
@@ -43,7 +44,7 @@ public sealed partial class StatusPage : UserControl
             {
                 panel.Children.Add(new Expander
                 {
-                    Header = "Details",
+                    Header = Loc.Get("Status_Details"),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     Content = new TextBlock

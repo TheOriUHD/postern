@@ -5,7 +5,11 @@
     "version": "0.9.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": ["postern", "mailclient", "mailto"],
+    "scheme": [
+      "postern",
+      "mailclient",
+      "mailto"
+    ],
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FFFFFF",
     "ios": {
@@ -39,10 +43,27 @@
       },
       "predictiveBackGestureEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "de"
+            ],
+            "android": [
+              "en",
+              "de"
+            ]
+          }
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -104,6 +125,9 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "locales": {
+      "de": "./locales/de.json"
     }
   }
 }

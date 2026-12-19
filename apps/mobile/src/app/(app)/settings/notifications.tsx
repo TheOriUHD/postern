@@ -10,6 +10,7 @@ import { useList, useSettings, useSingleton } from "@/data/hooks";
 import { bulkSaves, GLOBAL_NOTIFY_LABEL, notifyChoiceLabel, notifyRowValue } from "@/data/mailboxNotify";
 import { useUpdateSettings } from "@/data/settings";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { disablePush, enablePush, usePushPermission } from "@/lib/push";
 import { bySortOrder } from "@/lib/sort";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -59,7 +60,7 @@ export default function NotificationSettings() {
         return;
       }
       if (demo) {
-        setStatus("Notifications aren't part of the demo.");
+        setStatus(t("Notifications aren't part of the demo."));
         return;
       }
       // Asks the system if it was never asked; a "no" there can only be changed in the Settings app.
@@ -97,10 +98,10 @@ export default function NotificationSettings() {
     <View style={{ flex: 1, backgroundColor: p.groupedBackground }}>
       <Stack.Screen
         options={{
-          title: selecting ? (count === 0 ? "Select mailboxes" : `${count} selected`) : "Notifications",
+          title: selecting ? (count === 0 ? t("Select mailboxes") : t("{n} selected", { n: count })) : t("Notifications"),
           headerRight:
             mailboxes.length > 1
-              ? () => <TextButton title={selecting ? "Cancel" : "Select"} onPress={() => setSelected(selecting ? null : new Set())} />
+              ? () => <TextButton title={selecting ? t("Cancel") : t("Select")} onPress={() => setSelected(selecting ? null : new Set())} />
               : undefined,
         }}
       />
@@ -108,27 +109,27 @@ export default function NotificationSettings() {
         {selecting ? null : (
           <>
             <Section
-              title="This device"
+              title={t("This device")}
               footer={
                 status ??
                 (denied
-                  ? "Notifications are turned off for Postern in the Settings app. Turn them on there to get notified about new mail."
-                  : "Your Hub lets this device know when mail arrives. Unless previews are on, Apple and Google only learn that something arrived, not who sent it.")
+                  ? t("Notifications are turned off for Postern in the Settings app. Turn them on there to get notified about new mail.")
+                  : t("Your Hub lets this device know when mail arrives. Unless previews are on, Apple and Google only learn that something arrived, not who sent it."))
               }
             >
-              <SwitchRow title="Notifications" value={on} onValueChange={(v) => void toggle(v)} disabled={busy || permission === null || denied} last={false} />
-              <SwitchRow title="Sound" value={device.sound} onValueChange={(v) => void update.device({ sound: v })} disabled={!on} last={!denied} />
-              {denied ? <Row title="Open Settings" subtitle="Allow notifications for Postern" icon="openExternal" iconColor={p.tileGray} onPress={() => void Linking.openSettings()} chevron last /> : null}
+              <SwitchRow title={t("Notifications")} value={on} onValueChange={(v) => void toggle(v)} disabled={busy || permission === null || denied} last={false} />
+              <SwitchRow title={t("Sound")} value={device.sound} onValueChange={(v) => void update.device({ sound: v })} disabled={!on} last={!denied} />
+              {denied ? <Row title={t("Open Settings")} subtitle={t("Allow notifications for Postern")} icon="openExternal" iconColor={p.tileGray} onPress={() => void Linking.openSettings()} chevron last /> : null}
             </Section>
 
-            <Section footer="What every mailbox does unless it has its own setting. Previews and quiet hours are here too.">
-              <Row title="Global notifications" value={GLOBAL_NOTIFY_LABEL[settings.notifyMode]} chevron last onPress={() => router.push("/settings/notifications-global")} />
+            <Section footer={t("What every mailbox does unless it has its own setting. Previews and quiet hours are here too.")}>
+              <Row title={t("Global notifications")} value={GLOBAL_NOTIFY_LABEL[settings.notifyMode]} chevron last onPress={() => router.push("/settings/notifications-global")} />
             </Section>
           </>
         )}
 
         {mailboxes.length > 0 ? (
-          <Section title="Mailboxes">
+          <Section title={t("Mailboxes")}>
             {mailboxes.map((m, i) => {
               const checked = !!selected?.has(m.id);
               return (
@@ -156,7 +157,7 @@ export default function NotificationSettings() {
 
         {selecting ? (
           <View style={styles.selectAll}>
-            <TextButton title={all ? "Deselect all" : "Select all"} onPress={() => setSelected(new Set(all ? [] : mailboxes.map((m) => m.id)))} />
+            <TextButton title={all ? t("Deselect all") : t("Select all")} onPress={() => setSelected(new Set(all ? [] : mailboxes.map((m) => m.id)))} />
           </View>
         ) : null}
       </ScrollView>
@@ -164,7 +165,7 @@ export default function NotificationSettings() {
       {selecting ? (
         <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
           <Button
-            title="Notification settings"
+            title={t("Notification settings")}
             disabled={count === 0}
             onPress={() => edit(mailboxes.filter((m) => selected.has(m.id)).map((m) => m.id))}
           />

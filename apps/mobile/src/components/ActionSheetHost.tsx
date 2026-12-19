@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t } from "@/lib/i18n";
 import { closeAndroidSheet, getAndroidSheet, subscribeAndroidSheet } from "@/lib/sheet";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
@@ -27,7 +28,7 @@ export function ActionSheetHost() {
 
   return (
     <Modal visible={!!sheet} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => choose()}>
-      <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={() => choose()} accessibilityRole="button" accessibilityLabel={sheet?.cancelLabel ?? "Cancel"} />
+      <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={() => choose()} accessibilityRole="button" accessibilityLabel={sheet?.cancelLabel ?? t("Cancel")} />
       {sheet ? (
         <View style={[styles.sheet, { backgroundColor: p.surfaceElevated, paddingBottom: insets.bottom + space.sm }]} accessibilityViewIsModal>
           {sheet.title || sheet.message ? (
@@ -63,7 +64,7 @@ export function ActionSheetHost() {
           </ScrollView>
           <Pressable onPress={() => choose()} android_ripple={{ color: p.fill }} accessibilityRole="button" style={[styles.option, styles.cancel, { borderTopColor: p.separator }]}>
             <Text variant="body" weight="600" tone="accent">
-              {sheet.cancelLabel ?? "Cancel"}
+              {sheet.cancelLabel ?? t("Cancel")}
             </Text>
           </Pressable>
         </View>

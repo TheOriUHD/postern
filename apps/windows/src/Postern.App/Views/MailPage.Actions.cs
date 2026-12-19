@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Input;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Commands;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
@@ -74,7 +75,7 @@ public sealed partial class MailPage : ICommandContext
         _runner.Applied += cmds => OnUi(() => ApplyLocally(cmds));
         _runner.Failed += (cmds, message) => OnUi(() =>
         {
-            ShowNote($"Couldn't {Verb(cmds[0].Type)}, so it was put back. {message}", error: true);
+            ShowNote(Loc.Format(FailKey(cmds[0].Type), message), error: true);
             _ = ReloadListAsync(keepSelection: true);
             if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: true);
         });
@@ -105,22 +106,22 @@ public sealed partial class MailPage : ICommandContext
         if (_nav.Count > 0) BuildNav();
     }
 
-    private static string Verb(string type) => type switch
+    private static string FailKey(string type) => type switch
     {
-        "thread.archive" => "archive",
-        "thread.moveToInbox" => "move it to the Inbox",
-        "thread.trash" => "move it to Trash",
-        "thread.markRead" => "change the read state",
-        "thread.flag" => "change the star",
-        "thread.move" => "move it",
-        "thread.snooze" => "snooze it",
-        "thread.followUp" => "set the follow-up",
-        "thread.spam" => "change spam",
-        "thread.tag" => "change the tag",
-        "thread.pin" => "pin it",
-        "thread.mute" => "mute it",
-        "thread.delete" => "delete it",
-        _ => "do that",
+        "thread.archive" => "MailFail_Archive",
+        "thread.moveToInbox" => "MailFail_MoveToInbox",
+        "thread.trash" => "MailFail_Trash",
+        "thread.markRead" => "MailFail_MarkRead",
+        "thread.flag" => "MailFail_Flag",
+        "thread.move" => "MailFail_Move",
+        "thread.snooze" => "MailFail_Snooze",
+        "thread.followUp" => "MailFail_FollowUp",
+        "thread.spam" => "MailFail_Spam",
+        "thread.tag" => "MailFail_Tag",
+        "thread.pin" => "MailFail_Pin",
+        "thread.mute" => "MailFail_Mute",
+        "thread.delete" => "MailFail_Delete",
+        _ => "MailFail_Other",
     };
 
     // ───────────────────────────────────────────── targets ──
@@ -140,7 +141,7 @@ public sealed partial class MailPage : ICommandContext
     private bool InTrashOrSpam => _query.View is "trash" or "spam"
         || (_query.View.StartsWith("folder:", StringComparison.Ordinal) && _s.State.Folder(_query.View[7..])?.Role is FolderRoles.Trash or FolderRoles.Spam);
 
-    private static string Count(int n, string one, string many) => n == 1 ? one : many.Replace("{n}", n.ToString(CultureInfo.CurrentCulture), StringComparison.Ordinal);
+    private static string Count(int n, string key) => Loc.Plural(key, n);
 
     // ───────────────────────────────────────────── actions ──
 
@@ -152,33 +153,33 @@ public sealed partial class MailPage : ICommandContext
     }
 
     public Task Archive(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask : InTrashOrSpam
-        ? RunAsync(Count(ids.Count, "Moved to Inbox", "Moved {n} conversations to Inbox"), [MailCommand.MoveToInbox(ids)])
-        : RunAsync(Count(ids.Count, "Archived", "Archived {n} conversations"), [MailCommand.Archive(ids)]);
+        ? RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids)])
+        : RunAsync(Count(ids.Count, "MailAct_Archived"), [MailCommand.Archive(ids)]);
 
     public Task MoveToInbox(IReadOnlyList<string> ids) =>
-        RunAsync(Count(ids.Count, "Moved to Inbox", "Moved {n} conversations to Inbox"), [MailCommand.MoveToInbox(ids)]);
+        RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids)]);
 
     public Task Trash(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask
-        : RunAsync(Count(ids.Count, "Moved to Trash", "Moved {n} conversations to Trash"), [MailCommand.Trash(ids)]);
+        : RunAsync(Count(ids.Count, "MailAct_MovedTrash"), [MailCommand.Trash(ids)]);
 
     public async Task DeleteForever(IReadOnlyList<string> ids)
     {
         if (ids.Count == 0) return;
-        var ok = await ConfirmAsync(Count(ids.Count, "Delete this conversation forever?", "Delete {n} conversations forever?"),
-            "It can't be brought back.", "Delete forever");
+        var ok = await ConfirmAsync(Count(ids.Count, "MailAct_DeleteTitle"),
+            Loc.Get("MailAct_DeleteBody"), Loc.Get("MailAct_DeleteForever"));
         if (!ok) return;
         await RunAsync("", [MailCommand.DeleteForever(ids)], undoable: false);
-        ShowNote(Count(ids.Count, "Deleted forever", "Deleted {n} conversations forever"));
+        ShowNote(Count(ids.Count, "MailAct_Deleted"));
     }
 
     public Task Spam(IReadOnlyList<string> ids, bool spam) => ids.Count == 0 ? Task.CompletedTask : RunAsync(spam
-        ? Count(ids.Count, "Reported as spam", "Reported {n} conversations as spam")
-        : Count(ids.Count, "Moved to Inbox", "Moved {n} conversations to Inbox"), [MailCommand.Spam(ids, spam)]);
+        ? Count(ids.Count, "MailAct_ReportedSpam")
+        : Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.Spam(ids, spam)]);
 
     public async Task MarkRead(IReadOnlyList<string> ids, bool read)
     {
         if (ids.Count == 0) return;
-        var label = read ? Count(ids.Count, "Marked as read", "Marked {n} as read") : Count(ids.Count, "Marked as unread", "Marked {n} as unread");
+        var label = read ? Count(ids.Count, "MailAct_MarkedRead") : Count(ids.Count, "MailAct_MarkedUnread");
         if (!read && _shownThreadId is { } open && ids.Contains(open))
         {
             // Marked unread while reading it: back to the list, where the change can be seen.
@@ -199,7 +200,7 @@ public sealed partial class MailPage : ICommandContext
     {
         if (ids.Count == 0) return Task.CompletedTask;
         var next = pinned ?? !ids.All(id => Summary(id)?.Pinned == true);
-        return RunAsync(next ? "Pinned to the top of your Inbox" : "Unpinned", [MailCommand.Pin(ids, next)]);
+        return RunAsync(Loc.Get(next ? "MailAct_Pinned" : "MailAct_Unpinned"), [MailCommand.Pin(ids, next)]);
     }
 
     public Task Mute(IReadOnlyList<string> ids, bool? muted = null)
@@ -208,39 +209,39 @@ public sealed partial class MailPage : ICommandContext
         var next = muted ?? !ids.All(id => Summary(id)?.Muted == true);
         // Muting also takes the conversation out of the Inbox; Undo puts it back there too.
         return next
-            ? RunAsync("Muted. New replies skip your Inbox.", [MailCommand.Mute(ids, true), MailCommand.Archive(ids)])
-            : RunAsync("Unmuted", [MailCommand.Mute(ids, false)]);
+            ? RunAsync(Loc.Get("MailAct_Muted"), [MailCommand.Mute(ids, true), MailCommand.Archive(ids)])
+            : RunAsync(Loc.Get("MailAct_Unmuted"), [MailCommand.Mute(ids, false)]);
     }
 
     public Task Snooze(IReadOnlyList<string> ids, DateTime local)
     {
         var until = new DateTimeOffset(local);
-        return RunAsync("Snoozed until " + Presets.Describe(local, DateTime.Now), [MailCommand.Snooze(ids, until)]);
+        return RunAsync(Loc.Format("MailAct_SnoozedUntil", Presets.Describe(local, DateTime.Now)), [MailCommand.Snooze(ids, until)]);
     }
 
-    public Task Unsnooze(IReadOnlyList<string> ids) => RunAsync("Back in your Inbox", [MailCommand.Snooze(ids, null)]);
+    public Task Unsnooze(IReadOnlyList<string> ids) => RunAsync(Loc.Get("MailAct_BackInInbox"), [MailCommand.Snooze(ids, null)]);
 
     public Task FollowUp(IReadOnlyList<string> ids, DateTime? local) => local is { } at
-        ? RunAsync($"Follow-up set for {Presets.Describe(at, DateTime.Now)}. You'll be reminded if nobody replies.", [MailCommand.FollowUp(ids, new DateTimeOffset(at))])
-        : RunAsync("Follow-up removed", [MailCommand.FollowUp(ids, null)]);
+        ? RunAsync(Loc.Format("MailAct_FollowUpSet", Presets.Describe(at, DateTime.Now)), [MailCommand.FollowUp(ids, new DateTimeOffset(at))])
+        : RunAsync(Loc.Get("MailAct_FollowUpRemoved"), [MailCommand.FollowUp(ids, null)]);
 
     public Task Move(IReadOnlyList<string> ids, Folder folder) =>
-        RunAsync($"Moved to {folder.Name}", [MailCommand.Move(ids, folder.Id)]);
+        RunAsync(Loc.Format("MailAct_MovedTo", folder.Name), [MailCommand.Move(ids, folder.Id)]);
 
     public Task TagThreads(IReadOnlyList<string> ids, Tag tag, bool? add = null)
     {
         var next = add ?? !ids.All(id => Summary(id)?.TagIds.Contains(tag.Id) == true);
-        return RunAsync(next ? $"Tagged {tag.Name}" : $"Removed the tag {tag.Name}", [MailCommand.Tag(ids, tag.Id, next)]);
+        return RunAsync(Loc.Format(next ? "MailAct_Tagged" : "MailAct_TagRemoved", tag.Name), [MailCommand.Tag(ids, tag.Id, next)]);
     }
 
-    public Task Vip(string email, bool vip) => RunAsync(vip ? $"{email} is now a VIP" : $"{email} is no longer a VIP", [MailCommand.Vip(email, vip)]);
+    public Task Vip(string email, bool vip) => RunAsync(Loc.Format(vip ? "MailAct_VipOn" : "MailAct_VipOff", email), [MailCommand.Vip(email, vip)]);
 
-    public Task Block(string email) => RunAsync($"Blocked {email}. Their mail goes to Spam from now on.", [MailCommand.Block(email, true)]);
+    public Task Block(string email) => RunAsync(Loc.Format("MailAct_Blocked", email), [MailCommand.Block(email, true)]);
 
     public async Task AllowImages(string emailOrDomain)
     {
         var domain = emailOrDomain.StartsWith('@');
-        await RunAsync(domain ? $"Images from {emailOrDomain[1..]} will always load" : $"Images from {emailOrDomain} will always load",
+        await RunAsync(Loc.Format("MailAct_ImagesAlways", domain ? emailOrDomain[1..] : emailOrDomain),
             [MailCommand.AllowImages(emailOrDomain, true)]);
         if (_shownMessage is { } m) await ShowMessageAsync(m, "load");
     }
@@ -252,13 +253,13 @@ public sealed partial class MailPage : ICommandContext
         RemoveFromList(ids);
         if (decision == "allow")
         {
-            ShowNote($"{email} can reach your Inbox");
+            ShowNote(Loc.Format("MailAct_ScreenAllowed", email));
             return;
         }
         // Screening out has no inverse command. It blocks the sender and moves their Inbox mail to
         // Spam, so undo lets them in, unblocks them and brings these conversations back from Spam
         // (letting them in alone would leave the mail in Spam).
-        var undo = _runner.PushCustom($"{email} is screened out", async () =>
+        var undo = _runner.PushCustom(Loc.Format("MailAct_ScreenedOut", email), async () =>
         {
             await _runner.RunAsync("", [MailCommand.Screen(email, "allow"), MailCommand.Block(email, false), MailCommand.Spam(ids, false)], undoable: false);
             OnUi(() =>
@@ -272,13 +273,13 @@ public sealed partial class MailPage : ICommandContext
 
     public async Task Unsubscribe(string threadId)
     {
-        var archive = await ConfirmAsync("Unsubscribe from this mailing list?", "Postern asks the sender to stop and archives this conversation.", "Unsubscribe and archive");
+        var archive = await ConfirmAsync(Loc.Get("MailAct_UnsubscribeTitle"), Loc.Get("MailAct_UnsubscribeBody"), Loc.Get("MailAct_UnsubscribeButton"));
         if (!archive) return;
         var (_, result) = await _runner.RunAsync("", [MailCommand.Unsubscribe(threadId)], undoable: false);
         var r = result?.Results.FirstOrDefault();
         if (r is null || !r.Ok)
         {
-            ShowNote("Couldn't unsubscribe. " + (r?.Error?.Message ?? "The mail service did not answer."), error: true);
+            ShowNote(Loc.Format("MailAct_UnsubscribeFailed", r?.Error?.Message ?? Loc.Get("MailAct_ServiceNoAnswer")), error: true);
             return;
         }
         string? method = null, url = null;
@@ -291,9 +292,9 @@ public sealed partial class MailPage : ICommandContext
         if (method == "url" && url is not null && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
         {
             await Launcher.LaunchUriAsync(u);
-            ShowNote("The sender's unsubscribe page is open in your browser. Finish there.");
+            ShowNote(Loc.Get("MailAct_UnsubscribePageOpen"));
         }
-        else ShowNote("Unsubscribed. You shouldn't get more mail from this list.");
+        else ShowNote(Loc.Get("MailAct_Unsubscribed"));
     }
 
     public async Task TrashMessage(Message m)
@@ -304,7 +305,7 @@ public sealed partial class MailPage : ICommandContext
             await Trash([m.ThreadId]);
             return;
         }
-        await RunAsync("Message moved to Trash", [MailCommand.TrashMessages([m.Id])], undoable: false);
+        await RunAsync(Loc.Get("MailAct_MessageTrashed"), [MailCommand.TrashMessages([m.Id])], undoable: false);
         if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: false);
     }
 
@@ -314,7 +315,7 @@ public sealed partial class MailPage : ICommandContext
         if (_detail is null) return;
         var ids = _detail.Messages.SkipWhile(x => x.Id != m.Id).Select(x => x.Id).ToList();
         LeaveReader(m.ThreadId);
-        var (undo, _) = await _runner.RunAsync("Marked as unread", [MailCommand.MarkMessagesRead(ids, false)]);
+        var (undo, _) = await _runner.RunAsync(Loc.Get("MailAct_MarkedUnread_One"), [MailCommand.MarkMessagesRead(ids, false)]);
         if (undo is not null) ShowUndo(undo);
     }
 
@@ -323,7 +324,7 @@ public sealed partial class MailPage : ICommandContext
         var (_, result) = await _runner.RunAsync("", [MailCommand.RespondToInvite(m.Id, response)], undoable: false);
         if (result is not null)
         {
-            ShowNote(response switch { "accepted" => "You're going", "tentative" => "You answered maybe", _ => "You declined" });
+            ShowNote(response switch { "accepted" => Loc.Get("MailAct_RsvpAccepted"), "tentative" => Loc.Get("MailAct_RsvpTentative"), _ => Loc.Get("MailAct_RsvpDeclined") });
             if (_shownThreadId is { } id) _ = LoadThreadAsync(id, keepMessage: true);
         }
     }
@@ -333,12 +334,12 @@ public sealed partial class MailPage : ICommandContext
         var entry = _runner.Peek();
         if (entry is null)
         {
-            ShowNote("Nothing to undo", ms: 2000);
+            ShowNote(Loc.Get("MailAct_NothingToUndo"), ms: 2000);
             return;
         }
         HideUndo();
         await _runner.UndoAsync(entry);
-        if (entry.Inverse.Count > 0) ShowNote("Undone: " + entry.Label, ms: 2000);
+        if (entry.Inverse.Count > 0) ShowNote(Loc.Format("MailAct_Undone", entry.Label), ms: 2000);
         if (_leftThreadId is { } left)
         {
             _leftThreadId = null;
@@ -498,7 +499,7 @@ public sealed partial class MailPage : ICommandContext
         UndoBar.Severity = InfoBarSeverity.Informational;
         UndoBar.Title = entry.Label;
         UndoBar.Message = "";
-        UndoButton.Content = "Undo";
+        UndoButton.Content = Loc.Get("MailAct_Undo");
         UndoButton.Visibility = Visibility.Visible;
         UndoBar.IsOpen = true;
         StartUndoTimer(UndoMs);
@@ -512,7 +513,7 @@ public sealed partial class MailPage : ICommandContext
         UndoBar.Severity = error ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
         UndoBar.Title = text;
         UndoBar.Message = "";
-        UndoButton.Content = actionLabel ?? "Undo";
+        UndoButton.Content = actionLabel ?? Loc.Get("MailAct_Undo");
         UndoButton.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
         UndoBar.IsOpen = true;
         StartUndoTimer(ms ?? (error ? 7000 : action is null ? 3000 : 6000));
@@ -581,7 +582,7 @@ public sealed partial class MailPage : ICommandContext
             Title = title,
             Content = text,
             PrimaryButtonText = primary,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Loc.Get("MailAct_Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -606,7 +607,7 @@ public sealed partial class MailPage : ICommandContext
 
     private MenuFlyoutSubItem SnoozeMenu(IReadOnlyList<string> ids)
     {
-        var sub = new MenuFlyoutSubItem { Text = "Snooze", Icon = Icon(Glyph.Snooze) };
+        var sub = new MenuFlyoutSubItem { Text = Loc.Get("MailMenu_Snooze"), Icon = Icon(Glyph.Snooze) };
         AutomationProperties.SetAutomationId(sub, "MenuSnooze");
         foreach (var p in Presets.Snooze(DateTime.Now))
         {
@@ -616,20 +617,20 @@ public sealed partial class MailPage : ICommandContext
             sub.Items.Add(i);
         }
         sub.Items.Add(new MenuFlyoutSeparator());
-        sub.Items.Add(Item("Pick a date and time…", Glyph.Calendar, async () =>
+        sub.Items.Add(Item(Loc.Get("MailMenu_PickDateTime"), Glyph.Calendar, async () =>
         {
-            if (await PickWhenAsync("Snooze until", "Snooze", Presets.Snooze(DateTime.Now)) is { } when) await Snooze(ids, when);
+            if (await PickWhenAsync(Loc.Get("MailMenu_SnoozeUntil"), Loc.Get("MailMenu_Snooze"), Presets.Snooze(DateTime.Now)) is { } when) await Snooze(ids, when);
         }, auto: "Snooze-custom"));
         if (ids.Any(id => Summary(id)?.SnoozedUntil is not null))
-            sub.Items.Add(Item("Unsnooze", Glyph.Inbox, () => Unsnooze(ids), auto: "Snooze-remove"));
+            sub.Items.Add(Item(Loc.Get("MailMenu_Unsnooze"), Glyph.Inbox, () => Unsnooze(ids), auto: "Snooze-remove"));
         return sub;
     }
 
     private MenuFlyoutSubItem FollowUpMenu(IReadOnlyList<string> ids)
     {
-        var sub = new MenuFlyoutSubItem { Text = "Follow up", Icon = Icon(Glyph.Bell) };
+        var sub = new MenuFlyoutSubItem { Text = Loc.Get("MailMenu_FollowUp"), Icon = Icon(Glyph.Bell) };
         AutomationProperties.SetAutomationId(sub, "MenuFollowUp");
-        sub.Items.Add(new MenuFlyoutItem { Text = "Remind me if nobody has replied by…", IsEnabled = false });
+        sub.Items.Add(new MenuFlyoutItem { Text = Loc.Get("MailMenu_RemindIfNoReply"), IsEnabled = false });
         foreach (var p in Presets.FollowUp(DateTime.Now))
         {
             var p1 = p;
@@ -638,19 +639,19 @@ public sealed partial class MailPage : ICommandContext
             sub.Items.Add(i);
         }
         sub.Items.Add(new MenuFlyoutSeparator());
-        sub.Items.Add(Item("Pick a date and time…", Glyph.Calendar, async () =>
+        sub.Items.Add(Item(Loc.Get("MailMenu_PickDateTime"), Glyph.Calendar, async () =>
         {
-            if (await PickWhenAsync("Remind me if nobody has replied by", "Set follow-up", Presets.FollowUp(DateTime.Now)) is { } when) await FollowUp(ids, when);
+            if (await PickWhenAsync(Loc.Get("MailMenu_RemindIfNoReplyTitle"), Loc.Get("MailMenu_SetFollowUp"), Presets.FollowUp(DateTime.Now)) is { } when) await FollowUp(ids, when);
         }, auto: "FollowUp-custom"));
         if (ids.Any(id => Summary(id)?.FollowUpAt is not null))
-            sub.Items.Add(Item("Remove follow-up", Glyph.Cancel, () => FollowUp(ids, null), auto: "FollowUp-remove"));
+            sub.Items.Add(Item(Loc.Get("MailMenu_RemoveFollowUp"), Glyph.Cancel, () => FollowUp(ids, null), auto: "FollowUp-remove"));
         return sub;
     }
 
     /// <summary>Folders grouped by mailbox (not drafts, sent, all, starred; only ones that hold mail).</summary>
     private MenuFlyoutSubItem MoveMenu(IReadOnlyList<string> ids)
     {
-        var sub = new MenuFlyoutSubItem { Text = "Move to", Icon = Icon(Glyph.Move) };
+        var sub = new MenuFlyoutSubItem { Text = Loc.Get("MailMenu_MoveTo"), Icon = Icon(Glyph.Move) };
         AutomationProperties.SetAutomationId(sub, "MenuMove");
         var mailboxes = ids.Select(Summary).Where(t => t is not null).SelectMany(t => t!.MailboxIds).ToHashSet();
         foreach (var mb in _s.State.Mailboxes.Where(m => mailboxes.Count == 0 || mailboxes.Contains(m.Id)))
@@ -665,13 +666,13 @@ public sealed partial class MailPage : ICommandContext
             if (mailboxes.Count == 1) foreach (var i in group.Items.ToList()) { group.Items.Remove(i); sub.Items.Add(i); }
             else sub.Items.Add(group);
         }
-        if (sub.Items.Count == 0) sub.Items.Add(new MenuFlyoutItem { Text = "No folder to move to", IsEnabled = false });
+        if (sub.Items.Count == 0) sub.Items.Add(new MenuFlyoutItem { Text = Loc.Get("MailMenu_NoFolder"), IsEnabled = false });
         return sub;
     }
 
     private MenuFlyoutSubItem TagMenu(IReadOnlyList<string> ids)
     {
-        var sub = new MenuFlyoutSubItem { Text = "Tags", Icon = Icon(Glyph.Tag) };
+        var sub = new MenuFlyoutSubItem { Text = Loc.Get("MailMenu_Tags"), Icon = Icon(Glyph.Tag) };
         AutomationProperties.SetAutomationId(sub, "MenuTags");
         foreach (var tag in _s.State.Tags)
         {
@@ -683,7 +684,7 @@ public sealed partial class MailPage : ICommandContext
             sub.Items.Add(item);
         }
         if (_s.State.Tags.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
-        sub.Items.Add(Item("New tag…", Glyph.Add, () => NewTagAsync(ids), auto: "Tag-new"));
+        sub.Items.Add(Item(Loc.Get("MailMenu_NewTag"), Glyph.Add, () => NewTagAsync(ids), auto: "Tag-new"));
         return sub;
     }
 
@@ -691,19 +692,19 @@ public sealed partial class MailPage : ICommandContext
 
     private async Task NewTagAsync(IReadOnlyList<string> ids)
     {
-        var name = new TextBox { Header = "Name", PlaceholderText = "Tag name" };
+        var name = new TextBox { Header = Loc.Get("MailTag_Name"), PlaceholderText = Loc.Get("MailTag_NamePlaceholder") };
         AutomationProperties.SetAutomationId(name, "NewTagName");
-        var colors = new GridView { SelectionMode = ListViewSelectionMode.Single, Header = "Colour" };
+        var colors = new GridView { SelectionMode = ListViewSelectionMode.Single, Header = Loc.Get("MailTag_Colour") };
         foreach (var c in TagSwatches)
             colors.Items.Add(new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Ui.Brush(c), Tag = c });
         colors.SelectedIndex = 3;
         var d = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "New tag",
+            Title = Loc.Get("MailTag_DialogTitle"),
             Content = new StackPanel { Spacing = 12, Width = 320, Children = { name, colors } },
-            PrimaryButtonText = ids.Count > 0 ? "Create and tag" : "Create",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = ids.Count > 0 ? Loc.Get("MailTag_CreateAndTag") : Loc.Get("MailTag_Create"),
+            CloseButtonText = Loc.Get("MailAct_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -717,11 +718,11 @@ public sealed partial class MailPage : ICommandContext
             // (it then shows in the navigation). Tagging before that would be refused.
             for (var i = 0; tag is not null && i < 100 && _s.State.Tag(tag.Id) is null; i++) await Task.Delay(100);
             if (tag is not null && ids.Count > 0) await TagThreads(ids, tag, true);
-            else ShowNote($"Created the tag {name.Text.Trim()}");
+            else ShowNote(Loc.Format("MailTag_Created", name.Text.Trim()));
         }
         catch (PosternApiException e)
         {
-            ShowNote("Couldn't create the tag. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailTag_CreateFailed", e.Message), error: true);
         }
     }
 
@@ -735,44 +736,44 @@ public sealed partial class MailPage : ICommandContext
         {
             if (single is not null)
             {
-                f.Items.Add(Item("Reply", Glyph.Reply, () => ComposeFromThreadAsync(ids[0], "reply"), "thread.reply", "MenuReply"));
-                f.Items.Add(Item("Reply all", Glyph.ReplyAll, () => ComposeFromThreadAsync(ids[0], "replyAll"), "thread.replyAll", "MenuReplyAll"));
-                f.Items.Add(Item("Forward", Glyph.Forward, () => ComposeFromThreadAsync(ids[0], "forward"), "thread.forward", "MenuForward"));
+                f.Items.Add(Item(Loc.Get("MailMenu_Reply"), Glyph.Reply, () => ComposeFromThreadAsync(ids[0], "reply"), "thread.reply", "MenuReply"));
+                f.Items.Add(Item(Loc.Get("MailMenu_ReplyAll"), Glyph.ReplyAll, () => ComposeFromThreadAsync(ids[0], "replyAll"), "thread.replyAll", "MenuReplyAll"));
+                f.Items.Add(Item(Loc.Get("MailMenu_Forward"), Glyph.Forward, () => ComposeFromThreadAsync(ids[0], "forward"), "thread.forward", "MenuForward"));
                 f.Items.Add(new MenuFlyoutSeparator());
             }
             f.Items.Add(InTrashOrSpam
-                ? Item("Move to Inbox", Glyph.Inbox, () => MoveToInbox(ids), "thread.archive", "MenuArchive")
-                : Item("Archive", Glyph.Archive, () => Archive(ids), "thread.archive", "MenuArchive"));
+                ? Item(Loc.Get("MailMenu_MoveToInbox"), Glyph.Inbox, () => MoveToInbox(ids), "thread.archive", "MenuArchive")
+                : Item(Loc.Get("MailMenu_Archive"), Glyph.Archive, () => Archive(ids), "thread.archive", "MenuArchive"));
             f.Items.Add(InTrashOrSpam
-                ? Item("Delete forever…", Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever")
-                : Item("Move to Trash", Glyph.Delete, () => Trash(ids), "thread.trash", "MenuTrash"));
+                ? Item(Loc.Get("MailMenu_DeleteForever"), Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever")
+                : Item(Loc.Get("MailMenu_MoveToTrash"), Glyph.Delete, () => Trash(ids), "thread.trash", "MenuTrash"));
             var anyUnread = all.Any(t => t.UnreadCount > 0);
             f.Items.Add(anyUnread
-                ? Item("Mark as read", Glyph.Read, () => MarkRead(ids, true), "thread.read", "MenuRead")
-                : Item("Mark as unread", Glyph.Unread, () => MarkRead(ids, false), "thread.unread", "MenuUnread"));
+                ? Item(Loc.Get("MailMenu_MarkRead"), Glyph.Read, () => MarkRead(ids, true), "thread.read", "MenuRead")
+                : Item(Loc.Get("MailMenu_MarkUnread"), Glyph.Unread, () => MarkRead(ids, false), "thread.unread", "MenuUnread"));
             var starred = all.Count > 0 && all.All(t => t.Flagged);
-            f.Items.Add(Item(starred ? "Remove star" : "Star", starred ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !starred), "thread.star", "MenuStar"));
+            f.Items.Add(Item(Loc.Get(starred ? "MailMenu_Unstar" : "MailMenu_Star"), starred ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !starred), "thread.star", "MenuStar"));
             f.Items.Add(SnoozeMenu(ids));
             f.Items.Add(MoveMenu(ids));
             f.Items.Add(TagMenu(ids));
             f.Items.Add(new MenuFlyoutSeparator());
         }
         var pinned = all.Count > 0 && all.All(t => t.Pinned);
-        f.Items.Add(Item(pinned ? "Unpin" : "Pin to the top", Glyph.Pin, () => Pin(ids, !pinned), "thread.pin", "MenuPin"));
+        f.Items.Add(Item(Loc.Get(pinned ? "MailMenu_Unpin" : "MailMenu_Pin"), Glyph.Pin, () => Pin(ids, !pinned), "thread.pin", "MenuPin"));
         var muted = all.Count > 0 && all.All(t => t.Muted);
-        f.Items.Add(Item(muted ? "Unmute" : "Mute", Glyph.Mute, () => Mute(ids, !muted), "thread.mute", "MenuMute"));
+        f.Items.Add(Item(Loc.Get(muted ? "MailMenu_Unmute" : "MailMenu_Mute"), Glyph.Mute, () => Mute(ids, !muted), "thread.mute", "MenuMute"));
         f.Items.Add(FollowUpMenu(ids));
         if (!includeQuick) f.Items.Add(TagMenu(ids));
         var inSpam = _query.View == "spam";
         f.Items.Add(inSpam
-            ? Item("Not spam", Glyph.Inbox, () => Spam(ids, false), auto: "MenuNotSpam")
-            : Item("Report spam", Glyph.Spam, () => Spam(ids, true), "thread.spam", "MenuSpam"));
-        if (InTrashOrSpam && !includeQuick) f.Items.Add(Item("Delete forever…", Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever"));
+            ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false), auto: "MenuNotSpam")
+            : Item(Loc.Get("MailMenu_ReportSpam"), Glyph.Spam, () => Spam(ids, true), "thread.spam", "MenuSpam"));
+        if (InTrashOrSpam && !includeQuick) f.Items.Add(Item(Loc.Get("MailMenu_DeleteForever"), Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever"));
         if (single is not null)
         {
             f.Items.Add(new MenuFlyoutSeparator());
-            f.Items.Add(Item("Open in a new window", Glyph.NewWindow, () => OpenConversationWindowAsync(ids[0], print: false), auto: "MenuNewWindow"));
-            f.Items.Add(Item("Print…", Glyph.Print, () => OpenConversationWindowAsync(ids[0], print: true), auto: "MenuPrint"));
+            f.Items.Add(Item(Loc.Get("MailMenu_NewWindow"), Glyph.NewWindow, () => OpenConversationWindowAsync(ids[0], print: false), auto: "MenuNewWindow"));
+            f.Items.Add(Item(Loc.Get("MailMenu_Print"), Glyph.Print, () => OpenConversationWindowAsync(ids[0], print: true), auto: "MenuPrint"));
         }
         return f;
     }
@@ -824,7 +825,7 @@ public sealed partial class MailPage : ICommandContext
             return;
         }
         e.AcceptedOperation = DataPackageOperation.Move;
-        e.DragUIOverride.Caption = target!.Kind == NavKind.Tag ? "Tag " + target.Label : target.Key == "view:starred" ? "Star" : "Move to " + target.Label;
+        e.DragUIOverride.Caption = target!.Kind == NavKind.Tag ? Loc.Format("MailDrop_Tag", target.Label) : target.Key == "view:starred" ? Loc.Get("MailDrop_Star") : Loc.Format("MailDrop_MoveTo", target.Label);
         e.DragUIOverride.IsCaptionVisible = true;
     }
 
@@ -841,7 +842,7 @@ public sealed partial class MailPage : ICommandContext
         switch (target.Key)
         {
             case "view:inbox": await MoveToInbox(ids); break;
-            case "view:archive": await RunAsync(Count(ids.Length, "Archived", "Archived {n} conversations"), [MailCommand.Archive(ids)]); break;
+            case "view:archive": await RunAsync(Count(ids.Length, "MailAct_Archived"), [MailCommand.Archive(ids)]); break;
             case "view:trash": await Trash(ids); break;
             case "view:spam": await Spam(ids, true); break;
             case "view:starred": await Star(ids, true); break;
@@ -909,13 +910,13 @@ public sealed partial class MailPage : ICommandContext
         var bulk = n > 1 || ThreadList.SelectionMode == ListViewSelectionMode.Multiple;
         BulkHeader.Visibility = bulk ? Visibility.Visible : Visibility.Collapsed;
         ListHeader.Visibility = bulk ? Visibility.Collapsed : Visibility.Visible;
-        BulkCount.Text = n == 0 ? "Select conversations" : $"{n} selected";
+        BulkCount.Text = n == 0 ? Loc.Get("MailBulk_SelectConversations") : Loc.Format("MailBulk_Selected", n);
         // "Select all 50 loaded" while more can be loaded, "Select all 12" once the list is complete (web BulkBar).
         var loaded = _threads?.RowCount ?? 0;
         BulkSelectAll.Visibility = bulk && n < loaded ? Visibility.Visible : Visibility.Collapsed;
         BulkSelectAll.Content = _threads?.Complete == true
-            ? $"Select all {loaded.ToString("N0", CultureInfo.CurrentCulture)}"
-            : $"Select all {loaded.ToString("N0", CultureInfo.CurrentCulture)} loaded";
+            ? Loc.Format("MailBulk_SelectAll", loaded.ToString("N0", CultureInfo.CurrentCulture))
+            : Loc.Format("MailBulk_SelectAllLoaded", loaded.ToString("N0", CultureInfo.CurrentCulture));
         foreach (var c in BulkBar.PrimaryCommands.OfType<AppBarButton>()) c.IsEnabled = n > 0;
         if (n > 1) ShowReaderSelection(n);
     }
@@ -928,7 +929,7 @@ public sealed partial class MailPage : ICommandContext
         _shownMessage = null;
         Reader.Visibility = Visibility.Collapsed;
         ReaderEmpty.Visibility = Visibility.Visible;
-        ReaderEmptyText.Text = $"{n} conversations selected";
+        ReaderEmptyText.Text = Loc.Format("MailBulk_ReaderSelected", n);
     }
 
     private AppBarButton Bar(string label, string glyph, Func<Task>? act, string auto, string? shortcut = null, FlyoutBase? flyout = null)
@@ -962,23 +963,23 @@ public sealed partial class MailPage : ICommandContext
     private void BuildBulkBar()
     {
         List<string> Sel() => SelectedThreads.Select(t => t.Id).ToList();
-        BulkBar.PrimaryCommands.Add(Bar("Archive", Glyph.Archive, () => Archive(Sel()), "BulkArchive", "thread.archive"));
-        BulkBar.PrimaryCommands.Add(Bar("Delete", Glyph.Delete, () => InTrashOrSpam ? DeleteForever(Sel()) : Trash(Sel()), "BulkTrash", "thread.trash"));
-        BulkBar.PrimaryCommands.Add(Bar("Mark as read", Glyph.Read, () => MarkRead(Sel(), true), "BulkRead", "thread.read"));
-        BulkBar.PrimaryCommands.Add(Bar("Mark as unread", Glyph.Unread, () => MarkRead(Sel(), false), "BulkUnread", "thread.unread"));
-        BulkBar.PrimaryCommands.Add(LazyMenu("Snooze", Glyph.Snooze, "BulkSnooze", SnoozeMenu, Sel));
+        BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_Archive"), Glyph.Archive, () => Archive(Sel()), "BulkArchive", "thread.archive"));
+        BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_Delete"), Glyph.Delete, () => InTrashOrSpam ? DeleteForever(Sel()) : Trash(Sel()), "BulkTrash", "thread.trash"));
+        BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_MarkRead"), Glyph.Read, () => MarkRead(Sel(), true), "BulkRead", "thread.read"));
+        BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_MarkUnread"), Glyph.Unread, () => MarkRead(Sel(), false), "BulkUnread", "thread.unread"));
+        BulkBar.PrimaryCommands.Add(LazyMenu(Loc.Get("MailMenu_Snooze"), Glyph.Snooze, "BulkSnooze", SnoozeMenu, Sel));
         var more = new MenuFlyout();
         more.Opening += (_, _) =>
         {
             more.Items.Clear();
             var ids = Sel();
             var starred = ids.Count > 0 && ids.All(id => Summary(id)?.Flagged == true);
-            more.Items.Add(Item(starred ? "Remove star" : "Star", Glyph.Star, () => Star(ids, !starred), "thread.star", "BulkStar"));
+            more.Items.Add(Item(Loc.Get(starred ? "MailMenu_Unstar" : "MailMenu_Star"), Glyph.Star, () => Star(ids, !starred), "thread.star", "BulkStar"));
             more.Items.Add(MoveMenu(ids));
             more.Items.Add(TagMenu(ids));
-            more.Items.Add(_query.View == "spam" ? Item("Not spam", Glyph.Inbox, () => Spam(ids, false)) : Item("Report spam", Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
+            more.Items.Add(_query.View == "spam" ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false)) : Item(Loc.Get("MailMenu_ReportSpam"), Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
         };
-        BulkBar.PrimaryCommands.Add(Bar("More", Glyph.More, null, "BulkMore", flyout: more));
+        BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_More"), Glyph.More, null, "BulkMore", flyout: more));
     }
 
     // ──────────────────────────────────────── reading pane ──
@@ -1013,30 +1014,30 @@ public sealed partial class MailPage : ICommandContext
         ReaderBar.PrimaryCommands.Clear();
         ReaderBar.SecondaryCommands.Clear();
         ReaderBar.PrimaryCommands.Add(reply == "replyAll"
-            ? Bar("Reply all", Glyph.ReplyAll, () => ComposeFromThreadAsync(id, "replyAll"), "ReaderReplyAll", "thread.replyAll")
-            : Bar("Reply", Glyph.Reply, () => ComposeFromThreadAsync(id, "reply"), "ReaderReply", "thread.reply"));
+            ? Bar(Loc.Get("MailMenu_ReplyAll"), Glyph.ReplyAll, () => ComposeFromThreadAsync(id, "replyAll"), "ReaderReplyAll", "thread.replyAll")
+            : Bar(Loc.Get("MailMenu_Reply"), Glyph.Reply, () => ComposeFromThreadAsync(id, "reply"), "ReaderReply", "thread.reply"));
         ReaderBar.PrimaryCommands.Add(reply == "replyAll"
-            ? Bar("Reply", Glyph.Reply, () => ComposeFromThreadAsync(id, "reply"), "ReaderReply", "thread.reply")
-            : Bar("Reply all", Glyph.ReplyAll, () => ComposeFromThreadAsync(id, "replyAll"), "ReaderReplyAll", "thread.replyAll"));
-        ReaderBar.PrimaryCommands.Add(Bar("Forward", Glyph.Forward, () => ComposeFromThreadAsync(id, "forward"), "ReaderForward", "thread.forward"));
+            ? Bar(Loc.Get("MailMenu_Reply"), Glyph.Reply, () => ComposeFromThreadAsync(id, "reply"), "ReaderReply", "thread.reply")
+            : Bar(Loc.Get("MailMenu_ReplyAll"), Glyph.ReplyAll, () => ComposeFromThreadAsync(id, "replyAll"), "ReaderReplyAll", "thread.replyAll"));
+        ReaderBar.PrimaryCommands.Add(Bar(Loc.Get("MailMenu_Forward"), Glyph.Forward, () => ComposeFromThreadAsync(id, "forward"), "ReaderForward", "thread.forward"));
         ReaderBar.PrimaryCommands.Add(new AppBarSeparator());
         ReaderBar.PrimaryCommands.Add(InTrashOrSpam
-            ? Bar("Move to Inbox", Glyph.Inbox, () => MoveToInbox(ids), "ReaderArchive", "thread.archive")
-            : Bar("Archive", Glyph.Archive, () => Archive(ids), "ReaderArchive", "thread.archive"));
+            ? Bar(Loc.Get("MailMenu_MoveToInbox"), Glyph.Inbox, () => MoveToInbox(ids), "ReaderArchive", "thread.archive")
+            : Bar(Loc.Get("MailMenu_Archive"), Glyph.Archive, () => Archive(ids), "ReaderArchive", "thread.archive"));
         ReaderBar.PrimaryCommands.Add(InTrashOrSpam
-            ? Bar("Delete forever", Glyph.Delete, () => DeleteForever(ids), "ReaderDelete")
-            : Bar("Delete", Glyph.Delete, () => Trash(ids), "ReaderDelete", "thread.trash"));
-        ReaderBar.PrimaryCommands.Add(LazyMenu("Snooze", Glyph.Snooze, "ReaderSnooze", SnoozeMenu, () => [id]));
-        ReaderBar.PrimaryCommands.Add(LazyMenu("Move", Glyph.Move, "ReaderMove", MoveMenu, () => [id]));
-        ReaderBar.PrimaryCommands.Add(Bar(t.Flagged ? "Unstar" : "Star", t.Flagged ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !t.Flagged), "ReaderStar", "thread.star"));
-        ReaderBar.PrimaryCommands.Add(Bar("Mark as unread", Glyph.Unread, () => MarkRead(ids, false), "ReaderUnread", "thread.unread"));
+            ? Bar(Loc.Get("MailReader_DeleteForever"), Glyph.Delete, () => DeleteForever(ids), "ReaderDelete")
+            : Bar(Loc.Get("MailBulk_Delete"), Glyph.Delete, () => Trash(ids), "ReaderDelete", "thread.trash"));
+        ReaderBar.PrimaryCommands.Add(LazyMenu(Loc.Get("MailMenu_Snooze"), Glyph.Snooze, "ReaderSnooze", SnoozeMenu, () => [id]));
+        ReaderBar.PrimaryCommands.Add(LazyMenu(Loc.Get("MailReader_Move"), Glyph.Move, "ReaderMove", MoveMenu, () => [id]));
+        ReaderBar.PrimaryCommands.Add(Bar(Loc.Get(t.Flagged ? "MailReader_Unstar" : "MailMenu_Star"), t.Flagged ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !t.Flagged), "ReaderStar", "thread.star"));
+        ReaderBar.PrimaryCommands.Add(Bar(Loc.Get("MailMenu_MarkUnread"), Glyph.Unread, () => MarkRead(ids, false), "ReaderUnread", "thread.unread"));
 
         // The rest of the conversation menu: pin, mute, follow-up, tags, spam, new window, print, block.
         var menu = ThreadMenu(ids, includeQuick: false);
         if (blockable is not null)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item($"Block {blockable}", Glyph.Block, () => Block(blockable), auto: "MenuBlock"));
+            menu.Items.Add(Item(Loc.Format("MailReader_Block", blockable), Glyph.Block, () => Block(blockable), auto: "MenuBlock"));
         }
         foreach (var item in menu.Items.ToList())
         {
@@ -1066,7 +1067,7 @@ public sealed partial class MailPage : ICommandContext
         }
         _iconOnly.Clear();
         foreach (var c in ReaderBar.PrimaryCommands.OfType<AppBarButton>())
-            if (c.Label is not ("Reply all" or "Reply" or "Forward" or "Delete" or "Archive" or "Move to Inbox" or "Delete forever"))
+            if (AutomationProperties.GetAutomationId(c) is not ("ReaderReplyAll" or "ReaderReply" or "ReaderForward" or "ReaderDelete" or "ReaderArchive"))
             {
                 _iconOnly.Add(c);
                 IconOnly(c, true);
@@ -1131,17 +1132,17 @@ public sealed partial class MailPage : ICommandContext
         }
         var now = DateTime.Now;
         if (t.SnoozedUntil is { } su && su > DateTimeOffset.UtcNow)
-            ReaderChips.Items.Add(Chip("Snoozed until " + Presets.Describe(su.LocalDateTime, now), Glyph.Snooze, "ChipSnoozed", "Unsnooze", () => Unsnooze(ids)));
+            ReaderChips.Items.Add(Chip(Loc.Format("MailChip_SnoozedUntil", Presets.Describe(su.LocalDateTime, now)), Glyph.Snooze, "ChipSnoozed", Loc.Get("MailMenu_Unsnooze"), () => Unsnooze(ids)));
         if (t.FollowUpAt is { } fu)
-            ReaderChips.Items.Add(Chip("Follow-up " + Presets.Describe(fu.LocalDateTime, now), Glyph.Bell, "ChipFollowUp", "Remove the follow-up", () => FollowUp(ids, null)));
-        if (t.Muted) ReaderChips.Items.Add(Chip("Muted", Glyph.Mute, "ChipMuted", "Unmute", () => Mute(ids, false)));
+            ReaderChips.Items.Add(Chip(Loc.Format("MailChip_FollowUp", Presets.Describe(fu.LocalDateTime, now)), Glyph.Bell, "ChipFollowUp", Loc.Get("MailChip_RemoveFollowUp"), () => FollowUp(ids, null)));
+        if (t.Muted) ReaderChips.Items.Add(Chip(Loc.Get("MailChip_Muted"), Glyph.Mute, "ChipMuted", Loc.Get("MailMenu_Unmute"), () => Mute(ids, false)));
         foreach (var tagId in t.TagIds)
         {
             if (_s.State.Tag(tagId) is not { } tag) continue;
-            ReaderChips.Items.Add(Chip(tag.Name, "", "ChipTag-" + tag.Id, $"Remove the tag {tag.Name}", () => TagThreads(ids, tag, false), Ui.Brush(tag.Color)));
+            ReaderChips.Items.Add(Chip(tag.Name, "", "ChipTag-" + tag.Id, Loc.Format("MailChip_RemoveTag", tag.Name), () => TagThreads(ids, tag, false), Ui.Brush(tag.Color)));
         }
         if (_detail.Messages.Any(m => m.ListUnsubscribe is not null))
-            ReaderChips.Items.Add(Chip("Unsubscribe", Glyph.Unsubscribe, "ChipUnsubscribe", "Unsubscribe from this mailing list", () => Unsubscribe(t.Id)));
+            ReaderChips.Items.Add(Chip(Loc.Get("MailChip_Unsubscribe"), Glyph.Unsubscribe, "ChipUnsubscribe", Loc.Get("MailChip_UnsubscribeTip"), () => Unsubscribe(t.Id)));
         ReaderChips.Visibility = ReaderChips.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BuildReaderBar();
         UpdateScreener();
@@ -1162,12 +1163,12 @@ public sealed partial class MailPage : ICommandContext
             return;
         }
         var from = _detail.Messages[0].From;
-        ScreenerBar.Title = $"{(string.IsNullOrEmpty(from.Name) ? from.Email : from.Name)} is writing to you for the first time.";
-        ScreenerBar.Message = "Let them into your Inbox, or screen them out: their mail then skips the Inbox.";
-        var allow = new Button { Content = "Allow", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        ScreenerBar.Title = Loc.Format("MailScreener_Title", string.IsNullOrEmpty(from.Name) ? from.Email : from.Name);
+        ScreenerBar.Message = Loc.Get("MailScreener_Message");
+        var allow = new Button { Content = Loc.Get("MailScreener_Allow"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         AutomationProperties.SetAutomationId(allow, "ScreenerAllow");
         allow.Click += async (_, _) => await Screen(from.Email, "allow", [t.Id]);
-        var block = new Button { Content = "Screen out" };
+        var block = new Button { Content = Loc.Get("MailScreener_Block") };
         AutomationProperties.SetAutomationId(block, "ScreenerBlock");
         block.Click += async (_, _) => await Screen(from.Email, "block", [t.Id]);
         ScreenerBar.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12), Children = { allow, block } };
@@ -1214,30 +1215,30 @@ public sealed partial class MailPage : ICommandContext
     private MenuFlyout MessageMenu(Message m)
     {
         var f = new MenuFlyout();
-        f.Items.Add(Item("Reply", Glyph.Reply, () => ComposeFromMessageAsync(m.Id, "reply"), auto: "MsgMenuReply"));
-        f.Items.Add(Item("Reply all", Glyph.ReplyAll, () => ComposeFromMessageAsync(m.Id, "replyAll"), auto: "MsgMenuReplyAll"));
-        f.Items.Add(Item("Forward", Glyph.Forward, () => ComposeFromMessageAsync(m.Id, "forward"), auto: "MsgMenuForward"));
+        f.Items.Add(Item(Loc.Get("MailMenu_Reply"), Glyph.Reply, () => ComposeFromMessageAsync(m.Id, "reply"), auto: "MsgMenuReply"));
+        f.Items.Add(Item(Loc.Get("MailMenu_ReplyAll"), Glyph.ReplyAll, () => ComposeFromMessageAsync(m.Id, "replyAll"), auto: "MsgMenuReplyAll"));
+        f.Items.Add(Item(Loc.Get("MailMenu_Forward"), Glyph.Forward, () => ComposeFromMessageAsync(m.Id, "forward"), auto: "MsgMenuForward"));
         f.Items.Add(new MenuFlyoutSeparator());
-        f.Items.Add(Item("Mark as unread from here", Glyph.Unread, () => MarkUnreadFrom(m), auto: "MsgMenuUnread"));
-        f.Items.Add(Item("Copy sender address", Glyph.Copy, () =>
+        f.Items.Add(Item(Loc.Get("MailMsg_MarkUnreadFromHere"), Glyph.Unread, () => MarkUnreadFrom(m), auto: "MsgMenuUnread"));
+        f.Items.Add(Item(Loc.Get("MailMsg_CopyAddress"), Glyph.Copy, () =>
         {
             var p = new DataPackage();
             p.SetText(m.From.Email);
             Clipboard.SetContent(p);
-            ShowNote("Address copied");
+            ShowNote(Loc.Get("MailMsg_AddressCopied"));
             return Task.CompletedTask;
         }, auto: "MsgMenuCopy"));
         var own = IsOwnAddress(m.From.Email);
         if (!own)
         {
             var vip = _detail?.Thread.IsVip == true;
-            f.Items.Add(Item(vip ? "Remove VIP" : $"Mark {m.From.Email} as VIP", Glyph.Vip, () => Vip(m.From.Email, !vip), auto: "MsgMenuVip"));
+            f.Items.Add(Item(vip ? Loc.Get("MailMsg_RemoveVip") : Loc.Format("MailMsg_MarkVip", m.From.Email), Glyph.Vip, () => Vip(m.From.Email, !vip), auto: "MsgMenuVip"));
         }
-        f.Items.Add(Item("View source", Glyph.Code, () => ViewSourceAsync(m), auto: "MsgMenuSource"));
-        f.Items.Add(Item("Print conversation…", Glyph.Print, () => OpenConversationWindowAsync(m.ThreadId, print: true), auto: "MsgMenuPrint"));
+        f.Items.Add(Item(Loc.Get("MailMsg_ViewSource"), Glyph.Code, () => ViewSourceAsync(m), auto: "MsgMenuSource"));
+        f.Items.Add(Item(Loc.Get("MailMsg_PrintConversation"), Glyph.Print, () => OpenConversationWindowAsync(m.ThreadId, print: true), auto: "MsgMenuPrint"));
         f.Items.Add(new MenuFlyoutSeparator());
-        f.Items.Add(Item("Move this message to Trash", Glyph.Delete, () => TrashMessage(m), auto: "MsgMenuTrash"));
-        if (!own) f.Items.Add(Item($"Block {m.From.Email}", Glyph.Block, () => Block(m.From.Email), auto: "MsgMenuBlock"));
+        f.Items.Add(Item(Loc.Get("MailMsg_TrashMessage"), Glyph.Delete, () => TrashMessage(m), auto: "MsgMenuTrash"));
+        if (!own) f.Items.Add(Item(Loc.Format("MailReader_Block", m.From.Email), Glyph.Block, () => Block(m.From.Email), auto: "MsgMenuBlock"));
         return f;
     }
 
@@ -1266,15 +1267,15 @@ public sealed partial class MailPage : ICommandContext
         }
         catch (PosternApiException e)
         {
-            box.Text = "Couldn't load the source. " + e.Message;
+            box.Text = Loc.Format("MailMsg_SourceFailed", e.Message);
         }
         var d = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Message source",
+            Title = Loc.Get("MailMsg_SourceTitle"),
             Content = box,
-            PrimaryButtonText = raw.Length > 0 ? "Save as .eml…" : "",
-            CloseButtonText = "Close",
+            PrimaryButtonText = raw.Length > 0 ? Loc.Get("MailMsg_SaveEml") : "",
+            CloseButtonText = Loc.Get("MailAct_Close"),
             RequestedTheme = ActualTheme,
         };
         d.Resources["ContentDialogMaxWidth"] = 800.0;
@@ -1282,13 +1283,13 @@ public sealed partial class MailPage : ICommandContext
         {
             try
             {
-                if (await Postern.App.Services.Desktop.Pickers.SaveAsync(_windowHandle(), SafeName(m.Subject), "Email message", ".eml") is { } path)
+                if (await Postern.App.Services.Desktop.Pickers.SaveAsync(_windowHandle(), SafeName(m.Subject), Loc.Get("MailMsg_EmailFileType"), ".eml") is { } path)
                     await File.WriteAllBytesAsync(path, raw);
             }
             catch (Exception e)
             {
                 Log.Info("original: save: " + e.Message);
-                ShowNotice("The message wasn't saved. " + e.Message, error: true);
+                ShowNotice(Loc.Format("MailMsg_SaveFailed", e.Message), error: true);
             }
         }
     }
@@ -1325,7 +1326,7 @@ public sealed partial class MailPage : ICommandContext
         }
         catch (PosternApiException e)
         {
-            ShowNote("Couldn't open the conversation. " + e.Message, error: true);
+            ShowNote(Loc.Format("MailAct_OpenConversationFailed", e.Message), error: true);
         }
     }
 

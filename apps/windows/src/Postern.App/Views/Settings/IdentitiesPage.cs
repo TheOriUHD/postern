@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Models;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -33,11 +34,11 @@ public sealed class IdentitiesPage : SettingsPage
 
     public IdentitiesPage(SettingsContext ctx) : base(ctx)
     {
-        NewPage("Identities & signatures", "The addresses you send from, each with its own name and signature. A reply starts from the address the message was sent to.")
+        NewPage(Loc.Get("Identities_Title"), Loc.Get("Identities_Description"))
             .Body.Children.Add(_body);
         AutomationProperties.SetAutomationId(_root, "identities-list");
         _sections = new KeyedRows(_root);
-        _load = new Loader<List<JsonObject>>(ctx, "your addresses", FetchAsync, data =>
+        _load = new Loader<List<JsonObject>>(ctx, Loc.Get("Identities_LoadWhat"), FetchAsync, data =>
         {
             Sync(data);
             return _root;
@@ -82,10 +83,10 @@ public sealed class IdentitiesPage : SettingsPage
         }
         if (Ctx.State.Mailboxes.Count == 0)
         {
-            var text = SettingsUi.Text("Add a mailbox first. Its address appears here.");
+            var text = SettingsUi.Text(Loc.Get("Identities_AddMailboxFirst"));
             text.Foreground = SettingsUi.Res("TextFillColorSecondaryBrush");
             text.HorizontalAlignment = HorizontalAlignment.Center;
-            var link = SettingsUi.Link("Go to Mailboxes", () => Ctx.Navigate("mailboxes"), "identities-go-mailboxes");
+            var link = SettingsUi.Link(Loc.Get("Identities_GoToMailboxes"), () => Ctx.Navigate("mailboxes"), "identities-go-mailboxes");
             link.HorizontalAlignment = HorizontalAlignment.Center;
             var empty = SettingsUi.CardBorder(SettingsUi.VStack(8, text, link), new Thickness(24));
             AutomationProperties.SetAutomationId(empty, "settings-empty");
@@ -216,39 +217,39 @@ public sealed class IdentitiesPage : SettingsPage
         UIElement? controls = null;
         if (!isDefault)
         {
-            var make = SettingsUi.Button("Make default", () => _ = MakeDefaultAsync(id), ButtonKind.Subtle, id: "identities-make-default-" + id);
-            var del = SettingsUi.IconButton(Glyphs.Delete, $"Delete {email}", () => _ = DeleteAsync(id), "identities-delete-" + id);
-            ToolTipService.SetToolTip(del, "Delete address");
+            var make = SettingsUi.Button(Loc.Get("Identities_MakeDefault"), () => _ = MakeDefaultAsync(id), ButtonKind.Subtle, id: "identities-make-default-" + id);
+            var del = SettingsUi.IconButton(Glyphs.Delete, Loc.Format("Identities_DeleteNamed", email), () => _ = DeleteAsync(id), "identities-delete-" + id);
+            ToolTipService.SetToolTip(del, Loc.Get("Identities_DeleteAddressTip"));
             controls = SettingsUi.HStack(4, make, del);
         }
-        var card = SettingsUi.Card(email, isDefault ? "Default for this mailbox" : null, controls, Glyphs.Mail, "identities-row-" + id);
+        var card = SettingsUi.Card(email, isDefault ? Loc.Get("Identities_DefaultFor") : null, controls, Glyphs.Mail, "identities-row-" + id);
         return card;
     }
 
     private FrameworkElement NameRow(string id, string name)
     {
-        var box = SettingsUi.SavedTextBox(Ctx, name, v => PatchAsync(id, new JsonObject { ["name"] = v }), "Name", id: "identities-name-" + id);
-        return SettingsUi.Card("Name", null, box, Glyphs.Contact);
+        var box = SettingsUi.SavedTextBox(Ctx, name, v => PatchAsync(id, new JsonObject { ["name"] = v }), Loc.Get("Identities_Name"), id: "identities-name-" + id);
+        return SettingsUi.Card(Loc.Get("Identities_Name"), null, box, Glyphs.Contact);
     }
 
     private FrameworkElement ReplyRow(string id, string replyTo)
     {
         var box = SettingsUi.SavedTextBox(Ctx, replyTo, async v =>
         {
-            if (v.Length > 0 && !SettingsValidation.IsValidEmail(v)) throw new InvalidOperationException("Enter a full email address, or leave it empty.");
+            if (v.Length > 0 && !SettingsValidation.IsValidEmail(v)) throw new InvalidOperationException(Loc.Get("Identities_ReplyToInvalid"));
             // An empty address clears it.
             await PatchAsync(id, new JsonObject { ["replyTo"] = v });
-        }, "Reply-to", id: "identities-reply-to-" + id);
+        }, Loc.Get("Identities_ReplyTo"), id: "identities-reply-to-" + id);
         box.InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } };
-        return SettingsUi.Card("Reply-to", "Optional. Replies go to this address instead.", box, Glyphs.Reply);
+        return SettingsUi.Card(Loc.Get("Identities_ReplyTo"), Loc.Get("Identities_ReplyToDescription"), box, Glyphs.Reply);
     }
 
     private FrameworkElement SignatureRow(string id, string html)
     {
-        var editor = new HtmlEditor(Ctx, html.Length > 0 ? html : "", "Add a signature", 180, "identities-signature-" + id) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var editor = new HtmlEditor(Ctx, html.Length > 0 ? html : "", Loc.Get("Identities_SignaturePlaceholder"), 180, "identities-signature-" + id) { HorizontalAlignment = HorizontalAlignment.Stretch };
         var state = new SignatureState { Editor = editor, Shown = html };
         _signatures[id] = state;
-        var notSaved = SettingsUi.Caption("Not saved yet");
+        var notSaved = SettingsUi.Caption(Loc.Get("Identities_NotSavedYet"));
         notSaved.Visibility = Visibility.Collapsed;
         notSaved.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetAutomationId(notSaved, "identities-signature-unsaved-" + id);
@@ -260,7 +261,7 @@ public sealed class IdentitiesPage : SettingsPage
             notSaved.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
             save.IsEnabled = dirty;
         }
-        save = SettingsUi.Button("Save signature", () => _ = SaveAsync(), ButtonKind.Accent, id: "identities-save-signature-" + id);
+        save = SettingsUi.Button(Loc.Get("Identities_SaveSignature"), () => _ = SaveAsync(), ButtonKind.Accent, id: "identities-save-signature-" + id);
         save.IsEnabled = false;
         editor.Changed += () => SetDirty(true);
 
@@ -272,19 +273,19 @@ public sealed class IdentitiesPage : SettingsPage
             {
                 await PatchAsync(id, new JsonObject { ["signatureHtml"] = next });
                 state.Shown = Find(id) is { } o ? S(o, "signatureHtml") : next;
-                Ctx.Saved("Signature saved");
+                Ctx.Saved(Loc.Get("Identities_SignatureSaved"));
             }
             catch (Exception e)
             {
                 SetDirty(true);
-                Ctx.Toast($"The signature wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+                Ctx.Toast(Loc.Format("Identities_SignatureNotSaved", SettingsText.ErrorText(e)), error: true);
             }
         }
 
         var actions = SettingsKit.RightRow(12, notSaved, save);
         var content = SettingsUi.VStack(8, editor, actions);
         content.HorizontalAlignment = HorizontalAlignment.Stretch;
-        return SettingsUi.Card("Signature", null, content, Glyphs.Signature, stack: true);
+        return SettingsUi.Card(Loc.Get("Identities_Signature"), null, content, Glyphs.Signature, stack: true);
     }
 
     private void UpdateAdd(SectionView v, Mailbox mb)
@@ -298,7 +299,7 @@ public sealed class IdentitiesPage : SettingsPage
 
     private FrameworkElement AddButton(Mailbox mb)
     {
-        var b = SettingsUi.Button("Add an address", () =>
+        var b = SettingsUi.Button(Loc.Get("Identities_AddAddress"), () =>
         {
             _adding = mb.Id;
             _addBusy = false;
@@ -312,14 +313,14 @@ public sealed class IdentitiesPage : SettingsPage
     {
         var email = new TextBox { PlaceholderText = "alias@example.com", Width = 240, IsSpellCheckEnabled = false };
         email.InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } };
-        AutomationProperties.SetName(email, "Address");
+        AutomationProperties.SetName(email, Loc.Get("Identities_Address"));
         AutomationProperties.SetAutomationId(email, "identities-new-email");
-        var name = new TextBox { PlaceholderText = "Name (optional)", Width = 200 };
-        AutomationProperties.SetName(name, "Name");
+        var name = new TextBox { PlaceholderText = Loc.Get("Identities_NameOptional"), Width = 200 };
+        AutomationProperties.SetName(name, Loc.Get("Identities_Name"));
         AutomationProperties.SetAutomationId(name, "identities-new-name");
-        var cancel = SettingsUi.Button("Cancel", StopAdding, ButtonKind.Subtle, id: "identities-new-cancel");
+        var cancel = SettingsUi.Button(Loc.Get("Identities_Cancel"), StopAdding, ButtonKind.Subtle, id: "identities-new-cancel");
         Button add = null!;
-        add = SettingsUi.Button("Add", () => _ = AddAliasAsync(mb, email.Text, name.Text, add), ButtonKind.Accent, id: "identities-new-add");
+        add = SettingsUi.Button(Loc.Get("Identities_Add"), () => _ = AddAliasAsync(mb, email.Text, name.Text, add), ButtonKind.Accent, id: "identities-new-add");
         add.IsEnabled = false;
         email.TextChanged += (_, _) => add.IsEnabled = !_addBusy && email.Text.Trim().Length > 0;
         void Submit()
@@ -332,7 +333,7 @@ public sealed class IdentitiesPage : SettingsPage
         var row = SettingsUi.HStack(8, email, name, cancel, add);
         var card = SettingsUi.CardBorder(row);
         AutomationProperties.SetAutomationId(card, "identities-new-form-" + mb.Id);
-        AutomationProperties.SetName(card, "Add an address");
+        AutomationProperties.SetName(card, Loc.Get("Identities_AddAddress"));
         return card;
     }
 
@@ -351,7 +352,7 @@ public sealed class IdentitiesPage : SettingsPage
         var email = emailText.Trim();
         if (!SettingsValidation.IsValidEmail(email))
         {
-            Ctx.Toast("Enter a full email address, for example name@example.com.", error: true);
+            Ctx.Toast(Loc.Get("Identities_EnterFullEmail"), error: true);
             return;
         }
         _addBusy = true;
@@ -373,13 +374,13 @@ public sealed class IdentitiesPage : SettingsPage
             _addBusy = false;
             if (added is not null) Replace(added);
             else _load.Reload();
-            Ctx.Toast($"{(added is null ? email : S(added, "email"))} was added.");
+            Ctx.Toast(Loc.Format("Identities_WasAdded", added is null ? email : S(added, "email")));
         }
         catch (Exception e)
         {
             _addBusy = false;
             add.IsEnabled = true;
-            Ctx.Toast($"The address wasn't added. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Identities_NotAdded", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -392,12 +393,12 @@ public sealed class IdentitiesPage : SettingsPage
             await PatchAsync(id, new JsonObject { ["isDefault"] = true });
             // The old default isn't one any more: take the list as the Hub has it now.
             _load.Update(list => [.. list.Select(o => S(o, "id") != id && S(o, "mailboxId") == S(i, "mailboxId") && B(o, "isDefault") ? With(o, "isDefault", false) : o)]);
-            Ctx.Toast($"{email} is now the default.");
+            Ctx.Toast(Loc.Format("Identities_IsNowDefault", email));
             _load.Reload();
         }
         catch (Exception e)
         {
-            Ctx.Toast($"That wasn't saved. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Identities_NotSaved", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -413,10 +414,10 @@ public sealed class IdentitiesPage : SettingsPage
         if (Find(id) is not { } i) return;
         var email = S(i, "email");
         await SettingsKit.ConfirmRunAsync(Ctx,
-            $"Delete {email}?",
-            "You can no longer send from this address, and its signature is deleted. Mail you already sent stays.",
-            "Delete address", danger: true,
-            $"{email} was deleted.",
+            Loc.Format("Identities_DeleteTitle", email),
+            Loc.Get("Identities_DeleteBody"),
+            Loc.Get("Identities_DeleteAddress"), danger: true,
+            Loc.Format("Identities_WasDeleted", email),
             async () =>
             {
                 await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/identities/{Uri.EscapeDataString(id)}");

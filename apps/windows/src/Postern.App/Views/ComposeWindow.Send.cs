@@ -8,6 +8,7 @@ using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Commands;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views;
 
@@ -51,7 +52,7 @@ public sealed partial class ComposeWindow
         catch (Exception e)
         {
             Log.Info("compose: file dialog: " + e.Message);
-            ShowInfo("Couldn't open the file dialog. " + e.Message);
+            ShowInfo(Loc.Format("Compose_FileDialogFailed", e.Message));
             return [];
         }
     }
@@ -67,7 +68,7 @@ public sealed partial class ComposeWindow
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or FileNotFoundException)
             {
-                ShowInfo($"Couldn't read {Path.GetFileName(p)}. {e.Message}");
+                ShowInfo(Loc.Format("Compose_ReadFailed", Path.GetFileName(p), e.Message));
             }
         }
         return files;
@@ -89,7 +90,7 @@ public sealed partial class ComposeWindow
             var props = await f.GetBasicPropertiesAsync();
             if ((long)props.Size > MaxAttachmentBytes)
             {
-                ShowInfo($"{f.Name} is too large to attach ({Ui.Size((long)props.Size)}; 25 MB at most).", InfoBarSeverity.Warning);
+                ShowInfo(Loc.Format("Compose_FileTooLarge", f.Name, Ui.Size((long)props.Size)), InfoBarSeverity.Warning);
                 return null;
             }
             await using var s = await f.OpenStreamForReadAsync();
@@ -99,7 +100,7 @@ public sealed partial class ComposeWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            ShowInfo($"Couldn't read {f.Name}. {e.Message}");
+            ShowInfo(Loc.Format("Compose_ReadFailed", f.Name, e.Message));
             return null;
         }
     }
@@ -136,7 +137,7 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: upload failed: " + e.Message);
-            ShowInfo(e.Code == "too_large" ? "It's too large." : e.Message, InfoBarSeverity.Error, $"Couldn't attach {name}");
+            ShowInfo(e.Code == "too_large" ? Loc.Get("Compose_TooLarge") : e.Message, InfoBarSeverity.Error, Loc.Format("Compose_AttachFailed", name));
             return false;
         }
         finally
@@ -160,7 +161,7 @@ public sealed partial class ComposeWindow
         foreach (var a in _attachments.Where(a => a.ContentId is null))
             _attachList.Children.Add(AttachmentChip(a.Filename, a.Size > 0 ? Ui.Size(a.Size) : null, a.ContentType, () => RemoveAttachment(a.Id), pending: false));
         foreach (var (_, name) in _uploading)
-            _attachList.Children.Add(AttachmentChip(name, "Uploading…", "", null, pending: true));
+            _attachList.Children.Add(AttachmentChip(name, Loc.Get("Compose_Uploading"), "", null, pending: true));
         _attachRow.Visibility = _attachList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -197,9 +198,9 @@ public sealed partial class ComposeWindow
         if (remove is not null)
         {
             var x = new Button { Content = new FontIcon { Glyph = "", FontSize = 10 }, Padding = new Thickness(6), Background = Ui.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(x, "Remove " + name);
+            AutomationProperties.SetName(x, Loc.Format("Compose_RemoveFile", name));
             AutomationProperties.SetAutomationId(x, "ComposeAttachmentRemove");
-            ToolTipService.SetToolTip(x, "Remove " + name);
+            ToolTipService.SetToolTip(x, Loc.Format("Compose_RemoveFile", name));
             x.Click += (_, _) => remove();
             Grid.SetColumn(x, 2);
             grid.Children.Add(x);
@@ -243,9 +244,9 @@ public sealed partial class ComposeWindow
         var body = await _editor.GetBodyAsync();
         var files = _attachments.Count(a => a.ContentId is null) + _pendingUploads;
         if (ComposeRules.MentionsAttachment(body) && files == 0 && !_includeOriginalAttachments
-            && !await ConfirmAsync("Forgot an attachment?", "Your message mentions an attachment, but nothing is attached.", "Send anyway"))
+            && !await ConfirmAsync(Loc.Get("Compose_ForgotAttachmentTitle"), Loc.Get("Compose_ForgotAttachmentText"), Loc.Get("Compose_SendAnyway")))
             return;
-        if (_subject.Text.Trim().Length == 0 && !await ConfirmAsync("Send without a subject?", "Messages without a subject are easy to miss.", "Send anyway"))
+        if (_subject.Text.Trim().Length == 0 && !await ConfirmAsync(Loc.Get("Compose_NoSubjectTitle"), Loc.Get("Compose_NoSubjectText"), Loc.Get("Compose_SendAnyway")))
             return;
         if (_sending) return;
         _sending = true;
@@ -256,12 +257,12 @@ public sealed partial class ComposeWindow
             if (_pendingUploads > 0)
             {
                 // Files still uploading: send as soon as they are all there.
-                SetSending(true, "Sends when the files are uploaded…");
+                SetSending(true, Loc.Get("Compose_SendsWhenUploaded"));
                 var results = await Task.WhenAll(_uploadTasks.ToArray());
                 if (results.Any(ok => !ok))
                 {
                     SetSending(false);
-                    ShowInfo("Not sent: a file could not be attached. Remove it or attach it again, then send.");
+                    ShowInfo(Loc.Get("Compose_NotSentFile"));
                     return;
                 }
             }
@@ -304,20 +305,20 @@ public sealed partial class ComposeWindow
                 var d = await _session.Api!.SendJsonAsync(HttpMethod.Post, "/api/v1/outbox/" + Uri.EscapeDataString(outboxId) + "/cancel");
                 var draftId = (string?)d?["id"] ?? _draftId;
                 if (draftId is not null) Open(_session, new ComposeRequest("draft", DraftId: draftId));
-                Notify(_session, new ComposeNotice(sendAt is null ? "Not sent. Your message is open again." : "Not scheduled any more. Your message is open again.", Ms: 4000));
+                Notify(_session, new ComposeNotice(Loc.Get(sendAt is null ? "Compose_NotSentOpenAgain" : "Compose_NotScheduledOpenAgain"), Ms: 4000));
             }
             catch (PosternApiException e)
             {
-                Notify(_session, new ComposeNotice(e.Code == "network" ? "Couldn't take the message back: " + e.Message : "Too late to undo: the message has already gone out.", Error: true));
+                Notify(_session, new ComposeNotice(e.Code == "network" ? Loc.Format("Compose_TakeBackFailed", e.Message) : Loc.Get("Compose_TooLateToUndo"), Error: true));
             }
         }
 
         // The window steps aside at once; it comes back exactly as it was if sending fails.
-        SetSending(true, "Sending…");
+        SetSending(true, Loc.Get("Compose_Sending"));
         HideHost();
         var when = sendAt is { } at ? Presets.Describe(at, DateTime.Now) : null;
-        Notify(_session, new ComposeNotice(when is null ? "Sending…" : $"Scheduled for {when}", Ms: undo > 0 ? undo * 1000 : 4000,
-            ActionLabel: undo > 0 ? "Undo" : null, Action: undo > 0 ? TakeBackAsync : null));
+        Notify(_session, new ComposeNotice(when is null ? Loc.Get("Compose_Sending") : Loc.Format("Compose_ScheduledFor", when), Ms: undo > 0 ? undo * 1000 : 4000,
+            ActionLabel: undo > 0 ? Loc.Get("Compose_Undo") : null, Action: undo > 0 ? TakeBackAsync : null));
         try
         {
             var id = await SaveAsync(force: _conflict is not null, must: true) ?? throw Unexpected();
@@ -333,7 +334,7 @@ public sealed partial class ComposeWindow
             ForceClose();
             if (wantUndo) await TakeBackAsync();
             else if (sendAt is not null && (string?)item?["owner"] == "device")
-                Notify(_session, new ComposeNotice($"Scheduled for {when}. Will be handed to your Hub when it's reachable.", Ms: 8000, ActionLabel: "Undo", Action: TakeBackAsync));
+                Notify(_session, new ComposeNotice(Loc.Format("Compose_ScheduledHub", when), Ms: 8000, ActionLabel: Loc.Get("Compose_Undo"), Action: TakeBackAsync));
         }
         catch (Exception e) when (e is PosternApiException or InvalidOperationException)
         {
@@ -343,12 +344,12 @@ public sealed partial class ComposeWindow
             Activate();
             if (wantUndo)
             {
-                Notify(_session, new ComposeNotice("Not sent. Your message is open again."));
+                Notify(_session, new ComposeNotice(Loc.Get("Compose_NotSentOpenAgain")));
                 return;
             }
-            var why = _conflict is not null ? "It was changed on another device. Choose which version to keep, then send again." : e.Message;
-            ShowInfo($"{why} Your message is still here.", InfoBarSeverity.Error, "Not sent.", "Send again", () => _ = SendAsync(sendAt));
-            Notify(_session, new ComposeNotice(subject.Length > 0 ? $"Couldn't send “{subject}”. It is open again, nothing was lost." : "Couldn't send your message. It is open again, nothing was lost.", Error: true));
+            var why = _conflict is not null ? Loc.Get("Compose_SendConflict") : e.Message;
+            ShowInfo(Loc.Format("Compose_SendFailedStillHere", why), InfoBarSeverity.Error, Loc.Get("Compose_NotSentTitle"), Loc.Get("Compose_SendAgain"), () => _ = SendAsync(sendAt));
+            Notify(_session, new ComposeNotice(subject.Length > 0 ? Loc.Format("Compose_SendFailedSubject", subject) : Loc.Get("Compose_SendFailedNoSubject"), Error: true));
         }
     }
 
@@ -357,7 +358,7 @@ public sealed partial class ComposeWindow
     private void ShowSendLaterMenu()
     {
         var f = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-        var header = new MenuFlyoutItem { Text = "Send later", IsEnabled = false };
+        var header = new MenuFlyoutItem { Text = Loc.Get("Compose_SendLater"), IsEnabled = false };
         f.Items.Add(header);
         var now = DateTime.Now;
         foreach (var p in Presets.SendLater(now))
@@ -369,11 +370,11 @@ public sealed partial class ComposeWindow
             f.Items.Add(i);
         }
         f.Items.Add(new MenuFlyoutSeparator());
-        var pick = new MenuFlyoutItem { Text = "Pick date and time…", Icon = new FontIcon { Glyph = "" } };
+        var pick = new MenuFlyoutItem { Text = Loc.Get("Compose_PickDateTime"), Icon = new FontIcon { Glyph = "" } };
         AutomationProperties.SetAutomationId(pick, "ComposeSendLaterPick");
         pick.Click += async (_, _) =>
         {
-            if (await PickWhenAsync("Send later", "Schedule") is { } at) await SendAsync(at);
+            if (await PickWhenAsync(Loc.Get("Compose_SendLater"), Loc.Get("Compose_Schedule")) is { } at) await SendAsync(at);
         };
         f.Items.Add(pick);
         f.ShowAt(_sendLater);
@@ -382,7 +383,7 @@ public sealed partial class ComposeWindow
     private void BuildRemindMenu(MenuFlyout f)
     {
         f.Items.Clear();
-        f.Items.Add(new MenuFlyoutItem { Text = "Remind me if nobody replies by…", IsEnabled = false });
+        f.Items.Add(new MenuFlyoutItem { Text = Loc.Get("Compose_RemindMenuHeader"), IsEnabled = false });
         var now = DateTime.Now;
         foreach (var p in Presets.FollowUp(now))
         {
@@ -393,15 +394,15 @@ public sealed partial class ComposeWindow
             f.Items.Add(i);
         }
         f.Items.Add(new MenuFlyoutSeparator());
-        var pick = new MenuFlyoutItem { Text = "Pick date and time…", Icon = new FontIcon { Glyph = "" } };
+        var pick = new MenuFlyoutItem { Text = Loc.Get("Compose_PickDateTime"), Icon = new FontIcon { Glyph = "" } };
         pick.Click += async (_, _) =>
         {
-            if (await PickWhenAsync("Remind me if nobody replies by", "Set reminder") is { } at) SetFollowUp((at, Presets.Describe(at, DateTime.Now)));
+            if (await PickWhenAsync(Loc.Get("Compose_RemindDialogTitle"), Loc.Get("Compose_SetReminder")) is { } at) SetFollowUp((at, Presets.Describe(at, DateTime.Now)));
         };
         f.Items.Add(pick);
         if (_followUp is not null)
         {
-            var off = new MenuFlyoutItem { Text = "Don't remind me", Icon = new FontIcon { Glyph = "" } };
+            var off = new MenuFlyoutItem { Text = Loc.Get("Compose_RemindOff"), Icon = new FontIcon { Glyph = "" } };
             AutomationProperties.SetAutomationId(off, "ComposeRemindOff");
             off.Click += (_, _) => SetFollowUp(null);
             f.Items.Add(off);
@@ -411,17 +412,17 @@ public sealed partial class ComposeWindow
     private void SetFollowUp((DateTime At, string Label)? f)
     {
         _followUp = f;
-        _remind.Content = IconText(f is null ? "" : "", f is null ? "Remind me" : "Remind me · " + f.Value.Label);
-        AutomationProperties.SetName(_remind, f is null ? "Remind me if nobody replies" : $"Reminder if nobody replies: {f.Value.Label}");
+        _remind.Content = IconText(f is null ? "" : "", f is null ? Loc.Get("Compose_Remind") : Loc.Format("Compose_RemindWith", f.Value.Label));
+        AutomationProperties.SetName(_remind, f is null ? Loc.Get("Compose_RemindName") : Loc.Format("Compose_ReminderSet", f.Value.Label));
     }
 
     /// <summary>A date and a time in the future (web WhenPicker's "pick a date").</summary>
     private async Task<DateTime?> PickWhenAsync(string title, string primary)
     {
         var tomorrow = DateTime.Today.AddDays(1).AddHours(Presets.DefaultHour);
-        var date = new CalendarDatePicker { Header = "Date", Date = tomorrow.Date, MinDate = DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var date = new CalendarDatePicker { Header = Loc.Get("Compose_Date"), Date = tomorrow.Date, MinDate = DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetAutomationId(date, "ComposeWhenDate");
-        var time = new TimePicker { Header = "Time", Time = tomorrow.TimeOfDay, MinuteIncrement = 5, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var time = new TimePicker { Header = Loc.Get("Compose_Time"), Time = tomorrow.TimeOfDay, MinuteIncrement = 5, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetAutomationId(time, "ComposeWhenTime");
         var error = new TextBlock { Visibility = Visibility.Collapsed, FontSize = 12, TextWrapping = TextWrapping.Wrap };
         _brushes.Set(error, TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
@@ -430,13 +431,13 @@ public sealed partial class ComposeWindow
         panel.Children.Add(time);
         panel.Children.Add(error);
         DateTime? picked = null;
-        var d = new ContentDialog { Title = title, Content = panel, PrimaryButtonText = primary, CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
+        var d = new ContentDialog { Title = title, Content = panel, PrimaryButtonText = primary, CloseButtonText = Loc.Get("Compose_Cancel"), DefaultButton = ContentDialogButton.Primary };
         d.PrimaryButtonClick += (_, args) =>
         {
             var when = (date.Date?.Date ?? DateTime.Today) + time.Time;
             if (when <= DateTime.Now.AddMinutes(1))
             {
-                error.Text = "Pick a time in the future.";
+                error.Text = Loc.Get("Compose_PickFuture");
                 error.Visibility = Visibility.Visible;
                 args.Cancel = true;
                 return;

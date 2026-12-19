@@ -7,6 +7,7 @@ using Postern.Core.Api;
 using Postern.Core.Auth;
 using Postern.Core.Models;
 using Windows.Graphics;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views;
 
@@ -40,7 +41,7 @@ public sealed class SignInWindow : Window
         _hub = hub;
         // Zero-access: the page seals the account key to this computer's device key (docs/dev/ZERO-ACCESS.md).
         _start = AppLogin.LoginUrl(hub, _pkce, AppLogin.DeviceName(Environment.MachineName), KeyStore.Device().PublicKeyBase64Url);
-        Title = "Sign in to " + (string.IsNullOrEmpty(hubName) ? hub.Host : hubName);
+        Title = Loc.Format("SignIn_WindowTitle", string.IsNullOrEmpty(hubName) ? hub.Host : hubName);
         Content = new Grid { Children = { _web } };
         SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop();
         AppWindow.Resize(new SizeInt32(520, 720));
@@ -52,7 +53,7 @@ public sealed class SignInWindow : Window
         }
         Closed += (_, _) =>
         {
-            if (!_exchanging) _done.TrySetResult(new SignInResult.Failure(true, "Sign-in cancelled", "The sign-in window was closed before you finished."));
+            if (!_exchanging) _done.TrySetResult(new SignInResult.Failure(true, Loc.Get("SignIn_CancelledTitle"), Loc.Get("SignIn_ClosedEarly")));
         };
     }
 
@@ -71,7 +72,7 @@ public sealed class SignInWindow : Window
     public void Cancel()
     {
         if (_exchanging) return;
-        _done.TrySetResult(new SignInResult.Failure(true, "Sign-in cancelled", "You cancelled the sign-in."));
+        _done.TrySetResult(new SignInResult.Failure(true, Loc.Get("SignIn_CancelledTitle"), Loc.Get("SignIn_YouCancelled")));
     }
 
     private async Task<SignInResult> RunAsync()
@@ -83,8 +84,8 @@ public sealed class SignInWindow : Window
         catch (Exception e)
         {
             Log.Info("sign-in: WebView2 failed: " + e.Message);
-            _done.TrySetResult(new SignInResult.Failure(false, "Couldn't open the sign-in page",
-                "Postern needs the Microsoft Edge WebView2 Runtime, which comes with Windows 11. Install it from microsoft.com/edge/webview2 and try again."));
+            _done.TrySetResult(new SignInResult.Failure(false, Loc.Get("SignIn_CantOpenTitle"),
+                Loc.Get("SignIn_WebView2Missing")));
         }
         var result = await _done.Task;
         try { Close(); } catch (Exception) { }
@@ -146,8 +147,8 @@ public sealed class SignInWindow : Window
         if (e.IsSuccess || _exchanging || _done.Task.IsCompleted) return;
         if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
         if (!Uri.TryCreate(sender.Source, UriKind.Absolute, out var u) || !string.Equals(u.Authority, _hub.Authority, StringComparison.OrdinalIgnoreCase)) return;
-        _done.TrySetResult(new SignInResult.Failure(false, "Couldn't open your Hub's sign-in page",
-            $"Check that your Hub is reachable from this computer, then try again. ({e.WebErrorStatus})"));
+        _done.TrySetResult(new SignInResult.Failure(false, Loc.Get("SignIn_HubPageTitle"),
+            Loc.Format("SignIn_HubPageDetail", e.WebErrorStatus)));
     }
 
     /// <summary>Signed in, but the Hub's web app went to the mailbox instead of back to the consent page: go back.</summary>
@@ -158,11 +159,11 @@ public sealed class SignInWindow : Window
         if (!(u.AbsolutePath == "/mail" || u.AbsolutePath.StartsWith("/mail/", StringComparison.Ordinal))) return;
         if (++_returns > 3)
         {
-            _done.TrySetResult(new SignInResult.Failure(false, "Couldn't finish signing in",
-                "Your Hub kept opening your mailbox instead of asking to connect this computer. Try again; if it keeps happening, update your Hub."));
+            _done.TrySetResult(new SignInResult.Failure(false, Loc.Get("SignIn_FinishFailedTitle"),
+                Loc.Get("SignIn_LoopDetail")));
             return;
         }
-        Title = "Finishing sign-in…";
+        Title = Loc.Get("SignIn_Finishing");
         _web.CoreWebView2.Navigate(_start.AbsoluteUri);
     }
 
@@ -172,13 +173,13 @@ public sealed class SignInWindow : Window
         switch (AppLogin.ParseRedirect(url, _pkce.State))
         {
             case AuthRedirect.Failure { Error: "access_denied" }:
-                _done.TrySetResult(new SignInResult.Failure(true, "Sign-in cancelled", "You didn't allow Postern on this computer. Connect again whenever you like."));
+                _done.TrySetResult(new SignInResult.Failure(true, Loc.Get("SignIn_CancelledTitle"), Loc.Get("SignIn_Denied")));
                 return;
             case AuthRedirect.Failure { Error: "state_mismatch" }:
-                _done.TrySetResult(new SignInResult.Failure(false, "Couldn't finish signing in", "The answer from the sign-in page didn't match this request. Try again."));
+                _done.TrySetResult(new SignInResult.Failure(false, Loc.Get("SignIn_FinishFailedTitle"), Loc.Get("SignIn_StateMismatch")));
                 return;
             case AuthRedirect.Failure f:
-                _done.TrySetResult(new SignInResult.Failure(false, "Couldn't finish signing in", f.Message ?? "The sign-in page sent an incomplete answer. Try again."));
+                _done.TrySetResult(new SignInResult.Failure(false, Loc.Get("SignIn_FinishFailedTitle"), f.Message ?? Loc.Get("SignIn_Incomplete")));
                 return;
             case AuthRedirect.Success ok:
                 _exchanging = true;
@@ -193,7 +194,7 @@ public sealed class SignInWindow : Window
                 catch (PosternApiException e)
                 {
                     Log.Info($"sign-in: exchange failed: {e.Code}");
-                    result = new SignInResult.Failure(false, "Couldn't finish signing in", e.Message);
+                    result = new SignInResult.Failure(false, Loc.Get("SignIn_FinishFailedTitle"), e.Message);
                 }
                 await DropBrowserSessionAsync();
                 _done.TrySetResult(result);

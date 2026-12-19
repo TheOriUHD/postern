@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Settings;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views.Settings;
 
@@ -27,29 +28,29 @@ public sealed partial class AdminPage
         var me = id == Ctx.State.User?.Id;
 
         var header = SettingsUi.HStack(8, SettingsUi.Text(name),
-            isAdmin ? SettingsUi.Badge("Admin", Tone.Accent) : null,
-            disabled ? SettingsUi.Badge("Disabled", Tone.Warning) : null);
+            isAdmin ? SettingsUi.Badge(Loc.Get("Admin_BadgeAdmin"), Tone.Accent) : null,
+            disabled ? SettingsUi.Badge(Loc.Get("Admin_BadgeDisabled"), Tone.Warning) : null);
         var parts = new List<string> { RuleModel.Str(u, "email") };
-        parts.Add(SettingsText.Plural((long)(RuleModel.Num(u["mailboxCount"]) ?? 0), "{n} mailbox", "{n} mailboxes"));
-        if (RuleModel.Bool(u, "totpEnabled", false)) parts.Add("two-step verification on");
-        if (SettingsText.Date(u["lastSeenAt"]) is { } seen) parts.Add($"last seen {SettingsText.InSentence(SettingsText.ListDate(seen))}");
+        parts.Add(Loc.Plural("Admin_MailboxCount", (long)(RuleModel.Num(u["mailboxCount"]) ?? 0)));
+        if (RuleModel.Bool(u, "totpEnabled", false)) parts.Add(Loc.Get("Admin_TotpOn"));
+        if (SettingsText.Date(u["lastSeenAt"]) is { } seen) parts.Add(Loc.Format("Admin_LastSeen", SettingsText.InSentence(SettingsText.ListDate(seen))));
         var description = string.Join(" · ", parts.Where(x => x.Length > 0));
 
         UIElement? controls = null;
         if (!me)
         {
             var row = SettingsUi.HStack(4);
-            row.Children.Add(SettingsUi.Button("Reset password…", () => _ = ResetPasswordAsync(u), ButtonKind.Subtle, id: $"admin-user-reset-{id}"));
+            row.Children.Add(SettingsUi.Button(Loc.Get("Admin_ResetPasswordButton"), () => _ = ResetPasswordAsync(u), ButtonKind.Subtle, id: $"admin-user-reset-{id}"));
             if (disabled)
-                row.Children.Add(SettingsUi.AsyncButton("Enable", () => EnableAsync(u), ButtonKind.Subtle, id: $"admin-user-enable-{id}"));
+                row.Children.Add(SettingsUi.AsyncButton(Loc.Get("Admin_Enable"), () => EnableAsync(u), ButtonKind.Subtle, id: $"admin-user-enable-{id}"));
             else
-                row.Children.Add(SettingsUi.Button("Disable…", () => _ = DisableAsync(u), ButtonKind.Subtle, id: $"admin-user-disable-{id}"));
-            row.Children.Add(SettingsUi.MoreButton($"More for {name}", $"admin-user-more-{id}",
+                row.Children.Add(SettingsUi.Button(Loc.Get("Admin_DisableButton"), () => _ = DisableAsync(u), ButtonKind.Subtle, id: $"admin-user-disable-{id}"));
+            row.Children.Add(SettingsUi.MoreButton(Loc.Format("Admin_MoreFor", name), $"admin-user-more-{id}",
                 isAdmin
-                    ? new SettingsUi.MenuItem("Make member", () => _ = SetRoleAsync(u, "member"), Glyphs.Contact, Id: $"admin-user-member-{id}")
-                    : new SettingsUi.MenuItem("Make admin", () => _ = SetRoleAsync(u, "admin"), Glyphs.Admin, Id: $"admin-user-admin-{id}"),
+                    ? new SettingsUi.MenuItem(Loc.Get("Admin_MakeMember"), () => _ = SetRoleAsync(u, "member"), Glyphs.Contact, Id: $"admin-user-member-{id}")
+                    : new SettingsUi.MenuItem(Loc.Get("Admin_MakeAdmin"), () => _ = SetRoleAsync(u, "admin"), Glyphs.Admin, Id: $"admin-user-admin-{id}"),
                 new SettingsUi.MenuItem("", () => { }),
-                new SettingsUi.MenuItem("Delete…", () => _ = DeleteUserAsync(u), Glyphs.Delete, Danger: true, Id: $"admin-user-delete-{id}")));
+                new SettingsUi.MenuItem(Loc.Get("Admin_DeleteButton"), () => _ = DeleteUserAsync(u), Glyphs.Delete, Danger: true, Id: $"admin-user-delete-{id}")));
             controls = row;
         }
         var card = SettingsUi.Card(header, description, controls, Glyphs.Contact, $"admin-user-{id}");
@@ -74,12 +75,12 @@ public sealed partial class AdminPage
         var startOver = u["zeroAccess"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
         string? pw = null;
         var ok = startOver
-            ? await ConfirmRunAsync($"Start over for {name}?", $"{name} has an encryption password, which you can't reset. They can set a new one with their recovery key on the sign-in page. Only if they lost that too: starting over turns the encryption password off, and their mailbox sign-ins and the mail saved on this Hub can't be read any more. Their mail stays with their mail providers; they sign in to their mailboxes again.", "Start over", null, async () =>
+            ? await ConfirmRunAsync(Loc.Format("Admin_StartOverTitle", name), Loc.Format("Admin_StartOverBody", name), Loc.Get("Admin_StartOverButton"), null, async () =>
             {
                 var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}/reset-password", new JsonObject { ["startOver"] = true });
                 pw = RuleModel.Str(r, "temporaryPassword");
             })
-            : await ConfirmRunAsync($"Reset the password of {name}?", "Their current password stops working right away. You get a temporary password to pass on to them.", "Reset password", null, async () =>
+            : await ConfirmRunAsync(Loc.Format("Admin_ResetPasswordTitle", name), Loc.Get("Admin_ResetPasswordBody"), Loc.Get("Admin_ResetPasswordConfirm"), null, async () =>
             {
                 var r = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}/reset-password");
                 pw = RuleModel.Str(r, "temporaryPassword");
@@ -93,15 +94,15 @@ public sealed partial class AdminPage
         SettingsUi.WithId(code, "admin-temp-password");
         var box = SettingsUi.CardBorder(code, new Thickness(12, 8, 12, 8));
         box.MinHeight = 0;
-        var body = SettingsUi.VStack(12, SettingsUi.Text("Pass it on privately. It isn't shown again, and they should change it after signing in."), box);
-        var d = SettingsUi.Dialog($"Temporary password for {name}", body, "Done", close: "", secondary: "Copy", width: 420);
+        var body = SettingsUi.VStack(12, SettingsUi.Text(Loc.Get("Admin_TempPasswordBody")), box);
+        var d = SettingsUi.Dialog(Loc.Format("Admin_TempPasswordTitle", name), body, Loc.Get("Admin_Done"), close: "", secondary: Loc.Get("Admin_Copy"), width: 420);
         d.CloseButtonText = null;
         d.DefaultButton = ContentDialogButton.Primary;
         SettingsUi.WithId(d, "admin-temp-password-dialog");
         d.SecondaryButtonClick += (s, e) =>
         {
             e.Cancel = true;
-            Ctx.Copy(pw, "Password copied");
+            Ctx.Copy(pw, Loc.Get("Admin_PasswordCopied"));
         };
         await Ctx.ShowDialogAsync(d);
     }
@@ -114,11 +115,11 @@ public sealed partial class AdminPage
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Patch, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}", new JsonObject { ["disabled"] = false });
             ReplaceUser(id, k => k["disabled"] = false);
-            Ctx.Toast($"{name} can sign in again");
+            Ctx.Toast(Loc.Format("Admin_CanSignInAgain", name));
         }
         catch (Exception e)
         {
-            Ctx.Toast($"{name} is still disabled. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Admin_StillDisabled", name, SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -126,7 +127,7 @@ public sealed partial class AdminPage
     {
         var id = RuleModel.Str(u, "id");
         var name = RuleModel.Str(u, "name");
-        await ConfirmRunAsync($"Disable {name}?", "They are signed out everywhere and can't sign in until you enable them again. Their mailboxes and settings are kept.", "Disable", $"{name} is disabled", async () =>
+        await ConfirmRunAsync(Loc.Format("Admin_DisableTitle", name), Loc.Get("Admin_DisableBody"), Loc.Get("Admin_DisableConfirm"), Loc.Format("Admin_IsDisabled", name), async () =>
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Patch, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}", new JsonObject { ["disabled"] = true });
             ReplaceUser(id, k => k["disabled"] = true);
@@ -149,17 +150,17 @@ public sealed partial class AdminPage
         }
         if (role == "admin")
         {
-            await ConfirmRunAsync($"Make {name} an admin?", "Admins see this page: they manage the people, invites and sign-in setup of your Hub.", "Make admin", $"{name} is now an admin", Run, danger: false);
+            await ConfirmRunAsync(Loc.Format("Admin_MakeAdminTitle", name), Loc.Get("Admin_MakeAdminBody"), Loc.Get("Admin_MakeAdmin"), Loc.Format("Admin_IsNowAdmin", name), Run, danger: false);
             return;
         }
         try
         {
             await Run();
-            Ctx.Toast($"{name} is now a member");
+            Ctx.Toast(Loc.Format("Admin_IsNowMember", name));
         }
         catch (Exception e)
         {
-            Ctx.Toast($"{name} is still an admin. {SettingsText.ErrorText(e)}", error: true);
+            Ctx.Toast(Loc.Format("Admin_StillAdmin", name, SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -167,7 +168,7 @@ public sealed partial class AdminPage
     {
         var id = RuleModel.Str(u, "id");
         var name = RuleModel.Str(u, "name");
-        await ConfirmRunAsync($"Delete {name}?", "Their account, their mailboxes and all their mail on your Hub are deleted for good. This can't be undone. To keep their mail, disable them instead.", "Delete for good", $"{name} was deleted", async () =>
+        await ConfirmRunAsync(Loc.Format("Admin_DeleteUserTitle", name), Loc.Get("Admin_DeleteUserBody"), Loc.Get("Admin_DeleteForGood"), Loc.Format("Admin_WasDeleted", name), async () =>
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/admin/users/{Uri.EscapeDataString(id)}");
             _users?.Update(list => [.. list.Where(k => RuleModel.Str(k, "id") != id)]);
@@ -184,7 +185,7 @@ public sealed partial class AdminPage
         var sp = new StackPanel { Spacing = 4 };
         if (open.Count == 0)
         {
-            sp.Children.Add(SettingsUi.Empty("No open invites.", Glyphs.Mail));
+            sp.Children.Add(SettingsUi.Empty(Loc.Get("Admin_NoOpenInvites"), Glyphs.Mail));
             return sp;
         }
         foreach (var i in open) sp.Children.Add(InviteRow(i));
@@ -196,16 +197,16 @@ public sealed partial class AdminPage
         var id = RuleModel.Str(i, "id");
         var email = RuleModel.Str(i, "email");
         var url = RuleModel.Str(i, "url");
-        var role = RuleModel.Str(i, "role") == "admin" ? "Admin" : "Member";
+        var role = RuleModel.Str(i, "role") == "admin" ? Loc.Get("Admin_RoleAdmin") : Loc.Get("Admin_RoleMember");
         var expires = SettingsText.Date(i["expiresAt"]) is { } at ? SettingsText.InSentence(SettingsText.FutureDate(at)) : "";
         var controls = SettingsUi.HStack(4,
-            SettingsUi.Button("Copy link", () => Ctx.Copy(url, "Invite link copied"), ButtonKind.Subtle, Glyphs.Copy, $"admin-invite-copy-{id}"),
-            SettingsUi.IconButton(Glyphs.Delete, "Revoke invite", () => _ = RevokeAsync(id), $"admin-invite-revoke-{id}"));
-        return SettingsUi.Card(email.Length > 0 ? email : "Anyone with the link", $"{role} · expires {expires}", controls, Glyphs.Link, $"admin-invite-{id}");
+            SettingsUi.Button(Loc.Get("Admin_CopyLink"), () => Ctx.Copy(url, Loc.Get("Admin_InviteLinkCopied")), ButtonKind.Subtle, Glyphs.Copy, $"admin-invite-copy-{id}"),
+            SettingsUi.IconButton(Glyphs.Delete, Loc.Get("Admin_RevokeInvite"), () => _ = RevokeAsync(id), $"admin-invite-revoke-{id}"));
+        return SettingsUi.Card(email.Length > 0 ? email : Loc.Get("Admin_InviteAnyone"), Loc.Format("Admin_InviteMeta", role, expires), controls, Glyphs.Link, $"admin-invite-{id}");
     }
 
     private Task RevokeAsync(string id) =>
-        ConfirmRunAsync("Revoke this invite?", "The link stops working. You can create a new invite at any time.", "Revoke invite", "Invite revoked", async () =>
+        ConfirmRunAsync(Loc.Get("Admin_RevokeTitle"), Loc.Get("Admin_RevokeBody"), Loc.Get("Admin_RevokeInvite"), Loc.Get("Admin_InviteRevoked"), async () =>
         {
             await Ctx.Api.SendJsonAsync(HttpMethod.Delete, $"/api/v1/admin/invites/{Uri.EscapeDataString(id)}");
             _invites?.Update(list => [.. list.Where(k => RuleModel.Str(k, "id") != id)]);
@@ -214,19 +215,19 @@ public sealed partial class AdminPage
     /// <summary>"Invite someone": an optional address and the role, then the link to send ("Invite ready").</summary>
     private async Task InviteAsync()
     {
-        var email = new TextBox { Header = "Their email (optional)", InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } } };
-        SettingsUi.WithId(email, "admin-invite-email", "Their email (optional)");
-        var role = new RadioButtons { Header = "Role", MaxColumns = 2 };
-        role.Items.Add(new RadioButton { Content = "Member", Tag = "member" });
-        role.Items.Add(new RadioButton { Content = "Admin", Tag = "admin" });
+        var email = new TextBox { Header = Loc.Get("Admin_InviteEmail"), InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } } };
+        SettingsUi.WithId(email, "admin-invite-email", Loc.Get("Admin_InviteEmail"));
+        var role = new RadioButtons { Header = Loc.Get("Admin_Role"), MaxColumns = 2 };
+        role.Items.Add(new RadioButton { Content = Loc.Get("Admin_RoleMember"), Tag = "member" });
+        role.Items.Add(new RadioButton { Content = Loc.Get("Admin_RoleAdmin"), Tag = "admin" });
         role.SelectedIndex = 0;
-        SettingsUi.WithId(role, "admin-invite-role", "Role");
+        SettingsUi.WithId(role, "admin-invite-role", Loc.Get("Admin_Role"));
         var error = SettingsUi.Info(null, "", InfoBarSeverity.Error, id: "admin-invite-error");
         error.IsOpen = false;
-        var intro = SettingsUi.Text("They get their own private account on your Hub.");
-        var form = SettingsUi.VStack(14, intro, error, SettingsUi.VStack(4, email, SettingsUi.Hint("With an address, only that person can use the link.")), role);
+        var intro = SettingsUi.Text(Loc.Get("Admin_InviteIntro"));
+        var form = SettingsUi.VStack(14, intro, error, SettingsUi.VStack(4, email, SettingsUi.Hint(Loc.Get("Admin_InviteEmailHint"))), role);
 
-        var d = SettingsUi.Dialog("Invite someone", form, "Create invite link", width: 440);
+        var d = SettingsUi.Dialog(Loc.Get("Admin_InviteSomeone"), form, Loc.Get("Admin_InviteCreate"), width: 440);
         SettingsUi.WithId(d, "admin-invite-dialog");
         d.Opened += (_, _) => email.Focus(FocusState.Programmatic);
         // Enter submits like the web form: the dialog's default button is "Create invite link".
@@ -249,7 +250,7 @@ public sealed partial class AdminPage
             }
             catch (Exception e)
             {
-                error.Message = $"The invite wasn't created. {SettingsText.ErrorText(e)}";
+                error.Message = Loc.Format("Admin_InviteNotCreated", SettingsText.ErrorText(e));
                 error.IsOpen = true;
                 return false;
             }
@@ -261,14 +262,14 @@ public sealed partial class AdminPage
 
         void ShowReady()
         {
-            d.Title = "Invite ready";
+            d.Title = Loc.Get("Admin_InviteReady");
             var code = SettingsUi.Mono(link!, 13);
             SettingsUi.WithId(code, "admin-invite-link");
             var box = SettingsUi.CardBorder(code, new Thickness(12, 8, 12, 8));
             box.MinHeight = 0;
-            ((ScrollViewer)d.Content).Content = SettingsUi.VStack(12, SettingsUi.Text("Send this link. It works once and expires in 7 days."), box);
-            d.PrimaryButtonText = "Done";
-            d.SecondaryButtonText = "Copy link";
+            ((ScrollViewer)d.Content).Content = SettingsUi.VStack(12, SettingsUi.Text(Loc.Get("Admin_InviteReadyBody")), box);
+            d.PrimaryButtonText = Loc.Get("Admin_Done");
+            d.SecondaryButtonText = Loc.Get("Admin_CopyLink");
             d.CloseButtonText = "";
             d.DefaultButton = ContentDialogButton.Primary;
         }
@@ -276,7 +277,7 @@ public sealed partial class AdminPage
         d.SecondaryButtonClick += (s, e) =>
         {
             e.Cancel = true;
-            if (link is not null) Ctx.Copy(link, "Invite link copied");
+            if (link is not null) Ctx.Copy(link, Loc.Get("Admin_InviteLinkCopied"));
         };
         SettingsUi.OnPrimary(d, CreateAsync);
         await Ctx.ShowDialogAsync(d);

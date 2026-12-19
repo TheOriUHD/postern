@@ -9,6 +9,7 @@ import { useAppCovered } from "@/data/lockState";
 import { deviceNoun } from "@/lib/device";
 import { keepAccountKey, storedAccountKey, unlockHubWithKey } from "@/lib/deviceKeys";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { radius, space } from "@/theme/tokens";
 
@@ -24,7 +25,7 @@ import { Button, Field, Text } from "./ui";
  */
 type Need = "password" | "elsewhere";
 
-const WRONG_PASSWORD = "That password doesn't unlock your data.";
+const WRONG_PASSWORD = t("That password doesn't unlock your data.");
 
 /**
  * Zero-access (docs/dev/ZERO-ACCESS.md, "The engine unlocks"): after a Hub restart the user's
@@ -141,7 +142,7 @@ export function AccountUnlock() {
       void client.sync.pull().catch(() => undefined);
     } catch (err) {
       haptic.error();
-      setError(err instanceof ApiError && err.status === 403 ? WRONG_PASSWORD : userMessage(err, "Your data couldn't be unlocked. Try again."));
+      setError(err instanceof ApiError && err.status === 403 ? WRONG_PASSWORD : userMessage(err, t("Your data couldn't be unlocked. Try again.")));
     } finally {
       setBusy(false);
     }
@@ -155,9 +156,9 @@ export function AccountUnlock() {
       if (!enc.locked) {
         unlocked();
         void client.sync.pull().catch(() => undefined);
-      } else setError("Your data is still locked.");
+      } else setError(t("Your data is still locked."));
     } catch (err) {
-      setError(userMessage(err, "Your Hub can't be reached right now."));
+      setError(userMessage(err, t("Your Hub can't be reached right now.")));
     } finally {
       setBusy(false);
     }
@@ -181,21 +182,21 @@ export function AccountUnlock() {
             <Icon name="lock" size={28} color={p.accent} />
           </View>
           <Text variant="title2" style={styles.center} accessibilityRole="header">
-            {need === "password" ? "Unlock your data" : "Your data is locked"}
+            {need === "password" ? t("Unlock your data") : t("Your data is locked")}
           </Text>
           <Text variant="body" tone="secondary" style={styles.center}>
             {need === "password"
-              ? `Your Hub restarted, and your data is locked with your password. Enter it once to unlock it; this ${deviceNoun()} then unlocks it by itself.`
-              : `Your Hub restarted, and your data is locked with your password. Unlock it in Postern on another device or in your Hub's web app; this ${deviceNoun()} can't while its mail comes through the Hub.`}
+              ? t("Your Hub restarted, and your data is locked with your password. Enter it once to unlock it; this {device} then unlocks it by itself.", { device: deviceNoun() })
+              : t("Your Hub restarted, and your data is locked with your password. Unlock it in Postern on another device or in your Hub's web app; this {device} can't while its mail comes through the Hub.", { device: deviceNoun() })}
           </Text>
         </View>
         {need === "password" ? (
           <View style={styles.gap}>
             <Field
-              label="Password"
+              label={t("Password")}
               value={password}
-              onChangeText={(t) => {
-                setPassword(t);
+              onChangeText={(v) => {
+                setPassword(v);
                 if (error) setError(null);
               }}
               secureTextEntry
@@ -208,8 +209,8 @@ export function AccountUnlock() {
               autoFocus
               error={error}
             />
-            <Button title="Unlock" icon="lock" loading={busy} disabled={!password} onPress={() => void submit()} />
-            <Button title="Not now" kind="plain" disabled={busy} onPress={() => setHidden(true)} />
+            <Button title={t("Unlock")} icon="lock" loading={busy} disabled={!password} onPress={() => void submit()} />
+            <Button title={t("Not now")} kind="plain" disabled={busy} onPress={() => setHidden(true)} />
           </View>
         ) : (
           <View style={styles.gap}>
@@ -218,8 +219,8 @@ export function AccountUnlock() {
                 {error}
               </Text>
             ) : null}
-            <Button title="Check again" loading={busy} onPress={() => void checkAgain()} />
-            <Button title="Not now" kind="plain" disabled={busy} onPress={() => setHidden(true)} />
+            <Button title={t("Check again")} loading={busy} onPress={() => void checkAgain()} />
+            <Button title={t("Not now")} kind="plain" disabled={busy} onPress={() => setHidden(true)} />
           </View>
         )}
       </ScrollView>

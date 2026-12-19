@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Compose;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 
 namespace Postern.App.Views;
@@ -54,7 +55,7 @@ public sealed partial class ComposeWindow
     private void BuildTemplatesMenu(MenuFlyout f)
     {
         f.Items.Clear();
-        var label = new MenuFlyoutItem { Text = "Templates — or type ;shortcut", IsEnabled = false };
+        var label = new MenuFlyoutItem { Text = Loc.Get("Compose_TemplatesLabel"), IsEnabled = false };
         Id(label, "ComposeTemplatesLabel");
         f.Items.Add(label);
         foreach (var t in _templates)
@@ -129,10 +130,10 @@ public sealed partial class ComposeWindow
         _aiBusy = true;
         var content = _aiButton.Content;
         var ring = new ProgressRing { IsActive = true, Width = 14, Height = 14 };
-        AutomationProperties.SetName(ring, "Writing a draft");
+        AutomationProperties.SetName(ring, Loc.Get("Compose_AiWriting"));
         _aiButton.Content = ring;
         _aiButton.IsEnabled = false;
-        AutomationProperties.SetName(_aiButton, "Writing a draft");
+        AutomationProperties.SetName(_aiButton, Loc.Get("Compose_AiWriting"));
         try
         {
             var r = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/ai/draft", new JsonObject { ["threadId"] = threadId });
@@ -142,14 +143,14 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: ai draft: " + e.Code + " " + e.Message);
-            ShowInfo(e.Message, InfoBarSeverity.Error, "Couldn't write a draft");
+            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Get("Compose_AiFailed"));
         }
         finally
         {
             _aiBusy = false;
             _aiButton.Content = content;
             _aiButton.IsEnabled = true;
-            AutomationProperties.SetName(_aiButton, "Draft a reply with AI");
+            AutomationProperties.SetName(_aiButton, Loc.Get("Compose_AiDraft"));
         }
     }
 

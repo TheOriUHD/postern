@@ -35,6 +35,7 @@ import { addAddresses, fieldsFromDraft, fieldsFromPrefill, pickIdentity, type Co
 import { useDraftOwner } from "@/lib/draftOwner";
 import { DraftSession, syncLocalDrafts } from "@/lib/draftSession";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { keyboardScroll } from "@/lib/keyboardScroll";
 import { isEditing, setEditing, useLocalDrafts } from "@/lib/localDrafts";
 import { registerPick } from "@/lib/pickerBridge";
@@ -45,7 +46,7 @@ import { space } from "@/theme/tokens";
 
 const bySort = (a: { sortOrder: number }, b: { sortOrder: number }) => a.sortOrder - b.sortOrder;
 
-const TITLES = { new: "New message", reply: "Reply", replyAll: "Reply all", forward: "Forward" } as const;
+const TITLES = { new: t("New message"), reply: t("Reply"), replyAll: t("Reply all"), forward: t("Forward") } as const;
 
 /**
  * The composer. It opens at once from what is on this iPhone (a reply has its
@@ -92,18 +93,18 @@ function DraftLoader({ draftId, owner, onLoaded }: { draftId: string; owner: str
     };
   }, [client, draftId, owner, onLoaded, attempt]);
 
-  const options = useMemo(() => ({ title: "Draft", headerLeft: () => <TextButton title="Close" onPress={() => router.back()} /> }), [router]);
+  const options = useMemo(() => ({ title: t("Draft"), headerLeft: () => <TextButton title={t("Close")} onPress={() => router.back()} /> }), [router]);
   return (
     <View style={[styles.center, { backgroundColor: p.background }]}>
       <Stack.Screen options={options} />
       {problem === "missing" ? (
         <Text variant="body" tone="secondary" style={styles.centerText}>
-          This draft isn’t there any more. It may have been sent or deleted on another device.
+          {t("This draft isn’t there any more. It may have been sent or deleted on another device.")}
         </Text>
       ) : problem ? (
         <ErrorState
           error={problem.error}
-          title="Couldn’t open this draft"
+          title={t("Couldn’t open this draft")}
           onRetry={() => {
             setProblem(null);
             setAttempt((n) => n + 1);
@@ -111,7 +112,7 @@ function DraftLoader({ draftId, owner, onLoaded }: { draftId: string; owner: str
         />
       ) : (
         <Text variant="body" tone="secondary">
-          Opening the draft…
+          {t("Opening the draft…")}
         </Text>
       )}
     </View>
@@ -127,7 +128,7 @@ interface UploadEntry {
 }
 
 function alertAsync(title: string, message?: string): Promise<void> {
-  return new Promise((resolve) => Alert.alert(title, message, [{ text: "OK", onPress: () => resolve() }], { onDismiss: () => resolve() }));
+  return new Promise((resolve) => Alert.alert(title, message, [{ text: t("OK"), onPress: () => resolve() }], { onDismiss: () => resolve() }));
 }
 
 function confirmAsync(title: string, message: string, confirm: string): Promise<boolean> {
@@ -136,7 +137,7 @@ function confirmAsync(title: string, message: string, confirm: string): Promise<
       title,
       message,
       [
-        { text: "Keep editing", style: "cancel", onPress: () => resolve(false) },
+        { text: t("Keep editing"), style: "cancel", onPress: () => resolve(false) },
         { text: confirm, onPress: () => resolve(true) },
       ],
       { onDismiss: () => resolve(false) },
@@ -227,7 +228,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
       setEditing(session.localKey, false);
       // Saves what is left and keeps the copy on this device until the server has it.
       session.close();
-      for (const t of tasks.values()) t.task.cancel();
+      for (const entry of tasks.values()) entry.task.cancel();
       tasks.clear();
       pickRelease.current?.();
     };
@@ -259,17 +260,17 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
       (pre) => {
         if (ctrl.signal.aborted) return;
         const server = fieldsFromPrefill(pre);
-        const t = touched.current;
+        const edited = touched.current;
         const cur = session.fields;
         const patch: Partial<ComposeFields> = {
           meta: { ...cur.meta, ...server.meta },
           extraAttachmentIds: server.extraAttachmentIds,
         };
-        if (!t.quote) {
+        if (!edited.quote) {
           patch.quoteHtml = server.quoteHtml;
           patch.quoteHasSignature = server.quoteHasSignature;
         }
-        if (!t.recipients) {
+        if (!edited.recipients) {
           patch.to = server.to;
           patch.cc = server.cc;
           patch.bcc = server.bcc;
@@ -279,26 +280,26 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
           patch.cc = addAddresses(cur.cc, server.cc);
           patch.bcc = addAddresses(cur.bcc, server.bcc);
         }
-        if (!t.subject && server.subject && server.subject !== cur.subject) {
+        if (!edited.subject && server.subject && server.subject !== cur.subject) {
           patch.subject = server.subject;
           subjectRef.current?.setText(server.subject);
         }
-        if (!t.from && server.identityId) patch.identityId = server.identityId;
+        if (!edited.from && server.identityId) patch.identityId = server.identityId;
         session.apply(patch);
         setView(session.fields);
         if ((patch.cc?.length ?? 0) + (patch.bcc?.length ?? 0) > 0) setShowCc(true);
         setPrefill({ kind: "loaded" });
-        if (!init.fromDevice && !t.recipients && server.to.length > 0) bodyRef.current?.focus();
+        if (!init.fromDevice && !edited.recipients && server.to.length > 0) bodyRef.current?.focus();
       },
       (err: unknown) => {
         if (ctrl.signal.aborted) return;
         const has = session.fields.quoteHtml !== "";
         const reason = userMessage(err, "");
         const message = !init.fromDevice
-          ? `Couldn’t load the message you’re ${req.mode === "forward" ? "forwarding" : "answering"}.${reason ? ` ${reason}` : ""}`
+          ? (req.mode === "forward" ? t("Couldn’t load the message you’re forwarding. {reason}", { reason }) : t("Couldn’t load the message you’re answering. {reason}", { reason })).trim()
           : has
-            ? "Couldn’t load the full original. Your message includes it as plain text."
-            : "Couldn’t load the original, so it isn’t included yet.";
+            ? t("Couldn’t load the full original. Your message includes it as plain text.")
+            : t("Couldn’t load the original, so it isn’t included yet.");
         setPrefill({ kind: "failed", message });
       },
     );
@@ -317,7 +318,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
   // ── sender ───────────────────────────────────────────────────────────────────
 
   const identity = pickIdentity(identities, view.identityId);
-  const fromLabel = identity ? (identity.name ? `${identity.name} <${identity.email}>` : identity.email) : "No sending address";
+  const fromLabel = identity ? (identity.name ? `${identity.name} <${identity.email}>` : identity.email) : t("No sending address");
   const fromColor = identity && mailboxes.size > 1 ? mailboxes.get(identity.mailboxId)?.color : undefined;
 
   // Smart From, new messages only: the address the recipients know, said on screen when it changes.
@@ -325,28 +326,28 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
   useEffect(() => {
     if (init.mode !== "new" || touched.current.from || !recipientKey) return;
     let alive = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       client.api.compose
         .identity({ to: session.fields.to })
         .then((r) => {
           if (!alive || touched.current.from || !r.identityId || r.identityId === session.fields.identityId) return;
           session.apply({ identityId: r.identityId });
           setView(session.fields);
-          setFromNote("Picked for these recipients");
+          setFromNote(t("Picked for these recipients"));
         })
         .catch(() => undefined);
     }, 400);
     return () => {
       alive = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [client, session, init.mode, recipientKey]);
 
   const chooseFrom = () => {
     if (identities.length < 2) return;
     actionSheet({
-      title: "Send from",
-      message: identity ? `Now: ${fromLabel}` : undefined,
+      title: t("Send from"),
+      message: identity ? t("Now: {address}", { address: fromLabel }) : undefined,
       tintColor: p.accent,
       options: identities.map((i) => ({
         label: i.name ? `${i.name} <${i.email}>` : i.email,
@@ -414,19 +415,19 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     touched.current.quote = true;
     haptic.selection();
     update({ quoteHtml: "", quoteHasSignature: false });
-    snack.show({ message: "Quoted text removed", actionLabel: "Undo", persistent: false, onAction: () => update(prev) });
+    snack.show({ message: t("Quoted text removed"), actionLabel: t("Undo"), persistent: false, onAction: () => update(prev) });
   };
 
-  const insertTemplate = (t: Template) => {
-    bodyRef.current?.append(htmlToText(t.html).trim());
-    if (t.subject && !session.fields.subject.trim()) {
-      subjectRef.current?.setText(t.subject);
-      onSubjectText(t.subject);
+  const insertTemplate = (tpl: Template) => {
+    bodyRef.current?.append(htmlToText(tpl.html).trim());
+    if (tpl.subject && !session.fields.subject.trim()) {
+      subjectRef.current?.setText(tpl.subject);
+      onSubjectText(tpl.subject);
     }
     haptic.selection();
   };
   const chooseTemplate = () =>
-    actionSheet({ title: "Insert template", tintColor: p.accent, options: templates.map((t) => ({ label: t.name, onPress: () => insertTemplate(t) })) });
+    actionSheet({ title: t("Insert template"), tintColor: p.accent, options: templates.map((tpl) => ({ label: tpl.name, onPress: () => insertTemplate(tpl) })) });
 
   // ── attachments ──────────────────────────────────────────────────────────────
 
@@ -464,7 +465,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
         if (uploadTasks.current.get(key) !== entry) return;
         if (ApiError.is(err, "aborted")) return;
         haptic.error();
-        const message = ApiError.is(err, "too_large") ? "This file is too big to attach." : userMessage(err, "This file couldn’t be attached.");
+        const message = ApiError.is(err, "too_large") ? t("This file is too big to attach.") : userMessage(err, t("This file couldn’t be attached."));
         setUploads((list) => list.map((u) => (u.key === key ? { ...u, state: "failed", message } : u)));
       },
     );
@@ -495,7 +496,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
   const takePhoto = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      await alertAsync("Camera not allowed", "Allow camera access for Postern in the Settings app to take a photo here.");
+      await alertAsync(t("Camera not allowed"), t("Allow camera access for Postern in the Settings app to take a photo here."));
       return;
     }
     const res = await ImagePicker.launchCameraAsync({ mediaTypes: ["images", "videos"], quality: 0.85 });
@@ -511,9 +512,9 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     actionSheet({
       tintColor: p.accent,
       options: [
-        { label: "Photo Library", onPress: () => void pickPhotos() },
-        { label: "Take Photo or Video", onPress: () => void takePhoto() },
-        { label: "Choose File", onPress: () => void pickFiles() },
+        { label: t("Photo Library"), onPress: () => void pickPhotos() },
+        { label: t("Take Photo or Video"), onPress: () => void takePhoto() },
+        { label: t("Choose File"), onPress: () => void pickFiles() },
       ],
     });
 
@@ -543,19 +544,19 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     const out = await session.save();
     if (out.ok) {
       leave();
-      snack.show({ message: session.getState().unsaved ? `Kept in Drafts on this ${deviceNoun()}` : "Saved to Drafts" });
+      snack.show({ message: session.getState().unsaved ? t("Kept in Drafts on this {device}", { device: deviceNoun() }) : t("Saved to Drafts") });
       return;
     }
     setLeaving(false);
     haptic.error();
-    if (out.reason === "failed") setLeaveProblem(`${out.message} What you wrote is kept on this ${deviceNoun()}.`);
+    if (out.reason === "failed") setLeaveProblem(t("{reason} What you wrote is kept on this {device}.", { reason: out.message, device: deviceNoun() }));
     scrollRef.current?.scrollTo({ y: -headerHeight, animated: true });
   };
 
   const deleteAndLeave = () => {
     leave();
     void session.discard().then((out) => {
-      if (!out.ok) snack.show({ message: `${out.message} It’s still in Drafts.`, tone: "error" });
+      if (!out.ok) snack.show({ message: t("{reason} It’s still in Drafts.", { reason: out.message }), tone: "error" });
     });
   };
 
@@ -563,10 +564,10 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     actionSheet({
       tintColor: p.accent,
       options: [
-        { label: "Delete Draft", destructive: true, onPress: deleteAndLeave },
-        { label: "Save Draft", onPress: () => void saveAndLeave() },
+        { label: t("Delete Draft"), destructive: true, onPress: deleteAndLeave },
+        { label: t("Save Draft"), onPress: () => void saveAndLeave() },
       ],
-      cancelLabel: "Keep Editing",
+      cancelLabel: t("Keep Editing"),
     });
   };
 
@@ -599,28 +600,28 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     const f = session.fields;
     if (f.to.length + f.cc.length + f.bcc.length === 0) {
       haptic.error();
-      await alertAsync("Add a recipient", "Who should get this message?");
+      await alertAsync(t("Add a recipient"), t("Who should get this message?"));
       toRef.current?.focus();
       return false;
     }
     if (!pickIdentity(client.store.values("identity"), f.identityId)) {
       haptic.error();
-      await alertAsync("No sending address", "Add a mailbox in Settings before sending mail.");
+      await alertAsync(t("No sending address"), t("Add a mailbox in Settings before sending mail."));
       return false;
     }
     if (isForward && !init.fromDevice && prefill.kind !== "loaded") {
       haptic.error();
-      await alertAsync("Not ready yet", "The message you’re forwarding hasn’t loaded yet. Try again in a moment.");
+      await alertAsync(t("Not ready yet"), t("The message you’re forwarding hasn’t loaded yet. Try again in a moment."));
       return false;
     }
     const warnings: string[] = [];
     const attached = f.attachments.length + f.extraAttachmentIds.length > 0 || !!f.meta.includeOriginalAttachments;
-    if (!attached && mentionsAttachment(bodyOnlyHtml(f.text, f.marks))) warnings.push("Your message mentions an attachment, but nothing is attached.");
-    if (!f.subject.trim()) warnings.push("The subject is empty.");
-    if (uploads.some((u) => u.state === "uploading")) warnings.push("An attachment is still uploading and won’t be included.");
-    if (uploads.some((u) => u.state === "failed")) warnings.push("An attachment couldn’t be added and won’t be included.");
+    if (!attached && mentionsAttachment(bodyOnlyHtml(f.text, f.marks))) warnings.push(t("Your message mentions an attachment, but nothing is attached."));
+    if (!f.subject.trim()) warnings.push(t("The subject is empty."));
+    if (uploads.some((u) => u.state === "uploading")) warnings.push(t("An attachment is still uploading and won’t be included."));
+    if (uploads.some((u) => u.state === "failed")) warnings.push(t("An attachment couldn’t be added and won’t be included."));
     if (!warnings.length) return true;
-    return confirmAsync("Send anyway?", warnings.join("\n\n"), "Send");
+    return confirmAsync(t("Send anyway?"), warnings.join("\n\n"), t("Send"));
   };
 
   const reopen = (draft: Draft) => {
@@ -639,7 +640,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     if (!out.ok) {
       haptic.error();
       setSending(false);
-      await alertAsync(out.stage === "unknown" ? "Not sure it was sent" : "Not sent", out.message);
+      await alertAsync(out.stage === "unknown" ? t("Not sure it was sent") : t("Not sent"), out.message);
       return false;
     }
     haptic.success();
@@ -653,16 +654,16 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
         },
         (err: unknown) =>
           snack.show({
-            message: ApiError.is(err, "conflict") || ApiError.is(err, "not_found") ? "Too late to undo. The message was sent." : `${userMessage(err, "Couldn’t stop the message.")} It may still go out.`,
+            message: ApiError.is(err, "conflict") || ApiError.is(err, "not_found") ? t("Too late to undo. The message was sent.") : t("{reason} It may still go out.", { reason: userMessage(err, t("Couldn’t stop the message.")) }),
             tone: "error",
           }),
       );
     if (sendAt) {
-      snack.show({ message: `Scheduled for ${dates.futureDate(sendAt)}`, actionLabel: "Undo", onAction: undo, duration: 6000, persistent: false });
+      snack.show({ message: t("Scheduled for {when}", { when: dates.futureDate(sendAt) }), actionLabel: t("Undo"), onAction: undo, duration: 6000, persistent: false });
     } else if (undoSeconds > 0) {
-      snack.show({ id: "send", message: "Sending…", actionLabel: "Undo", onAction: undo, duration: undoSeconds * 1000 });
+      snack.show({ id: "send", message: t("Sending…"), actionLabel: t("Undo"), onAction: undo, duration: undoSeconds * 1000 });
     } else {
-      snack.show({ id: "send", message: "Sent" });
+      snack.show({ id: "send", message: t("Sent") });
     }
     return true;
   };
@@ -704,7 +705,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
     title,
     // Swiping down is allowed; with something to lose it asks first (usePreventRemove).
     gestureEnabled: true,
-    headerLeft: () => <TextButton title="Cancel" onPress={cancel} disabled={busy} />,
+    headerLeft: () => <TextButton title={t("Cancel")} onPress={cancel} disabled={busy} />,
     headerRight: () => <ComposeHeaderActions canSend={canSend} sending={sending} onSend={() => void onSend()} onSendLater={() => void onSendLater()} />,
   };
 
@@ -712,9 +713,9 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
 
   const status = state.status;
   let statusText = "";
-  if (status.kind === "saving") statusText = starting ? `Saved on this ${deviceNoun()}` : "Saving…";
-  else if (status.kind === "saved" && !state.unsaved) statusText = "Saved to Drafts";
-  else if (state.unsaved && state.touched && status.kind !== "failed") statusText = `Saved on this ${deviceNoun()}`;
+  if (status.kind === "saving") statusText = starting ? t("Saved on this {device}", { device: deviceNoun() }) : t("Saving…");
+  else if (status.kind === "saved" && !state.unsaved) statusText = t("Saved to Drafts");
+  else if (state.unsaved && state.touched && status.kind !== "failed") statusText = t("Saved on this {device}", { device: deviceNoun() });
 
   const otherCopy = init.mode === "new" && !state.touched && !init.restored ? localCopies.find((c) => !c.synced && c.key !== session.localKey && !isEditing(c.key)) : undefined;
   const editable = !busy;
@@ -740,15 +741,17 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
             tone="danger"
             icon="error"
             actions={[
-              { title: "Close", onPress: () => leave() },
-              { title: "Try again", onPress: () => void saveAndLeave(), bold: true },
+              { title: t("Close"), onPress: () => leave() },
+              { title: t("Try again"), onPress: () => void saveAndLeave(), bold: true },
             ]}
           >
             {leaveProblem}
           </Notice>
         ) : status.kind === "failed" ? (
-          <Notice tone="warning" icon="warning" actions={[{ title: "Try again", onPress: () => void session.save(), bold: true }]}>
-            {`Not saved yet. ${status.message} What you wrote is kept on this ${deviceNoun()}${status.retrying ? " and saved as soon as possible" : ""}.`}
+          <Notice tone="warning" icon="warning" actions={[{ title: t("Try again"), onPress: () => void session.save(), bold: true }]}>
+            {status.retrying
+              ? t("Not saved yet. {reason} What you wrote is kept on this {device} and saved as soon as possible.", { reason: status.message, device: deviceNoun() })
+              : t("Not saved yet. {reason} What you wrote is kept on this {device}.", { reason: status.message, device: deviceNoun() })}
           </Notice>
         ) : null}
         {status.kind === "conflict" ? (
@@ -759,7 +762,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
               ...(status.theirs
                 ? [
                     {
-                      title: "Use theirs",
+                      title: t("Use theirs"),
                       onPress: () => {
                         const theirs = status.theirs!;
                         const { fields } = fieldsFromDraft(theirs);
@@ -771,10 +774,10 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
                     },
                   ]
                 : []),
-              { title: "Keep mine", onPress: () => void session.keepMine(), bold: true },
+              { title: t("Keep mine"), onPress: () => void session.keepMine(), bold: true },
             ]}
           >
-            This draft was changed on another device. Keep your version here, or use the other one.
+            {t("This draft was changed on another device. Keep your version here, or use the other one.")}
           </Notice>
         ) : null}
         {status.kind === "sentElsewhere" ? (
@@ -783,33 +786,33 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
             icon="warning"
             actions={[
               {
-                title: "Close",
+                title: t("Close"),
                 onPress: () => {
                   session.abandon();
                   leave();
                 },
               },
-              { title: "Keep as new draft", onPress: () => void session.saveAsNew(), bold: true },
+              { title: t("Keep as new draft"), onPress: () => void session.saveAsNew(), bold: true },
             ]}
           >
-            This message was already sent from another device.
+            {t("This message was already sent from another device.")}
           </Notice>
         ) : null}
         {restoredNote ? (
-          <Notice icon="info" actions={[{ title: "OK", onPress: () => setRestoredNote(false) }]}>
-            This is what you were writing. It wasn’t saved yet, so it was kept on this {deviceNoun()}.
+          <Notice icon="info" actions={[{ title: t("OK"), onPress: () => setRestoredNote(false) }]}>
+            {t("This is what you were writing. It wasn’t saved yet, so it was kept on this {device}.", { device: deviceNoun() })}
           </Notice>
         ) : null}
         {otherCopy ? (
-          <Notice icon="drafts" actions={[{ title: "Open it", onPress: () => router.replace({ pathname: "/compose", params: { local: otherCopy.key } }), bold: true }]}>
-            {`A message you were writing wasn’t saved yet${otherCopy.fields.subject ? `: “${otherCopy.fields.subject}”` : ""}.`}
+          <Notice icon="drafts" actions={[{ title: t("Open it"), onPress: () => router.replace({ pathname: "/compose", params: { local: otherCopy.key } }), bold: true }]}>
+            {otherCopy.fields.subject ? t("A message you were writing wasn’t saved yet: “{subject}”.", { subject: otherCopy.fields.subject }) : t("A message you were writing wasn’t saved yet.")}
           </Notice>
         ) : null}
-        {init.foreign ? <Notice icon="info">This draft has formatting from another app. If you change or send it here, it goes out as plain text.</Notice> : null}
+        {init.foreign ? <Notice icon="info">{t("This draft has formatting from another app. If you change or send it here, it goes out as plain text.")}</Notice> : null}
 
         <RecipientField
           ref={toRef}
-          label="To:"
+          label={t("To:")}
           value={view.to}
           {...recipients.to}
           initialText={init.fields.pending.to}
@@ -818,7 +821,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
           onSubmitEmpty={showCc ? () => ccRef.current?.focus() : () => subjectRef.current?.focus()}
           trailing={
             !showCc ? (
-              <Pressable onPress={() => setShowCc(true)} accessibilityRole="button" accessibilityLabel="Add Cc and Bcc" style={styles.ccToggle}>
+              <Pressable onPress={() => setShowCc(true)} accessibilityRole="button" accessibilityLabel={t("Add Cc and Bcc")} style={styles.ccToggle}>
                 <Text variant="subhead" tone="accent">
                   Cc/Bcc
                 </Text>
@@ -845,7 +848,7 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
           initialText={init.fields.text}
           onChangeText={onBodyText}
           onFocusChange={setBodyFocused}
-          placeholder={isForward ? "Add a note" : "Write your message"}
+          placeholder={isForward ? t("Add a note") : t("Write your message")}
           autoFocus={bodyAutoFocus}
           editable={editable}
         />
@@ -867,12 +870,12 @@ function ComposeEditor({ init, owner }: { init: ComposeInit; owner: string }) {
         <AttachmentList attachments={view.attachments} uploads={uploads} editable={editable} onRemove={removeAttachment} onRetry={retryUpload} onCancel={cancelUpload} />
         {totalBytes > ATTACHMENT_WARN_BYTES ? (
           <Notice tone="warning" icon="warning">
-            {`The attachments add up to ${formatBytes(totalBytes)}. Many mail services don’t accept messages over ${formatBytes(ATTACHMENT_WARN_BYTES)}.`}
+            {t("The attachments add up to {size}. Many mail services don’t accept messages over {limit}.", { size: formatBytes(totalBytes), limit: formatBytes(ATTACHMENT_WARN_BYTES) })}
           </Notice>
         ) : null}
         {view.meta.includeOriginalAttachments ? (
           <Text variant="footnote" tone="secondary" style={styles.note}>
-            The original attachments will be included.
+            {t("The original attachments will be included.")}
           </Text>
         ) : null}
 

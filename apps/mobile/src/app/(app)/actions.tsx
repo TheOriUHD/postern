@@ -9,7 +9,8 @@ import { Icon, type IconName } from "@/components/Icon";
 import { Row, Section, Text } from "@/components/ui";
 import { isBlocked, useThreadActions } from "@/data/actions";
 import { useStoreSelect, useThread } from "@/data/hooks";
-import { FOLLOW_UP, MOVE_TO_TRASH } from "@/lib/copy";
+import { MOVE_TO_TRASH } from "@/lib/copy";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
 
@@ -45,10 +46,10 @@ export default function ThreadActionsSheet() {
   const selectPlace = useMemo(
     () =>
       (store: EntityStore): "spam" | "trash" | "other" => {
-        const t = store.get("thread", id);
-        if (!t) return "other";
+        const th = store.get("thread", id);
+        if (!th) return "other";
         const folders = store.all("folder");
-        return hasRole(t, "spam", folders) ? "spam" : hasRole(t, "trash", folders) ? "trash" : "other";
+        return hasRole(th, "spam", folders) ? "spam" : hasRole(th, "trash", folders) ? "trash" : "other";
       },
     [id],
   );
@@ -69,37 +70,37 @@ export default function ThreadActionsSheet() {
   // the toolbar. This sheet is for organizing.
   const organize: Item[] = [
     {
-      title: thread.unreadCount > 0 ? "Mark as read" : "Mark as unread",
+      title: thread.unreadCount > 0 ? t("Mark as read") : t("Mark as unread"),
       icon: thread.unreadCount > 0 ? "markRead" : "markUnread",
       kind: "run",
       run: () => actions.markRead(ids, thread.unreadCount > 0),
     },
-    { title: thread.pinned ? "Unpin" : "Pin to top", icon: "pin", kind: "run", run: () => actions.pin(ids, !thread.pinned) },
-    { title: "Snooze…", icon: "snoozed", kind: "open", href: { pathname: "/snooze", params: { ids: id, mode: "snooze" } } },
+    { title: thread.pinned ? t("Unpin") : t("Pin to top"), icon: "pin", kind: "run", run: () => actions.pin(ids, !thread.pinned) },
+    { title: t("Snooze…"), icon: "snoozed", kind: "open", href: { pathname: "/snooze", params: { ids: id, mode: "snooze" } } },
     thread.followUpAt
-      ? { title: `Remove ${FOLLOW_UP.toLowerCase()}`, icon: "alarm", kind: "run", run: () => actions.followUp(ids, null) }
-      : { title: `${FOLLOW_UP}…`, icon: "alarm", kind: "open", href: { pathname: "/snooze", params: { ids: id, mode: "followup" } } },
-    { title: "Move…", icon: "move", kind: "open", href: { pathname: "/move", params: { ids: id } } },
-    { title: "Tags…", icon: "tag", kind: "open", href: { pathname: "/tags", params: { ids: id } } },
-    { title: thread.muted ? "Unmute" : "Mute conversation", icon: "mute", kind: "run", run: () => actions.mute(ids, !thread.muted) },
+      ? { title: t("Remove follow-up"), icon: "alarm", kind: "run", run: () => actions.followUp(ids, null) }
+      : { title: t("Follow-up…"), icon: "alarm", kind: "open", href: { pathname: "/snooze", params: { ids: id, mode: "followup" } } },
+    { title: t("Move…"), icon: "move", kind: "open", href: { pathname: "/move", params: { ids: id } } },
+    { title: t("Tags…"), icon: "tag", kind: "open", href: { pathname: "/tags", params: { ids: id } } },
+    { title: thread.muted ? t("Unmute") : t("Mute conversation"), icon: "mute", kind: "run", run: () => actions.mute(ids, !thread.muted) },
   ];
 
   const danger: Item[] = [
     inSpam
-      ? { title: "Not spam", icon: "inbox", kind: "run", run: () => actions.spam(ids, false) }
-      : { title: "Report spam", icon: "spam", kind: "run", run: () => actions.spam(ids, true) },
+      ? { title: t("Not spam"), icon: "inbox", kind: "run", run: () => actions.spam(ids, false) }
+      : { title: t("Report spam"), icon: "spam", kind: "run", run: () => actions.spam(ids, true) },
     inTrash || inSpam
-      ? { title: "Delete forever", icon: "trash", destructive: true, kind: "ask", run: (done) => actions.deleteForever(ids, done) }
+      ? { title: t("Delete forever"), icon: "trash", destructive: true, kind: "ask", run: (done) => actions.deleteForever(ids, done) }
       : { title: MOVE_TO_TRASH, icon: "trash", destructive: true, kind: "run", run: () => actions.trash(ids) },
   ];
 
   const people: Item[] = [
     thread.isVip
-      ? { title: `Remove ${displayName(sender)} from VIPs`, icon: "vip", kind: "run", run: () => actions.vip(sender, false) }
-      : { title: `Mark ${displayName(sender)} as VIP`, icon: "vip", kind: "run", run: () => actions.vip(sender, true) },
+      ? { title: t("Remove {name} from VIPs", { name: displayName(sender) }), icon: "vip", kind: "run", run: () => actions.vip(sender, false) }
+      : { title: t("Mark {name} as VIP", { name: displayName(sender) }), icon: "vip", kind: "run", run: () => actions.vip(sender, true) },
     blocked
-      ? { title: `Unblock ${sender.email}`, icon: "block", kind: "run", run: () => actions.block(sender, false) }
-      : { title: `Block ${sender.email}`, icon: "block", destructive: true, kind: "ask", run: (done) => actions.block(sender, true, done) },
+      ? { title: t("Unblock {email}", { email: sender.email }), icon: "block", kind: "run", run: () => actions.block(sender, false) }
+      : { title: t("Block {email}", { email: sender.email }), icon: "block", destructive: true, kind: "ask", run: (done) => actions.block(sender, true, done) },
   ];
 
   const close = () => {
@@ -124,7 +125,7 @@ export default function ThreadActionsSheet() {
     <ScrollView style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.md }]}>
       <View style={styles.header}>
         <Text variant="headline" numberOfLines={2} style={styles.title} accessibilityRole="header">
-          {thread.subject || "(no subject)"}
+          {thread.subject || t("(no subject)")}
         </Text>
       </View>
       {[organize, danger, people]

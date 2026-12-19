@@ -13,6 +13,7 @@ import { useThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
 import { useList, useStoreSelect } from "@/data/hooks";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { bySortOrder } from "@/lib/sort";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
@@ -50,7 +51,7 @@ export default function TagsSheet() {
   const create = async () => {
     const tagName = name.trim();
     if (!tagName || creating) return;
-    const existing = tags.find((t) => t.name.toLowerCase() === tagName.toLowerCase());
+    const existing = tags.find((x) => x.name.toLowerCase() === tagName.toLowerCase());
     if (existing) {
       setName("");
       if (state(existing.id) !== "all") actions.tag(threadIds, existing.id, true, existing.name);
@@ -65,7 +66,7 @@ export default function TagsSheet() {
       actions.tag(threadIds, tag.id, true, tag.name);
     } catch (err) {
       haptic.error();
-      snack.show({ message: userMessage(err, `The tag “${tagName}” couldn't be created. Try again.`), tone: "error" });
+      snack.show({ message: userMessage(err, t("The tag “{name}” couldn't be created. Try again.", { name: tagName })), tone: "error" });
     } finally {
       setCreating(false);
     }
@@ -76,48 +77,48 @@ export default function TagsSheet() {
       <View style={styles.header}>
         <View style={styles.headerSpacer} />
         <Text variant="headline" accessibilityRole="header" style={styles.title}>
-          Tags
+          {t("Tags")}
         </Text>
-        <TextButton title="Done" bold onPress={() => router.back()} />
+        <TextButton title={t("Done")} bold onPress={() => router.back()} />
       </View>
       {tags.length > 0 ? (
         <Section style={styles.section}>
-          {tags.map((t, i) => {
-            const s = state(t.id);
+          {tags.map((tag, i) => {
+            const s = state(tag.id);
             return (
               <Row
-                key={t.id}
-                title={t.name}
-                leading={<Dot color={t.color} size={14} style={styles.dot} />}
+                key={tag.id}
+                title={tag.name}
+                leading={<Dot color={tag.color} size={14} style={styles.dot} />}
                 last={i === tags.length - 1}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: s === "all" ? true : s === "some" ? "mixed" : false }}
-                accessibilityLabel={s === "some" ? `${t.name}, on some of them` : t.name}
+                accessibilityLabel={s === "some" ? t("{name}, on some of them", { name: tag.name }) : tag.name}
                 trailing={s === "all" ? <Icon name="check" size={18} color={p.accent} weight="semibold" /> : s === "some" ? <Text tone="secondary">–</Text> : null}
-                onPress={() => actions.tag(threadIds, t.id, s !== "all", t.name)}
+                onPress={() => actions.tag(threadIds, tag.id, s !== "all", tag.name)}
               />
             );
           })}
         </Section>
       ) : null}
-      <Section style={styles.section} footer={tags.length === 0 ? "Tags work across all your mailboxes. They become labels in Gmail, categories in Outlook and keywords elsewhere." : undefined}>
+      <Section style={styles.section} footer={tags.length === 0 ? t("Tags work across all your mailboxes. They become labels in Gmail, categories in Outlook and keywords elsewhere.") : undefined}>
         <View style={styles.newRow}>
           <Icon name="add" size={18} color={p.accent} />
           <SteadyTextInput
             value={name}
             onChangeText={setName}
             onSubmitEditing={() => void create()}
-            placeholder={tags.length ? "New tag" : "Create your first tag"}
+            placeholder={tags.length ? t("New tag") : t("Create your first tag")}
             placeholderTextColor={p.textTertiary}
             returnKeyType="done"
             autoCapitalize="sentences"
             maxLength={60}
             editable={!creating}
             selectionColor={p.accent}
-            accessibilityLabel="Name of a new tag"
+            accessibilityLabel={t("Name of a new tag")}
             style={[type.body, styles.input, { color: p.text }]}
           />
-          {creating ? <Spinner /> : name.trim() ? <TextButton title="Add" bold onPress={() => void create()} /> : null}
+          {creating ? <Spinner /> : name.trim() ? <TextButton title={t("Add")} bold onPress={() => void create()} /> : null}
         </View>
       </Section>
     </ScrollView>

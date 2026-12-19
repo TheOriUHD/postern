@@ -14,6 +14,7 @@ import { MAILBOX_NOTIFY, notifyChoiceLabel } from "@/data/mailboxNotify";
 import { useEntity } from "@/data/selectors";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 export default function MailboxDetail() {
@@ -30,7 +31,7 @@ export default function MailboxDetail() {
   /** The newest change the user made here: only its answer is applied. */
   const latest = useRef(0);
 
-  if (!mailbox) return <EmptyState icon="inbox" title="This mailbox was removed" />;
+  if (!mailbox) return <EmptyState icon="inbox" title={t("This mailbox was removed")} />;
   const health = mailboxHealth(mailbox);
   const needsHub = mailbox.provider === "gmail" && hubOffline;
 
@@ -54,20 +55,20 @@ export default function MailboxDetail() {
 
   const resync = () => {
     Alert.alert(
-      "Download this mailbox again?",
-      `Postern fetches all mail of ${mailbox.email} again. That can take a while for a large mailbox. Nothing is deleted.`,
+      t("Download this mailbox again?"),
+      t("Postern fetches all mail of {email} again. That can take a while for a large mailbox. Nothing is deleted.", { email: mailbox.email }),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Download again",
+          text: t("Download again"),
           onPress: async () => {
             setResyncing(true);
             try {
               await client.api.mailboxes.resync(mailbox.id);
-              snack.show({ message: "Downloading this mailbox again. Progress is shown under Status." });
+              snack.show({ message: t("Downloading this mailbox again. Progress is shown under Status.") });
             } catch (err) {
               haptic.error();
-              snack.show({ message: userMessage(err, "The download couldn't be started. Try again."), tone: "error" });
+              snack.show({ message: userMessage(err, t("The download couldn't be started. Try again.")), tone: "error" });
             } finally {
               setResyncing(false);
             }
@@ -78,10 +79,10 @@ export default function MailboxDetail() {
   };
 
   const remove = () => {
-    Alert.alert(`Remove ${mailbox.email}?`, "Its mail is removed from your Hub and all your devices. Nothing is deleted at your mail provider.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("Remove {email}?", { email: mailbox.email }), t("Its mail is removed from your Hub and all your devices. Nothing is deleted at your mail provider."), [
+      { text: t("Cancel"), style: "cancel" },
       {
-        text: "Remove",
+        text: t("Remove"),
         style: "destructive",
         onPress: async () => {
           haptic.medium();
@@ -89,10 +90,10 @@ export default function MailboxDetail() {
             await client.api.mailboxes.remove(mailbox.id);
             client.store.remove("mailbox", mailbox.id);
             router.back();
-            snack.show({ message: `${mailbox.email} removed` });
+            snack.show({ message: t("{email} removed", { email: mailbox.email }) });
           } catch (err) {
             haptic.error();
-            snack.show({ message: userMessage(err, "The mailbox couldn't be removed. Try again."), tone: "error" });
+            snack.show({ message: userMessage(err, t("The mailbox couldn't be removed. Try again.")), tone: "error" });
           }
         },
       },
@@ -105,25 +106,25 @@ export default function MailboxDetail() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: mailbox.displayName || mailbox.email }} />
-      <Section title="Status" footer={statusNote}>
-        <Row title="Address" value={mailbox.email} />
-        <Row title="Provider" value={mailbox.providerLabel} />
-        <Row title="Mail" value={health ? health.short : "Up to date"} last={!mailbox.lastSyncAt && mailbox.backfill.done} />
-        {!mailbox.backfill.done ? <Row title="Downloaded so far" value={`${Math.round(mailbox.backfill.progress * 100)}%`} last={!mailbox.lastSyncAt} /> : null}
-        {mailbox.lastSyncAt ? <Row title="Last updated" value={df.relative(mailbox.lastSyncAt)} last /> : null}
+      <Section title={t("Status")} footer={statusNote}>
+        <Row title={t("Address")} value={mailbox.email} />
+        <Row title={t("Provider")} value={mailbox.providerLabel} />
+        <Row title={t("Mail")} value={health ? health.short : t("Up to date")} last={!mailbox.lastSyncAt && mailbox.backfill.done} />
+        {!mailbox.backfill.done ? <Row title={t("Downloaded so far")} value={`${Math.round(mailbox.backfill.progress * 100)}%`} last={!mailbox.lastSyncAt} /> : null}
+        {mailbox.lastSyncAt ? <Row title={t("Last updated")} value={df.relative(mailbox.lastSyncAt)} last /> : null}
       </Section>
       {mailbox.status === "auth_error" ? (
         <Section
           footer={
             needsHub
-              ? "Your mail provider no longer accepts the saved sign-in. Signing in to Google again needs your Hub, and it can't be reached right now."
-              : "Your mail provider no longer accepts the saved sign-in. Sign in again and mail picks up where it stopped."
+              ? t("Your mail provider no longer accepts the saved sign-in. Signing in to Google again needs your Hub, and it can't be reached right now.")
+              : t("Your mail provider no longer accepts the saved sign-in. Sign in again and mail picks up where it stopped.")
           }
         >
-          <Row title="Sign in again" icon="key" iconColor={p.danger} chevron last onPress={reauth} disabled={needsHub} />
+          <Row title={t("Sign in again")} icon="key" iconColor={p.danger} chevron last onPress={reauth} disabled={needsHub} />
         </Section>
       ) : null}
-      <Section title="Notifications">
+      <Section title={t("Notifications")}>
         {MAILBOX_NOTIFY.map((value, i) => (
           <ChoiceRow
             key={value}
@@ -131,36 +132,36 @@ export default function MailboxDetail() {
             selected={mailbox.notify === value}
             last={i === MAILBOX_NOTIFY.length - 1}
             onPress={() => {
-              if (mailbox.notify !== value) void patch({ notify: value }, { notify: value }, "That choice couldn't be saved. Try again.");
+              if (mailbox.notify !== value) void patch({ notify: value }, { notify: value }, t("That choice couldn't be saved. Try again."));
             }}
           />
         ))}
       </Section>
-      <Section footer="While paused, no new mail is fetched for this mailbox. Everything already here stays.">
+      <Section footer={t("While paused, no new mail is fetched for this mailbox. Everything already here stays.")}>
         <SwitchRow
-          title="Pause this mailbox"
+          title={t("Pause this mailbox")}
           value={mailbox.status === "paused"}
           onValueChange={(v) =>
             void patch(
               { paused: v },
               // Unpausing: the mailbox reconnects first; sync reports the real state a moment later.
               { status: v ? "paused" : "connecting" },
-              v ? "The mailbox couldn't be paused. Try again." : "The mailbox couldn't be resumed. Try again.",
+              v ? t("The mailbox couldn't be paused. Try again.") : t("The mailbox couldn't be resumed. Try again."),
             )
           }
           last
         />
       </Section>
-      <Section footer="Use this if mail is missing or out of step with your mail provider.">
-        <Row title={resyncing ? "Starting…" : "Download all mail again"} icon="sync" iconColor={p.tileGray} onPress={resync} disabled={resyncing} last />
+      <Section footer={t("Use this if mail is missing or out of step with your mail provider.")}>
+        <Row title={resyncing ? t("Starting…") : t("Download all mail again")} icon="sync" iconColor={p.tileGray} onPress={resync} disabled={resyncing} last />
       </Section>
       <Section>
-        <Row title="Remove mailbox" destructive last onPress={remove} />
+        <Row title={t("Remove mailbox")} destructive last onPress={remove} />
       </Section>
       <Text variant="footnote" tone="secondary" style={styles.note}>
         {direct
-          ? `The sign-in for this mailbox is kept encrypted on your Hub and on this ${deviceNoun()}.`
-          : `The sign-in for this mailbox is kept encrypted on your Hub, not on this ${deviceNoun()}.`}
+          ? t("The sign-in for this mailbox is kept encrypted on your Hub and on this {device}.", { device: deviceNoun() })
+          : t("The sign-in for this mailbox is kept encrypted on your Hub, not on this {device}.", { device: deviceNoun() })}
       </Text>
     </ScrollView>
   );

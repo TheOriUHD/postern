@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Postern.Core.Api;
 using Postern.Core.Json;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 using Windows.System;
 
@@ -27,12 +28,12 @@ internal static class ReconnectDialog
         var googleBlocked = ctx.IsEngine && !ctx.Session.HubOnline && mb.Provider == "gmail";
         var oauth = mb.Provider is "gmail" or "microsoft";
         var description = googleBlocked
-            ? $"{AddMailboxDialog.GoogleNeedsHub}. The mail you already have keeps working here."
+            ? Loc.Format("Reconnect_GoogleBlocked", AddMailboxDialog.GoogleNeedsHub)
             : oauth
-                ? $"Sign in to {mb.ProviderLabel} again so mail keeps arriving."
+                ? Loc.Format("Reconnect_OAuth", mb.ProviderLabel)
                 : mb.Provider == "jmap"
-                    ? "Enter a new API token."
-                    : "Enter the password, or a new app password.";
+                    ? Loc.Get("Reconnect_Jmap")
+                    : Loc.Get("Reconnect_Password");
 
         var err = SettingsUi.Info(null, "", InfoBarSeverity.Error, id: "reconnect-error");
         err.IsOpen = false;
@@ -40,13 +41,13 @@ internal static class ReconnectDialog
         PasswordBox? secret = null;
         if (!oauth)
         {
-            var label = mb.Provider == "jmap" ? "API token" : "Password";
+            var label = mb.Provider == "jmap" ? Loc.Get("Reconnect_ApiToken") : Loc.Get("Reconnect_PasswordLabel");
             secret = new PasswordBox();
             AutomationProperties.SetName(secret, label);
             AutomationProperties.SetAutomationId(secret, "reconnect-secret");
             content.Children.Add(SettingsKit.Field(label, secret));
         }
-        var d = SettingsUi.Dialog($"Reconnect {mb.Email}", content, oauth ? $"Continue to {mb.ProviderLabel}" : "Reconnect", width: 420);
+        var d = SettingsUi.Dialog(Loc.Format("Reconnect_Title", mb.Email), content, oauth ? Loc.Format("Reconnect_Continue", mb.ProviderLabel) : Loc.Get("Reconnect_Button"), width: 420);
         AutomationProperties.SetAutomationId(d, "reconnect-dialog");
         d.IsPrimaryButtonEnabled = !googleBlocked && oauth;
         var outcome = Outcome.None;
@@ -95,7 +96,7 @@ internal static class ReconnectDialog
                 {
                     // This app can't go to the provider's page itself: finish in the browser; the mailbox status follows by itself.
                     ctx.OpenUrl(url);
-                    ctx.Toast($"Finish signing in to {mb.ProviderLabel} in your browser.");
+                    ctx.Toast(Loc.Format("Reconnect_Browser", mb.ProviderLabel));
                     outcome = Outcome.Done;
                     return true;
                 }
@@ -108,13 +109,13 @@ internal static class ReconnectDialog
                 var body = mb.Provider == "jmap" ? new JsonObject { ["token"] = secret!.Password } : new JsonObject { ["password"] = secret!.Password };
                 var next = await ctx.Api.SendJsonAsync(HttpMethod.Put, $"/api/v1/mailboxes/{Uri.EscapeDataString(mb.Id)}/credentials", body);
                 if (next is JsonObject no && no.Deserialize(PosternJsonContext.Default.Mailbox) is { } updated) saved?.Invoke(updated);
-                ctx.Toast($"{mb.Email} is connected again.");
+                ctx.Toast(Loc.Format("Reconnect_Done", mb.Email));
                 outcome = Outcome.Done;
                 return true;
             }
             catch (Exception e)
             {
-                err.Message = $"{mb.Email} is not reconnected. {SettingsText.ErrorText(e)}";
+                err.Message = Loc.Format("Reconnect_Failed", mb.Email, SettingsText.ErrorText(e));
                 err.IsOpen = true;
                 return false;
             }

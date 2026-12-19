@@ -1,5 +1,6 @@
 using Postern.Core.Api;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Commands;
 
@@ -12,7 +13,7 @@ public interface ICommandSender
 public sealed class ApiCommandSender(Func<PosternApiClient?> api) : ICommandSender
 {
     public Task<CommandBatchResult> SendAsync(IReadOnlyList<MailCommand> commands, CancellationToken ct) =>
-        (api() ?? throw new PosternApiException(null, "network", "The mail service on this computer is not running.")).SendCommandsAsync(commands, ct);
+        (api() ?? throw new PosternApiException(null, "network", Loc.Get("Api_NotRunning"))).SendCommandsAsync(commands, ct);
 }
 
 /// <summary>One user action (one or more commands) that can be undone as a whole.</summary>
@@ -140,7 +141,7 @@ public sealed class CommandRunner(ICommandSender sender, Func<ICommandContext> c
             if (failed.Count > 0)
             {
                 var ids = failed.Select(f => f.Id).ToHashSet();
-                Failed?.Invoke(commands.Where(c => ids.Contains(c.Id)).ToList(), failed[0].Error?.Message ?? "The mail service refused the change.");
+                Failed?.Invoke(commands.Where(c => ids.Contains(c.Id)).ToList(), failed[0].Error?.Message ?? Loc.Get("Api_Refused"));
             }
             Accepted?.Invoke(result);
             return failed.Count == commands.Count ? null : result;

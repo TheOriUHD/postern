@@ -13,6 +13,7 @@ import { useThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
 import { useStoreSelect } from "@/data/hooks";
 import { compareFolders, folderIcon } from "@/data/views";
+import { formatCount, t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { type } from "@/theme/typography";
@@ -95,7 +96,7 @@ export default function MoveSheet() {
           const color = m?.color ?? "#8E8E93";
           return {
             mailboxId: mid,
-            title: m?.email ?? "Mailbox",
+            title: m?.email ?? t("Mailbox"),
             folders: (byMailbox.get(mid) ?? []).sort(compareFolders).map((f) => ({ id: f.id, name: f.name, path: f.path || f.name, role: f.role, mailboxId: mid, color })),
           };
         });
@@ -111,29 +112,29 @@ export default function MoveSheet() {
     const push = (key: string, title: string, list: Target[]) => {
       if (!list.length) return;
       out.push({ kind: "header", key: `h:${key}`, title });
-      list.forEach((t, i) => out.push({ kind: "folder", key: `${key}:${t.id}`, target: t, first: i === 0, last: i === list.length - 1 }));
+      list.forEach((tg, i) => out.push({ kind: "folder", key: `${key}:${tg.id}`, target: tg, first: i === 0, last: i === list.length - 1 }));
     };
     if (!needle) {
       const all = new Map(groups.flatMap((g) => g.folders.map((f) => [f.id, f] as const)));
       push(
         "recent",
-        "Recent",
-        recent.map((id) => all.get(id)).filter((t): t is Target => !!t),
+        t("Recent"),
+        recent.map((id) => all.get(id)).filter((tg): tg is Target => !!tg),
       );
     }
     for (const g of groups) {
       const list = needle ? g.folders.filter((f) => f.path.toLowerCase().includes(needle)) : g.folders;
-      push(g.mailboxId, several || !needle ? g.title : "Folders", list);
+      push(g.mailboxId, several || !needle ? g.title : t("Folders"), list);
     }
     return out;
   }, [groups, filter]);
 
   const pick = useCallback(
-    (t: Target) => {
-      rememberFolder(t.id);
+    (tg: Target) => {
+      rememberFolder(tg.id);
       // A folder belongs to one mailbox: only conversations of that mailbox can go there.
-      const movable = threadIds.filter((id) => client.store.get("thread", id)?.mailboxIds.includes(t.mailboxId) ?? true);
-      actions.move(movable, t.id, t.name);
+      const movable = threadIds.filter((id) => client.store.get("thread", id)?.mailboxIds.includes(tg.mailboxId) ?? true);
+      actions.move(movable, tg.id, tg.name);
       router.back();
     },
     [client, actions, threadIds, router],
@@ -148,12 +149,12 @@ export default function MoveSheet() {
           </Text>
         );
       }
-      const t = item.target;
+      const tg = item.target;
       return (
         <Pressable
-          onPress={() => pick(t)}
+          onPress={() => pick(tg)}
           accessibilityRole="button"
-          accessibilityLabel={`Move to ${t.path}`}
+          accessibilityLabel={t("Move to {folder}", { folder: tg.path })}
           style={({ pressed }) => [
             styles.row,
             { backgroundColor: pressed ? p.fill : p.surface },
@@ -161,12 +162,12 @@ export default function MoveSheet() {
             item.last && styles.last,
           ]}
         >
-          <View style={[styles.icon, { backgroundColor: t.color }]}>
-            <Icon name={folderIcon(t.role)} size={16} color={p.onColor} />
+          <View style={[styles.icon, { backgroundColor: tg.color }]}>
+            <Icon name={folderIcon(tg.role)} size={16} color={p.onColor} />
           </View>
           <View style={[styles.rowMain, !item.last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.separator }]}>
             <Text variant="body" numberOfLines={1} style={styles.flex}>
-              {t.path}
+              {tg.path}
             </Text>
           </View>
         </Pressable>
@@ -178,9 +179,9 @@ export default function MoveSheet() {
   return (
     <View style={[styles.fill, { backgroundColor: p.groupedBackground }]}>
       <View style={styles.header}>
-        <TextButton title="Cancel" onPress={() => router.back()} />
+        <TextButton title={t("Cancel")} onPress={() => router.back()} />
         <Text variant="headline" accessibilityRole="header" style={styles.title}>
-          {threadIds.length > 1 ? `Move ${threadIds.length} conversations` : "Move to…"}
+          {threadIds.length > 1 ? t("Move {n} conversations", { n: formatCount(threadIds.length) }) : t("Move to…")}
         </Text>
         <View style={styles.headerSpacer} />
       </View>
@@ -189,14 +190,14 @@ export default function MoveSheet() {
         <SteadyTextInput
           value={filter}
           onChangeText={setFilter}
-          placeholder="Find a folder"
+          placeholder={t("Find a folder")}
           placeholderTextColor={p.textTertiary}
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
           returnKeyType="done"
           selectionColor={p.accent}
-          accessibilityLabel="Find a folder"
+          accessibilityLabel={t("Find a folder")}
           style={[type.body, styles.input, { color: p.text }]}
         />
       </View>
@@ -210,7 +211,7 @@ export default function MoveSheet() {
         contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }}
         ListEmptyComponent={
           <Text variant="subhead" tone="secondary" style={styles.empty}>
-            {filter.trim() ? "No folder with that name." : "No folders to move to."}
+            {filter.trim() ? t("No folder with that name.") : t("No folders to move to.")}
           </Text>
         }
       />

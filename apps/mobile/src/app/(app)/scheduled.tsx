@@ -13,6 +13,7 @@ import { useDateFormat } from "@/data/dateFormat";
 import { useCollection, useHubOffline } from "@/data/hooks";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { actionSheet } from "@/lib/sheet";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
@@ -20,12 +21,19 @@ import { space } from "@/theme/tokens";
 /** Where a message waits: only said when it matters (it stays on this iPhone for now). */
 function ownerNote(item: OutboxItem, hubOffline: boolean): string | null {
   if (item.owner !== "device") return null;
-  if (item.status === "scheduled" && hubOffline) return `On this ${deviceNoun()} for now. It moves to your Hub when the Hub can be reached, so it’s sent even if your ${deviceNoun()} is off.`;
-  return `Sent from this ${deviceNoun()}`;
+  if (item.status === "scheduled" && hubOffline) return t("On this {device} for now. It moves to your Hub when the Hub can be reached, so it’s sent even if your {device} is off.", { device: deviceNoun() });
+  return t("Sent from this {device}", { device: deviceNoun() });
 }
 
 function failure(item: OutboxItem): string {
-  return readableMessage(item.error ?? "") ?? "Something went wrong while sending.";
+  return readableMessage(item.error ?? "") ?? t("Something went wrong while sending.");
+}
+
+/** The spoken label of a row: who it is to, the subject, and when (or why it was not sent). */
+function scheduledLabel(to: string, subject: string, failed: boolean, when: string): string {
+  const who = to || t("No recipients");
+  const what = subject || t("no subject");
+  return failed ? t("{to}, {subject}, {when}", { to: who, subject: what, when }) : t("{to}, {subject}, scheduled for {when}", { to: who, subject: what, when });
 }
 
 /** Messages waiting to be sent later, and sends that failed. */
@@ -48,11 +56,11 @@ export default function Scheduled() {
         (o) => {
           haptic.success();
           client.store.upsert("outbox", o);
-          snack.show({ message: "Sending…" });
+          snack.show({ message: t("Sending…") });
         },
         (err: unknown) => {
           haptic.error();
-          snack.show({ message: userMessage(err, "The message couldn’t be sent."), tone: "error" });
+          snack.show({ message: userMessage(err, t("The message couldn’t be sent.")), tone: "error" });
         },
       );
     },
@@ -69,7 +77,7 @@ export default function Scheduled() {
         },
         (err: unknown) => {
           haptic.error();
-          snack.show({ message: userMessage(err, "It couldn’t be turned back into a draft. It may already be on its way."), tone: "error" });
+          snack.show({ message: userMessage(err, t("It couldn’t be turned back into a draft. It may already be on its way.")), tone: "error" });
         },
       );
     },
@@ -80,12 +88,12 @@ export default function Scheduled() {
     (item: OutboxItem) => {
       const failed = item.status === "failed";
       actionSheet({
-        title: item.subject || "No subject",
-        message: failed ? `Not sent: ${failure(item)}` : `Scheduled for ${dates.futureDate(item.sendAt)}`,
+        title: item.subject || t("No subject"),
+        message: failed ? t("Not sent: {reason}", { reason: failure(item) }) : t("Scheduled for {when}", { when: dates.futureDate(item.sendAt) }),
         tintColor: p.accent,
         options: [
-          { label: failed ? "Try Again Now" : "Send Now", onPress: () => sendNow(item) },
-          { label: "Edit as Draft", onPress: () => editAsDraft(item) },
+          { label: failed ? t("Try Again Now") : t("Send Now"), onPress: () => sendNow(item) },
+          { label: t("Edit as Draft"), onPress: () => editAsDraft(item) },
         ],
       });
     },
@@ -95,24 +103,24 @@ export default function Scheduled() {
   const renderItem = useCallback(
     ({ item }: { item: OutboxItem }) => {
       const failed = item.status === "failed";
-      const when = failed ? `Not sent: ${failure(item)}` : dates.futureDate(item.sendAt);
+      const when = failed ? t("Not sent: {reason}", { reason: failure(item) }) : dates.futureDate(item.sendAt);
       const note = ownerNote(item, hubOffline);
       const to = item.to.map((a) => a.name || a.email).join(", ");
       return (
         <Pressable
           onPress={() => manage(item)}
           accessibilityRole="button"
-          accessibilityLabel={`${to || "No recipients"}, ${item.subject || "no subject"}, ${failed ? when : `scheduled for ${when}`}`}
-          accessibilityHint="Double tap for options"
+          accessibilityLabel={scheduledLabel(to, item.subject, failed, when)}
+          accessibilityHint={t("Double tap for options")}
           style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.fill : p.background, borderBottomColor: p.separator }]}
         >
           <Icon name={failed ? "error" : "scheduled"} size={22} color={failed ? p.danger : p.accent} />
           <View style={styles.flex}>
             <Text variant="headline" numberOfLines={1}>
-              {to || "No recipients"}
+              {to || t("No recipients")}
             </Text>
             <Text variant="subhead" numberOfLines={1}>
-              {item.subject || "No subject"}
+              {item.subject || t("No subject")}
             </Text>
             <Text variant="footnote" style={{ color: failed ? p.danger : p.textSecondary }}>
               {when}
@@ -136,7 +144,7 @@ export default function Scheduled() {
       renderItem={renderItem}
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: p.background }}
-      ListEmptyComponent={<EmptyState icon="scheduled" title="Nothing scheduled" message="Messages you send later wait here until it’s time." />}
+      ListEmptyComponent={<EmptyState icon="scheduled" title={t("Nothing scheduled")} message={t("Messages you send later wait here until it’s time.")} />}
     />
   );
 }

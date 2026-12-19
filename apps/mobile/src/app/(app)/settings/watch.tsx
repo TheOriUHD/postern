@@ -6,6 +6,7 @@ import { Row, Section } from "@/components/ui";
 import { useSession } from "@/data/ClientProvider";
 import { usePref } from "@/data/prefs";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { connectWatch, disconnectWatch, watchProblem, watchStatus, WatchSetupError } from "@/lib/watch";
 import { usePalette } from "@/theme/ThemeProvider";
 
@@ -38,10 +39,10 @@ export default function WatchSettings() {
     try {
       const { delivery } = await connectWatch(session);
       haptic.success();
-      snack.show({ message: delivery === "delivered" ? "Your Apple Watch is connected" : "Your Apple Watch connects the next time Postern opens on it" });
+      snack.show({ message: delivery === "delivered" ? t("Your Apple Watch is connected") : t("Your Apple Watch connects the next time Postern opens on it") });
     } catch (err) {
       haptic.error();
-      snack.show({ message: err instanceof WatchSetupError ? err.message : "The watch couldn't be connected.", tone: "error" });
+      snack.show({ message: err instanceof WatchSetupError ? err.message : t("The watch couldn't be connected."), tone: "error" });
     } finally {
       setBusy(false);
       setStatus(watchStatus());
@@ -49,16 +50,16 @@ export default function WatchSettings() {
   }, [session, snack]);
 
   const disconnect = () =>
-    Alert.alert("Disconnect your Apple Watch?", "Postern on the watch is signed out and its mail removed from it. Connect it again any time.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("Disconnect your Apple Watch?"), t("Postern on the watch is signed out and its mail removed from it. Connect it again any time."), [
+      { text: t("Cancel"), style: "cancel" },
       {
-        text: "Disconnect",
+        text: t("Disconnect"),
         style: "destructive",
         onPress: () => {
           setBusy(true);
           void disconnectWatch(session).finally(() => {
             setBusy(false);
-            snack.show({ message: "Your Apple Watch is disconnected" });
+            snack.show({ message: t("Your Apple Watch is disconnected") });
           });
         },
       },
@@ -67,27 +68,27 @@ export default function WatchSettings() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
       <Section
-        title="Postern on Apple Watch"
+        title={t("Postern on Apple Watch")}
         footer={
           problem ??
-          "Your Inbox on your wrist: read, reply with dictation or a quick reply, archive, snooze. The watch gets its own sign-in to your Hub, listed in Devices, and uses your iPhone when it can't reach the Hub itself."
+          t("Your Inbox on your wrist: read, reply with dictation or a quick reply, archive, snooze. The watch gets its own sign-in to your Hub, listed in Devices, and uses your iPhone when it can't reach the Hub itself.")
         }
       >
-        <Row title="Status" value={deviceId ? "Connected" : "Not connected"} last={!session || !!problem} />
+        <Row title={t("Status")} value={deviceId ? t("Connected") : t("Not connected")} last={!session || !!problem} />
         {session && !problem ? (
           deviceId ? (
             <>
-              <Row title={busy ? "Connecting…" : "Connect again"} onPress={() => void connect()} disabled={busy} />
-              <Row title="Disconnect" destructive last onPress={disconnect} disabled={busy} />
+              <Row title={busy ? t("Connecting…") : t("Connect again")} onPress={() => void connect()} disabled={busy} />
+              <Row title={t("Disconnect")} destructive last onPress={disconnect} disabled={busy} />
             </>
           ) : (
-            <Row title={busy ? "Connecting…" : "Connect Apple Watch"} onPress={() => void connect()} disabled={busy} last />
+            <Row title={busy ? t("Connecting…") : t("Connect Apple Watch")} onPress={() => void connect()} disabled={busy} last />
           )
         ) : null}
       </Section>
       {deviceId && problem ? (
         <Section>
-          <Row title="Disconnect" destructive last onPress={disconnect} disabled={busy} />
+          <Row title={t("Disconnect")} destructive last onPress={disconnect} disabled={busy} />
         </Section>
       ) : null}
     </ScrollView>

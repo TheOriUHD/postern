@@ -1,24 +1,26 @@
 import { userMessage, type MailClient } from "@postern/core";
 import type { AccountSettings, Mailbox } from "@postern/protocol";
 
+import { t, tc } from "@/lib/i18n";
+
 /** What one mailbox notifies about. "default" follows the global choice. */
 export type MailboxNotify = Mailbox["notify"];
 
 export const MAILBOX_NOTIFY: MailboxNotify[] = ["default", "all", "vip", "none"];
 
 export const GLOBAL_NOTIFY_LABEL: Record<AccountSettings["notifyMode"], string> = {
-  all: "All new mail",
-  vip: "VIPs only",
-  none: "Off",
+  all: t("All new mail"),
+  vip: t("VIPs only"),
+  none: t("Off"),
 };
 
 export function notifyChoiceLabel(value: MailboxNotify): string {
-  return value === "default" ? "Use global setting" : GLOBAL_NOTIFY_LABEL[value];
+  return value === "default" ? t("Use global setting") : GLOBAL_NOTIFY_LABEL[value];
 }
 
 /** The short value at the end of a mailbox row. */
 export function notifyRowValue(value: MailboxNotify): string {
-  return value === "default" ? "Global" : value === "vip" ? "VIPs" : value === "all" ? "All" : "Off";
+  return value === "default" ? t("Global") : value === "vip" ? t("VIPs") : value === "all" ? tc("notify value", "All") : t("Off");
 }
 
 /** Counts bulk saves, so the list can leave its selection mode once one happened. */
@@ -40,7 +42,7 @@ export async function setMailboxNotify(client: MailClient, mailboxes: Mailbox[],
           client.store.upsert("mailbox", await client.api.mailboxes.update(before.id, { notify }));
         } catch (err) {
           client.store.upsert("mailbox", before);
-          failed ??= userMessage(err, "That choice couldn't be saved. Try again.");
+          failed ??= userMessage(err, t("That choice couldn't be saved. Try again."));
         }
       }),
   );

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Input;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Auth;
+using Postern.Core.Localization;
 
 namespace Postern.App.Views;
 
@@ -66,12 +67,12 @@ public sealed partial class OnboardingPage : UserControl
         var hub = HubAddress.Normalize(HubBox.Text);
         if (hub is null)
         {
-            Show(InfoBarSeverity.Error, "That doesn't look like an address", "Enter your Hub's address as you open it in the browser, for example mail.example.com.");
+            Show(InfoBarSeverity.Error, Loc.Get("Onboarding_BadAddressTitle"), Loc.Get("Onboarding_BadAddressDetail"));
             return;
         }
         _hub = hub;
         _check = new CancellationTokenSource();
-        SetBusy("Looking for your Hub…", cancellable: true);
+        SetBusy(Loc.Get("Onboarding_Looking"), cancellable: true);
         try
         {
             // A Hub behind Cloudflare Access answers this check with the gateway's sign-in page
@@ -83,8 +84,8 @@ public sealed partial class OnboardingPage : UserControl
                 var info = await new HubClient(HubHttp).GetInfoAsync(hub, ct: _check.Token);
                 if (info.SetupRequired)
                 {
-                    Show(InfoBarSeverity.Informational, $"{(string.IsNullOrEmpty(info.Name) ? "This Hub" : info.Name)} isn't set up yet",
-                        "Open it in your browser to create the first account, then come back and continue.");
+                    Show(InfoBarSeverity.Informational, string.IsNullOrEmpty(info.Name) ? Loc.Get("Onboarding_NotSetUpThisHub") : Loc.Format("Onboarding_NotSetUpNamed", info.Name),
+                        Loc.Get("Onboarding_NotSetUpDetail"));
                     OpenHubLink.Visibility = Visibility.Visible;
                     return;
                 }
@@ -94,7 +95,7 @@ public sealed partial class OnboardingPage : UserControl
             {
                 Log.Info($"{hub} is behind an access gateway; signing in through it");
             }
-            SetBusy("Finish signing in in the window that opened…", cancellable: true);
+            SetBusy(Loc.Get("Onboarding_FinishSignIn"), cancellable: true);
             _signIn = SignInWindow.Open(hub, hubName);
             var result = await _signIn.Result;
             _signIn = null;
@@ -127,14 +128,13 @@ public sealed partial class OnboardingPage : UserControl
         {
             var title = ex.Code switch
             {
-                "not_a_hub" => "That's not a Postern Hub",
-                "gateway" => "Your Hub's access gateway turned this computer away",
-                "network" when hub.Scheme == "https" => "Your Hub didn't answer",
-                "network" => "Your Hub didn't answer",
-                _ => "Couldn't connect to your Hub",
+                "not_a_hub" => Loc.Get("Onboarding_NotAHub"),
+                "gateway" => Loc.Get("Onboarding_GatewayDenied"),
+                "network" => Loc.Get("Onboarding_NoAnswer"),
+                _ => Loc.Get("Onboarding_CouldntConnect"),
             };
             var detail = ex.Code == "network" && hub.Scheme == "https" && !HubBox.Text.Contains("://", StringComparison.Ordinal)
-                ? ex.Message + " If your Hub only uses plain http on your home network, type http:// in front of the address."
+                ? ex.Message + " " + Loc.Get("Onboarding_HttpHint")
                 : ex.Message;
             Show(InfoBarSeverity.Error, title, detail);
         }

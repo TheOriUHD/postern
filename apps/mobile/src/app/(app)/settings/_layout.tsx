@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 
 import { TextButton } from "@/components/ui";
 import { CONNECT_DEVICE } from "@/lib/copy";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 export const unstable_settings = { anchor: "index" };
@@ -28,26 +29,26 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="index"
         options={{
-          title: "Settings",
+          title: t("Settings"),
           headerLargeTitleEnabled: ios,
-          headerRight: () => <TextButton title="Done" bold onPress={() => router.dismiss()} />,
+          headerRight: () => <TextButton title={t("Done")} bold onPress={() => router.dismiss()} />,
         }}
       />
-      <Stack.Screen name="account" options={{ title: "Account" }} />
-      <Stack.Screen name="devices" options={{ title: "Devices" }} />
-      <Stack.Screen name="watch" options={{ title: "Apple Watch" }} />
-      <Stack.Screen name="security" options={{ title: "Security log" }} />
-      <Stack.Screen name="mailboxes" options={{ title: "Mailboxes" }} />
-      <Stack.Screen name="mailbox/[id]" options={{ title: "Mailbox" }} />
-      <Stack.Screen name="add-mailbox" options={{ title: "Add mailbox" }} />
-      <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
-      <Stack.Screen name="notifications-global" options={{ title: "Global notifications" }} />
-      <Stack.Screen name="notifications-mailboxes" options={{ title: "Mailbox" }} />
-      <Stack.Screen name="appearance" options={{ title: "Appearance" }} />
-      <Stack.Screen name="swipe" options={{ title: "Swipe actions" }} />
-      <Stack.Screen name="reading" options={{ title: "Reading & sending" }} />
+      <Stack.Screen name="account" options={{ title: t("Account") }} />
+      <Stack.Screen name="devices" options={{ title: t("Devices") }} />
+      <Stack.Screen name="watch" options={{ title: t("Apple Watch") }} />
+      <Stack.Screen name="security" options={{ title: t("Security log") }} />
+      <Stack.Screen name="mailboxes" options={{ title: t("Mailboxes") }} />
+      <Stack.Screen name="mailbox/[id]" options={{ title: t("Mailbox") }} />
+      <Stack.Screen name="add-mailbox" options={{ title: t("Add mailbox") }} />
+      <Stack.Screen name="notifications" options={{ title: t("Notifications") }} />
+      <Stack.Screen name="notifications-global" options={{ title: t("Global notifications") }} />
+      <Stack.Screen name="notifications-mailboxes" options={{ title: t("Mailbox") }} />
+      <Stack.Screen name="appearance" options={{ title: t("Appearance") }} />
+      <Stack.Screen name="swipe" options={{ title: t("Swipe actions") }} />
+      <Stack.Screen name="reading" options={{ title: t("Reading & sending") }} />
       <Stack.Screen name="pair" options={{ title: CONNECT_DEVICE }} />
-      <Stack.Screen name="about" options={{ title: "About" }} />
+      <Stack.Screen name="about" options={{ title: t("About") }} />
     </Stack>
   );
 }

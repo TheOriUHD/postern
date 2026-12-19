@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="postern_new_mail">Neue E-Mail</string>
+    <string name="postern_locked_title">Deine E-Mails sind gesperrt</string>
+    <string name="postern_locked_text">Öffne Postern, um deine E-Mails zu entsperren.</string>
+</resources>

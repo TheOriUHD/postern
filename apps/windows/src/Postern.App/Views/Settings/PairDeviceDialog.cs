@@ -3,6 +3,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -42,17 +43,17 @@ public static class PairDeviceDialog
             FontWeight = FontWeights.SemiBold,
             IsTextSelectionEnabled = true,
         };
-        SettingsUi.WithId(codeText, "pair-code", "Code");
-        var hint = SettingsUi.Caption("Getting a code…");
+        SettingsUi.WithId(codeText, "pair-code", Loc.Get("Pair_Code"));
+        var hint = SettingsUi.Caption(Loc.Get("Pair_Getting"));
         AutomationProperties.SetAutomationId(hint, "pair-countdown");
         JsonNode? code = null;
-        var copy = SettingsUi.Button("Copy link", () =>
+        var copy = SettingsUi.Button(Loc.Get("Pair_CopyLink"), () =>
         {
-            if (AccountKit.Str(code, "url") is { } url) ctx.Copy(url, "Link copied");
+            if (AccountKit.Str(code, "url") is { } url) ctx.Copy(url, Loc.Get("Pair_LinkCopied"));
         }, glyph: Glyphs.Copy, id: "pair-copy-link");
         Action newCode = () => { };
-        var fresh = SettingsUi.Button("New code", () => newCode(), glyph: Glyphs.Refresh, id: "pair-new-code");
-        var side = SettingsUi.VStack(8, SettingsUi.Caption("Code"), codeText, hint, copy, fresh);
+        var fresh = SettingsUi.Button(Loc.Get("Pair_NewCode"), () => newCode(), glyph: Glyphs.Refresh, id: "pair-new-code");
+        var side = SettingsUi.VStack(8, SettingsUi.Caption(Loc.Get("Pair_Code")), codeText, hint, copy, fresh);
         side.VerticalAlignment = VerticalAlignment.Center;
         side.MinWidth = 190;
         var box = new Grid { ColumnSpacing = 24 };
@@ -62,19 +63,19 @@ public static class PairDeviceDialog
         Grid.SetColumn(side, 1);
         box.Children.Add(side);
 
-        var retry = new Button { Content = "Try again" };
+        var retry = new Button { Content = Loc.Get("Pair_TryAgain") };
         AutomationProperties.SetAutomationId(retry, "pair-retry");
-        var error = SettingsUi.Info("Couldn't create a code.", "", InfoBarSeverity.Error, id: "pair-error", action: retry);
+        var error = SettingsUi.Info(Loc.Get("Pair_CreateFailed"), "", InfoBarSeverity.Error, id: "pair-error", action: retry);
         error.IsOpen = false;
         error.Visibility = Visibility.Collapsed;
 
         var content = SettingsUi.VStack(16,
-            SettingsUi.Text("Scan this with the Postern app on your phone, or open the link on another computer. Then approve the sign-in here."),
+            SettingsUi.Text(Loc.Get("Pair_Intro")),
             error,
             box,
             GetTheApp(ctx));
 
-        var d = SettingsUi.Dialog("Connect a device", content, "Done", close: "", width: 520);
+        var d = SettingsUi.Dialog(Loc.Get("Pair_Title"), content, Loc.Get("Pair_Done"), close: "", width: 520);
         SettingsUi.WithId(d, "pair-dialog");
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -93,7 +94,7 @@ public static class PairDeviceDialog
         {
             if (code is null || expires is null)
             {
-                hint.Text = "Getting a code…";
+                hint.Text = Loc.Get("Pair_Getting");
                 copy.Visibility = Visibility.Collapsed;
                 fresh.Style = SettingsUi.StyleRes("DefaultButtonStyle");
                 return;
@@ -101,19 +102,19 @@ public static class PairDeviceDialog
             var left = (int)Math.Max(0, Math.Round((expires.Value - DateTimeOffset.UtcNow).TotalSeconds));
             if (left > 0)
             {
-                hint.Text = $"Works for another {left / 60}:{left % 60:00}";
+                hint.Text = Loc.Format("Pair_ExpiresIn", $"{left / 60}:{left % 60:00}");
                 copy.Visibility = Visibility.Visible;
                 return;
             }
             // Expired: the QR code goes, and "New code" becomes the thing to press.
             timer.Stop();
-            var t = SettingsUi.Text("This code has expired");
+            var t = SettingsUi.Text(Loc.Get("Pair_Expired"));
             t.HorizontalAlignment = HorizontalAlignment.Center;
             t.VerticalAlignment = VerticalAlignment.Center;
             t.TextAlignment = TextAlignment.Center;
             t.Foreground = SettingsUi.Res("TextFillColorSecondaryBrush");
             Placeholder(t);
-            hint.Text = "Get a new code to continue.";
+            hint.Text = Loc.Get("Pair_GetNew");
             copy.Visibility = Visibility.Collapsed;
             fresh.Style = SettingsUi.StyleRes("AccentButtonStyle");
         }
@@ -147,7 +148,7 @@ public static class PairDeviceDialog
                 }
                 catch
                 {
-                    Placeholder(SettingsUi.Caption("The QR code couldn't be drawn. Use the code or the link instead."));
+                    Placeholder(SettingsUi.Caption(Loc.Get("Pair_QrFailed")));
                 }
                 Tick();
                 if (_open is not null) timer.Start();
@@ -189,7 +190,7 @@ public static class PairDeviceDialog
     {
         var icon = SettingsUi.Icon(Glyphs.Download, 14);
         icon.Foreground = SettingsUi.Res("TextFillColorSecondaryBrush");
-        var sp = SettingsUi.HStack(12, icon, SettingsUi.Caption("No app yet?"));
+        var sp = SettingsUi.HStack(12, icon, SettingsUi.Caption(Loc.Get("Pair_NoApp")));
         foreach (var (id, label) in AppLinks)
         {
             var link = SettingsUi.Link(label, () => ctx.OpenUrl(DownloadsPage), $"pair-get-app-{id}");

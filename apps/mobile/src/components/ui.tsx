@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, type AccessibilityRole, type Accessibility
 import Animated from "react-native-reanimated";
 
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { useSenderPicture } from "@/lib/senderPictures";
 import { isLight } from "@/theme/colors";
 import { useFontScale } from "@/theme/fontScale";
@@ -483,7 +484,7 @@ export function Chip({
         {label}
       </Text>
       {onRemove ? (
-        <Pressable onPress={onRemove} hitSlop={CHIP_REMOVE_SLOP} accessibilityRole="button" accessibilityLabel={`Remove ${label}`} style={({ pressed }) => pressed && styles.pressed}>
+        <Pressable onPress={onRemove} hitSlop={CHIP_REMOVE_SLOP} accessibilityRole="button" accessibilityLabel={t("Remove {name}", { name: label })} style={({ pressed }) => pressed && styles.pressed}>
           <Icon name="close" size={12} color={fg} weight="bold" />
         </Pressable>
       ) : null}
@@ -551,7 +552,7 @@ export function ErrorState({ error, title, fallback, onRetry }: { error: unknown
       icon={hubAway ? "hubOffline" : offline ? "offline" : "warning"}
       title={title}
       message={userMessage(error, fallback)}
-      action={onRetry ? <Button title="Try again" kind="tinted" onPress={onRetry} style={styles.retry} /> : undefined}
+      action={onRetry ? <Button title={t("Try again")} kind="tinted" onPress={onRetry} style={styles.retry} /> : undefined}
     />
   );
 }
