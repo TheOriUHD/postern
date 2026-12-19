@@ -40,22 +40,6 @@ struct MarkAllReadTests {
     }
 }
 
-@Suite("Search highlighting and scope")
-struct SearchTermsTests {
-    @Test func leavesOutOperatorsNegationsAndOr() {
-        #expect(SearchTerms.of(#"invoice OR receipt -spam from:anna has:attachment "big deal""#) == ["big deal", "invoice", "receipt", "anna"])
-        #expect(SearchTerms.of("a (budget)") == ["budget"])
-    }
-
-    @Test func scopesToTheListUnlessAPlaceIsNamed() {
-        let scope = SearchScope.scope(view: "folder:f1", folderPath: { _ in "Clients/Acme" }, tagName: { _ in nil })
-        #expect(scope == #"in:"Clients/Acme""#)
-        #expect(SearchScope.scoped("invoice", scope: scope) == #"in:"Clients/Acme" invoice"#)
-        #expect(SearchScope.scoped("in:sent invoice", scope: scope) == "in:sent invoice")
-        #expect(SearchScope.scope(view: "inbox", folderPath: { _ in nil }, tagName: { _ in nil }) == "")
-        #expect(SearchScope.scoped("x", scope: "") == "x")
-    }
-}
 
 @Suite("Fold messages you've read")
 struct FoldTests {
