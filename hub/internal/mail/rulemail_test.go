@@ -337,7 +337,7 @@ func TestRuleMailRedirect(t *testing.T) {
 		t.Fatalf("deliveries: %d", len(ds))
 	}
 	h := ds[0].Header
-	if h.Get("Subject") != "[REDIR] Your order" || !strings.Contains(h.Get("From"), nmMe) || !strings.Contains(h.Get("Reply-To"), rmShop) ||
+	if h.Get("Subject") != "[REDIR] Your order" || !strings.Contains(h.Get("From"), nmMe) || h.Get("Reply-To") != "" ||
 		!strings.Contains(h.Get("To"), nmMe2) || h.Get("X-Postern-Rule") != ruleID || !strings.Contains(h.Get("X-Postern-Id"), "/rob_") ||
 		h.Get("Auto-Submitted") != "auto-forwarded" || trimBrackets(h.Get("X-Postern-Original-Message-Id")) != msgID {
 		t.Errorf("redirect headers: %v", h)
