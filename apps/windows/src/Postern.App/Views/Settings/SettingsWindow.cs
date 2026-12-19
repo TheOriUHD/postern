@@ -377,6 +377,8 @@ public sealed class SettingsWindow : Window
         "splits" => new SplitsPage(ctx),
         "templates" => new TemplatesPage(ctx),
         "rules" => new RulesPage(ctx),
+        "rule-import" => new RuleImportPage(ctx),
+        "out-of-office" => new OutOfOfficePage(ctx),
         "rule-activity" => new RuleActivityPage(ctx),
         "captured" => new CapturedPage(ctx),
         "rule-queue" => new RuleQueuePage(ctx),
