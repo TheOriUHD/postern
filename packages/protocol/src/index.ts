@@ -140,9 +140,6 @@ export interface HubInfo {
   pendingChanges?: number;
   /** The Hub is installing an update and restarts in a moment (Hubs from 0.9; see "hub.updating"). */
   updating?: boolean;
-  /** Postern+ (hosted) Hubs only: true, and the Postern+ portal's address. */
-  hosted?: boolean;
-  plusPortal?: string;
 }
 
 // ───────────────────────────── Postern+ (hosted) ──

@@ -1874,4 +1874,5 @@ export const de: Record<string, string> = {
   "You left the family plan": "Du hast den Familientarif verlassen",
   "Your user is deleted by {date}. You're now signed out.": "Dein Benutzer wird bis zum {date} gelöscht. Du bist jetzt abgemeldet.",
   "Couldn't delete your account": "Konto konnte nicht gelöscht werden",
+  "Your Hub is hosted by Postern+. Sign in with your Postern+ account.": "Dein Hub wird von Postern+ gehostet. Melde dich mit deinem Postern+-Konto an.",
 };
