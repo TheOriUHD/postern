@@ -6181,6 +6181,16 @@
         }
       }
     },
+    "Sound" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton"
+          }
+        }
+      }
+    },
     "Space" : {
       "localizations" : {
         "de" : {
