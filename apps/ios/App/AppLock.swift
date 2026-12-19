@@ -10,8 +10,24 @@ import UIKit
 @Observable
 final class AppLock {
     static let shared = AppLock()
-    /// How long the app may be away before it locks again.
-    private static let grace: TimeInterval = 60
+    static let afterKey = "appLockAfter"
+    /// The choices for "Lock", in seconds (0: as soon as you leave the app).
+    static let afterChoices: [Int] = [0, 60, 300, 900, 3600]
+    static let defaultAfter = 60
+    /// How long the app may be away before it locks again (this device only).
+    private static var grace: TimeInterval {
+        TimeInterval(UserDefaults.standard.object(forKey: afterKey) as? Int ?? defaultAfter)
+    }
+
+    static func afterTitle(_ seconds: Int) -> String {
+        switch seconds {
+        case 0: String(localized: "Immediately")
+        case 60: String(localized: "After 1 minute")
+        case 300: String(localized: "After 5 minutes")
+        case 900: String(localized: "After 15 minutes")
+        default: String(localized: "After 1 hour")
+        }
+    }
 
     private(set) var enabled = UserDefaults.standard.bool(forKey: "appLock")
     private(set) var locked: Bool
@@ -55,7 +71,7 @@ final class AppLock {
         case .active:
             covered = false
             let returned = leftAt != nil
-            if let leftAt, Date().timeIntervalSince(leftAt) > Self.grace { locked = true }
+            if let leftAt, Date().timeIntervalSince(leftAt) >= Self.grace { locked = true }
             leftAt = nil
             if locked, returned || problem == nil { show(); unlock() }
         @unknown default:

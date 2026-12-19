@@ -343,7 +343,7 @@ struct ThreadRow: View {
                     Spacer(minLength: 4)
                     if thread.hasAttachments { Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary) }
                     if thread.flagged { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star) }
-                    if thread.muted { Image(systemName: "speaker.slash").font(.caption).foregroundStyle(.tertiary) }
+                    if thread.muted { Image(systemName: "speaker.slash").font(.caption).faintText() }
                 }
                 if !thread.snippet.isEmpty || thread.draftCount > 0 {
                     Text("\(Text(thread.draftCount > 0 ? "Draft · " : "").foregroundStyle(.red))\(thread.snippet)")

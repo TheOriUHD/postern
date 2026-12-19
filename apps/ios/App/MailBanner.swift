@@ -72,14 +72,14 @@ struct MailBannerOverlay: ViewModifier {
                                 } else {
                                     banners.hold(false)
                                 }
-                                withAnimation(.snappy) { drag = 0 }
+                                Motion.animate(.snappy) { drag = 0 }
                             }
                     )
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.slide(from: .top))
                     .id(b.id)
             }
         }
-        .animation(.snappy(duration: 0.3), value: banners.current)
+        .animation(Motion.animation(.snappy(duration: 0.3)), value: banners.current)
     }
 
     private func card(_ b: MailBanners.Banner) -> some View {

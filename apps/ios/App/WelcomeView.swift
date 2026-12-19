@@ -88,10 +88,10 @@ struct WelcomeView: View {
                         .buttonStyle(.bordered)
                         .disabled(step != .idle || address.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.slide(from: .top))
                 } else {
                     Button {
-                        withAnimation(.snappy) { ownHub = true }
+                        Motion.animate(.snappy) { ownHub = true }
                         fieldFocused = true
                     } label: {
                         Text("Use my own Hub")

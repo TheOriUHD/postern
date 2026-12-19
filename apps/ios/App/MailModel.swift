@@ -341,7 +341,7 @@ final class MailModel {
         let inverse = note == nil ? nil : store.inverse(for: commands)
         let ids = list.threads.map(\.id)
         let openIndex = openThread.flatMap { ids.firstIndex(of: $0) }
-        withAnimation(.snappy(duration: 0.25)) { store.applyOptimistic(commands) }
+        Motion.animate(.snappy(duration: 0.25)) { store.applyOptimistic(commands) }
 
         // The open conversation left the list: go on as the account's setting says.
         if let open = openThread, let openIndex, !list.threads.contains(where: { $0.id == open }) {

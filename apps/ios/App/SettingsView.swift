@@ -125,6 +125,7 @@ struct SettingsView: View {
     @Environment(Toasts.self) private var toasts
     @Environment(AppSession.self) private var session
     @State private var confirmSignOut = false
+    @AppStorage(AppLock.afterKey) private var lockAfter = AppLock.defaultAfter
     /// The Hub's update status, for admins: "Update available" next to Hub Updates.
     @State private var hubUpdate: HubUpdateStatus?
 
@@ -241,6 +242,13 @@ struct SettingsView: View {
             if !session.isDemo {
                 Section {
                     Toggle(isOn: lockBinding) { Label("App Lock", systemImage: "lock") }
+                    if AppLock.shared.enabled {
+                        Picker(selection: $lockAfter) {
+                            ForEach(AppLock.afterChoices, id: \.self) { s in Text(AppLock.afterTitle(s)).tag(s) }
+                        } label: {
+                            Label("Lock", systemImage: "timer")
+                        }
+                    }
                 } footer: {
                     Text("Face ID, Touch ID or your passcode before Postern shows your mail.")
                 }
