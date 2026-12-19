@@ -284,6 +284,8 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/message-source", a, s.hMessageSource)
 	h("GET /api/v1/mailboxes/{id}/snapshot", a, s.hMailboxSnapshot)
 	h("GET /api/v1/attachments/{id}", pub, s.hAttachment) // signed links work without a session
+	h("GET /api/v1/attachments/{id}/message", a, s.hAttachmentMessage)
+	h("GET /api/v1/messages/{id}/attachments.zip", a, s.hAttachmentsZip)
 	srv.HandleHTTP("GET /api/v1/proxy/image", pub, http.HandlerFunc(s.hProxy))
 	h("GET /api/v1/proxy/site-icon", a, s.hSiteIcon)
 	h("GET /api/v1/search/suggest", a, s.hSuggest)
@@ -412,7 +414,7 @@ func (s *Service) deleteUser(ctx context.Context, userID string) error {
 		for _, t := range []string{"mail_attachments", "mail_messages", "mail_threads", "mail_thread_keys", "mail_folders",
 			"mail_contacts", "mail_identities", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands",
 			"mail_pending_followups", "mail_oauth_flows", "mail_sent_log", "mail_mailboxes", "mail_marks", "mail_senders",
-			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes"} {
+			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes", "mail_pgp_keys"} {
 			stmts = append(stmts, `DELETE FROM `+t+` WHERE user_id = ?`)
 		}
 		for _, q := range stmts {

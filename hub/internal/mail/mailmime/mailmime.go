@@ -23,8 +23,11 @@ import (
 
 	"github.com/emersion/go-message/charset"
 	gmtextproto "github.com/emersion/go-message/textproto"
+	"github.com/smallstep/pkcs7"
+
 	htmlcharset "golang.org/x/net/html/charset"
 	"golang.org/x/text/encoding/charmap"
+	"postern/hub/internal/mail/tnef"
 )
 
 // Part describes a non-body leaf of the MIME tree (attachment or inline part).
@@ -97,15 +100,52 @@ func OpenPart(raw []byte, index int) (part Part, data []byte, err error) {
 	root := buildTree(raw)
 	parsed := assemble(root)
 	for _, a := range parsed.Attachments {
-		if a.Index == index {
-			n := findNode(root, index)
+		if a.Index != index {
+			continue
+		}
+		if parent, k, ok := tnefPart(index); ok {
+			n := findNode(root, parent)
 			if n == nil {
 				break
 			}
-			return a, n.body, nil
+			d, err := tnef.Decode(n.body)
+			if err != nil || k >= len(d.Attachments) {
+				break
+			}
+			return a, d.Attachments[k].Data, nil
 		}
+		n := findNode(root, index)
+		if n == nil {
+			break
+		}
+		return a, n.body, nil
 	}
 	return Part{}, nil, ErrNoPart
+}
+
+// Files inside a winmail.dat (TNEF) part are listed instead of it, with
+// indexes of their own: TNEFBase + 1000 × the part's index + the file's
+// position in the stream.
+const (
+	TNEFBase     = 1_000_000
+	tnefPerPart  = 1000
+	maxTNEFFiles = 500
+)
+
+func tnefPart(index int) (parent, k int, ok bool) {
+	if index < TNEFBase {
+		return 0, 0, false
+	}
+	i := index - TNEFBase
+	return i / tnefPerPart, i % tnefPerPart, true
+}
+
+// isTNEF reports a winmail.dat part.
+func isTNEF(n *node) bool {
+	if n.mediaType == "application/ms-tnef" || n.mediaType == "application/vnd.ms-tnef" {
+		return true
+	}
+	return strings.EqualFold(rawFilename(n), "winmail.dat")
 }
 
 func findNode(n *node, index int) *node {
@@ -529,7 +569,28 @@ func (b *builder) build(h hdr, body []byte, depth int) *node {
 		return n
 	}
 	n.body = decodeTransfer(h.get("Content-Transfer-Encoding"), body)
+	if inner := opaqueSigned(n); inner != nil && depth < maxDepth && b.next < maxParts {
+		// S/MIME signed-data (opaque): the message is inside the signature.
+		ih, ibody := splitHeader(inner)
+		n.multipart = true
+		n.children = []*node{b.build(ih, ibody, depth+1)}
+	}
 	return n
+}
+
+// opaqueSigned returns the content of an opaque S/MIME signed part.
+func opaqueSigned(n *node) []byte {
+	if n.mediaType != "application/pkcs7-mime" && n.mediaType != "application/x-pkcs7-mime" {
+		return nil
+	}
+	if t := strings.ToLower(n.params["smime-type"]); t != "signed-data" && t != "" {
+		return nil
+	}
+	p7, err := pkcs7.Parse(n.body)
+	if err != nil || len(p7.Content) == 0 {
+		return nil
+	}
+	return p7.Content
 }
 
 // decodeTransfer undoes the Content-Transfer-Encoding, tolerating errors.
@@ -690,10 +751,24 @@ func assemble(root *node) *Parsed {
 	p.Text = textB.String()
 	p.HTML = htmlB.String()
 
+	var tnefBodies []*tnef.Data
 	lowerHTML := strings.ToLower(p.HTML)
 	count := 0
 	for _, n := range a.atts {
 		count++
+		if isTNEF(n) {
+			if d, err := tnef.Decode(n.body); err == nil && (len(d.Attachments) > 0 || d.HTML != "" || d.Text != "" || d.RTFText != "") {
+				tnefBodies = append(tnefBodies, d)
+				for k, f := range d.Attachments {
+					if k >= maxTNEFFiles {
+						break
+					}
+					p.Attachments = append(p.Attachments, tnefFile(n.index, k, f, count))
+					count++
+				}
+				continue
+			}
+		}
 		part := Part{
 			Index:       n.index,
 			ContentType: n.mediaType,
@@ -716,7 +791,43 @@ func assemble(root *node) *Parsed {
 		}
 		p.Attachments = append(p.Attachments, part)
 	}
+	if p.Text == "" && p.HTML == "" {
+		// Outlook sent the only body inside winmail.dat.
+		for _, d := range tnefBodies {
+			switch {
+			case d.HTML != "":
+				p.HTML = d.HTML
+				p.Text = HTMLToText(d.HTML)
+			case d.Text != "":
+				p.Text = d.Text
+			case d.RTFText != "":
+				p.Text = d.RTFText
+			default:
+				continue
+			}
+			break
+		}
+	}
 	return p
+}
+
+// tnefFile is the Part of file k in the winmail.dat part with index parent.
+func tnefFile(parent, k int, f tnef.Attachment, ordinal int) Part {
+	ct := f.MimeType
+	name := cleanFilename(f.Name)
+	if ct == "" || !strings.Contains(ct, "/") {
+		ct = ""
+		if i := strings.LastIndexByte(name, '.'); i >= 0 {
+			ct, _, _ = strings.Cut(mime.TypeByExtension(strings.ToLower(name[i:])), ";")
+		}
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+	}
+	if name == "" {
+		name = fmt.Sprintf("attachment-%d%s", ordinal, extFor(ct))
+	}
+	return Part{Index: TNEFBase + parent*tnefPerPart + k, Filename: name, ContentType: strings.ToLower(ct), Size: int64(len(f.Data))}
 }
 
 func contentID(v string) string {

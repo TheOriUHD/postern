@@ -43,6 +43,9 @@ type storedContent struct {
 	HTML    string              `json:"html"`
 	ICS     string              `json:"ics,omitempty"`
 	Headers map[string][]string `json:"headers"`
+	// Signed: the source may carry a signature (checked when read); nil
+	// for content stored before this was recorded.
+	Signed *bool `json:"signed,omitempty"`
 }
 
 func (s *Service) userBlobDir(userID string) string {
@@ -275,7 +278,8 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 	if text == "" && parsed.HTML != "" {
 		text = mailmime.HTMLToText(parsed.HTML)
 	}
-	content := storedContent{Text: text, HTML: parsed.HTML, ICS: parsed.ICS, Headers: parsed.Headers}
+	signed := looksSigned(raw)
+	content := storedContent{Text: text, HTML: parsed.HTML, ICS: parsed.ICS, Headers: parsed.Headers, Signed: &signed}
 	cb, err := json.Marshal(content)
 	if err != nil {
 		return err
@@ -290,6 +294,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 	if err != nil {
 		return err
 	}
+	s.learnPGPKeys(ctx, userID, m, raw)
 	my, err := s.myAddresses(ctx, s.d.Store.R, userID)
 	if err != nil {
 		return err
@@ -957,6 +962,12 @@ func (s *Service) remoteAllowed(ctx context.Context, userID string, m *msgRow, p
 }
 
 func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string) (*MessageBody, error) {
+	return s.messageBodyFormat(ctx, userID, msgID, remote, "")
+}
+
+// messageBodyFormat is messageBody; format "text" returns the plain text
+// only (the text/plain part, else the HTML converted to text).
+func (s *Service) messageBodyFormat(ctx context.Context, userID, msgID, remote, format string) (*MessageBody, error) {
 	m, err := s.ensureBody(ctx, userID, msgID)
 	if errors.Is(err, errBodyUnavailable) {
 		return &MessageBody{MessageID: msgID, Text: m.Snippet, RemoteContent: "none"}, nil
@@ -967,9 +978,10 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 	// The sanitized result depends on the stored content, on whether remote
 	// content is let through and on the signed URLs (which change once a
 	// day): reopening a message serves it from memory instead of decrypting,
-	// decoding and sanitizing it again.
+	// decoding and sanitizing it again. The signature check also depends on
+	// the keys known (pgpGen).
 	allowed := s.remoteAllowed(ctx, userID, m, remote)
-	key := fmt.Sprintf("body\x00%s\x00%s\x00%t\x00%d", userID, msgID, allowed, s.urlExpiry().Unix())
+	key := fmt.Sprintf("body\x00%s\x00%s\x00%t\x00%d\x00%s\x00%d", userID, msgID, allowed, s.urlExpiry().Unix(), format, s.pgpGen.Load())
 	if v, ok := s.bodyCache.get(key); ok {
 		b := v.(MessageBody)
 		return &b, nil
@@ -979,7 +991,10 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 		return nil, err
 	}
 	out := &MessageBody{MessageID: msgID, Text: content.Text, RemoteContent: "none"}
-	if content.HTML != "" {
+	if i := sanitize.QuoteLine(content.Text); i >= 0 {
+		out.QuoteLine = &i
+	}
+	if content.HTML != "" && format != "text" {
 		atts, err := s.loadAttachments(ctx, s.d.Store.R, []string{msgID})
 		if err != nil {
 			return nil, err
@@ -992,13 +1007,24 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 		})
 		out.HTML, out.RemoteContent, out.TrackersBlocked = res.HTML, res.RemoteContent, res.TrackersBlocked
 	}
+	if format != "text" {
+		out.Signature = s.messageSignature(ctx, userID, m, content)
+	}
 	s.bodyCache.put(key, userID, msgID, *out, len(out.HTML)+len(out.Text))
 	return out, nil
 }
 
 func (s *Service) hMessageBody(w http.ResponseWriter, r *http.Request) error {
 	p := httpx.MustPrincipal(r)
-	b, err := s.messageBody(r.Context(), p.UserID, r.PathValue("id"), r.URL.Query().Get("remote"))
+	format := r.URL.Query().Get("format")
+	switch format {
+	case "", "html":
+		format = ""
+	case "text":
+	default:
+		return httpx.BadRequest("format must be text or html")
+	}
+	b, err := s.messageBodyFormat(r.Context(), p.UserID, r.PathValue("id"), r.URL.Query().Get("remote"), format)
 	if err != nil {
 		return bodyErr(err)
 	}
@@ -1224,8 +1250,36 @@ var inlineTypes = map[string]bool{
 	"application/pdf": true,
 }
 
-// OpenAttachment implements mailapi.Core.
+// OpenAttachment implements mailapi.Core. A nested id (embedded.go) opens a
+// part of an attached message.
 func (s *Service) OpenAttachment(ctx context.Context, userID, attachmentID string) (io.ReadCloser, mailapi.AttachmentMeta, error) {
+	base, path, ok := splitAttachmentID(attachmentID)
+	if !ok {
+		return nil, mailapi.AttachmentMeta{}, mailapi.ErrNotFound
+	}
+	if len(path) == 0 {
+		return s.openAttachment(ctx, userID, base)
+	}
+	rc, meta, err := s.openAttachment(ctx, userID, base)
+	if err != nil {
+		return nil, meta, err
+	}
+	data, err := io.ReadAll(io.LimitReader(rc, maxEmbeddedSize+1))
+	rc.Close()
+	if err != nil {
+		return nil, meta, err
+	}
+	if len(data) > maxEmbeddedSize {
+		return nil, meta, mailapi.ErrNotFound
+	}
+	data, meta, err = openNested(data, meta, path)
+	if err != nil {
+		return nil, meta, err
+	}
+	return io.NopCloser(bytes.NewReader(data)), meta, nil
+}
+
+func (s *Service) openAttachment(ctx context.Context, userID, attachmentID string) (io.ReadCloser, mailapi.AttachmentMeta, error) {
 	var meta mailapi.AttachmentMeta
 	var msgID string
 	var part int
@@ -1359,7 +1413,8 @@ func (s *Service) hAttachment(w http.ResponseWriter, r *http.Request) error {
 	userID := ""
 	if sig := r.URL.Query().Get("sig"); sig != "" {
 		var owner string
-		err := s.d.Store.R.QueryRowContext(r.Context(), `SELECT user_id FROM mail_attachments WHERE id = ?`, id).Scan(&owner)
+		base, _, _ := splitAttachmentID(id)
+		err := s.d.Store.R.QueryRowContext(r.Context(), `SELECT user_id FROM mail_attachments WHERE id = ?`, base).Scan(&owner)
 		if err == nil && s.validAttachmentSig(id, owner, r.URL.Query().Get("exp"), sig) {
 			userID = owner
 		} else if httpx.PrincipalFrom(r.Context()) == nil {

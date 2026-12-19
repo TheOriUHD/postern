@@ -192,6 +192,12 @@ type MessageBody struct {
 	Text            string `json:"text,omitempty"`
 	RemoteContent   string `json:"remoteContent"`
 	TrackersBlocked int    `json:"trackersBlocked"`
+	// QuoteLine is the first line (Text split on "\n") of the trailing
+	// quoted history; nil when there is none.
+	QuoteLine *int `json:"quoteLine,omitempty"`
+	// Signature is the result of checking a PGP or S/MIME signature; nil
+	// when the message is not signed.
+	Signature *MessageSignature `json:"signature,omitempty"`
 }
 
 // ThreadPage is protocol ThreadPage.

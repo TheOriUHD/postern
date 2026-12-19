@@ -12,6 +12,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/mail/mailmime"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
 )
@@ -685,6 +686,7 @@ func (s *Service) loadMemberships(ctx context.Context, q querier, msgs []*msgRow
 
 func (s *Service) loadAttachments(ctx context.Context, q querier, msgIDs []string) (map[string][]mailapi.Attachment, error) {
 	out := map[string][]mailapi.Attachment{}
+	order := map[string][]int{}
 	for _, ch := range chunks(uniq(msgIDs), 400) {
 		rows, err := q.QueryContext(ctx, `SELECT message_id, id, filename, content_type, size, inline, content_id, user_id, part, section
 			FROM mail_attachments WHERE message_id IN (`+placeholders(len(ch))+`) ORDER BY message_id, part`, anyArgs(ch)...)
@@ -706,11 +708,39 @@ func (s *Service) loadAttachments(ctx context.Context, q querier, msgIDs []strin
 				_, err := os.Stat(s.blobPath(uid, mid, partBlob(part)))
 				a.SizeEstimated = err != nil
 			}
+			a.Message = isMessageAttachment(a.ContentType, a.Filename)
 			out[mid] = append(out[mid], a)
+			order[mid] = append(order[mid], attachmentOrder(part))
 		}
 		rows.Close()
 	}
+	for mid, list := range out {
+		keys := order[mid]
+		if sort.IntsAreSorted(keys) {
+			continue
+		}
+		idx := make([]int, len(list))
+		for i := range idx {
+			idx[i] = i
+		}
+		sort.SliceStable(idx, func(i, j int) bool { return keys[idx[i]] < keys[idx[j]] })
+		sorted := make([]mailapi.Attachment, len(list))
+		for i, k := range idx {
+			sorted[i] = list[k]
+		}
+		out[mid] = sorted
+	}
 	return out, nil
+}
+
+// attachmentOrder places the files of a winmail.dat where the winmail.dat
+// part was (mailmime.TNEFBase).
+func attachmentOrder(part int) int {
+	if part >= mailmime.TNEFBase {
+		i := part - mailmime.TNEFBase
+		return (i/1000)*1000 + 1 + i%1000
+	}
+	return part * 1000
 }
 
 // apiMessage converts a row to the protocol Message.

@@ -117,6 +117,9 @@ type Attachment struct {
 	ContentID   string `json:"contentId,omitempty"`
 	// SizeEstimated: the part was not downloaded yet; Size is an estimate.
 	SizeEstimated bool `json:"sizeEstimated,omitempty"`
+	// Message: the attachment is a message of its own (message/rfc822, an
+	// .eml file); GET /api/v1/attachments/{id}/message opens it.
+	Message bool `json:"message,omitempty"`
 }
 
 // SecurityWarning is protocol SecurityWarning.

@@ -9,12 +9,14 @@ package mail
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"postern/hub/internal/api"
@@ -82,6 +84,11 @@ type Service struct {
 	bareOrder []string
 	// Sanitized bodies and decrypted raw messages served recently.
 	bodyCache *bodyCache
+	// pgpGen counts the OpenPGP keys learned (signatures.go): a cached body
+	// whose signature was checked before a new key arrived is checked again.
+	pgpGen atomic.Int64
+	// smimeRoots are the trusted S/MIME roots (nil: the system's; tests).
+	smimeRoots *x509.CertPool
 
 	modeMu sync.Mutex
 	modes  map[string]modeEntry // watch/full mode per user (syncmode.go)
