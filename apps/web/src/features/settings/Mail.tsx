@@ -259,9 +259,12 @@ export function MailboxSettings() {
                 >
                   <RefreshCw /> {t("Download again…")}
                 </button>
+{/* A shared mailbox opens with the sign-in of the mailbox it was added through. */}
+                {!mb.sharedVia && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setReconnect(mb)}>
                   {t("Update sign-in")}
                 </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-sm"

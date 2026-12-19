@@ -389,7 +389,8 @@ export class FakeHub {
     };
     patchMb("mbx_work", { extras: { available: ["contacts", "cloudFiles", "sharedMailboxes"], granted: ["contacts", "sharedMailboxes"] }, contacts: { count: 214, syncedAt: ago(2 * 3600_000) } });
     patchMb("mbx_personal", { extras: { available: ["contacts", "cloudFiles"], granted: ["contacts", "cloudFiles"] }, contacts: { count: 387, syncedAt: ago(40 * 60_000) } });
-    patchMb("mbx_family", { extras: { available: ["contacts"], granted: [] } });
+    // JMAP contacts come with the app password: nothing to ask for, on once found.
+    patchMb("mbx_family", { extras: { available: ["contacts"], granted: ["contacts"] }, contacts: { count: 46, syncedAt: ago(3 * 3600_000) } });
 
     const byEmail = (email: string) => [...this.contacts.values()].find((c) => c.emails.includes(email));
     const patchContact = (email: string, p: Partial<Contact>) => {
@@ -560,11 +561,11 @@ export class FakeHub {
 
   /** POST /threads/{id}/cleanup: older, read, unstarred messages without files of their own (the demo's stand-in for "quoted later"). */
   private cleanupCandidates(tid: ID): ID[] {
-    const msgs = this.threadMessages(tid).filter((m) => !m.isDraft);
+    const msgs = this.threadMessages(tid).filter((m) => !m.isDraft && !m.isReaction);
     if (msgs.length < 3) return [];
     return msgs
       .slice(0, -1)
-      .filter((m) => m.seen && !m.flagged && !m.isReaction && !m.attachments.some((a) => !a.inline))
+      .filter((m) => m.seen && !m.flagged && !m.reactions?.length && !m.attachments.some((a) => !a.inline))
       .map((m) => m.id);
   }
 
@@ -974,8 +975,11 @@ export class FakeHub {
   }
 
   summary(tid: ID): ThreadSummary | null {
-    const msgs = this.threadMessages(tid);
-    if (!msgs.length) return null;
+    const all = this.threadMessages(tid);
+    if (!all.length) return null;
+    // Reaction mails show as chips on the message they react to, not as messages of the conversation.
+    const shown = all.filter((m) => !m.isReaction);
+    const msgs = shown.length ? shown : all;
     const meta = this.meta.get(tid) ?? { id: tid, pinned: false, muted: false, category: "people" as const, screened: false };
     const last = msgs[msgs.length - 1]!;
     const folderIds = [...new Set(msgs.flatMap((m) => m.folderIds))];

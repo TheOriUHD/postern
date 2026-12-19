@@ -133,10 +133,12 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "to when" "subject subject";
+  column-gap: 10px;
+  row-gap: 1px;
   align-items: baseline;
-  padding: 7px 0;
+  padding: 6px 0;
   text-align: left;
   color: var(--ink);
 }
@@ -146,9 +148,15 @@
   white-space: nowrap;
 }
 .nudge-to {
+  grid-area: to;
   font-weight: 500;
 }
+.nudge-subject {
+  grid-area: subject;
+  color: var(--ink-2);
+}
 .nudge-when {
+  grid-area: when;
   color: var(--muted);
   font-size: 12px;
 }
