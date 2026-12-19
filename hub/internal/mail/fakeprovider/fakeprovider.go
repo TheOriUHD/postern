@@ -45,6 +45,7 @@ type Account struct {
 	Created []provider.Folder
 	Fetched []provider.MessageRef
 	Sent    []provider.OutgoingMessage
+	Imports []Imported
 	Syncs   int
 	// SyncOpts records the options of every Sync call.
 	SyncOpts []provider.SyncOptions
@@ -828,8 +829,14 @@ func (d *Adapter) CreateFolder(ctx context.Context, name, parent string) (provid
 			id = parent + "/" + name
 		}
 	}
-	f := provider.Folder{RemoteID: id, Name: name, Path: name, ParentRemoteID: parent, Role: provider.RoleCustom, Selectable: true, Total: 0, Unread: 0}
+	path := name
+	if j := a.folderIndex(parent); j >= 0 {
+		path = a.folders[j].Path + "/" + name
+	}
+	f := provider.Folder{RemoteID: id, Name: name, Path: path, ParentRemoteID: parent, Role: provider.RoleCustom, Selectable: true, Total: 0, Unread: 0}
 	a.folders = append(a.folders, f)
+	a.ver++
+	a.folderVer = a.ver
 	a.uidValid[id] = 1
 	a.Created = append(a.Created, f)
 	return f, nil
@@ -843,4 +850,213 @@ func (d *Adapter) Close() error {
 	d.acct.mu.Unlock()
 	d.closed = true
 	return nil
+}
+
+// ─── folder management (provider.FolderManager) ───
+
+var _ provider.FolderManager = (*Adapter)(nil)
+
+// ListFolders implements provider.FolderManager.
+func (d *Adapter) ListFolders(ctx context.Context) ([]provider.Folder, error) {
+	a := d.acct
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]provider.Folder(nil), a.folders...), nil
+}
+
+// FolderDeleteMail implements provider.FolderManager.
+func (d *Adapter) FolderDeleteMail() string {
+	if d.acct.labels() {
+		return provider.FolderMailKept
+	}
+	return provider.FolderMailToTrash
+}
+
+func (a *Account) folderIndex(remoteID string) int {
+	for i, f := range a.folders {
+		if f.RemoteID == remoteID {
+			return i
+		}
+	}
+	return -1
+}
+
+// inTree reports whether id is root or below it (by ParentRemoteID).
+func (a *Account) inTree(id, root string) bool {
+	for seen := 0; id != "" && seen < 64; seen++ {
+		if id == root {
+			return true
+		}
+		i := a.folderIndex(id)
+		if i < 0 {
+			return false
+		}
+		id = a.folders[i].ParentRemoteID
+	}
+	return false
+}
+
+// UpdateFolder implements provider.FolderManager. Labels accounts keep ids;
+// IMAP-like ones get new ids ("parent/name"), and their messages new refs.
+func (d *Adapter) UpdateFolder(ctx context.Context, remoteID, name, parent string) (provider.Folder, error) {
+	a := d.acct
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	i := a.folderIndex(remoteID)
+	if i < 0 {
+		return provider.Folder{}, &provider.PermanentError{Err: fmt.Errorf("folder %w", provider.ErrGone)}
+	}
+	if a.folders[i].Role != provider.RoleCustom {
+		return provider.Folder{}, &provider.PermanentError{Err: errors.New("system folder")}
+	}
+	if parent != "" && (a.folderIndex(parent) < 0 || a.inTree(parent, remoteID)) {
+		return provider.Folder{}, &provider.PermanentError{Err: errors.New("bad parent")}
+	}
+	for _, f := range a.folders {
+		if f.RemoteID != remoteID && f.ParentRemoteID == parent && strings.EqualFold(f.Name, name) {
+			return provider.Folder{}, &provider.PermanentError{Err: provider.ErrFolderExists}
+		}
+	}
+	path := func(p string) string {
+		if j := a.folderIndex(p); j >= 0 {
+			return a.folders[j].Path + "/"
+		}
+		return ""
+	}
+	var tree []int
+	for j := range a.folders {
+		if a.inTree(a.folders[j].RemoteID, remoteID) {
+			tree = append(tree, j)
+		}
+	}
+	oldPath := a.folders[i].Path
+	newPath := path(parent) + name
+	newID := remoteID
+	if !a.labels() {
+		newID = newPath
+	}
+	idMap := map[string]string{}
+	for _, j := range tree {
+		f := &a.folders[j]
+		f.Path = newPath + strings.TrimPrefix(f.Path, oldPath)
+		if !a.labels() {
+			idMap[f.RemoteID] = newID + strings.TrimPrefix(f.RemoteID, remoteID)
+		}
+	}
+	a.folders[i].Name, a.folders[i].ParentRemoteID = name, parent
+	for _, j := range tree {
+		f := &a.folders[j]
+		if nid, ok := idMap[f.RemoteID]; ok {
+			a.uidValid[nid] = a.uidValid[f.RemoteID]
+			f.RemoteID = nid
+		}
+		if nid, ok := idMap[f.ParentRemoteID]; ok {
+			f.ParentRemoteID = nid
+		}
+	}
+	for old, nid := range idMap {
+		var refs []provider.MessageRef
+		for _, e := range a.msgs {
+			if e.msg.Ref.FolderRemoteID == old {
+				refs = append(refs, e.msg.Ref)
+			}
+		}
+		for _, r := range refs {
+			a.moveTo(r, nid)
+		}
+	}
+	a.ver++
+	a.folderVer = a.ver
+	return a.folders[i], nil
+}
+
+// DeleteFolder implements provider.FolderManager: IMAP-like accounts move
+// the mail to the trash, Labels accounts drop the label.
+func (d *Adapter) DeleteFolder(ctx context.Context, remoteID string) error {
+	a := d.acct
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	i := a.folderIndex(remoteID)
+	if i < 0 {
+		return nil
+	}
+	if a.folders[i].Role != provider.RoleCustom {
+		return &provider.PermanentError{Err: errors.New("system folder")}
+	}
+	gone := map[string]bool{}
+	for _, f := range a.folders {
+		if a.inTree(f.RemoteID, remoteID) {
+			gone[f.RemoteID] = true
+		}
+	}
+	trash := a.folderByRole(provider.RoleTrash)
+	for _, e := range a.msgs {
+		if a.labels() {
+			var rest []string
+			for _, id := range e.msg.FolderRemoteIDs {
+				if !gone[id] {
+					rest = append(rest, id)
+				}
+			}
+			if len(rest) != len(e.msg.FolderRemoteIDs) {
+				e.msg.FolderRemoteIDs = rest
+				a.ver++
+				e.ver, e.flagsOnly = a.ver, true
+			}
+		}
+	}
+	if !a.labels() {
+		var refs []provider.MessageRef
+		for _, e := range a.msgs {
+			if gone[e.msg.Ref.FolderRemoteID] {
+				refs = append(refs, e.msg.Ref)
+			}
+		}
+		for _, r := range refs {
+			if trash != "" {
+				a.moveTo(r, trash)
+			} else {
+				a.remove(r)
+			}
+		}
+	}
+	var rest []provider.Folder
+	for _, f := range a.folders {
+		if !gone[f.RemoteID] {
+			rest = append(rest, f)
+		}
+	}
+	a.folders = rest
+	a.ver++
+	a.folderVer = a.ver
+	return nil
+}
+
+// Imported records the messages stored with Import (provider.Importer).
+type Imported struct {
+	Folder string
+	Raw    []byte
+	Opt    provider.ImportOptions
+}
+
+var _ provider.Importer = (*Adapter)(nil)
+
+// Import implements provider.Importer: the message is delivered into folder
+// (its Message-ID header becomes the message's) and recorded in Imports.
+func (d *Adapter) Import(ctx context.Context, folder string, raw []byte, opt provider.ImportOptions) (*provider.MessageRef, error) {
+	a := d.acct
+	mid := ""
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(strings.ToLower(line), "message-id:") {
+			mid = strings.Trim(strings.TrimSpace(line[len("message-id:"):]), "<>")
+		}
+		if strings.TrimSpace(line) == "" {
+			break
+		}
+	}
+	a.mu.Lock()
+	a.Imports = append(a.Imports, Imported{Folder: folder, Raw: raw, Opt: opt})
+	a.mu.Unlock()
+	ref := a.Deliver(folder, provider.Message{MessageID: mid, Raw: raw, Seen: opt.Seen, Flagged: opt.Flagged, ReceivedAt: opt.Received})
+	return &ref, nil
 }

@@ -207,9 +207,11 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
     public var backfillDone: Bool
     public var backfillProgress: Double
     public var sortOrder: Int
+    /// What deleting one of its folders does with the mail in it (missing: to the trash).
+    public var folderDelete: FolderDeleteMail
 
     enum CodingKeys: String, CodingKey {
-        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder, folderDelete
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -233,6 +235,7 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
             backfillProgress = 1
         }
         sortOrder = try c.int(.sortOrder)
+        folderDelete = try c.lenient(.folderDelete, fallback: FolderDeleteMail.trash)
     }
 
     /// The name shown in the sidebar: the account's address (display names repeat across accounts).
@@ -266,9 +269,11 @@ public struct Folder: Decodable, Sendable, Hashable, Identifiable {
     public var favorite: Bool
     public var hidden: Bool
     public var sortOrder: Int
+    /// Hex colour the user picked for the folder (nil: none).
+    public var color: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, mailboxId, name, path, parentId, role, selectable, unreadCount, totalCount, favorite, hidden, sortOrder
+        case id, mailboxId, name, path, parentId, role, selectable, unreadCount, totalCount, favorite, hidden, sortOrder, color
     }
 
     public init(from decoder: Decoder) throws {
@@ -286,7 +291,15 @@ public struct Folder: Decodable, Sendable, Hashable, Identifiable {
         favorite = try c.bool(.favorite)
         hidden = try c.bool(.hidden)
         sortOrder = try c.int(.sortOrder)
+        let col = try c.decodeIfPresent(String.self, forKey: .color)
+        color = (col?.isEmpty ?? true) ? nil : col
     }
+}
+
+/// What deleting a folder does with its mail: "trash" (moved to the trash) or "keep" (Gmail: only
+/// the label goes; the conversations stay in All Mail with their other labels).
+public enum FolderDeleteMail: String, Sendable, Hashable {
+    case trash, keep
 }
 
 public struct Space: Decodable, Sendable, Hashable, Identifiable {

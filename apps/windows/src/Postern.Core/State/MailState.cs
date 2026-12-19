@@ -54,9 +54,17 @@ public sealed class MailState
     public void SetHub(HubInfo hub) => Hub = hub;
 
     /// <summary>The visible folders of one mailbox: inbox first, then the other system folders, then the rest by path.</summary>
-    public IReadOnlyList<Folder> FoldersOf(string mailboxId) =>
-        [.. _folders.Values.Where(f => f.MailboxId == mailboxId && !f.Hidden)
-            .OrderBy(f => RoleOrder(f.Role)).ThenBy(f => f.SortOrder).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase)];
+    public IReadOnlyList<Folder> FoldersOf(string mailboxId) => FoldersOf(mailboxId, includeHidden: false);
+
+    /// <summary>The folders of one mailbox in sidebar order (<see cref="FolderModel.SidebarOrder"/>): system folders, each followed by the folders inside it, then the user's own as a tree.</summary>
+    public IReadOnlyList<Folder> FoldersOf(string mailboxId, bool includeHidden) =>
+        [.. FolderModel.SidebarOrder(_folders.Values.Where(f => f.MailboxId == mailboxId && (includeHidden || !f.Hidden))).Select(r => r.Folder)];
+
+    /// <summary>A folder the app created, renamed, moved or changed (the change feed confirms it later).</summary>
+    public void UpsertFolder(Folder f) => _folders[f.Id] = f;
+
+    /// <summary>A folder the app deleted, or the old id of one an IMAP rename gave a new id.</summary>
+    public bool RemoveFolder(string id) => _folders.Remove(id);
 
     /// <summary>Colour of the first mailbox of a thread (its marker on the row); null when unknown.</summary>
     public string? ColorFor(IReadOnlyList<string> mailboxIds) =>
@@ -84,6 +92,7 @@ public sealed class MailState
         DeviceId = b.Device.Id;
         Replace(_mailboxes, b.Mailboxes, m => m.Id);
         Replace(_folders, b.Folders, f => f.Id);
+        foreach (var p in b.FolderPrefs) ApplyPref(p, p.Id);
         Replace(_spaces, b.Spaces, s => s.Id);
         Replace(_tags, b.Tags, t => t.Id);
     }
@@ -126,6 +135,8 @@ public sealed class MailState
                     threads = counts = true;
                     break;
                 case "folderPref":
+                    // The Hub sends the folder too where it knows it; an engine may send only the pref.
+                    if (!del && Decode(c, ctx.FolderPref) is { } pref) ApplyPref(pref, c.Id);
                     nav = true;
                     break;
                 case "split":
@@ -145,6 +156,12 @@ public sealed class MailState
         }
         Cursor = Math.Max(Cursor, page.Cursor);
         return new ChangeSummary { Navigation = nav, Threads = threads, Counts = counts, ThreadIds = threadIds, SignedOut = signedOut, Splits = splits, Settings = settings };
+    }
+
+    private void ApplyPref(FolderPref pref, string fallbackId)
+    {
+        if (_folders.TryGetValue(pref.Id is { Length: > 0 } id ? id : fallbackId, out var f))
+            _folders[f.Id] = f with { Favorite = pref.Favorite, Hidden = pref.Hidden, SortOrder = pref.SortOrder, Color = pref.Color };
     }
 
     private static T? Decode<T>(Change c, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : class

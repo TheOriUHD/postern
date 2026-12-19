@@ -502,7 +502,29 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		}
 		inMailbox := filter(msgs, func(m *msgRow) bool { return m.MailboxID == f.MailboxID })
 		if len(inMailbox) == 0 {
-			return nil, badCmd("Moving mail to a folder of a different mailbox isn't supported yet. Pick a folder in the mailbox the conversation belongs to.")
+			// Another mailbox: copy each message there (download, then
+			// append/import), then move the original to its trash
+			// (crossMove, after this transaction).
+			other := filter(msgs, func(m *msgRow) bool { return !m.Draft && !m.InTrash && !(m.InSent && m.Outgoing) })
+			if len(other) == 0 {
+				other = filter(msgs, notDraft)
+			}
+			if len(other) == 0 {
+				return nil, badCmd("There's nothing to move in this conversation")
+			}
+			ids := make([]string, len(other))
+			for i, m := range other {
+				ids[i] = m.ID
+			}
+			folderID := f.ID
+			tx.OnCommit(func() {
+				s.bgWG.Add(1)
+				go func() {
+					defer s.bgWG.Done()
+					s.crossMove(s.background(context.Background()), userID, ids, folderID)
+				}()
+			})
+			return map[string]any{"crossMailbox": len(ids)}, nil
 		}
 		target := filter(inMailbox, func(m *msgRow) bool { return !m.Draft && !(m.InSent && m.Outgoing) })
 		if len(target) == 0 {

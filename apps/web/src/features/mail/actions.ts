@@ -10,6 +10,7 @@ import { N_, plural, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 import { refocusMail } from "./focus";
 import { unsubscribeOutcome } from "../settings/subscriptionModel";
+import { rememberMoveTarget } from "./folderModel";
 import { afterRemoval, markAllReadPlan } from "./listModel";
 
 /**
@@ -196,7 +197,17 @@ export function useThreadActions() {
       move: (ids: ID[], folderId: ID) => {
         if (!ids.length) return;
         const folder = mc.store.get("folder", folderId);
+        rememberMoveTarget(folderId);
+        const across = !!folder && ids.some((id) => !(mc.store.get("thread", id)?.mailboxIds.includes(folder.mailboxId) ?? true));
         const h = mc.commands.move(ids, folderId);
+        if (across && folder) {
+          // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
+          dropUndo(h.id);
+          leave(ids);
+          const mailbox = mc.store.get("mailbox", folder.mailboxId);
+          note(t("Moving to {folder} in {mailbox}. The originals go to the trash.", { folder: folder.name, mailbox: mailbox?.email ?? "" }));
+          return;
+        }
         done(folder ? t("Moved to {folder}", { folder: folder.name }) : t("Moved"), [h], reopen(leave(ids)));
       },
       tag: (ids: ID[], tagId: ID, add?: boolean) => {

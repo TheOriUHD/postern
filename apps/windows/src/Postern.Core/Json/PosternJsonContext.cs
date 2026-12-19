@@ -20,6 +20,8 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(TagList))]
 [JsonSerializable(typeof(Mailbox))]
 [JsonSerializable(typeof(Folder))]
+[JsonSerializable(typeof(FolderPref))]
+[JsonSerializable(typeof(DeleteFolderResult))]
 [JsonSerializable(typeof(Space))]
 [JsonSerializable(typeof(Tag))]
 [JsonSerializable(typeof(ThreadSummary))]

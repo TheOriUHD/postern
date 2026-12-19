@@ -29,6 +29,9 @@ type Mailbox struct {
 	IMAP          *ServerConfig `json:"imap,omitempty"`
 	SMTP          *ServerConfig `json:"smtp,omitempty"`
 	Username      string        `json:"username,omitempty"`
+	// FolderDelete tells what deleting a folder does with its mail:
+	// "trash" (moved to the trash) or "keep" (Gmail: only the label goes).
+	FolderDelete string `json:"folderDelete,omitempty"`
 }
 
 // Backfill is protocol Mailbox.backfill.
@@ -136,6 +139,7 @@ type Folder struct {
 	Favorite    bool   `json:"favorite"`
 	Hidden      bool   `json:"hidden"`
 	SortOrder   int    `json:"sortOrder"`
+	Color       string `json:"color,omitempty"`
 }
 
 // Space is protocol Space.

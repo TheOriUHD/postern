@@ -26,14 +26,17 @@
         </DataTemplate>
 
         <DataTemplate x:Key="NavItemTemplate" x:DataType="local:NavItem">
-            <Grid Height="34" Padding="{x:Bind Indent}" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Tip, Mode=OneWay}">
+            <Grid Height="34" Padding="{x:Bind Indent}" ColumnSpacing="10" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Tip, Mode=OneWay}"
+                  Opacity="{x:Bind RowOpacity, Mode=OneWay}" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="15" Visibility="{x:Bind GlyphVisibility}" />
+                <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="15" Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" />
+                <!-- A folder with a colour of its own: its icon in that colour (web FolderMenu Color). -->
+                <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="15" Foreground="{x:Bind Tint, Mode=OneWay}" Visibility="{x:Bind TintVisibility, Mode=OneWay}" />
                 <Ellipse Width="10" Height="10" Fill="{x:Bind Marker, Mode=OneWay}" Visibility="{x:Bind MarkerVisibility}" />
                 <TextBlock Grid.Column="1" Text="{x:Bind Label, Mode=OneWay}" FontWeight="{x:Bind Weight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -342,7 +345,8 @@
             </Button>
             <ListView x:Name="NavList" Grid.Row="1" SelectionMode="Single" ItemTemplateSelector="{StaticResource NavSelector}"
                       SelectionChanged="OnNavSelectionChanged" x:Uid="MailPage_NavList" AutomationProperties.AutomationId="NavList"
-                      AllowDrop="True" DragOver="OnNavDragOver" Drop="OnNavDrop">
+                      AllowDrop="True" DragOver="OnNavDragOver" Drop="OnNavDrop"
+                      CanDragItems="True" DragItemsStarting="OnNavDragStarting" ContextRequested="OnNavContextRequested">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="MinHeight" Value="30" />

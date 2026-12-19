@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ (copies the mail there)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (kopiert die Mails dorthin)"
+          }
+        }
+      }
+    },
     "%@ available" : {
       "localizations" : {
         "de" : {
@@ -471,6 +481,16 @@
         }
       }
     },
+    "A folder name can't contain / or \\." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ordnername darf kein / oder \\ enthalten."
+          }
+        }
+      }
+    },
     "A message couldn’t be sent." : {
       "localizations" : {
         "de" : {
@@ -621,6 +641,16 @@
         }
       }
     },
+    "Add Inbox to Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posteingang zu Favoriten hinzufügen"
+          }
+        }
+      }
+    },
     "Add Link" : {
       "localizations" : {
         "de" : {
@@ -707,6 +737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Füge mindestens einen Schritt hinzu."
+          }
+        }
+      }
+    },
+    "Add to Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Favoriten hinzufügen"
           }
         }
       }
@@ -901,6 +941,16 @@
         }
       }
     },
+    "Amber" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bernstein"
+          }
+        }
+      }
+    },
     "An access gateway in front of the Hub turned this request away." : {
       "localizations" : {
         "de" : {
@@ -1067,6 +1117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ wurde um Stopp gebeten"
+          }
+        }
+      }
+    },
+    "At the top level of %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der obersten Ebene von %@."
           }
         }
       }
@@ -1541,6 +1601,26 @@
         }
       }
     },
+    "Collapse" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuklappen"
+          }
+        }
+      }
+    },
+    "Color" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbe"
+          }
+        }
+      }
+    },
     "Comfortable" : {
       "localizations" : {
         "de" : {
@@ -1771,6 +1851,16 @@
         }
       }
     },
+    "Conversations keep their other labels and stay in All Mail." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Unterhaltungen behalten ihre anderen Labels und bleiben in „Alle Mails“."
+          }
+        }
+      }
+    },
     "Copied" : {
       "localizations" : {
         "de" : {
@@ -1841,12 +1931,72 @@
         }
       }
     },
+    "Couldn't change the folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht geändert werden."
+          }
+        }
+      }
+    },
     "Couldn't check for updates." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Updates konnten nicht geprüft werden."
+          }
+        }
+      }
+    },
+    "Couldn't create the folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht erstellt werden."
+          }
+        }
+      }
+    },
+    "Couldn't create the folder. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht erstellt werden. %@"
+          }
+        }
+      }
+    },
+    "Couldn't delete the folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht gelöscht werden."
+          }
+        }
+      }
+    },
+    "Couldn't move the folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht verschoben werden."
+          }
+        }
+      }
+    },
+    "Couldn't rename the folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner konnte nicht umbenannt werden."
           }
         }
       }
@@ -2111,6 +2261,16 @@
         }
       }
     },
+    "Create" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen"
+          }
+        }
+      }
+    },
     "Create an app password" : {
       "localizations" : {
         "de" : {
@@ -2127,6 +2287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erstelle das erste Konto im Browser, komm dann zurück und melde dich an."
+          }
+        }
+      }
+    },
+    "Created “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ erstellt"
           }
         }
       }
@@ -2191,6 +2361,26 @@
         }
       }
     },
+    "Delete Folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner löschen"
+          }
+        }
+      }
+    },
+    "Delete Folder…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner löschen …"
+          }
+        }
+      }
+    },
     "Delete Forever" : {
       "localizations" : {
         "de" : {
@@ -2231,6 +2421,16 @@
         }
       }
     },
+    "Delete “%@”?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ löschen?"
+          }
+        }
+      }
+    },
     "Deleted for good" : {
       "localizations" : {
         "de" : {
@@ -2247,6 +2447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endgültig gelöscht"
+          }
+        }
+      }
+    },
+    "Deleted “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ gelöscht"
           }
         }
       }
@@ -2631,6 +2841,16 @@
         }
       }
     },
+    "Enter a folder name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib einen Ordnernamen ein."
+          }
+        }
+      }
+    },
     "Enter a header name." : {
       "localizations" : {
         "de" : {
@@ -2741,6 +2961,16 @@
         }
       }
     },
+    "Expand" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufklappen"
+          }
+        }
+      }
+    },
     "Expand All" : {
       "localizations" : {
         "de" : {
@@ -2801,6 +3031,26 @@
         }
       }
     },
+    "Favorite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorit"
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoriten"
+          }
+        }
+      }
+    },
     "Files" : {
       "localizations" : {
         "de" : {
@@ -2817,6 +3067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filter"
+          }
+        }
+      }
+    },
+    "Find or create a folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner suchen oder erstellen"
           }
         }
       }
@@ -3231,6 +3491,26 @@
         }
       }
     },
+    "Hide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausblenden"
+          }
+        }
+      }
+    },
+    "Hide Folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner ausblenden"
+          }
+        }
+      }
+    },
     "How to Update" : {
       "localizations" : {
         "de" : {
@@ -3277,6 +3557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bild nicht geladen"
+          }
+        }
+      }
+    },
+    "In %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@"
           }
         }
       }
@@ -3401,6 +3691,16 @@
         }
       }
     },
+    "Inside %@ in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ in %@."
+          }
+        }
+      }
+    },
     "Install Postern on your Apple Watch first: open the Watch app on this iPhone, then Available Apps." : {
       "localizations" : {
         "de" : {
@@ -3497,6 +3797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Es wird von jedem Gerät entfernt. Die E-Mails bleiben bei deinem Anbieter."
+          }
+        }
+      }
+    },
+    "Its mail moves to the trash." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Mails darin kommen in den Papierkorb."
           }
         }
       }
@@ -4111,6 +4421,16 @@
         }
       }
     },
+    "Move To…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben nach …"
+          }
+        }
+      }
+    },
     "Move or remove" : {
       "localizations" : {
         "de" : {
@@ -4171,6 +4491,16 @@
         }
       }
     },
+    "Move “%@” To" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ verschieben nach"
+          }
+        }
+      }
+    },
     "Moved to %@" : {
       "localizations" : {
         "de" : {
@@ -4211,12 +4541,42 @@
         }
       }
     },
+    "Moved “%@” into %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ nach %@ verschoben"
+          }
+        }
+      }
+    },
+    "Moved “%@” to the top level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ auf die oberste Ebene verschoben"
+          }
+        }
+      }
+    },
     "Move…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verschieben…"
+          }
+        }
+      }
+    },
+    "Moving to %@ in %@. The originals go to the trash." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nach %@ in %@ verschoben. Die Originale kommen in den Papierkorb."
           }
         }
       }
@@ -4301,12 +4661,72 @@
         }
       }
     },
+    "New Folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner"
+          }
+        }
+      }
+    },
+    "New Folder in Inbox…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner im Posteingang …"
+          }
+        }
+      }
+    },
+    "New Folder “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner „%@“"
+          }
+        }
+      }
+    },
+    "New Folder…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner …"
+          }
+        }
+      }
+    },
     "New Message" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neue E-Mail"
+          }
+        }
+      }
+    },
+    "New Subfolder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Unterordner"
+          }
+        }
+      }
+    },
+    "New Subfolder…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Unterordner …"
           }
         }
       }
@@ -4427,6 +4847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mit diesem iPhone ist keine Apple Watch gekoppelt."
+          }
+        }
+      }
+    },
+    "No Color" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Farbe"
           }
         }
       }
@@ -5411,6 +5841,16 @@
         }
       }
     },
+    "Purple" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lila"
+          }
+        }
+      }
+    },
     "Put back" : {
       "localizations" : {
         "de" : {
@@ -5671,6 +6111,16 @@
         }
       }
     },
+    "Remove Inbox from Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posteingang aus Favoriten entfernen"
+          }
+        }
+      }
+    },
     "Remove Mailbox" : {
       "localizations" : {
         "de" : {
@@ -5711,6 +6161,16 @@
         }
       }
     },
+    "Remove from Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Favoriten entfernen"
+          }
+        }
+      }
+    },
     "Remove from VIPs" : {
       "localizations" : {
         "de" : {
@@ -5727,6 +6187,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stern entfernen"
+          }
+        }
+      }
+    },
+    "Rename" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenennen"
+          }
+        }
+      }
+    },
+    "Rename Folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner umbenennen"
+          }
+        }
+      }
+    },
+    "Renamed to “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenannt in „%@“"
+          }
+        }
+      }
+    },
+    "Rename…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenennen …"
           }
         }
       }
@@ -6361,6 +6861,26 @@
         }
       }
     },
+    "Show Folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner zeigen"
+          }
+        }
+      }
+    },
+    "Show Hidden Folders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeblendete Ordner zeigen"
+          }
+        }
+      }
+    },
     "Show or hide the sidebar" : {
       "localizations" : {
         "de" : {
@@ -6951,6 +7471,16 @@
         }
       }
     },
+    "Tagged “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit „%@“ getaggt"
+          }
+        }
+      }
+    },
     "Tags" : {
       "localizations" : {
         "de" : {
@@ -7157,6 +7687,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese E-Mail ist noch nicht auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "That name is too long." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Name ist zu lang."
           }
         }
       }
@@ -7611,6 +8151,16 @@
         }
       }
     },
+    "There's already a folder with that name here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier gibt es schon einen Ordner mit diesem Namen."
+          }
+        }
+      }
+    },
     "This Evening" : {
       "localizations" : {
         "de" : {
@@ -7941,6 +8491,16 @@
         }
       }
     },
+    "Top Level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oberste Ebene"
+          }
+        }
+      }
+    },
     "Trash" : {
       "localizations" : {
         "de" : {
@@ -8157,6 +8717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unerwartete Antwort: %@"
+          }
+        }
+      }
+    },
+    "Unfavorite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorit entfernen"
           }
         }
       }
@@ -9557,6 +10127,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "weniger als eine Minute"
+          }
+        }
+      }
+    },
+    "“%@” and its %lld subfolders are deleted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ und %lld Unterordner werden gelöscht."
+          }
+        }
+      }
+    },
+    "“%@” and its subfolder are deleted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ und sein Unterordner werden gelöscht."
+          }
+        }
+      }
+    },
+    "“%@” is deleted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wird gelöscht."
+          }
+        }
+      }
+    },
+    "“%@” is hidden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist ausgeblendet"
           }
         }
       }

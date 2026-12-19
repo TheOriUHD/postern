@@ -86,6 +86,10 @@ final class MailModel {
     var openThread: ID? { didSet { if openThread != oldValue { openChanged() } } }
     private(set) var detail: ThreadDetailStore?
     var picker: PickerKind?
+    /// New folder, rename or move a folder (FolderManagement.swift).
+    var folderDialog: FolderDialog?
+    /// The folder whose Delete Folder question is showing.
+    var folderToDelete: Folder?
     var composing: ComposeRequest?
     /// Whose card is open, and from which message. Held here, not in the conversation:
     /// the conversation rebuilds as a message loads, which would close the card again.
@@ -437,15 +441,29 @@ final class MailModel {
     }
 
     func move(_ ids: Set<ID>, to folder: Folder) {
-        let list = Array(ids)
-        let cmd: MailCommand = switch folder.role {
-        case .inbox: .moveToInbox(threadIds: list)
-        case .archive: .archive(threadIds: list)
-        case .trash: .trash(threadIds: list)
-        case .spam: .spam(threadIds: list, spam: true)
-        default: .move(threadIds: list, folderId: folder.id)
+        guard !ids.isEmpty else { return }
+        FolderModel.rememberMoveTarget(folder.id)
+        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: ids.compactMap(thread))
+        if across {
+            // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
+            act([cmd])
+            let mailbox = store.mailbox(folder.mailboxId)?.title ?? ""
+            toasts.show(String(localized: "Moving to \(folder.name) in \(mailbox). The originals go to the trash."))
+            finished += 1
+        } else {
+            act([cmd], note: String(localized: "Moved to \(folder.name)"))
         }
-        act([cmd], note: String(localized: "Moved to \(folder.name)"))
+    }
+
+    /// Dropped on a mailbox row: that mailbox's inbox (not the conversations' own inbox).
+    func moveToInbox(_ ids: Set<ID>, of mailbox: Mailbox) {
+        guard !ids.isEmpty else { return }
+        let elsewhere = ids.compactMap(thread).contains { !$0.mailboxIds.contains(mailbox.id) }
+        if elsewhere, let inbox = store.folders.first(where: { $0.mailboxId == mailbox.id && $0.role == .inbox }) {
+            move(ids, to: inbox)
+        } else {
+            moveToInbox(ids)
+        }
     }
 
     func perform(_ action: String, on t: ThreadSummary) {

@@ -59,8 +59,8 @@ func isProxied(method, p string) bool {
 		switch n {
 		case 1:
 			return method == http.MethodPost // the Hub creates the folder at the provider
-		case 2:
-			return method == http.MethodPatch // folder prefs
+		case 2: // PATCH: folder prefs; PUT/DELETE: rename, move, delete at the provider
+			return method == http.MethodPatch || method == http.MethodPut || method == http.MethodDelete
 		}
 		return false
 	}

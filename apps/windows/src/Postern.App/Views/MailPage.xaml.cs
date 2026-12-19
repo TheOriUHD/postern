@@ -27,6 +27,7 @@ public sealed partial class MailPage : UserControl
     private readonly HashSet<string> _collapsed = [];
     private readonly List<NavItem> _nav = [];
     private NavItem? _currentNav;
+    private string? _followWait;
     private ThreadListQuery _query = new() { View = "inbox" };
     private string _listTitle = Loc.Get("MailNav_Inbox");
     private ThreadCollection? _threads;
@@ -271,16 +272,17 @@ public sealed partial class MailPage : UserControl
                     Query = new ThreadListQuery { View = "inbox", Mailbox = mb.Id },
                 });
                 if (!expanded) continue;
-                foreach (var f in state.FoldersOf(mb.Id))
+                // The folder tree (system folders, each with what is inside it, then the user's own); hidden ones when shown.
+                foreach (var (f, depth) in FolderModel.SidebarOrder(state.AllFolders.Where(f => f.MailboxId == mb.Id && (ShowHiddenFolders || !f.Hidden))))
                 {
-                    var depth = Math.Max(0, f.Path.Count(c => c == '/'));
                     var showUnread = FolderRoles.ShowsUnread(f.Role);
                     items.Add(new NavItem
                     {
-                        Kind = NavKind.Folder, Key = "folder:" + f.Id, MailboxId = mb.Id, Label = f.Name, Title = $"{f.Name} · {mb.Email}",
+                        Kind = NavKind.Folder, Key = "folder:" + f.Id, FolderId = f.Id, MailboxId = mb.Id, Label = f.Name, Title = $"{f.Name} · {mb.Email}",
                         Glyph = FolderGlyph(f.Role), Indent = new Thickness(14 + depth * 14, 0, 0, 0),
                         Unread = showUnread ? UnreadText(f.UnreadCount) : "",
                         Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null,
+                        Tint = string.IsNullOrEmpty(f.Color) ? null : Ui.Brush(f.Color), Dimmed = f.Hidden,
                     });
                 }
             }
@@ -313,12 +315,22 @@ public sealed partial class MailPage : UserControl
         AccountAvatar.Address = _s.State.User is { } me ? new Address { Name = me.Name, Email = me.Email } : null;
         UpdateListChrome();
         // The space, tag, folder or mailbox on screen was deleted (here or on another device): back to the Inbox.
-        if (_currentNav is { Kind: NavKind.Space or NavKind.Tag or NavKind.Folder or NavKind.Mailbox } gone && _nav.All(i => i.Key != gone.Key))
+        // A folder that was renamed or moved (new id on IMAP) is followed instead (MailPage.Folders.cs).
+        if (_currentNav is { Kind: NavKind.Space or NavKind.Tag or NavKind.Folder or NavKind.Favorite or NavKind.Mailbox } gone && _nav.All(i => i.Key != gone.Key))
         {
-            Log.Info($"nav: {gone.Kind} '{gone.Label}' is gone, showing the Inbox");
+            var follow = FollowFolder(gone);
+            if (follow == "")
+            {
+                if (_followWait != gone.Key) GiveUpFollowing(gone);
+                _followWait = gone.Key;
+                return;
+            }
+            _followWait = null;
+            Log.Info(follow is null ? $"nav: {gone.Kind} is gone, showing the Inbox" : $"nav: {gone.Kind} moved, following it");
             _currentNav = null;
-            DispatcherQueue.TryEnqueue(() => SelectNav("view:inbox"));
+            DispatcherQueue.TryEnqueue(() => SelectNav(follow ?? "view:inbox"));
         }
+        else RememberShownFolder();
     }
 
     private void SelectNav(string key)
@@ -346,6 +358,7 @@ public sealed partial class MailPage : UserControl
             _search.Text = "";
         }
         _currentNav = item;
+        RememberShownFolder();
         _query = item.Query;
         _listTitle = item.Title;
         _ = ReloadListAsync(keepSelection: false);

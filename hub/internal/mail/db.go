@@ -259,6 +259,10 @@ func (m *mailboxRow) api() Mailbox {
 	if m.Paused {
 		out.Status = StatusPaused
 	}
+	out.FolderDelete = provider.FolderMailToTrash
+	if m.Provider == string(provider.KindGmail) || (m.Config.IMAP != nil && isGmailIMAPHost(m.Config.IMAP.Host)) {
+		out.FolderDelete = provider.FolderMailKept
+	}
 	if m.BackfillDone {
 		out.Backfill.Progress = 1
 	}
@@ -816,4 +820,11 @@ func (s *Service) myAddresses(ctx context.Context, q querier, userID string) (ma
 		out[a] = true
 	}
 	return out, nil
+}
+
+// isGmailIMAPHost reports whether an IMAP host is Gmail's (deleting a folder
+// there removes a label; the mail stays in All Mail).
+func isGmailIMAPHost(h string) bool {
+	h = strings.ToLower(strings.TrimSuffix(h, "."))
+	return h == "imap.gmail.com" || h == "imap.googlemail.com" || strings.HasSuffix(h, ".gmail.com")
 }

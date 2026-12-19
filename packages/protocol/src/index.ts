@@ -650,7 +650,12 @@ export interface Mailbox {
   imap?: ServerConfig; // password mailboxes
   smtp?: ServerConfig;
   username?: string;
+  /** What deleting a folder does with its mail: "trash" (moved to the trash; Outlook: the folder goes
+   *  to Deleted Items) or "keep" (Gmail: only the label goes, the mail stays in All Mail). */
+  folderDelete?: FolderDeleteMail;
 }
+
+export type FolderDeleteMail = "trash" | "keep";
 
 /** POST /api/v1/mailboxes/discover → DiscoverResult */
 export interface DiscoverRequest {
@@ -863,10 +868,26 @@ export interface Folder {
   favorite: boolean;
   hidden: boolean;
   sortOrder: number;
+  /** Optional hex colour chosen by the user ("" or absent = none). */
+  color?: string;
 }
 /** GET /api/v1/folders → {folders} (all mailboxes) */
-/** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider) */
-/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?} → Folder */
+/** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider; 409 when the
+ *  parent already has a folder with that name). Folders go at the top, under custom folders, or (not
+ *  on Gmail) under the inbox. */
+/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?, color?} → Folder (prefs, synced to every device) */
+/** PUT /api/v1/folders/{id} {name?, parentId?: ID | null} → Folder. Renames and/or moves a custom folder
+ *  with its subfolders (null = top level). IMAP folders get a NEW id (it follows the name): switch to the
+ *  returned id. Prefs and rules follow. 400 for system folders, 409 for a name clash. */
+/** DELETE /api/v1/folders/{id} → {deletedIds: ID[]}. Deletes a custom folder and its subfolders; the mail
+ *  goes as Mailbox.folderDelete says. */
+export interface UpdateFolderRequest {
+  name?: string;
+  parentId?: ID | null;
+}
+export interface DeleteFolderResult {
+  deletedIds: ID[];
+}
 
 export interface Tag {
   id: ID;
@@ -1121,6 +1142,7 @@ export type Command =
   | { id: string; type: "thread.trash"; threadIds: ID[] }
   | { id: string; type: "thread.spam"; threadIds: ID[]; spam: boolean }
   | { id: string; type: "thread.delete"; threadIds: ID[] } // permanent; only for threads in trash/spam
+  /** A folder of another mailbox: each message is copied there and the original goes to its trash (async). */
   | { id: string; type: "thread.move"; threadIds: ID[]; folderId: ID }
   | { id: string; type: "thread.tag"; threadIds: ID[]; tagId: ID; add: boolean }
   | { id: string; type: "thread.snooze"; threadIds: ID[]; until: ISODate | null }
@@ -1859,6 +1881,7 @@ export interface FolderPref {
   favorite: boolean;
   hidden: boolean;
   sortOrder: number;
+  color?: string;
 }
 
 /** GET /api/v1/vault/mailboxes (native/desktop device sessions only) → {mailboxes}.
@@ -2262,6 +2285,8 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "GET", path: "/api/v1/folders", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/folders", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/tags", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/tags", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/tags/{id}", access: "authed", owner: "mail" },

@@ -246,11 +246,14 @@ func (u *User) DeleteMailbox(name string) error {
 	return nil
 }
 
-// RenameMailbox renames a mailbox (children are not renamed).
+// RenameMailbox renames a mailbox and the mailboxes below it (RFC 3501
+// 6.3.5).
 func (u *User) RenameMailbox(oldName, newName string) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	newName = normalizeName(strings.TrimRight(newName, string(u.store.delim())))
+	delim := string(u.store.delim())
+	newName = normalizeName(strings.TrimRight(newName, delim))
+	oldName = normalizeName(oldName)
 	mbox, err := u.mailboxLocked(oldName)
 	if err != nil {
 		return err
@@ -258,11 +261,23 @@ func (u *User) RenameMailbox(oldName, newName string) error {
 	if u.mailboxes[newName] != nil {
 		return &imap.Error{Type: imap.StatusResponseTypeNo, Code: imap.ResponseCodeAlreadyExists, Text: "Mailbox already exists"}
 	}
-	mbox.mu.Lock()
-	mbox.name = newName
-	mbox.mu.Unlock()
-	u.mailboxes[newName] = mbox
-	delete(u.mailboxes, normalizeName(oldName))
+	if strings.HasPrefix(newName, oldName+delim) {
+		return &imap.Error{Type: imap.StatusResponseTypeNo, Code: imap.ResponseCodeCannot, Text: "Can't move a mailbox into itself"}
+	}
+	moves := map[string]*Mailbox{oldName: mbox}
+	for n, m := range u.mailboxes {
+		if strings.HasPrefix(n, oldName+delim) {
+			moves[n] = m
+		}
+	}
+	for n, m := range moves {
+		nn := newName + strings.TrimPrefix(n, oldName)
+		m.mu.Lock()
+		m.name = nn
+		m.mu.Unlock()
+		delete(u.mailboxes, n)
+		u.mailboxes[nn] = m
+	}
 	return nil
 }
 

@@ -144,6 +144,7 @@ struct MailWindow: View {
         .overlay { ToastOverlay() }
         .overlay { MailBannerOverlay() }
         .sheet(item: $model.picker) { kind in PickerSheet(model: model, kind: kind) }
+        .folderDialogs(model)
         .sheet(isPresented: $model.paletteShown) { CommandPalette(model: model) }
         .sheet(isPresented: $model.helpShown) { ShortcutsHelp(model: model) }
         .sheet(isPresented: $model.subscriptionsShown) { SubscriptionsSheet(model: model) }
@@ -413,16 +414,30 @@ struct MailToolbar: CustomizableToolbarContent {
 
         ToolbarItem(id: "move", placement: .primaryAction) {
             Menu {
-                // Only the selection's own mailboxes: a folder elsewhere would refuse them.
-                let own = model.mailboxes(of: model.selection)
-                ForEach(model.store.mailboxes.filter { own.isEmpty || own.contains($0.id) }) { mb in
-                    Section(own.count > 1 ? mb.title : "") {
-                        ForEach(model.store.folderTree(mailbox: mb.id).map(\.folder).filter { $0.selectable && ![.drafts, .sent, .all, .starred, .important].contains($0.role) }) { f in
+                let recent = FolderModel.recentTargets(FolderModel.readRecents(), in: model.store.folders)
+                if !recent.isEmpty {
+                    Section("Recent") {
+                        ForEach(recent) { f in
+                            let title: String = model.store.mailboxes.count > 1 ? "\(f.path) – \(model.store.mailbox(f.mailboxId)?.title ?? "")" : f.path
+                            Button(title) {
+                                model.move(model.selection, to: f)
+                            }
+                        }
+                    }
+                }
+                // Every mailbox: moving to another one copies the mail there (the Hub does it).
+                ForEach(model.store.mailboxes) { mb in
+                    Section(model.store.mailboxes.count > 1 ? mb.title : "") {
+                        ForEach(model.store.folderTree(mailbox: mb.id).map(\.folder).filter(FolderModel.isMoveTarget)) { f in
                             Button(f.path) { model.move(model.selection, to: f) }
                         }
                     }
                 }
                 Divider()
+                Button("New Folder…") {
+                    let home = model.selectedThreads.first?.mailboxIds.first ?? model.store.mailboxes.first?.id
+                    if let home { model.folderDialog = .create(mailboxId: home, parentId: nil, moving: model.selection) }
+                }
                 Button("Other Folder…") { model.picker = .move(model.selection) }
             } label: {
                 Label("Move", systemImage: "folder")

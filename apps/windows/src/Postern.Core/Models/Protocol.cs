@@ -147,6 +147,11 @@ public sealed record Mailbox
     public ServerConfig? Imap { get; init; }
     public ServerConfig? Smtp { get; init; }
     public string? Username { get; init; }
+    /// <summary>
+    /// What deleting a folder does with its mail: "trash" (moved to the trash) or "keep" (Gmail: only
+    /// the label goes, the conversations stay in All Mail). Missing means "trash".
+    /// </summary>
+    public string? FolderDelete { get; init; }
 }
 
 public sealed record Space
@@ -186,6 +191,25 @@ public sealed record Folder
     public bool Favorite { get; init; }
     public bool Hidden { get; init; }
     public int SortOrder { get; init; }
+    /// <summary>Hex colour chosen by the user; null or "" for none.</summary>
+    public string? Color { get; init; }
+}
+
+/// <summary>A folder's synced preferences (change feed entity "folderPref", PATCH /api/v1/folders/{id}).</summary>
+public sealed record FolderPref
+{
+    public string Id { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public bool Favorite { get; init; }
+    public bool Hidden { get; init; }
+    public int SortOrder { get; init; }
+    public string? Color { get; init; }
+}
+
+/// <summary>DELETE /api/v1/folders/{id} → the folder and its subfolders that went.</summary>
+public sealed record DeleteFolderResult
+{
+    public List<string> DeletedIds { get; init; } = [];
 }
 
 public sealed record Tag
@@ -377,6 +401,8 @@ public sealed record Bootstrap
     public List<Folder> Folders { get; init; } = [];
     public List<Space> Spaces { get; init; } = [];
     public List<Tag> Tags { get; init; } = [];
+    /// <summary>Favourite, hidden, order and colour of folders (the folders carry them too; these win).</summary>
+    public List<FolderPref> FolderPrefs { get; init; } = [];
 }
 
 public sealed record ChangesPage

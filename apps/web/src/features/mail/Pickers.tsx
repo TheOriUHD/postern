@@ -1,6 +1,6 @@
-import type { ID } from "@postern/protocol";
+import type { Folder, ID } from "@postern/protocol";
 import { Command } from "cmdk";
-import { Check, Folder, Plus } from "lucide-react";
+import { Check, Folder as FolderIcon, FolderPlus, Plus } from "lucide-react";
 import { Dialog as RDialog } from "radix-ui";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +12,8 @@ import { plural, t } from "../../lib/i18n";
 import { COLOR_SWATCHES } from "../settings/common";
 import { WhenPicker } from "../compose/WhenPicker";
 import { useThreadActions } from "./actions";
+import { isMoveTarget, readRecents, recentTargets } from "./folderModel";
+import { FolderDialogs, folderUi, useFolderOps } from "./FolderMenu";
 import { refocusMail } from "./focus";
 import { wordPrefixScore } from "./searchModel";
 
@@ -32,36 +34,78 @@ function Shell({ title, children, onClose }: { title: string; children: React.Re
 function MovePicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
   const mc = useMC();
   const actions = useThreadActions();
+  const ops = useFolderOps();
   const folders = useSorted("folder");
-  const mailboxes = useCollection("mailbox");
-  const mbIds = useMemo(() => new Set(ids.flatMap((id) => mc.store.get("thread", id)?.mailboxIds ?? [])), [ids, mc]);
-  const groups = [...mailboxes.values()].filter((m) => mbIds.has(m.id) || !mbIds.size);
+  const folderMap = useCollection("folder");
+  const mailboxes = useSorted("mailbox");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [recents] = useState(readRecents);
+  // The conversations' own mailboxes first; the others follow (moving there copies the mail over).
+  const own = useMemo(() => new Set(ids.flatMap((id) => mc.store.get("thread", id)?.mailboxIds ?? [])), [ids, mc]);
+  const groups = useMemo(() => [...mailboxes].sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id))), [mailboxes, own]);
+  const recent = useMemo(() => recentTargets(recents, folderMap), [recents, folderMap]);
+  const home = groups.find((m) => own.has(m.id)) ?? groups[0];
+  const name = q.trim();
+  const exact = !!home && folders.some((f) => f.mailboxId === home.id && !f.parentId && f.name.toLowerCase() === name.toLowerCase());
+  const byId = new Map(mailboxes.map((m) => [m.id, m]));
+  const move = (folderId: ID) => {
+    actions.move(ids, folderId);
+    onDone();
+  };
+  const create = async () => {
+    if (!home || busy) return;
+    if (!name) {
+      // No name typed yet: ask for one, then move there.
+      onDone();
+      folderUi.set({ dialog: { kind: "create", mailboxId: home.id, then: (f) => actions.move(ids, f.id) } });
+      return;
+    }
+    setBusy(true);
+    try {
+      const f = await ops.create(home.id, name);
+      move(f.id);
+    } catch (e) {
+      toast.error(t("Couldn't create the folder. {reason}", { reason: errorText(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const item = (f: Folder, key: string) => {
+    const mb = byId.get(f.mailboxId);
+    return (
+      <Command.Item key={key} value={`${key} ${f.path} ${mb?.email ?? ""}`} className="cmdk-item" onSelect={() => move(f.id)}>
+        <span className="dot" style={{ "--dot": mb?.color } as React.CSSProperties} />
+        <FolderIcon className="cmdk-icon" style={f.color ? { color: f.color } : undefined} />
+        <span style={{ flex: 1, minWidth: 0 }}>{f.path}</span>
+        {key.startsWith("recent") && mailboxes.length > 1 && <span className="cmdk-meta">{mb?.email}</span>}
+      </Command.Item>
+    );
+  };
   return (
-    <Command className="cmdk" label={t("Move to folder")} loop filter={wordPrefixScore}>
-      <Command.Input className="cmdk-input" placeholder={t("Move to folder…")} autoFocus />
+    <Command className="cmdk" label={t("Move to folder")} loop filter={(value, search) => (value.startsWith("new-folder") ? 1 : wordPrefixScore(value, search))}>
+      <Command.Input className="cmdk-input" placeholder={t("Move to folder…")} autoFocus value={q} onValueChange={setQ} />
       <Command.List className="cmdk-list">
         <Command.Empty className="cmdk-empty">{t("No folder with that name")}</Command.Empty>
+        {recent.length > 0 && !name && (
+          <Command.Group heading={t("Recent")} className="cmdk-group">
+            {recent.map((f) => item(f, `recent:${f.id}`))}
+          </Command.Group>
+        )}
         {groups.map((mb) => (
-          <Command.Group key={mb.id} heading={mb.email} className="cmdk-group">
-            {folders
-              .filter((f) => f.mailboxId === mb.id && f.selectable && !["drafts", "sent", "all", "starred"].includes(f.role))
-              .map((f) => (
-                <Command.Item
-                  key={f.id}
-                  value={`${f.path} ${mb.email}`}
-                  className="cmdk-item"
-                  onSelect={() => {
-                    actions.move(ids, f.id);
-                    onDone();
-                  }}
-                >
-                  <span className="dot" style={{ "--dot": mb.color } as React.CSSProperties} />
-                  <Folder className="cmdk-icon" />
-                  <span>{f.path}</span>
-                </Command.Item>
-              ))}
+          <Command.Group key={mb.id} heading={own.has(mb.id) || !own.size ? mb.email : t("{email} (copies the mail there)", { email: mb.email })} className="cmdk-group">
+            {folders.filter((f) => f.mailboxId === mb.id && isMoveTarget(f)).map((f) => item(f, f.id))}
           </Command.Group>
         ))}
+        {home && !exact && (
+          <Command.Group className="cmdk-group">
+            <Command.Item value="new-folder" className="cmdk-item" disabled={busy} onSelect={() => void create()}>
+              <FolderPlus className="cmdk-icon" />
+              <span style={{ flex: 1, minWidth: 0 }}>{name ? t("New folder “{name}”", { name }) : t("New folder…")}</span>
+              {mailboxes.length > 1 && <span className="cmdk-meta">{home.email}</span>}
+            </Command.Item>
+          </Command.Group>
+        )}
       </Command.List>
     </Command>
   );
@@ -119,6 +163,15 @@ function TagPicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
 }
 
 export function Pickers() {
+  return (
+    <>
+      <FolderDialogs />
+      <PickerShell />
+    </>
+  );
+}
+
+function PickerShell() {
   const picker = ui.useStore((s) => s.picker);
   const actions = useThreadActions();
   if (!picker) return null;

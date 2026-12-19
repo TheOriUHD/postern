@@ -46,6 +46,9 @@ var ownEntities = map[string]bool{
 var mailEntities = map[string]bool{
 	"mailbox": true, "identity": true, "space": true, "tag": true, "split": true,
 	"folderPref": true, "mark": true, "sender": true,
+	// folder: not stored; a structural change wakes the mailbox's sync
+	// (mail-core folderHint) so renames and deletes show up at once.
+	"folder": true,
 }
 
 // ownListKeys maps bootstrap array keys to client_mirror entities.

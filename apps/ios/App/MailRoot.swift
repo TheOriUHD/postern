@@ -137,6 +137,7 @@ private struct MailColumns: View {
         .sheet(item: $model.picker) { picker in
             PickerSheet(model: model, picker: picker)
         }
+        .folderDialogs(model)
         .sheet(isPresented: $model.showingSettings) {
             SettingsView(model: model)
         }

@@ -57,7 +57,7 @@ once, and the change is reverted if the Hub refuses it.
 | Mark read / unread, star, pin, mute (mute archives) | Seen | |
 | Snooze (presets, typed time "tomorrow 9am", date picker), unsnooze | Seen | Appeared in Snoozed |
 | Follow-up reminder (presets, custom), remove | Seen | Appeared in Follow-Ups |
-| Move to folder (filterable picker, toolbar menu) | Built | The toolbar button is in the customise palette, not the default set |
+| Move to folder (filterable picker, toolbar menu) | Built | Recent folders first, every mailbox (other mailboxes copy the mail there), New Folder… in both. The toolbar button is in the customise palette, not the default set |
 | Tags: add/remove, create and apply | Seen | IMAP keyword `$mc_clients` set on the message |
 | Bulk actions on a multi-selection (⇧/⌘-click, Select All) | Seen | Multi-selection pane with actions |
 | Mark unread from here, trash one message, VIP, block sender (confirmation) | Built | Per-message menu. UI test: `testScreenerVipAndBlock` |
@@ -66,6 +66,7 @@ once, and the change is reverted if the Hub refuses it.
 | Calendar invite card with Going / Maybe / Can't Go | Built | UI test: `testInviteRSVP` |
 | Swipe actions from the account's swipe settings | Built | UI test: `testSwipeLeftArchives` |
 | Drag conversations onto folders, tags, Inbox, Archive, Trash, Junk, Snoozed, Starred | Built | Drop targets highlight. UI test: `testDragConversationOntoSidebarArchive` |
+| Folder management: new folder/subfolder, rename, move (sheet or drag onto a folder/mailbox), colour, favorites section, hide/show hidden, delete with confirmation | Built | Sidebar context menus (FolderManagement.swift); cross-mailbox moves copy via the Hub. Not yet driven by a UI test |
 | Context menus on rows, messages, attachments, sidebar | Built | UI test: `testContextMenuArchiveAndUndo`, `testAttachmentQuickLookSaveAndDragOut` |
 
 ## Reading
