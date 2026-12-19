@@ -92,9 +92,17 @@ struct ThreadListView: View {
 
     private var multipleMailboxes: Bool { model.store.mailboxes.count > 1 }
 
+    /// "No reply yet" sits on the unfiltered Inbox only.
+    private var showsNudges: Bool {
+        model.sidebar == .inbox && model.activeSearch == nil && model.split == nil && model.nudges.enabled && !model.nudges.nudges.isEmpty
+    }
+
     private func threadList(_ list: ThreadListStore) -> some View {
         let pinned = model.query.view == "inbox" && list.threads.contains(where: \.pinned)
         return List(selection: $model.selection) {
+            if showsNudges {
+                NudgesSection(model: model, nudges: model.nudges)
+            }
             if pinned {
                 Section("Pinned") { rows(list.threads.filter(\.pinned)) }
                 Section("Everything Else") { rows(list.threads.filter { !$0.pinned }) }

@@ -228,6 +228,7 @@ struct MailWindow: View {
         case .deleteForever(let ids): ids.count == 1 ? String(localized: "Delete this conversation forever?") : String(localized: "Delete \(ids.count) conversations forever?")
         case .unsubscribe: String(localized: "Unsubscribe from this mailing list?")
         case .block(let email): String(localized: "Block \(email)?")
+        case .cleanUp(_, let n): n == 1 ? String(localized: "Move 1 message to Trash?") : String(localized: "Move \(n) messages to Trash?")
         case nil: ""
         }
     }
@@ -237,6 +238,7 @@ struct MailWindow: View {
         case .deleteForever: String(localized: "This can't be undone.")
         case .unsubscribe(_, let m): String(localized: "Postern asks \(m.from.email) to stop sending to you, and archives this conversation.")
         case .block: String(localized: "Their mail goes straight to Junk from now on. You can unblock them in Settings.")
+        case .cleanUp(_, let n): n == 1 ? String(localized: "Its text is quoted in a later message.") : String(localized: "Their text is quoted in later messages.")
         }
     }
 
@@ -249,6 +251,8 @@ struct MailWindow: View {
             Button("Unsubscribe and Archive") { model.unsubscribe(t) }
         case .block(let email):
             Button("Block", role: .destructive) { model.block(email) }
+        case .cleanUp(let id, _):
+            Button("Move to Trash", role: .destructive) { model.cleanUp(id) }
         }
         Button("Cancel", role: .cancel) {}
     }

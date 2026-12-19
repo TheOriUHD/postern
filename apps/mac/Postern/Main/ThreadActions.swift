@@ -66,6 +66,10 @@ struct ThreadActionsMenu: View {
             Divider()
             Button(pinned ? "Unpin" : "Pin to Top of Inbox", systemImage: pinned ? "pin.slash" : "pin") { model.togglePin(ids) }
             Button(muted ? "Unmute" : "Mute Conversation", systemImage: muted ? "bell" : "bell.slash") { model.toggleMute(ids) }
+            if ids.count == 1, let id = ids.first, model.canCleanUp(id) {
+                Divider()
+                Button("Clean Up Conversation…", systemImage: "sparkles") { model.startCleanUp(id) }
+            }
         }
     }
 }
