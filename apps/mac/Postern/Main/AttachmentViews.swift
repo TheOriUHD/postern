@@ -30,6 +30,9 @@ final class AttachmentFiles {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent(name)
             try data.write(to: url, options: .atomic)
+            // From the internet: Gatekeeper and Office Protected View apply when it is opened,
+            // and the flag travels with Save to Downloads, Save As and drag-out copies.
+            Quarantine.mark(url)
             return url
         }
         inFlight[a.id] = task

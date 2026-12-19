@@ -554,6 +554,9 @@ public sealed partial class MailPage
                 await _s.Api!.DownloadAttachmentAsync(a.Id, fs);
             File.Move(tmp, path, true);
         }
+        // From the internet (also for a file cached before the mark was written): SmartScreen and
+        // Office Protected View apply when it is opened.
+        Postern.Core.Desktop.MarkOfTheWeb.Apply(path);
         return await StorageFile.GetFileFromPathAsync(path);
     }
 
@@ -619,6 +622,7 @@ public sealed partial class MailPage
         {
             await using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
                 await _s.Api!.DownloadAttachmentAsync(a.Id, stream);
+            Postern.Core.Desktop.MarkOfTheWeb.Apply(path);
             Log.Info("attachment: saved as " + Path.GetExtension(path));
             ShowNote(Loc.Format("MailRead_SavedFile", Path.GetFileName(path)));
         }
@@ -662,8 +666,9 @@ public sealed partial class MailPage
                 var path = Path.Combine(dir, name);
                 for (var i = 2; File.Exists(path); i++)
                     path = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(name)} ({i}){Path.GetExtension(name)}");
-                await using var fs = File.Create(path);
-                await _s.Api!.DownloadAttachmentAsync(a.Id, fs);
+                await using (var fs = File.Create(path))
+                    await _s.Api!.DownloadAttachmentAsync(a.Id, fs);
+                Postern.Core.Desktop.MarkOfTheWeb.Apply(path);
                 saved++;
             }
             catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
