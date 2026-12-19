@@ -1,0 +1,211 @@
+---
+import Site from './Site.astro';
+import Icon from './Icon.astro';
+import Install from './Install.astro';
+
+const systems = [
+  { id: 'macos', name: 'Mac', icon: 'brand-apple-filled', requires: 'macOS 15 or later',
+    files: [['macos-universal-dmg', 'Apple silicon and Intel', '.dmg']],
+    instructions: ['Open the disk image and drag Postern to Applications.', 'Open Postern and sign in to your Hub. The app is signed and notarized.', 'Keep Postern in Applications so it can update itself.'] },
+  { id: 'windows', name: 'Windows', icon: 'brand-windows-filled', requires: 'Windows 10 version 1809 or later, or Windows 11',
+    files: [['windows-x64-setup','Windows x64','.exe'], ['windows-arm64-setup','Windows ARM64','.exe']],
+    instructions: ['Choose the installer for your processor. It installs for your account without admin rights.', 'The installer is not yet code-signed. Windows may show a security warning. Verify the download before running it.', 'Open Postern and sign in to your Hub. Postern updates itself.'] },
+  { id: 'linux', name: 'Linux', icon: 'brand-linux', requires: 'Debian, Ubuntu or any distribution with AppImage support',
+    files: [['linux-x64-deb','Debian or Ubuntu x86-64','.deb'], ['linux-arm64-deb','Debian or Ubuntu ARM64','.deb'], ['linux-x64-appimage','Any distribution x86-64','AppImage'], ['linux-arm64-appimage','Any distribution ARM64','AppImage']],
+    instructions: ['The Linux app runs the web app in a desktop window with a tray icon, system notifications and support for mailto: links.', 'For a .deb, run sudo apt install ./Postern*.deb in the download folder. For an AppImage, run chmod +x Postern*.AppImage and open it.', 'Sign in to your Hub.'] },
+];
+
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'de' };
+const p = lang === 'de' ? '/de' : '';
+const docs = lang === 'de' ? 'https://docs.posternmail.app/de/' : 'https://docs.posternmail.app/';
+const L = lang === 'de' ? {
+  title: 'Postern laden', desc: 'Postern für Mac, Windows, Linux, iPhone, iPad und Apple Watch laden und deinen eigenen Hub einrichten.',
+  h1: 'Postern laden', leadA: 'Kostenlos für deine eigene Mail, auch für die Arbeit. Deine Apps verbinden sich mit einem ', hub: 'Postern-Hub', leadB: '.',
+  options: 'Download-Möglichkeiten', desktop: 'Desktop', mobile: 'Smartphone', apps: 'Desktop-Apps', os: 'Betriebssystem', for: 'Postern für', get: 'Laden', how: 'Installationsanleitung',
+  beta: 'Postern ist in der Beta. Mach ein Backup von deinem Hub.', notes: 'Versionshinweise', guide: 'Über die Apps', build: 'Aus dem Quellcode bauen',
+  mobileH: 'iPhone, iPad und Apple Watch', mobileAlt: 'Der Postern-Posteingang auf dem iPhone',
+  m1: 'Scanne einen QR-Code auf einem angemeldeten Gerät. Lies offline, sperre deinen Posteingang mit Face ID oder archiviere E-Mails direkt aus der Mitteilung.',
+  m2: 'Mit der Watch-App antwortest du per Diktat, archivierst und stellst zurück. Sie meldet sich über dein iPhone an.',
+  store: 'Im App Store laden', storeUrl: 'https://apps.apple.com/de/app/id6843372124', req: 'iOS und iPadOS 16.4 oder neuer. watchOS 11 oder neuer.',
+  android1: 'Die Android-App ist in der Beta. Vorerst kannst du sie ', android2: 'aus dem Quellcode bauen', android3: '. Sie ist noch nicht bei Google Play.',
+  web1: 'Die ', web2: 'Web-App', web3: ' gehört zu deinem Hub. Öffne die Adresse des Hubs im Browser und melde dich an. Kein Download nötig.',
+  plusH: 'Postern+ oder eigener Hub', plusT: 'Lieber keinen Server betreiben? Mit Postern+ hosten wir deinen Hub. Wähle in der App „Weiter mit Postern+“.', plusA: 'Mehr über Postern+',
+  version: 'Version',
+} : {
+  title: 'Download Postern', desc: 'Get Postern for Mac, Windows, Linux, iPhone, iPad and Apple Watch, and set up your own Hub.',
+  h1: 'Download Postern', leadA: 'Free for your own mail, including work. You’ll need a ', hub: 'Postern Hub', leadB: ' to connect your apps.',
+  options: 'Download options', desktop: 'Desktop', mobile: 'Mobile', apps: 'Desktop apps', os: 'Operating system', for: 'Postern for', get: 'Download', how: 'Installation instructions',
+  beta: 'Postern is in beta. Keep a backup of your Hub.', notes: 'Release notes', guide: 'App guide', build: 'Build from source',
+  mobileH: 'iPhone, iPad and Apple Watch', mobileAlt: 'The Postern inbox on iPhone',
+  m1: 'Scan a QR code from a signed-in device. Read offline, lock your inbox with Face ID or archive mail straight from a notification.',
+  m2: 'The companion Watch app lets you reply by dictation, archive and snooze. It signs in through your iPhone.',
+  store: 'Download on the App Store', storeUrl: 'https://apps.apple.com/app/id6843372124', req: 'iOS and iPadOS 16.4 or later. watchOS 11 or later.',
+  android1: 'The Android app is in beta. For now, you can ', android2: 'build it from source', android3: '. It’s not on Google Play yet.',
+  web1: 'The ', web2: 'web app', web3: ' comes with your Hub. Open the Hub address in your browser and sign in. No download needed.',
+  plusH: 'Postern+ or your own Hub', plusT: 'Rather not run a server? With Postern+ we host your Hub. Choose “Continue with Postern+” in any app.', plusA: 'About Postern+',
+  version: 'Version',
+};
+if (lang === 'de') {
+  const de: Record<string, [string, string[], string[]]> = {
+    macos: ['macOS 15 oder neuer', ['Apple Silicon und Intel'], ['Öffne das Disk-Image und zieh Postern in den Ordner Programme.', 'Öffne Postern und melde dich bei deinem Hub an. Die App ist signiert und notarisiert.', 'Lass Postern im Ordner Programme, damit es sich selbst aktualisieren kann.']],
+    windows: ['Windows 10 Version 1809 oder neuer, oder Windows 11', ['Windows x64', 'Windows ARM64'], ['Wähle das Installationsprogramm für deinen Prozessor. Es installiert für dein Benutzerkonto, ohne Adminrechte.', 'Das Installationsprogramm ist noch nicht codesigniert. Windows kann eine Sicherheitswarnung zeigen. Prüfe den Download, bevor du ihn ausführst.', 'Öffne Postern und melde dich bei deinem Hub an. Postern aktualisiert sich selbst.']],
+    linux: ['Debian, Ubuntu oder jede Distribution mit AppImage-Unterstützung', ['Debian oder Ubuntu x86-64', 'Debian oder Ubuntu ARM64', 'Jede Distribution x86-64', 'Jede Distribution ARM64'], ['Die Linux-App ist die Web-App in einem Desktop-Fenster, mit Symbol im Infobereich, Systembenachrichtigungen und mailto:-Links.', 'Für ein .deb führst du im Download-Ordner sudo apt install ./Postern*.deb aus. Für ein AppImage führst du chmod +x Postern*.AppImage aus und öffnest es.', 'Melde dich bei deinem Hub an.']],
+  };
+  for (const system of systems) {
+    const [requires, names, instructions] = de[system.id];
+    system.requires = requires;
+    system.instructions = instructions;
+    system.files.forEach((file, i) => { file[1] = names[i]; });
+  }
+}
+---
+<Site title={L.title} description={L.desc} sky lang={lang}>
+  <div class="wrap download-head intro center">
+    <h1>{L.h1}</h1>
+    <p class="lead">{L.leadA}<a href="#hub">{L.hub}</a>{L.leadB}</p>
+    <nav aria-label={L.options}>
+      <a href="#desktop"><Icon name="device-desktop"/> {L.desktop}</a>
+      <a href="#mobile"><Icon name="device-mobile"/> {L.mobile}</a>
+      <a href="#hub"><Icon name="server"/> Hub</a>
+    </nav>
+  </div>
+  <section id="desktop" class="wrap downloads" aria-label={L.apps}>
+    <div class="picker" role="group" aria-label={L.os}>
+      {systems.map(({id,name,icon},i) => <button data-os={id} aria-pressed={i===0} aria-controls={'os-'+id}><Icon name={icon} size={22} />{name}</button>)}
+    </div>
+    {systems.map(({id,name,requires,files,instructions},i) => <div id={'os-'+id} hidden={i!==0} class="builds">
+      <h2>{L.for} {name}</h2>
+      <p>{requires}</p>
+      <div class="options">
+        {files.map(([slug,arch,type]) => <a href={'https://updates.posternmail.app/download/'+slug} data-release={slug}>
+          <span>{arch}<small>{type}<span class="size"></span></small></span>
+          <span class="button primary compact"><Icon name="download" size={17}/> {L.get}</span>
+        </a>)}
+      </div>
+      <details>
+        <summary>{L.how} <Icon name="chevron-down" size={18}/></summary>
+        <ol>{instructions.map(line => <li>{line}</li>)}</ol>
+      </details>
+    </div>)}
+    <p class="status"><span data-version></span>{L.beta}</p>
+  </section>
+  <div class="extra wrap">
+    <a class="link" href={docs+'updates/'}>{L.notes} <Icon name="arrow-up-right" size={16}/></a>
+    <a class="link" href={docs+'apps/'}>{L.guide} <Icon name="arrow-up-right" size={16}/></a>
+    <a class="link" href={docs+'development/'}>{L.build} <Icon name="arrow-up-right" size={16}/></a>
+  </div>
+  <section id="mobile" class="wrap section mobile">
+    <div class="mobile-art"><img src="/img/app-iphone.webp" alt={L.mobileAlt} width="600" height="1304" loading="lazy" /></div>
+    <div class="store">
+      <h2>{L.mobileH}</h2>
+      <p>{L.m1}</p>
+      <p>{L.m2}</p>
+      <a class="button ink" href={L.storeUrl}><Icon name="brand-apple-filled"/> {L.store}</a>
+      <p class="status">{L.req}</p>
+    </div>
+  </section>
+  <div class="wrap more-platforms">
+    <section id="android"><Icon name="brand-android" size={28}/><h2>Android</h2><p>{L.android1}<a href={docs+'development/'}>{L.android2}</a>{L.android3}</p></section>
+    <section id="web"><Icon name="world" size={28}/><h2>Web</h2><p>{L.web1}<a href={docs+'apps/'}>{L.web2}</a>{L.web3}</p></section>
+  </div>
+  <div class="wrap plus-choice">
+    <div><h2>{L.plusH}</h2><p>{L.plusT}</p></div>
+    <a class="button" href={p+'/plus/'}>{L.plusA} <Icon name="arrow-right" size={18}/></a>
+  </div>
+  <Install id="hub" lang={lang} />
+</Site>
+<script>
+  const options = [...document.querySelectorAll<HTMLButtonElement>('[data-os]')];
+  function pick(os: string) {
+    options.forEach(button => {
+      const selected = os === button.dataset.os;
+      button.setAttribute('aria-pressed',String(selected));
+      document.getElementById(`os-${button.dataset.os}`)!.hidden = !selected;
+    });
+  }
+  function followHash() {
+    const os = location.hash.slice(1);
+    if (!options.some(button => button.dataset.os === os)) return false;
+    pick(os);
+    document.getElementById('desktop')!.scrollIntoView();
+    return true;
+  }
+  if (!followHash()) {
+    const platform = navigator.userAgent;
+    pick(/Windows/i.test(platform) ? 'windows' : /Linux/i.test(platform) && !/Android/i.test(platform) ? 'linux' : 'macos');
+  }
+  window.addEventListener('hashchange',followHash);
+  options.forEach(button => button.onclick = () => {
+    pick(button.dataset.os!);
+    history.replaceState(null, '', `#${button.dataset.os}`);
+  });
+  // Installer URLs are stable, so downloads also work without release metadata.
+  fetch('https://updates.posternmail.app/stable/latest.json', { credentials:'omit', cache:'no-cache', signal: AbortSignal.timeout(8000) })
+    .then(r => r.ok ? r.json() : null)
+    .then(release => {
+      if (typeof release?.version !== 'string' || !release.files) return;
+      document.querySelector('[data-version]')!.textContent = `Version ${release.version}. `;
+      document.querySelectorAll<HTMLElement>('[data-release]').forEach(row => {
+        const bytes = release.files[row.dataset.release!]?.size;
+        if (Number.isFinite(bytes) && bytes > 0) row.querySelector('.size')!.textContent = ` · ${Math.round(bytes / 1e6)} MB`;
+      });
+    }).catch(() => {});
+</script>
+<style>
+  .download-head { margin: 65px auto 42px; }
+  .download-head h1 { font-size: clamp(2.85rem,6.1vw,5.25rem); }
+  .download-head .lead { max-width: 46ch; margin-top: 21px; color: var(--ink); }
+  .download-head .lead a { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
+  .download-head nav, .download-head nav a, .extra { display: flex; justify-content: center; align-items: center; gap: 28px; }
+  .download-head nav { margin-top: 26px; }
+  .download-head nav a { gap: 6px; font-size: .96rem; font-weight: 520; min-height: 44px; }
+  .download-head nav a:hover { text-decoration: underline; text-underline-offset: .25em; }
+  .downloads { max-width: 780px; border-radius: var(--panel); padding: clamp(20px,4vw,48px); background: var(--raised); box-shadow: var(--shadow),0 0 0 7px #cde7ff47,0 0 0 8px #ffffff5e; }
+  .picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: var(--soft); border-radius: var(--pill); padding: 5px; }
+  .picker button { padding: 13px 10px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--pill); font-size: 1.02rem; font-weight: 560; }
+  .picker button[aria-pressed=true] { background: var(--raised); color: var(--brand); box-shadow: 0 2px 6px #0f375621; }
+  .picker button:hover { color: var(--brand); }
+  .builds { margin-top: 38px; }
+  .builds h2 { font-size: clamp(1.7rem,3.8vw,2.42rem); }
+  h2 + p { margin-top: 12px; }
+  .options { margin-top: 23px; }
+  .options a, summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; font-size: 1rem; font-weight: 530; }
+  .options a { padding-block: 14px; border-top: 1px solid var(--line); }
+  .options a:hover { color: var(--brand); }
+  small { display: block; color: var(--muted); font-weight: 420; font-variant-numeric: tabular-nums; }
+  details { border-block: 1px solid var(--line); }
+  summary { padding-block: 18px; list-style: none; }
+  summary::-webkit-details-marker { display:none; }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
+  ol { padding: 0 0 16px 21px; color: var(--text); }
+  li { padding-bottom: 6px; }
+  .plus-choice { max-width: 950px; margin-top: 56px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding: 30px 34px; border-radius: var(--panel); background: var(--soft); }
+  .plus-choice h2 { font-size: 1.5rem; }
+  .plus-choice p { margin-top: 8px; max-width: 56ch; }
+  .status { color: var(--muted); font-size: .89rem; margin-top: 21px; }
+  .extra { flex-wrap: wrap; margin-top: 38px; font-size: .95rem; }
+  .mobile, .more-platforms { max-width: 950px; display: grid; grid-template-columns: 1fr 1fr; gap: 8%; align-items: center; }
+  .mobile-art { padding: 46px 0 0; aspect-ratio: 1/1; overflow: hidden; background: var(--sky) center / cover; border-radius: var(--panel); }
+  :global([data-theme=dark]) .mobile-art { background-blend-mode: soft-light; background-color: #24456f; }
+  .mobile-art img { width: 61%; margin: auto; overflow: hidden; border: 9px solid #13141b; box-shadow: 0 0 0 2px #747d90, var(--shadow); border-radius: 17% / 8.5%; }
+  .store h2 { font-size: clamp(2.1rem,3.6vw,3.1rem); }
+  .store p { margin-top: 16px; }
+  .store .button { margin-top: 24px; }
+  .more-platforms { margin-top: 64px; padding-block: 56px; border-block: 1px solid var(--line); align-items: start; }
+  .more-platforms h2 { margin-top: 18px; font-size: 1.68rem; letter-spacing: -.038em; }
+  @media(max-width: 767px) {
+    .download-head { margin: 40px auto 30px; }
+    .download-head h1 { font-size: clamp(2rem,9.3vw,3.4rem); }
+    .download-head nav { gap: 22px; margin-top: 16px; }
+    .download-head nav a { font-size: .87rem; }
+    .picker { padding: 4px; gap: 2px; }
+    .picker button { gap: 3px; padding: 10px 4px; font-size: .86rem; }
+    .picker button :global(svg) { width: 17px; }
+    .options a { font-size: .92rem; gap: 12px; }
+    .options .button { padding: 0 12px; gap: 5px; font-size: .83rem; }
+    .mobile, .more-platforms { grid-template-columns: 1fr; gap: 32px; }
+    .mobile-art { max-height: 340px; }
+    .extra { gap: 12px 20px; font-size: .87rem; }
+  }
+  @media(max-width: 360px) { .picker button :global(svg),.options a :global(svg) { display:none; } }
+</style>

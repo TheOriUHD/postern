@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# The documentation is also available as plain Markdown for language models and agents:
+# https://docs.posternmail.app/llms.txt (index) and /llms-full.txt (all pages).
+
+Sitemap: https://posternmail.app/sitemap.xml
