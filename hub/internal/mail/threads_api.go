@@ -147,12 +147,23 @@ func queryError(err error) error {
 type listQuery struct {
 	View, Q, Space, Mailbox, Split, Cursor string
 	Limit                                  int
+	// List power: Sort is date (default), from, subject or size; Order desc
+	// (default) or asc; Filter the quick filters (all must hold); Unit
+	// "message" lists one row per message.
+	Sort, Order, Unit string
+	Filter            []string
 }
 
 type cursor struct {
 	P int    `json:"p"`
 	K string `json:"k"`
 	I string `json:"i"`
+	// List power: T names the list (sort, order, unit) the cursor belongs to,
+	// V / N the last row's sort value (text / number) and S its sort key.
+	T string `json:"t,omitempty"`
+	V string `json:"v,omitempty"`
+	N int64  `json:"n,omitempty"`
+	S string `json:"s,omitempty"`
 }
 
 func encodeCursor(c cursor) string {
@@ -362,6 +373,12 @@ func (s *Service) listThreads(ctx context.Context, userID string, lq listQuery) 
 	if lq.View == "" {
 		return nil, httpx.BadRequest("view is required")
 	}
+	if err := lq.normalize(); err != nil {
+		return nil, err
+	}
+	if lq.Unit == "message" && lq.View != "snoozed" && lq.View != "followups" {
+		return s.listMessages(ctx, userID, lq)
+	}
 	cond, msgCond, cargs, err := s.viewCond(ctx, userID, lq.View, lq.Q)
 	if err != nil {
 		return nil, err
@@ -402,9 +419,17 @@ func (s *Service) listThreads(ctx context.Context, userID string, lq listQuery) 
 		where, args = append(where, c), append(args, a...)
 	}
 	pinnedFirst := lq.View == "inbox"
+	fconds, fargs, err := s.filterConds(ctx, userID, lq.Filter, false)
+	if err != nil {
+		return nil, err
+	}
+	where, args = append(where, fconds...), append(args, fargs...)
+	if lq.customOrder() {
+		return s.listThreadsOrdered(ctx, lq, from, where, args, sortKey, sortID, pinnedFirst)
+	}
 	if lq.Cursor != "" {
 		c, err := decodeCursor(lq.Cursor)
-		if err != nil {
+		if err != nil || c.T != "" {
 			return nil, httpx.BadRequest("Invalid cursor")
 		}
 		if pinnedFirst {
@@ -458,7 +483,8 @@ func (s *Service) hListThreads(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	page, err := s.listThreads(r.Context(), p.UserID, listQuery{View: q.Get("view"), Q: q.Get("q"), Space: q.Get("space"),
-		Mailbox: q.Get("mailbox"), Split: q.Get("split"), Cursor: q.Get("cursor"), Limit: limit})
+		Mailbox: q.Get("mailbox"), Split: q.Get("split"), Cursor: q.Get("cursor"), Limit: limit,
+		Sort: q.Get("sort"), Order: q.Get("order"), Unit: q.Get("unit"), Filter: splitFilter(q.Get("filter"))})
 	if err != nil {
 		return err
 	}

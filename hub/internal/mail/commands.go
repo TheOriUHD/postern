@@ -84,7 +84,7 @@ func (s *Service) batchable(c mailapi.Command) bool {
 	if c.ID == "" || c.Type == "thread.unsubscribe" || c.Type == "invite.respond" || c.Type == "invite.propose" || c.Type == "invite.removeEvent" {
 		return false
 	}
-	return !(s.client() && isControlCommand(c.Type))
+	return !(s.client() && (isControlCommand(c.Type) || isFlagWithOptions(c)))
 }
 
 // clientVisible reports a failure whose result is stored and returned as is
@@ -189,7 +189,7 @@ func (s *Service) execOne(ctx context.Context, userID string, c mailapi.Command)
 	if prior := priorResult(ctx, s.d.Store.R, userID, c.ID); prior != nil {
 		return *prior
 	}
-	if s.client() && isControlCommand(c.Type) {
+	if s.client() && (isControlCommand(c.Type) || isFlagWithOptions(c)) {
 		return s.execControlCommand(ctx, userID, c)
 	}
 	if s.cmds == nil {
@@ -416,23 +416,16 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if err != nil {
 			return nil, err
 		}
-		target := filter(msgs, func(m *msgRow) bool { return m.Flagged })
-		if flagged {
-			byThread := map[string]bool{}
-			for _, m := range target {
-				byThread[m.ThreadID] = true
+		if c.Color.Set || c.DueAt.Set || !flagged {
+			u, err := threadMarkUpdate(c, msgs)
+			if err != nil {
+				return nil, err
 			}
-			var latest []*msgRow
-			for _, m := range latestByThread(msgs) {
-				if !byThread[m.ThreadID] {
-					latest = append(latest, m)
-				}
-			}
-			if target, err = s.withCopies(ctx, tx, userID, latest); err != nil {
+			if _, err := s.applyMarkUpdates(ctx, tx, userID, []markUpdate{u}); err != nil {
 				return nil, err
 			}
 		}
-		return nil, s.applyToMessages(ctx, tx, userID, c.ID, target, provider.OpSetFlagged, opParams{Value: flagged})
+		return nil, s.flagMail(ctx, tx, userID, c, msgs)
 
 	case "thread.archive":
 		msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)
@@ -578,7 +571,7 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		}
 		return nil, nil
 
-	case "message.markRead", "message.flag", "message.trash":
+	case "message.markRead", "message.flag", "message.trash", "message.archive", "message.moveToInbox", "message.move", "message.spam":
 		if len(c.MessageIDs) == 0 {
 			return nil, badCmd("messageIds is required")
 		}
@@ -605,9 +598,27 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 				return nil, err
 			}
 			return nil, s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetFlagged, opParams{Value: fl})
+		case "message.archive":
+			return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return m.InInbox }), provider.OpArchive, opParams{})
+		case "message.moveToInbox":
+			return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return !m.Draft && !m.InInbox }), provider.OpMoveToInbox, opParams{})
+		case "message.spam":
+			spam, err := needBool(c.Spam, "spam")
+			if err != nil {
+				return nil, err
+			}
+			if spam {
+				return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return !m.Draft && !m.InSpam && !m.Outgoing }), provider.OpSpam, opParams{})
+			}
+			return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return m.InSpam }), provider.OpNotSpam, opParams{})
+		case "message.move":
+			return s.moveMessages(ctx, tx, userID, c, msgs)
 		default:
 			return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return !m.InTrash }), provider.OpTrash, opParams{})
 		}
+
+	case "view.empty":
+		return s.emptyView(ctx, tx, userID, c)
 
 	case "folder.markAllRead":
 		if c.FolderID == "" {
@@ -711,6 +722,39 @@ func threadMarkUpdate(c mailapi.Command, msgs []*msgRow) (markUpdate, error) {
 			v = store.FormatTime(*until)
 		}
 		u.snoozed = &v
+	case "thread.flag":
+		flagged, err := needBool(c.Flagged, "flagged")
+		if err != nil {
+			return u, err
+		}
+		none, noDue := -1, ""
+		switch {
+		case !flagged:
+			// Unflagging clears the colour and the due date.
+			u.flagColor, u.flagDue = &none, &noDue
+		default:
+			if c.Color.Set {
+				if c.Color.V == nil {
+					u.flagColor = &none
+				} else if *c.Color.V < 0 || *c.Color.V > 6 {
+					return u, badCmd("color must be 0 to 6")
+				} else {
+					v := *c.Color.V
+					u.flagColor = &v
+				}
+			}
+			if c.DueAt.Set {
+				v := ""
+				if c.DueAt.V != nil && *c.DueAt.V != "" {
+					t, err := parseOptTime(c.DueAt.V, "dueAt")
+					if err != nil {
+						return u, err
+					}
+					v = store.FormatTime(*t)
+				}
+				u.flagDue = &v
+			}
+		}
 	case "thread.pin":
 		pinned, err := needBool(c.Pinned, "pinned")
 		if err != nil {
@@ -746,7 +790,7 @@ func threadMarkUpdate(c mailapi.Command, msgs []*msgRow) (markUpdate, error) {
 // apiMarkUpdate converts a validated update for ControlPlane.PutMarks.
 func (u markUpdate) api() mailapi.MarkUpdate {
 	return mailapi.MarkUpdate{MessageIDHeaders: u.keys, Pinned: u.pinned, Muted: u.muted, Screened: u.screened, NotifyReplies: u.notifyReplies,
-		SnoozedUntil: u.snoozed, FollowUpAt: u.follow}
+		SnoozedUntil: u.snoozed, FollowUpAt: u.follow, FlagColor: optIntOf(u.flagColor), FlagDueAt: optStringOf(u.flagDue)}
 }
 
 // touchThreadsIfMissing emits threads whose state didn't change so the
@@ -836,7 +880,8 @@ func isControlCommand(t string) bool {
 // local mirror together with the mail side (archive on mute, spam on block).
 func (s *Service) execControlCommand(ctx context.Context, userID string, c mailapi.Command) mailapi.CommandResult {
 	var data any
-	if c.Type == "thread.snooze" || c.Type == "thread.pin" || c.Type == "thread.mute" || c.Type == "thread.followUp" || c.Type == "thread.notifyReplies" {
+	if c.Type == "thread.snooze" || c.Type == "thread.pin" || c.Type == "thread.mute" || c.Type == "thread.followUp" || c.Type == "thread.notifyReplies" ||
+		c.Type == "thread.flag" {
 		var u markUpdate
 		err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 			msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)
@@ -877,6 +922,15 @@ func (s *Service) execControlCommand(ctx context.Context, userID string, c maila
 			}
 			if err := s.emitThreads(ctx, tx, userID, c.ThreadIDs); err != nil {
 				return err
+			}
+			if c.Type == "thread.flag" {
+				msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)
+				if err != nil {
+					return err
+				}
+				if err := s.flagMail(ctx, tx, userID, c, msgs); err != nil {
+					return err
+				}
 			}
 			if c.Type == "thread.mute" && *u.muted {
 				msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)

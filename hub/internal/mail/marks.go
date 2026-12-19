@@ -28,30 +28,40 @@ type markRow struct {
 	Pinned, Muted, Screened                 bool
 	NotifyReplies                           bool
 	SnoozedUntil, FollowUpAt, FollowUpSetAt string
-	UpdatedAt                               string
+	// FlagColor (0–6) and FlagDueAt of a flagged message; nil / "" = none.
+	FlagColor *int
+	FlagDueAt string
+	UpdatedAt string
 }
 
 func (m *markRow) empty() bool {
-	return !m.Pinned && !m.Muted && !m.Screened && !m.NotifyReplies && m.SnoozedUntil == "" && m.FollowUpAt == ""
+	return !m.Pinned && !m.Muted && !m.Screened && !m.NotifyReplies && m.SnoozedUntil == "" && m.FollowUpAt == "" &&
+		m.FlagColor == nil && m.FlagDueAt == ""
 }
 
 func (m *markRow) same(o *markRow) bool {
 	return m.Pinned == o.Pinned && m.Muted == o.Muted && m.Screened == o.Screened && m.NotifyReplies == o.NotifyReplies &&
 		m.SnoozedUntil == o.SnoozedUntil &&
-		m.FollowUpAt == o.FollowUpAt && m.FollowUpSetAt == o.FollowUpSetAt
+		m.FollowUpAt == o.FollowUpAt && m.FollowUpSetAt == o.FollowUpSetAt && m.FlagDueAt == o.FlagDueAt &&
+		(m.FlagColor == nil) == (o.FlagColor == nil) && (m.FlagColor == nil || *m.FlagColor == *o.FlagColor)
 }
 
 func (m *markRow) api() mailapi.Mark {
 	return mailapi.Mark{ID: MarkID(m.Key), MessageIDHeader: m.Key, Pinned: m.Pinned, Muted: m.Muted, Screened: m.Screened,
 		NotifyReplies: m.NotifyReplies,
-		SnoozedUntil:  m.SnoozedUntil, FollowUpAt: m.FollowUpAt, FollowUpSetAt: m.FollowUpSetAt, UpdatedAt: m.UpdatedAt}
+		SnoozedUntil:  m.SnoozedUntil, FollowUpAt: m.FollowUpAt, FollowUpSetAt: m.FollowUpSetAt, UpdatedAt: m.UpdatedAt,
+		FlagColor: m.FlagColor, FlagDueAt: m.FlagDueAt}
 }
 
 func markFromAPI(mk mailapi.Mark) *markRow {
 	r := &markRow{Key: normMsgID(mk.MessageIDHeader), Pinned: mk.Pinned, Muted: mk.Muted, Screened: mk.Screened,
 		NotifyReplies: mk.NotifyReplies,
 		SnoozedUntil:  normTime(mk.SnoozedUntil), FollowUpAt: normTime(mk.FollowUpAt), FollowUpSetAt: normTime(mk.FollowUpSetAt),
-		UpdatedAt: mk.UpdatedAt}
+		UpdatedAt: mk.UpdatedAt, FlagDueAt: normTime(mk.FlagDueAt)}
+	if mk.FlagColor != nil && *mk.FlagColor >= 0 && *mk.FlagColor <= 6 {
+		c := *mk.FlagColor
+		r.FlagColor = &c
+	}
 	if r.FollowUpAt == "" {
 		r.FollowUpSetAt = ""
 	}
@@ -70,14 +80,21 @@ func normTime(v string) string {
 	return store.FormatTime(t)
 }
 
-const markCols = `message_id_header, pinned, muted, screened, snoozed_until, follow_up_at, follow_up_set_at, updated_at, notify_replies`
+const markCols = `message_id_header, pinned, muted, screened, snoozed_until, follow_up_at, follow_up_set_at, updated_at, notify_replies, flag_color, flag_due_at`
 
 func scanMark(sc scanner) (*markRow, error) {
 	var m markRow
-	var snoozed, follow, followSet sql.NullString
-	if err := sc.Scan(&m.Key, &m.Pinned, &m.Muted, &m.Screened, &snoozed, &follow, &followSet, &m.UpdatedAt, &m.NotifyReplies); err != nil {
+	var snoozed, follow, followSet, flagDue sql.NullString
+	var flagColor sql.NullInt64
+	if err := sc.Scan(&m.Key, &m.Pinned, &m.Muted, &m.Screened, &snoozed, &follow, &followSet, &m.UpdatedAt, &m.NotifyReplies,
+		&flagColor, &flagDue); err != nil {
 		return nil, err
 	}
+	if flagColor.Valid {
+		c := int(flagColor.Int64)
+		m.FlagColor = &c
+	}
+	m.FlagDueAt = strOrEmpty(flagDue)
 	m.SnoozedUntil, m.FollowUpAt, m.FollowUpSetAt = strOrEmpty(snoozed), strOrEmpty(follow), strOrEmpty(followSet)
 	return &m, nil
 }
@@ -149,12 +166,13 @@ func (s *Service) writeMark(ctx context.Context, tx *store.Tx, userID string, m 
 		return nil
 	}
 	if _, err := tx.Exec(`INSERT INTO mail_marks(user_id, message_id_header, id, pinned, muted, screened, snoozed_until, follow_up_at,
-		follow_up_set_at, updated_at, notify_replies) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+		follow_up_set_at, updated_at, notify_replies, flag_color, flag_due_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(user_id, message_id_header) DO UPDATE SET pinned = excluded.pinned, muted = excluded.muted,
 		screened = excluded.screened, snoozed_until = excluded.snoozed_until, follow_up_at = excluded.follow_up_at,
-		follow_up_set_at = excluded.follow_up_set_at, updated_at = excluded.updated_at, notify_replies = excluded.notify_replies`,
+		follow_up_set_at = excluded.follow_up_set_at, updated_at = excluded.updated_at, notify_replies = excluded.notify_replies,
+		flag_color = excluded.flag_color, flag_due_at = excluded.flag_due_at`,
 		userID, m.Key, MarkID(m.Key), b2i(m.Pinned), b2i(m.Muted), b2i(m.Screened), nullStr(m.SnoozedUntil),
-		nullStr(m.FollowUpAt), nullStr(m.FollowUpSetAt), m.UpdatedAt, b2i(m.NotifyReplies)); err != nil {
+		nullStr(m.FollowUpAt), nullStr(m.FollowUpSetAt), m.UpdatedAt, b2i(m.NotifyReplies), nullInt(m.FlagColor), nullStr(m.FlagDueAt)); err != nil {
 		return err
 	}
 	if !s.client() {
@@ -179,6 +197,9 @@ type markUpdate struct {
 	pinned, muted, screened *bool
 	notifyReplies           *bool
 	snoozed, follow         *string // "" clears
+	// flagColor: nil = unchanged, -1 clears; flagDue: nil = unchanged, "" clears.
+	flagColor *int
+	flagDue   *string
 }
 
 func validateMarkUpdate(u mailapi.MarkUpdate) (markUpdate, error) {
@@ -190,6 +211,27 @@ func validateMarkUpdate(u mailapi.MarkUpdate) (markUpdate, error) {
 			}
 			out.keys = append(out.keys, k)
 		}
+	}
+	if u.FlagColor.Set {
+		c := -1
+		if u.FlagColor.V != nil {
+			if *u.FlagColor.V < 0 || *u.FlagColor.V > 6 {
+				return out, badCmd("Invalid flagColor")
+			}
+			c = *u.FlagColor.V
+		}
+		out.flagColor = &c
+	}
+	if u.FlagDueAt.Set {
+		v := ""
+		if u.FlagDueAt.V != nil && *u.FlagDueAt.V != "" {
+			t, err := store.ParseTime(*u.FlagDueAt.V)
+			if err != nil || t.IsZero() {
+				return out, badCmd("Invalid flagDueAt")
+			}
+			v = store.FormatTime(t)
+		}
+		out.flagDue = &v
 	}
 	out.keys = uniq(out.keys)
 	if len(out.keys) == 0 {
@@ -252,6 +294,16 @@ func (s *Service) applyMarkUpdates(ctx context.Context, tx *store.Tx, userID str
 			}
 			if u.snoozed != nil {
 				m.SnoozedUntil = *u.snoozed
+			}
+			if u.flagColor != nil {
+				m.FlagColor = nil
+				if *u.flagColor >= 0 {
+					c := *u.flagColor
+					m.FlagColor = &c
+				}
+			}
+			if u.flagDue != nil {
+				m.FlagDueAt = *u.flagDue
 			}
 			if u.follow != nil {
 				m.FollowUpAt = *u.follow
@@ -358,6 +410,9 @@ type markAgg struct {
 	pinned, muted, screened bool
 	notifyReplies           bool
 	snoozed, follow, setAt  string
+	// flagColor: the colour of the most recently changed mark that has one; flagDue the latest due date.
+	flagColor            *int
+	flagColorAt, flagDue string
 }
 
 func aggregateMarks(msgs []*msgRow, marks map[string]*markRow) markAgg {
@@ -373,6 +428,13 @@ func aggregateMarks(msgs []*msgRow, marks map[string]*markRow) markAgg {
 		a.notifyReplies = a.notifyReplies || m.NotifyReplies
 		if m.SnoozedUntil > a.snoozed {
 			a.snoozed = m.SnoozedUntil
+		}
+		if m.FlagColor != nil && (a.flagColor == nil || m.UpdatedAt > a.flagColorAt) {
+			c := *m.FlagColor
+			a.flagColor, a.flagColorAt = &c, m.UpdatedAt
+		}
+		if m.FlagDueAt > a.flagDue {
+			a.flagDue = m.FlagDueAt
 		}
 		if m.FollowUpAt > a.follow {
 			a.follow, a.setAt = m.FollowUpAt, m.FollowUpSetAt
@@ -394,13 +456,15 @@ func (s *Service) hListMarks(w http.ResponseWriter, r *http.Request) error {
 // rawMarkUpdate decodes MarkUpdate keeping the difference between an
 // absent field (unchanged) and null (clear).
 type rawMarkUpdate struct {
-	MessageIDHeaders []string        `json:"messageIdHeaders"`
-	Pinned           *bool           `json:"pinned"`
-	Muted            *bool           `json:"muted"`
-	Screened         *bool           `json:"screened"`
-	NotifyReplies    *bool           `json:"notifyReplies"`
-	SnoozedUntil     json.RawMessage `json:"snoozedUntil"`
-	FollowUpAt       json.RawMessage `json:"followUpAt"`
+	MessageIDHeaders []string          `json:"messageIdHeaders"`
+	Pinned           *bool             `json:"pinned"`
+	Muted            *bool             `json:"muted"`
+	Screened         *bool             `json:"screened"`
+	NotifyReplies    *bool             `json:"notifyReplies"`
+	SnoozedUntil     json.RawMessage   `json:"snoozedUntil"`
+	FollowUpAt       json.RawMessage   `json:"followUpAt"`
+	FlagColor        mailapi.OptInt    `json:"flagColor"`
+	FlagDueAt        mailapi.OptString `json:"flagDueAt"`
 }
 
 func optTimeField(raw json.RawMessage, name string) (*string, error) {
@@ -435,7 +499,7 @@ func (s *Service) hPostMarks(w http.ResponseWriter, r *http.Request) error {
 	var ups []markUpdate
 	for _, ru := range req.Updates {
 		mu := mailapi.MarkUpdate{MessageIDHeaders: ru.MessageIDHeaders, Pinned: ru.Pinned, Muted: ru.Muted, Screened: ru.Screened,
-			NotifyReplies: ru.NotifyReplies}
+			NotifyReplies: ru.NotifyReplies, FlagColor: ru.FlagColor, FlagDueAt: ru.FlagDueAt}
 		var err error
 		if mu.SnoozedUntil, err = optTimeField(ru.SnoozedUntil, "snoozedUntil"); err != nil {
 			return err
@@ -654,3 +718,43 @@ func (s *Service) clearScreenedFrom(ctx context.Context, tx *store.Tx, userID, e
 
 var _ = strings.TrimSpace
 var _ = time.Second
+
+// Flag colours round-trip with Apple Mail as IMAP keywords: $MailFlagBit0–2
+// hold the colour number in binary (red = no bit set).
+var flagBitKeywords = [3]string{"$MailFlagBit0", "$MailFlagBit1", "$MailFlagBit2"}
+
+// keywordFlagColor returns the colour the keywords say; ok is false when the
+// message carries none of the bits (red, or a client that doesn't set them).
+func keywordFlagColor(keywords []string) (color int, ok bool) {
+	for _, k := range keywords {
+		for i, b := range flagBitKeywords {
+			if strings.EqualFold(k, b) {
+				color |= 1 << i
+				ok = true
+			}
+		}
+	}
+	if color > 6 {
+		color = 6
+	}
+	return color, ok
+}
+
+// flagKeywordsFor returns the keywords to add and remove so that a message
+// with the current keywords carries colour c.
+func flagKeywordsFor(current []string, c int) (add, remove []string) {
+	have := map[string]bool{}
+	for _, k := range current {
+		have[strings.ToLower(k)] = true
+	}
+	for i, b := range flagBitKeywords {
+		want := c&(1<<i) != 0
+		switch {
+		case want && !have[strings.ToLower(b)]:
+			add = append(add, b)
+		case !want && have[strings.ToLower(b)]:
+			remove = append(remove, b)
+		}
+	}
+	return add, remove
+}

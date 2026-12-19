@@ -365,13 +365,14 @@ func (s *Service) recomputeThreads(ctx context.Context, tx *store.Tx, userID str
 				message_count = ?, unread_count = ?, draft_count = ?, last_message_at = ?, sort_key = ?, mailbox_ids = ?,
 				folder_ids = ?, tag_ids = ?, flagged = ?, has_attachments = ?, in_inbox = ?, in_sent = ?, in_trash = ?,
 				in_spam = ?, in_archive = ?, in_all = ?, category = ?, is_vip = ?, screened = ?, pinned = ?, muted = ?,
-				notify_replies = ?, snoozed_until = ?, follow_up_at = ?, follow_up_set_at = ?, updated_at = ? WHERE id = ?`,
+				notify_replies = ?, snoozed_until = ?, follow_up_at = ?, follow_up_set_at = ?, flag_color = ?, flag_due_at = ?, size = ?, sort_subject = ?,
+				updated_at = ? WHERE id = ?`,
 				sum.Subject, sum.Snippet, jsonString(sum.Participants), jsonString(sum.LastFrom), sum.MessageCount,
 				sum.UnreadCount, sum.DraftCount, sum.LastMessageAt, sum.SortKey, jsonString(sum.MailboxIDs),
 				jsonString(sum.FolderIDs), jsonString(sum.TagIDs), b2i(sum.Flagged), b2i(sum.HasAttachments),
 				b2i(sum.InInbox), b2i(agg.sent), b2i(agg.trash), b2i(agg.spam), b2i(agg.archive), b2i(agg.all),
 				sum.Category, b2i(sum.IsVIP), b2i(sum.Screened), b2i(sum.Pinned), b2i(sum.Muted), b2i(sum.NotifyReplies), nullStr(sum.SnoozedUntil),
-				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), now, tid); err != nil {
+				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), nullInt(sum.FlagColor), nullStr(sum.FlagDueAt), sum.Size, subjectSortKey(sum.Subject), now, tid); err != nil {
 				return nil, err
 			}
 		}
@@ -399,6 +400,8 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 	var mailboxes, folders, tags []string
 	sum.MessageCount, sum.UnreadCount, sum.DraftCount = 0, 0, 0
 	sum.Flagged, sum.HasAttachments, sum.InInbox, sum.IsVIP, sum.Screened = false, false, false, false, false
+	sum.FlagColor, sum.FlagDueAt, sum.Size = nil, "", 0
+	var kwColor *int
 	sum.Participants = []mailapi.Address{}
 	seenSender := map[string]bool{}
 	var latest, latestAny, latestInbound *msgRow
@@ -411,6 +414,12 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 		tags = append(tags, m.TagIDs...)
 		if m.Flagged {
 			sum.Flagged = true
+			if c, ok := keywordFlagColor(m.Keywords); ok && kwColor == nil {
+				kwColor = &c
+			}
+		}
+		if !m.Draft {
+			sum.Size += m.Size
 		}
 		if m.HasAttachments {
 			sum.HasAttachments = true
@@ -456,6 +465,15 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 	}
 	if firstSubject == "" {
 		firstSubject = latest.Subject
+	}
+	if sum.Flagged {
+		switch {
+		case kwColor != nil:
+			sum.FlagColor = kwColor
+		case marks.flagColor != nil:
+			sum.FlagColor = marks.flagColor
+		}
+		sum.FlagDueAt = marks.flagDue
 	}
 	sum.Subject = firstSubject
 	sum.Snippet = latest.Snippet

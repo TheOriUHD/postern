@@ -46,7 +46,10 @@ type Mark struct {
 	SnoozedUntil    string `json:"snoozedUntil,omitempty"`
 	FollowUpAt      string `json:"followUpAt,omitempty"`
 	FollowUpSetAt   string `json:"followUpSetAt,omitempty"`
-	UpdatedAt       string `json:"updatedAt"`
+	// FlagColor / FlagDueAt: the colour (0–6) and due date of a flagged message.
+	FlagColor *int   `json:"flagColor,omitempty"`
+	FlagDueAt string `json:"flagDueAt,omitempty"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // MarkUpdate mirrors protocol MarkUpdate. Nil pointer = unchanged. For
@@ -59,6 +62,9 @@ type MarkUpdate struct {
 	NotifyReplies    *bool    `json:"notifyReplies,omitempty"`
 	SnoozedUntil     *string  `json:"snoozedUntil,omitempty"`
 	FollowUpAt       *string  `json:"followUpAt,omitempty"`
+	// FlagColor / FlagDueAt: absent = unchanged, null clears.
+	FlagColor OptInt    `json:"flagColor,omitzero"`
+	FlagDueAt OptString `json:"flagDueAt,omitzero"`
 }
 
 // Sender mirrors protocol Sender.

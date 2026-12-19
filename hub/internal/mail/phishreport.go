@@ -1,7 +1,6 @@
 package mail
 
 import (
-	"bytes"
 	"context"
 	"strings"
 	"time"
@@ -105,12 +104,4 @@ func (s *Service) forwardPhishReport(ctx context.Context, userID string, m *msgR
 		_, err := a.Send(ctx, provider.OutgoingMessage{From: from, Recipients: []string{addr}, Raw: out})
 		return err
 	})
-}
-
-// crlf turns bare LF line ends into CRLF.
-func crlf(b []byte) []byte {
-	if bytes.Count(b, []byte("\n")) == bytes.Count(b, []byte("\r\n")) {
-		return b
-	}
-	return bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
 }
