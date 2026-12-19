@@ -41,6 +41,8 @@ Text values are trimmed: spaces at the start and the end are removed when you sa
 | [Attachments](#attachments) | **Attachments** | **Has attachments** or **Has no attachments** |
 | [Size](#size) | **Size** | **Larger than** or **Smaller than** a number of KB |
 | [Time received](#time-received) | **Time received** | Weekdays and a time window |
+| [Age](#age) | **Age** | **Older than** or **Newer than** a number of hours, days, weeks or months |
+| [Date received](#date-received) | **Date received** | A first day, a last day, or both |
 | [Is a reply](#is-a-reply) | **Is a reply** | **Is a reply** or **Is not a reply** |
 | [Sent automatically](#sent-automatically) | **Sent automatically** | **Sent automatically (newsletters, notifications)** or **Sent by a person** |
 
@@ -175,6 +177,29 @@ runs in.
 > seem shifted by some hours before you opened an app, or you want a fixed zone, pick it in the
 > rule settings (for example `Europe/Berlin`). A desktop or mobile app that runs rules while the Hub is away uses its own
 > time zone.
+
+### Age
+
+**Older than** or **Newer than** a number (1 to 1,000) of **hours**, **days**, **weeks** or
+**months**, counted back from the moment the rule runs. Months are calendar months: "older than
+1 month" on 31 March means received before 28 February (or 29 in a leap year), in the time zone
+below. A message received exactly at the limit counts as older.
+
+**Older than** only makes sense for a rule that runs on mail you already have: a rule that runs
+[every so often](triggers.md#every-so-often) or [when you run it](triggers.md#when-you-run-it).
+On a rule for new mail or mail you send, saving says "Mail is never older than that when it
+arrives or is sent: let the rule run every so often (periodic) or only when you run it". As an
+exception (**Except when**) it is allowed everywhere.
+
+### Date received
+
+Matches messages received on or after a first day, on or before a last day, or between both
+(both days included). Days are whole days in the time zone below, written `YYYY-MM-DD` in the
+API. The last day can't be before the first.
+
+Both **Age** and **Date received** use the time the provider received the message (as for
+[Time received](#time-received)) and the rule time zone from **Settings → Rules → Limits and
+storage**.
 
 ### Is a reply
 

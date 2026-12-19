@@ -44,6 +44,7 @@
     "label": "Rules",
     "pages": [
       "rules.md",
+      "rules/triggers.md",
       "rules/conditions.md",
       "rules/steps.md",
       "rules/test-mode.md",
@@ -54,6 +55,7 @@
       "rules/alerts.md",
       "rules/webhooks.md",
       "rules/server-filters.md",
+      "rules/import.md",
       "rules/mailmanager.md"
     ]
   },
