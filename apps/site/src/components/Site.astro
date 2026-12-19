@@ -86,6 +86,7 @@ const logo = mark.replace(/<style>.*?<\/style>/s, '').replaceAll('class="b"', 'f
         <a class="mobile-only" href={github}>GitHub <Icon name="arrow-up-right" size={15} /></a>
       </nav>
       <div class="utilities">
+        <a class="icon-btn github-link" href={github} aria-label={t.github} title="GitHub"><Icon name="brand-github-filled" size={20} /></a>
         <div class="prefs">
           <button class="icon-btn prefs-toggle" type="button" aria-expanded="false" aria-controls="prefs-menu" aria-label={t.prefs} title={t.prefs}><Icon name="adjustments-horizontal" size={20} /></button>
           <div id="prefs-menu" class="prefs-menu" hidden>
@@ -94,7 +95,6 @@ const logo = mark.replace(/<style>.*?<\/style>/s, '').replaceAll('class="b"', 'f
               <span class="dark-only"><Icon name="sun" size={18} />{t.lightTheme}</span>
             </button>
             <a href={switchHref} hreflang={other} lang={other}><span><Icon name="world" size={18} />{t.switchTo}</span></a>
-            <a href={github} aria-label={t.github}><span><Icon name="brand-github-filled" size={18} />GitHub</span></a>
           </div>
         </div>
         <a class="plus-entry" href="https://plus.posternmail.app/signin" data-plus-entry data-portal="https://plus.posternmail.app/" data-in={t.account} data-label-in={t.accountLabel} aria-label={t.signInLabel}>{t.signIn}</a>

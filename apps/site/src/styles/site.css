@@ -176,7 +176,7 @@ footer h2 { font-size: 1rem; letter-spacing: -.02em; margin-bottom: 12px; }
   :root { --sky: url('/img/sky-small.webp'); }
   .topbar { display: flex; justify-content: space-between; min-height: 72px; }
   .menu { display: grid; margin-right: -6px; margin-left: 6px; }
-  .topbar nav, .prefs, .open .menu .icon:first-child { display: none; }
+  .topbar nav, .prefs, .github-link, .open .menu .icon:first-child { display: none; }
   .open .menu .icon:last-child, .topbar.open .mobile-only:not(.mobile-signin) { display: flex; }
   .utilities .plus-entry { margin-right: 4px; }
   .topbar.open nav { position: absolute; display: block; inset: 100% 0 auto; padding: 12px; border-radius: 18px; background: var(--raised); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
