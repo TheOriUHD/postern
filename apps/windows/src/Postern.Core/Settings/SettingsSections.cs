@@ -34,6 +34,7 @@ public static class SettingsSections
         new("spaces", "SettingsNav_Spaces", "SettingsGroup_Mail", "\uE8F1", Keywords: "groups work life"),
         new("tags", "SettingsNav_Tags", "SettingsGroup_Mail", "\uE8EC", Keywords: "labels categories"),
         new("senders", "SettingsNav_Senders", "SettingsGroup_Mail", "\uE716", Keywords: "vip blocked block unblock images always show screener screened let in contacts"),
+        new("subscriptions", "SettingsNav_Subscriptions", "SettingsGroup_Mail", "\uE7BC", Keywords: "newsletters mailing lists unsubscribe archive block subscriptions"),
         new("splits", "SettingsNav_Splits", "SettingsGroup_Mail", "\uE8A9", Keywords: "tabs people notifications newsletters"),
         new("templates", "SettingsNav_Templates", "SettingsGroup_Mail", "\uE8A5", Keywords: "snippets canned replies"),
         new("rules", "SettingsNav_Rules", "SettingsGroup_Rules", "\uE71C", Keywords: "filters conditions limits", Capability: "rules"),

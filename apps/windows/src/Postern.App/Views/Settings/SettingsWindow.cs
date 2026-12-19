@@ -21,7 +21,7 @@ namespace Postern.App.Views.Settings;
 ///
 /// Section ids for <see cref="Open"/> and <c>--open settings:&lt;id&gt;</c> (the web's
 /// /settings/&lt;id&gt;; see <see cref="SettingsSections"/>):
-/// account, security, devices, mailboxes, identities, spaces, tags, senders, splits, templates,
+/// account, security, devices, mailboxes, identities, spaces, tags, senders, subscriptions, splits, templates,
 /// rules, rule-activity, captured, rule-queue, notifications, appearance, reading, shortcuts, ai,
 /// admin (admins only). Also accepted: profile→account, sending→reading, activity→rule-activity,
 /// queue→rule-queue, capture→captured, signatures→identities, theme→appearance.
@@ -373,6 +373,7 @@ public sealed class SettingsWindow : Window
         "spaces" => new SpacesPage(ctx),
         "tags" => new TagsPage(ctx),
         "senders" => new SendersPage(ctx),
+        "subscriptions" => new SubscriptionsPage(ctx),
         "splits" => new SplitsPage(ctx),
         "templates" => new TemplatesPage(ctx),
         "rules" => new RulesPage(ctx),

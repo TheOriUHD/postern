@@ -228,6 +228,8 @@ public sealed partial class MailPage : UserControl
         View("archive", Loc.Get("MailNav_Archive"), "\uE7B8", false);
         View("spam", Loc.Get("MailNav_Spam"), "\uE7BA", false);
         View("trash", Loc.Get("MailNav_Trash"), "\uE74D", false);
+        // Not a list: opens Settings → Subscriptions (every mailing list and newsletter).
+        items.Add(new NavItem { Kind = NavKind.View, Key = "open:subscriptions", Label = Loc.Get("MailNav_Subscriptions"), Title = Loc.Get("MailNav_Subscriptions"), Glyph = "\uE7BC" });
         AddFavorites(items);
 
         if (state.Spaces.Count > 0)
@@ -331,6 +333,7 @@ public sealed partial class MailPage : UserControl
         if (NavList.SelectedItem is not NavItem item) return;
         if (item.Query is null)
         {
+            if (item.Key == "open:subscriptions") Settings.SettingsWindow.Open(_s, "subscriptions");
             // Section headers and folders that hold no mail can't be opened: keep what was selected.
             _suppressNav = true;
             NavList.SelectedItem = _currentNav is null ? null : _nav.FirstOrDefault(i => i.Key == _currentNav.Key);

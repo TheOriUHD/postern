@@ -283,19 +283,11 @@ public sealed partial class MailPage : ICommandContext
             ShowNote(Loc.Format("MailAct_UnsubscribeFailed", r?.Error?.Message ?? Loc.Get("MailAct_ServiceNoAnswer")), error: true);
             return;
         }
-        string? method = null, url = null;
-        if (r.Data is { ValueKind: System.Text.Json.JsonValueKind.Object } d)
-        {
-            if (d.TryGetProperty("method", out var mp)) method = mp.GetString();
-            if (d.TryGetProperty("url", out var up)) url = up.GetString();
-        }
+        // One-click, the sender's https page, or the email the engine sent: say which. Archived only now that it worked.
+        var outcome = Postern.Core.Settings.UnsubscribeOutcome.From(r.Data);
         await Archive([threadId]);
-        if (method == "url" && url is not null && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
-        {
-            await Launcher.LaunchUriAsync(u);
-            ShowNote(Loc.Get("MailAct_UnsubscribePageOpen"));
-        }
-        else ShowNote(Loc.Get("MailAct_Unsubscribed"));
+        if (outcome.Page is { } page) await Launcher.LaunchUriAsync(page);
+        ShowNote(outcome.Text(archived: true));
     }
 
     public async Task TrashMessage(Message m)

@@ -2293,6 +2293,9 @@
   <data name="MailBulk_AllN" xml:space="preserve">
     <value>Alle {0}</value>
   </data>
+  <data name="MailNav_Subscriptions" xml:space="preserve">
+    <value>Abos</value>
+  </data>
   <data name="MailSelect_First" xml:space="preserve">
     <value>Die ersten auswählen</value>
   </data>
@@ -5769,6 +5772,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="SettingsNav_Splits_Keywords" xml:space="preserve">
     <value>Tabs Personen Benachrichtigungen Newsletter</value>
   </data>
+  <data name="SettingsNav_Subscriptions" xml:space="preserve">
+    <value>Abos</value>
+  </data>
+  <data name="SettingsNav_Subscriptions_Keywords" xml:space="preserve">
+    <value>Newsletter Mailinglisten abbestellen abmelden archivieren blockieren Abonnements</value>
+  </data>
   <data name="SettingsNav_Tags" xml:space="preserve">
     <value>Tags</value>
   </data>
@@ -6264,6 +6273,123 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Status_TryAgain" xml:space="preserve">
     <value>Erneut versuchen</value>
   </data>
+  <data name="Subs_ActionsFor" xml:space="preserve">
+    <value>Aktionen für {0}</value>
+  </data>
+  <data name="Subs_ArchiveAll" xml:space="preserve">
+    <value>Alle archivieren</value>
+  </data>
+  <data name="Subs_ArchiveAllCount" xml:space="preserve">
+    <value>Alle archivieren ({0})</value>
+  </data>
+  <data name="Subs_ArchivedMany" xml:space="preserve">
+    <value>{0} Unterhaltungen archiviert</value>
+  </data>
+  <data name="Subs_ArchivedOne" xml:space="preserve">
+    <value>1 Unterhaltung archiviert</value>
+  </data>
+  <data name="Subs_AskBody" xml:space="preserve">
+    <value>Der Absender wird gebeten, aufzuhören. Postern schickt die Anfrage selbst, übers Web oder per E-Mail, von dem Postfach, bei dem die Mail ankam.</value>
+  </data>
+  <data name="Subs_AskMany" xml:space="preserve">
+    <value>{0} Listen abbestellen?</value>
+  </data>
+  <data name="Subs_AskOne" xml:space="preserve">
+    <value>{0} abbestellen?</value>
+  </data>
+  <data name="Subs_AskSkipped" xml:space="preserve">
+    <value>{0} davon lassen sich nicht abbestellen.</value>
+  </data>
+  <data name="Subs_Block" xml:space="preserve">
+    <value>Blockieren</value>
+  </data>
+  <data name="Subs_Blocked" xml:space="preserve">
+    <value>Blockiert</value>
+  </data>
+  <data name="Subs_BlockedMany" xml:space="preserve">
+    <value>{0} Absender blockiert. Neue Mails von ihnen landen ab jetzt im Spam.</value>
+  </data>
+  <data name="Subs_BlockedOne" xml:space="preserve">
+    <value>{0} blockiert. Neue Mails von dieser Adresse landen ab jetzt im Spam.</value>
+  </data>
+  <data name="Subs_BlockFor" xml:space="preserve">
+    <value>{0} blockieren</value>
+  </data>
+  <data name="Subs_ClearSelection" xml:space="preserve">
+    <value>Auswahl aufheben</value>
+  </data>
+  <data name="Subs_Description" xml:space="preserve">
+    <value>Mailinglisten und Newsletter, die dir im letzten Jahr geschrieben haben, die fleißigsten zuerst. Bestell sie ab, archiviere, was sie geschickt haben, oder blockiere sie.</value>
+  </data>
+  <data name="Subs_FilterActive" xml:space="preserve">
+    <value>Noch abonniert</value>
+  </data>
+  <data name="Subs_FilterAll" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="Subs_FilterUnsubscribed" xml:space="preserve">
+    <value>Abbestellt</value>
+  </data>
+  <data name="Subs_Last" xml:space="preserve">
+    <value>zuletzt {0}</value>
+  </data>
+  <data name="Subs_ManyRecent" xml:space="preserve">
+    <value>{0} Mails in 30 Tagen</value>
+  </data>
+  <data name="Subs_NoMatch" xml:space="preserve">
+    <value>Nichts passt zu „{0}“.</value>
+  </data>
+  <data name="Subs_None" xml:space="preserve">
+    <value>Im letzten Jahr keine Mailinglisten oder Newsletter.</value>
+  </data>
+  <data name="Subs_NoneInFilter" xml:space="preserve">
+    <value>Hier sind keine Abos.</value>
+  </data>
+  <data name="Subs_NothingInInbox" xml:space="preserve">
+    <value>Davon ist nichts in deinem Posteingang.</value>
+  </data>
+  <data name="Subs_NoWay" xml:space="preserve">
+    <value>Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen.</value>
+  </data>
+  <data name="Subs_OneRecent" xml:space="preserve">
+    <value>1 Mail in 30 Tagen</value>
+  </data>
+  <data name="Subs_Search" xml:space="preserve">
+    <value>Abos durchsuchen</value>
+  </data>
+  <data name="Subs_SelectAll" xml:space="preserve">
+    <value>Alle angezeigten auswählen</value>
+  </data>
+  <data name="Subs_Selected" xml:space="preserve">
+    <value>{0} ausgewählt</value>
+  </data>
+  <data name="Subs_SelectOne" xml:space="preserve">
+    <value>{0} auswählen</value>
+  </data>
+  <data name="Subs_Show" xml:space="preserve">
+    <value>Anzeigen</value>
+  </data>
+  <data name="Subs_Title" xml:space="preserve">
+    <value>Abos</value>
+  </data>
+  <data name="Subs_Unsubscribe" xml:space="preserve">
+    <value>Abbestellen …</value>
+  </data>
+  <data name="Subs_UnsubscribeArchive" xml:space="preserve">
+    <value>Abbestellen und archivieren</value>
+  </data>
+  <data name="Subs_Unsubscribed" xml:space="preserve">
+    <value>Abbestellt</value>
+  </data>
+  <data name="Subs_UnsubscribedMany" xml:space="preserve">
+    <value>{0} Listen abbestellt.</value>
+  </data>
+  <data name="Subs_UnsubscribeOnly" xml:space="preserve">
+    <value>Abbestellen</value>
+  </data>
+  <data name="Subs_What" xml:space="preserve">
+    <value>deine Abos</value>
+  </data>
   <data name="Tags_Add" xml:space="preserve">
     <value>Hinzufügen</value>
   </data>
@@ -6500,6 +6626,21 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Unlock_WrongPassword" xml:space="preserve">
     <value>Mit diesem Passwort lassen sich deine Mails nicht entsperren.</value>
+  </data>
+  <data name="Unsub_DoneArchived" xml:space="preserve">
+    <value>Abbestellt und archiviert.</value>
+  </data>
+  <data name="Unsub_Emailed" xml:space="preserve">
+    <value>Abmelde-E-Mail gesendet. Du solltest von dieser Liste keine Mails mehr bekommen.</value>
+  </data>
+  <data name="Unsub_EmailedArchived" xml:space="preserve">
+    <value>Abmelde-E-Mail gesendet. Archiviert.</value>
+  </data>
+  <data name="Unsub_EmailedTo" xml:space="preserve">
+    <value>Abmelde-E-Mail an {0} gesendet. Du solltest von dieser Liste keine Mails mehr bekommen.</value>
+  </data>
+  <data name="Unsub_EmailedToArchived" xml:space="preserve">
+    <value>Abmelde-E-Mail an {0} gesendet. Archiviert.</value>
   </data>
   <data name="Update_BadSignature" xml:space="preserve">
     <value>Das Update ist nicht von Postern signiert und wurde deshalb nicht heruntergeladen.</value>

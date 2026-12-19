@@ -2394,6 +2394,9 @@
   <data name="MailBulk_AllN" xml:space="preserve">
     <value>All {0}</value>
   </data>
+  <data name="MailNav_Subscriptions" xml:space="preserve">
+    <value>Subscriptions</value>
+  </data>
   <data name="MailSelect_First" xml:space="preserve">
     <value>Select the first</value>
   </data>
@@ -5947,6 +5950,12 @@ Click to preview · right-click to save · drag to a folder</value>
     <value>tabs people notifications newsletters</value>
     <comment>Extra search words for the section, space separated; German words, not translations of the English ones</comment>
   </data>
+  <data name="SettingsNav_Subscriptions" xml:space="preserve">
+    <value>Subscriptions</value>
+  </data>
+  <data name="SettingsNav_Subscriptions_Keywords" xml:space="preserve">
+    <value>newsletters mailing lists unsubscribe archive block</value>
+  </data>
   <data name="SettingsNav_Tags" xml:space="preserve">
     <value>Tags</value>
     <comment>Settings section name (navigation pane, search, breadcrumb)</comment>
@@ -6479,6 +6488,123 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Status_TryAgain" xml:space="preserve">
     <value>Try again</value>
   </data>
+  <data name="Subs_ActionsFor" xml:space="preserve">
+    <value>Actions for {0}</value>
+  </data>
+  <data name="Subs_ArchiveAll" xml:space="preserve">
+    <value>Archive all</value>
+  </data>
+  <data name="Subs_ArchiveAllCount" xml:space="preserve">
+    <value>Archive all ({0})</value>
+  </data>
+  <data name="Subs_ArchivedMany" xml:space="preserve">
+    <value>Archived {0} conversations</value>
+  </data>
+  <data name="Subs_ArchivedOne" xml:space="preserve">
+    <value>Archived 1 conversation</value>
+  </data>
+  <data name="Subs_AskBody" xml:space="preserve">
+    <value>The sender is asked to stop. Postern sends the request itself, by web or by email, from the mailbox the mail arrived at.</value>
+  </data>
+  <data name="Subs_AskMany" xml:space="preserve">
+    <value>Unsubscribe from {0} lists?</value>
+  </data>
+  <data name="Subs_AskOne" xml:space="preserve">
+    <value>Unsubscribe from {0}?</value>
+  </data>
+  <data name="Subs_AskSkipped" xml:space="preserve">
+    <value>{0} of them offer no way to unsubscribe.</value>
+  </data>
+  <data name="Subs_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="Subs_Blocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Subs_BlockedMany" xml:space="preserve">
+    <value>Blocked {0} senders. Their mail goes to Spam from now on.</value>
+  </data>
+  <data name="Subs_BlockedOne" xml:space="preserve">
+    <value>Blocked {0}. Their mail goes to Spam from now on.</value>
+  </data>
+  <data name="Subs_BlockFor" xml:space="preserve">
+    <value>Block {0}</value>
+  </data>
+  <data name="Subs_ClearSelection" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="Subs_Description" xml:space="preserve">
+    <value>Mailing lists and newsletters that wrote to you in the last year, the busiest first. Unsubscribe, archive what they sent, or block them.</value>
+  </data>
+  <data name="Subs_FilterActive" xml:space="preserve">
+    <value>Still subscribed</value>
+  </data>
+  <data name="Subs_FilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Subs_FilterUnsubscribed" xml:space="preserve">
+    <value>Unsubscribed</value>
+  </data>
+  <data name="Subs_Last" xml:space="preserve">
+    <value>last {0}</value>
+  </data>
+  <data name="Subs_ManyRecent" xml:space="preserve">
+    <value>{0} mails in 30 days</value>
+  </data>
+  <data name="Subs_NoMatch" xml:space="preserve">
+    <value>Nothing matches “{0}”.</value>
+  </data>
+  <data name="Subs_None" xml:space="preserve">
+    <value>No mailing lists or newsletters in the last year.</value>
+  </data>
+  <data name="Subs_NoneInFilter" xml:space="preserve">
+    <value>No subscriptions here.</value>
+  </data>
+  <data name="Subs_NothingInInbox" xml:space="preserve">
+    <value>Nothing from here is in your Inbox.</value>
+  </data>
+  <data name="Subs_NoWay" xml:space="preserve">
+    <value>This sender offers no way to unsubscribe. Block it instead.</value>
+  </data>
+  <data name="Subs_OneRecent" xml:space="preserve">
+    <value>1 mail in 30 days</value>
+  </data>
+  <data name="Subs_Search" xml:space="preserve">
+    <value>Search subscriptions</value>
+  </data>
+  <data name="Subs_SelectAll" xml:space="preserve">
+    <value>Select all shown</value>
+  </data>
+  <data name="Subs_Selected" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="Subs_SelectOne" xml:space="preserve">
+    <value>Select {0}</value>
+  </data>
+  <data name="Subs_Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Subs_Title" xml:space="preserve">
+    <value>Subscriptions</value>
+  </data>
+  <data name="Subs_Unsubscribe" xml:space="preserve">
+    <value>Unsubscribe…</value>
+  </data>
+  <data name="Subs_UnsubscribeArchive" xml:space="preserve">
+    <value>Unsubscribe and archive</value>
+  </data>
+  <data name="Subs_Unsubscribed" xml:space="preserve">
+    <value>Unsubscribed</value>
+  </data>
+  <data name="Subs_UnsubscribedMany" xml:space="preserve">
+    <value>Unsubscribed from {0} lists.</value>
+  </data>
+  <data name="Subs_UnsubscribeOnly" xml:space="preserve">
+    <value>Unsubscribe</value>
+  </data>
+  <data name="Subs_What" xml:space="preserve">
+    <value>your subscriptions</value>
+  </data>
   <data name="Tags_Add" xml:space="preserve">
     <value>Add</value>
   </data>
@@ -6725,6 +6851,21 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Unlock_WrongPassword" xml:space="preserve">
     <value>That password doesn't unlock your mail.</value>
+  </data>
+  <data name="Unsub_DoneArchived" xml:space="preserve">
+    <value>Unsubscribed and archived.</value>
+  </data>
+  <data name="Unsub_Emailed" xml:space="preserve">
+    <value>Unsubscribe email sent. You shouldn't get more mail from this list.</value>
+  </data>
+  <data name="Unsub_EmailedArchived" xml:space="preserve">
+    <value>Unsubscribe email sent. Archived.</value>
+  </data>
+  <data name="Unsub_EmailedTo" xml:space="preserve">
+    <value>Unsubscribe email sent to {0}. You shouldn't get more mail from this list.</value>
+  </data>
+  <data name="Unsub_EmailedToArchived" xml:space="preserve">
+    <value>Unsubscribe email sent to {0}. Archived.</value>
   </data>
   <data name="Update_BadSignature" xml:space="preserve">
     <value>The update isn't signed by Postern, so it wasn't downloaded.</value>
