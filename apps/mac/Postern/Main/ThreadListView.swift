@@ -61,6 +61,7 @@ struct ThreadListView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
+                OutOfOfficeBanner(store: model.store)
                 if model.showsSplitPicker { SplitPicker(model: model) }
                 if model.activeSearch != nil { SearchScopeBar(model: model) }
                 if model.selection.count > 1 && !model.isLocalList { SelectionBar(model: model) }
