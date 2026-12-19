@@ -33,6 +33,8 @@ struct NotificationSettings: View {
             Section {
                 Toggle("Notifications on \(EngineHost.thisDevice)", isOn: Binding(get: { here && push.status != .denied }, set: turn))
                     .disabled(push.status == .denied)
+                Toggle("Sound", isOn: Binding(get: { model.store.deviceSettings.sound }, set: sound))
+                    .disabled(!here || push.status == .denied)
             } footer: {
                 if push.status == .denied { Text("Notifications are turned off for Postern in the Settings app.") }
             }
@@ -123,6 +125,19 @@ struct NotificationSettings: View {
                 if on { await push.enable(store, prompt: true) } else { await push.disable(store) }
             } catch {
                 model.report(String(localized: "That couldn’t be saved. Try again."))
+            }
+        }
+    }
+
+    /// This device's Sound setting: the Hub keeps it, the notification extension follows it.
+    private func sound(_ on: Bool) {
+        let store = model.store
+        Task {
+            do {
+                store.noteDeviceSettings(try await store.api.updateSettings(.device("sound", .bool(on))).device)
+                NotificationSound.store(store.deviceSettings.sound)
+            } catch {
+                model.report("That couldn’t be saved. Try again.")
             }
         }
     }

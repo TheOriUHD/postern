@@ -405,13 +405,15 @@ extension SystemIntegration: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // A sealed push (zero-access) while Postern runs: shown with its preview opened instead.
         let request = notification.request
+        // This Mac's Sound setting (a push from the relay always asks for the default sound).
+        let sound = await MainActor.run { self.session?.store?.deviceSettings.sound ?? true }
         if let c = RemotePush.reveal(request.content) {
-            c.sound = .default
+            c.sound = sound ? .default : nil
             try? await center.add(UNNotificationRequest(identifier: request.identifier, content: c, trigger: nil))
             return []
         }
         // Only posted while Postern is not in front; a late one still shows.
-        return [.banner, .list, .sound]
+        return sound ? [.banner, .list, .sound] : [.banner, .list]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

@@ -22,7 +22,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
   override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
     deliver = contentHandler
-    let content = Self.revealSealed(request.content) ?? request.content
+    let content = Self.withSoundSetting(Self.revealSealed(request.content) ?? request.content)
     pending = content
     let info = content.userInfo
     guard let email = (info["senderEmail"] as? String)?.lowercased(), !email.isEmpty else {
@@ -45,6 +45,36 @@ final class NotificationService: UNNotificationServiceExtension {
     guard let deliver = deliver else { return }
     self.deliver = nil
     deliver(content)
+  }
+
+  // MARK: - Sound
+
+  /// The relay asks for the default sound on every push; this device's Sound setting, which the
+  /// app keeps in the shared keychain group (NotificationSound.swift), can take it away.
+  private static func withSoundSetting(_ content: UNNotificationContent) -> UNNotificationContent {
+    guard !soundOn(), let c = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+    c.sound = nil
+    return c
+  }
+
+  private static func soundOn() -> Bool {
+    var q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "app.postern.notification-sound",
+      kSecAttrAccount as String: "default",
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    if let g = keychainGroup { q[kSecAttrAccessGroup as String] = g }
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return true }
+    return String(decoding: data, as: UTF8.self) != "0"
+  }
+
+  private static var keychainGroup: String? {
+    (Bundle.main.object(forInfoDictionaryKey: "PosternKeychainGroup") as? String).flatMap { g in
+      g.isEmpty || g.hasPrefix("$") || g.hasPrefix(".") ? nil : g
+    }
   }
 
   // MARK: - Sealed preview

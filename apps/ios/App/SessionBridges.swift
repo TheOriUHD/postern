@@ -40,6 +40,10 @@ struct SessionBridges: ViewModifier {
             .onChange(of: store.deviceSettingsLoaded ? store.deviceSettings.appLock : nil, initial: true) { _, on in
                 if let on, !session.isDemo { AppLock.shared.follow(on) }
             }
+            // Sound on or off, also when changed on another device: the notification extension reads it.
+            .onChange(of: store.deviceSettingsLoaded ? store.deviceSettings.sound : nil, initial: true) { _, on in
+                if let on, !session.isDemo { NotificationSound.store(on) }
+            }
             .task {
                 guard !session.isDemo else { return }
                 store.onNotification = { announce($0) }
