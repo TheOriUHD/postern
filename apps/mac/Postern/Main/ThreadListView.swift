@@ -45,13 +45,17 @@ struct ThreadListView: View {
             switch model.sidebar {
             case .drafts: DraftsList(model: model)
             case .outbox: OutboxList(model: model)
+            case .attachments: AttachmentsBrowser(model: model)
             default: threads
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 if model.showsSplitPicker { SplitPicker(model: model) }
-                if model.activeSearch != nil { SearchScopeBar(model: model) }
+                if model.activeSearch != nil {
+                    SearchScopeBar(model: model)
+                    SearchChipBar(model: model)
+                }
                 if model.selection.count > 1 && !model.isLocalList { SelectionBar(model: model) }
             }
         }
@@ -59,7 +63,7 @@ struct ThreadListView: View {
             // Over the list's trailing edge: the select menu, and while several conversations are
             // selected, the X that clears them in the same spot (web: the list header's select button).
             ToolbarItem(placement: .primaryAction) {
-                if model.sidebar != .drafts && model.sidebar != .outbox {
+                if !model.isLocalList {
                     SelectMenu(model: model)
                 }
             }
@@ -94,10 +98,16 @@ struct ThreadListView: View {
 
     private func threadList(_ list: ThreadListStore) -> some View {
         let pinned = model.query.view == "inbox" && list.threads.contains(where: \.pinned)
+        let extras = model.searchExtras
+        let top = extras?.top ?? []
         return List(selection: $model.selection) {
             if pinned {
                 Section("Pinned") { rows(list.threads.filter(\.pinned)) }
                 Section("Everything Else") { rows(list.threads.filter { !$0.pinned }) }
+            } else if !top.isEmpty {
+                let topIds = Set(top.map(\.id))
+                Section("Top Results") { rows(top) }
+                Section("All Results") { rows(list.threads.filter { !topIds.contains($0.id) }) }
             } else {
                 rows(list.threads)
             }
@@ -109,6 +119,8 @@ struct ThreadListView: View {
                 }
                 .listRowSeparator(.hidden)
                 .onAppear { Task { await list.loadMore() } }
+            } else if let extras, extras.offersServerSearch {
+                ServerSearchSection(model: model, extras: extras) { rows($0) }
             }
         }
         .listStyle(.inset)
@@ -426,18 +438,13 @@ struct ThreadRow: View {
         return "\(unique[0]) … \(unique.suffix(2).joined(separator: ", "))"
     }
 
+    /// The search's words marked in the text: free words and body:/subject: values, never
+    /// operators, OR/AND or negated words.
     private func highlighted(_ text: String) -> AttributedString {
-        var a = AttributedString(text)
-        guard let q = highlight else { return a }
-        let terms = q.split(separator: " ").filter { !$0.contains(":") && $0.count > 1 }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"-")) }
-        for term in terms where !term.isEmpty {
-            var search = a.startIndex..<a.endIndex
-            while let r = a[search].range(of: term, options: .caseInsensitive) {
-                a[r].backgroundColor = .yellow.opacity(0.35)
-                search = r.upperBound..<a.endIndex
-            }
+        guard let q = highlight else { return AttributedString(text) }
+        return SearchHighlight.attributed(text, terms: SearchQuery.highlightTerms(q)) { a, r in
+            a[r].backgroundColor = .yellow.opacity(0.35)
         }
-        return a
     }
 
     private var accessibilityText: String {
@@ -499,13 +506,31 @@ private struct EmptyListView: View {
                 ContentUnavailableView("No Mailboxes Yet", systemImage: "tray",
                                        description: Text("Add a mailbox on your Hub, then it appears here."))
             } else if let s = model.activeSearch {
-                ContentUnavailableView {
-                    Label("No Results for “\(s)”", systemImage: "magnifyingglass")
-                } description: {
-                    Text("Check the spelling or search all mail.")
-                } actions: {
-                    if !model.searchAllMail { Button("Search All Mail") { model.searchAllMail = true } }
+                if let extras = model.searchExtras, extras.server != .idle {
+                    // The server's answer shows in a list of its own.
+                    List(selection: Binding(get: { model.selection }, set: { model.selection = $0 })) {
+                        ServerSearchSection(model: model, extras: extras) { threads in
+                            ForEach(threads) { t in
+                                ThreadRow(thread: t, store: model.store, showMailbox: model.store.mailboxes.count > 1, highlight: s).tag(t.id)
+                            }
+                        }
+                    }
+                    .listStyle(.inset)
+                } else {
+                    ContentUnavailableView {
+                        Label("No Results for “\(s)”", systemImage: "magnifyingglass")
+                    } description: {
+                        Text("Check the spelling or search all mail.")
+                    } actions: {
+                        if !model.searchAllMail { Button("Search All Mail") { model.searchAllMail = true } }
+                        if let extras = model.searchExtras, extras.offersServerSearch {
+                            Button("Search on Server") { Task { await extras.searchServer() } }
+                        }
+                    }
                 }
+            } else if case .saved = model.sidebar {
+                ContentUnavailableView("Nothing Matches This Search", systemImage: "magnifyingglass",
+                                       description: Text("Mail that matches it shows up here."))
             } else {
                 switch model.query.view {
                 case "inbox":
@@ -537,7 +562,7 @@ private struct SplitPicker: View {
         let query = model.query
         let key = ListCountsKey(space: query.space, mailbox: query.mailbox, all: model.store.counts)
         let counts = !key.isNarrowed ? key.all : narrowed?.scope == key.scope ? narrowed?.counts : nil
-        let splits = model.store.splits.filter(\.enabled)
+        let splits = model.store.inboxSplits.filter(\.enabled)
         let ids = splits.isEmpty ? InboxCategory.allCases.map(\.rawValue) : splits.map(\.id)
         Picker("Section", selection: $model.split) {
             Text("Everything").tag(String?.none)
@@ -576,6 +601,9 @@ private struct SearchScopeBar: View {
             .fixedSize()
             Spacer()
             Text(model.list.hasMore ? String(localized: "\(model.list.threads.count)+ results") : String(localized: "\(model.list.threads.count) results")).foregroundStyle(.secondary)
+            if model.store.hub?.has("savedSearches") == true {
+                SaveSearchButton(model: model)
+            }
         }
         .font(.callout)
         .controlSize(.small)
@@ -593,7 +621,8 @@ extension WindowModel {
         case .mailbox(let id): store.mailbox(id)?.title ?? ""
         case .folder(let id): store.folder(id)?.name ?? ""
         case .tag(let id): store.tag(id)?.name ?? ""
-        case .drafts, .outbox: String(localized: "Inbox")
+        case .saved(let id): savedSearch(id)?.name ?? ""
+        case .drafts, .outbox, .attachments: String(localized: "Inbox")
         }
     }
 }

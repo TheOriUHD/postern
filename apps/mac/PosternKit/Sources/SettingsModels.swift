@@ -342,8 +342,10 @@ public struct SettingsSplit: Codable, Sendable, Hashable, Identifiable {
     public var query: String?
     public var enabled: Bool
     public var sortOrder: Int
+    /// "sidebar": a saved search, not an Inbox tab.
+    public var placement: String?
 
-    enum CodingKeys: String, CodingKey { case id, name, builtin, query, enabled, sortOrder }
+    enum CodingKeys: String, CodingKey { case id, name, builtin, query, enabled, sortOrder, placement }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -353,6 +355,7 @@ public struct SettingsSplit: Codable, Sendable, Hashable, Identifiable {
         query = try c.decodeIfPresent(String.self, forKey: .query)
         enabled = try c.bool(.enabled)
         sortOrder = try c.int(.sortOrder)
+        placement = try c.decodeIfPresent(String.self, forKey: .placement)
     }
 }
 

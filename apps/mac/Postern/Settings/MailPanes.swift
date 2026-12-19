@@ -606,7 +606,7 @@ struct SplitInboxPane: View {
     }
 
     private func load() async {
-        do { splits = .loaded(try await store.api.splits()) } catch { splits = .failed(SettingsErrorText.describe(error)) }
+        do { splits = .loaded(try await store.api.splits().filter { $0.placement != "sidebar" }) } catch { splits = .failed(SettingsErrorText.describe(error)) }
     }
 
     private func add() {

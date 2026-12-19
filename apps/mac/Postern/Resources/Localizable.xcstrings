@@ -131,6 +131,16 @@
         }
       }
     },
+    "%@ can't be searched on its server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann auf seinem Server nicht durchsucht werden."
+          }
+        }
+      }
+    },
     "%@ can't be used to sign in any more." : {
       "localizations" : {
         "de" : {
@@ -277,6 +287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ wurde entfernt."
+          }
+        }
+      }
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
           }
         }
       }
@@ -961,12 +981,72 @@
         }
       }
     },
+    "After %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach %@"
+          }
+        }
+      }
+    },
+    "All Kinds" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Arten"
+          }
+        }
+      }
+    },
+    "All Results" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Treffer"
+          }
+        }
+      }
+    },
+    "Any Attachment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebiger Anhang"
+          }
+        }
+      }
+    },
+    "Any Time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebige Zeit"
+          }
+        }
+      }
+    },
     "Archive All" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle archivieren"
+          }
+        }
+      }
+    },
+    "Archives" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
           }
         }
       }
@@ -991,12 +1071,102 @@
         }
       }
     },
+    "Ask your mail servers too, for mail older than what the Hub keeps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch die Mailserver fragen, nach E-Mails, die älter sind als die auf dem Hub"
+          }
+        }
+      }
+    },
+    "Audio" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        }
+      }
+    },
+    "Before %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor %@"
+          }
+        }
+      }
+    },
     "Blocked %lld senders. Their mail goes to Junk from now on." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Absender blockiert. Neue Mails von ihnen landen ab jetzt im Spam."
+          }
+        }
+      }
+    },
+    "Choose Recipient…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfänger wählen …"
+          }
+        }
+      }
+    },
+    "Choose Sender…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absender wählen …"
+          }
+        }
+      }
+    },
+    "Couldn't Load Attachments" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anhänge konnten nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Couldn't change the saved search: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Suche konnte nicht geändert werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn't delete the saved search: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Suche konnte nicht gelöscht werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn't forward %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht weitergeleitet werden: %@"
           }
         }
       }
@@ -1011,12 +1181,172 @@
         }
       }
     },
+    "Couldn't save the search: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche konnte nicht gesichert werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn't search %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht durchsucht werden."
+          }
+        }
+      }
+    },
+    "Couldn't search %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht durchsucht werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn't search on the server: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche auf dem Server fehlgeschlagen: %@"
+          }
+        }
+      }
+    },
+    "Custom Range" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum"
+          }
+        }
+      }
+    },
+    "Custom Range…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum wählen …"
+          }
+        }
+      }
+    },
+    "Delete the saved search “%@”?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Suche „%@“ löschen?"
+          }
+        }
+      }
+    },
+    "Documents" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumente"
+          }
+        }
+      }
+    },
+    "Edit Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit Search…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche bearbeiten …"
+          }
+        }
+      }
+    },
+    "File name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateiname"
+          }
+        }
+      }
+    },
+    "Files sent to you show up here once their mail is on the Hub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien, die du bekommst, erscheinen hier, sobald ihre E-Mail auf dem Hub ist."
+          }
+        }
+      }
+    },
     "For all your devices. This computer can use another language below." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für alle deine Geräte. Dieser Computer kann unten eine andere Sprache nutzen."
+          }
+        }
+      }
+    },
+    "Has Attachment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Anhang"
+          }
+        }
+      }
+    },
+    "It shows in the sidebar under Saved Searches, with its unread count." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie erscheint in der Seitenleiste unter „Gesicherte Suchen“, mit der Zahl der ungelesenen E-Mails."
+          }
+        }
+      }
+    },
+    "Keep this search in the sidebar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Suche in der Seitenleiste behalten"
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art"
           }
         }
       }
@@ -1041,12 +1371,52 @@
         }
       }
     },
+    "Mail From" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails von"
+          }
+        }
+      }
+    },
+    "Mail To" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails an"
+          }
+        }
+      }
+    },
+    "Mail that matches it shows up here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails, die dazu passen, erscheinen hier."
+          }
+        }
+      }
+    },
     "Mailing lists and newsletters that wrote to you in the last year, the busiest first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mailinglisten und Newsletter, die dir im letzten Jahr geschrieben haben, die fleißigsten zuerst."
+          }
+        }
+      }
+    },
+    "Name or address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name oder Adresse"
           }
         }
       }
@@ -1061,12 +1431,32 @@
         }
       }
     },
+    "No Attachments" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Anhänge"
+          }
+        }
+      }
+    },
     "No mailing lists or newsletters in the last year." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Im letzten Jahr keine Mailinglisten oder Newsletter."
+          }
+        }
+      }
+    },
+    "Nothing Matches This Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts passt zu dieser Suche"
           }
         }
       }
@@ -1081,6 +1471,86 @@
         }
       }
     },
+    "On the Server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Server"
+          }
+        }
+      }
+    },
+    "Only the search goes. The mail it finds stays where it is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die Suche wird gelöscht. Die gefundenen E-Mails bleiben, wo sie sind."
+          }
+        }
+      }
+    },
+    "PDFs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDFs"
+          }
+        }
+      }
+    },
+    "Past Month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Monat"
+          }
+        }
+      }
+    },
+    "Past Week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Woche"
+          }
+        }
+      }
+    },
+    "Past Year" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Jahr"
+          }
+        }
+      }
+    },
+    "Presentations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Präsentationen"
+          }
+        }
+      }
+    },
+    "Rename Saved Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Suche umbenennen"
+          }
+        }
+      }
+    },
     "Same as your account" : {
       "localizations" : {
         "de" : {
@@ -1091,12 +1561,82 @@
         }
       }
     },
+    "Save Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche sichern"
+          }
+        }
+      }
+    },
+    "Save Search…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche sichern …"
+          }
+        }
+      }
+    },
+    "Saved Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Suche"
+          }
+        }
+      }
+    },
+    "Saved Searches" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Suchen"
+          }
+        }
+      }
+    },
+    "Saved “%@” to the sidebar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ in der Seitenleiste gesichert"
+          }
+        }
+      }
+    },
     "Search Subscriptions" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abos durchsuchen"
+          }
+        }
+      }
+    },
+    "Search on Server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Server suchen"
+          }
+        }
+      }
+    },
+    "Searching your mail servers…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mailserver werden durchsucht …"
           }
         }
       }
@@ -1117,6 +1657,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Show Message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail zeigen"
+          }
+        }
+      }
+    },
+    "Show in Inbox as a Tab" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Posteingang als Tab zeigen"
+          }
+        }
+      }
+    },
+    "Spreadsheets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabellen"
           }
         }
       }
@@ -1201,12 +1771,32 @@
         }
       }
     },
+    "The servers found nothing that isn't listed already." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Server haben nichts gefunden, was nicht schon aufgeführt ist."
+          }
+        }
+      }
+    },
     "This sender offers no way to unsubscribe. Block it instead." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "Top Results" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top-Treffer"
           }
         }
       }
@@ -1437,6 +2027,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI-Hilfe"
+          }
+        }
+      }
+    },
+    "Video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
+    "Written like a search: from:, subject:, has:pdf, is:unread, -word, OR." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschrieben wie eine Suche: from:, subject:, has:pdf, is:unread, -wort, OR."
           }
         }
       }
@@ -16931,6 +17541,16 @@
         }
       }
     },
+    "body: — only the message text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "body: – nur im Nachrichtentext"
+          }
+        }
+      }
+    },
     "captured mail" : {
       "localizations" : {
         "de" : {
@@ -17027,6 +17647,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "from:@client.com"
+          }
+        }
+      }
+    },
+    "has:document — document attached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has:document – mit Dokument im Anhang"
+          }
+        }
+      }
+    },
+    "has:image — picture attached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has:image – mit Bild im Anhang"
+          }
+        }
+      }
+    },
+    "has:pdf — PDF attached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has:pdf – mit PDF im Anhang"
+          }
+        }
+      }
+    },
+    "has:presentation — presentation attached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has:presentation – mit Präsentation im Anhang"
+          }
+        }
+      }
+    },
+    "has:spreadsheet — spreadsheet attached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has:spreadsheet – mit Tabelle im Anhang"
           }
         }
       }
@@ -17351,6 +18021,23 @@
         }
       }
     },
+    "search.chip.to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        }
+      }
+    },
     "starts with" : {
       "localizations" : {
         "de" : {
@@ -17558,6 +18245,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "—"
+          }
+        }
+      }
+    },
+    "“%@” is now a tab in your Inbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist jetzt ein Tab im Posteingang"
           }
         }
       }
