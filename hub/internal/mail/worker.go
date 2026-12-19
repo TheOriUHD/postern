@@ -28,6 +28,12 @@ type worker struct {
 	sem    chan struct{}
 	wakeCh chan struct{}
 
+	// Manual checks coalesce. A check requested during a sync must survive
+	// the end of that sync, even if it has several pages.
+	pendingChecks atomic.Uint64
+	roundChecks   uint64
+	continuing    bool
+
 	mu           sync.Mutex
 	adapter      provider.Adapter
 	caps         provider.Caps
@@ -425,6 +431,7 @@ func (w *worker) loop(ctx context.Context) {
 	defer close(w.done)
 	backoff := time.Duration(0)
 	for ctx.Err() == nil {
+		checks := w.pendingChecks.Load()
 		m, err := w.s.loadMailbox(ctx, w.s.d.Store.R, "", w.id)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
@@ -437,6 +444,8 @@ func (w *worker) loop(ctx context.Context) {
 		}
 		if m.Paused || m.waitingForCredentials() && !w.s.authRetryDue(m) || w.s.locked(ctx, w.userID) {
 			// Wait for credentials / unpause (both wake the worker); no push connection meanwhile.
+			w.pendingChecks.CompareAndSwap(checks, 0)
+			w.continuing = false
 			w.mu.Lock()
 			if w.watchCancel != nil {
 				w.watchCancel()
@@ -769,6 +778,9 @@ func (w *worker) step(ctx context.Context) (more bool, err error) {
 			}
 		}
 	}
+	if !w.continuing {
+		w.roundChecks = w.pendingChecks.Load()
+	}
 	res, err := a.Sync(ctx, m.SyncState, w, opts)
 	if err == nil && len(res.Relisted) > 0 && !w.watch {
 		err = w.sweepRelisted(ctx, res.Relisted)
@@ -814,6 +826,11 @@ func (w *worker) step(ctx context.Context) (more bool, err error) {
 	}
 	if err := w.runOps(ctx); err != nil {
 		return false, err
+	}
+	w.continuing = res.More
+	if !res.More && !w.pendingChecks.CompareAndSwap(w.roundChecks, 0) {
+		// A newer check arrived. A retry delay may have consumed its wake.
+		w.wake()
 	}
 	return res.More, nil
 }

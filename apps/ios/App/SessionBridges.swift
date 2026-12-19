@@ -112,7 +112,14 @@ struct SessionBridges: ViewModifier {
             // Text left unsent when the app was closed or the Hub was away.
             .task(id: store.user?.id) { await recoverDrafts() }
             .onChange(of: store.hubOnline) { if store.hubOnline { Task { await recoverDrafts() } } }
-            .onChange(of: push.target, initial: true) { open() }
+            .task(id: push.target) {
+                if let target = push.target { await open(target) }
+            }
+            // A late arrival must not interrupt navigation or a draft.
+            .onChange(of: model.openThread) { push.target = nil }
+            .onChange(of: model.picks) { push.target = nil }
+            .onChange(of: model.composing?.id) { push.target = nil }
+            .onChange(of: model.showingSettings) { push.target = nil }
             .onChange(of: unread, initial: true) {
                 UNUserNotificationCenter.current().setBadgeCount(unread)
                 Task { await push.dismissStale(store, onDevice: session.onDevice) }
@@ -167,18 +174,30 @@ struct SessionBridges: ViewModifier {
         }
     }
 
-    private func open() {
-        guard let target = push.target else { return }
-        push.target = nil
-        Task {
-            if let id = await target.resolve(in: store, onDevice: session.onDevice) {
-                model.composing = nil
-                model.showingSettings = false
-                model.openThread = id
-                showConversation()
-            } else {
-                model.toasts.show("That message isn’t on this device yet.")
+    private func open(_ target: MailTarget) async {
+        var progress: UUID?
+        defer {
+            if let progress, model.toasts.current?.id == progress { model.toasts.dismiss() }
+        }
+        // Hub thread IDs are only valid when reading directly from the Hub.
+        let id = await store.resolveThread(threadId: session.onDevice ? nil : target.threadId,
+                                           messageIdHeader: target.messageIdHeader,
+                                           wait: session.onDevice ? .seconds(30) : .zero) {
+            guard !Task.isCancelled, push.target == target, model.toasts.current == nil else { return }
+            model.toasts.show("Syncing message…", action: "Cancel", seconds: 30) {
+                if push.target == target { push.target = nil }
             }
+            progress = model.toasts.current?.id
+        }
+        guard !Task.isCancelled, push.target == target else { return }
+        push.target = nil
+        if let id {
+            model.composing = nil
+            model.showingSettings = false
+            model.openThread = id
+            showConversation()
+        } else {
+            model.toasts.show("Message unavailable on this device.", action: "Retry") { push.target = target }
         }
     }
 

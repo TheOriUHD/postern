@@ -415,23 +415,47 @@ public final class MailStore {
     /// The thread a notification should open on this device: the Message-ID lookup finds this
     /// engine's own thread, waiting up to `wait` for it to sync; the notification's threadId is
     /// the fallback (packages/core resolveNotificationThread).
-    public func resolveThread(threadId: ID?, messageIdHeader: String?, wait: Duration = .seconds(4)) async -> ID? {
+    public func resolveThread(threadId: ID?, messageIdHeader: String?, wait: Duration = .seconds(4),
+                              onWait: (() -> Void)? = nil) async -> ID? {
         guard let header = messageIdHeader, !header.isEmpty else { return threadId }
         let deadline = ContinuousClock.now + wait
-        while true {
+        let tick = Duration.milliseconds(500)
+        var delay = tick
+        var changed = false
+        var waiting = false
+        let observer = observeThreads { _ in changed = true }
+        defer { unobserve(observer) }
+        while !Task.isCancelled {
+            changed = false
             do {
-                if let id = try await api.lookupThread(messageIdHeader: header) { return id }
-                return threadId
-            } catch let e as APIError {
-                // Not synced yet, or the engine is busy: try again until the deadline.
-                let st = e.status ?? 0
-                let waitable = st == 404 || st == 0 || (st >= 500 && st != 501)
-                if !waitable || ContinuousClock.now >= deadline { return threadId }
+                return try await api.lookupThread(messageIdHeader: header) ?? threadId
+            } catch is CancellationError {
+                return nil
+            } catch let error as APIError {
+                switch error {
+                case .transport, .server(404, _, _): break
+                case .server(let status, _, _) where (500...599).contains(status) && status != 501: break
+                default: return threadId
+                }
             } catch {
-                if ContinuousClock.now >= deadline { return threadId }
+                return threadId
             }
-            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return nil }
+            guard ContinuousClock.now < deadline else { return threadId }
+            if !waiting {
+                waiting = true
+                onWait?()
+            }
+            // A lookup miss wakes every mailbox. Back off during long waits, but check
+            // promptly when the feed reports a change. The feed may be offline on resume.
+            let next = min(ContinuousClock.now + delay, deadline)
+            repeat {
+                do { try await Task.sleep(until: min(next, .now + tick), clock: .continuous) }
+                catch { return nil }
+            } while !changed && ContinuousClock.now < next
+            if wait > .seconds(4) { delay = min(delay + tick, .seconds(4)) }
         }
+        return nil
     }
 
     // MARK: Drafts and outbox

@@ -174,6 +174,7 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
     public var status: MailboxStatus
     public var statusMessage: String?
     public var lastSyncAt: Date?
+    public var checkPending: Bool
     public var backfillDone: Bool
     public var backfillProgress: Double
     public var notify: Notify
@@ -184,7 +185,7 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
     public var username: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, notify, sortOrder, createdAt, imap, smtp, username
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, checkPending, backfill, notify, sortOrder, createdAt, imap, smtp, username
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -199,6 +200,7 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
         status = try c.lenient(.status, fallback: .unknown)
         statusMessage = try c.decodeIfPresent(String.self, forKey: .statusMessage).flatMap { $0.isEmpty ? nil : $0 }
         lastSyncAt = try c.date(.lastSyncAt)
+        checkPending = try c.decodeIfPresent(Bool.self, forKey: .checkPending) ?? false
         if let b = try? c.nestedContainer(keyedBy: BackfillKeys.self, forKey: .backfill) {
             backfillDone = try b.decodeIfPresent(Bool.self, forKey: .done) ?? false
             backfillProgress = try b.decodeIfPresent(Double.self, forKey: .progress) ?? 0
