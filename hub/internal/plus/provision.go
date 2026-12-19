@@ -316,7 +316,14 @@ func newSystemd(cfg *Config, log *slog.Logger) *systemdProv {
 	}}
 }
 
-const hubStateRoot = "/var/lib/postern-hubs"
+// Where systemd keeps a Hub's state (deploy/plus/postern-hub@.service:
+// DynamicUser with StateDirectory=postern-hubs/%i postern-hub-keys/%i). The
+// service never touches these folders: systemd creates them, and
+// `systemctl clean` removes them.
+const (
+	hubStateRoot = "/var/lib/postern-hubs"
+	hubKeyRoot   = "/var/lib/postern-hub-keys"
+)
 
 func unitName(id string) string { return "postern-hub@" + id + ".service" }
 
@@ -339,21 +346,30 @@ func (p *systemdProv) Start(ctx context.Context, s *Service) error {
 	if _, err := exec.LookPath("systemctl"); err != nil {
 		return errors.New("POSTERN_PLUS_PROVISIONER=systemd needs systemctl")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, owner_account_id FROM hubs WHERE status = 'provisioning'`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, owner_account_id, status FROM hubs WHERE status IN ('provisioning', 'running')`)
 	if err != nil {
 		return err
 	}
-	type pr struct{ id, owner string }
+	type pr struct{ id, owner, status string }
 	var list []pr
 	for rows.Next() {
 		var x pr
-		if rows.Scan(&x.id, &x.owner) == nil {
+		if rows.Scan(&x.id, &x.owner, &x.status) == nil {
 			list = append(list, x)
 		}
 	}
 	rows.Close()
+	// Hub units aren't enabled (that would need the right to enable any
+	// unit file): the service starts the running ones when it starts, and
+	// postern-plus.service starts at boot.
 	for _, x := range list {
-		s.goProvision(x.id, x.owner)
+		if x.status == "provisioning" {
+			s.goProvision(x.id, x.owner)
+			continue
+		}
+		if err := p.run(ctx, "start", unitName(x.id)); err != nil {
+			p.log.Error("starting a Hub failed", "hub", x.id, "err", err)
+		}
 	}
 	return nil
 }
@@ -362,19 +378,10 @@ func (p *systemdProv) Create(ctx context.Context, h *hubRow, secret string) erro
 	if err := os.MkdirAll(p.cfg.HubEnvDir, 0o750); err != nil {
 		return err
 	}
-	dir := filepath.Join(hubStateRoot, h.ID)
-	for _, d := range []string{filepath.Join(dir, "data"), filepath.Join(dir, "key")} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			return err
-		}
-	}
-	env := hubEnv(p.cfg, h, secret, p.PublicURL(h), "unix:"+p.socket(h.ID), filepath.Join(dir, "data"), filepath.Join(dir, "key", "hub.key"))
+	env := hubEnv(p.cfg, h, secret, p.PublicURL(h), "unix:"+p.socket(h.ID), hubStateRoot+"/"+h.ID, hubKeyRoot+"/"+h.ID+"/hub.key")
 	env["POSTERN_TRUST_PROXY"] = "true"
 	data := "# Postern+ Hub " + h.ID + " (written by postern-plus; changes are overwritten)\n" + strings.Join(envLines(env), "\n") + "\n"
 	if err := writeFileAtomic(filepath.Join(p.cfg.HubEnvDir, h.ID+".env"), []byte(data), 0o640); err != nil {
-		return err
-	}
-	if err := p.run(ctx, "enable", unitName(h.ID)); err != nil {
 		return err
 	}
 	return p.run(ctx, "restart", unitName(h.ID))
@@ -389,10 +396,11 @@ func (p *systemdProv) Stop(ctx context.Context, h *hubRow) error {
 }
 
 func (p *systemdProv) Destroy(ctx context.Context, h *hubRow) error {
-	if err := p.run(ctx, "disable", "--now", unitName(h.ID)); err != nil {
-		p.log.Warn("disabling a Hub unit failed", "hub", h.ID, "err", err)
+	if err := p.run(ctx, "stop", unitName(h.ID)); err != nil {
+		p.log.Warn("stopping a Hub unit failed", "hub", h.ID, "err", err)
 	}
-	if err := os.RemoveAll(filepath.Join(hubStateRoot, h.ID)); err != nil {
+	// Removes the data and key folders (StateDirectory=) of the stopped unit.
+	if err := p.run(ctx, "clean", "--what=state", "--what=runtime", unitName(h.ID)); err != nil {
 		return err
 	}
 	if err := os.Remove(filepath.Join(p.cfg.HubEnvDir, h.ID+".env")); err != nil && !errors.Is(err, os.ErrNotExist) {

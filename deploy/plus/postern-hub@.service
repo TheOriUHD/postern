@@ -1,0 +1,85 @@
+# One customer Hub of Postern+ (POSTERN_HOSTED=1), instance name = Hub id.
+#
+# Started, restarted, stopped and cleaned by postern-plus (polkit rule
+# 50-postern-plus.rules); never enabled: postern-plus starts the running Hubs
+# when it starts. Caddy proxies https://<id>.hub.posternmail.app to the socket.
+#
+#   systemctl status postern-hub@<id>
+#   journalctl -u postern-hub@<id> -f
+
+[Unit]
+Description=Postern+ Hub %i
+Wants=network-online.target
+After=network-online.target postern-plus.service
+# Give up after repeated crashes; postern-plus's health check shows it.
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# Each Hub runs as its own user that exists only while it runs, so one Hub
+# can't read another's files or processes. The group lets Caddy and
+# postern-plus reach the socket.
+DynamicUser=yes
+User=postern-hub-%i
+Group=postern-sock
+
+# Written by postern-plus: id, secret, URLs, the socket and folders below.
+EnvironmentFile=/etc/postern-plus/hubs/%i.env
+ExecStart=/usr/local/bin/postern-hub serve
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# Data and the Hub's key in separate folders (a copied data folder alone
+# can't be decrypted). With DynamicUser they live in /var/lib/private/.
+StateDirectory=postern-hubs/%i postern-hub-keys/%i
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/postern-hubs/%i
+# The socket: /run/postern-hubs/%i/hub.sock (0660, group postern-sock).
+RuntimeDirectory=postern-hubs/%i
+RuntimeDirectoryMode=0750
+UMask=0077
+
+# Only this Hub's own socket folder is visible.
+TemporaryFileSystem=/run/postern-hubs
+BindPaths=/run/postern-hubs/%i
+# Nothing of the service or the other Hubs' configuration.
+InaccessiblePaths=/etc/postern-plus /var/lib/postern-plus
+InaccessiblePaths=-/run/dbus
+
+# Resource limits per customer.
+LimitNOFILE=16384
+TasksMax=512
+MemoryHigh=768M
+MemoryMax=1G
+CPUWeight=50
+
+# ── Hardening ───────────────────────────────────────────────────────────────
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM

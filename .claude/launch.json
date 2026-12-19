@@ -119,6 +119,24 @@
         "preview"
       ],
       "port": 4173
+    },
+    {
+      "name": "plus-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "scripts/plus-dev.sh"
+      ],
+      "port": 8790
+    },
+    {
+      "name": "plus-portal-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@postern/plus",
+        "dev"
+      ],
+      "port": 5190
     }
   ]
 }

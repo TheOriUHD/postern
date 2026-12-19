@@ -160,7 +160,8 @@ Forgot password (the encryption password is not touched; mail stays encrypted):
 - `POST /api/account/email` *step-up* `{password, email}` → `200 {"pendingEmail": "…"}`, code to
   the new address; `POST /api/account/email/confirm` `{code}` → `200 Session.account`. The Hub
   account's email changes too.
-- TOTP: `POST /api/account/totp/setup` → `200 {"secret": "BASE32", "uri": "otpauth://…", "qrSvg": "<svg …>"}`;
+- TOTP: `POST /api/account/totp/setup` → `200 {"secret": "BASE32", "uri": "otpauth://…"}` (the
+  portal draws the QR code from `uri`);
   `POST /api/account/totp/enable` `{code}` → `200 {"recoveryCodes": ["xxxx-xxxx", … 10]}`;
   `POST /api/account/totp/disable` *step-up* `{password, code}` → `200 {}`.
 - `POST /api/account/recovery-codes` *step-up* `{password}` → `200 {"recoveryCodes": […]}`
@@ -229,10 +230,15 @@ failed: 7 days grace, the Hub keeps working); `canceled` (ends at `periodEndsAt`
 until then; `cancelAtPeriodEnd = true`); `read_only` (14 days: sign-in, read, export; no sync,
 no sending); `deleted`.
 
-- `GET /api/subscription` → `Subscription` (members: their owner's, read-only fields only).
-- `POST /api/subscription/checkout` `{plan, period}` (owner) → `200 {"url": "/checkout/chk_…"}`.
-  Used to subscribe (from trial, `read_only` or after cancelling). The portal navigates there.
+- `GET /api/subscription` → `Subscription` (members: their owner's, read-only fields only);
+  `404 not_found` before the account has picked a plan.
+- `POST /api/subscription/checkout` `{plan, period}` (owner) → `200 {"url": "/checkout/chk_…",
+  "firstChargeAt": "…"|null}`. Used to subscribe (from trial, `read_only` or after cancelling).
+  The portal navigates there. During a trial the card is saved now and first charged when the
+  trial ends (`firstChargeAt`); the subscription is `active` from the moment of checkout.
 - `POST /api/subscription/change` `{plan, period}` (owner, subscribed) → `200 Subscription`.
+  The new plan's limits apply at once; the new price applies from the next renewal (no
+  proration).
   Family → Plus with more than one person on the Hub: `409 too_many_members`.
 - `POST /api/subscription/cancel` (owner) *step-up* `{password}` → `200 Subscription`
   (`cancelAtPeriodEnd = true`). In a trial: ends the trial now → `read_only`.
@@ -402,6 +408,23 @@ Only for accounts with the operator flag (set with `plus operator add`), and onl
 `email_taken`, `card_declined`, `insufficient_funds`, `card_invalid`, `too_many_members`,
 `no_seats_left`, `hub_unavailable`, `locked`, `operator_2fa_required`, `turnstile_failed`,
 `suspended`, `internal`.
+
+## Where the implementation differs from the first draft of this contract
+
+- **Hub sockets instead of ports.** In production every Hub listens on a Unix socket
+  (`/run/postern-hubs/<id>/hub.sock`) that only Caddy and the service can reach; there is no
+  port range. The local provisioner (development, tests) still uses `127.0.0.1:8800–8899`.
+- **App sign-in may ask once more.** After the OIDC sign-in, the Hub's `/app-login` page asks
+  for the encryption password when the browser tab doesn't hold the account key yet (the Hub
+  never sees the password; the page derives the keys). A tab that just set or unlocked the
+  password in the portal still asks, because the portal and the Hub are different origins.
+- **Encryption recovery** relays to the Hub's own public recovery endpoints
+  (`/api/v1/auth/recover/begin|finish`); a recovery key that doesn't match answers
+  `403 forbidden` with the message "That recovery key doesn't match."
+- **Suspension** (operator) stops an owner's Hub process; a suspended member's Hub user is
+  disabled. Resuming starts or enables them again.
+- **Passkeys** need a domain name: when `POSTERN_PLUS_URL` is an IP address (tests),
+  `/api/config` says `passkeys: false` and the passkey endpoints answer `404`.
 
 ## Hub side (hosted mode)
 

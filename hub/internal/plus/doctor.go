@@ -89,7 +89,7 @@ func Doctor(w io.Writer) int {
 				line("FAIL", "%s is missing (run deploy/plus/install.sh)", f)
 			}
 		}
-		for _, d := range []string{cfg.HubEnvDir, hubStateRoot} {
+		for _, d := range []string{cfg.HubEnvDir} {
 			if err := writable(d); err != nil {
 				line("FAIL", "%s isn't writable for this user: %v", d, err)
 			} else {
