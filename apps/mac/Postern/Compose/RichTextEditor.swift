@@ -33,6 +33,8 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var onFiles: (([URL], Bool) -> Void)?
     @ObservationIgnored var onImageData: ((Data, String) -> Void)?
+    /// A file that arrived as data (a document scanned with an iPhone): attached, not inline.
+    @ObservationIgnored var onFileData: ((Data, String, String) -> Void)?
     /// A picture already in the text that still has to be uploaded (pasted from another app).
     @ObservationIgnored var onUploadInline: ((InlineImageAttachment, Data) -> Void)?
     @ObservationIgnored var templates: () -> [MailTemplate] = { [] }
@@ -701,7 +703,19 @@ final class ComposeTextView: NSTextView {
     }
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
-        [.fileURL, .png, .tiff] + super.readablePasteboardTypes
+        [.fileURL, .png, .tiff, Self.jpeg, .pdf] + super.readablePasteboardTypes
+    }
+
+    static let jpeg = NSPasteboard.PasteboardType(UTType.jpeg.identifier)
+    private static let deviceTypes: [NSPasteboard.PasteboardType] = [.png, .tiff, jpeg, .pdf]
+
+    /// Continuity Camera (File ▸ Insert from iPhone or iPad, the context menu, the composer's
+    /// iPhone button): photos and sketches go into the text, scanned documents are attached.
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        if let returnType, Self.deviceTypes.contains(returnType), isEditable, sendType == nil || sendType == .string || sendType == .rtf {
+            return self
+        }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
     }
 
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
@@ -749,6 +763,14 @@ final class ComposeTextView: NSTextView {
             return true
         }
         if pb.types?.contains(.string) == true || pb.types?.contains(.rtf) == true || pb.types?.contains(.html) == true { return false }
+        if let pdf = pb.data(forType: .pdf), pb.types?.contains(.png) != true, pb.types?.contains(.tiff) != true {
+            controller.onFileData?(pdf, String(localized: "Scan") + ".pdf", "application/pdf")
+            return true
+        }
+        if let jpeg = pb.data(forType: Self.jpeg) {
+            controller.onImageData?(jpeg, "image.jpg")
+            return true
+        }
         if let data = pb.data(forType: .png) {
             controller.onImageData?(data, "image.png")
             return true

@@ -246,11 +246,11 @@ struct ToastOverlay: ViewModifier {
                 .glassEffect(.regular, in: Capsule())
                 .padding(.horizontal, 16)
                 .padding(.bottom, 64)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.slide(from: .bottom))
                 .id(t.id)
             }
         }
-        .animation(.snappy(duration: 0.25), value: toasts.current?.id)
+        .animation(Motion.animation(.snappy(duration: 0.25)), value: toasts.current?.id)
     }
 }
 

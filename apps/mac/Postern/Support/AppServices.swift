@@ -105,14 +105,14 @@ struct ToastOverlay: View {
                 .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
                 .padding(.bottom, 18)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.slide(from: .bottom))
                 .id(t.id)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("toast")
             }
         }
-        .animation(.spring(duration: 0.3, bounce: 0.15), value: center.toast)
+        .animation(Motion.animation(.spring(duration: 0.3, bounce: 0.15)), value: center.toast)
         .allowsHitTesting(center.toast != nil)
     }
 }

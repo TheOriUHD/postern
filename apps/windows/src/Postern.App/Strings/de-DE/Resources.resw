@@ -8101,4 +8101,136 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Toast_ReplyNotOnDevice" xml:space="preserve">
     <value>Diese Nachricht ist noch nicht auf diesem Computer.</value>
   </data>
+  <data name="AppLock_Immediately" xml:space="preserve">
+    <value>Sofort</value>
+  </data>
+  <data name="AppLock_AfterMinutes_One" xml:space="preserve">
+    <value>Nach {0} Minute</value>
+  </data>
+  <data name="AppLock_AfterMinutes_Other" xml:space="preserve">
+    <value>Nach {0} Minuten</value>
+  </data>
+  <data name="AppLock_AfterHours_One" xml:space="preserve">
+    <value>Nach {0} Stunde</value>
+  </data>
+  <data name="AppLock_AfterHours_Other" xml:space="preserve">
+    <value>Nach {0} Stunden</value>
+  </data>
+  <data name="AppLock_Reason" xml:space="preserve">
+    <value>Postern entsperren</value>
+  </data>
+  <data name="AppLock_ReasonOn" xml:space="preserve">
+    <value>App-Sperre für Postern einschalten</value>
+  </data>
+  <data name="AppLock_ReasonOff" xml:space="preserve">
+    <value>App-Sperre für Postern ausschalten</value>
+  </data>
+  <data name="AppLock_Locked" xml:space="preserve">
+    <value>Postern ist gesperrt</value>
+  </data>
+  <data name="AppLock_LockedDetail" xml:space="preserve">
+    <value>Deine E-Mails bleiben verborgen, bis du mit Windows Hello entsperrst.</value>
+  </data>
+  <data name="AppLock_Unlock" xml:space="preserve">
+    <value>Mit Windows Hello entsperren</value>
+  </data>
+  <data name="AppLock_Setting" xml:space="preserve">
+    <value>App-Sperre</value>
+  </data>
+  <data name="AppLock_SettingDesc" xml:space="preserve">
+    <value>Postern fragt nach Windows Hello (Gesicht, Fingerabdruck oder PIN), wenn du zurückkommst.</value>
+  </data>
+  <data name="AppLock_NoHello" xml:space="preserve">
+    <value>Richte zuerst Windows Hello (PIN, Gesicht oder Fingerabdruck) in den Windows-Einstellungen › Konten › Anmeldeoptionen ein.</value>
+  </data>
+  <data name="AppLock_After" xml:space="preserve">
+    <value>Sperren</value>
+  </data>
+  <data name="AppLock_AfterDesc" xml:space="preserve">
+    <value>Wie lange Postern im Hintergrund sein darf, bevor es sperrt. Es sperrt immer, wenn Windows gesperrt wird oder in den Ruhezustand geht.</value>
+  </data>
+  <data name="AppLock_TurnedOn" xml:space="preserve">
+    <value>App-Sperre ist an</value>
+  </data>
+  <data name="AppLock_TurnedOff" xml:space="preserve">
+    <value>App-Sperre ist aus</value>
+  </data>
+  <data name="ThisComputer_Title" xml:space="preserve">
+    <value>Auf diesem Computer</value>
+  </data>
+  <data name="ThisComputer_Description" xml:space="preserve">
+    <value>Diese Einstellungen gelten nur für Postern auf diesem Computer.</value>
+  </data>
+  <data name="ThisComputer_HideCapture" xml:space="preserve">
+    <value>Bei Screenshots und Bildschirmfreigabe verbergen</value>
+  </data>
+  <data name="ThisComputer_HideCaptureDesc" xml:space="preserve">
+    <value>Postern-Fenster fehlen in Screenshots, Aufnahmen und geteilten Bildschirmen.</value>
+  </data>
+  <data name="ThisComputer_Encrypt" xml:space="preserve">
+    <value>E-Mails auf diesem Computer verschlüsseln</value>
+  </data>
+  <data name="ThisComputer_EncryptDesc" xml:space="preserve">
+    <value>Postern verschlüsselt seine Kopie deiner E-Mails auf diesem Computer mit einem Schlüssel, den nur dein Windows-Konto öffnen kann. Sinnvoll ohne BitLocker.</value>
+  </data>
+  <data name="ThisComputer_EncryptRestart" xml:space="preserve">
+    <value>Jetzt anwenden</value>
+  </data>
+  <data name="ThisComputer_EncryptPendingOn" xml:space="preserve">
+    <value>Postern verschlüsselt seine Kopie beim nächsten Start, oder jetzt, wenn du es anwendest.</value>
+  </data>
+  <data name="ThisComputer_EncryptPendingOff" xml:space="preserve">
+    <value>Postern speichert seine Kopie beim nächsten Start unverschlüsselt, oder jetzt, wenn du es anwendest.</value>
+  </data>
+  <data name="ThisComputer_EncryptDoneOn" xml:space="preserve">
+    <value>Deine E-Mails auf diesem Computer sind verschlüsselt</value>
+  </data>
+  <data name="ThisComputer_EncryptDoneOff" xml:space="preserve">
+    <value>Deine E-Mails auf diesem Computer sind nicht mehr von Postern verschlüsselt</value>
+  </data>
+  <data name="Desktop_Badge" xml:space="preserve">
+    <value>Anzahl ungelesener E-Mails in der Taskleiste</value>
+  </data>
+  <data name="Desktop_BadgeDesc" xml:space="preserve">
+    <value>Die Zahl auf Posterns Taskleisten-Schaltfläche.</value>
+  </data>
+  <data name="Desktop_BadgeInbox" xml:space="preserve">
+    <value>Posteingang</value>
+  </data>
+  <data name="Desktop_BadgeOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Desktop_QuickCompose" xml:space="preserve">
+    <value>Neue E-Mail von überall</value>
+  </data>
+  <data name="Desktop_QuickComposeDesc" xml:space="preserve">
+    <value>Ein Tastenkürzel, das eine neue E-Mail öffnet, egal in welcher App du gerade bist.</value>
+  </data>
+  <data name="Desktop_QuickComposeKeys" xml:space="preserve">
+    <value>Tastenkürzel</value>
+  </data>
+  <data name="Desktop_QuickComposeTaken" xml:space="preserve">
+    <value>{0} wird schon von einer anderen App verwendet. Wähle ein anderes Tastenkürzel.</value>
+  </data>
+  <data name="Taskbar_Recent" xml:space="preserve">
+    <value>Zuletzt geöffnet</value>
+  </data>
+  <data name="Taskbar_RecentDesc" xml:space="preserve">
+    <value>Diese Unterhaltung öffnen</value>
+  </data>
+  <data name="MailPalette_Lock" xml:space="preserve">
+    <value>Postern sperren</value>
+  </data>
+  <data name="ShellPreview_WindowTitle" xml:space="preserve">
+    <value>{0} – Vorschau</value>
+  </data>
+  <data name="ShellPreview_Open" xml:space="preserve">
+    <value>Öffnen</value>
+  </data>
+  <data name="ShellPreview_Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="ShellPreview_Failed" xml:space="preserve">
+    <value>Windows konnte keine Vorschau dieser Datei anzeigen. Öffne sie stattdessen in ihrer App.</value>
+  </data>
 </root>

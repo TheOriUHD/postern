@@ -152,30 +152,81 @@ public static class Taskbar
     // ───────────────────────────────────────────── jump list ──
 
     /// <summary>
-    /// Jump list tasks "New message" and "Inbox" (they start Postern with --compose / --inbox,
-    /// which the running Postern receives). Kept by Windows per app; set at every start. Never throws.
+    /// The jump list: tasks "New message" and "Inbox" (they start Postern with --compose / --inbox,
+    /// which the running Postern receives) and, unless App Lock is on, a "Recent" category with the
+    /// conversations last opened (--thread ID). Kept by Windows per app; set at every start and when
+    /// the recent ones change. Never throws.
     /// </summary>
-    public static void SetJumpList() => Work.Add(SetJumpListNow);
+    public static void SetJumpList(IReadOnlyList<Postern.Core.Desktop.RecentThreads.Entry>? recent = null)
+    {
+        var items = (recent ?? []).ToList();
+        var key = string.Join("|", items.Select(e => e.Id + "\u0001" + e.Title)) + "|" + Loc.Culture.Name;
+        if (key == _jumpShown) return;
+        _jumpShown = key;
+        Work.Add(() => SetJumpListNow(items));
+    }
 
-    private static void SetJumpListNow()
+    private static string? _jumpShown;
+
+    private static void SetJumpListNow(IReadOnlyList<Postern.Core.Desktop.RecentThreads.Entry> recent)
     {
         try
         {
             var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Postern.exe");
             var list = (ICustomDestinationList)new CDestinationList();
             var iid = typeof(IObjectArray).GUID;
-            list.BeginList(out _, ref iid, out _);
+            list.BeginList(out _, ref iid, out var removedObj);
+            // Entries the user removed from the jump list must not be added again (Windows refuses the list then).
+            var removed = RemovedArguments(removedObj as IObjectArray);
+            if (recent.Count > 0)
+            {
+                var items = (IObjectCollection)new CEnumerableObjectCollection();
+                var n = 0;
+                foreach (var e in recent)
+                {
+                    var args = "--thread " + e.Id;
+                    if (removed.Contains(args)) continue;
+                    items.AddObject(Link(exe, args, e.Title, Loc.Get("Taskbar_RecentDesc"), 0));
+                    n++;
+                }
+                if (n > 0) list.AppendCategory(Loc.Get("Taskbar_Recent"), (IObjectArray)items);
+            }
             var tasks = (IObjectCollection)new CEnumerableObjectCollection();
             tasks.AddObject(Link(exe, "--compose", Loc.Get("Taskbar_NewMessage"), Loc.Get("Taskbar_NewMessageDesc"), 0));
             tasks.AddObject(Link(exe, "--inbox", Loc.Get("Taskbar_Inbox"), Loc.Get("Taskbar_InboxDesc"), 0));
             list.AddUserTasks((IObjectArray)tasks);
             list.CommitList();
-            Log.Info("taskbar: jump list set (New message, Inbox)");
+            Log.Info($"taskbar: jump list set (New message, Inbox, {recent.Count} recent)");
         }
         catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException)
         {
+            _jumpShown = null;
             Log.Info("taskbar: jump list: " + e.Message);
         }
+    }
+
+    private static HashSet<string> RemovedArguments(IObjectArray? removed)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        if (removed is null) return set;
+        removed.GetCount(out var count);
+        var iid = typeof(IShellLinkW).GUID;
+        for (uint i = 0; i < count; i++)
+        {
+            removed.GetAt(i, ref iid, out var o);
+            if (o is not IShellLinkW link) continue;
+            var buf = Marshal.AllocCoTaskMem(2048 * 2);
+            try
+            {
+                link.GetArguments(buf, 2048);
+                if (Marshal.PtrToStringUni(buf) is { } a) set.Add(a);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(buf);
+            }
+        }
+        return set;
     }
 
     private static IShellLinkW Link(string exe, string args, string title, string tip, int icon)

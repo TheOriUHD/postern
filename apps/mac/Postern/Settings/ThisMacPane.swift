@@ -16,6 +16,10 @@ struct ThisMacPane: View {
     @State private var combo = QuickComposeHotKey.combo
     @State private var recording = false
     @State private var hotKeyNote: String?
+    @State private var lock = AppLock.shared
+    @State private var lockNote: String?
+    @AppStorage(AppLock.afterKey) private var lockAfter = AppLock.defaultAfter
+    @Environment(SettingsStore.self) private var settings
 
     var body: some View {
         Form {
@@ -77,6 +81,27 @@ struct ThisMacPane: View {
                 QuickComposeHotKey.shared.apply()
                 hotKeyNote = QuickComposeHotKey.shared.failure
             }
+            if !session.isDemo {
+                Section {
+                    Toggle(isOn: Binding(get: { lock.enabled }, set: setLock)) {
+                        Text("App Lock")
+                        Text(lockNote ?? (lock.biometry == .touchID
+                            ? String(localized: "Touch ID or your Mac's password before Postern shows your mail.")
+                            : String(localized: "Your Mac's password before Postern shows your mail.")))
+                    }
+                    .accessibilityIdentifier("thisMac.appLock")
+                    if lock.enabled {
+                        Picker("Lock", selection: $lockAfter) {
+                            ForEach(AppLock.afterChoices, id: \.self) { s in Text(AppLock.afterTitle(s)).tag(s) }
+                        }
+                        .accessibilityIdentifier("thisMac.appLockAfter")
+                    }
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("Postern also locks when your screen locks or your Mac sleeps, and with Postern ▸ Lock Postern.").foregroundStyle(.secondary)
+                }
+            }
             #if POSTERN_UPDATER
             UpdateSettingsSection(updater: AppUpdates.shared)
             #endif
@@ -111,6 +136,17 @@ struct ThisMacPane: View {
             Button("Sign Out", role: .destructive) { Task { await session.signOut() } }
         } message: {
             Text("Mail stored on this Mac is deleted. Your mail stays on your mail servers and your settings stay on your Hub.")
+        }
+    }
+
+    private func setLock(_ on: Bool) {
+        Task {
+            guard await AppLock.shared.change(to: on) else {
+                lockNote = String(localized: "App Lock wasn't changed.")
+                return
+            }
+            lockNote = nil
+            await settings.setDevice("appLock", .bool(on))
         }
     }
 

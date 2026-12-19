@@ -8330,4 +8330,136 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Toast_ReplyNotOnDevice" xml:space="preserve">
     <value>That message isn't on this computer yet.</value>
   </data>
+  <data name="AppLock_Immediately" xml:space="preserve">
+    <value>Immediately</value>
+  </data>
+  <data name="AppLock_AfterMinutes_One" xml:space="preserve">
+    <value>After {0} minute</value>
+  </data>
+  <data name="AppLock_AfterMinutes_Other" xml:space="preserve">
+    <value>After {0} minutes</value>
+  </data>
+  <data name="AppLock_AfterHours_One" xml:space="preserve">
+    <value>After {0} hour</value>
+  </data>
+  <data name="AppLock_AfterHours_Other" xml:space="preserve">
+    <value>After {0} hours</value>
+  </data>
+  <data name="AppLock_Reason" xml:space="preserve">
+    <value>Unlock Postern</value>
+  </data>
+  <data name="AppLock_ReasonOn" xml:space="preserve">
+    <value>Turn on App Lock for Postern</value>
+  </data>
+  <data name="AppLock_ReasonOff" xml:space="preserve">
+    <value>Turn off App Lock for Postern</value>
+  </data>
+  <data name="AppLock_Locked" xml:space="preserve">
+    <value>Postern is locked</value>
+  </data>
+  <data name="AppLock_LockedDetail" xml:space="preserve">
+    <value>Your mail stays hidden until you unlock with Windows Hello.</value>
+  </data>
+  <data name="AppLock_Unlock" xml:space="preserve">
+    <value>Unlock with Windows Hello</value>
+  </data>
+  <data name="AppLock_Setting" xml:space="preserve">
+    <value>App Lock</value>
+  </data>
+  <data name="AppLock_SettingDesc" xml:space="preserve">
+    <value>Postern asks for Windows Hello (face, fingerprint or PIN) when you come back to it.</value>
+  </data>
+  <data name="AppLock_NoHello" xml:space="preserve">
+    <value>Set up Windows Hello (a PIN, face or fingerprint) in Windows Settings › Accounts › Sign-in options first.</value>
+  </data>
+  <data name="AppLock_After" xml:space="preserve">
+    <value>Lock</value>
+  </data>
+  <data name="AppLock_AfterDesc" xml:space="preserve">
+    <value>How long Postern can be in the background before it locks. It always locks when Windows locks or sleeps.</value>
+  </data>
+  <data name="AppLock_TurnedOn" xml:space="preserve">
+    <value>App Lock is on</value>
+  </data>
+  <data name="AppLock_TurnedOff" xml:space="preserve">
+    <value>App Lock is off</value>
+  </data>
+  <data name="ThisComputer_Title" xml:space="preserve">
+    <value>On this computer</value>
+  </data>
+  <data name="ThisComputer_Description" xml:space="preserve">
+    <value>These apply to Postern on this computer only.</value>
+  </data>
+  <data name="ThisComputer_HideCapture" xml:space="preserve">
+    <value>Hide from screenshots and screen sharing</value>
+  </data>
+  <data name="ThisComputer_HideCaptureDesc" xml:space="preserve">
+    <value>Postern's windows are left out of screenshots, recordings and shared screens.</value>
+  </data>
+  <data name="ThisComputer_Encrypt" xml:space="preserve">
+    <value>Encrypt mail on this computer</value>
+  </data>
+  <data name="ThisComputer_EncryptDesc" xml:space="preserve">
+    <value>Postern's copy of your mail on this computer is encrypted with a key that only your Windows account can open. Useful without BitLocker.</value>
+  </data>
+  <data name="ThisComputer_EncryptRestart" xml:space="preserve">
+    <value>Apply now</value>
+  </data>
+  <data name="ThisComputer_EncryptPendingOn" xml:space="preserve">
+    <value>Postern encrypts its copy the next time it starts, or now if you apply it.</value>
+  </data>
+  <data name="ThisComputer_EncryptPendingOff" xml:space="preserve">
+    <value>Postern stores its copy unencrypted the next time it starts, or now if you apply it.</value>
+  </data>
+  <data name="ThisComputer_EncryptDoneOn" xml:space="preserve">
+    <value>Your mail on this computer is encrypted</value>
+  </data>
+  <data name="ThisComputer_EncryptDoneOff" xml:space="preserve">
+    <value>Your mail on this computer is no longer encrypted by Postern</value>
+  </data>
+  <data name="Desktop_Badge" xml:space="preserve">
+    <value>Unread count on the taskbar</value>
+  </data>
+  <data name="Desktop_BadgeDesc" xml:space="preserve">
+    <value>The number on Postern's taskbar button.</value>
+  </data>
+  <data name="Desktop_BadgeInbox" xml:space="preserve">
+    <value>Inbox</value>
+  </data>
+  <data name="Desktop_BadgeOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Desktop_QuickCompose" xml:space="preserve">
+    <value>New message from anywhere</value>
+  </data>
+  <data name="Desktop_QuickComposeDesc" xml:space="preserve">
+    <value>A keyboard shortcut that opens a new message, whichever app you're in.</value>
+  </data>
+  <data name="Desktop_QuickComposeKeys" xml:space="preserve">
+    <value>Shortcut</value>
+  </data>
+  <data name="Desktop_QuickComposeTaken" xml:space="preserve">
+    <value>Another app already uses {0}. Pick another shortcut.</value>
+  </data>
+  <data name="Taskbar_Recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="Taskbar_RecentDesc" xml:space="preserve">
+    <value>Open this conversation</value>
+  </data>
+  <data name="MailPalette_Lock" xml:space="preserve">
+    <value>Lock Postern</value>
+  </data>
+  <data name="ShellPreview_WindowTitle" xml:space="preserve">
+    <value>{0} – Preview</value>
+  </data>
+  <data name="ShellPreview_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="ShellPreview_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="ShellPreview_Failed" xml:space="preserve">
+    <value>Windows couldn't show a preview of this file. Open it in its app instead.</value>
+  </data>
 </root>

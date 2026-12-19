@@ -98,8 +98,20 @@ menu signs this computer out at the Hub and deletes the mail kept on it.
 
 ### On Windows
 
-- Notifications for new mail, an unread count on the taskbar button, a notification-area icon
-  and a jump list with **New message** and **Inbox**.
+- Notifications for new mail, an unread count on the taskbar button (or none: **Settings ›
+  Notifications**), a notification-area icon and a jump list with **New message**, **Inbox** and
+  the conversations you opened last (left out while App Lock is on).
+- **App Lock** (**Settings › Security › On this computer**): Postern hides your mail until you
+  unlock it with Windows Hello (face, fingerprint or PIN), after the time you choose in the
+  background, whenever Windows locks or sleeps, and at start. **Lock Postern** in the command
+  palette locks it at once. It's the same setting as App Lock on your iPhone and Mac for this device.
+- **Hide from screenshots and screen sharing** and **Encrypt mail on this computer** (the copy
+  of your mail is encrypted with a key only your Windows account can open; useful without
+  BitLocker), in the same place.
+- **New message from anywhere**: a keyboard shortcut (Win+Alt+N or another you pick) that opens a
+  new message whichever app you're in; off until you turn it on in **Settings › Notifications**.
+- Attachments such as Word, Excel, PowerPoint and text files open in a preview window with
+  Windows' own previewers (the ones File Explorer uses), when Windows has one for the type.
 - Postern can be the default mail app: Postern registers for `mailto:` and you pick it under
   Windows **Settings › Default apps**.
 - **Open Postern when you sign in to Windows**, in Postern's **Settings › Notifications**.

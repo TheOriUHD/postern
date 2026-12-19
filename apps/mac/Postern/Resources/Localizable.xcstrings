@@ -1241,6 +1241,16 @@
         }
       }
     },
+    "Add a Mailbox…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postfach hinzufügen …"
+          }
+        }
+      }
+    },
     "Add a logo, a photo or your handwritten signature" : {
       "localizations" : {
         "de" : {
@@ -1257,6 +1267,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signatur hinzufügen"
+          }
+        }
+      }
+    },
+    "After 1 hour" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 1 Stunde"
+          }
+        }
+      }
+    },
+    "After 1 minute" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 1 Minute"
+          }
+        }
+      }
+    },
+    "After 15 minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 15 Minuten"
+          }
+        }
+      }
+    },
+    "After 5 minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 5 Minuten"
+          }
+        }
+      }
+    },
+    "App Lock" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Sperre"
+          }
+        }
+      }
+    },
+    "App Lock wasn't changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App-Sperre wurde nicht geändert."
           }
         }
       }
@@ -1567,6 +1637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Scan oder ein Foto deiner Unterschrift. Das Papier drumherum wird entfernt."
+          }
+        }
+      }
+    },
+    "Couldn't open Markup: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markierungen konnten nicht geöffnet werden: %@"
           }
         }
       }
@@ -2191,6 +2271,56 @@
         }
       }
     },
+    "Go to Follow-Ups" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachfassen öffnen"
+          }
+        }
+      }
+    },
+    "Go to Junk" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam öffnen"
+          }
+        }
+      }
+    },
+    "Go to Scheduled" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplant öffnen"
+          }
+        }
+      }
+    },
+    "Go to Screener" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Absender öffnen"
+          }
+        }
+      }
+    },
+    "Go to Trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papierkorb öffnen"
+          }
+        }
+      }
+    },
     "Get Unread Count" : {
       "localizations" : {
         "de" : {
@@ -2207,6 +2337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Handschriftliche Unterschrift"
+          }
+        }
+      }
+    },
+    "Immediately" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sofort"
           }
         }
       }
@@ -2321,6 +2461,26 @@
         }
       }
     },
+    "Insert a photo, scan or sketch from your iPhone or iPad" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto, einen Scan oder eine Skizze von deinem iPhone oder iPad einfügen"
+          }
+        }
+      }
+    },
+    "Insert from iPhone or iPad" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von iPhone oder iPad einfügen"
+          }
+        }
+      }
+    },
     "It moves to Junk and is reported." : {
       "localizations" : {
         "de" : {
@@ -2357,6 +2517,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprache auf diesem Mac"
+          }
+        }
+      }
+    },
+    "List Density: Comfortable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listendichte: Großzügig"
+          }
+        }
+      }
+    },
+    "List Density: Compact" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listendichte: Kompakt"
+          }
+        }
+      }
+    },
+    "List Density: Standard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listendichte: Standard"
+          }
+        }
+      }
+    },
+    "Lock" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperren"
+          }
+        }
+      }
+    },
+    "Lock Postern" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern sperren"
+          }
+        }
+      }
+    },
+    "Markup" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markierungen"
+          }
+        }
+      }
+    },
+    "Markup…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markierungen …"
+          }
+        }
+      }
+    },
+    "New Message from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue E-Mail von %@"
           }
         }
       }
@@ -2531,6 +2771,16 @@
         }
       }
     },
+    "Options for This Mac…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionen für diesen Mac …"
+          }
+        }
+      }
+    },
     "Open as Message" : {
       "localizations" : {
         "de" : {
@@ -2701,6 +2951,36 @@
         }
       }
     },
+    "Postern also locks when your screen locks or your Mac sleeps, and with Postern ▸ Lock Postern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern sperrt sich auch, wenn dein Bildschirm gesperrt wird oder dein Mac in den Ruhezustand geht, und mit Postern ▸ Postern sperren."
+          }
+        }
+      }
+    },
+    "Postern is locked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern ist gesperrt"
+          }
+        }
+      }
+    },
+    "Privacy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privatsphäre"
+          }
+        }
+      }
+    },
     "Ping" : {
       "localizations" : {
         "de" : {
@@ -2867,6 +3147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Davon ist nichts in deinem Posteingang."
+          }
+        }
+      }
+    },
+    "Reply with It" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit antworten"
           }
         }
       }
@@ -3121,6 +3411,16 @@
         }
       }
     },
+    "Scan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        }
+      }
+    },
     "Saved %@" : {
       "localizations" : {
         "de" : {
@@ -3217,6 +3517,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Send the marked-up file?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die bearbeitete Datei senden?"
+          }
+        }
+      }
+    },
+    "Settings: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen: %@"
           }
         }
       }
@@ -3687,6 +4007,26 @@
         }
       }
     },
+    "That didn’t work. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Versuche es noch einmal."
+          }
+        }
+      }
+    },
+    "That setting wasn't saved: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einstellung wurde nicht gesichert: %@"
+          }
+        }
+      }
+    },
     "Takes tracking parts such as utm_source out of links before they open." : {
       "localizations" : {
         "de" : {
@@ -3793,6 +4133,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Text der Vorlage"
+          }
+        }
+      }
+    },
+    "Theme: Dark" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erscheinungsbild: Dunkel"
+          }
+        }
+      }
+    },
+    "Theme: Light" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erscheinungsbild: Hell"
+          }
+        }
+      }
+    },
+    "Theme: Match System" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erscheinungsbild: Wie das System"
           }
         }
       }
@@ -3913,6 +4283,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "Touch ID or your Mac's password before Postern shows your mail." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID oder das Passwort deines Macs, bevor Postern deine E-Mails zeigt."
+          }
+        }
+      }
+    },
+    "Unlock with Touch ID" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Touch ID entsperren"
           }
         }
       }
@@ -4373,6 +4763,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stattdessen ein Bild hochladen …"
+          }
+        }
+      }
+    },
+    "Your Mac's password before Postern shows your mail." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Passwort deines Macs, bevor Postern deine E-Mails zeigt."
           }
         }
       }
@@ -20978,12 +21378,42 @@
         }
       }
     },
+    "turn off App Lock" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App-Sperre auszuschalten"
+          }
+        }
+      }
+    },
+    "turn on App Lock" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App-Sperre einzuschalten"
+          }
+        }
+      }
+    },
     "under a minute" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "weniger als eine Minute"
+          }
+        }
+      }
+    },
+    "unlock Postern" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern zu entsperren"
           }
         }
       }

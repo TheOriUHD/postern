@@ -523,7 +523,7 @@ struct ThreadRow: View {
                             Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star)
                         }
                     }
-                    if thread.muted { Image(systemName: "speaker.slash").font(.caption).foregroundStyle(.tertiary) }
+                    if thread.muted { Image(systemName: "speaker.slash").font(.caption).faintText() }
                     else if thread.notifyReplies {
                         Image(systemName: "bell.fill").font(.caption).foregroundStyle(.secondary)
                             .accessibilityLabel("Notifies about replies")

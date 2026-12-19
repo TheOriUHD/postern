@@ -48,7 +48,7 @@ public partial class App : Application
             _window = new MainWindow(DevOptions.Parse(cmd), startHidden: hidden, quietStart: quiet);
             if (!hidden) _window.Activate();
             Log.Info("window shown");
-            Taskbar.SetJumpList();
+            Taskbar.SetJumpList(DesktopSettings.AppLockSeen ? null : DesktopSettings.RecentThreads);
             if (first is not null) Handle(first);
             lock (Early)
             {

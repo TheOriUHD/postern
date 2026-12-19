@@ -33,6 +33,11 @@ public sealed partial class MainWindow : Window
     private readonly List<Func<Task>> _whenReady = [];
     /// <summary>Started by a notification button (Archive, Mark as read, Reply): the window stays away, and Postern quits afterwards unless it keeps running.</summary>
     private bool _quietStart;
+    private readonly DesktopGuard? _guard;
+    private readonly AppLock? _lock;
+    private readonly List<Func<Task>> _afterUnlock = [];
+    private Grid? _lockScreen;
+    private string? _extrasApplied;
 
     public MainWindow(DevOptions dev, bool startHidden = false, bool quietStart = false)
     {
@@ -62,6 +67,8 @@ public sealed partial class MainWindow : Window
             _focused = e.WindowActivationState != WindowActivationState.Deactivated;
             TitleText.Opacity = _focused ? 1 : 0.55;
             if (_focused) UpdateBadge(force: true);
+            // Back to a locked Postern: Windows Hello asks at once (not again right after a cancel).
+            if (_focused && _lock?.Locked == true) DispatcherQueue.TryEnqueue(() => _ = _lock.UnlockAsync(automatic: true));
         };
 
         try
@@ -78,6 +85,21 @@ public sealed partial class MainWindow : Window
         }
         UpdateTray();
         DesktopSettings.Changed += OnDesktopSettingsChanged;
+
+        // App Lock, screen-capture exclusion and the global "New message" shortcut (batch 3C).
+        try
+        {
+            _guard = new DesktopGuard();
+            _guard.HotkeyPressed += () => DispatcherQueue.TryEnqueue(OnQuickCompose);
+            _lock = new AppLock(DispatcherQueue, _guard, () => Hwnd);
+            _lock.Changed += ApplyLock;
+            _lock.LockAtStart();
+            ApplyDesktopExtras();
+        }
+        catch (Exception e)
+        {
+            Log.Info("guard: " + e.Message);
+        }
 
         // Closing the window keeps Postern in the notification area when "Keep running" is on.
         AppWindow.Closing += (_, e) =>
@@ -101,6 +123,7 @@ public sealed partial class MainWindow : Window
             Updater.Current.OnExit();
             DesktopSettings.Changed -= OnDesktopSettingsChanged;
             _tray?.Dispose();
+            _guard?.Dispose();
             Toasts.Unregister();
             if (_session is not null) await _session.DisposeAsync();
         };
@@ -182,6 +205,9 @@ public sealed partial class MainWindow : Window
             if (_session != s) return;
             AppAccent.Apply(s.Setting("accent", AppAccent.Default));
             UpdateBadge(force: true);
+            // App Lock is the account's device setting for this computer (as on the Mac and iPhone).
+            _lock?.SetEnabled(s.DeviceBool("appLock", false));
+            UpdateJumpList();
         };
         Host.Content = new StatusPage(StatusPage.Mode.Starting, account.HubName);
         _ = s.StartAsync();
@@ -206,8 +232,13 @@ public sealed partial class MainWindow : Window
                         _place = place;
                         UpdateBadge();
                     };
+                    _mail.ThreadOpened += (id, subject) =>
+                    {
+                        DesktopSettings.RecentThreads = Postern.Core.Desktop.RecentThreads.Add(DesktopSettings.RecentThreads, id, subject);
+                        UpdateJumpList();
+                    };
                     Host.Content = _mail;
-                    SearchBox.Visibility = Visibility.Visible;
+                    SearchBox.Visibility = _lock?.Locked == true ? Visibility.Collapsed : Visibility.Visible;
                     UpdateTitleBarRegions();
                     if (_dev.Open is { } open) DispatcherQueue.TryEnqueue(() => OpenDevTarget(open));
                     RunWhenReady();
@@ -237,6 +268,10 @@ public sealed partial class MainWindow : Window
                 _session = null;
                 _place = "";
                 Taskbar.SetUnread(Hwnd, 0, AppAccent.Current);
+                // Nothing of the old account stays: no recent conversations, no lock.
+                DesktopSettings.RecentThreads = [];
+                _lock?.SetEnabled(false);
+                UpdateJumpList();
                 ShowOnboarding(problem);
                 break;
         }
@@ -273,7 +308,11 @@ public sealed partial class MainWindow : Window
         if (_tray is not null) _tray.UpdateReady = Updater.Current.State == UpdateState.Ready;
     }
 
-    private void OnDesktopSettingsChanged() => DispatcherQueue.TryEnqueue(UpdateTray);
+    private void OnDesktopSettingsChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        UpdateTray();
+        ApplyDesktopExtras();
+    });
 
     private void UpdateTray()
     {
@@ -291,16 +330,121 @@ public sealed partial class MainWindow : Window
     private void UpdateBadge(bool force = false)
     {
         var unread = _session?.InboxUnread ?? 0;
-        Title = DesktopRules.WindowTitle(unread, _place);
+        // Locked: nothing about the mail, not even where the user was.
+        Title = _lock?.Locked == true ? "Postern" : DesktopRules.WindowTitle(unread, _place);
         _tray?.SetTooltip(DesktopRules.TrayTooltip(unread));
         if (force) Taskbar.Invalidate();
-        Taskbar.SetUnread(Hwnd, unread, AppAccent.Current);
+        Taskbar.SetUnread(Hwnd, DesktopSettings.Badge == "off" ? 0 : unread, AppAccent.Current);
+    }
+
+    // ───────────────────────────────────────── desktop: lock, capture, shortcut ──
+
+    /// <summary>The palette offers "Lock Postern" while App Lock is on.</summary>
+    public bool CanLock => _lock?.Enabled == true;
+
+    public void LockNow() => _lock?.Lock("asked");
+
+    /// <summary>The settings of this computer that live outside the window: capture exclusion, the global shortcut, the badge.</summary>
+    private void ApplyDesktopExtras()
+    {
+        if (_guard is null) return;
+        var applied = $"{DesktopSettings.HideFromCapture}|{DesktopSettings.QuickCompose}|{DesktopSettings.QuickComposeKeys}|{DesktopSettings.Badge}";
+        if (applied == _extrasApplied) return;
+        _extrasApplied = applied;
+        _guard.SetExcludeFromCapture(DesktopSettings.HideFromCapture);
+        var (_, mods, key) = Postern.Core.Desktop.GlobalHotkey.Parse(DesktopSettings.QuickComposeKeys);
+        _guard.SetHotkey(DesktopSettings.QuickCompose, mods, key);
+        UpdateBadge(force: true);
+        UpdateJumpList();
+    }
+
+    /// <summary>The jump list: no recent conversations while App Lock is on (their subjects would show on the taskbar).</summary>
+    private void UpdateJumpList() =>
+        Taskbar.SetJumpList(_lock?.Enabled == true || _session is null ? null : DesktopSettings.RecentThreads);
+
+    /// <summary>The global shortcut: a new message, wherever the user is.</summary>
+    private void OnQuickCompose()
+    {
+        if (_lock?.Locked == true) BringToFront();
+        WhenReady(() =>
+        {
+            _mail?.NewMessage();
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>Shows or hides the lock screen over the mail window.</summary>
+    private void ApplyLock()
+    {
+        var locked = _lock?.Locked == true;
+        if (locked && _lockScreen is null) _lockScreen = BuildLockScreen();
+        if (_lockScreen is not null) _lockScreen.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        // Collapsed, not covered: nothing of the mail can be read, tabbed to or reached by a screen reader.
+        Host.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+        SearchBox.Visibility = locked || _mail is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateTitleBarRegions();
+        UpdateBadge(force: true);
+        if (locked)
+        {
+            Views.Settings.UnlockDialog.Dismiss();
+            // Dialogs, menus and flyouts of the mail window are drawn above it: close them too.
+            if (Content?.XamlRoot is { } root)
+                foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
+                {
+                    if (popup.Child is ContentDialog dialog) dialog.Hide();
+                    else popup.IsOpen = false;
+                }
+            if (_focused && AppWindow.IsVisible) DispatcherQueue.TryEnqueue(() => _ = _lock!.UnlockAsync(automatic: true));
+            return;
+        }
+        var later = _afterUnlock.ToList();
+        _afterUnlock.Clear();
+        foreach (var a in later) WhenReady(a);
+    }
+
+    private Grid BuildLockScreen()
+    {
+        var panel = new StackPanel { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 };
+        panel.Children.Add(new Microsoft.UI.Xaml.Controls.Image
+        {
+            Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/Postern-256.png")),
+            Width = 72, Height = 72, HorizontalAlignment = HorizontalAlignment.Center,
+        });
+        var title = new TextBlock { Text = Loc.Get("AppLock_Locked"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], HorizontalAlignment = HorizontalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(title, "AppLockTitle");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        panel.Children.Add(title);
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.Get("AppLock_LockedDetail"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        content.Children.Add(new FontIcon { Glyph = "\uE928", FontSize = 16 });
+        content.Children.Add(new TextBlock { Text = Loc.Get("AppLock_Unlock") });
+        var unlock = new Button { Content = content, Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(16, 8, 16, 8) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(unlock, "AppLockUnlock");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(unlock, Loc.Get("AppLock_Unlock"));
+        unlock.Click += async (_, _) => await _lock!.UnlockAsync();
+        panel.Children.Add(unlock);
+        var grid = new Grid { Visibility = Visibility.Collapsed };
+        grid.Children.Add(panel);
+        Grid.SetRow(grid, 1);
+        RootGrid.Children.Add(grid);
+        grid.Loaded += (_, _) => unlock.Focus(FocusState.Programmatic);
+        return grid;
     }
 
     // ───────────────────────────────────────── desktop: activation ──
 
     private void WhenReady(Func<Task> a)
     {
+        // Locked: notification buttons, jump list tasks and the shortcut wait for Windows Hello.
+        if (_lock?.Locked == true)
+        {
+            _afterUnlock.Add(a);
+            return;
+        }
         if (_mail is not null && _session?.Api is not null)
         {
             _ = Run(a);
@@ -358,6 +502,12 @@ public sealed partial class MainWindow : Window
                 _mail!.NewMessage();
                 return Task.CompletedTask;
             });
+            return;
+        }
+        if (req.ThreadId is { } thread)
+        {
+            BringToFront();
+            WhenReady(() => _mail!.ShowThreadAsync(thread));
             return;
         }
         if (req.Inbox)
@@ -544,6 +694,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowUnlockAsync(AppSession s, Views.Settings.SettingsContext ctx)
     {
+        if (_lock?.Locked == true) return; // asked again once Postern is unlocked (the engine keeps reporting it)
         if (await Views.Settings.UnlockDialog.ShowAsync(ctx) && _session == s && s.AccountLocked) _unlockDeclinedAt = DateTimeOffset.UtcNow;
     }
 

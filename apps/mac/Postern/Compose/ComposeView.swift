@@ -109,7 +109,7 @@ struct ComposeView: View {
                 FormatBar(editor: model.editor, link: openLinkSheet)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.slide(from: .top))
                 Divider()
             }
             // Files sit right under the header, where they are seen before sending (Mail shows
@@ -160,7 +160,7 @@ struct ComposeView: View {
             }
         }
         .sheet(isPresented: $linkSheet) { linkEditor }
-        .focusedSceneValue(\.composeModel, model)
+        .focusedSceneValue(\.composeModel, AppLock.shared.locked && AppLock.shared.enabled ? nil : model)
         .onChange(of: model.menuAction) { _, a in
             guard let a else { return }
             model.menuAction = nil
@@ -184,7 +184,7 @@ struct ComposeView: View {
             }
         }
         .disabled(model.phase == .sending)
-        .animation(.snappy(duration: 0.2), value: showFormatBar)
+        .animation(Motion.animation(.snappy(duration: 0.2)), value: showFormatBar)
         .overlay {
             if model.phase == .loading {
                 ProgressView().controlSize(.small)
@@ -369,6 +369,7 @@ struct ComposeView: View {
             RemindMenu(model: model)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
                 .help("Attach Files (⇧⌘A)")
+            DeviceImportButton(editor: model.editor)
             Button(role: .destructive) {
                 Task { await model.discard(); close() }
             } label: { Label("Delete Draft", systemImage: "trash") }
@@ -399,6 +400,7 @@ struct ComposeView: View {
                 .menuStyle(.borderlessButton)
             Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
                 .help("Attach Files (⇧⌘A)")
+            DeviceImportButton(editor: model.editor)
             TemplatesMenu(model: model)
                 .menuStyle(.borderlessButton)
             formatBarToggle
@@ -913,7 +915,7 @@ private struct QuoteBlock: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Button {
-                    withAnimation(.snappy) { model.quoteShown.toggle() }
+                    Motion.animate(.snappy) { model.quoteShown.toggle() }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 11, weight: .bold))
@@ -1033,6 +1035,7 @@ private struct AttachmentTile: View {
         .padding(.vertical, 5)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(hover ? 0.14 : 0.09)))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.06)))
+        .contrastEdge(cornerRadius: 8)
         .onHover { hover = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("compose.attachment")
@@ -1124,4 +1127,26 @@ struct PresetButtonStyle: ButtonStyle {
 
 extension FocusedValues {
     @Entry var composeModel: ComposeModel?
+}
+
+/// Continuity Camera: an iPhone or iPad nearby takes a photo, scans a document or draws a
+/// sketch, and it lands in the message (photos and sketches in the text, scans attached as a
+/// PDF). macOS fills the menu with the devices and what each can do.
+private struct DeviceImportButton: View {
+    let editor: RichTextController
+
+    var body: some View {
+        Button {
+            editor.focus()
+            let menu = NSMenu()
+            let item = NSMenuItem(title: String(localized: "Insert from iPhone or iPad"), action: nil, keyEquivalent: "")
+            item.identifier = NSMenuItem.importFromDeviceIdentifier
+            menu.addItem(item)
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        } label: {
+            Label("Insert from iPhone or iPad", systemImage: "iphone")
+        }
+        .help("Insert a photo, scan or sketch from your iPhone or iPad")
+        .accessibilityIdentifier("compose.insertFromDevice")
+    }
 }

@@ -85,6 +85,7 @@ final class KeyShortcutMonitor {
 
     private func handle(_ event: NSEvent) -> Bool {
         guard let window, let model, event.window === window, window.attachedSheet == nil else { return false }
+        if AppLock.shared.enabled && AppLock.shared.locked { return false }
         if let fr = window.firstResponder, fr is NSText || fr is NSTextView || fr is NSTextField { return false }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.control) { return false }
@@ -173,6 +174,16 @@ struct CommandPalette: View {
     @State private var query = ""
     @State private var highlighted = 0
     @FocusState private var focused: Bool
+    #if DEBUG
+    /// Development only (DevScript "palette <query>"): the palette opens with this typed.
+    static var devQuery: String?
+
+    init(model: WindowModel) {
+        self.model = model
+        _query = State(initialValue: Self.devQuery ?? "")
+        Self.devQuery = nil
+    }
+    #endif
 
     struct Item: Identifiable {
         let id: String
@@ -225,8 +236,79 @@ struct CommandPalette: View {
         for s in store.spaces {
             out.append(Item(id: "s:\(s.id)", title: String(localized: "Go to Space \(s.name)"), group: String(localized: "Spaces"), symbol: "circle.grid.2x2") { model.go(to: .space(s.id)) })
         }
+        out += moreItems(hasThread: hasThread)
         out.append(Item(id: "check", title: String(localized: "Check for New Mail"), group: "App", symbol: "arrow.clockwise") { Task { await model.refresh() } })
         return out
+    }
+
+    /// The rest of the web palette (apps/web/src/features/palette/commands.ts): the other
+    /// lists, writing from each address, every settings screen, theme and density.
+    private func moreItems(hasThread: Bool) -> [Item] {
+        let store = model.store
+        let go = String(localized: "Go to")
+        let app = "App"
+        var out: [Item] = []
+        if hasThread {
+            out.append(Item(id: "select.none", title: String(localized: "Clear Selection"), group: String(localized: "Navigation"), symbol: "circle.slash") { model.selection = [] })
+        }
+        let places: [(String, String, String, SidebarItem)] = [
+            ("go.followups", String(localized: "Go to Follow-Ups"), "arrowshape.turn.up.backward.badge.clock", .view("followups")),
+            ("go.screener", String(localized: "Go to Screener"), "person.crop.circle.badge.questionmark", .view("screener")),
+            ("go.scheduled", String(localized: "Go to Scheduled"), "paperplane.circle", .outbox),
+            ("go.spam", String(localized: "Go to Junk"), "xmark.bin", .view("spam")),
+            ("go.trash", String(localized: "Go to Trash"), "trash", .view("trash")),
+        ]
+        for (id, title, symbol, item) in places {
+            out.append(Item(id: id, title: title, group: go, symbol: symbol) { model.go(to: item) })
+        }
+        out.append(Item(id: "app.subscriptions", title: String(localized: "Subscriptions…"), group: go, symbol: "newspaper") { model.subscriptionsShown = true })
+        if store.identities.count > 1 {
+            for i in store.identities {
+                out.append(Item(id: "compose.from.\(i.id)", title: String(localized: "New Message from \(i.email)"), group: String(localized: "Compose"), symbol: "square.and.pencil") {
+                    model.compose(.new(identityId: i.id))
+                })
+            }
+        }
+        let admin = store.user?.role == "admin"
+        for p in SettingsPane.allCases where p != .hub || admin {
+            out.append(Item(id: "settings.\(p.rawValue)", title: String(localized: "Settings: \(p.title)"), group: app, symbol: "gearshape") { SettingsPane.open(p) })
+        }
+        out.append(Item(id: "app.addMailbox", title: String(localized: "Add a Mailbox…"), group: app, symbol: "plus.circle") { SettingsPane.open(.mailboxes) })
+        out.append(Item(id: "app.pair", title: String(localized: "Connect a Device…"), group: app, symbol: "qrcode") { SettingsPane.open(.devices) })
+        out.append(Item(id: "app.thisMac", title: String(localized: "Options for This Mac…"), group: app, symbol: "desktopcomputer") { SettingsPane.open(.thisMac) })
+        let themes: [(String, String, String)] = [
+            ("dark", String(localized: "Theme: Dark"), "moon"),
+            ("light", String(localized: "Theme: Light"), "sun.max"),
+            ("system", String(localized: "Theme: Match System"), "circle.lefthalf.filled"),
+        ]
+        for (value, title, symbol) in themes where store.settings.theme != value {
+            out.append(Item(id: "app.theme.\(value)", title: title, group: app, symbol: symbol) { setTheme(value) })
+        }
+        let density = ListDensity(rawValue: UserDefaults.standard.string(forKey: "listDensity") ?? "") ?? .standard
+        for d in ListDensity.allCases where d != density {
+            let title = switch d {
+            case .compact: String(localized: "List Density: Compact")
+            case .standard: String(localized: "List Density: Standard")
+            case .comfortable: String(localized: "List Density: Comfortable")
+            }
+            out.append(Item(id: "app.density.\(d.rawValue)", title: title, group: app, symbol: "list.bullet") { UserDefaults.standard.set(d.rawValue, forKey: "listDensity") })
+        }
+        if AppLock.shared.enabled {
+            out.append(Item(id: "app.lock", title: String(localized: "Lock Postern"), group: app, symbol: "lock") { AppLock.shared.lockNow() })
+        }
+        out.append(Item(id: "app.signOut", title: String(localized: "Sign Out…"), group: app, symbol: "rectangle.portrait.and.arrow.right") { SettingsPane.open(.thisMac) })
+        return out
+    }
+
+    private func setTheme(_ value: String) {
+        let api = model.store.api
+        Task {
+            do {
+                _ = try await api.updateSettings(.account(.theme, .string(value)))
+            } catch {
+                ToastCenter.shared.show(String(localized: "That setting wasn't saved: \(error.localizedDescription)"))
+            }
+        }
     }
 
     private var filtered: [Item] {
@@ -349,6 +431,7 @@ struct KeyCaps: View {
                         .padding(.vertical, 1)
                         .background(RoundedRectangle(cornerRadius: 4).fill(inverted ? Color.white.opacity(0.2) : Color.primary.opacity(0.07)))
                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(inverted ? Color.white.opacity(0.3) : Color.primary.opacity(0.12)))
+                        .contrastEdge(cornerRadius: 4)
                 }
             }
         }

@@ -475,7 +475,7 @@ final class MailModel {
         let inverse = note == nil && !(undoManager?.isUndoing ?? false) && !(undoManager?.isRedoing ?? false) ? nil : store.inverse(for: commands)
         let keys = list.threads.map(\.rowKey)
         let openIndex = selectedRow.flatMap { keys.firstIndex(of: $0) }
-        withAnimation(.snappy(duration: 0.25)) {
+        Motion.animate(.snappy(duration: 0.25)) {
             store.applyOptimistic(commands)
             applyToRows(commands)
         }

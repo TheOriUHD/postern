@@ -45,6 +45,12 @@ struct MailCommands: Commands {
             .disabled(newest == nil || compose != nil)
         }
 
+        CommandGroup(after: .appSettings) {
+            Button("Lock Postern") { AppLock.shared.lockNow() }
+                .keyboardShortcut("l", modifiers: [.control, .command])
+                .disabled(!AppLock.shared.enabled || AppLock.shared.locked)
+        }
+
         CommandGroup(replacing: .undoRedo) {
             Button(undoTitle) { undo() }
                 .keyboardShortcut("z", modifiers: .command)

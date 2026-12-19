@@ -442,6 +442,7 @@ public sealed partial class MailPage
             if (_s.Setting("readingPane", "right") != value) Add(label, "App", () => SetAccountSettingAsync("readingPane", value));
         Add(Loc.Get("MailPalette_CheckMail"), "App", CheckMailAsync, "F5");
         Add(Loc.Get("MailPalette_OpenHub"), "App", Do(OpenHub));
+        if (HostWindow is MainWindow { CanLock: true } main) Add(Loc.Get("MailPalette_Lock"), "App", Do(() => main.LockNow()));
         Add(Loc.Get("MailPalette_SignOut"), "App", Do(() => OnSignOut(this, new RoutedEventArgs())));
         string[] order = ["Conversation", "Compose", "Navigation", "Go to", "Folders", "Tags", "Spaces", "App"];
         commands = [.. commands.Select((c, i) => (c, i)).OrderBy(x => Array.IndexOf(order, x.c.Group) is var g && g < 0 ? order.Length : g).ThenBy(x => x.i).Select(x => x.c)];

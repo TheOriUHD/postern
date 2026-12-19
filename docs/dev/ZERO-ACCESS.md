@@ -194,7 +194,10 @@ the change feed) lived in plain SQLite columns. Phase 3 moves it into its own en
   Hub are gone, as with any lost key.
 - **The device engine** (phone and desktop apps without a Hub of their own nearby) uses the same
   two files; its `mail.db` is not encrypted by the Hub, the device's own storage encryption
-  covers it.
+  covers it. An app may ask for it to be encrypted anyway (`POSTERN_CACHE_KEY`, a key the app
+  keeps in the device's secure storage; Windows: DPAPI). Turning that on or off rewrites
+  `mail.db` once at the next engine start (`POSTERN_CACHE_KEY_PREVIOUS` names the key it may
+  still be under); one that opens with no key given starts empty and is fetched again.
 - **Upgrading** a Hub from before phase 3 moves the tables from `hub.db` into a new `mail.db`
   once, then vacuums `hub.db` so no plaintext pages stay behind. The pre-migration backup
   (`pre-migrate-*.db`) is plaintext, as all backups were before: delete it once the Hub runs.

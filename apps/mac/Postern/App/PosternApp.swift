@@ -32,6 +32,7 @@ struct PosternApp: App {
         WindowGroup("Postern", id: WindowID.main, for: SidebarItem.self) { $item in
             MailWindowRoot(initial: item)
                 .environment(session)
+                .appLockCover()
         }
         .defaultSize(width: 1320, height: 820)
         .defaultLaunchBehavior(opensMailWindow ? .presented : .suppressed)
@@ -48,6 +49,7 @@ struct PosternApp: App {
         WindowGroup("New Message", id: WindowID.compose, for: ComposeRequest.self) { $request in
             ComposeWindowRoot(request: request)
                 .environment(session)
+                .appLockCover()
         }
         .defaultSize(width: 760, height: 660)
         .restorationBehavior(.disabled)
@@ -74,11 +76,13 @@ struct PosternApp: App {
         Settings {
             SettingsView()
                 .environment(session)
+                .appLockCover()
         }
 
         WindowGroup("Rule", id: SettingsWindowID.rule, for: RuleWindowTarget.self) { $target in
             RuleEditorWindow(target: target ?? RuleWindowTarget())
                 .environment(session)
+                .appLockCover()
         }
         .defaultSize(width: 980, height: 720)
         .restorationBehavior(.disabled)
@@ -86,6 +90,7 @@ struct PosternApp: App {
         Window("Hub Administration", id: SettingsWindowID.admin) {
             AdminWindow()
                 .environment(session)
+                .appLockCover()
         }
         .defaultSize(width: 900, height: 640)
         .restorationBehavior(.disabled)
@@ -94,6 +99,7 @@ struct PosternApp: App {
         Window("Sign-In Request", id: PairingCenter.windowID) {
             PairingApprovalWindow()
                 .environment(session)
+                .appLockCover()
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
@@ -144,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             #else
             let demo = false
             #endif
+            AppLock.shared.start()
             if s.hasSavedSession && !demo { Task { await s.resume() } }
         }
         #if DEBUG

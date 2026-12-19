@@ -143,7 +143,7 @@ struct MenuBarMenu: View {
     var body: some View {
         if session.phase == .ready {
             Text(system.inboxUnread == 0 ? String(localized: "No Unread Mail") : system.inboxUnread == 1 ? String(localized: "1 Unread in Inbox") : String(localized: "\(system.inboxUnread) Unread in Inbox"))
-            if !system.recent.isEmpty {
+            if !system.recent.isEmpty, !(AppLock.shared.enabled && AppLock.shared.locked) {
                 Divider()
                 ForEach(system.recent) { t in
                     Button {

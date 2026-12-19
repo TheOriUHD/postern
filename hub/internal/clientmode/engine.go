@@ -68,6 +68,15 @@ type Options struct {
 	// AccountKey (zero-access): the user's account key from the app's secure
 	// storage; the engine unlocks the Hub with it after a Hub restart. nil = none.
 	AccountKey []byte
+	// CacheKey encrypts this device's copy of the mail index (mail.db) when
+	// set (32 bytes; the app keeps it in the device's secure storage). nil =
+	// a plain file, covered by the device's storage encryption.
+	// CachePreviousKeys are keys mail.db may still be encrypted with: a
+	// mail.db that opens with one of them is written again under CacheKey
+	// (turning the option on or off). One that opens with neither starts
+	// empty and is fetched again from the Hub.
+	CacheKey          []byte
+	CachePreviousKeys [][]byte
 
 	// Offline-first (tests): the clock for Hub-down durations, how often an
 	// unreachable Hub is probed (default 15 s), the Microsoft Graph /me URL
@@ -340,10 +349,22 @@ func (e *Engine) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// The device's own storage encryption covers the engine's mail.db.
-	if err := st.OpenMail(ctx, nil); err != nil {
+	// The device's own storage encryption covers the engine's mail.db, unless
+	// the app asks for it to be encrypted (CacheKey).
+	key := e.opts.CacheKey
+	if len(key) != 32 {
+		key = nil
+	}
+	rekeyed, reset, err := st.OpenMailRekey(ctx, key, append([][]byte{nil}, e.opts.CachePreviousKeys...)...)
+	if err != nil {
 		st.Close()
 		return err
+	}
+	switch {
+	case rekeyed:
+		e.log.Info("the local mail index was written again", "encrypted", key != nil)
+	case reset:
+		e.log.Warn("the local mail index didn't open with the key given; it starts again from the Hub", "encrypted", key != nil)
 	}
 	v, err := vault.Open(e.cfg.KeyFile, e.cfg.KeyPassphrase, st)
 	if err != nil {
