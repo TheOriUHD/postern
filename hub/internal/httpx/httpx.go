@@ -257,8 +257,13 @@ func ClientIP(r *http.Request, cfg *config.Config) string {
 	if cfg == nil || !cfg.TrustProxy {
 		return peer
 	}
-	pa, err := netip.ParseAddr(peer)
-	if err != nil || !cfg.TrustedProxy(pa) {
+	if pa, err := netip.ParseAddr(peer); err != nil {
+		// A Unix socket (POSTERN_LISTEN=unix:…) has no peer address; only
+		// local processes — the reverse proxy — can connect to it.
+		if peer != "" && peer != "@" {
+			return peer
+		}
+	} else if !cfg.TrustedProxy(pa) {
 		return peer
 	}
 	if cfg.ClientIPHeader != "" {
