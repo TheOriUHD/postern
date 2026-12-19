@@ -85,6 +85,11 @@ type Service struct {
 
 	modeMu sync.Mutex
 	modes  map[string]modeEntry // watch/full mode per user (syncmode.go)
+
+	// reactionsHook adds provider reactions (Outlook) to messages
+	// (sendextras.go, SetReactionsHook).
+	hookMu        sync.Mutex
+	reactionsHook ReactionsHook
 }
 
 var _ mailapi.Core = (*Service)(nil)

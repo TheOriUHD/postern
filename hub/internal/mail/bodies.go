@@ -400,6 +400,20 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		if err := s.indexMessage(tx, m, text); err != nil {
 			return err
 		}
+		// A reaction mail: the message it reacts to shows it from now on.
+		target, err := s.recordReaction(ctx, tx, userID, m, parsed)
+		if err != nil {
+			return err
+		}
+		if target != "" && emit != bodySilent {
+			res, err := s.recomputeThreads(ctx, tx, userID, []string{m.ThreadID}, s.prefs(ctx, userID).Screener)
+			if err != nil {
+				return err
+			}
+			if err := s.emitRecomputedChanged(ctx, tx, userID, res, []string{target, msgID}); err != nil {
+				return err
+			}
+		}
 		// Fetched ahead of time for a message a client holds without its
 		// attachments: it learns them like when the message is opened.
 		announce := emit == bodyOpened || emit == bodyBackground && bare && !maps.Equal(oldAtts, newAtts)
@@ -972,6 +986,7 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 	key := fmt.Sprintf("body\x00%s\x00%s\x00%t\x00%d", userID, msgID, allowed, s.urlExpiry().Unix())
 	if v, ok := s.bodyCache.get(key); ok {
 		b := v.(MessageBody)
+		b.ReadReceipt = s.readReceiptFor(ctx, userID, m, b.receiptTo)
 		return &b, nil
 	}
 	content, err := s.loadContent(ctx, userID, msgID)
@@ -992,7 +1007,11 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 		})
 		out.HTML, out.RemoteContent, out.TrackersBlocked = res.HTML, res.RemoteContent, res.TrackersBlocked
 	}
+	if h := textproto.MIMEHeader(content.Headers); h.Get("List-Id") == "" && h.Get("List-Unsubscribe") == "" {
+		out.receiptTo = mailmime.ReadReceiptTo(h) // mailing lists get no read receipts
+	}
 	s.bodyCache.put(key, userID, msgID, *out, len(out.HTML)+len(out.Text))
+	out.ReadReceipt = s.readReceiptFor(ctx, userID, m, out.receiptTo)
 	return out, nil
 }
 

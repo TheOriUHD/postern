@@ -187,6 +187,13 @@ type MessageBody struct {
 	Text            string `json:"text,omitempty"`
 	RemoteContent   string `json:"remoteContent"`
 	TrackersBlocked int    `json:"trackersBlocked"`
+	// ReadReceipt: the sender asked for a read receipt (absent for own,
+	// list, Spam and Trash mail and with readReceipts "never").
+	ReadReceipt *ReadReceipt `json:"readReceipt,omitempty"`
+
+	// receiptTo is the Disposition-Notification-To address (cached with the
+	// body; ReadReceipt is worked out per request).
+	receiptTo string
 }
 
 // ThreadPage is protocol ThreadPage.
