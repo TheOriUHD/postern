@@ -44,6 +44,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Postern shows whether an invitation conflicts with your other events, adds invitations to your calendar and removes cancelled ones. Your calendar stays on this device.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Postern adds invitations you choose to your calendar.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Postern</string>
 	<key>NSSupportsAutomaticTermination</key>

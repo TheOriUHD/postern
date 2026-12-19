@@ -62,7 +62,9 @@ targets:
     #   dials the Hub and the mail servers) and network.server (it listens on 127.0.0.1 for the
     #   app's own API calls); user-selected and Downloads read-write (attachments); print.
     #   Postern-AppStore.entitlements (Release): the same plus aps-environment (push while quit).
-    #   Postern-Direct.entitlements (Direct, Developer ID): none, no App Sandbox.
+    #   Postern-Direct.entitlements (Direct, Developer ID): no App Sandbox; calendars (hardened
+    #   runtime resource access, for invitations).
+    #   All of them carry personal-information.calendars (invitations: EventKit).
     info:
       path: Postern/Resources/Info.plist
       properties:
@@ -89,6 +91,9 @@ targets:
             CFBundleTypeRole: Editor
         # Handoff of the open conversation between Macs.
         NSUserActivityTypes: [app.postern.conversation]
+        # Invitations: conflicts from this Mac's calendars, Add to Calendar, Remove from calendar.
+        NSCalendarsFullAccessUsageDescription: Postern shows whether an invitation conflicts with your other events, adds invitations to your calendar and removes cancelled ones. Your calendar stays on this device.
+        NSCalendarsWriteOnlyAccessUsageDescription: Postern adds invitations you choose to your calendar.
     settings:
       base:
         # scripts/package.sh --test builds a copy with its own id (app.postern.updatetest), so a
