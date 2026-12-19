@@ -124,6 +124,16 @@ public final class DemoHub: @unchecked Sendable {
                 q.isEmpty || "\(c["name"] ?? "") \((c["emails"] as? [String] ?? []).joined(separator: " "))".lowercased().contains(q)
             }])
         case ("GET", "mailboxes", 1): return ok(["mailboxes": bootstrap["mailboxes"] ?? []])
+        case ("GET", "identities", 1): return ok(["identities": bootstrap["identities"] ?? []])
+        case ("PATCH", "identities", 2):
+            var all = bootstrap["identities"] as? [Object] ?? []
+            guard let i = all.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "This address is gone.") }
+            if let key = body["composeFont"] as? String, !key.isEmpty, ComposeFonts.family(key: key) == nil { return fail(400, "invalid", "Unknown font.") }
+            if let size = body["composeFontSize"] as? Int, ![0, 12, 18, 24].contains(size) { return fail(400, "invalid", "Unknown size.") }
+            for key in ["name", "replyTo", "signatureHtml", "isDefault", "composeFont", "composeFontSize"] { if let v = body[key] { all[i][key] = v } }
+            bootstrap["identities"] = all
+            cursor += 1
+            return ok(all[i])
         case ("GET", "devices", 1): return ok(["devices": [bootstrap["device"] ?? [:]]])
         case ("GET", "drafts", 1): return ok(["drafts": drafts])
         case ("POST", "drafts", 1), ("PUT", "drafts", 2), ("PATCH", "drafts", 2):
@@ -449,7 +459,8 @@ public final class DemoHub: @unchecked Sendable {
     private func prefill(_ input: Object) -> Object {
         let mode = input["mode"] as? String ?? "reply"
         let id = input["messageId"] as? String
-        guard let m = messages.values.joined().first(where: { $0["id"] as? String == id }) else { return ["to": [], "cc": [], "bcc": [], "subject": "", "html": "<p></p>"] }
+        let plain = input["plainText"] as? Bool ?? false
+        guard let m = messages.values.joined().first(where: { $0["id"] as? String == id }) else { return ["to": [], "cc": [], "bcc": [], "subject": "", "html": plain ? "" : "<p></p>"] }
         let subject = m["subject"] as? String ?? ""
         let mailbox = m["mailboxId"] as? String
         let identity = (bootstrap["identities"] as? [Object])?.first { $0["mailboxId"] as? String == mailbox }
@@ -461,9 +472,14 @@ public final class DemoHub: @unchecked Sendable {
             "cc": mode == "replyAll" ? ((m["to"] as? [Object] ?? []) + (m["cc"] as? [Object] ?? [])).filter { !mine.contains($0["email"] as? String ?? "") } : [],
             "bcc": [Object](),
             "subject": subject.lowercased().hasPrefix(prefix.lowercased()) ? subject : prefix + subject,
-            "html": "<p></p>",
+            "html": plain ? "" : "<p></p>",
             "replyMode": mode,
         ]
+        if plain {
+            draft["plainText"] = true
+            let quoted = (m["snippet"] as? String ?? "").split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n")
+            draft["text"] = "\n\n" + "On \((m["from"] as? Object)?["email"] as? String ?? "") wrote:\n" + quoted
+        }
         draft[mode == "forward" ? "forwardOfMessageId" : "inReplyToMessageId"] = id
         return draft
     }

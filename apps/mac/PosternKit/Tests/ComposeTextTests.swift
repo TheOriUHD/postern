@@ -99,8 +99,10 @@ struct ComposePictureTests {
         s.append(pasted)
         RichTextHTML.normalizePasted(s, in: NSRange(location: 7, length: 7), baseFont: font)
         let attrs = s.attributes(at: 8, effectiveRange: nil)
-        #expect(attrs[.backgroundColor] == nil)
+        // Highlights stay (COMPOSE-HTML.md §2), and a menu font keeps its stack.
+        #expect(attrs[.posternBackground] as? String == "#ffff00")
         #expect(attrs[.posternColor] as? String == "#ff0000" || (attrs[.posternColor] as? String)?.hasPrefix("#ff") == true)
-        #expect(RichTextHTML.html(from: s).contains("<span style=\"color:"))
+        let html = RichTextHTML.html(from: s)
+        #expect(html.contains(#"<span style="font-family:'Times New Roman', Times, serif;color:#ff0000;background-color:#ffff00">"#), "\(html)")
     }
 }
