@@ -287,3 +287,45 @@ public class ShortcutMatcherTests
         Assert.Equal("18:00", later["evening"]);
     }
 }
+
+public class MarkAllReadPlanTests
+{
+    private static Folder Inbox(string id, string mb) => new() { Id = id, MailboxId = mb, Role = FolderRoles.Inbox, Name = "Inbox", Path = "INBOX", Selectable = true };
+
+    [Fact]
+    public void FolderUsesTheFolderCommand()
+    {
+        var c = MailCommand.MarkAllRead("folder:f1", null, null, null, false, [], null)!;
+        Assert.Equal("folder.markAllRead", Assert.Single(c).Type);
+    }
+
+    [Fact]
+    public void OtherListsSendTheViewCommandWithTheListQuery()
+    {
+        var c = Assert.Single(MailCommand.MarkAllRead("inbox", "people", null, "mb_1", true, [], null)!);
+        var json = c.ToJson().ToJsonString();
+        Assert.Contains("\"type\":\"view.markAllRead\"", json);
+        Assert.Contains("\"view\":\"inbox\"", json);
+        Assert.Contains("\"split\":\"people\"", json);
+        Assert.Contains("\"mailbox\":\"mb_1\"", json);
+        Assert.DoesNotContain("threadIds", (c with { ThreadIds = ["t1"] }).ToJson().ToJsonString());
+    }
+
+    [Fact]
+    public void OlderHubReadsTheInboxFolderByFolder()
+    {
+        var folders = new[] { Inbox("fa", "a"), Inbox("fb", "b") };
+        Assert.Equal(["fa", "fb"], MailCommand.MarkAllRead("inbox", null, null, null, false, folders, null)!.Select(c => c.FolderId));
+        Assert.Equal(["fb"], MailCommand.MarkAllRead("inbox", null, "s", null, false, folders, ["b"])!.Select(c => c.FolderId));
+        Assert.Null(MailCommand.MarkAllRead("starred", null, null, null, false, folders, null));
+        foreach (var v in new[] { "search", "sent", "drafts", "scheduled" }) Assert.Null(MailCommand.MarkAllRead(v, null, null, null, true, folders, null));
+    }
+
+    [Fact]
+    public void FolderUnreadCountRule()
+    {
+        Assert.True(FolderRoles.ShowsUnread(FolderRoles.Starred));
+        Assert.False(FolderRoles.ShowsUnread(FolderRoles.Archive));
+        Assert.False(FolderRoles.ShowsUnread(FolderRoles.Sent));
+    }
+}

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Postern.App.Services;
 using Postern.Core.Api;
+using Postern.Core.Commands;
 using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Search;
@@ -632,6 +633,33 @@ public sealed partial class MailPage
         var hint = KeyHint("select.all");
         if (hint.Length > 0) all.KeyboardAcceleratorTextOverride = hint;
         SelectMenu.Items.Add(all);
+        if (MarkAllReadCommands() is not null)
+        {
+            SelectMenu.Items.Add(new MenuFlyoutSeparator());
+            var read = new MenuFlyoutItem { Text = Loc.Get("MailList_MarkAllRead"), Icon = new FontIcon { Glyph = "\uE8C3" } };
+            AutomationProperties.SetAutomationId(read, "MarkAllRead");
+            read.Click += async (_, _) => await MarkAllReadAsync();
+            SelectMenu.Items.Add(read);
+        }
+    }
+
+    /// <summary>"Mark all as read" for the list on screen (null where it isn't offered).</summary>
+    private IReadOnlyList<MailCommand>? MarkAllReadCommands()
+    {
+        var state = _s.State;
+        var space = _query.Space is { } sp ? state.Space(sp)?.MailboxIds : null;
+        return MailCommand.MarkAllRead(_query.View, _query.Split, _query.Space, _query.Mailbox,
+            state.Hub?.Capabilities.Contains("viewMarkAllRead") == true,
+            state.AllFolders.Where(f => f.Role == FolderRoles.Inbox), space?.ToList());
+    }
+
+    /// <summary>Reads every unread conversation of the list, not only the loaded rows (those show it at once).</summary>
+    private async Task MarkAllReadAsync()
+    {
+        if (MarkAllReadCommands() is not { } commands) return;
+        var shown = _threads?.Where(t => !t.IsHeader && t.Summary.UnreadCount > 0).Select(t => t.Summary.Id).ToList() ?? [];
+        var withRows = commands.Select((c, i) => i == 0 ? c with { ThreadIds = shown } : c).ToList();
+        await RunAsync(Loc.Get("MailList_MarkedAllRead"), withRows, undoable: false);
     }
 
     /// <summary>The menu gives the focus back to the select button, which the bulk header may just have hidden: the list takes it.</summary>

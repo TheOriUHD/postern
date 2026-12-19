@@ -93,6 +93,11 @@ public static partial class MailDocument
     /// a white sheet. Same CSP and rules as <see cref="Build"/>. Null when too large; bodies that
     /// would not fit are shown as their plain text first.
     /// </summary>
+    /// <summary>The page's own rules a message body needs inside its shadow root.</summary>
+    private const string SheetCss = ":host{display:block;} a{color:#2f5fe8;} img{max-width:100%!important;height:auto!important;} table{max-width:100%!important;}"
+        + " pre,code{white-space:pre-wrap;} blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}"
+        + " .mc-text{font:inherit;margin:0;white-space:pre-wrap;} .mc-missing{color:#6b6b6b;font-style:italic;}";
+
     public static string? BuildConversation(string subject, IReadOnlyList<ConversationPart> parts, Uri? engineOrigin, bool dark = false)
     {
         string Inner(MessageBody? b, bool textOnly)
@@ -133,7 +138,9 @@ public static partial class MailDocument
                 if (!string.IsNullOrEmpty(p.To)) sb.Append("<br>").Append(E(Loc.Get("Doc_To"))).Append(' ').Append(E(p.To));
                 if (!string.IsNullOrEmpty(p.Cc)) sb.Append("<br>").Append(E(Loc.Get("Doc_Cc"))).Append(' ').Append(E(p.Cc));
                 if (p.Attachments.Count > 0) sb.Append("<div class=\"mc-att\">").Append(E(Loc.Get("Doc_Attachments"))).Append(' ').Append(E(string.Join(", ", p.Attachments))).Append("</div>");
-                sb.Append("</div><div class=\"mc-sheet\">").Append(Inner(p.Body, textOnly)).Append("</div></section>");
+                // Each message in its own shadow root: one mail's <style> can't restyle the others or the headers.
+                sb.Append("</div><div class=\"mc-sheet\"><template shadowrootmode=\"open\"><style>").Append(SheetCss).Append("</style>")
+                    .Append(Inner(p.Body, textOnly)).Append("</template></div></section>");
             }
             sb.Append("</body></html>");
             return sb.ToString();

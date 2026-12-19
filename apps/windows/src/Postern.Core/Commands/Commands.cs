@@ -23,6 +23,11 @@ public sealed record MailCommand
     public string? Email { get; init; }
     public string? Decision { get; init; }
     public string? Response { get; init; }
+    /// <summary>view.markAllRead: the list as in GET /threads.</summary>
+    public string? View { get; init; }
+    public string? Split { get; init; }
+    public string? Space { get; init; }
+    public string? Mailbox { get; init; }
 
     public static string NewId() => "cmd_" + Guid.NewGuid().ToString("N");
 
@@ -44,6 +49,28 @@ public sealed record MailCommand
     public static MailCommand FlagMessages(IReadOnlyList<string> m, bool flagged) => new() { Type = "message.flag", MessageIds = m, Value = flagged };
     public static MailCommand TrashMessages(IReadOnlyList<string> m) => new() { Type = "message.trash", MessageIds = m };
     public static MailCommand MarkFolderRead(string folderId) => new() { Type = "folder.markAllRead", FolderId = folderId };
+    /// <summary>Every unread message of a list (capability "viewMarkAllRead").</summary>
+    public static MailCommand MarkViewRead(string view, string? split = null, string? space = null, string? mailbox = null) =>
+        new() { Type = "view.markAllRead", View = view, Split = split, Space = space, Mailbox = mailbox };
+
+    /// <summary>
+    /// "Mark all as read" for a list (web listModel.ts markAllReadPlan): a folder is one folder
+    /// command (every Hub knows it); any other list, the unified Inbox included, is one view command
+    /// where the Hub lists "viewMarkAllRead", and an older Hub reads the Inbox folder by folder.
+    /// Null where it isn't offered (search, Sent, Drafts, Scheduled).
+    /// </summary>
+    public static IReadOnlyList<MailCommand>? MarkAllRead(string view, string? split, string? space, string? mailbox, bool viewCommand,
+        IEnumerable<Folder> inboxFolders, IReadOnlyCollection<string>? spaceMailboxIds)
+    {
+        if (view.StartsWith("folder:", StringComparison.Ordinal)) return [MarkFolderRead(view[7..])];
+        if (view is "search" or "sent" or "drafts" or "scheduled") return null;
+        if (viewCommand) return [MarkViewRead(view, split, space, mailbox)];
+        if (view != "inbox" || split is not null) return null;
+        var only = mailbox?.Split(',').ToHashSet();
+        var ids = inboxFolders.Where(f => (only is null || only.Contains(f.MailboxId)) && (spaceMailboxIds is null || spaceMailboxIds.Contains(f.MailboxId)))
+            .Select(f => MarkFolderRead(f.Id)).ToList();
+        return ids.Count == 0 ? null : ids;
+    }
     public static MailCommand Vip(string email, bool vip) => new() { Type = "sender.vip", Email = email, Value = vip };
     public static MailCommand Block(string email, bool blocked) => new() { Type = "sender.block", Email = email, Value = blocked };
     public static MailCommand AllowImages(string email, bool allow) => new() { Type = "sender.allowImages", Email = email, Value = allow };
@@ -73,6 +100,12 @@ public sealed record MailCommand
             case "message.flag": o["messageIds"] = Arr(MessageIds); o["flagged"] = Value ?? true; break;
             case "message.trash": o["messageIds"] = Arr(MessageIds); break;
             case "folder.markAllRead": o["folderId"] = FolderId; break;
+            case "view.markAllRead":
+                o["view"] = View;
+                if (Split is not null) o["split"] = Split;
+                if (Space is not null) o["space"] = Space;
+                if (Mailbox is not null) o["mailbox"] = Mailbox;
+                break;
             case "sender.vip": o["email"] = Email; o["vip"] = Value ?? true; break;
             case "sender.block": o["email"] = Email; o["blocked"] = Value ?? true; break;
             case "sender.allowImages": o["email"] = Email; o["allow"] = Value ?? true; break;
@@ -129,6 +162,8 @@ public static class CommandLogic
             "thread.pin" => t with { Pinned = cmd.Value == true },
             "thread.mute" => t with { Muted = cmd.Value == true },
             "thread.followUp" => t with { FollowUpAt = cmd.When },
+            // ThreadIds here are only the loaded rows to show read at once (not sent).
+            "view.markAllRead" or "folder.markAllRead" => t with { UnreadCount = 0 },
             _ => t,
         };
     }

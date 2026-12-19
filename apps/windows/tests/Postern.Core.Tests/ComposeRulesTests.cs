@@ -160,6 +160,8 @@ public class ConversationDocumentTests
         Assert.Contains("script-src 'none'", doc);
         Assert.Contains("@media print", doc);
         Assert.Equal(3, doc.Split("class=\"mc-msg\"").Length - 1);
+        // A mail's own CSS stays inside its message.
+        Assert.Equal(3, doc.Split("<template shadowrootmode=\"open\">").Length - 1);
     }
 
     [Fact]
