@@ -23,7 +23,8 @@ a time means 8:00 in the morning. Times are in your device's time zone.
 ## Snooze
 
 Snoozing takes a conversation out of your Inbox until the time you choose. Then it comes back to
-the top of the Inbox and you get a notification.
+the top of the Inbox as unread and you get a notification. A conversation you snoozed from
+another place, such as Archive or a folder, comes back to the Inbox too.
 
 Snooze with **Snooze** in the conversation toolbar, the clock on a row when you hover over it,
 the selection bar, or `H`. The presets:

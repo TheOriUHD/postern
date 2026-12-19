@@ -260,3 +260,36 @@ func TestNewMailRulesScreenerAndMute(t *testing.T) {
 		t.Fatal("muted thread notified")
 	}
 }
+
+// A woken conversation comes back like new mail: unread, and in the inbox
+// even when it was snoozed from the archive.
+func TestSnoozeWakesUnreadInInbox(t *testing.T) {
+	f := newCmdFixture(t, imapAccount("me@example.com"))
+	e := f.e
+	e.mustOK(e.exec(userA, mailapi.Command{ID: "r1", Type: "thread.markRead", ThreadIDs: []string{f.thread}, Read: bp(true)}))
+	e.mustOK(e.exec(userA, tcmd("a1", "thread.archive", f.thread)))
+	e.runOps(f.mbx.ID)
+	e.sync(f.mbx.ID)
+	if len(e.threads(userA, "inbox")) != 0 {
+		t.Fatal("fixture: thread still in the inbox")
+	}
+	until := store_fmt(e.clock.now().Add(time.Hour))
+	e.mustOK(e.exec(userA, mailapi.Command{ID: "s1", Type: "thread.snooze", ThreadIDs: []string{f.thread}, Until: &until}))
+	e.clock.advance(time.Hour + time.Second)
+	e.s.runDueTimers(e.ctx)
+	inbox := e.threads(userA, "inbox")
+	if len(inbox) != 1 || inbox[0].ID != f.thread {
+		t.Fatalf("snoozed from the archive, woke invisibly: %s", jsonOf(inbox))
+	}
+	if inbox[0].UnreadCount != 1 {
+		t.Fatalf("woke as read: unread=%d", inbox[0].UnreadCount)
+	}
+	e.runOps(f.mbx.ID)
+	kinds := map[provider.OpKind]bool{}
+	for _, op := range f.acct.Ops() {
+		kinds[op.Kind] = true
+	}
+	if !kinds[provider.OpMoveToInbox] || !kinds[provider.OpSetSeen] {
+		t.Fatalf("provider ops: %+v", f.acct.Ops())
+	}
+}
