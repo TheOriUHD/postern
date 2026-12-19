@@ -6,6 +6,7 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { cx, Dialog, Logo, Spinner, TooltipProvider } from "../components/ui";
 import { AppLoginPage, InvitePage, LoginPage, PairPage, SetupPage } from "../features/auth/AuthPages";
 import { MailLayout } from "../features/mail/MailLayout";
+import { LinkCheckDialog, LinkCheckPage } from "../features/mail/linkCheck";
 import { AddMailboxDialog } from "../features/mailboxes/AddMailbox";
 import { PairDeviceDialog } from "../features/mailboxes/PairDevice";
 import { PairingApprovals } from "../features/notify";
@@ -456,6 +457,7 @@ function Shell() {
           <Route path="/invite/:code" element={<NotInEngine><InvitePage /></NotInEngine>} />
           <Route path="/app-login" element={<NotInEngine><AppLoginPage /></NotInEngine>} />
           <Route path="/pair" element={<NotInEngine><PairPage /></NotInEngine>} />
+          <Route path="/link-check" element={<LinkCheckPage />} />
           <Route
             path="/mail/:view?/:threadId?"
             element={
@@ -484,6 +486,7 @@ function Shell() {
           <PairDeviceDialog />
           <PairingApprovals />
           <SignOutDialog />
+          <LinkCheckDialog />
         </>
       )}
     </AppCommands>

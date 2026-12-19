@@ -39,7 +39,7 @@ export const ALLOWED_TAGS: ReadonlySet<string> = new Set(
 export const ALLOWED_ATTRS: ReadonlySet<string> = new Set(
   `align valign bgcolor color border cellpadding cellspacing dir lang title alt colspan rowspan face size nowrap scope abbr summary start
    reversed span frame rules clear hspace vspace noshade char charoff headers axis compact open width height type class style href src
-   background target rel role aria-label data-quote data-signature`
+   background target rel role aria-label data-quote data-signature data-host data-mismatch`
     .split(/\s+/)
     .filter(Boolean),
 );
