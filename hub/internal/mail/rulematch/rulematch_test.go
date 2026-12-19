@@ -473,3 +473,18 @@ func TestSummaries(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+func TestRedirectFrom(t *testing.T) {
+	ok := mailapi.RuleStep{Type: mailapi.StepRedirect, To: []string{"a@example.org"}, From: mailapi.RedirectFromOriginal}
+	if err := ValidateStep("then[0]", ok); err != nil {
+		t.Fatal(err)
+	}
+	bad := ok
+	bad.From = "someone"
+	if err := ValidateStep("then[0]", bad); err == nil {
+		t.Fatal("an unknown sender was accepted")
+	}
+	if got := SummarizeStep(ok); got != "Redirect to a@example.org from the original sender" {
+		t.Fatal(got)
+	}
+}

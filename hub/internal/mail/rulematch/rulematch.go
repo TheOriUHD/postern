@@ -280,6 +280,9 @@ func NormalizeStep(s *mailapi.RuleStep) {
 	s.Text = strings.TrimSpace(s.Text)
 	s.URL = strings.TrimSpace(s.URL)
 	s.FolderID = strings.TrimSpace(s.FolderID)
+	if s.Type != mailapi.StepRedirect || s.From == mailapi.RedirectFromMailbox {
+		s.From = "" // the default; only a redirect has a sender choice
+	}
 	if s.Type == mailapi.StepRedirect && s.SubjectPrefix == nil {
 		p := mailapi.DefaultRedirectPrefix
 		s.SubjectPrefix = &p
@@ -312,6 +315,9 @@ func ValidateStep(path string, s mailapi.RuleStep) error {
 	case mailapi.StepRedirect:
 		if s.SubjectPrefix != nil && len(*s.SubjectPrefix) > MaxSubjectPfx {
 			return verr(path+".subjectPrefix", "At most %d characters", MaxSubjectPfx)
+		}
+		if s.From != "" && s.From != mailapi.RedirectFromMailbox && s.From != mailapi.RedirectFromOriginal {
+			return verr(path+".from", "from must be %q or %q", mailapi.RedirectFromMailbox, mailapi.RedirectFromOriginal)
 		}
 		return recipients()
 	case mailapi.StepForward:

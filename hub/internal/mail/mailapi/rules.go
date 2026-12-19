@@ -132,6 +132,10 @@ type RuleStep struct {
 	To []string `json:"to,omitempty"`
 	// redirect: subject prefix (default "[REDIR]"; "" keeps the subject).
 	SubjectPrefix *string `json:"subjectPrefix,omitempty"`
+	// redirect: who it comes from: "" / RedirectFromMailbox (the mailbox, the
+	// original sender as Reply-To) or RedirectFromOriginal (From unchanged,
+	// the mailbox in Resent-From).
+	From string `json:"from,omitempty"`
 	// forward: text above the forwarded message.
 	Comment string `json:"comment,omitempty"`
 	// forward: attach the original as message/rfc822 instead of inline.
@@ -154,6 +158,12 @@ type RuleStep struct {
 
 // DefaultRedirectPrefix is the subject prefix of redirected mail.
 const DefaultRedirectPrefix = "[REDIR]"
+
+// RuleStep.From of a redirect.
+const (
+	RedirectFromMailbox  = "mailbox"
+	RedirectFromOriginal = "original"
+)
 
 // RuleMessage is what the rule engine sees of a stored message without its
 // body: the message, the received time and the headers kept with the row.

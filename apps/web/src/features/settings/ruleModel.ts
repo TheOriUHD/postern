@@ -147,7 +147,7 @@ export function stepsFromDraft(d: Pick<RuleDraft, "then">): RuleStep[] {
 function cleanStep(s: RuleStep): RuleStep {
   switch (s.type) {
     case "redirect":
-      return { type: "redirect", to: cleanList(s.to), ...(s.subjectPrefix !== undefined ? { subjectPrefix: s.subjectPrefix } : {}) };
+      return { type: "redirect", to: cleanList(s.to), ...(s.subjectPrefix !== undefined ? { subjectPrefix: s.subjectPrefix } : {}), ...(s.from === "original" ? { from: "original" as const } : {}) };
     case "forward": {
       const comment = s.comment?.trim();
       return { type: "forward", to: cleanList(s.to), ...(comment ? { comment } : {}), ...(s.asAttachment ? { asAttachment: true } : {}), ...(s.keepSentCopy === false ? { keepSentCopy: false } : {}) };

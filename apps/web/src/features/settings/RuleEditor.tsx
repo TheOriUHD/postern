@@ -348,10 +348,29 @@ function ThenRow({
     case "redirect":
       controls = <AddressListInput label={t("Redirect to")} value={a.to} onChange={(to) => onChange({ ...a, to })} invalid={!!err("to")} describedBy={err("to") ? errId : undefined} />;
       extra = (
-        <label className="rb-sub">
-          <span className="label">{t("Put before the subject")}</span>
-          <input className="input input-sm rb-prefix" value={a.subjectPrefix ?? ""} placeholder={t("Nothing")} onChange={(e) => onChange({ ...a, subjectPrefix: e.target.value })} {...inv("subjectPrefix")} />
-        </label>
+        <>
+          <div className="rb-sub">
+            <span className="label">{t("Send it from")}</span>
+            <Segmented
+              label={t("Send it from")}
+              value={a.from === "original" ? "original" : "mailbox"}
+              onChange={(v) => onChange(v === "original" ? { ...a, from: "original" } : { type: "redirect", to: a.to, ...(a.subjectPrefix !== undefined ? { subjectPrefix: a.subjectPrefix } : {}) })}
+              options={[
+                { value: "mailbox", label: t("Your address") },
+                { value: "original", label: t("The original sender") },
+              ]}
+            />
+          </div>
+          <p className="hint">
+            {a.from === "original"
+              ? t("Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam.")
+              : t("Arrives from your address. Replies go to the original sender.")}
+          </p>
+          <label className="rb-sub">
+            <span className="label">{t("Put before the subject")}</span>
+            <input className="input input-sm rb-prefix" value={a.subjectPrefix ?? ""} placeholder={t("Nothing")} onChange={(e) => onChange({ ...a, subjectPrefix: e.target.value })} {...inv("subjectPrefix")} />
+          </label>
+        </>
       );
       break;
     case "forward":

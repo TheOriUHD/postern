@@ -25,6 +25,9 @@ const (
 func SummarizeStep(s mailapi.RuleStep) string {
 	switch s.Type {
 	case mailapi.StepRedirect:
+		if s.From == mailapi.RedirectFromOriginal {
+			return "Redirect to " + strings.Join(s.To, ", ") + " from the original sender"
+		}
 		return "Redirect to " + strings.Join(s.To, ", ")
 	case mailapi.StepForward:
 		if s.AsAttachment {

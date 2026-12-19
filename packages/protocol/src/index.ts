@@ -1264,9 +1264,11 @@ export type RuleConditionKind = RuleCondition["kind"];
  * skipped "Not available yet" (simulated in test mode).
  */
 export type RuleStep =
-  /** Resend the message unchanged (From = the mailbox, Reply-To = the original sender), then remove it from the
-   *  mailbox. 1–5 recipients. subjectPrefix default "[REDIR]" ("" = unchanged). Sending. Phase C. */
-  | { type: "redirect"; to: string[]; subjectPrefix?: string }
+  /** Resend the message unchanged, then remove it from the mailbox. 1–5 recipients. subjectPrefix default
+   *  "[REDIR]" ("" = unchanged). from: "mailbox" (default: From = the mailbox, Reply-To = the original sender) or
+   *  "original" (From unchanged, the mailbox in Resent-From; providers like Gmail may still send it from the
+   *  mailbox). Sending. Phase C. */
+  | { type: "redirect"; to: string[]; subjectPrefix?: string; from?: "mailbox" | "original" }
   /** Forward inline (or as a message/rfc822 attachment). keepSentCopy default true. Sending. Phase C. */
   | { type: "forward"; to: string[]; comment?: string; asAttachment?: boolean; keepSentCopy?: boolean }
   /** Automatic reply (plain text, 1–10 000 characters) to the Reply-To or From address, with In-Reply-To,

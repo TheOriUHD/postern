@@ -18,7 +18,8 @@ import (
 // Building rule mail from the kept original (RULES-PLAN §2.5): a redirect
 // keeps the body bytes unchanged and rewrites only the envelope headers
 // (From = the mailbox, Reply-To = the original sender, To = the targets,
-// subject prefix); a forward is a new message from the mailbox with the
+// subject prefix; or, from the original sender: From and Reply-To unchanged,
+// Resent-From = the mailbox, RFC 5322 §3.6.6); a forward is a new message from the mailbox with the
 // original inline or attached. Both carry X-Postern-Id and X-Postern-Rule.
 
 func redirectSubject(subject string, st mailapi.RuleStep) string {
@@ -125,8 +126,9 @@ func buildRedirect(raw []byte, from mailapi.Address, r *obRow, posternID string)
 	if !bytes.Contains(head, []byte("\r\n")) && bytes.Contains(head, []byte("\n")) {
 		eol = "\n"
 	}
+	original := r.Step.From == mailapi.RedirectFromOriginal && r.Source.From.Email != ""
 	replyTo := r.Source.ReplyTo
-	if len(replyTo) == 0 && r.Source.From.Email != "" {
+	if len(replyTo) == 0 && r.Source.From.Email != "" && !original {
 		replyTo = []mailapi.Address{r.Source.From}
 	}
 	to := make([]mailapi.Address, 0, len(r.Recipients))
@@ -135,7 +137,16 @@ func buildRedirect(raw []byte, from mailapi.Address, r *obRow, posternID string)
 	}
 	var b bytes.Buffer
 	add := func(k, v string) { b.WriteString(k + ": " + v + eol) }
-	add("From", encodeAddress(from))
+	if original {
+		// The recipient sees the original sender; the mailbox that sent it on is named in Resent-From.
+		add("From", encodeAddress(r.Source.From))
+		add("Resent-From", encodeAddress(from))
+		add("Resent-To", encodeAddresses(to))
+		add("Resent-Date", r.resentDate())
+		add("Resent-Message-ID", "<"+r.OutMessageID+">")
+	} else {
+		add("From", encodeAddress(from))
+	}
 	if len(replyTo) > 0 {
 		add("Reply-To", encodeAddresses(replyTo))
 	}
@@ -325,4 +336,14 @@ func toCRLF(b []byte) []byte {
 		out = append(out, c)
 	}
 	return out
+}
+
+// resentDate is the Resent-Date of a redirect: when the row was created, so a
+// rebuild after a restart produces the same message.
+func (r *obRow) resentDate() string {
+	t, err := time.Parse(time.RFC3339Nano, r.CreatedAt)
+	if err != nil {
+		t = time.Now()
+	}
+	return t.UTC().Format("Mon, 02 Jan 2006 15:04:05 -0700")
 }
