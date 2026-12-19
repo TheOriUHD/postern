@@ -414,6 +414,7 @@ public sealed partial class ComposeWindow
         ToolTipService.SetToolTip(_sendLater, Loc.Get("Compose_SendLater"));
         left.Children.Add(_send);
         left.Children.Add(_sendLater);
+        left.Children.Add(BuildSendArchiveButton());
 
         var attach = Subtle(IconText("", Loc.Get("Compose_Attach")), "ComposeAttach", Loc.Get("Compose_AttachFiles"), Loc.Get("Compose_AttachFilesTip"));
         attach.Click += async (_, _) => await PickAttachmentsAsync();
@@ -680,7 +681,8 @@ public sealed partial class ComposeWindow
         _editor.FileTooLarge += name => ShowInfo(Loc.Format("Compose_FileTooLargeHere", name, Ui.Size(_editor.MaxFileBytes)), InfoBarSeverity.Warning);
         _editor.TemplateApplied += id =>
         {
-            if (_templates.FirstOrDefault(t => t.Id == id) is { } tpl) ApplyTemplateSubject(tpl);
+            // ";shortcut" + Tab: the shortcut is gone, the template goes in where it was.
+            if (_templates.FirstOrDefault(t => t.Id == id) is { } tpl) _ = InsertTemplateAsync(tpl);
         };
         _session.SettingsChanged += OnSettingsChanged;
         Closed += (_, _) => _session.SettingsChanged -= OnSettingsChanged;
@@ -698,7 +700,7 @@ public sealed partial class ComposeWindow
         if (ctrl && e.Key == VirtualKey.Enter)
         {
             e.Handled = true;
-            _ = SendAsync(null);
+            _ = shift ? SendArchiveKeyAsync() : SendAsync(null);
         }
         else if (ctrl && shift && e.Key == VirtualKey.A)
         {
@@ -729,6 +731,7 @@ public sealed partial class ComposeWindow
         switch (c)
         {
             case "send": await SendAsync(null); break;
+            case "sendArchive": await SendArchiveKeyAsync(); break;
             case "escape":
                 if (!IsInline) await CloseAndKeepAsync();
                 break;
@@ -830,6 +833,7 @@ public sealed partial class ComposeWindow
         Item(Loc.Get("Compose_AddSignature"), "", "ComposeAddSignature", RestoreSignature, canRestore);
         Item(Loc.Get(_ccRow.Visibility == Visibility.Visible ? "Compose_HideCc" : "Compose_ShowCc"), "", "ComposeToggleCc", () => ShowCc(_ccRow.Visibility != Visibility.Visible, focus: true));
         Item(Loc.Get(_bccRow.Visibility == Visibility.Visible ? "Compose_HideBcc" : "Compose_ShowBcc"), "", "ComposeToggleBcc", () => ShowBcc(_bccRow.Visibility != Visibility.Visible, focus: true));
+        AddReceiptToggle(f);
         f.Items.Add(new MenuFlyoutSeparator());
         Item(Loc.Get("Compose_SaveNow"), "", "ComposeSaveNow", () => _ = SaveNowAsync());
         Item(Loc.Get("Compose_DiscardDraft"), "", "ComposeDiscardMenu", () => _ = DiscardAsync());

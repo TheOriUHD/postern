@@ -18,9 +18,10 @@ public sealed partial class ComposeWindow
 {
     private const int AutosaveMs = 1500;
 
-    private sealed record Identity(string Id, string MailboxId, string Email, string Name, string SignatureHtml, bool IsDefault, int SortOrder)
+    /// <param name="Delegation">"sendAs" or "onBehalf" for an address of someone else's (shared) mailbox.</param>
+    private sealed record Identity(string Id, string MailboxId, string Email, string Name, string SignatureHtml, bool IsDefault, int SortOrder, string? Delegation = null)
     {
-        public string Label => string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>";
+        public string Label => FeatureRules.FromLabel(string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>", Delegation);
     }
 
     private sealed record Upload(string Id, string Filename, string ContentType, long Size, string? ContentId);
@@ -113,6 +114,7 @@ public sealed partial class ComposeWindow
             }
             _loaded = true;
             _loading.Visibility = Visibility.Collapsed;
+            UpdateSendArchive();
             // Inline, a reply goes under its conversation: no subject to write (web: only a forward has one).
             if (IsInline && IsReply && _replyMode != "forward")
             {
@@ -159,7 +161,7 @@ public sealed partial class ComposeWindow
         var r = await Api.GetJsonAsync("/api/v1/identities");
         _identities = (r?["identities"] as JsonArray ?? []).OfType<JsonObject>().Select(i => new Identity(
             (string?)i["id"] ?? "", (string?)i["mailboxId"] ?? "", (string?)i["email"] ?? "", (string?)i["name"] ?? "",
-            (string?)i["signatureHtml"] ?? "", (bool?)i["isDefault"] == true, (int?)i["sortOrder"] ?? 0))
+            (string?)i["signatureHtml"] ?? "", (bool?)i["isDefault"] == true, (int?)i["sortOrder"] ?? 0, (string?)i["delegation"]))
             .Where(i => i.Id.Length > 0)
             .OrderBy(i => MailboxOrder(i.MailboxId))
             .ThenBy(i => i.SortOrder)
@@ -319,6 +321,7 @@ public sealed partial class ComposeWindow
         _inReplyToHeader = (string?)d["inReplyToHeader"];
         _references = (d["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
         _includeOriginalAttachments = (bool?)d["includeOriginalAttachments"] == true;
+        ReadReceiptFrom(d);
         _attachments.Clear();
         foreach (var u in (d["attachments"] as JsonArray ?? []).OfType<JsonObject>())
             _attachments.Add(new Upload((string?)u["id"] ?? "", (string?)u["filename"] ?? "", (string?)u["contentType"] ?? "", (long?)u["size"] ?? 0, (string?)u["contentId"]));
@@ -614,6 +617,7 @@ public sealed partial class ComposeWindow
         if (_includeOriginalAttachments) o["includeOriginalAttachments"] = true;
         if (_inReplyToHeader is not null) o["inReplyToHeader"] = _inReplyToHeader;
         if (_references is { Count: > 0 }) o["referencesHeader"] = new JsonArray(_references.Select(r => (JsonNode)r).ToArray());
+        AddReceiptField(o);
         return o;
     }
 

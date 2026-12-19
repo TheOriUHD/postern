@@ -1089,6 +1089,24 @@
   <data name="Cloud_OrgOnly" xml:space="preserve">
     <value>– only people in your organization can open it</value>
   </data>
+  <data name="Cloud_ShareAsLink" xml:space="preserve">
+    <value>Share as a link</value>
+  </data>
+  <data name="Cloud_ShareFailed" xml:space="preserve">
+    <value>Couldn't share {0} as a link</value>
+  </data>
+  <data name="Cloud_ShareInstead" xml:space="preserve">
+    <value>Share as link instead</value>
+  </data>
+  <data name="Cloud_ShareInsteadTip" xml:space="preserve">
+    <value>Right-click to share as a link instead</value>
+  </data>
+  <data name="Cloud_Sharing" xml:space="preserve">
+    <value>Sharing as a link…</value>
+  </data>
+  <data name="Cloud_TooLargeShare" xml:space="preserve">
+    <value>{0} is too large to attach ({1}; {2} at most). You can share it as a link instead.</value>
+  </data>
   <data name="Compose_AddBcc" xml:space="preserve">
     <value>Add Bcc recipients</value>
   </data>
@@ -1113,6 +1131,9 @@
   </data>
   <data name="Compose_AiWriting" xml:space="preserve">
     <value>Writing a draft</value>
+  </data>
+  <data name="Compose_ArchiveAfterSending" xml:space="preserve">
+    <value>Archive after sending</value>
   </data>
   <data name="Compose_Attach" xml:space="preserve">
     <value>Attach</value>
@@ -1478,6 +1499,9 @@
     <value>Remove {0}</value>
     <comment>{0} = file name or email address</comment>
   </data>
+  <data name="Compose_RequestReceipt" xml:space="preserve">
+    <value>Request read receipt</value>
+  </data>
   <data name="Compose_RestoredNotice" xml:space="preserve">
     <value>Picked up where you left off: this message was still open when Postern was last closed.</value>
   </data>
@@ -1517,6 +1541,12 @@
   </data>
   <data name="Compose_SendAnyway" xml:space="preserve">
     <value>Send anyway</value>
+  </data>
+  <data name="Compose_SendArchive" xml:space="preserve">
+    <value>Send and archive</value>
+  </data>
+  <data name="Compose_SendArchiveTip" xml:space="preserve">
+    <value>Send and archive (Ctrl+Shift+Enter)</value>
   </data>
   <data name="Compose_SendConflict" xml:space="preserve">
     <value>It was changed on another device. Choose which version to keep, then send again.</value>
@@ -1586,6 +1616,9 @@
   </data>
   <data name="Compose_TakeBackFailed" xml:space="preserve">
     <value>Couldn't take the message back: {0}</value>
+  </data>
+  <data name="Compose_TemplateFilesFailed" xml:space="preserve">
+    <value>Couldn't add the files of {0}</value>
   </data>
   <data name="Compose_TemplatesLabel" xml:space="preserve">
     <value>Templates — or type ;shortcut</value>

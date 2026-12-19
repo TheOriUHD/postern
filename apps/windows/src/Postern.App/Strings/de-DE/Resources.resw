@@ -1069,6 +1069,24 @@
   <data name="Cloud_OrgOnly" xml:space="preserve">
     <value>– nur Personen in deiner Organisation können ihn öffnen</value>
   </data>
+  <data name="Cloud_ShareAsLink" xml:space="preserve">
+    <value>Als Link teilen</value>
+  </data>
+  <data name="Cloud_ShareFailed" xml:space="preserve">
+    <value>{0} konnte nicht als Link geteilt werden</value>
+  </data>
+  <data name="Cloud_ShareInstead" xml:space="preserve">
+    <value>Stattdessen als Link teilen</value>
+  </data>
+  <data name="Cloud_ShareInsteadTip" xml:space="preserve">
+    <value>Rechtsklick: stattdessen als Link teilen</value>
+  </data>
+  <data name="Cloud_Sharing" xml:space="preserve">
+    <value>Wird als Link geteilt…</value>
+  </data>
+  <data name="Cloud_TooLargeShare" xml:space="preserve">
+    <value>{0} ist zu groß zum Anhängen ({1}; höchstens {2}). Du kannst die Datei stattdessen als Link teilen.</value>
+  </data>
   <data name="Compose_AddBcc" xml:space="preserve">
     <value>Bcc-Empfänger hinzufügen</value>
   </data>
@@ -1092,6 +1110,9 @@
   </data>
   <data name="Compose_AiWriting" xml:space="preserve">
     <value>Entwurf wird geschrieben</value>
+  </data>
+  <data name="Compose_ArchiveAfterSending" xml:space="preserve">
+    <value>Nach dem Senden archivieren</value>
   </data>
   <data name="Compose_Attach" xml:space="preserve">
     <value>Anhängen</value>
@@ -1414,6 +1435,9 @@
   <data name="Compose_RemoveFile" xml:space="preserve">
     <value>{0} entfernen</value>
   </data>
+  <data name="Compose_RequestReceipt" xml:space="preserve">
+    <value>Lesebestätigung anfordern</value>
+  </data>
   <data name="Compose_RestoredNotice" xml:space="preserve">
     <value>Weiter, wo du aufgehört hast: Diese Nachricht war noch offen, als Postern zuletzt geschlossen wurde.</value>
   </data>
@@ -1449,6 +1473,12 @@
   </data>
   <data name="Compose_SendAnyway" xml:space="preserve">
     <value>Trotzdem senden</value>
+  </data>
+  <data name="Compose_SendArchive" xml:space="preserve">
+    <value>Senden und archivieren</value>
+  </data>
+  <data name="Compose_SendArchiveTip" xml:space="preserve">
+    <value>Senden und archivieren (Strg+Umschalt+Eingabe)</value>
   </data>
   <data name="Compose_SendConflict" xml:space="preserve">
     <value>Der Entwurf wurde auf einem anderen Gerät geändert. Wähle, welche Version bleibt, und sende dann noch einmal.</value>
@@ -1512,6 +1542,9 @@
   </data>
   <data name="Compose_TakeBackFailed" xml:space="preserve">
     <value>Die Nachricht konnte nicht zurückgeholt werden: {0}</value>
+  </data>
+  <data name="Compose_TemplateFilesFailed" xml:space="preserve">
+    <value>Die Dateien von {0} konnten nicht hinzugefügt werden</value>
   </data>
   <data name="Compose_TemplatesLabel" xml:space="preserve">
     <value>Vorlagen – oder tippe ;Kürzel</value>
