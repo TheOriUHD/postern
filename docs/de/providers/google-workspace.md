@@ -35,7 +35,7 @@ Unter **Einstellungen → Postfächer** trägt das Postfach in beiden Fällen di
 
 > **Prüfen:** Die Projektauswahl zeigt `Postern Hub` unter deiner Organisation, und **Aktivierte APIs und Dienste** listet die **Gmail API**.
 
-> **Falls es nicht geklappt hat:** Erscheint deine Organisation nicht, darf dein Konto dort keine Projekte erstellen. Bitte einen Workspace-Admin um die Rolle **Projektersteller**.
+> **Wenn es nicht geklappt hat:** Erscheint deine Organisation nicht, darf dein Konto dort keine Projekte erstellen. Bitte einen Workspace-Admin um die Rolle **Projektersteller**.
 
 ### 2. Zustimmungsbildschirm als intern konfigurieren
 
@@ -46,7 +46,7 @@ Unter **Einstellungen → Postfächer** trägt das Postfach in beiden Fällen di
 
 > **Prüfen:** Unter **Zielgruppe** steht **Nutzertyp: Intern**.
 
-> **Falls es nicht geklappt hat:** **Intern** wird nur für Projekte innerhalb einer Workspace-Organisation angeboten. Gehe zurück zu Schritt 1.
+> **Wenn es nicht geklappt hat:** **Intern** wird nur für Projekte innerhalb einer Workspace-Organisation angeboten. Gehe zurück zu Schritt 1.
 
 ### 3. Client erstellen und deinem Hub geben
 
@@ -54,7 +54,7 @@ Folge [Gmail, Schritt 3](gmail.md#3-oauth-client-erstellen) und [Gmail, Schritt 
 
 > **Prüfen:** Der Admin-Bereich zeigt **Google (Gmail)** als **Eingerichtet** oder **In der Konfiguration des Hubs festgelegt**.
 
-> **Falls es nicht geklappt hat:** Siehe die [Fehlerbehebung für Gmail](gmail.md#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe die [Fehlerbehebung für Gmail](gmail.md#fehlerbehebung).
 
 ### 4. App in der Admin-Konsole erlauben (wenn deine Organisation Apps einschränkt)
 
@@ -69,7 +69,7 @@ Hilfe von Google: <https://support.google.com/a/answer/7281227>.
 
 > **Prüfen:** Die App erscheint in der Liste mit dem Zugriff **Vertrauenswürdig**.
 
-> **Falls es nicht geklappt hat:** Änderungen in der Admin-Konsole können eine Weile dauern, bis sie wirken. Warte ab und versuche die Anmeldung noch einmal.
+> **Wenn es nicht geklappt hat:** Änderungen in der Admin-Konsole können eine Weile dauern, bis sie wirken. Warte ab und versuche die Anmeldung noch einmal.
 
 ### 5. Postfach hinzufügen
 
@@ -77,7 +77,7 @@ Hilfe von Google: <https://support.google.com/a/answer/7281227>.
 
 > **Prüfen:** **Einstellungen → Postfächer** zeigt die Adresse mit **E-Mails werden geladen, …% fertig**.
 
-> **Falls es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
 
 ## Option B: App-Passwort
 
@@ -90,7 +90,7 @@ In der Google-Admin-Konsole:
 
 > **Prüfen:** Du kannst mit deinem Arbeitskonto <https://myaccount.google.com/apppasswords> öffnen.
 
-> **Falls es nicht geklappt hat:** „Die gesuchte Einstellung ist für dein Konto nicht verfügbar" bedeutet, dass App-Passwörter für dich nicht erlaubt sind. Nutze Option A.
+> **Wenn es nicht geklappt hat:** „Die gesuchte Einstellung ist für dein Konto nicht verfügbar" bedeutet, dass App-Passwörter für dich nicht erlaubt sind. Nutze Option A.
 
 ### 2. App-Passwort erstellen und Postfach hinzufügen
 
@@ -104,7 +104,7 @@ Folge [Gmail, Option A](gmail.md#option-a-app-passwort) ab Schritt 1. Wähle im 
 
 > **Prüfen:** Das Postfach zeigt **Gmail · E-Mails werden geladen, …% fertig**.
 
-> **Falls es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet meist, dass der IMAP-Zugriff für dein Konto deaktiviert oder das App-Passwort falsch ist.
+> **Wenn es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet meist, dass der IMAP-Zugriff für dein Konto deaktiviert oder das App-Passwort falsch ist.
 
 ## Was der Hub mit Workspace macht
 

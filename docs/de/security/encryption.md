@@ -300,7 +300,7 @@ Das gibt der Befehl aus:
 ! Back up the new key file now. Older backups still need the OLD key: keep it with them.
 ```
 
-> **Kontrolle:** Der Hub startet, du kannst eine E-Mail öffnen, und `postern-hub doctor` meldet
+> **Prüfen:** Der Hub startet, du kannst eine E-Mail öffnen, und `postern-hub doctor` meldet
 > die Schlüsseldatei ohne Fehler.
 
 > **Wenn es nicht geklappt hat:** Schlägt der Befehl auf halbem Weg fehl, nennt seine Meldung,

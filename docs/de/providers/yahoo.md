@@ -35,7 +35,7 @@ Hilfe von Yahoo: <https://help.yahoo.com/kb/SLN15241.html>. Hilfe von AOL: <http
 
 > **Prüfen:** Die Seite für App-Passwörter listet `Postern`.
 
-> **Falls es nicht geklappt hat:** Gibt es keinen Link **App-Passwort generieren**, aktiviere zuerst auf derselben Seite **Kontosicherheit** die Bestätigung in zwei Schritten.
+> **Wenn es nicht geklappt hat:** Gibt es keinen Link **App-Passwort generieren**, aktiviere zuerst auf derselben Seite **Kontosicherheit** die Bestätigung in zwei Schritten.
 
 ## 2. Postfach hinzufügen
 
@@ -45,7 +45,7 @@ Hilfe von Yahoo: <https://help.yahoo.com/kb/SLN15241.html>. Hilfe von AOL: <http
 
 > **Prüfen:** Der Dialog zeigt **you@yahoo.com ist verbunden**, und **Einstellungen → Postfächer** zeigt, dass das Postfach E-Mails lädt.
 
-> **Falls es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
 
 ## Servereinstellungen
 

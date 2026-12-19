@@ -118,11 +118,8 @@ const UI = {
     boxes: [
       ["Check:", "check"],
       ["Prüfen:", "check"],
-      ["Kontrolle:", "check"],
       ["If it did not work:", "fix"],
       ["Wenn es nicht geklappt hat:", "fix"],
-      ["Falls es nicht geklappt hat:", "fix"],
-      ["Hat es nicht geklappt?", "fix"],
     ],
     and: "und",
     method: (id) => METHOD_LABELS_DE[id],

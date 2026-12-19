@@ -244,7 +244,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now postern-relay
 ```
 
-> **Kontrolle:** `postern-relay check` gibt `configuration: ok` aus, dann eine Zeile für APNs
+> **Prüfen:** `postern-relay check` gibt `configuration: ok` aus, dann eine Zeile für APNs
 > (`apns: key loaded, host https://api.push.apple.com, topic com.example.postern`) und FCM
 > (`fcm: access token obtained for project ...`) und zuletzt
 > `store: /var/lib/postern-relay/relay.db, 0 hubs registered`.
@@ -313,7 +313,7 @@ docker compose run --rm relay check
 docker compose up -d
 ```
 
-> **Kontrolle:** `docker compose run --rm relay check` gibt `configuration: ok` und je eine
+> **Prüfen:** `docker compose run --rm relay check` gibt `configuration: ok` und je eine
 > Zeile für APNs und FCM aus. `docker compose ps` zeigt das Relay nach etwa einer halben Minute
 > als `healthy`.
 

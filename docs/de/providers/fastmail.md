@@ -31,7 +31,7 @@ Hilfecenter von Fastmail: <https://www.fastmail.help/> (suche nach „API tokens
 
 > **Prüfen:** Die Liste der API-Tokens zeigt `Postern` mit Zugriff auf E-Mail und E-Mail-Versand.
 
-> **Falls es nicht geklappt hat:** Findest du **API-Tokens** nicht, nutze stattdessen das App-Passwort (Option B).
+> **Wenn es nicht geklappt hat:** Findest du **API-Tokens** nicht, nutze stattdessen das App-Passwort (Option B).
 
 ### 2. Postfach hinzufügen
 
@@ -42,7 +42,7 @@ Hilfecenter von Fastmail: <https://www.fastmail.help/> (suche nach „API tokens
 
 > **Prüfen:** Der Dialog zeigt **you@fastmail.com ist verbunden**; **Einstellungen → Postfächer** zeigt **Fastmail · E-Mails werden geladen, …% fertig**.
 
-> **Falls es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet, dass der Token falsch oder widerrufen ist oder keinen Zugriff hat. Erstelle einen neuen mit beiden Zugriffsarten.
+> **Wenn es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet, dass der Token falsch oder widerrufen ist oder keinen Zugriff hat. Erstelle einen neuen mit beiden Zugriffsarten.
 
 ## Option B: App-Passwort (IMAP und SMTP)
 
@@ -54,7 +54,7 @@ Hilfecenter von Fastmail: <https://www.fastmail.help/> (suche nach „API tokens
 
 > **Prüfen:** Die Liste der App-Passwörter zeigt `Postern`.
 
-> **Falls es nicht geklappt hat:** Achte darauf, eine Zugriffsart zu wählen, die IMAP und SMTP einschließt.
+> **Wenn es nicht geklappt hat:** Achte darauf, eine Zugriffsart zu wählen, die IMAP und SMTP einschließt.
 
 ### 2. Postfach hinzufügen
 
@@ -63,7 +63,7 @@ Hilfecenter von Fastmail: <https://www.fastmail.help/> (suche nach „API tokens
 
 > **Prüfen:** **Einstellungen → Postfächer** zeigt **Fastmail · E-Mails werden geladen, …% fertig**.
 
-> **Falls es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
 
 ## Servereinstellungen
 

@@ -51,7 +51,7 @@ Anleitung von Microsoft: <https://learn.microsoft.com/en-us/entra/identity-platf
 
 > **Prüfen:** Die Seite **Übersicht** der App zeigt eine **Anwendungs-ID (Client)** (eine GUID wie `00000000-0000-0000-0000-000000000000`).
 
-> **Falls es nicht geklappt hat:** Ist **Neue Registrierung** ausgegraut, erlaubt deine Organisation Nutzern nicht, Apps zu registrieren. Frag einen Entra-Admin.
+> **Wenn es nicht geklappt hat:** Ist **Neue Registrierung** ausgegraut, erlaubt deine Organisation Nutzern nicht, Apps zu registrieren. Frag einen Entra-Admin.
 
 ## 2. Authentifizierung einrichten
 
@@ -70,7 +70,7 @@ Du brauchst kein Client-Secret und kein Zertifikat.
 
 > **Prüfen:** **Authentifizierung** zeigt **Öffentliche Clientflows zulassen: Ja** und, falls du ihn hinzugefügt hast, den Umleitungs-URI unter **Mobil- und Desktopanwendungen**.
 
-> **Falls es nicht geklappt hat:** Lässt du den Umleitungs-URI weg, scheitert die Anmeldung im Browser mit `AADSTS50011`, und du kannst weiterhin den Code nutzen.
+> **Wenn es nicht geklappt hat:** Lässt du den Umleitungs-URI weg, scheitert die Anmeldung im Browser mit `AADSTS50011`, und du kannst weiterhin den Code nutzen.
 
 ## 3. Berechtigungen hinzufügen
 
@@ -88,7 +88,7 @@ Der Hub fragt bei der Anmeldung genau danach. Wenn du sie hier hinzufügst, kann
 
 > **Prüfen:** Die Liste zeigt die fünf Berechtigungen; mit Administratoreinwilligung steht bei jeder **Erteilt für (deine Organisation)**.
 
-> **Falls es nicht geklappt hat:** Ohne `IMAP.AccessAsUser.All` funktioniert alles weiter, aber neue E-Mails werden nur von den regelmäßigen Prüfungen (alle 45 Sekunden) aufgenommen.
+> **Wenn es nicht geklappt hat:** Ohne `IMAP.AccessAsUser.All` funktioniert alles weiter, aber neue E-Mails werden nur von den regelmäßigen Prüfungen (alle 45 Sekunden) aufgenommen.
 
 ## 4. Client-ID an deinen Hub übergeben
 
@@ -159,7 +159,7 @@ Die Desktop-App verwaltet die Konfiguration ihres Hubs, nutze also den Admin-Ber
 
 > **Prüfen:** Der Admin-Bereich zeigt **Microsoft (Outlook, Microsoft 365)** als **Eingerichtet** oder **In der Konfiguration des Hubs festgelegt**.
 
-> **Falls es nicht geklappt hat:** **Die Microsoft-Anmeldung wurde nicht gespeichert**, gefolgt von einem Grund; korrigiere den genannten Wert.
+> **Wenn es nicht geklappt hat:** **Die Microsoft-Anmeldung wurde nicht gespeichert**, gefolgt von einem Grund; korrigiere den genannten Wert.
 
 ## 5. Postfach hinzufügen
 
@@ -171,7 +171,7 @@ Der Code ist etwa 15 Minuten gültig.
 
 > **Prüfen:** **Einstellungen → Postfächer** zeigt die Adresse mit **Outlook · E-Mails werden geladen, …% fertig** und danach **Auf dem neuesten Stand**.
 
-> **Falls es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
 
 ## Servereinstellungen
 

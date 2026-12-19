@@ -32,7 +32,7 @@ In Fastmail: **Einstellungen → Datenschutz & Sicherheit → Integrationen → 
 
 > **Prüfen:** Du hast einen Token kopiert, der mit `fmu1-` beginnt.
 
-> **Falls es nicht geklappt hat:** Siehe die [Seite zu Fastmail](fastmail.md).
+> **Wenn es nicht geklappt hat:** Siehe die [Seite zu Fastmail](fastmail.md).
 
 ### 2. Postfach hinzufügen
 
@@ -42,7 +42,7 @@ Der Hub ruft die Sitzung ab und listet die Ordner einmal auf, bevor er etwas spe
 
 > **Prüfen:** Der Dialog zeigt **you@fastmail.com ist verbunden**.
 
-> **Falls es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet, dass der Server den Token abgelehnt hat. **Der Mailserver antwortet nicht** bedeutet, dass die Sitzungs-URL falsch oder nicht erreichbar ist.
+> **Wenn es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet, dass der Server den Token abgelehnt hat. **Der Mailserver antwortet nicht** bedeutet, dass die Sitzungs-URL falsch oder nicht erreichbar ist.
 
 ## Andere JMAP-Server
 

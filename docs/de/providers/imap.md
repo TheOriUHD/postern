@@ -37,7 +37,7 @@ Proton Mail bietet IMAP nicht direkt an, die Bridge-App schon. Der Hinweis des H
 
 > **Prüfen:** Der Dialog zeigt das Passwortformular mit dem Titel **Verbinden** und dem Anbieter oder der Domain.
 
-> **Falls es nicht geklappt hat:** **Gib eine vollständige E-Mail-Adresse ein** bedeutet, dass die Adresse unvollständig ist. Nutze die Form `name@example.com`.
+> **Wenn es nicht geklappt hat:** **Gib eine vollständige E-Mail-Adresse ein** bedeutet, dass die Adresse unvollständig ist. Nutze die Form `name@example.com`.
 
 ### 2. Servereinstellungen prüfen
 
@@ -51,7 +51,7 @@ Zeigt der Dialog einen Hinweis wie „Für diese Domain wurden keine veröffentl
 
 > **Prüfen:** Hostnamen, Ports und Sicherheit stimmen mit der Dokumentation deines Anbieters überein.
 
-> **Falls es nicht geklappt hat:** Veröffentlicht dein Anbieter keine Einstellungen, frag ihn, oder sieh in den Kontoeinstellungen einer anderen Mail-App nach, die schon funktioniert.
+> **Wenn es nicht geklappt hat:** Veröffentlicht dein Anbieter keine Einstellungen, frag ihn, oder sieh in den Kontoeinstellungen einer anderen Mail-App nach, die schon funktioniert.
 
 ### 3. Passwort eingeben und verbinden
 
@@ -59,7 +59,7 @@ Gib das **Passwort** ein (oder das **App-Passwort**, wenn der Anbieter eines bra
 
 > **Prüfen:** Der Dialog zeigt **you@example.com ist verbunden**, und **Einstellungen → Postfächer** zeigt, dass das Postfach E-Mails lädt.
 
-> **Falls es nicht geklappt hat:** Der Dialog nennt das Problem; siehe [Fehlerbehebung](#fehlerbehebung). Nach einem Verbindungsfehler öffnet er **Servereinstellungen** für dich.
+> **Wenn es nicht geklappt hat:** Der Dialog nennt das Problem; siehe [Fehlerbehebung](#fehlerbehebung). Nach einem Verbindungsfehler öffnet er **Servereinstellungen** für dich.
 
 ## Ports und Sicherheit
 

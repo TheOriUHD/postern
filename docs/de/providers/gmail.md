@@ -35,7 +35,7 @@ Fang mit dem App-Passwort an, wenn du unsicher bist. Du kannst später wechseln:
 
 > **Prüfen:** Die Seite **Sicherheit** zeigt **Bestätigung in zwei Schritten: Ein**.
 
-> **Falls es nicht geklappt hat:** Bei einem Arbeits- oder Schulkonto muss dein Admin die Bestätigung in zwei Schritten eventuell erlauben. Siehe [Google Workspace](google-workspace.md).
+> **Wenn es nicht geklappt hat:** Bei einem Arbeits- oder Schulkonto muss dein Admin die Bestätigung in zwei Schritten eventuell erlauben. Siehe [Google Workspace](google-workspace.md).
 
 ### 2. App-Passwort erstellen
 
@@ -47,7 +47,7 @@ Hilfe von Google: <https://support.google.com/accounts/answer/185833>.
 
 > **Prüfen:** Google zeigt das Passwort in einem gelben Kasten, und der Name erscheint in der Liste der App-Passwörter.
 
-> **Falls es nicht geklappt hat:** „Die gesuchte Einstellung ist für dein Konto nicht verfügbar" bedeutet, dass die Bestätigung in zwei Schritten aus ist, dein Konto Advanced Protection nutzt oder dein Admin App-Passwörter abgeschaltet hat. Nimm [Option B](#option-b-mit-google-anmelden).
+> **Wenn es nicht geklappt hat:** „Die gesuchte Einstellung ist für dein Konto nicht verfügbar" bedeutet, dass die Bestätigung in zwei Schritten aus ist, dein Konto Advanced Protection nutzt oder dein Admin App-Passwörter abgeschaltet hat. Nimm [Option B](#option-b-mit-google-anmelden).
 
 ### 3. Postfach hinzufügen
 
@@ -58,7 +58,7 @@ Hilfe von Google: <https://support.google.com/accounts/answer/185833>.
 
 > **Prüfen:** Der Dialog zeigt **you@gmail.com ist verbunden** und einen Fortschrittsbalken. Unter **Einstellungen → Postfächer** zeigt das Postfach **Gmail · E-Mails werden geladen, …% fertig**.
 
-> **Falls es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet, dass Google das App-Passwort nicht akzeptiert hat: Erstelle ein neues und füge es ohne dein normales Passwort ein. Hat Google dir eine „Kritische Sicherheitswarnung" geschickt, bestätige, dass du es warst, und versuche es erneut.
+> **Wenn es nicht geklappt hat:** **Die Anmeldung wurde abgelehnt** bedeutet, dass Google das App-Passwort nicht akzeptiert hat: Erstelle ein neues und füge es ohne dein normales Passwort ein. Hat Google dir eine „Kritische Sicherheitswarnung" geschickt, bestätige, dass du es warst, und versuche es erneut.
 
 ### Servereinstellungen
 
@@ -93,7 +93,7 @@ Die Konsole von Google ändert sich von Zeit zu Zeit. Die Namen unten entspreche
 
 > **Prüfen:** **APIs & Dienste → Aktivierte APIs und Dienste** listet die **Gmail API**.
 
-> **Falls es nicht geklappt hat:** Achte darauf, dass das neue Projekt in der Projektauswahl ausgewählt ist. Das Aktivieren einer API kann eine Minute dauern.
+> **Wenn es nicht geklappt hat:** Achte darauf, dass das neue Projekt in der Projektauswahl ausgewählt ist. Das Aktivieren einer API kann eine Minute dauern.
 
 ### 2. Zustimmungsbildschirm konfigurieren
 
@@ -118,7 +118,7 @@ Der Hub fragt bei der Anmeldung diese Bereiche an:
 
 > **Prüfen:** **Zielgruppe** zeigt **Veröffentlichungsstatus: In Produktion**, und **Datenzugriff** listet `https://mail.google.com/` unter den eingeschränkten Bereichen.
 
-> **Falls es nicht geklappt hat:** Fehlt **App veröffentlichen**, bist du in einem Workspace-Projekt mit Nutzertyp **Intern**; das passt nur für Workspace-Konten (siehe [Google Workspace](google-workspace.md)).
+> **Wenn es nicht geklappt hat:** Fehlt **App veröffentlichen**, bist du in einem Workspace-Projekt mit Nutzertyp **Intern**; das passt nur für Workspace-Konten (siehe [Google Workspace](google-workspace.md)).
 
 ### 3. OAuth-Client erstellen
 
@@ -138,7 +138,7 @@ Der Hub fragt bei der Anmeldung diese Bereiche an:
 
 > **Prüfen:** **Clients** listet `Postern Hub` als Webanwendung mit deinem Weiterleitungs-URI.
 
-> **Falls es nicht geklappt hat:** Beginnt der Weiterleitungs-URI in Postern mit `http://` und ist nicht `localhost`, richte zuerst HTTPS ein. Google lehnt solche URIs ab.
+> **Wenn es nicht geklappt hat:** Beginnt der Weiterleitungs-URI in Postern mit `http://` und ist nicht `localhost`, richte zuerst HTTPS ein. Google lehnt solche URIs ab.
 
 ### 4. Den Client an deinen Hub übergeben
 
@@ -207,7 +207,7 @@ Die Desktop-App verwaltet die Konfiguration ihres Hubs, nutze also den Admin-Ber
 
 > **Prüfen:** Der Admin-Bereich zeigt **Google (Gmail)** mit dem Chip **Eingerichtet** (oder **In der Konfiguration des Hubs festgelegt**).
 
-> **Falls es nicht geklappt hat:** **Die Google-Anmeldung wurde nicht gespeichert. clientSecret is required** bedeutet, dass du nur die Client-ID eingegeben hast. Füge auch das Secret ein.
+> **Wenn es nicht geklappt hat:** **Die Google-Anmeldung wurde nicht gespeichert. clientSecret is required** bedeutet, dass du nur die Client-ID eingegeben hast. Füge auch das Secret ein.
 
 ### 5. Gmail-Konto hinzufügen
 
@@ -220,7 +220,7 @@ In der Desktop-App öffnet sich die Google-Seite in deinem normalen Browser. In 
 
 > **Prüfen:** **Einstellungen → Postfächer** zeigt die Adresse mit **Gmail · E-Mails werden geladen, …% fertig** und danach **Auf dem neuesten Stand**.
 
-> **Falls es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
 
 Wiederhole Schritt 5 für jedes Gmail-Konto. Alle auf dem Hub nutzen denselben Client.
 

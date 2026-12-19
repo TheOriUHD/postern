@@ -164,7 +164,7 @@ In PowerShell als Administrator:
 Für den eingebauten Hub nicht verfügbar.
 :::
 
-> **Kontrolle:** Der Doctor gibt eine Zeile wie `push relay https://relay.example.com is
+> **Prüfen:** Der Doctor gibt eine Zeile wie `push relay https://relay.example.com is
 > healthy` aus. In der Web-App steht unter **Einstellungen → Admin → Status →
 > Handy-Benachrichtigungen** der Wert **Funktioniert**.
 

@@ -23,7 +23,7 @@ Hilfe von Apple: <https://support.apple.com/en-us/102654>.
 
 > **Prüfen:** Die Liste unter **App-spezifische Passwörter** enthält `Postern`.
 
-> **Falls es nicht geklappt hat:** Fehlt **App-spezifische Passwörter**, ist die Zwei-Faktor-Authentifizierung für deinen Apple-Account aus. Schalte sie zuerst ein.
+> **Wenn es nicht geklappt hat:** Fehlt **App-spezifische Passwörter**, ist die Zwei-Faktor-Authentifizierung für deinen Apple-Account aus. Schalte sie zuerst ein.
 
 ## 2. Postfach hinzufügen
 
@@ -36,7 +36,7 @@ Auf dem iPhone oder iPad: **Einstellungen → Postfächer → Postfach hinzufüg
 
 > **Prüfen:** Der Dialog zeigt **you@icloud.com ist verbunden**. **Einstellungen → Postfächer** zeigt **iCloud · E-Mails werden geladen, …% fertig** und danach **Auf dem neuesten Stand**.
 
-> **Falls es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
+> **Wenn es nicht geklappt hat:** Siehe [Fehlerbehebung](#fehlerbehebung).
 
 ### Eigene Domains (iCloud+)
 

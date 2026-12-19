@@ -106,7 +106,7 @@ siehe [LAN](../reach/lan.md).
 Nichts zu tun: Der eingebaute Hub lauscht immer auf `127.0.0.1`.
 :::
 
-> **Kontrolle:** `postern-hub doctor` zeigt keine Warnung `POSTERN_PUBLIC_URL is not HTTPS` und
+> **Prüfen:** `postern-hub doctor` zeigt keine Warnung `POSTERN_PUBLIC_URL is not HTTPS` und
 > meldet das TLS-Zertifikat als gültig.
 
 ## Nur dem eigenen Proxy vertrauen
@@ -185,7 +185,7 @@ Restart-Service PosternHub
 Nicht zutreffend. Die App setzt für den eingebauten Hub `POSTERN_TRUST_PROXY=false`.
 :::
 
-> **Kontrolle:** Melde dich von einem anderen Gerät an und sieh dir dann **Einstellungen →
+> **Prüfen:** Melde dich von einem anderen Gerät an und sieh dir dann **Einstellungen →
 > Sicherheit → Letzte Sicherheitsaktivität** an. Die Anmeldung zeigt die Adresse dieses Geräts,
 > nicht die des Proxys.
 
@@ -479,7 +479,7 @@ In PowerShell als Administrator:
 Aus der Desktop-App nicht verfügbar. Siehe [Desktop-App](../apps/desktop.md).
 :::
 
-> **Kontrolle:** Keine Zeile ist als Fehler markiert, und die verbleibenden Warnungen sind
+> **Prüfen:** Keine Zeile ist als Fehler markiert, und die verbleibenden Warnungen sind
 > solche, die du verstehst und akzeptierst. Siehe [Doctor](../admin/doctor.md) für jede
 > Meldung.
 
