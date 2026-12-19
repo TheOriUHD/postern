@@ -289,6 +289,7 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/search/suggest", a, s.hSuggest)
 	h("POST /api/v1/commands", a, s.hCommands)
 	h("GET /api/v1/contacts", a, s.hListContacts)
+	h("GET /api/v1/contacts/lookup", a, s.hLookupContact)
 	h("GET /api/v1/contacts/{id}", a, s.hGetContact)
 	h("PATCH /api/v1/contacts/{id}", a, s.hPatchContact)
 	h("GET /api/v1/subscriptions", a, s.hSubscriptions)
@@ -299,6 +300,10 @@ func (s *Service) routes(srv *api.Server) {
 		h("PATCH /api/v1/mailboxes/{id}", a, s.hPatchMailbox)
 		h("DELETE /api/v1/mailboxes/{id}", a, s.hDeleteMailbox)
 		h("PUT /api/v1/mailboxes/{id}/credentials", a, s.hUpdateCredentials)
+		h("POST /api/v1/mailboxes/{id}/contacts/sync", a, s.hSyncContacts)
+		h("POST /api/v1/mailboxes/{id}/shared", a, s.hAddSharedMailbox)
+		h("GET /api/v1/mailboxes/{id}/aliases", a, s.hAliases)
+		h("POST /api/v1/cloud-links", a, s.hCloudLink)
 		h("POST /api/v1/mailboxes/oauth/start", a, s.hOAuthStart)
 		srv.HandleHTTP("GET /api/v1/oauth/callback/google", pub, http.HandlerFunc(s.hOAuthCallback))
 		srv.HandleHTTP("GET /api/v1/oauth/callback/microsoft", pub, http.HandlerFunc(s.hOAuthCallbackMicrosoft))
@@ -410,7 +415,8 @@ func (s *Service) deleteUser(ctx context.Context, userID string) error {
 		for _, t := range []string{"mail_attachments", "mail_messages", "mail_threads", "mail_thread_keys", "mail_folders",
 			"mail_contacts", "mail_identities", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands",
 			"mail_pending_followups", "mail_oauth_flows", "mail_sent_log", "mail_mailboxes", "mail_marks", "mail_senders",
-			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes"} {
+			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes", "mail_provider_contacts", "mail_provider_contact_emails",
+			"mail_outlook_reactions"} {
 			stmts = append(stmts, `DELETE FROM `+t+` WHERE user_id = ?`)
 		}
 		for _, q := range stmts {
