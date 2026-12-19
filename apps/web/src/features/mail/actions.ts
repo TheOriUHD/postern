@@ -114,6 +114,12 @@ export function useThreadActions() {
         const h = mc.commands.spam(ids, spam);
         done(spam ? count(ids, N_("Reported as spam"), N_("Reported {n} conversations as spam")) : count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
+      /** Callers ask first (useReportPhishing). Leaves the list like spam; Undo takes it out of Spam again. */
+      reportPhishing: (ids: ID[]) => {
+        if (!ids.length) return;
+        const h = mc.commands.reportPhishing(ids);
+        done(count(ids, N_("Reported as phishing"), N_("Reported {n} conversations as phishing")), [h], reopen(leave(ids)));
+      },
       /** Cannot be undone: callers ask first (see `useConfirm`). */
       deleteForever: (ids: ID[]) => {
         if (!ids.length) return;
@@ -179,6 +185,13 @@ export function useThreadActions() {
         // Muting also takes the conversation out of the Inbox; Undo puts it back there too.
         const archived = mc.commands.archive(ids);
         done(t("Muted. New replies skip your Inbox."), [h, archived], reopen(leave(ids)));
+      },
+      /** "Notify me about replies": new mail in the conversation notifies whatever the other notification settings say (not while muted). */
+      notifyReplies: (ids: ID[], on?: boolean) => {
+        if (!ids.length) return;
+        const next = on ?? !ids.every((id) => mc.store.get("thread", id)?.notifyReplies);
+        const h = mc.commands.notifyReplies(ids, next);
+        done(next ? t("You'll be notified about replies") : t("No more notifications for replies"), [h]);
       },
       snooze: (ids: ID[], until: Date, label: string) => {
         if (!ids.length) return;

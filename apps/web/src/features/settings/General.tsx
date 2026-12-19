@@ -1,3 +1,4 @@
+import { isValidEmail } from "@postern/core";
 import type { AccountSettings, AiConfig, SwipeAction } from "@postern/protocol";
 import { Bell, Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { Keys, Segmented, Spinner, Switch } from "../../components/ui";
 import { languageChoice, LANGUAGES, N_, t } from "../../lib/i18n";
 import { eventCombo, findConflict, FIXED_KEYS, MODIFIER_KEYS, recordStep, resolveBindings, shortcutLabel, SHORTCUTS } from "../../lib/shortcuts";
 import { AlertChannelSettings } from "./RulePages";
-import { ColorPicker, errorMessage, Loaded, Page, Row, savedToast, Section, useLoad, useUpdateSettings } from "./common";
+import { ColorPicker, errorMessage, Loaded, Page, Row, SavedInput, savedToast, Section, useLoad, useUpdateSettings } from "./common";
 
 /** Accent colours are picked to work as button and selection colours in both themes. */
 const ACCENTS = ["#3b6cf6", "#4b63e6", "#7a5af8", "#d9467a", "#e0623f", "#169873", "#0e7490", "#17181c"];
@@ -123,6 +124,27 @@ export function ReadingSettings() {
           <Switch checked={s.screener} onChange={(v) => set({ screener: v })} label={t("Screener")} />
         </Row>
       </Section>
+      <Section title={t("Privacy and safety")}>
+        <Row label={t("Remove tracking from links")} description={t("Takes tags like utm_source and fbclid out of links in your mail, so the sender can't follow where you came from.")}>
+          <Switch checked={s.stripLinkTracking !== false} onChange={(v) => set({ stripLinkTracking: v })} label={t("Remove tracking from links")} />
+        </Row>
+        <Row
+          label={t("Report phishing to")}
+          htmlFor="phish-to"
+          description={t("Microsoft mailboxes report to Microsoft. Other mail is moved to Spam and, if set, forwarded to this address.")}
+        >
+          <SavedInput
+            id="phish-to"
+            type="email"
+            value={s.phishingReportAddress ?? ""}
+            placeholder={t("Optional")}
+            onSave={async (v) => {
+              if (v && !isValidEmail(v)) throw new Error(t("Enter a full email address, like name@example.com."));
+              await update({ account: { phishingReportAddress: v } });
+            }}
+          />
+        </Row>
+      </Section>
       <Section title={t("Swiping")} description={t("On touch screens and in the phone app. Swiping does nothing with a mouse.")}>
         <Row label={t("Swipe left")} htmlFor="swl">
           <select id="swl" className="select select-sm" value={s.swipeLeft} onChange={(e) => set({ swipeLeft: e.target.value as SwipeAction })}>
@@ -158,6 +180,12 @@ export function ReadingSettings() {
         </Row>
         <Row label={t("Send with")} description={s.sendShortcut === "enter" ? t("Enter sends; Shift+Enter starts a new line.") : t("Enter starts a new line.")}>
           <Segmented label={t("Send with")} value={s.sendShortcut} onChange={(v) => set({ sendShortcut: v })} options={[{ value: "mod+enter", label: <Keys keys="mod+enter" /> }, { value: "enter", label: <Keys keys="enter" /> }]} />
+        </Row>
+        <Row label={t("Warn about recipients outside my organisation")} description={t("Marks addresses at other companies when you write from a work address.")}>
+          <Switch checked={s.warnExternalRecipients !== false} onChange={(v) => set({ warnExternalRecipients: v })} label={t("Warn about recipients outside my organisation")} />
+        </Row>
+        <Row label={t("Confirm before sending")} description={t("Shows who a message goes to and asks before it's sent.")}>
+          <Switch checked={!!s.confirmBeforeSend} onChange={(v) => set({ confirmBeforeSend: v })} label={t("Confirm before sending")} />
         </Row>
       </Section>
       <Section title={t("Where your mail is kept")}>
@@ -327,8 +355,18 @@ export function NotificationSettings() {
   return (
     <Page title={t("Notifications")} description={t("Your Hub delivers notifications to all your devices, so they all follow the same rules.")}>
       <Section title={t("What to notify")}>
-        <Row label={t("Notify me about")}>
-          <Segmented label={t("Notify me about")} value={s.notifyMode} onChange={(v) => set({ notifyMode: v })} options={[{ value: "all", label: t("All new mail") }, { value: "vip", label: t("VIPs only") }, { value: "none", label: t("Nothing") }]} />
+        <Row label={t("Notify me about")} description={s.notifyMode === "people" ? t("Not newsletters or automated mail.") : undefined}>
+          <Segmented
+            label={t("Notify me about")}
+            value={s.notifyMode}
+            onChange={(v) => set({ notifyMode: v })}
+            options={[
+              { value: "all", label: t("All new mail") },
+              { value: "people", label: t("People only") },
+              { value: "vip", label: t("VIPs only") },
+              { value: "none", label: t("Nothing") },
+            ]}
+          />
         </Row>
         <Row label={t("Quiet hours")} description={s.quietHours.enabled ? t("No notifications between {a} and {b}.", { a: s.quietHours.start, b: s.quietHours.end }) : t("Pause notifications at night.")}>
           <div className="inline-controls">

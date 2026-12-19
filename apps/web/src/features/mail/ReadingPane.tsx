@@ -5,6 +5,7 @@ import {
   Archive,
   ArrowLeft,
   Ban,
+  Bell,
   BellOff,
   BellRing,
   ChevronDown,
@@ -38,7 +39,7 @@ import { useCollection, useDateFormat, useHasCapability, useListSelect, useMyEma
 import { useMC } from "../../app/session";
 import { ui, useMailRoute, viewPath } from "../../app/ui";
 import { useConfirm } from "../../components/confirm";
-import { Avatar, cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner, Tip } from "../../components/ui";
+import { cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, Spinner } from "../../components/ui";
 import { copyWithToast } from "../../lib/clipboard";
 import { errorText } from "../../lib/errors";
 import { formatCount, plural, t } from "../../lib/i18n";
@@ -52,6 +53,7 @@ import { InviteCard } from "./InviteCard";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { MailBody, TextBody } from "./MailBody";
 import { whenPrintable } from "./printReady";
+import { privacyText, SenderAvatar, useReportPhishing } from "./safety";
 
 export function ReadingPane({ threadId }: { threadId: ID | null }) {
   if (!threadId) return <ReadingPlaceholder />;
@@ -211,11 +213,13 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
   const name = fromMe ? (m.from.name ?? t("me")) : (m.from.name ?? m.from.email);
   const reply = (mode: "reply" | "replyAll" | "forward") => openCompose({ prefill: { mode, messageId: m.id }, threadId: thread.id });
   const toggle = () => onToggle(m.id);
+  const [reportPhishing, reportDialog] = useReportPhishing();
+  const privacy = body ? privacyText(body) : null;
 
   if (!expanded) {
     return (
       <button type="button" className="msg msg-collapsed" onClick={toggle} aria-expanded={false} aria-label={t("Message from {name}, {when}. Show it", { name, when: fmt.full(m.date) })}>
-        <Avatar address={m.from} size={26} />
+        <SenderAvatar m={m} size={26} />
         <span className="msg-c-from">{fromMe ? t("me") : name}</span>
         <span className="msg-c-snippet">{m.snippet}</span>
         <time className="msg-c-date tabular" dateTime={m.date}>
@@ -227,7 +231,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
 
   const who = (
     <>
-      <Avatar address={m.from} size={34} />
+      <SenderAvatar m={m} size={34} />
       <span className="msg-who">
         <span className="msg-from">
           <span className="msg-name">{name}</span>
@@ -257,13 +261,6 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           </button>
         )}
         <div className="msg-side">
-          {body && body.trackersBlocked > 0 && (
-            <Tip label={plural(body.trackersBlocked, "{n} tracker blocked", "{n} trackers blocked")}>
-              <span className="trackers" tabIndex={0} role="img" aria-label={plural(body.trackersBlocked, "{n} tracker blocked", "{n} trackers blocked")}>
-                <ShieldCheck aria-hidden /> <span className="tabular">{formatCount(body.trackersBlocked)}</span>
-              </span>
-            </Tip>
-          )}
           <time className="msg-date tabular" dateTime={m.date}>
             {fmt.full(m.date)}
           </time>
@@ -309,6 +306,11 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
                 {t("Move this message to Trash")}
               </MenuItem>
               {!fromMe && (
+                <MenuItem icon={<ShieldAlert />} danger onSelect={() => reportPhishing([thread.id], [m.mailboxId])}>
+                  {t("Report phishing…")}
+                </MenuItem>
+              )}
+              {!fromMe && (
                 <MenuItem icon={<Ban />} danger onSelect={() => actions.block(m.from.email)}>
                   {t("Block {email}", { email: m.from.email })}
                 </MenuItem>
@@ -323,14 +325,28 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           <TriangleAlert aria-hidden />
           <div className="banner-body">
             <strong>{t("Be careful with this message.")}</strong>
+            {/* Every kind but the first-time notice is a danger, known or not (newer Hubs add kinds; the Hub words them). */}
             <ul className="warn-list">
               {m.warnings
                 .filter((w) => w.kind !== "first_time_sender")
                 .map((w, i) => (
-                  <li key={i}>{w.message}</li>
+                  <li key={i}>{w.message?.trim() || t("Something about this message doesn't look right.")}</li>
                 ))}
             </ul>
+            {!fromMe && (
+              <div className="banner-actions">
+                <button type="button" className="btn btn-sm" onClick={() => reportPhishing([thread.id], [m.mailboxId])}>
+                  <ShieldAlert aria-hidden /> {t("Report phishing…")}
+                </button>
+              </div>
+            )}
           </div>
+        </div>
+      )}
+
+      {privacy && (
+        <div className="msg-privacy">
+          <ShieldCheck aria-hidden /> <span>{privacy}</span>
         </div>
       )}
 
@@ -405,6 +421,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
 
       <AttachmentList attachments={m.attachments} hasInvite={!!m.invite} />
       <SourceDialog open={sourceOpen} onOpenChange={setSourceOpen} messageId={m.id} />
+      {reportDialog}
     </article>
   );
 });
@@ -490,6 +507,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
   const folders = useCollection("folder");
   const counts = useSingleton("counts");
   const [confirm, confirmDialog] = useConfirm();
+  const [reportPhishing, reportDialog] = useReportPhishing();
   const k = {
     back: useShortcutKeys("nav.back"),
     archive: useShortcutKeys("thread.archive"),
@@ -593,10 +611,20 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
           <MenuItem icon={<BellRing />} right={k.followUp ? <Keys keys={k.followUp} /> : undefined} onSelect={() => ui.set({ picker: { kind: "followUp", threadIds: ids } })}>
             {thread.followUpAt ? t("Change follow-up…") : t("Set a follow-up…")}
           </MenuItem>
+          {!thread.muted && (
+            <MenuItem icon={thread.notifyReplies ? <BellOff /> : <Bell />} onSelect={() => actions.notifyReplies(ids, !thread.notifyReplies)}>
+              {thread.notifyReplies ? t("Stop notifying") : t("Notify me about replies")}
+            </MenuItem>
+          )}
           <MenuItem icon={<BellOff />} right={k.mute ? <Keys keys={k.mute} /> : undefined} onSelect={() => actions.mute(ids)}>
             {thread.muted ? t("Unmute") : t("Mute conversation")}
           </MenuItem>
           <MenuSep />
+          {!inSpam && (
+            <MenuItem icon={<ShieldAlert />} onSelect={() => reportPhishing(ids, thread.mailboxIds)}>
+              {t("Report phishing…")}
+            </MenuItem>
+          )}
           {inSpam ? (
             <MenuItem icon={<Inbox />} onSelect={() => actions.spam(ids, false)}>
               {t("Not spam")}
@@ -635,6 +663,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
         {loadingOlder ? <Spinner size={14} /> : <ChevronDown />}
       </IconButton>
       {confirmDialog}
+      {reportDialog}
     </div>
   );
 }
