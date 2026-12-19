@@ -81,7 +81,7 @@ func (s *Service) Exec(ctx context.Context, userID, deviceID string, cmds []mail
 
 // batchable reports commands that are a plain local write (applyCommand).
 func (s *Service) batchable(c mailapi.Command) bool {
-	if c.ID == "" || c.Type == "thread.unsubscribe" || c.Type == "invite.respond" {
+	if c.ID == "" || c.Type == "thread.unsubscribe" || c.Type == "invite.respond" || c.Type == "invite.propose" || c.Type == "invite.removeEvent" {
 		return false
 	}
 	return !(s.client() && isControlCommand(c.Type))

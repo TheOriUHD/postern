@@ -154,6 +154,7 @@ func (s *Service) client() bool { return s.control != nil }
 
 // Routes registers rules and AI routes and the "rules" bootstrap key.
 func (s *Service) Routes(srv *api.Server) {
+	s.inviteRoutes(srv) // invite_calendar.go (every engine)
 	if s.client() {
 		srv.Handle("POST /api/v1/rules/test", api.Authed, s.handleTestRule)
 		srv.Handle("POST /api/v1/rules/{id}/apply", api.Authed, s.handleApplyRule)
@@ -229,7 +230,11 @@ func (s *Service) HandleCommand(ctx context.Context, userID string, cmd mailapi.
 	case "thread.unsubscribe":
 		return s.unsubscribe(ctx, userID, cmd.ThreadID)
 	case "invite.respond":
-		return s.respondInvite(ctx, userID, cmd.MessageID, cmd.Response)
+		return s.respondInvite(ctx, userID, cmd)
+	case "invite.propose":
+		return s.proposeInvite(ctx, userID, cmd)
+	case "invite.removeEvent":
+		return s.removeInviteEvent(ctx, userID, cmd)
 	default:
 		return nil, httpx.BadRequest("Unsupported command type %q", cmd.Type)
 	}
