@@ -15,7 +15,7 @@ import { ui, useMailRoute, viewPath, writeLS } from "../../app/ui";
 import { useConfirm } from "../../components/confirm";
 import { cx, Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger, Spinner } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { t } from "../../lib/i18n";
+import { N_, t } from "../../lib/i18n";
 import { createStore } from "../../lib/store";
 import { useThreadActions } from "./actions";
 import { canDrag, endDrag, startDrag, useDropTarget, type DragPayload } from "./dnd";
@@ -46,14 +46,14 @@ export function setShowHidden(show: boolean): void {
 }
 
 const COLOR_NAMES: Record<(typeof FOLDER_COLORS)[number], string> = {
-  "#3b6cf6": "Blue",
-  "#e5484d": "Red",
-  "#30a46c": "Green",
-  "#f5a524": "Amber",
-  "#8e4ec6": "Purple",
-  "#12a594": "Teal",
-  "#d6409f": "Pink",
-  "#6e56cf": "Violet",
+  "#3b6cf6": N_("Blue"),
+  "#e5484d": N_("Red"),
+  "#30a46c": N_("Green"),
+  "#f5a524": N_("Amber"),
+  "#8e4ec6": N_("Purple"),
+  "#12a594": N_("Teal"),
+  "#d6409f": N_("Pink"),
+  "#6e56cf": N_("Violet"),
 };
 
 // ───────────────────────────── operations ──
