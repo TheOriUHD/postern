@@ -1,0 +1,332 @@
+/* Send and archive, read receipts, nudges, reactions, person card, cloud links, more access. */
+
+/* ── composer */
+.send-archive {
+  width: 38px;
+  padding: 0;
+  border-radius: 0;
+  margin-left: 1px;
+  position: relative;
+}
+.send-archive .send-archive-box {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 10px;
+  height: 10px;
+}
+.when-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* ── message view: read receipt, reactions */
+.read-receipt {
+  margin: 8px 0 4px;
+  align-items: center;
+}
+.read-receipt .banner-body {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.read-receipt .banner-actions {
+  margin: 0 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+.reaction-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 2px;
+}
+.reaction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+}
+.reaction-chip.is-mine {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 40%, transparent);
+  color: var(--ink);
+}
+.reaction-chip .tabular {
+  font-variant-numeric: tabular-nums;
+}
+.reaction-palette {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+.reaction-palette button {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  font-size: 19px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.reaction-palette button:hover,
+.reaction-palette button:focus-visible {
+  background: var(--hover);
+}
+.reaction-hint {
+  max-width: 240px;
+  margin: 6px 4px 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── nudges ("no reply yet") */
+.nudges {
+  margin: 6px 8px 4px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+}
+.nudges-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: left;
+}
+.nudges-head svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.nudges-count {
+  color: var(--muted);
+  font-weight: 500;
+}
+.nudge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 10px;
+  border-top: 1px solid var(--line);
+}
+.nudge-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 0;
+  text-align: left;
+  color: var(--ink);
+}
+.nudge-open > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nudge-to {
+  font-weight: 500;
+}
+.nudge-when {
+  color: var(--muted);
+  font-size: 12px;
+}
+.nudges-more {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  color: var(--accent);
+}
+
+/* ── person card */
+.person-card {
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 80px));
+  overflow-y: auto;
+  padding: 4px;
+}
+.person-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.person-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.person-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.person-section {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.person-section-title {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.person-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  color: var(--ink-2);
+}
+.person-line > a,
+.person-line > span,
+.person-line > button.person-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.person-label {
+  flex: none !important;
+  width: 4.5rem;
+  color: var(--muted);
+  font-size: 12px;
+}
+.person-link {
+  color: var(--ink);
+}
+.person-link:hover {
+  text-decoration: underline;
+}
+.person-sources {
+  font-size: 12px;
+  color: var(--muted);
+}
+.addr-person {
+  cursor: pointer;
+  border-radius: 3px;
+}
+.addr-person:hover {
+  text-decoration: underline;
+}
+
+/* ── settings: more access, aliases */
+.more-access {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+}
+.more-access-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.more-access-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.more-access-text {
+  flex: 1;
+  min-width: 0;
+}
+.more-access-label {
+  font-size: 13px;
+}
+.more-access-desc,
+.more-access-foot {
+  font-size: 12px;
+  color: var(--muted);
+}
+.more-access-foot {
+  margin-top: 6px;
+}
+.more-access-on,
+.alias-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ok, var(--ink-2));
+}
+.more-access-on svg,
+.alias-state svg {
+  width: 14px;
+  height: 14px;
+}
+.mb-card-shared {
+  font-size: 12px;
+  color: var(--muted);
+}
+.alias-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.alias-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.alias-row:first-child {
+  border-top: 0;
+}
+.alias-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.alias-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.alias-note {
+  font-size: 12px;
+  color: var(--warn);
+}
+.tpl-text-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ident-delegation {
+  font-size: 12px;
+  color: var(--muted);
+}

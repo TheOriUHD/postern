@@ -18,7 +18,7 @@ import { desktop, type Boot } from "./client";
 import { useCollection, useConnection, usePendingCommands, useSettings, useSingleton } from "./hooks";
 import { SessionProvider, useMC, useSession } from "./session";
 import { UnlockGate } from "../features/auth/Unlock";
-import { isLocalView, lastMailPath, parkedMailLocation, parseMailPath, RECONNECT_KEY, rememberMailPath, setSidebarCollapsed, setSpace, ui, useMailRoute } from "./ui";
+import { isLocalView, lastMailPath, parkedMailLocation, parseMailPath, EXTRAS_KEY, RECONNECT_KEY, rememberMailPath, setSidebarCollapsed, setSpace, ui, useMailRoute } from "./ui";
 
 function Splash({ children }: { children?: ReactNode }) {
   return (
@@ -234,20 +234,26 @@ function OAuthReturn() {
     const err = params.get("mailboxError");
     if (!added && !err) return;
     let reconnect: string | null = null;
+    let extras: string | null = null;
     try {
       reconnect = sessionStorage.getItem(RECONNECT_KEY);
       sessionStorage.removeItem(RECONNECT_KEY);
+      extras = sessionStorage.getItem(EXTRAS_KEY);
+      sessionStorage.removeItem(EXTRAS_KEY);
     } catch {
       /* private mode */
     }
-    if (added) {
+    if (added && extras) {
+      const email = mailboxes.get(added)?.email;
+      toast(email ? t("Access for {email} is updated.", { email }) : t("Access for the mailbox is updated."), { id: "oauth-return" });
+    } else if (added) {
       const email = mailboxes.get(added)?.email;
       if (reconnect) toast(email ? t("{email} is connected again.", { email }) : t("The mailbox is connected again."), { id: "oauth-return" });
       else toast(t("Mailbox connected. Your mail is downloading now."), { id: "oauth-return" });
     }
     if (err)
       toast.error(
-        reconnect
+        reconnect || extras
           ? t("Couldn't reconnect the mailbox. {reason}", { reason: readable(err) ?? t("Try signing in again.") })
           : t("Couldn't connect the mailbox. {reason}", { reason: readable(err) ?? t("Try adding it again.") }),
         { id: "oauth-return" },

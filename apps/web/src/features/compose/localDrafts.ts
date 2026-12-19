@@ -21,6 +21,8 @@ export interface DraftFields {
   includeOriginalAttachments?: boolean;
   inReplyToHeader?: string;
   referencesHeader?: string[];
+  /** Ask the recipients for a read receipt (capability "readReceipts"). */
+  requestReadReceipt?: boolean;
 }
 
 export interface LocalDraftCopy {

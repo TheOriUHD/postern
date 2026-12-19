@@ -292,6 +292,7 @@ export class FakeHub {
         "aliasDiscovery",
       ],
       setupRequired: start === "setup",
+      maxUploadBytes: 25 * 1024 * 1024,
       publicUrl: "https://mail.ellis.family",
       auth: { password: true, passkeys: true, oidc: { name: "Authentik" }, registration: "invite" },
       webPushPublicKey: null,

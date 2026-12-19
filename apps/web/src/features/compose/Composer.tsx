@@ -1,10 +1,11 @@
 import { domainOf, htmlToText } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
-import { BellRing, ChevronDown, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { Archive, BellRing, Check, ChevronDown, Clock, FileText, Link2, MailCheck, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { useCollection, useDateFormat, useHasCapability, useSettings, useSorted } from "../../app/hooks";
+import { useCollection, useDateFormat, useHasCapability, useSettings, useSingleton, useSorted } from "../../app/hooks";
+import { ui, useMailRoute } from "../../app/ui";
 import { useMC } from "../../app/session";
 import { cx, Dialog, IconButton, Keys, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Popover, Spinner, Tip } from "../../components/ui";
 import { errorText } from "../../lib/errors";
@@ -18,6 +19,12 @@ import { RecipientField, type RecipientHandle } from "./Recipients";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
 import { dropCompose, sessionFor, setComposeNotifier, updateCompose, type ComposeWindow } from "./store";
 import { WhenPicker } from "./WhenPicker";
+import { afterRemoval } from "../mail/listModel";
+import { identityLabel, useAskForExtra } from "../mailboxes/extras";
+import { BigFilesDialog, cloudLinkHtml, cloudOffer, splitBySize } from "./cloudLink";
+import { fillTemplateFor, placeCaretAtMark, recipientForTemplate } from "./templateInsert";
+
+const DEFAULT_MAX_UPLOAD = 25 * 1024 * 1024;
 
 // A file that could not be attached is said once, wherever the window is at that moment.
 setComposeNotifier((n) => {
@@ -105,7 +112,15 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const identities = useSorted("identity");
   const mailboxes = useCollection("mailbox");
   const templates = useSorted("template");
+  const contacts = useCollection("contact");
   const aiAvailable = useHasCapability("ai") && settings.aiEnabled;
+  const hub = useSingleton("hub");
+  const route = useMailRoute();
+  const askForExtra = useAskForExtra();
+  const canArchiveCap = useHasCapability("sendAndArchive");
+  const readReceiptsCap = useHasCapability("readReceipts");
+  const templateFilesCap = useHasCapability("templateAttachments");
+  const cloudLinksCap = useHasCapability("cloudLinks");
 
   const rootRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<EditorHandle | null>(null);
@@ -127,6 +142,8 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const [remindOpen, setRemindOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(() => readFlag(FORMAT_BAR_KEY));
   const [aiBusy, setAiBusy] = useState(false);
+  const [archiveLater, setArchiveLater] = useState(() => !!settings.sendAndArchive);
+  const [bigFiles, setBigFiles] = useState<File[] | null>(null);
 
   const fields = v.fields;
   const minimized = win.minimized && !inline;
@@ -136,6 +153,10 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const identity = identities.find((i) => i.id === fields.identityId);
   const mb = identity ? mailboxes.get(identity.mailboxId) : undefined;
   const busy = v.phase !== "editing";
+  // Send and archive: replies and forwards, when the setting is on and the Hub can do it.
+  const canSendArchive = canArchiveCap && !!settings.sendAndArchive && !!(fields.inReplyToMessageId || fields.forwardOfMessageId);
+  const maxUpload = hub?.maxUploadBytes ?? DEFAULT_MAX_UPLOAD;
+  const cloud = cloudOffer(mb, cloudLinksCap);
 
   // What this window starts from, decided once per time it is put on screen.
   const [start] = useState(() => {
@@ -161,6 +182,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
     const port: EditorPort = {
       insertImage: (src, alt) => editorRef.current?.insertImage(src, alt),
       replaceImageSrc: (from, to) => editorRef.current?.replaceImageSrc(from, to),
+      appendHTML: (html) => editorRef.current?.appendHTML(html),
     };
     session.attachEditor(port);
     if (start.restore && start.restore !== "editor") rootRef.current?.querySelector<HTMLElement>(`[data-focus-key="${start.restore}"]`)?.focus();
@@ -223,9 +245,39 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   }, [win.focusTick]);
 
   // ── templates, AI
+  /** Placeholders filled from the first recipient, the sender, the clock and the app language. */
+  const fillTemplate = (tpl: Template) => {
+    const f = session.view.fields;
+    return fillTemplateFor(tpl, { to: recipientForTemplate(f.to[0], contacts.values()), identity: identities.find((i) => i.id === f.identityId) });
+  };
+
   const insertTemplate = (tpl: Template, viaShortcut = false) => {
-    if (!viaShortcut) editorRef.current?.insertHTML(tpl.html);
-    if (tpl.subject && !session.view.fields.subject) session.setSubject(tpl.subject);
+    const filled = fillTemplate(tpl);
+    if (!viaShortcut) {
+      editorRef.current?.insertHTML(filled.html);
+      placeCaretAtMark(editorRef.current?.editor);
+    }
+    if (filled.subject && !session.view.fields.subject) session.setSubject(filled.subject);
+    // The template's files: fresh copies for this message.
+    if (templateFilesCap && tpl.attachments?.length) {
+      mc.api.templates.use(tpl.id).then(
+        (r) => session.addAttachments(r.attachments),
+        (e: unknown) => toast.error(t("The template's files weren't added. {reason}", { reason: errorText(e) })),
+      );
+    }
+  };
+
+  // ── files: too large ones can go as a link
+  const addFiles = (files: File[], inlinePictures: boolean) => {
+    if (!files.length) return;
+    const { fit, big } = cloud ? splitBySize(files, session.view.fields.attachments, maxUpload) : { fit: files, big: [] };
+    if (fit.length) void session.upload(fit, inlinePictures);
+    if (big.length) setBigFiles(big);
+  };
+
+  const shareFilesAsLinks = (files: File[]) => {
+    if (!mb) return;
+    for (const file of files) void session.shareAsLink(mb.id, { file }, cloudLinkHtml);
   };
 
   const aiDraft = async () => {
@@ -254,9 +306,21 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
     bccRef.current?.commit();
   };
 
-  const doSend = (opts: { sendAt?: Date }) => void sendCompose(session, { mc, undoSeconds: settings.undoSendSeconds, sendAt: opts.sendAt, formatWhen: (d) => fmt.future(d) });
+  /** Send and archive with the conversation open beside the composer: move on like archiving does. */
+  const leaveThread = () => {
+    const open = route.threadId;
+    if (!open || open !== win.threadId) return;
+    const target = afterRemoval(ui.get().listIds, open, [open], settings.afterArchive);
+    if (target) {
+      ui.set({ focusedId: target });
+      route.openThread(target, true);
+    } else route.closeThread();
+  };
 
-  const send = (opts: { sendAt?: Date } = {}) => {
+  const doSend = (opts: { sendAt?: Date; archive?: boolean }) =>
+    void sendCompose(session, { mc, undoSeconds: settings.undoSendSeconds, sendAt: opts.sendAt, archive: opts.archive, formatWhen: (d) => fmt.future(d), onSent: opts.archive ? leaveThread : undefined });
+
+  const send = (opts: { sendAt?: Date; archive?: boolean } = {}) => {
     if (session.view.phase !== "editing" || session.view.sendQueued) return;
     // Text still sitting in a recipient field counts: it becomes a recipient, or an error.
     commitRecipients();
@@ -352,7 +416,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
-      send();
+      send({ archive: e.shiftKey && canSendArchive });
     } else if (e.key === "Escape" && !inline) {
       e.preventDefault();
       e.stopPropagation();
@@ -428,8 +492,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          const files = [...e.dataTransfer.files];
-          if (files.length) void session.upload(files, false);
+          addFiles([...e.dataTransfer.files], false);
         }}
       >
         {!inline && (
@@ -514,7 +577,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               <MenuTrigger asChild>
                 <button type="button" className="from-btn" aria-label={t("Send from {address}", { address: identity?.email ?? t("no address chosen") })} data-focus-key="from">
                   {mb && <span className="dot" style={{ "--dot": mb.color } as React.CSSProperties} />}
-                  <span className="from-name">{identity ? (identity.name ? `${identity.name} <${identity.email}>` : identity.email) : t("Choose an address")}</span>
+                  <span className="from-name">{identity ? identityLabel(identity) : t("Choose an address")}</span>
                   <ChevronDown aria-hidden />
                 </button>
               </MenuTrigger>
@@ -524,7 +587,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                     <MenuLabel>{mailboxes.get(mbId)?.email ?? ""}</MenuLabel>
                     {list.map((i) => (
                       <MenuItem key={i.id} icon={<span className="dot" style={{ "--dot": mailboxes.get(i.mailboxId)?.color ?? "var(--muted)" } as React.CSSProperties} />} onSelect={() => session.switchIdentity(i.id)} right={v.smartFrom === i.id ? t("suggested") : undefined}>
-                        {i.name ? `${i.name} <${i.email}>` : i.email}
+                        {identityLabel(i)}
                       </MenuItem>
                     ))}
                   </div>
@@ -567,10 +630,11 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               session.selection = sel;
             }}
             onChange={(html) => session.setBody(html)}
-            onSend={() => send()}
-            onFiles={(files, inl) => void session.upload(files, inl)}
+            onSend={(o) => send({ archive: !!o?.shift && canSendArchive })}
+            onFiles={(files, inl) => addFiles(files, inl)}
             templates={templates}
             onTemplate={(tpl) => insertTemplate(tpl, true)}
+            fillTemplate={(tpl) => fillTemplate(tpl).html}
             autoFocus={start.focusEditor}
             sendOnEnter={settings.sendShortcut === "enter"}
           />
@@ -646,6 +710,13 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                 <span key={a.id} className="att-chip">
                   <Paperclip aria-hidden />
                   <span className="att-chip-name">{a.filename}</span>
+                  {cloud === "granted" && mb && (
+                    <Tip label={t("Share as link instead")} side="top">
+                      <button type="button" aria-label={t("Share {name} as a link instead", { name: a.filename })} onClick={() => void session.shareAsLink(mb.id, { upload: a }, cloudLinkHtml)}>
+                        <Link2 aria-hidden />
+                      </button>
+                    </Tip>
+                  )}
                   <button type="button" aria-label={t("Remove {name}", { name: a.filename })} onClick={() => session.removeAttachment(a.id)}>
                     <X aria-hidden />
                   </button>
@@ -653,8 +724,8 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               ))}
               {v.uploads.map((p) => (
                 <span key={p.id} className="att-chip is-pending">
-                  <Spinner size={12} label={t("Uploading")} />
-                  <span className="att-chip-name">{p.name}</span>
+                  <Spinner size={12} label={p.link ? t("Uploading to make a link") : t("Uploading")} />
+                  <span className="att-chip-name">{p.link ? t("{name} → link", { name: p.name }) : p.name}</span>
                 </span>
               ))}
             </div>
@@ -684,6 +755,14 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                 <Keys keys={sendKeys} />
               </span>
             </button>
+            {canSendArchive && (
+              <Tip label={t("Send and archive")} keys="mod+shift+enter" side="top">
+                <button type="button" className="btn btn-primary send-archive" aria-label={t("Send and archive")} aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" onClick={() => send({ archive: true })} disabled={busy || v.sendQueued}>
+                  <Send aria-hidden />
+                  <Archive aria-hidden className="send-archive-box" />
+                </button>
+              </Tip>
+            )}
             <Popover
               open={sendLaterOpen}
               onOpenChange={setSendLaterOpen}
@@ -699,9 +778,15 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                 title={t("Send later")}
                 onPick={(d) => {
                   setSendLaterOpen(false);
-                  send({ sendAt: d });
+                  send({ sendAt: d, archive: canSendArchive && archiveLater });
                 }}
               />
+              {canSendArchive && (
+                <label className="when-toggle">
+                  <input type="checkbox" checked={archiveLater} onChange={(e) => setArchiveLater(e.target.checked)} />
+                  {t("Archive after sending")}
+                </label>
+              )}
             </Popover>
           </div>
           {v.sendQueued && (
@@ -778,7 +863,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
               e.target.value = "";
-              if (files.length) void session.upload(files, false);
+              addFiles(files, false);
             }}
           />
           {templates.length > 0 && (
@@ -827,7 +912,16 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                   {t("Add my signature")}
                 </MenuItem>
               )}
-              {(inline || canRestoreSignature) && <MenuSep />}
+              {readReceiptsCap && (
+                <MenuItem
+                  icon={<MailCheck />}
+                  right={fields.requestReadReceipt ? <Check aria-label={t("On")} /> : undefined}
+                  onSelect={() => session.setRequestReadReceipt(!fields.requestReadReceipt)}
+                >
+                  {t("Request read receipt")}
+                </MenuItem>
+              )}
+              {(inline || canRestoreSignature || readReceiptsCap) && <MenuSep />}
               <MenuItem icon={<Trash2 />} danger onSelect={discard}>
                 {t("Discard draft")}
               </MenuItem>
@@ -836,6 +930,24 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
         </div>
 
         {dragOver && <div className="drop-hint">{t("Drop files to attach")}</div>}
+
+        {bigFiles && mb && cloud && (
+          <BigFilesDialog
+            files={bigFiles}
+            limit={maxUpload}
+            mb={mb}
+            offer={cloud}
+            onClose={() => setBigFiles(null)}
+            onLink={() => {
+              shareFilesAsLinks(bigFiles);
+              setBigFiles(null);
+            }}
+            onAllow={() => {
+              setBigFiles(null);
+              void session.flush().then(() => askForExtra(mb, "cloudFiles"));
+            }}
+          />
+        )}
 
         <Dialog
           open={!!confirm}

@@ -19,6 +19,13 @@ vi.mock("../src/app/hooks", () => ({
   useSettings: () => ({ undoSendSeconds: 10, sendShortcut: env.sendShortcut, aiEnabled: false }),
   useDateFormat: () => ({ future: () => "tomorrow at 08:00" }),
   useHasCapability: () => false,
+  useSingleton: () => null,
+}));
+vi.mock("../src/app/ui", async (orig) => ({ ...(await orig<typeof import("../src/app/ui")>()), useMailRoute: () => ({ threadId: null, openThread: vi.fn(), closeThread: vi.fn() }) }));
+vi.mock("../src/features/mailboxes/extras", () => ({
+  useAskForExtra: () => vi.fn(),
+  identityLabel: (i: { name: string; email: string }) => (i.name ? `${i.name} <${i.email}>` : i.email),
+  allowCloudLabel: () => "",
 }));
 vi.mock("../src/lib/sanitize", () => ({ sanitizeHtml: (html: string) => html }));
 vi.mock("../src/features/compose/Editor", () => ({
