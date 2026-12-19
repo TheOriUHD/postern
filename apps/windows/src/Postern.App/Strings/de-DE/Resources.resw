@@ -9164,7 +9164,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Läuft nicht bei Mail, die du gesendet hast</value>
   </data>
   <data name="RuleTrigger_QuickStep" xml:space="preserve">
-    <value>Quick Step</value>
+    <value>Schnellaktion</value>
   </data>
   <data name="RuleTrigger_Manual" xml:space="preserve">
     <value>Nur, wenn ich sie ausführe</value>
@@ -9677,22 +9677,22 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Strg+Umschalt+{0}</value>
   </data>
   <data name="QuickStep_Manage" xml:space="preserve">
-    <value>Quick Steps verwalten…</value>
+    <value>Schnellaktionen verwalten…</value>
   </data>
   <data name="QuickStep_Menu" xml:space="preserve">
-    <value>Quick Steps</value>
+    <value>Schnellaktionen</value>
   </data>
   <data name="QuickStep_New" xml:space="preserve">
-    <value>Neuer Quick Step…</value>
+    <value>Neue Schnellaktion…</value>
   </data>
   <data name="QuickStep_NoSelection" xml:space="preserve">
     <value>Wähle zuerst eine Unterhaltung aus.</value>
   </data>
   <data name="QuickStep_None" xml:space="preserve">
-    <value>Noch keine Quick Steps</value>
+    <value>Noch keine Schnellaktionen</value>
   </data>
   <data name="QuickStep_Palette" xml:space="preserve">
-    <value>Quick Step: {0}</value>
+    <value>Schnellaktion: {0}</value>
   </data>
   <data name="RuleEditor_AgeCount" xml:space="preserve">
     <value>Wie viele</value>
@@ -9740,10 +9740,10 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Zuletzt gelaufen {0}</value>
   </data>
   <data name="RuleEditor_ManualConditions" xml:space="preserve">
-    <value>Ein Quick Step braucht keine Bedingung: Ohne eine wirkt er auf jede Unterhaltung, auf der du ihn ausführst.</value>
+    <value>Eine Schnellaktion braucht keine Bedingung: Ohne eine wirkt sie auf jede Unterhaltung, auf der du sie ausführst.</value>
   </data>
   <data name="RuleEditor_ManualHint" xml:space="preserve">
-    <value>Läuft nur, wenn du sie startest: als Quick Step auf den Unterhaltungen, die du auswählst, oder mit „Auf Ordner anwenden…“.</value>
+    <value>Läuft nur, wenn du sie startest: als Schnellaktion auf den Unterhaltungen, die du auswählst, oder mit „Auf Ordner anwenden…“.</value>
   </data>
   <data name="RuleEditor_NewMailHint" xml:space="preserve">
     <value>Läuft einmal für jede neue Nachricht, wenn sie ankommt.</value>
@@ -9770,7 +9770,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Tastenkürzel</value>
   </data>
   <data name="RuleEditor_QuickShortcutHint" xml:space="preserve">
-    <value>Führt den Quick Step auf den geöffneten oder ausgewählten Unterhaltungen aus.</value>
+    <value>Führt die Schnellaktion auf den geöffneten oder ausgewählten Unterhaltungen aus.</value>
   </data>
   <data name="RuleEditor_QuickShortcutKey" xml:space="preserve">
     <value>Strg+Umschalt+{0}</value>
@@ -9779,13 +9779,13 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Strg+Umschalt+{0} (belegt von {1})</value>
   </data>
   <data name="RuleEditor_QuickShortcutUsed" xml:space="preserve">
-    <value>Strg+Umschalt+{0} wird schon vom Quick Step „{1}“ verwendet.</value>
+    <value>Strg+Umschalt+{0} wird schon von der Schnellaktion „{1}“ verwendet.</value>
   </data>
   <data name="RuleEditor_QuickToolbar" xml:space="preserve">
     <value>In der Symbolleiste zeigen</value>
   </data>
   <data name="RuleEditor_QuickToolbarHint" xml:space="preserve">
-    <value>Eine Schaltfläche über jeder Unterhaltung. Jeder Quick Step ist auch im Quick-Steps-Menü und in der Befehlspalette.</value>
+    <value>Eine Schaltfläche über jeder Unterhaltung. Jede Schnellaktion ist auch im Schnellaktionen-Menü und in der Befehlspalette.</value>
   </data>
   <data name="RuleEditor_Runs" xml:space="preserve">
     <value>Läuft</value>
@@ -9950,7 +9950,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Mehr für {0}</value>
   </data>
   <data name="Rules_NewQuickStep" xml:space="preserve">
-    <value>Neuer Quick Step</value>
+    <value>Neue Schnellaktion</value>
   </data>
   <data name="Rules_RunOnFolder" xml:space="preserve">
     <value>Auf Ordner anwenden…</value>
