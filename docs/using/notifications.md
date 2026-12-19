@@ -45,9 +45,9 @@ Open **Settings → Notifications**. The section **What to notify** syncs to all
 | **Show sender and subject on phones** | On or off | On |
 
 **Quiet hours** pause new-mail notifications between the two times, every day. The window can
-run past midnight (22:00 to 07:00). Mail from VIPs still notifies. The times are in the time zone
-of your Hub (the server's `TZ`), not of your device. If your Hub runs in another time zone than
-you, set the hours in the Hub's time.
+run past midnight (22:00 to 07:00). Mail from VIPs still notifies. The times are in your own
+time zone: every Postern app tells the Hub which time zone it is in when it starts, so the
+hours follow you when you travel. Until an app has done that, the Hub uses its own time zone.
 
 **Show sender and subject on phones** is about push to phones only: see
 [Previews on phones](#previews-on-phones).

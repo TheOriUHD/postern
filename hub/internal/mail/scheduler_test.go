@@ -202,9 +202,33 @@ func TestNotifyDecision(t *testing.T) {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
 	}
-	if !inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 23, 30, 0, 0, time.Local)) ||
-		inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local)) {
+	if !inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 23, 30, 0, 0, time.Local), nil) ||
+		inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local), nil) {
 		t.Fatal("wrapping quiet hours")
+	}
+	// The user's time zone, not the Hub's: 14:00 UTC is 23:00 in Tokyo.
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
+	q := quietHours{Enabled: true, Start: "22:00", End: "07:00"}
+	at := time.Date(2026, 1, 1, 14, 0, 0, 0, time.UTC)
+	if !inQuietHours(q, at, tokyo) || inQuietHours(q, at, time.UTC) {
+		t.Fatal("quiet hours ignore the user's time zone")
+	}
+}
+
+func TestQuietHoursUseAccountTimeZone(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	mbx := e.addMailbox(userA, acct)
+	e.sync(mbx.ID)
+	if p := e.s.prefs(e.ctx, userA); p.Location != time.Local {
+		t.Fatalf("default location: %v", p.Location)
+	}
+	e.settings.set(userA, "timeZone", "America/New_York")
+	if p := e.s.prefs(e.ctx, userA); p.Location == nil || p.Location.String() != "America/New_York" {
+		t.Fatalf("location: %v", p.Location)
 	}
 }
 

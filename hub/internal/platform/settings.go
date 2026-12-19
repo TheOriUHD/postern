@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"time"
 
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/store"
@@ -50,6 +51,10 @@ type AccountSettings struct {
 	// HubMailCopy: "auto" keeps a full copy of the user's mail on the Hub only
 	// while they use the web app; "always" keeps it (DIRECT-MODE.md §7).
 	HubMailCopy string `json:"hubMailCopy"`
+	// TimeZone is the IANA time zone the user is in ("" = not known yet:
+	// the Hub's). The apps keep it current; quiet hours and rule times use
+	// it.
+	TimeZone string `json:"timeZone"`
 }
 
 // DeviceSettings mirrors the protocol DeviceSettings.
@@ -96,6 +101,7 @@ func DefaultAccountSettings() AccountSettings {
 		TimeFormat:            "system",
 		AIEnabled:             false,
 		HubMailCopy:           "auto",
+		TimeZone:              "",
 	}
 }
 
@@ -205,6 +211,20 @@ func quietHours(current QuietHours) validator {
 	}
 }
 
+// timeZone accepts "" or an IANA zone name the Hub knows ("Europe/Berlin").
+func timeZone(raw json.RawMessage) (json.RawMessage, error) {
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil || len(s) > 64 {
+		return nil, fmt.Errorf("must be an IANA time zone like Europe/Berlin")
+	}
+	if s != "" {
+		if _, err := time.LoadLocation(s); err != nil || s == "Local" {
+			return nil, fmt.Errorf("must be an IANA time zone like Europe/Berlin")
+		}
+	}
+	return json.Marshal(s)
+}
+
 func accountValidators(cur AccountSettings) map[string]validator {
 	return map[string]validator{
 		"theme":                 enumOf("system", "light", "dark"),
@@ -231,6 +251,7 @@ func accountValidators(cur AccountSettings) map[string]validator {
 		"timeFormat":            enumOf("system", "12h", "24h"),
 		"aiEnabled":             boolean,
 		"hubMailCopy":           enumOf("auto", "always"),
+		"timeZone":              timeZone,
 	}
 }
 

@@ -4717,7 +4717,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Regeln, die E-Mails senden, stoppen bei diesen Limits. Die E-Mail wartet in der Sendewarteschlange und du erhältst eine Meldung.</value>
   </data>
   <data name="RuleLimits_HubZone" xml:space="preserve">
-    <value>Zeitzone deines Hubs</value>
+    <value>Deine Zeitzone (aus deinen Apps)</value>
   </data>
   <data name="RuleLimits_Invalid" xml:space="preserve">
     <value>Verwende ganze Zahlen ab 1.</value>

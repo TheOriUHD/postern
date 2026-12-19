@@ -335,6 +335,9 @@ type userPrefs struct {
 	Screener     bool
 	NotifyMode   string
 	QuietHours   quietHours
+	// Location is the user's time zone (account setting timeZone; the
+	// Hub's when the apps haven't said).
+	Location *time.Location
 }
 
 func (s *Service) prefs(ctx context.Context, userID string) userPrefs {
@@ -343,6 +346,14 @@ func (s *Service) prefs(ctx context.Context, userID string) userPrefs {
 	s.accountSetting(ctx, userID, "screener", &p.Screener)
 	s.accountSetting(ctx, userID, "notifyMode", &p.NotifyMode)
 	s.accountSetting(ctx, userID, "quietHours", &p.QuietHours)
+	p.Location = time.Local
+	var tz string
+	s.accountSetting(ctx, userID, "timeZone", &tz)
+	if tz != "" && tz != "Local" {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			p.Location = loc
+		}
+	}
 	return p
 }
 

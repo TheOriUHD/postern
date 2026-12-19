@@ -280,3 +280,22 @@ public class SettingsModelTests
         return c ^ 0xFFFFFFFFu;
     }
 }
+
+public class UserTimeZoneTests
+{
+    [Fact]
+    public void WindowsIdsBecomeIana()
+    {
+        var berlin = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "W. Europe Standard Time" : "Europe/Berlin");
+        Assert.Equal("Europe/Berlin", UserTimeZone.IanaId(berlin));
+    }
+
+    [Fact]
+    public void ReportsOnlyAChange()
+    {
+        var tokyo = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "Tokyo Standard Time" : "Asia/Tokyo");
+        Assert.Equal("Asia/Tokyo", UserTimeZone.ToReport("", tokyo));
+        Assert.Equal("Asia/Tokyo", UserTimeZone.ToReport("Europe/Berlin", tokyo));
+        Assert.Null(UserTimeZone.ToReport("Asia/Tokyo", tokyo));
+    }
+}

@@ -545,6 +545,9 @@ export interface AccountSettings {
   /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
    *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
   hubMailCopy: "auto" | "always";
+  /** IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to their
+   *  device's zone when they start; quiet hours and rule times use it. */
+  timeZone: string;
 }
 
 export interface DeviceSettings {
@@ -579,6 +582,7 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   timeFormat: "system",
   aiEnabled: false,
   hubMailCopy: "auto",
+  timeZone: "",
 };
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {

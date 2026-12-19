@@ -163,7 +163,7 @@ struct RulesPane: View {
                 numberRow(String(localized: "Keep removed mail for"), String(localized: "Copies of redirected mail and mail deleted for good. Captured mail stays until you delete it."), s.custodyRetentionDays, String(localized: "days")) { v in edit(saved) { $0.custodyRetentionDays = v } }
                 numberRow(String(localized: "Keep the activity log for"), nil, s.activityRetentionDays, String(localized: "days")) { v in edit(saved) { $0.activityRetentionDays = v } }
                 Picker("Time zone for “Time received”", selection: Binding(get: { s.timeZone }, set: { z in edit(saved) { $0.timeZone = z } })) {
-                    Text("Your Hub's time zone").tag("")
+                    Text("Your time zone (from your apps)").tag("")
                     let zones = TimeZone.knownTimeZoneIdentifiers.sorted()
                     ForEach(zones.contains(s.timeZone) || s.timeZone.isEmpty ? zones : [s.timeZone] + zones, id: \.self) { z in
                         Text(z.replacingOccurrences(of: "_", with: " ")).tag(z)

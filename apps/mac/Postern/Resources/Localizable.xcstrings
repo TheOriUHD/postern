@@ -16621,12 +16621,12 @@
         }
       }
     },
-    "Your Hub's time zone" : {
+    "Your time zone (from your apps)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeitzone deines Hubs"
+            "value" : "Deine Zeitzone (aus deinen Apps)"
           }
         }
       }

@@ -117,9 +117,19 @@ public final class MailStore {
     public func load() async throws {
         try await bootstrap()
         loaded = true
-        if let doc = try? await api.settingsDocument() { noteDeviceSettings(doc.device) }
+        if let doc = try? await api.settingsDocument() {
+            noteDeviceSettings(doc.device)
+            await reportTimeZone(doc.account)
+        }
         await refreshCounts()
         if listens { startLive() } else { connection = .online }
+    }
+
+    /// Quiet hours and rule times are in the user's time zone: tells the Hub where this device
+    /// is when the account says otherwise. A failure is retried at the next start.
+    func reportTimeZone(_ account: SettingsAccount, zone: String = TimeZone.current.identifier) async {
+        guard !zone.isEmpty, account.timeZone != zone else { return }
+        _ = try? await api.updateSettings(.account(.timeZone, .of(zone)))
     }
 
     /// Back in front: a live connection that dropped meanwhile tries again now, not after its backoff

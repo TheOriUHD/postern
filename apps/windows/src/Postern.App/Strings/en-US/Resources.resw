@@ -4825,7 +4825,7 @@ Click to preview · right-click to save · drag to a folder</value>
     <value>Rules that send mail stop at these limits. The mail waits in the sending queue, and you get an alert.</value>
   </data>
   <data name="RuleLimits_HubZone" xml:space="preserve">
-    <value>Your Hub's time zone</value>
+    <value>Your time zone (from your apps)</value>
   </data>
   <data name="RuleLimits_Invalid" xml:space="preserve">
     <value>Use whole numbers of 1 or more.</value>

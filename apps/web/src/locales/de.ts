@@ -1606,7 +1606,7 @@ export const de: Record<string, string> = {
   "days": "Tage",
   "Keep the activity log for": "Aktivitätsprotokoll aufbewahren für",
   "Time zone for “Time received”": "Zeitzone für „Empfangen“",
-  "Your Hub's time zone": "Zeitzone deines Hubs",
+  "Your time zone (from your apps)": "Deine Zeitzone (aus deinen Apps)",
   "Use whole numbers of 1 or more.": "Verwende ganze Zahlen ab 1.",
   "the rule settings": "die Regeleinstellungen",
   "Test sent to {name}. Check that it arrived.": "Test an {name} gesendet. Prüfe, ob er angekommen ist.",

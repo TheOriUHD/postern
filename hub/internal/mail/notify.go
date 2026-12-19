@@ -423,9 +423,9 @@ func (s *Service) applyRuleCategories(ctx context.Context, userID string, outcom
 	})
 }
 
-// inQuietHours reports whether t falls into the "HH:MM"–"HH:MM" window
-// (local Hub time; windows may wrap midnight).
-func inQuietHours(q quietHours, t time.Time) bool {
+// inQuietHours reports whether t falls into the "HH:MM"–"HH:MM" window in
+// the user's time zone loc (the Hub's when nil; windows may wrap midnight).
+func inQuietHours(q quietHours, t time.Time, loc *time.Location) bool {
 	if !q.Enabled {
 		return false
 	}
@@ -441,7 +441,10 @@ func inQuietHours(q quietHours, t time.Time) bool {
 	if !ok1 || !ok2 || start == end {
 		return false
 	}
-	lt := t.In(time.Local)
+	if loc == nil {
+		loc = time.Local
+	}
+	lt := t.In(loc)
 	now := lt.Hour()*60 + lt.Minute()
 	if start < end {
 		return now >= start && now < end
@@ -475,7 +478,7 @@ func notifyDecision(m *msgRow, t *threadRow, mbxNotify string, prefs userPrefs, 
 			return false
 		}
 	}
-	if inQuietHours(prefs.QuietHours, now) && !c.vip {
+	if inQuietHours(prefs.QuietHours, now, prefs.Location) && !c.vip {
 		return false
 	}
 	return true

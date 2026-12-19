@@ -769,7 +769,7 @@ export function RuleLimits({ load }: { load: Load<RuleSettings> }) {
       <NumberField id="rl-log" label={t("Keep the activity log for")} value={s.activityRetentionDays} max={3650} onChange={(n) => set({ activityRetentionDays: n })} unit={t("days")} />
       <Row label={t("Time zone for “Time received”")} htmlFor="rl-tz">
         <select id="rl-tz" className="select select-sm" value={s.timeZone} onChange={(e) => set({ timeZone: e.target.value })}>
-          <option value="">{t("Your Hub's time zone")}</option>
+          <option value="">{t("Your time zone (from your apps)")}</option>
           {(zones.includes(s.timeZone) || !s.timeZone ? zones : [s.timeZone, ...zones]).map((z) => (
             <option key={z} value={z}>
               {z.replace(/_/g, " ")}

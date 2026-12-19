@@ -151,10 +151,29 @@ public sealed class AppSession : IAsyncDisposable
             if (!ThemeForced) AppTheme.Set(AppTheme.Parse(Setting("theme", "system")));
             NoteAccountLanguage();
             SettingsChanged?.Invoke();
+            await ReportTimeZoneAsync();
         }
         catch (PosternApiException e)
         {
             Log.Info("settings: " + e.Message);
+        }
+    }
+
+    /// <summary>Quiet hours and rule times are in the user's time zone: tells the Hub where this computer is
+    /// when the account says otherwise. A failure is retried at the next start.</summary>
+    private async Task ReportTimeZoneAsync()
+    {
+        var zone = Postern.Core.Settings.UserTimeZone.ToReport(Setting("timeZone", ""), TimeZoneInfo.Local);
+        if (zone is null) return;
+        try
+        {
+            var body = new System.Text.Json.Nodes.JsonObject { ["account"] = new System.Text.Json.Nodes.JsonObject { ["timeZone"] = zone } };
+            var s = await Api!.SendJsonAsync(HttpMethod.Patch, "/api/v1/settings", body);
+            if (s?["account"] is System.Text.Json.Nodes.JsonObject a) AccountSettings = a.DeepClone().AsObject();
+        }
+        catch (PosternApiException e)
+        {
+            Log.Info("settings: time zone: " + e.Message);
         }
     }
 

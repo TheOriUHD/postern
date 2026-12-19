@@ -325,9 +325,10 @@ func (s *Service) ruleSettings(ctx context.Context, userID string) (mailapi.Rule
 }
 
 // location is the zone received_time conditions use: the user's rule
-// setting, else the Hub's local zone. Device engines use their own local
-// zone (the rule settings are not mirrored; a device is normally where its
-// user is). Cached; no query on the new-mail path after the first.
+// setting, else the time zone the user's apps report (account setting
+// timeZone), else the Hub's local zone. Device engines use their own local
+// zone (a device is normally where its user is). The rule setting is
+// cached; the account setting is cached by the settings service.
 func (s *Service) location(ctx context.Context, userID string) *time.Location {
 	if s.client() {
 		return time.Local
@@ -335,17 +336,26 @@ func (s *Service) location(ctx context.Context, userID string) *time.Location {
 	s.tzMu.Lock()
 	loc, ok := s.tzCache[userID]
 	s.tzMu.Unlock()
-	if ok {
+	if !ok {
+		if st, err := s.ruleSettings(ctx, userID); err == nil && st.TimeZone != "" {
+			if l, err := time.LoadLocation(st.TimeZone); err == nil {
+				loc = l
+			}
+		}
+		s.tzMu.Lock()
+		s.tzCache[userID] = loc // nil: no rule time zone
+		s.tzMu.Unlock()
+	}
+	if loc != nil {
 		return loc
 	}
-	loc = time.Local
-	if st, err := s.ruleSettings(ctx, userID); err == nil && st.TimeZone != "" {
-		if l, err := time.LoadLocation(st.TimeZone); err == nil {
-			loc = l
+	if s.d.Settings != nil {
+		var tz string
+		if _, err := s.d.Settings.AccountSetting(ctx, userID, "timeZone", &tz); err == nil && tz != "" && tz != "Local" {
+			if l, err := time.LoadLocation(tz); err == nil {
+				return l
+			}
 		}
 	}
-	s.tzMu.Lock()
-	s.tzCache[userID] = loc
-	s.tzMu.Unlock()
-	return loc
+	return time.Local
 }
