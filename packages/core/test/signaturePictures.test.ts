@@ -30,3 +30,36 @@ describe("signature pictures", () => {
     expect(new ApiClient({ client: "web", transport: async () => new Response("{}") as never }).pathsLoadInPage).toBe(false);
   });
 });
+
+describe("several signatures per address (demo Hub)", () => {
+  it("replaces the list on PATCH, derives the HTML for new mail and replies, and refuses an unknown choice", async () => {
+    const hub = new FakeHub({ start: "signedIn" });
+    const api = apiFor(hub);
+    const work = (await api.identities.list()).identities.find((i) => i.id === "idn_work")!;
+    expect(work.signatures).toHaveLength(2);
+    const next = await api.identities.update("idn_work", {
+      signatures: [
+        { id: "sig_a", name: "A", html: "<p>A</p>" },
+        { id: "sig_b", name: "", html: "<p>B</p>" },
+      ],
+      signatureNewId: "sig_b",
+      signatureReplyId: "",
+      signaturePlacement: "below",
+    });
+    expect(next).toMatchObject({ signatureHtml: "<p>B</p>", signatureReplyHtml: "", signaturePlacement: "below" });
+    expect(next.signatures![1]!.name).toBe("Signature 2");
+    await expect(api.identities.update("idn_work", { signatureNewId: "sig_gone" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("prefills a reply with the reply signature, below the quote when set up so", async () => {
+    const hub = new FakeHub({ start: "signedIn" });
+    const api = apiFor(hub);
+    const msg = [...hub.messages.values()].find((m) => m.mailboxId === hub.identities.get("idn_work")!.mailboxId)!;
+    await api.identities.update("idn_work", { signaturePlacement: "below" });
+    const pre = await api.compose.prefill({ mode: "reply", messageId: msg.id });
+    expect(pre.identityId).toBe("idn_work");
+    const html = pre.html ?? "";
+    expect(html).toContain("<p>Jordan</p>");
+    expect(html.indexOf("mc-quote")).toBeLessThan(html.lastIndexOf("data-mc-signature"));
+  });
+});
