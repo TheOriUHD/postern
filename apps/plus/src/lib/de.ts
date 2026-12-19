@@ -629,7 +629,7 @@ export const de: Record<string, string> = {
   "If you forget your encryption password, this key is the only way back to your Hub's data. We don't keep a copy.": "Wenn du dein Verschlüsselungspasswort vergisst, ist dieser Schlüssel der einzige Weg zu den Daten deines Hubs. Wir behalten keine Kopie.",
   "Your recovery key was shown when you set the encryption password.": "Dein Wiederherstellungsschlüssel wurde beim Festlegen des Verschlüsselungspassworts angezeigt.",
   "You're all set": "Alles bereit",
-  "Sign in to the Postern apps with your Postern+ account. They'll ask for your encryption password once per device.": "Melde dich in den Postern Apps mit deinem Postern+-Konto an. Sie fragen einmal pro Gerät nach deinem Verschlüsselungspasswort.",
+  "Sign in to the Postern apps with your Postern+ account. They'll ask for your encryption password once per device.": "Melde dich in den Postern-Apps mit deinem Postern+-Konto an. Sie fragen einmal pro Gerät nach deinem Verschlüsselungspasswort.",
   "{name} invited {email}. That address already has a Postern+ account: sign in to join.": "{name} hat {email} eingeladen. Diese Adresse hat bereits ein Postern+-Konto: Melde dich an, um beizutreten.",
   "Sign in to join": "Zum Beitreten anmelden",
   "Wait for the security check to finish.": "Warte, bis die Sicherheitsprüfung abgeschlossen ist.",
