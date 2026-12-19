@@ -30,6 +30,49 @@ public sealed record ApiError
     public JsonElement? Details { get; init; }
 }
 
+/// <summary>
+/// A sender address (protocol Identity). Settings and compose read identities as JSON
+/// (<see cref="FromJson"/>); composeFont / composeFontSize are the default compose font
+/// (docs/dev/COMPOSE-HTML.md §5): a key of <see cref="Compose.ComposeFonts"/> ("" = the app's
+/// default) and px 12/18/24 (0 = normal).
+/// </summary>
+public sealed record Identity
+{
+    public string Id { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public string Email { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string SignatureHtml { get; init; } = "";
+    public string? ReplyTo { get; init; }
+    public bool IsDefault { get; init; }
+    public int SortOrder { get; init; }
+    public string ComposeFont { get; init; } = "";
+    public int ComposeFontSize { get; init; }
+
+    public static Identity FromJson(System.Text.Json.Nodes.JsonObject o) => new()
+    {
+        Id = (string?)o["id"] ?? "",
+        MailboxId = (string?)o["mailboxId"] ?? "",
+        Email = (string?)o["email"] ?? "",
+        Name = (string?)o["name"] ?? "",
+        SignatureHtml = (string?)o["signatureHtml"] ?? "",
+        ReplyTo = (string?)o["replyTo"],
+        IsDefault = o["isDefault"] is System.Text.Json.Nodes.JsonValue d && d.TryGetValue<bool>(out var b) && b,
+        SortOrder = o["sortOrder"] is System.Text.Json.Nodes.JsonValue so && so.TryGetValue<int>(out var n) ? n : 0,
+        ComposeFont = (string?)o["composeFont"] ?? "",
+        ComposeFontSize = o["composeFontSize"] is System.Text.Json.Nodes.JsonValue fs && fs.TryGetValue<int>(out var px) ? px : 0,
+    };
+}
+
+/// <summary>JSON names of DraftInput / Draft / prefill fields the composer sets by hand.</summary>
+public static class DraftFields
+{
+    /// <summary>DraftInput.plainText: the body is <see cref="Text"/> (signature and quote included as text), html is "" (§7).</summary>
+    public const string PlainText = "plainText";
+    public const string Text = "text";
+    public const string Html = "html";
+}
+
 // ─────────────────────────────────────────────── Hub info, auth ──
 
 public sealed record HubInfo

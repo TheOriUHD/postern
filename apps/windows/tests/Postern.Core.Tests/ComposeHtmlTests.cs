@@ -150,3 +150,33 @@ public class ComposeHtmlTests
         Assert.False(ComposeHtml.HasFormatting("<p>x<br>y</p><p><br></p>"));
     }
 }
+
+public class ComposeFontSettingsTests
+{
+    [Fact]
+    public async Task PatchesTheIdentityFont()
+    {
+        var h = new StubHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"id":"idn_1","mailboxId":"mbx_1","email":"a@b.test","name":"A","signatureHtml":"","isDefault":true,"sortOrder":0,"composeFont":"georgia","composeFontSize":18}"""),
+        });
+        var api = new Postern.Core.Api.PosternApiClient(new HttpClient(h), new Uri("http://127.0.0.1:63009/"), "t");
+        var i = await api.SetIdentityComposeFontAsync("idn_1", "georgia", 18);
+        Assert.Equal(HttpMethod.Patch, h.Requests[0].Method);
+        Assert.EndsWith("/api/v1/identities/idn_1", h.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Equal("""{"composeFont":"georgia","composeFontSize":18}""", h.Bodies[0]);
+        Assert.Equal(("georgia", 18), (i.ComposeFont, i.ComposeFontSize));
+        await Assert.ThrowsAsync<ArgumentException>(() => api.SetIdentityComposeFontAsync("idn_1", "comic", 0));
+        await Assert.ThrowsAsync<ArgumentException>(() => api.SetIdentityComposeFontAsync("idn_1", "", 15));
+    }
+
+    [Fact]
+    public void ReadsIdentitiesWithAndWithoutAFont()
+    {
+        var old = Postern.Core.Models.Identity.FromJson(System.Text.Json.Nodes.JsonNode.Parse("""{"id":"i","email":"x@y.test"}""")!.AsObject());
+        Assert.Equal(("", 0), (old.ComposeFont, old.ComposeFontSize));
+        Assert.Equal(10, ComposeFonts.All.Count);
+        Assert.Equal(["sans", "serif", "mono", "arial", "calibri", "georgia", "helvetica", "times", "trebuchet", "verdana"], ComposeFonts.All.Select(f => f.Key));
+        Assert.Equal([12, 0, 18, 24], ComposeFonts.Sizes.Select(s => s.Px));
+    }
+}
