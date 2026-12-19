@@ -824,8 +824,25 @@ public sealed partial class ComposeWindow
             Item(Loc.Get("Compose_CloseKeep"), "\uE711", "ComposeCloseKeep", () => _ = CloseAndKeepAsync());
             f.Items.Add(new MenuFlyoutSeparator());
         }
-        var canRestore = _signatureRemoved && !string.IsNullOrEmpty(_signature ?? CurrentIdentity?.SignatureHtml);
+        var canRestore = _signatureRemoved && !string.IsNullOrEmpty(_signature ?? SenderSignature());
         Item(Loc.Get("Compose_AddSignature"), "", "ComposeAddSignature", RestoreSignature, canRestore);
+        if (CurrentIdentity?.Signatures is { Count: > 0 } sigs)
+        {
+            // Any of the sender's signatures for this message, or none.
+            var sub = new MenuFlyoutSubItem { Text = Loc.Get("Compose_SignatureMenu"), Icon = new FontIcon { Glyph = "\uEE56" } };
+            Id(sub, "ComposeSignatureMenu");
+            var shown = _signatureRemoved ? null : _signature?.Trim();
+            void Choice(string text, string? html, string id)
+            {
+                var r = new RadioMenuFlyoutItem { Text = text, GroupName = "signature", IsChecked = html?.Trim() == shown };
+                Id(r, id);
+                r.Click += (_, _) => ChooseSignature(html);
+                sub.Items.Add(r);
+            }
+            Choice(Loc.Get("Compose_SignatureNone"), null, "ComposeSignatureNone");
+            foreach (var s in sigs) Choice(s.Name.Trim().Length > 0 ? s.Name : Loc.Get("Identities_SignatureUnnamed"), s.Html, "ComposeSignature-" + s.Id);
+            f.Items.Add(sub);
+        }
         Item(Loc.Get(_ccRow.Visibility == Visibility.Visible ? "Compose_HideCc" : "Compose_ShowCc"), "", "ComposeToggleCc", () => ShowCc(_ccRow.Visibility != Visibility.Visible, focus: true));
         Item(Loc.Get(_bccRow.Visibility == Visibility.Visible ? "Compose_HideBcc" : "Compose_ShowBcc"), "", "ComposeToggleBcc", () => ShowBcc(_bccRow.Visibility != Visibility.Visible, focus: true));
         f.Items.Add(new MenuFlyoutSeparator());

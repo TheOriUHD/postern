@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Postern.Core.Compose;
 using Postern.Core.Models;
 using Postern.Core.Settings;
 using Postern.Core.Localization;
@@ -161,6 +162,7 @@ public sealed class IdentitiesPage : SettingsPage
         foreach (var gone in _views.Keys.Except(mailboxes.Select(m => m.Id)).ToList()) _views.Remove(gone);
         var alive = identities.Select(i => S(i, "id")).ToHashSet();
         foreach (var gone in _signatures.Keys.Where(k => !alive.Contains(k)).ToList()) _signatures.Remove(gone);
+        foreach (var gone in _lists.Keys.Where(k => !alive.Contains(k)).ToList()) _lists.Remove(gone);
         _sections.Sync(mailboxes.Select(mb => (mb.Id, "", (Func<FrameworkElement>)(() => Section(mb).Root))));
         foreach (var mb in mailboxes)
         {
@@ -198,6 +200,22 @@ public sealed class IdentitiesPage : SettingsPage
         if (!v.Parts.TryGetValue(id, out var parts)) return;
         var email = S(i, "email");
         var isDefault = B(i, "isDefault");
+        var typed = IdentitySignatures.Parse(i);
+        if (typed?.Signatures is { } list)
+        {
+            // A Hub with several signatures per address.
+            var choiceSig = string.Join("|", list.Select(x => x.Id + "=" + x.Name)) + $"|{typed.SignatureNewId}|{typed.SignatureReplyId}|{typed.SignaturePlacement}";
+            parts.Sync(
+            [
+                ("head", $"{email}|{isDefault}", () => Header(id, email, isDefault)),
+                ("name", S(i, "name"), () => NameRow(id, S(i, "name"))),
+                ("reply", S(i, "replyTo"), () => ReplyRow(id, S(i, "replyTo"))),
+                ("signatures", "", () => SignatureListRow(id, list)),
+                ("sigchoice", choiceSig, () => SignatureChoiceRow(id, typed)),
+            ]);
+            if (_lists.TryGetValue(id, out var ls) && !ls.Dirty && ls.ShownKey != ListKey(list)) ls.Load(list);
+            return;
+        }
         parts.Sync(
         [
             ("head", $"{email}|{isDefault}", () => Header(id, email, isDefault)),
@@ -287,6 +305,191 @@ public sealed class IdentitiesPage : SettingsPage
         var content = SettingsUi.VStack(8, editor, actions);
         content.HorizontalAlignment = HorizontalAlignment.Stretch;
         return SettingsUi.Card(Loc.Get("Identities_Signature"), null, content, Glyphs.Signature, stack: true);
+    }
+
+    // ───────────────────────────── several signatures ──
+
+    private sealed class SignatureItem
+    {
+        public required string Id { get; init; }
+        public required TextBox Name { get; init; }
+        public required HtmlEditor Editor { get; init; }
+        public required FrameworkElement View { get; init; }
+    }
+
+    private sealed class SignatureListState
+    {
+        public List<SignatureItem> Items { get; } = [];
+        public bool Dirty { get; set; }
+        public string ShownKey { get; set; } = "";
+        public Action<IReadOnlyList<Signature>> Load { get; set; } = _ => { };
+    }
+
+    private readonly Dictionary<string, SignatureListState> _lists = [];
+
+    private static string ListKey(IEnumerable<Signature> list) => string.Join("\u0001", list.Select(x => x.Id + "\u0002" + x.Name + "\u0002" + x.Html));
+
+    /// <summary>The address's signatures: each with a name and the rich editor (pictures, a drawn signature); add, delete, then save them all.</summary>
+    private FrameworkElement SignatureListRow(string id, IReadOnlyList<Signature> initial)
+    {
+        var state = new SignatureListState();
+        _lists[id] = state;
+        var stack = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(stack, "identities-signatures-" + id);
+        var empty = SettingsUi.Caption(Loc.Get("Identities_NoSignatures"));
+        var notSaved = SettingsUi.Caption(Loc.Get("Identities_NotSavedYet"));
+        notSaved.Visibility = Visibility.Collapsed;
+        notSaved.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetLiveSetting(notSaved, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        Button save = null!, add = null!;
+        var loading = false;
+
+        void Refresh()
+        {
+            empty.Visibility = state.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            add.IsEnabled = state.Items.Count < IdentitySignatures.Max;
+            ToolTipService.SetToolTip(add, state.Items.Count < IdentitySignatures.Max ? null : Loc.Get("Identities_MaxSignatures"));
+        }
+
+        void SetDirty(bool dirty)
+        {
+            if (loading) return;
+            state.Dirty = dirty;
+            notSaved.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
+            save.IsEnabled = dirty;
+        }
+
+        SignatureItem Item(Signature sig, bool focus)
+        {
+            var name = new TextBox { Text = sig.Name, PlaceholderText = Loc.Get("Identities_SignatureName"), HorizontalAlignment = HorizontalAlignment.Stretch, MaxLength = 80 };
+            AutomationProperties.SetName(name, Loc.Get("Identities_SignatureName"));
+            AutomationProperties.SetAutomationId(name, "identities-signature-name-" + sig.Id);
+            var editor = new HtmlEditor(Ctx, sig.Html, Loc.Get("Identities_SignaturePlaceholder"), 160, "identities-signature-" + sig.Id, pictures: true) { HorizontalAlignment = HorizontalAlignment.Stretch };
+            SignatureItem item = null!;
+            var del = SettingsUi.IconButton(Glyphs.Delete, Loc.Format("Identities_DeleteSignature", sig.Name.Trim().Length > 0 ? sig.Name : Loc.Get("Identities_SignatureUnnamed")), () =>
+            {
+                state.Items.Remove(item);
+                stack.Children.Remove(item.View);
+                Refresh();
+                SetDirty(true);
+            }, "identities-signature-delete-" + sig.Id);
+            ToolTipService.SetToolTip(del, Loc.Get("Identities_DeleteSignatureTip"));
+            var head = new Grid { ColumnSpacing = 8 };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.Children.Add(name);
+            Grid.SetColumn(del, 1);
+            head.Children.Add(del);
+            var view = SettingsUi.CardBorder(SettingsUi.VStack(8, head, editor), new Thickness(12));
+            AutomationProperties.SetName(view, sig.Name);
+            item = new SignatureItem { Id = sig.Id, Name = name, Editor = editor, View = view };
+            name.TextChanged += (_, _) => SetDirty(true);
+            editor.Changed += () => SetDirty(true);
+            if (focus) name.Loaded += (_, _) => { name.Focus(FocusState.Programmatic); name.SelectAll(); };
+            return item;
+        }
+
+        void Load(IReadOnlyList<Signature> list)
+        {
+            loading = true;
+            foreach (var it in state.Items) stack.Children.Remove(it.View);
+            state.Items.Clear();
+            var at = stack.Children.IndexOf(empty);
+            foreach (var sig in list)
+            {
+                var it = Item(sig, focus: false);
+                state.Items.Add(it);
+                stack.Children.Insert(at++, it.View);
+            }
+            state.ShownKey = ListKey(list);
+            loading = false;
+            SetDirty(false);
+            Refresh();
+        }
+        state.Load = Load;
+
+        add = SettingsUi.Button(Loc.Get("Identities_AddSignature"), () =>
+        {
+            if (state.Items.Count >= IdentitySignatures.Max) return;
+            var name = IdentitySignatures.FreeName(state.Items.Select(x => x.Name.Text), Loc.Get("Identities_SignatureDefaultName"));
+            var it = Item(new Signature { Id = IdentitySignatures.NewId(), Name = name, Html = "" }, focus: true);
+            state.Items.Add(it);
+            stack.Children.Insert(stack.Children.IndexOf(empty), it.View);
+            Refresh();
+            SetDirty(true);
+        }, ButtonKind.Standard, Glyphs.Add, "identities-add-signature-" + id);
+
+        async Task SaveAsync()
+        {
+            save.IsEnabled = false;
+            try
+            {
+                var list = new List<Signature>();
+                foreach (var it in state.Items)
+                {
+                    var name = it.Name.Text.Trim();
+                    if (name.Length == 0) name = IdentitySignatures.FreeName(list.Select(x => x.Name), Loc.Get("Identities_SignatureDefaultName"));
+                    list.Add(new Signature { Id = it.Id, Name = name, Html = await it.Editor.GetHtmlAsync() });
+                }
+                var current = Find(id) is { } o ? IdentitySignatures.Parse(o) : null;
+                state.ShownKey = ListKey(list);
+                SetDirty(false);
+                await PatchAsync(id, IdentitySignatures.ListPatch(list, current?.SignatureNewId, current?.SignatureReplyId));
+                Ctx.Saved(Loc.Get("Identities_SignaturesSaved"));
+            }
+            catch (Exception e)
+            {
+                SetDirty(true);
+                Ctx.Toast(Loc.Format("Identities_SignaturesNotSaved", SettingsText.ErrorText(e)), error: true);
+            }
+        }
+
+        save = SettingsUi.Button(Loc.Get("Identities_SaveSignatures"), () => _ = SaveAsync(), ButtonKind.Accent, id: "identities-save-signatures-" + id);
+        save.IsEnabled = false;
+        stack.Children.Add(empty);
+        var actions = new Grid();
+        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        actions.Children.Add(add);
+        var right = SettingsKit.RightRow(12, notSaved, save);
+        Grid.SetColumn(right, 1);
+        actions.Children.Add(right);
+        stack.Children.Add(actions);
+        Load(initial);
+        return SettingsUi.Card(Loc.Get("Identities_Signatures"), Loc.Get("Identities_SignaturesDescription"), stack, Glyphs.Signature, stack: true);
+    }
+
+    /// <summary>Which signature new mail and replies get, and where it goes in replies. Saved as soon as it is picked.</summary>
+    private FrameworkElement SignatureChoiceRow(string id, Identity identity)
+    {
+        var list = identity.Signatures ?? [];
+        var options = new List<(string Value, string Label)> { ("", Loc.Get("Identities_SignatureNone")) };
+        options.AddRange(list.Select(x => (x.Id, x.Name.Trim().Length > 0 ? x.Name : Loc.Get("Identities_SignatureUnnamed"))));
+
+        async Task Patch(JsonObject change)
+        {
+            try
+            {
+                await PatchAsync(id, change);
+                Ctx.Saved();
+            }
+            catch (Exception e)
+            {
+                Ctx.Toast(Loc.Format("Identities_NotSaved", SettingsText.ErrorText(e)), error: true);
+                _load.Reload();
+            }
+        }
+
+        var forNew = SettingsUi.Choice(options, identity.SignatureNewId ?? "", v => _ = Patch(new JsonObject { ["signatureNewId"] = v }), Loc.Get("Identities_ForNew"), "identities-signature-new-" + id);
+        var forReply = SettingsUi.Choice(options, identity.SignatureReplyId ?? "", v => _ = Patch(new JsonObject { ["signatureReplyId"] = v }), Loc.Get("Identities_ForReplies"), "identities-signature-reply-" + id);
+        var placement = SettingsUi.Choice(
+            [(IdentitySignatures.Above, Loc.Get("Identities_PlacementAbove")), (IdentitySignatures.Below, Loc.Get("Identities_PlacementBelow"))],
+            identity.SignaturePlacement == IdentitySignatures.Below ? IdentitySignatures.Below : IdentitySignatures.Above,
+            v => _ = Patch(new JsonObject { ["signaturePlacement"] = v }), Loc.Get("Identities_Placement"), "identities-signature-placement-" + id);
+        return SettingsUi.VStack(4,
+            SettingsUi.Card(Loc.Get("Identities_ForNew"), null, forNew, Glyphs.Mail),
+            SettingsUi.Card(Loc.Get("Identities_ForReplies"), null, forReply, Glyphs.Reply),
+            SettingsUi.Card(Loc.Get("Identities_Placement"), Loc.Get("Identities_PlacementDescription"), placement, Glyphs.List));
     }
 
     private void UpdateAdd(SectionView v, Mailbox mb)

@@ -271,6 +271,9 @@ internal sealed class ComposeEditor : Grid
     /// <summary>Signature shown under the text (already sanitised HTML), or none.</summary>
     public void SetSignature(string? html) => Run($"setSig({J(html is null ? null : Display(html))})");
 
+    /// <summary>Shows the signature under the quoted text (bottom-posting) or above it.</summary>
+    public void SetSignatureBelow(bool below) => Run($"setSigBelow({(below ? "true" : "false")})");
+
     /// <summary>The quoted original as text: collapsed or open; Remove offered for replies only.</summary>
     public void SetQuote(string? text, bool shown, bool canRemove, string? status = null) =>
         Run($"setQuote({J(text)},{(shown ? "true" : "false")},{(canRemove ? "true" : "false")},{J(status)})");
@@ -462,6 +465,7 @@ internal sealed class ComposeEditor : Grid
             else document.execCommand('createLink', false, href);
             saveSel(); notify(); queueState(); }
           function removeLink(){ restoreSel(); const a = closest('a'); if (a) unwrap(a); else document.execCommand('unlink'); saveSel(); notify(); queueState(); }
+          function setSigBelow(b){ const s = document.getElementById('sig'); if (b) document.getElementById('quote').after(s); else document.getElementById('qstatus').before(s); }
           function setSig(h){ const s = document.getElementById('sig'); s.querySelector('.html').innerHTML = h || ''; s.classList.toggle('on', !!h); }
           function setQuote(text, shown, canRemove, status){ const q = document.getElementById('quote'), st = document.getElementById('qstatus');
             st.textContent = status || ''; st.classList.toggle('on', !!status);

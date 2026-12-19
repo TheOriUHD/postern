@@ -1549,6 +1549,12 @@
   <data name="Compose_WindowTitle" xml:space="preserve">
     <value>{0} · Postern</value>
   </data>
+  <data name="Compose_SignatureMenu" xml:space="preserve">
+    <value>Signatur</value>
+  </data>
+  <data name="Compose_SignatureNone" xml:space="preserve">
+    <value>Keine</value>
+  </data>
   <data name="Conversation_ImagesHiddenDetail" xml:space="preserve">
     <value>Sie könnten dem Absender verraten, dass du diese E-Mail geöffnet hast.</value>
   </data>
@@ -1917,6 +1923,66 @@
   </data>
   <data name="Identities_WasDeleted" xml:space="preserve">
     <value>{0} wurde gelöscht.</value>
+  </data>
+  <data name="Identities_Signatures" xml:space="preserve">
+    <value>Signaturen</value>
+  </data>
+  <data name="Identities_SignaturesDescription" xml:space="preserve">
+    <value>Leg mehrere an, zum Beispiel eine lange für neue Mails und eine kurze für Antworten.</value>
+  </data>
+  <data name="Identities_AddSignature" xml:space="preserve">
+    <value>Signatur hinzufügen</value>
+  </data>
+  <data name="Identities_SignatureDefaultName" xml:space="preserve">
+    <value>Signatur</value>
+  </data>
+  <data name="Identities_SignatureUnnamed" xml:space="preserve">
+    <value>Signatur ohne Namen</value>
+  </data>
+  <data name="Identities_SignatureName" xml:space="preserve">
+    <value>Name der Signatur</value>
+  </data>
+  <data name="Identities_DeleteSignature" xml:space="preserve">
+    <value>Signatur {0} löschen</value>
+  </data>
+  <data name="Identities_DeleteSignatureTip" xml:space="preserve">
+    <value>Signatur löschen</value>
+  </data>
+  <data name="Identities_NoSignatures" xml:space="preserve">
+    <value>Noch keine Signaturen.</value>
+  </data>
+  <data name="Identities_SaveSignatures" xml:space="preserve">
+    <value>Signaturen speichern</value>
+  </data>
+  <data name="Identities_SignaturesSaved" xml:space="preserve">
+    <value>Signaturen gespeichert</value>
+  </data>
+  <data name="Identities_SignaturesNotSaved" xml:space="preserve">
+    <value>Die Signaturen wurden nicht gespeichert. {0}</value>
+  </data>
+  <data name="Identities_MaxSignatures" xml:space="preserve">
+    <value>Pro Adresse kannst du bis zu 20 Signaturen anlegen.</value>
+  </data>
+  <data name="Identities_ForNew" xml:space="preserve">
+    <value>Für neue Nachrichten</value>
+  </data>
+  <data name="Identities_ForReplies" xml:space="preserve">
+    <value>Für Antworten und Weiterleitungen</value>
+  </data>
+  <data name="Identities_SignatureNone" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Identities_Placement" xml:space="preserve">
+    <value>Signatur in Antworten</value>
+  </data>
+  <data name="Identities_PlacementDescription" xml:space="preserve">
+    <value>Unter dem Zitat heißt auch Bottom-Posting.</value>
+  </data>
+  <data name="Identities_PlacementAbove" xml:space="preserve">
+    <value>Über dem zitierten Text</value>
+  </data>
+  <data name="Identities_PlacementBelow" xml:space="preserve">
+    <value>Unter dem zitierten Text</value>
   </data>
   <data name="Key_Alt" xml:space="preserve">
     <value>Alt</value>
