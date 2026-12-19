@@ -185,18 +185,32 @@ func (p *Platform) revokeOtherDevicesTx(ctx context.Context, tx *store.Tx, userI
 func (p *Platform) handleExport(w http.ResponseWriter, r *http.Request) error {
 	pr := httpx.MustPrincipal(r)
 	ctx := withRequest(r.Context(), r)
+	body, err := p.buildExport(ctx, pr)
+	if err != nil {
+		return internal(err)
+	}
+	p.recordEventNow(ctx, pr.UserID, "export", p.eventDeviceName(ctx, pr), p.clientIP(r), "")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="postern-export-%s.json"`, time.Now().UTC().Format("20060102")))
+	_, _ = w.Write(body)
+	return nil
+}
+
+// buildExport assembles the account export of pr's user (JSON, one trailing newline).
+func (p *Platform) buildExport(ctx context.Context, pr *core.Principal) ([]byte, error) {
 	q := p.d.Store.R
 	u, err := getUser(ctx, q, pr.UserID)
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
 	uj, err := userJSON(ctx, q, u)
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
 	devRows, err := listDevices(ctx, q, pr.UserID)
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
 	type devExport struct {
 		Device
@@ -208,22 +222,26 @@ func (p *Platform) handleExport(w http.ResponseWriter, r *http.Request) error {
 	}
 	passkeys, err := listPasskeys(ctx, q, pr.UserID)
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
 	events, err := listEvents(ctx, q, pr.UserID, 1000)
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
 	acct, err := p.accountSettings(ctx, pr.UserID)
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
 	out := map[string]any{}
 	fillBootstrapArrays(out)
 	if p.srv != nil {
-		boot, err := p.srv.Bootstrap(ctx, pr)
+		skip := []string{"hub", "device"}
+		if pr.DeviceID == "" {
+			skip = append(skip, "settings") // an export for the service: no device
+		}
+		boot, err := p.srv.BootstrapWithout(ctx, pr, skip...)
 		if err != nil {
-			return internal(err)
+			return nil, err
 		}
 		for k, v := range boot {
 			if k == "hub" || k == "device" {
@@ -247,14 +265,9 @@ func (p *Platform) handleExport(w http.ResponseWriter, r *http.Request) error {
 	}
 	body, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
-		return internal(err)
+		return nil, err
 	}
-	p.recordEventNow(ctx, pr.UserID, "export", p.eventDeviceName(ctx, pr), p.clientIP(r), "")
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="postern-export-%s.json"`, time.Now().UTC().Format("20060102")))
-	_, _ = w.Write(append(body, '\n'))
-	return nil
+	return append(body, '\n'), nil
 }
 
 // ─── deletion ───

@@ -358,7 +358,7 @@ func (a *Adapter) dial(ctx context.Context, opts *imapclient.Options) (*imapclie
 
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
-	raw, err := (&net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}).DialContext(dctx, "tcp", addr)
+	raw, err := provider.Dialer(dialTimeout, 30*time.Second).DialContext(dctx, "tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("imap: connect %s: %w", addr, err)
 	}

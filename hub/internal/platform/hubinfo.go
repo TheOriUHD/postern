@@ -36,6 +36,10 @@ type HubInfo struct {
 	WebPushPublicKey  *string `json:"webPushPublicKey"`
 	// Updating: the Hub is installing an update and restarts in a moment.
 	Updating bool `json:"updating,omitempty"`
+	// Hosted: a Postern+ Hub; PlusPortal is the customer portal (account,
+	// plan, sign-in) and the only way to sign in (single sign-on).
+	Hosted     bool   `json:"hosted,omitempty"`
+	PlusPortal string `json:"plusPortal,omitempty"`
 }
 
 type hubAuth struct {
@@ -50,6 +54,12 @@ type hubOIDC struct {
 }
 
 func (p *Platform) hubName(ctx context.Context) string {
+	if p.hostedOn() {
+		if v, err := p.d.Store.GetKV(ctx, kvHubName); err == nil && strings.TrimSpace(v) != "" {
+			return v
+		}
+		return "Postern+"
+	}
 	if v, err := p.d.Store.GetKV(ctx, kvHubName); err == nil && strings.TrimSpace(v) != "" {
 		return v
 	}
@@ -171,6 +181,34 @@ func (p *Platform) hubInfo(ctx context.Context, r *http.Request) (HubInfo, error
 	if p.cfg.PublicURL != "" {
 		v := p.cfg.PublicURL
 		publicURL = &v
+	}
+	if p.hostedOn() {
+		info := HubInfo{
+			Name:             p.hubName(ctx),
+			Version:          version.Version,
+			APIVersion:       version.APIVersion,
+			Capabilities:     list,
+			PublicURL:        publicURL,
+			Auth:             hubAuth{Password: false, Passkeys: false, OIDC: oidc, Registration: "closed"},
+			WebPushPublicKey: pub,
+			Updating:         p.updating.Load(),
+			Hosted:           true,
+			PlusPortal:       p.cfg.Hosted.PlusURL,
+		}
+		for i, c := range info.Capabilities {
+			if c == "passkeys" || c == "invites" || c == "totp" {
+				info.Capabilities[i] = ""
+			}
+		}
+		caps := info.Capabilities[:0]
+		for _, c := range info.Capabilities {
+			if c != "" {
+				caps = append(caps, c)
+			}
+		}
+		info.Capabilities = append(caps, "plus")
+		sort.Strings(info.Capabilities)
+		return info, nil
 	}
 	return HubInfo{
 		Name:              p.hubName(ctx),

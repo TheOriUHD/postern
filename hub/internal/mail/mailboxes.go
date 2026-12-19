@@ -200,6 +200,15 @@ func (s *Service) createMailbox(ctx context.Context, userID string, nm newMailbo
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM mail_mailboxes WHERE user_id = ?`, userID).Scan(&n); err != nil {
 			return err
 		}
+		if s.d.Hosted != nil {
+			var total int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM mail_mailboxes`).Scan(&total); err != nil {
+				return err
+			}
+			if err := s.d.Hosted.AllowMailbox(ctx, total); err != nil {
+				return err
+			}
+		}
 		color := nm.Color
 		if color == "" || !validColor(color) {
 			color = mailboxPalette[n%len(mailboxPalette)]

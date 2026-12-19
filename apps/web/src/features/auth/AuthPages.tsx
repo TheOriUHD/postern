@@ -185,6 +185,29 @@ export function SetupPage() {
 
 // ───────────────────────────── login ──
 
+/** Sign-in on a Postern+ Hub: straight on to the Postern+ account (single sign-on). */
+function HostedLogin({ returnTo, error }: { returnTo: string; error: string | null }) {
+  const { mc } = useSession();
+  const start = () => location.assign(mc.api.auth.oidcStartUrl({ client: clientKind, returnTo }));
+  useEffect(() => {
+    // After a failed attempt, wait for a click instead of looping.
+    if (!error && !isDemo) start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <AuthLayout title={t("Sign in")} subtitle={t("Your Hub is hosted by Postern+. Sign in with your Postern+ account.")}>
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={start}>
+        <ShieldCheck /> {t("Continue with Postern+")}
+      </button>
+    </AuthLayout>
+  );
+}
+
 export function LoginPage() {
   const { mc, hub, status, signedIn, signedOutReason } = useSession();
   const [params] = useSearchParams();
@@ -207,8 +230,10 @@ export function LoginPage() {
     if (needTotp) totpRef.current?.focus();
   }, [needTotp]);
 
-  if (status === "setup") return <Navigate to={withReturnTo("/setup", returnTo)} replace />;
   if (status === "signedIn") return <Navigate to={returnTo} replace />;
+  // A Postern+ Hub signs in through the Postern+ account only.
+  if (hub?.hosted) return <HostedLogin returnTo={returnTo} error={error} />;
+  if (status === "setup") return <Navigate to={withReturnTo("/setup", returnTo)} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

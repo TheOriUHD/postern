@@ -38,6 +38,8 @@ func TestClientIP(t *testing.T) {
 		{"CF-Connecting-IP wins", cf, "127.0.0.1:1", map[string]string{"CF-Connecting-IP": "203.0.113.9", "X-Forwarded-For": "6.6.6.6, 203.0.113.9"}, "203.0.113.9"},
 		{"CF header from untrusted peer ignored", cf, "10.1.1.1:1", map[string]string{"CF-Connecting-IP": "6.6.6.6"}, "10.1.1.1"},
 		{"invalid CF header falls back to XFF", cf, "127.0.0.1:1", map[string]string{"CF-Connecting-IP": "x", "X-Forwarded-For": "203.0.113.4"}, "203.0.113.4"},
+		{"unix socket peer is the local proxy", def, "@", map[string]string{"X-Forwarded-For": "6.6.6.6, 203.0.113.5"}, "203.0.113.5"},
+		{"unix socket without proxy header", def, "", nil, ""},
 		{"IPv6 and ports", def, "[::1]:1", map[string]string{"X-Forwarded-For": "[2001:db8::1]:443"}, "2001:db8::1"},
 	}
 	for _, c := range cases {

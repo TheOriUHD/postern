@@ -434,6 +434,19 @@ func (w *worker) loop(ctx context.Context) {
 			}
 			continue
 		}
+		if w.s.hostedReadOnly() {
+			// A hosted Hub whose plan ended: no syncing until it is renewed.
+			w.mu.Lock()
+			if w.watchCancel != nil {
+				w.watchCancel()
+				w.watchCancel = nil
+			}
+			w.mu.Unlock()
+			if !w.sleep(ctx, time.Minute) {
+				return
+			}
+			continue
+		}
 		if m.Paused || m.Status == StatusAuthError && !w.s.authRetryDue(m) || w.s.locked(ctx, w.userID) {
 			// Wait for credentials / unpause (both wake the worker); no push connection meanwhile.
 			w.mu.Lock()
@@ -1039,6 +1052,10 @@ func (s *Service) syncNow(ctx context.Context, mailboxID string) error {
 // locked reports whether the user's data is locked (zero-access encryption,
 // docs/dev/ZERO-ACCESS.md): their mailboxes wait for a device to unlock it,
 // which wakes them (Run registers that).
+func (s *Service) hostedReadOnly() bool {
+	return s.d.Hosted != nil && s.d.Hosted.ReadOnly()
+}
+
 func (s *Service) locked(ctx context.Context, userID string) bool {
 	return s.d.Vault != nil && s.d.Vault.Locked(ctx, userID)
 }

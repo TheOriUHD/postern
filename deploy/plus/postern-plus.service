@@ -1,0 +1,73 @@
+# Postern+ service: portal, accounts, billing, the OIDC provider for hosted Hubs,
+# and the provisioner that starts one postern-hub@<id>.service per customer.
+#
+# Installed by deploy/plus/install.sh as /etc/systemd/system/postern-plus.service.
+# Configuration: /etc/postern-plus/plus.env (see plus.env.example).
+#   journalctl -u postern-plus -f
+
+[Unit]
+Description=Postern+ service
+Documentation=https://github.com/TheOriUHD/postern/blob/main/docs/dev/plus/RUNBOOK.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=postern-plus
+Group=postern-plus
+# Connects to the Hubs' sockets in /run/postern-hubs/<id>/.
+SupplementaryGroups=postern-sock
+
+Environment=POSTERN_PLUS_ENV=production
+Environment=POSTERN_PLUS_LISTEN=127.0.0.1:8790
+Environment=POSTERN_PLUS_DATA_DIR=/var/lib/postern-plus
+Environment=POSTERN_PLUS_WEB_DIR=/usr/local/share/postern-plus/portal
+Environment=POSTERN_PLUS_PROVISIONER=systemd
+Environment=POSTERN_PLUS_HUB_ENV_DIR=/etc/postern-plus/hubs
+Environment=POSTERN_PLUS_SOCKET_DIR=/run/postern-hubs
+EnvironmentFile=/etc/postern-plus/plus.env
+
+ExecStart=/usr/local/bin/postern-plus serve
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# /var/lib/postern-plus: plus.db, plus.key (master key), exports.
+StateDirectory=postern-plus
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/postern-plus
+# Per-Hub env files are 0640: readable by root (systemd) only besides this user.
+UMask=0027
+ReadWritePaths=/etc/postern-plus/hubs
+
+# ── Hardening ───────────────────────────────────────────────────────────────
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+# AF_UNIX: the Hubs' sockets and systemd's D-Bus (systemctl, allowed by polkit).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

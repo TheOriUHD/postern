@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Install or upgrade Postern+ on Ubuntu 24.04 from a bundle made by
+# deploy/plus/build.sh. Safe to run again: it upgrades binaries, portal, units
+# and Caddy's config, and keeps /etc/postern-plus/plus.env and all data.
+#
+# Usage (as root, from the unpacked bundle):
+#   ./install.sh [--plus-host plus.posternmail.app] [--hub-domain hub.posternmail.app]
+#                [--acme-email plus@posternmail.app] [--no-firewall] [--no-caddy-repo]
+#
+# What it does:
+#   - packages: caddy (official repo), ufw, unattended-upgrades, polkitd, sqlite3
+#   - users: postern-plus (the service); group postern-sock (Hub sockets: caddy,
+#     postern-plus and every Hub's dynamic user)
+#   - files: /usr/local/bin/postern-{plus,hub}, /usr/local/share/postern-plus/portal,
+#     /etc/systemd/system/postern-plus.service and postern-hub@.service,
+#     /etc/polkit-1/rules.d/50-postern-plus.rules, /etc/caddy/Caddyfile,
+#     /etc/systemd/journald.conf.d/postern-plus.conf, /etc/postern-plus/{plus.env,hubs/}
+#   - firewall: SSH, 80, 443 only
+#   - restarts postern-plus (Hubs keep running; it restarts them only after an upgrade
+#     of postern-hub, one by one) and reloads Caddy
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+plus_host="plus.posternmail.app"
+hub_domain="hub.posternmail.app"
+acme_email="plus@posternmail.app"
+firewall=1
+caddy_repo=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --plus-host) plus_host="$2"; shift 2 ;;
+    --hub-domain) hub_domain="$2"; shift 2 ;;
+    --acme-email) acme_email="$2"; shift 2 ;;
+    --no-firewall) firewall=0; shift ;;
+    --no-caddy-repo) caddy_repo=0; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || die "run as root (sudo $0)"
+# shellcheck source=/dev/null
+. /etc/os-release
+[ "${ID:-}" = ubuntu ] || die "this installer is for Ubuntu (found ${ID:-unknown})"
+case "${VERSION_ID:-}" in 24.04|24.10|25.04|25.10|26.04) ;; *) echo "warning: tested on Ubuntu 24.04, found ${VERSION_ID:-?}" >&2 ;; esac
+for f in bin/postern-plus bin/postern-hub portal/index.html postern-plus.service postern-hub@.service 50-postern-plus.rules Caddyfile plus.env.example journald-postern.conf; do
+  [ -e "$HERE/$f" ] || die "$f is missing next to install.sh (use a bundle from deploy/plus/build.sh)"
+done
+
+say "Packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq ca-certificates curl gnupg debian-keyring debian-archive-keyring apt-transport-https \
+  ufw unattended-upgrades polkitd sqlite3 >/dev/null
+if [ "$caddy_repo" = 1 ] && [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
+  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
+  apt-get update -qq
+fi
+apt-get install -y -qq caddy >/dev/null
+dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null 2>&1 || true
+
+say "Users and folders"
+getent group postern-sock >/dev/null || groupadd --system postern-sock
+id postern-plus >/dev/null 2>&1 || useradd --system --home-dir /var/lib/postern-plus --no-create-home --shell /usr/sbin/nologin postern-plus
+usermod -aG postern-sock postern-plus
+usermod -aG postern-sock caddy
+install -d -m 0750 -o root -g postern-plus /etc/postern-plus
+install -d -m 0750 -o postern-plus -g postern-plus /etc/postern-plus/hubs
+install -d -m 0755 /usr/local/share/postern-plus
+
+say "Binaries and portal"
+hub_changed=0
+if ! cmp -s "$HERE/bin/postern-hub" /usr/local/bin/postern-hub; then hub_changed=1; fi
+install -m 0755 -o root -g root "$HERE/bin/postern-plus" /usr/local/bin/postern-plus.new
+install -m 0755 -o root -g root "$HERE/bin/postern-hub" /usr/local/bin/postern-hub.new
+mv -f /usr/local/bin/postern-plus.new /usr/local/bin/postern-plus
+mv -f /usr/local/bin/postern-hub.new /usr/local/bin/postern-hub
+rm -rf /usr/local/share/postern-plus/portal.new
+cp -R "$HERE/portal" /usr/local/share/postern-plus/portal.new
+chmod -R u=rwX,go=rX /usr/local/share/postern-plus/portal.new
+rm -rf /usr/local/share/postern-plus/portal.old
+[ -d /usr/local/share/postern-plus/portal ] && mv /usr/local/share/postern-plus/portal /usr/local/share/postern-plus/portal.old
+mv /usr/local/share/postern-plus/portal.new /usr/local/share/postern-plus/portal
+rm -rf /usr/local/share/postern-plus/portal.old
+
+say "Configuration"
+if [ ! -f /etc/postern-plus/plus.env ]; then
+  secret="$(head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 43)"
+  sed -e "s|^POSTERN_PLUS_WEBHOOK_SECRET=.*|POSTERN_PLUS_WEBHOOK_SECRET=${secret}|" \
+      -e "s|^POSTERN_PLUS_URL=.*|POSTERN_PLUS_URL=https://${plus_host}|" \
+      -e "s|^POSTERN_PLUS_HUB_DOMAIN=.*|POSTERN_PLUS_HUB_DOMAIN=${hub_domain}|" \
+      "$HERE/plus.env.example" > /etc/postern-plus/plus.env
+  echo "   wrote /etc/postern-plus/plus.env: fill in the email and Google/Microsoft settings"
+fi
+chown root:postern-plus /etc/postern-plus/plus.env
+chmod 0640 /etc/postern-plus/plus.env
+
+install -m 0644 "$HERE/postern-plus.service" /etc/systemd/system/postern-plus.service
+install -m 0644 "$HERE/postern-hub@.service" /etc/systemd/system/postern-hub@.service
+install -d -m 0755 /etc/polkit-1/rules.d
+install -m 0644 "$HERE/50-postern-plus.rules" /etc/polkit-1/rules.d/50-postern-plus.rules
+install -d -m 0755 /etc/systemd/journald.conf.d
+install -m 0644 "$HERE/journald-postern.conf" /etc/systemd/journald.conf.d/postern-plus.conf
+systemctl restart systemd-journald
+systemctl try-restart polkit.service 2>/dev/null || true
+
+# Caddy: the domains as environment of caddy.service.
+install -m 0644 "$HERE/Caddyfile" /etc/caddy/Caddyfile
+install -d -m 0755 /etc/systemd/system/caddy.service.d
+cat > /etc/systemd/system/caddy.service.d/postern-plus.conf <<CONF
+[Service]
+Environment=PLUS_HOST=${plus_host}
+Environment=HUB_DOMAIN=${hub_domain}
+Environment=ACME_EMAIL=${acme_email}
+CONF
+systemctl daemon-reload
+for u in postern-plus.service postern-hub@.service; do
+  systemd-analyze verify "/etc/systemd/system/$u" 2>&1 | grep -v "^$" | sed 's/^/   systemd-analyze: /' || true
+done
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
+  || { PLUS_HOST="$plus_host" HUB_DOMAIN="$hub_domain" ACME_EMAIL="$acme_email" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; die "the Caddyfile doesn't validate"; }
+
+if [ "$firewall" = 1 ]; then
+  say "Firewall"
+  ufw default deny incoming >/dev/null
+  ufw default allow outgoing >/dev/null
+  ufw allow OpenSSH >/dev/null
+  ufw allow 80/tcp >/dev/null
+  ufw allow 443/tcp >/dev/null
+  ufw allow 443/udp >/dev/null
+  ufw --force enable >/dev/null
+fi
+
+say "Services"
+systemctl enable caddy >/dev/null 2>&1
+systemctl restart caddy
+systemctl enable postern-plus >/dev/null 2>&1
+# The doctor sees the same environment as the service (the unit's defaults, then plus.env).
+# shellcheck disable=SC2046
+if sudo -u postern-plus env $(systemctl show -p Environment --value postern-plus.service) \
+    /usr/local/bin/postern-plus --env-file /etc/postern-plus/plus.env doctor; then
+  systemctl restart postern-plus
+  if [ "$hub_changed" = 1 ]; then
+    # A new postern-hub: restart the running Hubs one by one.
+    for unit in $(systemctl list-units --plain --no-legend --state=active 'postern-hub@*.service' | awk '{print $1}'); do
+      systemctl restart "$unit" && sleep 1
+    done
+  fi
+  say "Postern+ $(cat "$HERE/VERSION" 2>/dev/null || echo) is running: https://${plus_host}"
+else
+  echo
+  echo "postern-plus isn't started yet: fix the FAIL lines above in /etc/postern-plus/plus.env,"
+  echo "then run: systemctl restart postern-plus"
+fi
