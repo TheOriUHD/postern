@@ -201,6 +201,16 @@
         }
       }
     },
+    "%lld earlier messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld frühere Nachrichten"
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "localizations" : {
         "en" : {
@@ -707,6 +717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle Header"
+          }
+        }
+      }
+    },
+    "All Mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle E-Mails"
           }
         }
       }
@@ -2631,6 +2651,16 @@
         }
       }
     },
+    "Fold messages you’ve read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelesene Nachrichten einklappen"
+          }
+        }
+      }
+    },
     "Folder" : {
       "localizations" : {
         "de" : {
@@ -3077,6 +3107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In einer Woche"
+          }
+        }
+      }
+    },
+    "In a conversation, only the newest and unread messages open in full. Turn off to open every message." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einer Unterhaltung werden nur die neueste und ungelesene Nachrichten ganz geöffnet. Deaktiviere die Option, um jede Nachricht zu öffnen."
           }
         }
       }
@@ -3641,6 +3681,16 @@
         }
       }
     },
+    "Mark All as Read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle als gelesen markieren"
+          }
+        }
+      }
+    },
     "Mark as Read" : {
       "localizations" : {
         "de" : {
@@ -3677,6 +3727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Als ungelesen markieren"
+          }
+        }
+      }
+    },
+    "Marked all as read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle als gelesen markiert"
           }
         }
       }
@@ -4907,6 +4967,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tarif"
+          }
+        }
+      }
+    },
+    "Play a sound with each notification." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei jeder Mitteilung einen Ton abspielen."
           }
         }
       }

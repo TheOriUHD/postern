@@ -13,6 +13,13 @@ enum ListDensity: String, CaseIterable, Identifiable {
         case .comfortable: "Comfortable"
         }
     }
+    /// The list follows the account's Density (Settings ▸ Appearance, shared with every app).
+    /// Its "Comfortable" is Standard here, unless View ▸ List Density picked the roomier
+    /// two-line rows on this Mac.
+    static func effective(account: String, local: ListDensity) -> ListDensity {
+        account == "compact" ? .compact : (local == .comfortable ? .comfortable : .standard)
+    }
+
     /// Snippet lines under the subject.
     var snippetLines: Int {
         switch self {
@@ -37,8 +44,10 @@ enum ThreadDrag {
 /// The middle column: conversations of the current place, newest first, paged as you scroll.
 struct ThreadListView: View {
     @Bindable var model: WindowModel
-    @AppStorage("listDensity") private var density: ListDensity = .standard
+    @AppStorage("listDensity") private var localDensity: ListDensity = .standard
     @AppStorage("listAvatars") private var avatars = false
+
+    private var density: ListDensity { .effective(account: model.store.settings.density, local: localDensity) }
 
     var body: some View {
         Group {
@@ -131,6 +140,13 @@ struct ThreadListView: View {
             ThreadRow(thread: t, store: model.store, density: density, avatars: avatars, showMailbox: multipleMailboxes,
                       highlight: model.activeSearch)
                 .tag(t.id)
+                .overlay {
+                    if model.markingCursor == t.id {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2)
+                            .padding(.horizontal, -6)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .listRowSeparator(.visible)
                 .swipeActions(edge: .leading, allowsFullSwipe: true) { swipe(model.store.settings.swipeRight, t) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) { swipe(model.store.settings.swipeLeft, t) }
@@ -429,8 +445,7 @@ struct ThreadRow: View {
     private func highlighted(_ text: String) -> AttributedString {
         var a = AttributedString(text)
         guard let q = highlight else { return a }
-        let terms = q.split(separator: " ").filter { !$0.contains(":") && $0.count > 1 }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"-")) }
-        for term in terms where !term.isEmpty {
+        for term in SearchTerms.of(q) {
             var search = a.startIndex..<a.endIndex
             while let r = a[search].range(of: term, options: .caseInsensitive) {
                 a[r].backgroundColor = .yellow.opacity(0.35)

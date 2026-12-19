@@ -63,13 +63,19 @@ struct MailboxesView: View {
                             }
                         }
                     }
+                    .contextMenu {
+                        if let inbox = store.folders.first(where: { $0.mailboxId == mailbox.id && $0.role == .inbox }) {
+                            markAllReadButton(inbox.id, unread: store.counts.mailboxes[mailbox.id] ?? 0)
+                        }
+                    }
                     ForEach(store.folderTree(mailbox: mailbox.id), id: \.folder.id) { entry in
                         let f = entry.folder
                         if f.role == .custom && !f.hidden && f.selectable {
-                            link(.folder(f.id), count: f.unreadCount) {
+                            link(.folder(f.id), count: f.role.showsUnreadCount ? f.unreadCount : 0) {
                                 Label(f.name, systemImage: "folder")
                                     .padding(.leading, CGFloat(entry.depth) * 14)
                             }
+                            .contextMenu { markAllReadButton(f.id, unread: f.unreadCount) }
                         }
                     }
                 }
@@ -123,6 +129,13 @@ struct MailboxesView: View {
         case .paused: String(localized: "Paused")
         default: m.providerLabel
         }
+    }
+
+    private func markAllReadButton(_ folder: ID, unread: Int) -> some View {
+        Button("Mark All as Read", systemImage: "envelope.open") {
+            model.act([.folderMarkAllRead(folderId: folder)], note: String(localized: "Marked all as read"))
+        }
+        .disabled(unread == 0)
     }
 
     private func row(_ place: Place, _ title: String, _ symbol: String, count: Int) -> some View {

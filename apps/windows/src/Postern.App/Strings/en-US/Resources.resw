@@ -2406,6 +2406,12 @@
   <data name="MailSelect_All" xml:space="preserve">
     <value>Select all</value>
   </data>
+  <data name="MailList_MarkAllRead" xml:space="preserve">
+    <value>Mark all as read</value>
+  </data>
+  <data name="MailList_MarkedAllRead" xml:space="preserve">
+    <value>Marked all as read</value>
+  </data>
   <data name="MailBulk_Selected" xml:space="preserve">
     <value>{0} selected</value>
   </data>

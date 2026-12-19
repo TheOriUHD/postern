@@ -241,6 +241,16 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
 
 public enum FolderRole: String, Sendable, Hashable, CaseIterable {
     case inbox, sent, drafts, archive, trash, spam, all, important, starred, custom
+
+    /// Whether a folder of this role shows its unread count in a sidebar, the same in every app:
+    /// mail still to read (Inbox, own folders, Important, Starred), not stores of old or
+    /// unwanted mail (Sent, Drafts, Archive, Trash, Spam, All Mail).
+    public var showsUnreadCount: Bool {
+        switch self {
+        case .inbox, .custom, .important, .starred: true
+        case .sent, .drafts, .archive, .trash, .spam, .all: false
+        }
+    }
 }
 
 public struct Folder: Decodable, Sendable, Hashable, Identifiable {

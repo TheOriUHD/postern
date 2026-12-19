@@ -598,6 +598,13 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		}
 		return nil, s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
 
+	case "view.markAllRead":
+		msgs, err := s.viewUnreadMessages(ctx, tx, userID, c)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
+
 	case "sender.vip", "sender.block", "sender.allowImages", "sender.screen":
 		u, err := senderCommandUpdate(c)
 		if err != nil {
@@ -609,6 +616,59 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		return s.afterSenderCommand(ctx, tx, userID, c)
 	}
 	return nil, badCmd("Unknown command type " + c.Type)
+}
+
+// viewUnreadMessages returns the unread messages of a list as the thread
+// list shows it (view.markAllRead): the unified Inbox (optionally one split,
+// space or mailbox), Starred, a tag, a folder... Only the messages that put
+// a thread in the view are read (the Inbox messages of an Inbox thread).
+func (s *Service) viewUnreadMessages(ctx context.Context, tx querier, userID string, c mailapi.Command) ([]*msgRow, error) {
+	if c.View == "" || c.View == "search" {
+		return nil, badCmd("view is required and can't be search")
+	}
+	cond, msgCond, args, err := s.viewCond(ctx, userID, c.View, "")
+	if err != nil {
+		return nil, badCmd(err.Error())
+	}
+	from, owner := `mail_threads t`, `t.user_id = ?`
+	var msgArgs []any
+	if id, tag, ok := labelView(c.View); ok {
+		from, owner = `mail_thread_labels tl CROSS JOIN mail_threads t ON t.id = tl.thread_id`, `+t.user_id = ?`
+		if !tag {
+			if _, err := s.loadFolder(ctx, tx, userID, id); err != nil {
+				return nil, notFoundCmd("Folder")
+			}
+			msgArgs = []any{id} // msgCond names the folder too
+		}
+	}
+	all := append([]any{userID}, args...)
+	if c.Split != "" {
+		sc, sa, err := s.splitCond(ctx, userID, c.Split)
+		if err != nil {
+			return nil, notFoundCmd("Split")
+		}
+		cond += ` AND ` + sc
+		all = append(all, sa...)
+	}
+	where := `m.thread_id IN (SELECT t.id FROM ` + from + ` WHERE ` + owner + ` AND ` + cond + `)
+		AND +m.user_id = ? AND m.seen = 0 AND m.deleting = 0`
+	all = append(all, userID)
+	if msgCond != "" {
+		where += ` AND ` + msgCond
+		all = append(all, msgArgs...)
+	}
+	mbx, err := s.filterMailboxes(ctx, userID, c.Space, c.Mailbox)
+	if err != nil {
+		return nil, notFoundCmd("Mailbox")
+	}
+	if mbx != nil {
+		if len(mbx) == 0 {
+			return nil, nil
+		}
+		where += ` AND m.mailbox_id IN (` + placeholders(len(mbx)) + `)`
+		all = append(all, anyArgs(mbx)...)
+	}
+	return s.loadMessagesLite(ctx, tx, where, all...)
 }
 
 // threadMarkUpdate builds the mark update of a thread state command: every

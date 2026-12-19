@@ -110,7 +110,9 @@ export type Capability =
   /** POST /devices/current/companions: a phone app signs in its watch directly (no pairing prompt). */
   | "companionDevices"
   /** `mailbox` of GET /threads and GET /counts takes several ids joined by commas. */
-  | "mailboxSets";
+  | "mailboxSets"
+  /** Command "view.markAllRead": mark everything in a list read, the unified Inbox included. */
+  | "viewMarkAllRead";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -1102,6 +1104,8 @@ export type Command =
   | { id: string; type: "message.flag"; messageIds: ID[]; flagged: boolean }
   | { id: string; type: "message.trash"; messageIds: ID[] }
   | { id: string; type: "folder.markAllRead"; folderId: ID }
+  /** Every unread message of a list as GET /threads shows it (not search). Capability "viewMarkAllRead". */
+  | { id: string; type: "view.markAllRead"; view: string; split?: string; space?: ID; mailbox?: string }
   | { id: string; type: "sender.vip"; email: string; vip: boolean }
   | { id: string; type: "sender.block"; email: string; blocked: boolean } // future mail → spam
   | { id: string; type: "sender.allowImages"; email: string; allow: boolean }

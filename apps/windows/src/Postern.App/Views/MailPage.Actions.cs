@@ -424,7 +424,12 @@ public sealed partial class MailPage : ICommandContext
                 UpdateReaderChrome();
             }
         }
-        if (_shownThreadId is { } open && removed.Contains(open)) MoveOnFrom(open, removed);
+        if (_shownThreadId is { } open && removed.Contains(open))
+        {
+            // A bulk action on several conversations opens none of the rest (as on the web and the Mac).
+            if (selected.Count > 1) LeaveReader(open);
+            else MoveOnFrom(open, removed);
+        }
         UpdateEmpty();
         UpdateSelectionUi();
     }

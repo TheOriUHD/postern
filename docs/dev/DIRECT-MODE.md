@@ -44,7 +44,7 @@ rules, templates, drafts, outbox (send/undo/send later), uploads, **marks**, **s
 **Mail plane (each engine, from providers):** folders, messages, threads, bodies,
 attachments, image proxy, search & suggestions, counts, contacts *statistics*,
 mailbox *sync status*, commands that change mail state at the provider
-(read/flag/archive/trash/spam/move/tag/delete/markAllRead), unsubscribe, invite RSVP,
+(read/flag/archive/trash/spam/move/tag/delete/markAllRead, view.markAllRead), unsubscribe, invite RSVP,
 compose prefill & Smart From suggestion, rules test/apply on existing mail.
 
 ### Route table (client-mode engine)

@@ -270,6 +270,7 @@ export class FakeHub {
         "microsoftOAuth",
         "sendWithDraft",
         "mailboxSets",
+        "viewMarkAllRead",
       ],
       setupRequired: start === "setup",
       publicUrl: "https://mail.ellis.family",
@@ -1171,6 +1172,22 @@ export class FakeHub {
           }
         }
         touched = [...tids];
+        break;
+      }
+      case "view.markAllRead": {
+        const q = { view: cmd.view, split: cmd.split, space: cmd.space, mailbox: cmd.mailbox } as ThreadListQuery;
+        const tids = this.allSummaries().filter((t) => t.unreadCount > 0 && matchesQuery(t, q, this.ctx()) === true).map((t) => t.id);
+        const inbox = cmd.view === "inbox" || cmd.view === "screener";
+        const folder = cmd.view.startsWith("folder:") ? cmd.view.slice(7) : null;
+        for (const tid of tids) {
+          for (const m of this.threadMessages(tid)) {
+            if (m.seen) continue;
+            if (inbox && !m.folderIds.some((f) => this.roleIs(f, "inbox"))) continue;
+            if (folder && !m.folderIds.includes(folder)) continue;
+            this.messages.set(m.id, { ...m, seen: true });
+          }
+        }
+        touched = tids;
         break;
       }
       case "sender.vip":

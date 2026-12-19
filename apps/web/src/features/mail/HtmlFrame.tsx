@@ -93,6 +93,11 @@ function darkFrameDocument(html: string): string {
 export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; title: string }) {
   const doc = useMemo(() => (tone === "dark" ? darkFrameDocument(html) : frameDocument(html, location.origin)), [html, tone]);
   const measureRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  // A new document loads again: printing (printReady.ts) waits for its load event.
+  useLayoutEffect(() => {
+    if (frameRef.current) delete frameRef.current.dataset.loaded;
+  }, [doc]);
   const [size, setSize] = useState({ height: 60, width: 0, scale: 1 });
 
   // Keys keep working after a click in the frame; ⌘C after selecting in it still copies.
@@ -159,6 +164,10 @@ export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; tit
           title={title}
           sandbox="allow-popups allow-popups-to-escape-sandbox"
           srcDoc={doc}
+          ref={frameRef}
+          onLoad={(e) => {
+            e.currentTarget.dataset.loaded = "1";
+          }}
           style={size.scale < 1 ? { height: size.height, width: size.width, transform: `scale(${size.scale})`, transformOrigin: "0 0" } : { height: size.height }}
           referrerPolicy="no-referrer"
         />
