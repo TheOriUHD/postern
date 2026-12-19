@@ -1,5 +1,6 @@
 using Postern.Core.Api;
 using Postern.Core.Auth;
+using Postern.Core.Localization;
 
 namespace Postern.App.Services;
 
@@ -19,7 +20,7 @@ public static class PlusConnect
     {
         _current?.Cancel();
         var deviceName = string.IsNullOrWhiteSpace(Environment.MachineName) ? "Windows" : Environment.MachineName.Trim();
-        var flow = new PlusConnectFlow(PlusSignIn.Portal(), KeyStore.Device(), deviceName, L10n.Lang, new HubClient(HubHttp));
+        var flow = new PlusConnectFlow(PlusSignIn.Portal(), KeyStore.Device(), deviceName, Localizer.PlusLang, new HubClient(HubHttp));
         _current = flow;
         Log.Info($"postern+: sign-in started at {flow.Portal}");
         return flow;

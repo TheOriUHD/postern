@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Auth;
+using Postern.Core.Localization;
 using Postern.Core.Models;
 
 namespace Postern.App.Views.Settings;
@@ -75,15 +76,15 @@ internal sealed class PlusAccountSection
         if (was != (s is not null) || s is not null) HostedChanged?.Invoke(s is not null);
         if (s is null) return;
 
-        _cards.Children.Add(SettingsUi.Card(L10n.Plus("Plan"), null, SettingsUi.Text(PlusSignIn.PlanName(s.Plan), wrap: false), Glyphs.Star, id: "account-plus-plan"));
+        _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_Plan"), null, SettingsUi.Text(PlusSignIn.PlanName(s.Plan), wrap: false), Glyphs.Star, id: "account-plus-plan"));
         var (statusText, note) = StatusText(s);
-        _cards.Children.Add(SettingsUi.Card(L10n.Plus("Status"), note, SettingsUi.Text(statusText, wrap: false), Glyphs.Info, id: "account-plus-status"));
-        if (s.IsMember) _cards.Children.Add(SettingsUi.Card(L10n.Plus("MemberRow"), null, null, Glyphs.People, id: "account-plus-member"));
+        _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_Status"), note, SettingsUi.Text(statusText, wrap: false), Glyphs.Info, id: "account-plus-status"));
+        if (s.IsMember) _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_MemberRow"), null, null, Glyphs.People, id: "account-plus-member"));
 
-        var manage = SettingsUi.Button(L10n.Plus("ManageAccount"), () => _ctx.OpenUrl(PortalHome(s)), glyph: Glyphs.OpenInNew, id: "account-plus-manage");
-        _cards.Children.Add(SettingsUi.Card(L10n.Plus("ManageAccount"), L10n.Plus("ManageAccountNote"), manage, Glyphs.Globe));
+        var manage = SettingsUi.Button(Loc.Get("Plus_ManageAccount"), () => _ctx.OpenUrl(PortalHome(s)), glyph: Glyphs.OpenInNew, id: "account-plus-manage");
+        _cards.Children.Add(SettingsUi.Card(Loc.Get("Plus_ManageAccount"), Loc.Get("Plus_ManageAccountNote"), manage, Glyphs.Globe));
 
-        var label = L10n.Plus(s.IsMember ? "LeaveFamily" : "DeleteAccount");
+        var label = s.IsMember ? Loc.Get("Plus_LeaveFamily") : Loc.Get("Plus_DeleteAccount");
         var delete = SettingsUi.Button(label, () => _ = DeleteAsync(s), ButtonKind.Danger, id: "account-plus-delete");
         _cards.Children.Add(SettingsUi.Card(label, null, delete, s.IsMember ? Glyphs.SignOut : Glyphs.Delete, danger: true));
     }
@@ -91,17 +92,17 @@ internal sealed class PlusAccountSection
     /// <summary>"Active, renews on Jan 19, 2027" and, when read-only, the note under it.</summary>
     private static (string Text, string? Note) StatusText(PlusStatus s)
     {
-        string Date(DateTimeOffset d) => PlusSignIn.FormatDate(d, L10n.Culture);
+        string Date(DateTimeOffset d) => PlusSignIn.FormatDate(d, Localizer.Culture);
         return s.Status switch
         {
-            "trial" when s.TrialEndsAt is { } t => (L10n.Plus("StatusTrial", Date(t)), null),
-            "trial" => (L10n.Plus("StatusActive"), null),
-            "active" when s.PeriodEndsAt is { } p => (L10n.Plus("StatusActiveRenews", Date(p)), null),
-            "active" => (L10n.Plus("StatusActive"), null),
-            "past_due" => (L10n.Plus("StatusPastDue"), null),
-            "canceled" when s.PeriodEndsAt is { } p => (L10n.Plus("StatusEnds", Date(p)), null),
-            "canceled" => (L10n.Plus("StatusCanceled"), null),
-            "read_only" => (L10n.Plus("StatusReadOnly"), L10n.Plus("ReadOnlyNote")),
+            "trial" when s.TrialEndsAt is { } t => (Loc.Format("Plus_StatusTrial", Date(t)), null),
+            "trial" => (Loc.Get("Plus_StatusActive"), null),
+            "active" when s.PeriodEndsAt is { } p => (Loc.Format("Plus_StatusActiveRenews", Date(p)), null),
+            "active" => (Loc.Get("Plus_StatusActive"), null),
+            "past_due" => (Loc.Get("Plus_StatusPastDue"), null),
+            "canceled" when s.PeriodEndsAt is { } p => (Loc.Format("Plus_StatusEnds", Date(p)), null),
+            "canceled" => (Loc.Get("Plus_StatusCanceled"), null),
+            "read_only" => (Loc.Get("Plus_StatusReadOnly"), Loc.Get("Plus_ReadOnlyNote")),
             _ => (s.Status, null),
         };
     }
@@ -120,7 +121,7 @@ internal sealed class PlusAccountSection
     private Task<PlusDeleteAccountResponse> SendDeleteAsync(PlusDeleteAccountRequest req) =>
         new HubClient(HubHttp).DeletePlusAccountAsync(Account.Hub, Account.Token, Account.EdgeHeaders, req);
 
-    private static string ErrorText(Exception e) => L10n.Plus("DeleteErrorTitle") + "\n" + e.Message;
+    private static string ErrorText(Exception e) => Loc.Get("Plus_DeleteErrorTitle") + "\n" + e.Message;
 
     private async Task DeleteAsync(PlusStatus s)
     {
@@ -130,10 +131,10 @@ internal sealed class PlusAccountSection
         PlusStepUp? stepUp = null;
         var err = SettingsUi.FieldError(null, "account-plus-delete-error");
         var confirm = SettingsUi.Dialog(
-            L10n.Plus(member ? "ConfirmMemberTitle" : "ConfirmOwnerTitle"),
-            SettingsUi.VStack(12, SettingsUi.Text(L10n.Plus(member ? "ConfirmMemberBody" : "ConfirmOwnerBody")), err),
-            L10n.Plus(member ? "ConfirmMemberButton" : "ConfirmOwnerButton"),
-            close: L10n.Plus("Cancel"),
+            (member ? Loc.Get("Plus_ConfirmMemberTitle") : Loc.Get("Plus_ConfirmOwnerTitle")),
+            SettingsUi.VStack(12, SettingsUi.Text(member ? Loc.Get("Plus_ConfirmMemberBody") : Loc.Get("Plus_ConfirmOwnerBody")), err),
+            (member ? Loc.Get("Plus_ConfirmMemberButton") : Loc.Get("Plus_ConfirmOwnerButton")),
+            close: Loc.Get("Plus_Cancel"),
             danger: true);
         SettingsUi.WithId(confirm, "account-plus-delete-dialog");
         var busy = false;
@@ -195,28 +196,28 @@ internal sealed class PlusAccountSection
         var openBrowser = false;
 
         var intro = SettingsUi.Text("");
-        var password = AccountKit.Password(L10n.Plus("PasswordField"), "account-plus-stepup-password");
+        var password = AccountKit.Password(Loc.Get("Plus_PasswordField"), "account-plus-stepup-password");
         password.Width = double.NaN;
         var code = new TextBox { InputScope = AccountKit.Scope(Microsoft.UI.Xaml.Input.InputScopeNameValue.NumericPin), MaxLength = 12, IsSpellCheckEnabled = false };
-        SettingsUi.WithId(code, "account-plus-stepup-code", L10n.Plus("CodeField"));
-        var passwordField = AccountKit.Field(L10n.Plus("PasswordField"), password);
-        var codeField = AccountKit.Field(L10n.Plus("CodeField"), code);
+        SettingsUi.WithId(code, "account-plus-stepup-code", Loc.Get("Plus_CodeField"));
+        var passwordField = AccountKit.Field(Loc.Get("Plus_PasswordField"), password);
+        var codeField = AccountKit.Field(Loc.Get("Plus_CodeField"), code);
         var err = SettingsUi.FieldError(null, "account-plus-stepup-error");
-        var d = SettingsUi.Dialog(L10n.Plus("StepUpTitle"), SettingsUi.VStack(12, intro, passwordField, codeField, err), L10n.Plus("Confirm"), close: L10n.Plus("Cancel"), danger: true);
+        var d = SettingsUi.Dialog(Loc.Get("Plus_StepUpTitle"), SettingsUi.VStack(12, intro, passwordField, codeField, err), Loc.Get("Plus_Confirm"), close: Loc.Get("Plus_Cancel"), danger: true);
         SettingsUi.WithId(d, "account-plus-stepup-dialog");
 
         void Show()
         {
-            intro.Text = L10n.Plus(mode switch
+            intro.Text = mode switch
             {
-                StepUpMode.Password => "StepUpPassword",
-                StepUpMode.Code => "StepUpCode",
-                _ => "StepUpBrowser",
-            });
+                StepUpMode.Password => Loc.Get("Plus_StepUpPassword"),
+                StepUpMode.Code => Loc.Get("Plus_StepUpCode"),
+                _ => Loc.Get("Plus_StepUpBrowser"),
+            };
             passwordField.Visibility = mode == StepUpMode.Password ? Visibility.Visible : Visibility.Collapsed;
             codeField.Visibility = mode == StepUpMode.Code ? Visibility.Visible : Visibility.Collapsed;
-            d.PrimaryButtonText = L10n.Plus(mode == StepUpMode.Browser ? "ContinueInBrowser" : "Confirm");
-            d.SecondaryButtonText = mode == StepUpMode.Code ? L10n.Plus("ContinueInBrowser") : "";
+            d.PrimaryButtonText = mode == StepUpMode.Browser ? Loc.Get("Plus_ContinueInBrowser") : Loc.Get("Plus_Confirm");
+            d.SecondaryButtonText = mode == StepUpMode.Code ? Loc.Get("Plus_ContinueInBrowser") : "";
             d.PrimaryButtonStyle = mode == StepUpMode.Browser ? null : SettingsUi.DangerButtonStyle;
             d.DefaultButton = mode == StepUpMode.Browser ? ContentDialogButton.Primary : ContentDialogButton.None;
             UpdateEnabled();
@@ -285,12 +286,12 @@ internal sealed class PlusAccountSection
 
     private async Task ShowDoneAsync(bool member, PlusDeleteAccountResponse done)
     {
-        var date = PlusSignIn.FormatDate(done.DeletesAt, L10n.Culture);
+        var date = PlusSignIn.FormatDate(done.DeletesAt, Localizer.Culture);
         var d = new ContentDialog
         {
-            Title = L10n.Plus(member ? "DoneMemberTitle" : "DoneOwnerTitle"),
-            Content = new TextBlock { Text = L10n.Plus(member ? "DoneMemberBody" : "DoneOwnerBody", date), TextWrapping = TextWrapping.Wrap },
-            CloseButtonText = L10n.Plus("OK"),
+            Title = member ? Loc.Get("Plus_DoneMemberTitle") : Loc.Get("Plus_DoneOwnerTitle"),
+            Content = new TextBlock { Text = member ? Loc.Format("Plus_DoneMemberBody", date) : Loc.Format("Plus_DoneOwnerBody", date), TextWrapping = TextWrapping.Wrap },
+            CloseButtonText = Loc.Get("Plus_OK"),
             DefaultButton = ContentDialogButton.Close,
         };
         SettingsUi.WithId(d, "account-plus-done-dialog");

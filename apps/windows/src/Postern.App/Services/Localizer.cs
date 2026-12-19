@@ -68,6 +68,15 @@ public static class Localizer
         return string.IsNullOrEmpty(s) ? null : s;
     }
 
+    /// <summary>"en" or "de": the language of the text in use (the Postern+ portal is opened in it).</summary>
+    public static string PlusLang => Active.StartsWith("de", StringComparison.OrdinalIgnoreCase) ? "de" : "en";
+
+    /// <summary>The culture for dates written into text: the language in use (with "System", the Windows region when it speaks that language).</summary>
+    public static CultureInfo Culture =>
+        string.Equals(CultureInfo.CurrentCulture.TwoLetterISOLanguageName, PlusLang, StringComparison.OrdinalIgnoreCase)
+            ? CultureInfo.CurrentCulture
+            : CultureInfo.GetCultureInfo(Active);
+
     /// <summary>The picker label of a choice, in the language in use ("Deutsch" is always "Deutsch").</summary>
     public static string Label(string choice) => choice switch
     {

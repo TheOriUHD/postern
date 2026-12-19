@@ -29,13 +29,13 @@ public sealed partial class OnboardingPage : UserControl
     {
         InitializeComponent();
         PlusMark.Content = new PlusWordmark(28);
-        PlusSubtitle.Text = L10n.Plus("ContinueSubtitle");
-        PlusButton.Content = L10n.Plus("ContinueButton");
-        AutomationProperties.SetName(PlusButton, L10n.Plus("ContinueButton"));
-        PlusCancelButton.Content = L10n.Plus("Cancel");
-        OrText.Text = L10n.Plus("Or");
-        OwnHubButton.Content = L10n.Plus("UseOwnHub");
-        OwnHubTitle.Text = L10n.Plus("UseOwnHub");
+        PlusSubtitle.Text = Loc.Get("Plus_ContinueSubtitle");
+        PlusButton.Content = Loc.Get("Plus_ContinueButton");
+        AutomationProperties.SetName(PlusButton, Loc.Get("Plus_ContinueButton"));
+        PlusCancelButton.Content = Loc.Get("Plus_Cancel");
+        OrText.Text = Loc.Get("Plus_Or");
+        OwnHubButton.Content = Loc.Get("Plus_UseOwnHub");
+        OwnHubTitle.Text = Loc.Get("Plus_UseOwnHub");
         if (message is { } m) Show(InfoBarSeverity.Warning, m.Title, m.Detail);
         Loaded += (_, _) => PlusButton.Focus(FocusState.Programmatic);
         Unloaded += (_, _) => _plus?.Cancel();
@@ -48,14 +48,14 @@ public sealed partial class OnboardingPage : UserControl
         if (_plus is not null) return;
         Message.IsOpen = false;
         var flow = _plus = PlusConnect.Start();
-        SetPlusBusy(L10n.Plus("Waiting"));
+        SetPlusBusy(Loc.Get("Plus_Waiting"));
         try
         {
             var outcome = await flow.RunAsync(PlusConnect.OpenInBrowserAsync);
             switch (outcome)
             {
                 case PlusSignInOutcome.SignedIn ok:
-                    SetPlusBusy(L10n.Plus("SettingUp"), cancellable: false);
+                    SetPlusBusy(Loc.Get("Plus_SettingUp"), cancellable: false);
                     await FinishPlusAsync(ok);
                     return;
                 case PlusSignInOutcome.Cancelled:
@@ -71,7 +71,7 @@ public sealed partial class OnboardingPage : UserControl
         catch (Exception ex)
         {
             Log.Info("postern+: sign-in: " + ex);
-            Show(InfoBarSeverity.Error, L10n.Plus("NotFinishedTitle"), ex.Message);
+            Show(InfoBarSeverity.Error, Loc.Get("Plus_NotFinishedTitle"), ex.Message);
         }
         finally
         {
@@ -112,13 +112,13 @@ public sealed partial class OnboardingPage : UserControl
 
     private static (string Title, string Detail) PlusError(PlusSignInOutcome.Failed f) => f.Error switch
     {
-        PlusSignInError.Denied => (L10n.Plus("DeniedTitle"), L10n.Plus("DeniedDetail")),
-        PlusSignInError.StateMismatch => (L10n.Plus("NotFinishedTitle"), L10n.Plus("StateMismatchDetail")),
-        PlusSignInError.UnknownHub => (L10n.Plus("NotFinishedTitle"), L10n.Plus("UnknownHubDetail")),
-        PlusSignInError.Expired => (L10n.Plus("NotFinishedTitle"), L10n.Plus("ExpiredDetail")),
-        PlusSignInError.Offline => (L10n.Plus("OfflineTitle"), L10n.Plus("OfflineDetail")),
-        PlusSignInError.Timeout => (L10n.Plus("NotFinishedTitle"), L10n.Plus("TimeoutDetail")),
-        _ => (L10n.Plus("NotFinishedTitle"), f.Message ?? ""),
+        PlusSignInError.Denied => (Loc.Get("Plus_DeniedTitle"), Loc.Get("Plus_DeniedDetail")),
+        PlusSignInError.StateMismatch => (Loc.Get("Plus_NotFinishedTitle"), Loc.Get("Plus_StateMismatchDetail")),
+        PlusSignInError.UnknownHub => (Loc.Get("Plus_NotFinishedTitle"), Loc.Get("Plus_UnknownHubDetail")),
+        PlusSignInError.Expired => (Loc.Get("Plus_NotFinishedTitle"), Loc.Get("Plus_ExpiredDetail")),
+        PlusSignInError.Offline => (Loc.Get("Plus_OfflineTitle"), Loc.Get("Plus_OfflineDetail")),
+        PlusSignInError.Timeout => (Loc.Get("Plus_NotFinishedTitle"), Loc.Get("Plus_TimeoutDetail")),
+        _ => (Loc.Get("Plus_NotFinishedTitle"), f.Message ?? ""),
     };
 
     private void OnCancelPlus(object sender, RoutedEventArgs e) => _plus?.Cancel();
