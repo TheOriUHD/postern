@@ -48,7 +48,7 @@ func slugify(name string) string {
 
 // ─── identities ───
 
-const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order`
+const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, compose_font, compose_font_size`
 
 func scanIdentities(ctx context.Context, q querier, where string, args ...any) ([]mailapi.Identity, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+identityCols+` FROM mail_identities WHERE `+where+` ORDER BY sort_order, created_at`, args...)
@@ -59,7 +59,7 @@ func scanIdentities(ctx context.Context, q querier, where string, args ...any) (
 	out := []mailapi.Identity{}
 	for rows.Next() {
 		var i mailapi.Identity
-		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder); err != nil {
+		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder, &i.ComposeFont, &i.ComposeFontSize); err != nil {
 			return nil, err
 		}
 		out = append(out, i)
@@ -110,6 +110,9 @@ func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID strin
 		b2i(in.IsDefault), in.SortOrder, store.Now()); err != nil {
 		return in, err
 	}
+	if err := setIdentityComposeFont(tx, userID, in); err != nil {
+		return in, err
+	}
 	return in, s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
 }
 
@@ -139,6 +142,9 @@ type identityInput struct {
 	ReplyTo       *string `json:"replyTo"`
 	IsDefault     *bool   `json:"isDefault"`
 	SortOrder     *int    `json:"sortOrder"`
+
+	ComposeFont     *string `json:"composeFont"`
+	ComposeFontSize *int    `json:"composeFontSize"`
 }
 
 func (in identityInput) apply(i *mailapi.Identity) error {
@@ -168,7 +174,7 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 	if in.SortOrder != nil {
 		i.SortOrder = *in.SortOrder
 	}
-	return nil
+	return in.applyComposeFont(i)
 }
 
 func (s *Service) hListIdentities(w http.ResponseWriter, r *http.Request) error {
@@ -253,6 +259,9 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 		}
 		if _, err := tx.Exec(`UPDATE mail_identities SET email = ?, name = ?, signature_html = ?, reply_to = ?, is_default = ?, sort_order = ?
 			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder, id.ID); err != nil {
+			return err
+		}
+		if err := setIdentityComposeFont(tx, p.UserID, id); err != nil {
 			return err
 		}
 		out = id
