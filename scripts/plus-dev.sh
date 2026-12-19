@@ -5,7 +5,7 @@
 #
 # Usage: scripts/plus-dev.sh [--fresh]   (--fresh deletes data/plus-dev first)
 # PLUS_DEV_PORT and PLUS_DEV_DATA change the port and the data folder (scripts/plus-e2e.py).
-# Builds hub/bin/postern-hub, hub/bin/postern-plus and apps/plus/dist when they're missing
+# Builds hub/bin/postern-hub, hub/bin/postern-plus, apps/plus/dist and apps/web/dist when they're missing
 # or older than their sources. Hot reload for the portal: pnpm --filter @postern/plus dev
 # (http://localhost:5190, proxies to this service).
 set -euo pipefail
@@ -36,6 +36,10 @@ if newer apps/plus/dist/index.html apps/plus/src packages/core/src; then
   echo "==> building the portal"
   pnpm -s --filter @postern/plus build
 fi
+if newer apps/web/dist/index.html apps/web/src packages/core/src; then
+  echo "==> building the web app (served by the local Hubs)"
+  pnpm -s --filter @postern/web build
+fi
 
 mkdir -p "$DATA"
 export POSTERN_PLUS_ENV=development
@@ -49,6 +53,7 @@ export POSTERN_PLUS_PROVISIONER=local
 export POSTERN_PLUS_HUB_BIN="$ROOT/hub/bin/postern-hub"
 export POSTERN_PLUS_LOCAL_HOST=localhost
 export POSTERN_PLUS_HUB_RELAY_URL=
+export POSTERN_PLUS_HUB_WEB_DIR="$ROOT/apps/web/dist"
 export POSTERN_PLUS_MAILER=log
 export POSTERN_PLUS_BILLING=fake
 export POSTERN_PLUS_LOG_LEVEL="${POSTERN_PLUS_LOG_LEVEL:-info}"

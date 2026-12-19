@@ -31,7 +31,8 @@ func (s *Service) runOnce(ctx context.Context, n int) {
 	}()
 	s.billing.Tick(ctx)
 	s.lifecycle(ctx)
-	if n%5 == 0 {
+	// Hubs started with the service need a moment: first check after a minute.
+	if n%5 == 1 {
 		s.checkHubs(ctx)
 		s.repairHubs(ctx)
 	}
