@@ -240,7 +240,9 @@ func (st *state) image(n *html.Node) bool {
 	norm := normalizeURL(src)
 	low := asciiLower(norm)
 	if isRemote(low) && st.isTracker(n, norm) {
-		st.remote = true
+		// Trackers are removed for good, whatever "Load images" says, so
+		// they don't count as remote content waiting to be loaded: mail
+		// whose only remote pictures are trackers has nothing to load.
 		st.trackers++
 		return false
 	}
@@ -305,11 +307,11 @@ func (st *state) resourceURL(raw string) (string, bool) {
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			return "", false
 		}
-		st.remote = true
 		if trackerHost(u) {
 			st.trackers++
 			return "", false
 		}
+		st.remote = true
 		if !st.opt.Remote || st.opt.ProxyURL == nil {
 			return "", false
 		}

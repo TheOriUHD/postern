@@ -27,6 +27,10 @@ struct MessageBodyView: View {
                         }
                     }
                     .font(.subheadline)
+                } else if body.trackersBlocked > 0 {
+                    Label(body.trackersBlocked == 1 ? "1 tracker removed" : "\(body.trackersBlocked) trackers removed", systemImage: "shield.lefthalf.filled")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
                 let html = body.html ?? EmailDocument.textAsHTML(body.text ?? "")
                 let appearance = body.html == nil ? EmailDocument.Appearance.themed : EmailDocument.appearance(of: html)
