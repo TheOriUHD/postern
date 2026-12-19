@@ -7,6 +7,12 @@ import {
   type AdminUser,
   type AddMailboxRequest,
   type AiConfig,
+  type AiTranslation,
+  type EmbeddedMessage,
+  type FolderExport,
+  type ImportFormat,
+  type ImportJob,
+  type MessageHeaders,
   type Alert,
   type AlertChannelKind,
   type AlertChannels,
@@ -781,6 +787,8 @@ export class ApiClient {
     list: () => this.get<{ folders: Folder[] }>("/folders"),
     create: (req: { mailboxId: ID; name: string; parentId?: ID }) => this.post<Folder>("/folders", req),
     update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number }) => this.patch<Folder>(`/folders/${enc(id)}`, patch),
+    /** A signed address (relative to the Hub, valid 10 minutes, no session needed) streaming the folder as .mbox. */
+    export: (id: ID) => this.post<FolderExport>(`/folders/${enc(id)}/export`),
   };
 
   /** Direct mode (control plane): folder favorite / hidden / order, written by folders.update. */
@@ -836,8 +844,17 @@ export class ApiClient {
      */
     body: (id: ID, remote?: "load" | "block", signal?: AbortSignal) =>
       this.get<MessageBody>(`/messages/${enc(id)}/body`, { remote }, { signal, timeoutMs: 120_000, retries: 1 }),
+    /** The body as plain text (`?format=text`): the text/plain part, else the HTML converted. */
+    textBody: (id: ID, signal?: AbortSignal) =>
+      this.get<MessageBody>(`/messages/${enc(id)}/body`, { format: "text" }, { signal, timeoutMs: 120_000, retries: 1 }),
+    /** Where it came from (Authentication-Results: SPF, DKIM, DMARC, TLS) and every header line. */
+    headers: (id: ID, signal?: AbortSignal) => this.get<MessageHeaders>(`/messages/${enc(id)}/headers`, undefined, { signal }),
     rawUrl: (id: ID) => this.url(`/messages/${enc(id)}/raw`),
     raw: async (id: ID) => (await this.raw("GET", `/messages/${enc(id)}/raw`)).text(),
+    rawBlob: async (id: ID) => (await this.raw("GET", `/messages/${enc(id)}/raw`, { timeoutMs: 300_000 })).blob(),
+    /** Every non-inline attachment in one zip (404 when there are none). */
+    attachmentsZipUrl: (id: ID) => this.url(`/messages/${enc(id)}/attachments.zip`),
+    attachmentsZip: async (id: ID) => (await this.raw("GET", `/messages/${enc(id)}/attachments.zip`, { timeoutMs: 300_000 })).blob(),
   };
 
   readonly attachments = {
@@ -850,6 +867,23 @@ export class ApiClient {
     thumbUrl: (id: ID, px: number) => this.url(`/attachments/${enc(id)}`, { thumb: Math.max(1, Math.round(px)) }),
     blob: async (id: ID, opts: { thumb?: number } = {}) =>
       (await this.raw("GET", `/attachments/${enc(id)}`, { query: { thumb: opts.thumb ? Math.max(1, Math.round(opts.thumb)) : undefined } })).blob(),
+    /** An attached message (message/rfc822 part or .eml file, `Attachment.message`), parsed and sanitised. */
+    message: (id: ID, remote?: "load" | "block", signal?: AbortSignal) =>
+      this.get<EmbeddedMessage>(`/attachments/${enc(id)}/message`, { remote }, { signal, timeoutMs: 120_000 }),
+  };
+
+  /**
+   * Importing mail into a folder (see ImportJob). mbox / pst arrive in chunks at the byte offset the
+   * Hub has (409 with `received` otherwise), .eml files one per request. `runImport` drives it.
+   */
+  readonly imports = {
+    create: (folderId: ID, format: ImportFormat) => this.post<ImportJob>("/import", { folderId, format }),
+    data: (id: ID, offset: number, chunk: Blob, signal?: AbortSignal) =>
+      this.request<ImportJob | undefined>("PUT", `/import/${enc(id)}/data`, { query: { offset }, body: chunk, signal, timeoutMs: 600_000 }),
+    file: (id: ID, file: Blob, signal?: AbortSignal) => this.request<ImportJob | undefined>("POST", `/import/${enc(id)}/files`, { body: file, signal, timeoutMs: 600_000 }),
+    finish: (id: ID) => this.post<ImportJob>(`/import/${enc(id)}/finish`),
+    get: (id: ID, signal?: AbortSignal) => this.get<ImportJob>(`/import/${enc(id)}`, undefined, { signal }),
+    cancel: (id: ID) => this.del(`/import/${enc(id)}`),
   };
 
   readonly search = {
@@ -979,6 +1013,8 @@ export class ApiClient {
     setConfig: (req: { provider: AiConfig["provider"]; apiKey?: string; model?: string; baseUrl?: string }) => this.put<AiConfig>("/ai/config", req),
     summarize: (threadId: ID) => this.post<{ summary: string }>("/ai/summarize", { threadId }, { timeoutMs: 120_000 }),
     draft: (threadId: ID, instructions?: string) => this.post<{ html: string }>("/ai/draft", { threadId, instructions }, { timeoutMs: 120_000 }),
+    /** One message's text in `target` (BCP-47), quoted history left out. */
+    translate: (messageId: ID, target: string) => this.post<AiTranslation>("/ai/translate", { messageId, target }, { timeoutMs: 120_000 }),
   };
 }
 

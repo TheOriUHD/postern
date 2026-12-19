@@ -10,6 +10,7 @@ import type {
   CalendarInvite,
   Contact,
   Draft,
+  EmbeddedMessage,
   Folder,
   FolderRole,
   ID,
@@ -17,6 +18,7 @@ import type {
   InboxCategory,
   Mailbox,
   Message,
+  MessageSignature,
   OutboxItem,
   Rule,
   SecurityWarning,
@@ -44,11 +46,15 @@ export interface BodyRecord {
   /** Remote image URLs referenced by the HTML (blocked unless loaded). */
   remoteImages: number;
   trackers: number;
+  /** Where the quoted history starts in `text` (MessageBody.quoteLine). */
+  quoteLine?: number;
+  signature?: MessageSignature;
 }
 
 export interface AttachmentData {
   contentType: string;
-  kind: "image" | "pdf" | "text";
+  /** eml: an attached message (its EmbeddedMessage is in DemoData.embedded); file: any other document. */
+  kind: "image" | "pdf" | "text" | "eml" | "file";
   seed: number;
   filename: string;
 }
@@ -82,6 +88,8 @@ export interface DemoData {
   threads: ThreadMeta[];
   bodies: Map<ID, BodyRecord>;
   attachments: Map<ID, AttachmentData>;
+  /** Attached messages (GET /attachments/{id}/message), by attachment id. */
+  embedded: Map<ID, EmbeddedMessage>;
 }
 
 const iso = (d: Date) => d.toISOString();
@@ -132,13 +140,38 @@ const P = {
 
 type PKey = keyof typeof P;
 
+/** An attached message in the demo (becomes an EmbeddedMessage; its own attachments nest). */
+interface EmbeddedTpl {
+  subject: string;
+  from: Address;
+  to: Address[];
+  daysAgo: number;
+  html?: string;
+  text: string;
+  quoteLine?: number;
+  signature?: MessageSignature;
+  attachments?: AttTpl[];
+}
+
+interface AttTpl {
+  filename: string;
+  kind: "image" | "pdf" | "text" | "eml" | "file";
+  size: number;
+  contentType?: string;
+  embedded?: EmbeddedTpl;
+}
+
 interface MsgTpl {
   from: PKey | "me";
   to?: Array<PKey | "me">;
   cc?: Array<PKey | "me">;
   body: string;
+  /** The body's HTML as the Hub sends it (data-quote and all); else made from `body`. */
+  html?: string;
+  quoteLine?: number;
+  signature?: MessageSignature;
   minutesAfter?: number;
-  attachments?: Array<{ filename: string; kind: "image" | "pdf" | "text"; size: number }>;
+  attachments?: AttTpl[];
 }
 
 interface ThreadTpl {
@@ -559,6 +592,137 @@ const NEWSLETTERS: Array<{ from: PKey; accent: string; titles: string[]; kicker:
   },
 ];
 
+const LENA_TEXT = [
+  "Hallo Jordan,",
+  "",
+  "danke für die schnelle Rückmeldung! Ich habe die Termine eingetragen, die aktuelle Übersicht liegt hier: https://northwind.studio/plan/januar",
+  "",
+  "Für die Freigabe brauchen wir noch dein OK im Kundenportal.",
+  "",
+  "Viele Grüße",
+  "Lena",
+  "",
+  "Am 17.12.2026 um 16:42 schrieb Jordan Ellis <jordan@northwind.studio>:",
+  "> Hi Lena,",
+  ">",
+  "> passt der 12. Januar für den Kick-off? Dann können wir die Woche danach testen.",
+  ">",
+  "> Am 17.12.2026 um 11:05 schrieb Lena Fischer <lena@northwind.studio>:",
+  ">> Ich schicke dir morgen den Entwurf für den Projektplan.",
+].join("\n");
+
+const LENA_HTML = `<div><p>Hallo Jordan,</p><p>danke für die schnelle Rückmeldung! Ich habe die Termine eingetragen, die aktuelle Übersicht liegt hier: <a href="https://northwind.studio/plan/januar">northwind.studio/plan/januar</a></p><p>Für die Freigabe brauchen wir noch dein OK im Kundenportal: <a href="https://portal-login.secure-check.net/northwind">https://portal.northwind.studio/freigabe</a></p><p>Viele Grüße<br>Lena</p><div data-quote=""><div>Am 17.12.2026 um 16:42 schrieb Jordan Ellis &lt;jordan@northwind.studio&gt;:</div><blockquote type="cite"><p>Hi Lena,</p><p>passt der 12. Januar für den Kick-off? Dann können wir die Woche danach testen.</p><div>Am 17.12.2026 um 11:05 schrieb Lena Fischer &lt;lena@northwind.studio&gt;:</div><blockquote type="cite"><p>Ich schicke dir morgen den Entwurf für den Projektplan.</p></blockquote></blockquote></div></div>`;
+
+const SIGNED = (status: MessageSignature["status"], kind: MessageSignature["kind"], detail: string): MessageSignature => ({
+  kind,
+  status,
+  signer: "Dmitri Volkov <dmitri@volkov.dev>",
+  email: "dmitri@volkov.dev",
+  keyId: kind === "pgp" ? "4F2A 9C1B 77D0 3E58 A1C4  0B6E 92D7 5F13 C8A0 6E21".replace(/\s+/g, "") : "9B:3E:71:0C:5A:D2:44:8F:16:E0:7B:A9:33:C5:28:D1:6F:04:BE:92:7A:13:E8:55:C0:4D:29:B6:F1:8A:63:07",
+  detail,
+});
+
+const READING: ThreadTpl[] = [
+  {
+    mb: "work",
+    subject: "Re: Projektplan Januar",
+    category: "people",
+    daysAgo: 0,
+    hour: 9,
+    unread: true,
+    msgs: [
+      {
+        from: "lena",
+        to: ["me"],
+        body: LENA_TEXT,
+        html: LENA_HTML,
+        quoteLine: 9,
+        signature: { kind: "smime", status: "valid", signer: "Lena Fischer <lena@northwind.studio>", email: "lena@northwind.studio", keyId: "5C:21:9A:0E:B4:77:3D:F2:68:11:C9:4E:A0:57:2B:D8:91:6E:03:FA:4C:B2:7D:18:E5:90:36:AF:C1:58:0D:62", detail: "Certificate issued by Sectigo Public Email Protection CA, valid until 2027-11-30" },
+      },
+    ],
+  },
+  {
+    mb: "personal",
+    subject: "Signed release notes, take four",
+    category: "people",
+    daysAgo: 1,
+    hour: 11,
+    msgs: [
+      { from: "dmitri", to: ["me"], body: "Here are the release notes for 3.2, signed with my usual key.", signature: SIGNED("valid", "pgp", "Good signature from a key you have for dmitri@volkov.dev") },
+      { from: "dmitri", to: ["me"], minutesAfter: 20, body: "Resending: my mail client added a footer after signing, so this copy won't verify.", signature: SIGNED("invalid", "pgp", "The signed content was changed after signing") },
+      { from: "dmitri", to: ["me"], minutesAfter: 20, body: "Trying S/MIME with my self-made certificate instead.", signature: SIGNED("untrusted", "smime", "Self-signed certificate, not issued by a trusted authority") },
+      { from: "dmitri", to: ["me"], minutesAfter: 20, body: "And with my new PGP key, which you don't have yet. Fingerprint is on my website.", signature: { ...SIGNED("unknownKey", "pgp", "No public key for this signature"), keyId: "A71E04C29D3B58F6E21C907B4D6F8A35E1027C9B" } },
+    ],
+  },
+  {
+    mb: "work",
+    subject: "Budget 2027 — documents",
+    category: "people",
+    daysAgo: 1,
+    hour: 15,
+    folder: "Clients/Globex",
+    msgs: [
+      {
+        from: "sofia",
+        to: ["me"],
+        body: "Hi Jordan,\n\nAttached are the budget sheet, the meeting notes and our logo for the deck. Outlook packed them into winmail.dat again, sorry about that.\n\nSofia",
+        attachments: [
+          { filename: "Budget 2027.xlsx", kind: "file", size: 48_200, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+          { filename: "Meeting notes.docx", kind: "file", size: 22_900, contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+          { filename: "globex-logo.png", kind: "image", size: 18_400 },
+        ],
+      },
+    ],
+  },
+  {
+    mb: "work",
+    subject: "Fwd: Freight offer for the Rotterdam lane",
+    category: "people",
+    daysAgo: 2,
+    hour: 10,
+    msgs: [
+      {
+        from: "kwame",
+        to: ["me"],
+        body: "Jordan,\n\nForwarding the carrier's offer as an attachment so you have their original. Their rate sheet is inside it.\n\nKwame",
+        attachments: [
+          {
+            filename: "Freight offer.eml",
+            kind: "eml",
+            size: 96_400,
+            embedded: {
+              subject: "Offer: Rotterdam – Hamburg weekly lane",
+              from: { name: "Maren Kuiper", email: "maren@lowlands-freight.nl" },
+              to: [{ name: "Kwame Mensah", email: "kwame@acme-logistics.com" }],
+              daysAgo: 3,
+              html: `<div><p>Dear Kwame,</p><p>As discussed, our offer for the weekly lane is attached. Prices hold until 31 January.</p><p>Track any shipment at <a href="https://lowlands-freight.nl/track">lowlands-freight.nl/track</a>.</p><p>Kind regards,<br>Maren Kuiper</p><div data-quote=""><div>On Mon, 14 Dec 2026, Kwame Mensah wrote:</div><blockquote type="cite"><p>Could you quote a weekly slot from January?</p></blockquote></div></div>`,
+              text: "Dear Kwame,\n\nAs discussed, our offer for the weekly lane is attached. Prices hold until 31 January.\n\nKind regards,\nMaren Kuiper\n\nOn Mon, 14 Dec 2026, Kwame Mensah wrote:\n> Could you quote a weekly slot from January?",
+              quoteLine: 7,
+              signature: { kind: "smime", status: "valid", signer: "Maren Kuiper <maren@lowlands-freight.nl>", email: "maren@lowlands-freight.nl", keyId: "0D:44:B1:7E:93:2A:C8:61:F5:0B:3C:9E:D7:12:A6:58:4F:E3:80:2D:B9:16:7C:45:A1:F0:63:8B:2E:D4:95:CA" },
+              attachments: [
+                { filename: "Rate sheet 2027.pdf", kind: "pdf", size: 64_000 },
+                { filename: "Terminal photo.jpg", kind: "image", size: 21_000 },
+                {
+                  filename: "Earlier quote.eml",
+                  kind: "eml",
+                  size: 8_200,
+                  embedded: {
+                    subject: "Quote 2026-114",
+                    from: { name: "Maren Kuiper", email: "maren@lowlands-freight.nl" },
+                    to: [{ name: "Kwame Mensah", email: "kwame@acme-logistics.com" }],
+                    daysAgo: 60,
+                    text: "Hello Kwame,\n\nLast year's quote for comparison: EUR 1,180 per trailer.\n\nMaren",
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  },
+];
+
 function personAddr(key: PKey | "me", me: Address): Address {
   if (key === "me") return me;
   const p = P[key];
@@ -850,6 +1014,34 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     return [...new Set(out)];
   };
 
+  const embedded = new Map<ID, EmbeddedMessage>();
+  /** An attachment of a message (or of an attached message), registered with its demo content. */
+  const addAttachment = (a: AttTpl): Attachment => {
+    const aid = id("att");
+    const contentType = a.contentType ?? (a.kind === "image" ? "image/svg+xml" : a.kind === "pdf" ? "application/pdf" : a.kind === "eml" ? "message/rfc822" : a.kind === "file" ? "application/octet-stream" : "text/plain");
+    attachments.set(aid, { contentType, kind: a.kind, seed: Math.floor(r() * 1e6), filename: a.filename });
+    if (a.embedded) {
+      const e = a.embedded;
+      const d = new Date(now.getTime() - e.daysAgo * 86400_000);
+      const inner = (e.attachments ?? []).map(addAttachment);
+      embedded.set(aid, {
+        subject: e.subject,
+        from: e.from,
+        to: e.to,
+        cc: [],
+        date: iso(d),
+        html: e.html,
+        text: e.text,
+        quoteLine: e.quoteLine,
+        remoteContent: "none",
+        trackersBlocked: 0,
+        signature: e.signature,
+        attachments: inner.map((x) => ({ ...x, url: `/api/v1/attachments/${x.id}` })),
+      });
+    }
+    return { id: aid, filename: a.filename, contentType: a.kind === "image" && !a.contentType ? "image/jpeg" : contentType, size: a.size, inline: false, ...(a.kind === "eml" ? { message: true } : {}) };
+  };
+
   const buildThread = (tpl: ThreadTpl, extra: { listUnsubscribe?: boolean; newsletter?: ThreadTpl["newsletter"]; fromKey?: PKey } = {}) => {
     const tid = id("thr");
     const me = meFor(tpl.mb);
@@ -864,12 +1056,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
       const from = personAddr(m.from, me);
       const fromMe = m.from === "me";
       const isLast = i === tpl.msgs.length - 1;
-      const atts: Attachment[] = (m.attachments ?? []).map((a) => {
-        const aid = id("att");
-        const contentType = a.kind === "image" ? "image/svg+xml" : a.kind === "pdf" ? "application/pdf" : "text/plain";
-        attachments.set(aid, { contentType, kind: a.kind, seed: Math.floor(r() * 1e6), filename: a.filename });
-        return { id: aid, filename: a.filename, contentType: a.kind === "image" ? "image/jpeg" : contentType, size: a.size, inline: false };
-      });
+      const atts: Attachment[] = (m.attachments ?? []).map(addAttachment);
       const messageIdHeader = `<${mid}@${from.email.split("@")[1]}>`;
       let html: string;
       let remoteImages = 0;
@@ -878,12 +1065,14 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
         html = newsletterHtml(from.name ?? "", extra.newsletter.accent, extra.newsletter.kicker, extra.newsletter.items, extra.newsletter.images);
         remoteImages = extra.newsletter.images + 1;
         trackers = 1 + Math.floor(r() * 3);
+      } else if (m.html) {
+        html = m.html;
       } else {
         const sig = fromMe ? `<p style="color:#666">${SIGS[tpl.mb]}</p>` : "";
         html = `<div>${paragraphsHtml(m.body)}${sig}</div>`;
       }
       const text = m.body;
-      bodies.set(mid, { html, text, remoteImages, trackers });
+      bodies.set(mid, { html, text, remoteImages, trackers, quoteLine: m.quoteLine, signature: m.signature });
       const to = (m.to ?? (fromMe ? [] : ["me"])).map((k) => personAddr(k, me));
       const cc = (m.cc ?? []).map((k) => personAddr(k, me));
       const msg: Message = {
@@ -1123,6 +1312,11 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     },
   ];
 
+  // Reading depth (built last, so the ids of everything above stay as they were): quoted
+  // history in German, a link whose text shows another domain, signatures of every kind, a
+  // winmail.dat the Hub unpacked, an attached message.
+  for (const tpl of READING) buildThread(tpl);
+
   const templates: Template[] = [
     { id: "tpl_thanks", name: "Thanks, will review", shortcut: "thx", html: "<p>Thanks for sending this over — I'll review it and get back to you by end of week.</p>", sortOrder: 0 },
     { id: "tpl_intro", name: "Intro call", shortcut: "call", subject: "Quick intro call?", html: "<p>Would you have 20 minutes next week for a quick call? Here are a few times that work for me:</p><ul><li>Tue 10:00</li><li>Wed 14:30</li><li>Thu 16:00</li></ul>", sortOrder: 1 },
@@ -1161,7 +1355,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     },
   ];
 
-  return { user, mailboxes, folders, identities, spaces, tags, contacts, rules, splits, templates, drafts, outbox, messages, threads, bodies, attachments };
+  return { user, mailboxes, folders, identities, spaces, tags, contacts, rules, splits, templates, drafts, outbox, messages, threads, bodies, attachments, embedded };
 }
 
 export const DEMO_PEOPLE = P;

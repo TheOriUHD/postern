@@ -867,6 +867,37 @@ export interface Folder {
 /** GET /api/v1/folders → {folders} (all mailboxes) */
 /** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider) */
 /** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?} → Folder */
+/** POST /api/v1/folders/{id}/export → FolderExport: a signed URL (relative to the Hub origin, valid
+ *  10 minutes, no session needed) streaming application/mbox with the folder's messages. */
+export interface FolderExport {
+  url: string;
+}
+
+/** Importing mail into a folder. Upload is chunked (request bodies are capped at 100 MB):
+ *  POST /api/v1/import {folderId, format} → ImportJob (201); 400 for a format the Hub can't read.
+ *  mbox / pst: PUT /api/v1/import/{id}/data?offset=<bytes received so far> body = next chunk
+ *    (≤ IMPORT_CHUNK_BYTES, application/octet-stream); 409 with the current `received` when the
+ *    offset is wrong, so a retried chunk is safe.
+ *  eml: POST /api/v1/import/{id}/files body = one whole .eml file (≤ IMPORT_EML_MAX_BYTES).
+ *  POST /api/v1/import/{id}/finish → ImportJob ("running"; processing continues in the background)
+ *  GET /api/v1/import/{id} → ImportJob; DELETE /api/v1/import/{id} cancels and deletes spooled data.
+ *  Messages are stored through the provider, read unless the file marks them unread. */
+export type ImportFormat = "mbox" | "eml" | "pst";
+export interface ImportJob {
+  id: ID;
+  folderId: ID;
+  format: ImportFormat;
+  state: "uploading" | "running" | "done" | "failed" | "cancelled";
+  /** Bytes received. */
+  received: number;
+  imported: number;
+  failed: number;
+  /** Messages found, once known. */
+  total?: number;
+  error?: string;
+}
+export const IMPORT_CHUNK_BYTES = 32 * 1024 * 1024;
+export const IMPORT_EML_MAX_BYTES = 50 * 1024 * 1024;
 
 export interface Tag {
   id: ID;
@@ -921,6 +952,9 @@ export interface Attachment {
   sizeEstimated?: boolean;
   inline: boolean;
   contentId?: string;
+  /** True for message/rfc822 parts and .eml files: GET /api/v1/attachments/{id}/message opens it
+   *  as an EmbeddedMessage. Absent on older Hubs. */
+  message?: boolean;
 }
 
 export interface SecurityWarning {
@@ -986,7 +1020,66 @@ export interface MessageBody {
   text?: string;
   remoteContent: "none" | "blocked" | "loaded";
   trackersBlocked: number;
+  /** Text bodies: 0-based index of the first line (text split on "\n") of the trailing quoted
+   *  history ("On … wrote:" / "Am … schrieb:" header included, or the first run of ">" lines).
+   *  Absent when there is none or it would be everything. HTML bodies mark the quote with the
+   *  attribute `data-quote` on exactly one element instead. Links carry `data-host` (the real
+   *  host, punycode kept) and `data-mismatch` (the domain the link text shows, when it differs). */
+  quoteLine?: number;
+  /** PGP or S/MIME signature check; absent when the message is not signed. */
+  signature?: MessageSignature;
 }
+
+/** GET /api/v1/messages/{id}/body?format=text → MessageBody with only `text` (the text/plain
+ *  part, else the HTML converted), remoteContent "none", trackersBlocked 0, quoteLine when found. */
+
+/** Result of verifying a PGP or S/MIME signature.
+ *  valid: verifies and the key/cert is trusted; invalid: content altered or malformed;
+ *  untrusted: verifies, but the cert is untrusted/self-signed/expired or the signer ≠ From;
+ *  unknownKey: PGP signature without a known public key. */
+export interface MessageSignature {
+  kind: "pgp" | "smime";
+  status: "valid" | "invalid" | "untrusted" | "unknownKey";
+  /** "Name <email>" or the email from the certificate / key UID. */
+  signer?: string;
+  email?: string;
+  /** PGP fingerprint (hex, upper case) or the S/MIME certificate's SHA-256 fingerprint. */
+  keyId?: string;
+  /** English technical detail, e.g. "certificate expired 2025-03-01". */
+  detail?: string;
+}
+
+/** GET /api/v1/attachments/{id}/message?remote=load|block → EmbeddedMessage: an attached message
+ *  (message/rfc822 part or .eml file), parsed and sanitised like MessageBody. */
+export interface EmbeddedMessage {
+  subject: string;
+  from: Address;
+  to: Address[];
+  cc: Address[];
+  /** ISO 8601, "" if unknown. */
+  date: string;
+  html?: string;
+  text?: string;
+  quoteLine?: number;
+  remoteContent: "none" | "blocked" | "loaded";
+  trackersBlocked: number;
+  signature?: MessageSignature;
+  attachments: EmbeddedAttachment[];
+}
+export interface EmbeddedAttachment {
+  /** Works with /api/v1/attachments/{id} and, when `message`, /api/v1/attachments/{id}/message. */
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  inline: boolean;
+  message?: boolean;
+  /** Signed, relative to the Hub origin, works without a session. */
+  url: string;
+}
+
+/** GET /api/v1/messages/{id}/attachments.zip → application/zip with every non-inline attachment
+ *  (TNEF expanded, duplicate names get " (2)"); 404 when the message has none. */
 
 export interface ThreadDetail {
   thread: ThreadSummary;
@@ -1692,6 +1785,18 @@ export type TemplateInput = Omit<Template, "id" | "sortOrder"> & { sortOrder?: n
  *  POST /api/v1/ai/draft {threadId, instructions?, content?} → {html: string}
  *  `content` (thread text) is sent by device engines in direct mode; the Hub then doesn't
  *  need the thread itself. */
+/** POST /api/v1/ai/translate → AiTranslation: the translated plain text of one message, quoted
+ *  history left out. Same error as the other AI routes when no provider is configured. */
+export interface AiTranslateRequest {
+  messageId: ID;
+  /** BCP-47, e.g. "de", "en". */
+  target: string;
+}
+export interface AiTranslation {
+  text: string;
+  sourceLanguage?: string;
+}
+
 export interface AiConfig {
   provider: "anthropic" | "openai-compatible";
   model: string;
