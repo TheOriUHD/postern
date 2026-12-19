@@ -788,17 +788,13 @@ export class ApiClient {
   readonly folders = {
     list: () => this.get<{ folders: Folder[] }>("/folders"),
     create: (req: { mailboxId: ID; name: string; parentId?: ID }) => this.post<Folder>("/folders", req),
-<<<<<<< HEAD
     update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number; color?: string }) =>
       this.patch<Folder>(`/folders/${enc(id)}`, patch),
     /** Rename and/or move (parentId null = top level). IMAP folders come back with a new id. */
     rename: (id: ID, req: UpdateFolderRequest) => this.put<Folder>(`/folders/${enc(id)}`, req),
     remove: (id: ID) => this.del<DeleteFolderResult>(`/folders/${enc(id)}`),
-=======
-    update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number }) => this.patch<Folder>(`/folders/${enc(id)}`, patch),
     /** A signed address (relative to the Hub, valid 10 minutes, no session needed) streaming the folder as .mbox. */
     export: (id: ID) => this.post<FolderExport>(`/folders/${enc(id)}/export`),
->>>>>>> worktree-agent-a7ac567dcd745eeab
   };
 
   /** Direct mode (control plane): folder favorite / hidden / order, written by folders.update. */

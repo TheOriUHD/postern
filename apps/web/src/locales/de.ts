@@ -1967,7 +1967,6 @@ export const de: Record<string, string> = {
   "Above the quoted text": "Über dem zitierten Text",
   "Below the quoted text": "Unter dem zitierten Text",
   "Save signatures": "Signaturen speichern",
-<<<<<<< HEAD
   // Folder management (FolderMenu.tsx, folderModel.ts, Pickers.tsx, dnd.ts)
   // features/mail/folderModel.ts
   "Enter a folder name.": "Gib einen Ordnernamen ein.",
@@ -2030,7 +2029,6 @@ export const de: Record<string, string> = {
   "Moving to {folder} in {mailbox}. The originals go to the trash.": "Wird nach {folder} in {mailbox} verschoben. Die Originale kommen in den Papierkorb.",
   // features/mail/dnd.ts
   "1 conversation": "1 Unterhaltung",
-=======
   // Reading depth (features/mail/linkCheck, MessageTools, ReadingPane, Attachments, EmbeddedMessage)
   "The link text shows {shown} but it opens {host}.": "Der Link zeigt {shown} an, öffnet aber {host}.",
   "Check this link": "Link prüfen",
@@ -2107,5 +2105,4 @@ export const de: Record<string, string> = {
   "Save every message of a folder in one .mbox file, which other mail apps can import.": "Sichere alle Nachrichten eines Ordners in einer .mbox-Datei, die andere Mail-Apps importieren können.",
   "Export as .mbox": "Als .mbox exportieren",
   "Couldn't export the folder. {reason}": "Der Ordner konnte nicht exportiert werden. {reason}",
->>>>>>> worktree-agent-a7ac567dcd745eeab
 };
