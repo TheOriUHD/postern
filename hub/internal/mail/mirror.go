@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/provider"
@@ -500,6 +501,9 @@ func (s *Service) mirrorMailbox(ctx context.Context, userID string, in Mailbox) 
 				store.FormatTime(s.nowUTC())); err != nil {
 				return err
 			}
+			if _, err := tx.Exec(`UPDATE mail_mailboxes SET oauth_grants = ? WHERE id = ?`, strings.Join(mirrorGrants(in), " "), in.ID); err != nil {
+				return err
+			}
 			return s.emitMailbox(ctx, tx, userID, in.ID)
 		}
 		if err != nil {
@@ -510,12 +514,14 @@ func (s *Service) mirrorMailbox(ctx context.Context, userID string, in Mailbox) 
 		}
 		next := *cur
 		next.Provider, next.Email, next.Config = in.Provider, in.Email, cfg
-		bump := fingerprint(cur) != fingerprint(&next) || cur.Status == StatusAuthError || in.Status == StatusConnecting
+		grants := strings.Join(mirrorGrants(in), " ")
+		bump := fingerprint(cur) != fingerprint(&next) || cur.Status == StatusAuthError || in.Status == StatusConnecting ||
+			grants != strings.Join(cleanGrants(cur.Grants), " ") // a new grant: rebuild the adapter (token scopes)
 		wake = bump || cur.Paused != paused
 		if _, err := tx.Exec(`UPDATE mail_mailboxes SET email = ?, display_name = ?, provider = ?, provider_label = ?, color = ?,
-			notify = ?, sort_order = ?, paused = ?, config = ?, updated_at = ? WHERE id = ?`,
+			notify = ?, sort_order = ?, paused = ?, config = ?, oauth_grants = ?, updated_at = ? WHERE id = ?`,
 			in.Email, in.DisplayName, in.Provider, in.ProviderLabel, color, notify, in.SortOrder, b2i(paused), jsonString(cfg),
-			store.Now(), in.ID); err != nil {
+			grants, store.Now(), in.ID); err != nil {
 			return err
 		}
 		if bump {

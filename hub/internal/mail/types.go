@@ -33,6 +33,9 @@ type Mailbox struct {
 	// FolderDelete tells what deleting a folder does with its mail:
 	// "trash" (moved to the trash) or "keep" (Gmail: only the label goes).
 	FolderDelete string `json:"folderDelete,omitempty"`
+	// Calendar / MailSettings: "connected" | "available" | "" (grants.go).
+	Calendar     string `json:"calendar,omitempty"`
+	MailSettings string `json:"mailSettings,omitempty"`
 }
 
 // Backfill is protocol Mailbox.backfill.
@@ -101,6 +104,8 @@ type OAuthStartRequest struct {
 	LoginHint string `json:"loginHint"`
 	ReturnTo  string `json:"returnTo"`
 	MailboxID string `json:"mailboxId"`
+	// Grants: extra permissions to ask for ("calendar", "mailSettings").
+	Grants []string `json:"grants,omitempty"`
 }
 
 // DeviceFlowStartRequest is protocol DeviceFlowStartRequest.

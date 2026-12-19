@@ -236,7 +236,7 @@ func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.To
 		remake = func(rt string) oauth2.TokenSource {
 			return oauth2.ReuseTokenSource(nil, microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
 				TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, RefreshToken: rt,
-				HTTPClient: s.httpClient, Scopes: microsoftScopes,
+				HTTPClient: s.httpClient, Scopes: microsoftScopesFor(m.Grants), // + Calendars / MailboxSettings when granted (grants.go)
 			}))
 		}
 		base = remake(tok.RefreshToken)
@@ -264,6 +264,9 @@ type flowData struct {
 	// the Hub's own address, sends the browser back there.
 	Origin string                     `json:"origin,omitempty"`
 	Device *oauth2.DeviceAuthResponse `json:"device,omitempty"`
+	// Grants: extra permissions this flow asks for (grants.go); with a
+	// mailbox, its earlier grants are asked for again too.
+	Grants []string `json:"grants,omitempty"`
 }
 
 type flowRow struct {
@@ -390,10 +393,31 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	for _, g := range req.Grants {
+		if len(cleanGrants([]string{g})) == 0 {
+			return httpx.BadRequest(`grants must be "calendar" or "mailSettings"`)
+		}
+	}
+	grants := cleanGrants(req.Grants)
 	if req.MailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, req.MailboxID)
 		if err != nil || m.Provider != string(kind) {
 			return httpx.NotFound("Mailbox")
+		}
+		// Re-consent keeps the mailbox's other grants.
+		grants = cleanGrants(append(grants, m.Grants...))
+		if kind == provider.KindGmail {
+			// Incremental authorization: the new token covers what was
+			// granted before plus what is asked now.
+			opts = append(opts, oauth2.SetAuthURLParam("include_granted_scopes", "true"))
+		}
+	}
+	if extra := grantExtraScopes(kind, grants); len(extra) > 0 {
+		if kind == provider.KindMicrosoft {
+			// Replaces the consent scope list set above (later options win).
+			opts = append(opts, oauth2.SetAuthURLParam("scope", strings.Join(append(microsoftConsentScopes(), extra...), " ")))
+		} else {
+			oc.Scopes = append(append([]string(nil), oc.Scopes...), extra...)
 		}
 	}
 	state := ids.Token(32)
@@ -401,7 +425,7 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 		state = hostedauth.OAuthState(hosted.ID, hosted.Secret)
 	}
 	verifier := oauth2.GenerateVerifier()
-	data := flowData{Verifier: verifier, ReturnTo: cleanReturnTo(req.ReturnTo), MailboxID: req.MailboxID, RedirectURI: oc.RedirectURL}
+	data := flowData{Verifier: verifier, ReturnTo: cleanReturnTo(req.ReturnTo), MailboxID: req.MailboxID, RedirectURI: oc.RedirectURL, Grants: grants}
 	if a := httpx.AliasHost(r, s.d.Config); a != "" {
 		data.Origin = httpx.Scheme(r, s.d.Config.TrustProxy) + "://" + a
 	}
@@ -489,7 +513,7 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 			oc.RedirectURL = f.data.RedirectURI
 		}
 		kind = provider.KindMicrosoft
-		xopts = append(xopts, oauth2.SetAuthURLParam("scope", strings.Join(microsoftScopes, " ")))
+		xopts = append(xopts, oauth2.SetAuthURLParam("scope", strings.Join(microsoftScopesFor(f.data.Grants), " ")))
 	} else {
 		oc, err = s.googleConfig(ctx, f.data.RedirectURI)
 		kind = provider.KindGmail
@@ -530,7 +554,7 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 			}
 		}
 	}
-	m, err := s.connectOAuthMailbox(ctx, r, f.userID, kind, email, f.data.MailboxID, tok)
+	m, err := s.connectOAuth(ctx, r, f.userID, kind, email, f.data.MailboxID, tok, "", "", f.data.Grants)
 	if err != nil {
 		var he *httpx.Error
 		msg := "Couldn't add the mailbox."
@@ -619,7 +643,7 @@ func (s *Service) fetchEmail(ctx context.Context, tok *oauth2.Token, u string, f
 // connectOAuthMailbox creates the mailbox for an OAuth account or
 // re-authenticates the existing one.
 func (s *Service) connectOAuthMailbox(ctx context.Context, r *http.Request, userID string, kind provider.Kind, email, mailboxID string, tok *oauth2.Token) (*mailboxRow, error) {
-	return s.connectOAuth(ctx, r, userID, kind, email, mailboxID, tok, "", "")
+	return s.connectOAuth(ctx, r, userID, kind, email, mailboxID, tok, "", "", nil)
 }
 
 // connectOAuthMailboxWithIDs is connectOAuthMailbox for a new mailbox with
@@ -630,10 +654,13 @@ func (s *Service) connectOAuthMailboxWithIDs(ctx context.Context, r *http.Reques
 			return m, nil // repeated create
 		}
 	}
-	return s.connectOAuth(ctx, r, userID, kind, email, "", tok, newID, identityID)
+	return s.connectOAuth(ctx, r, userID, kind, email, "", tok, newID, identityID, nil)
 }
 
-func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID string, kind provider.Kind, email, mailboxID string, tok *oauth2.Token, newID, identityID string) (*mailboxRow, error) {
+// grants: the extra permissions the sign-in asked for; the mailbox records
+// those the token lists (an existing mailbox's earlier grants count as asked
+// for, so a reconnect keeps them while the token still has their scopes).
+func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID string, kind provider.Kind, email, mailboxID string, tok *oauth2.Token, newID, identityID string, grants []string) (*mailboxRow, error) {
 	var existing *mailboxRow
 	if mailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, userID, mailboxID)
@@ -660,6 +687,13 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 			tok.RefreshToken = creds.OAuth.RefreshToken
 		}
 		creds.OAuth = tok
+		if grantsPossible(kind) {
+			// Before the credentials: saving them wakes the worker, whose
+			// new adapter then asks for the right scopes.
+			if err := s.setMailboxGrants(ctx, existing, tokenGrants(kind, tok, append(grants, existing.Grants...))); err != nil {
+				return nil, err
+			}
+		}
 		if err := s.saveCredentials(ctx, existing, existing.Config, creds); err != nil {
 			return nil, err
 		}
@@ -681,6 +715,11 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 	if err != nil {
 		return nil, err
 	}
+	if g := tokenGrants(kind, tok, grants); len(g) > 0 && grantsPossible(kind) {
+		if err := s.setMailboxGrants(ctx, m, g); err != nil {
+			return nil, err
+		}
+	}
 	s.securityEvent(ctx, r, userID, "mailbox_added", email)
 	return m, nil
 }
@@ -701,17 +740,20 @@ func (s *Service) hDeviceStart(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	var grants []string
 	if req.MailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, req.MailboxID)
 		if err != nil || m.Provider != string(provider.KindMicrosoft) {
 			return httpx.NotFound("Mailbox")
 		}
+		grants = m.Grants // a reconnect keeps the mailbox's calendar / settings grants
 	}
+	oc.Scopes = microsoftScopesFor(grants)
 	dctx, cancel := context.WithTimeout(s.oauthCtx(ctx), 30*time.Second)
 	defer cancel()
 	// Consent also covers the IMAP doorbell scope; the token redemption keeps
 	// oc.Scopes (Graph only, so the first access token is a Graph token).
-	da, err := oc.DeviceAuth(dctx, oauth2.SetAuthURLParam("scope", strings.Join(microsoftConsentScopes(), " ")))
+	da, err := oc.DeviceAuth(dctx, oauth2.SetAuthURLParam("scope", strings.Join(append(microsoftConsentScopes(), grantExtraScopes(provider.KindMicrosoft, grants)...), " ")))
 	if err != nil {
 		return &httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError,
 			Message: "Microsoft didn't start the sign-in. Check the client ID and tenant.", Err: err}
@@ -722,7 +764,7 @@ func (s *Service) hDeviceStart(w http.ResponseWriter, r *http.Request) error {
 	if da.Interval <= 0 {
 		da.Interval = 5
 	}
-	flowID, err := s.insertFlow(ctx, p.UserID, "microsoft", "", flowData{MailboxID: req.MailboxID, Device: da}, da.Expiry)
+	flowID, err := s.insertFlow(ctx, p.UserID, "microsoft", "", flowData{MailboxID: req.MailboxID, Device: da, Grants: grants}, da.Expiry)
 	if err != nil {
 		return err
 	}
@@ -766,7 +808,7 @@ func (s *Service) pollDeviceFlow(ctx context.Context, r *http.Request, flowID, u
 		_ = s.setFlowStatus(bg, flowID, "error", "", "Couldn't read the mailbox address of this Microsoft account.")
 		return
 	}
-	m, err := s.connectOAuthMailbox(bg, r, userID, provider.KindMicrosoft, email, mailboxID, tok)
+	m, err := s.connectOAuth(bg, r, userID, provider.KindMicrosoft, email, mailboxID, tok, "", "", grantsOfScopes(provider.KindMicrosoft, oc.Scopes))
 	if err != nil {
 		msg := "Couldn't add the mailbox."
 		var he *httpx.Error
