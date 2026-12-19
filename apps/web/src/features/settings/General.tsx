@@ -83,6 +83,8 @@ const SWIPES: Array<{ value: SwipeAction; label: string }> = [
 
 export function ReadingSettings() {
   const s = useSettings();
+  const hub = useSingleton("hub");
+  const has = (c: string) => !!hub?.capabilities.includes(c as never);
   const update = useUpdateSettings();
   const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
   return (
@@ -122,6 +124,19 @@ export function ReadingSettings() {
         <Row label={t("Screener")} description={t("Holds mail from first-time senders until you let them in.")}>
           <Switch checked={s.screener} onChange={(v) => set({ screener: v })} label={t("Screener")} />
         </Row>
+        {has("readReceipts") && (
+          <Row label={t("Read receipts")} description={t("When a sender asks for one. Postern never sends a receipt by itself.")} htmlFor="read-receipts">
+            <select id="read-receipts" className="select select-sm" value={s.readReceipts ?? "ask"} onChange={(e) => set({ readReceipts: e.target.value as AccountSettings["readReceipts"] })}>
+              <option value="ask">{t("Ask me")}</option>
+              <option value="never">{t("Never send")}</option>
+            </select>
+          </Row>
+        )}
+        {has("nudges") && (
+          <Row label={t("Suggest following up on mail without a reply")} description={t("Shows mail you sent a few days ago that nobody answered at the top of your Inbox.")}>
+            <Switch checked={s.nudges !== false} onChange={(v) => set({ nudges: v })} label={t("Suggest following up on mail without a reply")} />
+          </Row>
+        )}
       </Section>
       <Section title={t("Swiping")} description={t("On touch screens and in the phone app. Swiping does nothing with a mouse.")}>
         <Row label={t("Swipe left")} htmlFor="swl">
@@ -159,6 +174,16 @@ export function ReadingSettings() {
         <Row label={t("Send with")} description={s.sendShortcut === "enter" ? t("Enter sends; Shift+Enter starts a new line.") : t("Enter starts a new line.")}>
           <Segmented label={t("Send with")} value={s.sendShortcut} onChange={(v) => set({ sendShortcut: v })} options={[{ value: "mod+enter", label: <Keys keys="mod+enter" /> }, { value: "enter", label: <Keys keys="enter" /> }]} />
         </Row>
+        {has("sendAndArchive") && (
+          <Row label={t("Send and archive")} description={t("Show a Send and archive button when you reply or forward. The conversation is archived once the message has gone out.")}>
+            <Switch checked={!!s.sendAndArchive} onChange={(v) => set({ sendAndArchive: v })} label={t("Send and archive")} />
+          </Row>
+        )}
+        {has("readReceipts") && (
+          <Row label={t("Request read receipts for new messages")} description={t("You can still change it per message under More options.")}>
+            <Switch checked={!!s.requestReadReceipts} onChange={(v) => set({ requestReadReceipts: v })} label={t("Request read receipts for new messages")} />
+          </Row>
+        )}
       </Section>
       <Section title={t("Where your mail is kept")}>
         <Row
