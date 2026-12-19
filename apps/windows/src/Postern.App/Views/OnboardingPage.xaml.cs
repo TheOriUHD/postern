@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Postern.App.Services;
@@ -8,7 +9,11 @@ using Postern.Core.Localization;
 
 namespace Postern.App.Views;
 
-/// <summary>First run: the Hub's address, then the Hub's own sign-in page in a separate window.</summary>
+/// <summary>
+/// First run: "Continue with Postern+" (the hosted Hub; sign-in in the system browser, which hands
+/// back through postern://plus-callback), or "Use my own Hub": the Hub's address, then the Hub's own
+/// sign-in page in a separate window.
+/// </summary>
 public sealed partial class OnboardingPage : UserControl
 {
     private static readonly HttpClient HubHttp = new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
@@ -16,14 +21,129 @@ public sealed partial class OnboardingPage : UserControl
     private SignInWindow? _signIn;
     private CancellationTokenSource? _check;
     private Uri? _hub;
+    private PlusConnectFlow? _plus;
 
     public event Action<Account>? SignedIn;
 
     public OnboardingPage((string Title, string Detail)? message)
     {
         InitializeComponent();
+        PlusMark.Content = new PlusWordmark(28);
+        PlusSubtitle.Text = L10n.Plus("ContinueSubtitle");
+        PlusButton.Content = L10n.Plus("ContinueButton");
+        AutomationProperties.SetName(PlusButton, L10n.Plus("ContinueButton"));
+        PlusCancelButton.Content = L10n.Plus("Cancel");
+        OrText.Text = L10n.Plus("Or");
+        OwnHubButton.Content = L10n.Plus("UseOwnHub");
+        OwnHubTitle.Text = L10n.Plus("UseOwnHub");
         if (message is { } m) Show(InfoBarSeverity.Warning, m.Title, m.Detail);
-        Loaded += (_, _) => HubBox.Focus(FocusState.Programmatic);
+        Loaded += (_, _) => PlusButton.Focus(FocusState.Programmatic);
+        Unloaded += (_, _) => _plus?.Cancel();
+    }
+
+    // ───────────────────────────── Postern+ ──
+
+    private async void OnContinueWithPlus(object sender, RoutedEventArgs e)
+    {
+        if (_plus is not null) return;
+        Message.IsOpen = false;
+        var flow = _plus = PlusConnect.Start();
+        SetPlusBusy(L10n.Plus("Waiting"));
+        try
+        {
+            var outcome = await flow.RunAsync(PlusConnect.OpenInBrowserAsync);
+            switch (outcome)
+            {
+                case PlusSignInOutcome.SignedIn ok:
+                    SetPlusBusy(L10n.Plus("SettingUp"), cancellable: false);
+                    await FinishPlusAsync(ok);
+                    return;
+                case PlusSignInOutcome.Cancelled:
+                    Log.Info("postern+: sign-in cancelled");
+                    break;
+                case PlusSignInOutcome.Failed f:
+                    Log.Info($"postern+: sign-in failed: {f.Error}{(f.Message is null ? "" : " (" + f.Message + ")")}");
+                    var (title, detail) = PlusError(f);
+                    Show(f.Error == PlusSignInError.Denied ? InfoBarSeverity.Informational : InfoBarSeverity.Error, title, detail);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Info("postern+: sign-in: " + ex);
+            Show(InfoBarSeverity.Error, L10n.Plus("NotFinishedTitle"), ex.Message);
+        }
+        finally
+        {
+            PlusConnect.Finished(flow);
+            if (ReferenceEquals(_plus, flow)) _plus = null;
+            SetPlusBusy(null);
+        }
+    }
+
+    /// <summary>Signed in at the Postern+ Hub: keep the account key (unlocked), name the Hub, and open the mail.</summary>
+    private async Task FinishPlusAsync(PlusSignInOutcome.SignedIn ok)
+    {
+        if (ok.AccountKey is { } k)
+        {
+            KeyStore.SetAccountKey(k);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(k);
+            Log.Info("postern+: received the account key");
+        }
+        else
+        {
+            if (!string.IsNullOrEmpty(ok.Auth.SealedAccountKey)) Log.Info("postern+: the sealed account key didn't open with this computer's key");
+            KeyStore.DeleteAccountKey();
+        }
+        var hubName = "";
+        try
+        {
+            hubName = (await new HubClient(HubHttp).GetInfoAsync(ok.Hub, ok.Auth.EdgeHeaders)).Name;
+        }
+        catch (Exception nameError) when (nameError is PosternApiException or HttpRequestException)
+        {
+            Log.Info($"hub name after sign-in: {nameError.Message}");
+        }
+        var account = new Account(ok.Hub, hubName, ok.Auth.Token!, ok.Auth.EdgeHeaders, 0);
+        AccountStore.Save(account);
+        Log.Info($"postern+: signed in to {ok.Hub} as device {ok.Auth.Device.Id}");
+        SignedIn?.Invoke(account);
+    }
+
+    private static (string Title, string Detail) PlusError(PlusSignInOutcome.Failed f) => f.Error switch
+    {
+        PlusSignInError.Denied => (L10n.Plus("DeniedTitle"), L10n.Plus("DeniedDetail")),
+        PlusSignInError.StateMismatch => (L10n.Plus("NotFinishedTitle"), L10n.Plus("StateMismatchDetail")),
+        PlusSignInError.UnknownHub => (L10n.Plus("NotFinishedTitle"), L10n.Plus("UnknownHubDetail")),
+        PlusSignInError.Expired => (L10n.Plus("NotFinishedTitle"), L10n.Plus("ExpiredDetail")),
+        PlusSignInError.Offline => (L10n.Plus("OfflineTitle"), L10n.Plus("OfflineDetail")),
+        PlusSignInError.Timeout => (L10n.Plus("NotFinishedTitle"), L10n.Plus("TimeoutDetail")),
+        _ => (L10n.Plus("NotFinishedTitle"), f.Message ?? ""),
+    };
+
+    private void OnCancelPlus(object sender, RoutedEventArgs e) => _plus?.Cancel();
+
+    /// <summary>The waiting state: a ring, what happens, Cancel; null shows the buttons again.</summary>
+    private void SetPlusBusy(string? text, bool cancellable = true)
+    {
+        var busy = text is not null;
+        PlusWaitingText.Text = text ?? "";
+        PlusWaitingPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        PlusCancelButton.Visibility = busy && cancellable ? Visibility.Visible : Visibility.Collapsed;
+        PlusButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        OwnHubButton.IsEnabled = !busy;
+        ContinueButton.IsEnabled = !busy && !IsBusy && HubBox.Text.Trim().Length > 0;
+        HubBox.IsEnabled = !busy && !IsBusy;
+        if (busy && cancellable) PlusCancelButton.Focus(FocusState.Programmatic);
+    }
+
+    // ───────────────────────────── your own Hub ──
+
+    private void OnShowOwnHub(object sender, RoutedEventArgs e)
+    {
+        OwnHubButton.Visibility = Visibility.Collapsed;
+        OwnHubPanel.Visibility = Visibility.Visible;
+        HubBox.Focus(FocusState.Programmatic);
     }
 
     private void OnHubTextChanged(object sender, TextChangedEventArgs e)
@@ -50,6 +170,7 @@ public sealed partial class OnboardingPage : UserControl
         HubBox.IsEnabled = text is null;
         ContinueButton.IsEnabled = text is null && HubBox.Text.Trim().Length > 0;
         CancelButton.Visibility = cancellable ? Visibility.Visible : Visibility.Collapsed;
+        PlusButton.IsEnabled = text is null;
     }
 
     private void Show(InfoBarSeverity severity, string title, string detail)

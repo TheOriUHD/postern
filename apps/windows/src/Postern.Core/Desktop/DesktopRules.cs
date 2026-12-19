@@ -59,25 +59,27 @@ public static class DesktopRules
     /// <param name="Compose">--compose (jump list "New message", tray menu).</param>
     /// <param name="Inbox">--inbox (jump list "Inbox").</param>
     /// <param name="Background">--background: started with Windows; stay in the tray.</param>
-    public sealed record LaunchRequest(string? Mailto, bool Compose, bool Inbox, bool Background)
+    /// <param name="PlusCallback">postern://plus-callback?…: the browser finishing a Postern+ sign-in.</param>
+    public sealed record LaunchRequest(string? Mailto, bool Compose, bool Inbox, bool Background, string? PlusCallback = null)
     {
-        public bool IsEmpty => Mailto is null && !Compose && !Inbox && !Background;
+        public bool IsEmpty => Mailto is null && !Compose && !Inbox && !Background && PlusCallback is null;
     }
 
     /// <summary>Reads the switches Postern itself puts on command lines; everything else is ignored.</summary>
     public static LaunchRequest ParseLaunch(IEnumerable<string> args)
     {
-        string? mailto = null;
+        string? mailto = null, plus = null;
         bool compose = false, inbox = false, background = false;
         foreach (var raw in args)
         {
             var a = raw.Trim().Trim('"');
             if (a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) mailto ??= a;
+            else if (Auth.PlusSignIn.IsCallback(a)) plus ??= a;
             else if (a.Equals("--compose", StringComparison.OrdinalIgnoreCase)) compose = true;
             else if (a.Equals("--inbox", StringComparison.OrdinalIgnoreCase)) inbox = true;
             else if (a.Equals("--background", StringComparison.OrdinalIgnoreCase)) background = true;
         }
-        return new LaunchRequest(mailto, compose, inbox, background);
+        return new LaunchRequest(mailto, compose, inbox, background, plus);
     }
 
     /// <summary>Splits a Windows command line (CommandLineToArgvW rules for quotes and backslashes).</summary>

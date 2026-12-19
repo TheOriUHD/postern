@@ -132,6 +132,7 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app
 ; Written by Postern itself at start (Services/Desktop/Registration.cs); listed here so that uninstalling
 ; removes them even when "Postern.exe --unregister" can't run.
 Root: HKCU; Subkey: "Software\Classes\Postern.mailto"; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\Classes\postern"; Flags: uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\Postern"; Flags: uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: none; ValueName: "Postern"; Flags: uninsdeletevalue dontcreatekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Postern"; Flags: uninsdeletevalue dontcreatekey
@@ -268,6 +269,7 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   { The notification activator: Postern.exe --unregister removes it; these are its keys in case it couldn't. }
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Postern.mailto');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\postern');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Postern');
   RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'Postern');
   RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Postern');
