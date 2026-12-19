@@ -274,7 +274,7 @@ public sealed partial class MailPage : UserControl
                 foreach (var f in state.FoldersOf(mb.Id))
                 {
                     var depth = Math.Max(0, f.Path.Count(c => c == '/'));
-                    var showUnread = f.Role is FolderRoles.Inbox or FolderRoles.Custom or FolderRoles.Important;
+                    var showUnread = FolderRoles.ShowsUnread(f.Role);
                     items.Add(new NavItem
                     {
                         Kind = NavKind.Folder, Key = "folder:" + f.Id, MailboxId = mb.Id, Label = f.Name, Title = $"{f.Name} · {mb.Email}",

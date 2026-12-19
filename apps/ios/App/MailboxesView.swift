@@ -66,7 +66,7 @@ struct MailboxesView: View {
                     ForEach(store.folderTree(mailbox: mailbox.id), id: \.folder.id) { entry in
                         let f = entry.folder
                         if f.role == .custom && !f.hidden && f.selectable {
-                            link(.folder(f.id), count: f.unreadCount) {
+                            link(.folder(f.id), count: f.role.showsUnreadCount ? f.unreadCount : 0) {
                                 Label(f.name, systemImage: "folder")
                                     .padding(.leading, CGFloat(entry.depth) * 14)
                             }

@@ -39,7 +39,7 @@ import { hubStatusText } from "../../lib/hubStatus";
 import { formatCount, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useQueueAttention } from "../settings/ruleQueueCount";
-import { buildTree, footerStatus, foldersByMailbox, outboxSummary, placeFitsSpace, viewCount, type NavCount } from "./sidebarModel";
+import { buildTree, folderShowsUnread, footerStatus, foldersByMailbox, outboxSummary, placeFitsSpace, viewCount, type NavCount } from "./sidebarModel";
 
 const VIEW_ICONS: Record<string, ReactNode> = {
   inbox: <Inbox />,
@@ -142,7 +142,7 @@ const ROLE_ICON: Partial<Record<Folder["role"], ReactNode>> = {
   starred: <Star />,
 };
 
-const folderCount = (f: Folder): NavCount => (f.role === "spam" || f.role === "drafts" || f.role === "trash" || !f.unreadCount ? null : { kind: "unread", n: f.unreadCount });
+const folderCount = (f: Folder): NavCount => (!folderShowsUnread(f.role) || !f.unreadCount ? null : { kind: "unread", n: f.unreadCount });
 
 const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, currentView, currentMailbox, onNavigate }: { mb: Mailbox; folders: readonly Folder[]; inboxUnread: number; currentView: string; currentMailbox?: string; onNavigate: () => void }) {
   const key = `mc-mb-open-${mb.id}`;

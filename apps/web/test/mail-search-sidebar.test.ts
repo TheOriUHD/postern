@@ -1,7 +1,7 @@
 import type { Counts, Folder } from "@postern/protocol";
 import { describe, expect, it } from "vitest";
 import { enterAction, highlightParts, resultCount, searchBoxValue, searchTerms, wordPrefixScore } from "../src/features/mail/searchModel";
-import { buildTree, footerStatus, outboxRows, outboxSummary, placeFitsSpace, viewCount } from "../src/features/mail/sidebarModel";
+import { buildTree, folderShowsUnread, footerStatus, outboxRows, outboxSummary, placeFitsSpace, viewCount } from "../src/features/mail/sidebarModel";
 
 describe("search box", () => {
   const items = [
@@ -99,5 +99,12 @@ describe("sidebar", () => {
     expect(placeFitsSpace({ view: "folder:f2", spaceMailboxIds: ["m2"], folderMailbox })).toBe(true);
     expect(placeFitsSpace({ view: "inbox", mailbox: "m1", spaceMailboxIds: ["m2"], folderMailbox })).toBe(false);
     expect(placeFitsSpace({ view: "inbox", spaceMailboxIds: null, folderMailbox })).toBe(true);
+  });
+});
+
+describe("folderShowsUnread", () => {
+  it("counts mail still to read, not Sent, Drafts, Archive, Trash, Spam or All Mail", () => {
+    for (const r of ["inbox", "custom", "important", "starred"] as const) expect(folderShowsUnread(r)).toBe(true);
+    for (const r of ["sent", "drafts", "archive", "trash", "spam", "all"] as const) expect(folderShowsUnread(r)).toBe(false);
   });
 });

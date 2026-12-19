@@ -161,6 +161,11 @@ public static class FolderRoles
 {
     public const string Inbox = "inbox", Sent = "sent", Drafts = "drafts", Archive = "archive", Trash = "trash",
         Spam = "spam", All = "all", Important = "important", Starred = "starred", Custom = "custom";
+
+    /// <summary>Whether a folder of this role shows its unread count in the sidebar, the same in
+    /// every app: mail still to read (Inbox, own folders, Important, Starred), not stores of old
+    /// or unwanted mail (Sent, Drafts, Archive, Trash, Spam, All Mail).</summary>
+    public static bool ShowsUnread(string role) => role is Inbox or Custom or Important or Starred;
 }
 
 public sealed record Folder
