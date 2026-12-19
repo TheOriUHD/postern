@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"net/textproto"
 	"testing"
 	"time"
 
@@ -291,5 +292,38 @@ func TestSnoozeWakesUnreadInInbox(t *testing.T) {
 	}
 	if !kinds[provider.OpMoveToInbox] || !kinds[provider.OpSetSeen] {
 		t.Fatalf("provider ops: %+v", f.acct.Ops())
+	}
+}
+
+// Out-of-office and other automatic replies don't answer the message: the
+// follow-up stays.
+func TestFollowUpSurvivesAutoReplies(t *testing.T) {
+	f := newCmdFixture(t, imapAccount("me@example.com"))
+	e := f.e
+	at := store_fmt(e.clock.now().Add(24 * time.Hour))
+	e.mustOK(e.exec(userA, mailapi.Command{ID: "f1", Type: "thread.followUp", ThreadIDs: []string{f.thread}, At: &at}))
+	e.clock.advance(time.Minute)
+	f.acct.Deliver("INBOX", msg("oof1@x", "Automatic reply: Re: Topic", addr("Ann", "ann@x.com"), e.clock.now(), replyTo("t2@x", "t1@x"),
+		func(m *provider.Message) {
+			if m.Headers == nil {
+				m.Headers = textproto.MIMEHeader{}
+			}
+			m.Headers.Set("Auto-Submitted", "auto-replied")
+		}))
+	e.clock.advance(time.Minute)
+	// No headers passed on (some providers): the subject tells.
+	f.acct.Deliver("INBOX", msg("oof2@x", "Abwesenheitsnotiz: Re: Topic", addr("Ben", "ben@x.com"), e.clock.now(), replyTo("t2@x", "t1@x")))
+	e.clock.advance(time.Minute)
+	f.acct.Deliver("INBOX", msg("ndr@x", "Undeliverable: Re: Topic", addr("", "MAILER-DAEMON@x.com"), e.clock.now(), replyTo("t2@x", "t1@x")))
+	e.sync(f.mbx.ID)
+	if got := e.threads(userA, "followups"); len(got) != 1 || got[0].FollowUpAt != at {
+		t.Fatalf("an automatic reply cancelled the follow-up: %s", jsonOf(got))
+	}
+	// A real reply still does.
+	e.clock.advance(time.Minute)
+	f.acct.Deliver("INBOX", msg("t3@x", "Re: Topic", addr("Ann", "ann@x.com"), e.clock.now(), replyTo("t2@x", "t1@x")))
+	e.sync(f.mbx.ID)
+	if got := e.threads(userA, "followups"); len(got) != 0 {
+		t.Fatalf("a real reply should cancel the follow-up: %s", jsonOf(got))
 	}
 }

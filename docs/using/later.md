@@ -133,7 +133,8 @@ Conversations with a reminder are listed in **Follow-ups** and show a bell in li
 conversation header says **Follow-up …** with the time.
 
 **When a reply arrives** in the conversation after you set the reminder, the reminder is removed
-by itself, and nothing happens at the time.
+by itself, and nothing happens at the time. Automatic replies don't count: an out-of-office
+message, an auto-reply or a delivery report keeps the reminder.
 
 **When the time comes without a reply,** the Hub moves the conversation back to the Inbox (also
 at the provider, if it was archived), puts it at the top, and sends a notification **No reply yet:
