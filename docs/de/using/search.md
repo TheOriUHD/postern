@@ -19,12 +19,54 @@ Klicke oben in der Liste in das Suchfeld oder drücke `/`. Tippe deine Suche ein
 Während du tippst, schlägt Postern Kontakte, Ordner, Tags und Operatoren vor. Wähle mit den
 Pfeiltasten einen Vorschlag aus und vervollständige ihn mit `Tab`; `Enter` sucht genau nach dem,
 was du getippt hast, außer du hast einen Vorschlag ausgewählt. Bei leerem Feld zeigt die Liste
-deine letzten sechs **Letzten Suchen** (nur in diesem Browser gespeichert). Die Befehlspalette
+deine letzten acht **Letzten Suchen** (nur auf diesem Gerät gespeichert; **Löschen** entfernt
+sie). Die Befehlspalette
 (`⌘K` / `Ctrl+K`) bietet außerdem **E-Mails durchsuchen nach „…"** an.
 
-Die Ergebnisse sind Unterhaltungen, die neueste zuerst. Die gesuchten Wörter sind in Absender,
-Betreff und Vorschau hervorgehoben. Die Liste lädt je 50 Einträge; die Anzahl zeigt **50+
-Ergebnisse**, solange sich noch mehr laden lassen.
+Die Ergebnisse sind Unterhaltungen, die neueste zuerst. Die gesuchten Wörter sind in Betreff und
+Vorschau hervorgehoben (nur die Wörter selbst, keine Operatoren und keine ausgeschlossenen
+`-Wörter`). Die Liste lädt je 50 Einträge; die Anzahl zeigt **50+ Ergebnisse**, solange sich
+noch mehr laden lassen.
+
+Enthält deine Suche Wörter und findet mehr als eine Handvoll Unterhaltungen, kommen die besten
+Treffer zuerst als **Top-Treffer** (ein Treffer im Betreff zählt am meisten, dann die Personen,
+dann Text und Anhänge), danach **Alle Ergebnisse**, die neuesten zuerst.
+
+### Filter
+
+Unter dem Suchfeld fügen Filter-Schaltflächen Operatoren für dich ein, du musst sie dir also
+nicht merken: **Von**, **An**, **Datum** (letzte Woche, letzter Monat, letztes Jahr oder ein
+Zeitraum deiner Wahl), **Mit Anhang** (beliebig, oder PDFs, Dokumente, Tabellen, Präsentationen
+oder Bilder), **Ungelesen**, **Ordner** und **Postfach**. Ein aktiver Filter zeigt seinen Wert;
+entfernst du ihn, verschwindet sein Operator aus der Suche.
+
+### Auf dem Server suchen
+
+Am Ende der Ergebnisse fragt **Auf dem Server suchen** deine Mail-Anbieter selbst (IMAP SEARCH,
+Gmail, Microsoft, JMAP) nach denselben Wörtern, Absendern, Empfängern, Betreffs und Daten. Das
+hilft bei Mail, die deine Kopie noch nicht durchsuchen kann: alte Nachrichten, deren Text nie
+heruntergeladen wurde, oder ein Postfach, das noch synchronisiert. Was dabei gefunden wird,
+erscheint unter **Auf dem Server gefunden** und bleibt erhalten: Es öffnet sich wie jede andere
+Unterhaltung, und sein Text wird durchsuchbar. Ein Postfach, dessen Anbieter nicht suchen kann
+oder nicht geantwortet hat, wird unter den Ergebnissen genannt.
+
+### Gespeicherte Suchen
+
+**Suche speichern** (neben den Ergebnissen) legt die Suche unter einem Namen im Abschnitt
+**Gespeicherte Suchen** der Seitenleiste ab, mit der Zahl ungelesener Unterhaltungen, auf allen
+Geräten. Eine gespeicherte Suche ist ein lebender Ordner: Sie zeigt immer alle Mail, die gerade
+passt (wie die intelligenten Postfächer von Apple Mail oder die Suchordner von Outlook). Mit
+einem Rechtsklick (auf iPhone und iPad lange drücken) kannst du sie umbenennen, ihre Suche
+ändern, löschen oder stattdessen als Tab im
+[aufgeteilten Posteingang](inbox.md#aufgeteilter-posteingang) zeigen.
+
+### Anhänge
+
+**Anhänge** in der Seitenleiste listet alle Dateien deiner Mail aus allen Postfächern auf, die
+neuesten zuerst. Filtere nach Art (Bilder, PDFs, Dokumente, Tabellen, Präsentationen, Archive),
+nach Absender oder nach Dateiname. Öffne oder sichere eine Datei, leite sie in einer neuen
+Nachricht weiter oder springe zur Nachricht, mit der sie kam. Bilder aus Signaturen und Logos
+fehlen, ebenso Papierkorb und Spam.
 
 ## Was eine Suche abdeckt
 
@@ -54,7 +96,7 @@ Papierkorb und Spam bleiben außen vor, außer die Abfrage verlangt sie mit `in:
 
 | Du tippst | Findet |
 |---|---|
-| `invoice` | Nachrichten mit einem Wort, das mit „invoice" beginnt (invoice, invoices, invoiced), im Betreff, im Namen oder in der Adresse des Absenders, bei den Empfängern, im Text oder in einem Anhangsnamen. |
+| `invoice` | Nachrichten mit einem Wort, das mit „invoice" beginnt (invoice, invoices, invoiced), im Betreff, im Namen oder in der Adresse des Absenders, bei den Empfängern, im Text, in einem Anhangsnamen oder im Text eines Anhangs (PDF, Word, Excel, PowerPoint, OpenDocument und Textdateien). |
 | `invoice march` | Nachrichten, die beide Wörter enthalten, irgendwo. |
 | `"march invoice"` | Genau diese Wortfolge. In Anführungszeichen ist `\"` ein Anführungszeichen und `\\` ein Backslash. |
 
@@ -91,6 +133,7 @@ kommt in Anführungszeichen: `subject:"quarterly report"`.
 | `cc:` | Ein Cc-Empfänger. | `cc:carla@example.com` |
 | `bcc:` | Ein Bcc-Empfänger (nur bei von dir gesendeter Mail sichtbar). | `bcc:me@example.com` |
 | `subject:` | Der Betreff enthält den Wert (irgendwo in einem Wort). | `subject:invoice`, `subject:"Q3 report"` |
+| `body:` | Nur der Text der Nachricht enthält das Wort oder die Wortfolge (nicht Betreff, Personen oder Anhänge). | `body:passwort`, `body:"bis bald"` |
 | `filename:` | Ein Anhangsname enthält den Wert. | `filename:pdf`, `filename:contract` |
 | `list:` | Die Mailinglisten-ID (Header `List-Id`) enthält den Wert; spitze Klammern werden ignoriert. | `list:news.example.com` |
 
@@ -99,7 +142,7 @@ kommt in Anführungszeichen: `subject:"quarterly report"`.
 | Operator | Werte (Aliase in Klammern) |
 |---|---|
 | `is:` | `unread`, `read`, `starred` (`flagged`), `pinned`, `muted`, `vip`, `snoozed`, `answered` (`replied`), `draft` |
-| `has:` | `attachment` (`attachments`), `invite` (`invites`, eine Kalendereinladung), `link` (`links`) |
+| `has:` | `attachment` (`attachments`), `pdf`, `document` (`doc`: Word, OpenDocument, RTF, Pages), `spreadsheet` (`sheet`: Excel, OpenDocument, CSV, Numbers), `presentation` (`slides`: PowerPoint, OpenDocument, Keynote), `image` (`picture`), `invite` (`invites`, eine Kalendereinladung), `link` (`links`) |
 | `category:` | `people` (`person`, `primary`), `notifications` (`notification`), `newsletters` (`newsletter`): der Abschnitt im [aufgeteilten Posteingang](inbox.md#aufgeteilter-posteingang) |
 
 Beispiele: `is:unread has:attachment`, `is:vip -is:read`, `category:newsletters older_than:1m`.
@@ -167,16 +210,17 @@ oder 5M)**.
 
 ## Wo die Suche läuft
 
-Postern sendet deine Suche nie an den Mail-Anbieter. Es durchsucht die Kopie deiner Mail, mit der
-die App verbunden ist:
+Postern durchsucht die Kopie deiner Mail, mit der die App verbunden ist. An den Mail-Anbieter geht
+deine Suche nur, wenn du **Auf dem Server suchen** wählst.
 
 | App | Durchsucht |
 |---|---|
 | Web-App | Die Kopie deiner Mail auf dem Hub. |
 | Desktop- und Handy-Apps | Die eigene Kopie der App auf dem Gerät. Das funktioniert auch, wenn der Hub nicht erreichbar ist. |
 
-Der Volltextindex enthält Betreff, Absender, Empfänger, Anhangsnamen und die ersten 256 KB des
-Textes jeder Nachricht. Solange der Inhalt einer Nachricht nicht heruntergeladen ist, wird nur
+Der Volltextindex enthält Betreff, Absender, Empfänger, Anhangsnamen, die ersten 256 KB des
+Textes jeder Nachricht und bis zu 256 KB Text aus ihren Anhängen (64 KB je Datei; Dateien über
+25 MB, verschlüsselte PDFs und Bilder werden nicht gelesen). Solange der Inhalt einer Nachricht nicht heruntergeladen ist, wird nur
 ihre erste Zeile indexiert. Der Hub lädt Inhalte der letzten 30 Tage vorab herunter
 (`POSTERN_BODY_CACHE_DAYS`, siehe [Konfiguration](../configuration.md)); ältere Inhalte werden
 heruntergeladen, wenn du die Nachricht öffnest, und sind ab dann durchsuchbar. Suchen nach
@@ -195,5 +239,6 @@ synchronisiert ist.
   (außer mit `subject:`, `from:`, `to:` und `filename:`, die überall im Wort treffen).
 - Nur die ersten 256 KB des Nachrichtentextes werden durchsucht.
 - Mail, die noch nicht synchronisiert ist (ein Postfach lädt noch), wird nicht gefunden.
-- Suchen werden nicht auf deinem Hub gespeichert; letzte Suchen bleiben im Browser oder in der
-  App.
+- Letzte Suchen bleiben auf dem Gerät. Gespeicherte Suchen liegen auf deinem Hub.
+- Text in Anhängen wird nur aus Dateien gelesen, die der Hub (oder die App) heruntergeladen hat;
+  große Anhänge, die erst beim Öffnen geladen werden, sind über ihren Namen auffindbar.

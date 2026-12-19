@@ -17,13 +17,49 @@ Click the search box at the top of the list, or press `/`. Type, then press `Ent
 
 While you type, Postern suggests contacts, folders, tags and operators. Use the arrow keys to
 highlight one and `Tab` to complete it; `Enter` searches for exactly what you typed unless you
-highlighted a suggestion. With an empty box, the list shows your last six **Recent searches**
-(kept in this browser only). The command palette (`⌘K` / `Ctrl+K`) also offers **Search mail
+highlighted a suggestion. With an empty box, the list shows your last eight **Recent searches**
+(kept on this device only; **Clear** removes them). The command palette (`⌘K` / `Ctrl+K`) also offers **Search mail
 for "…"**.
 
 Results are conversations, newest first. The words you searched for are highlighted in the
-sender, subject and preview. The list loads 50 at a time; the count says **50+ results** while
-more can be loaded.
+subject and preview (only the words themselves, not operators or excluded `-words`). The list
+loads 50 at a time; the count says **50+ results** while more can be loaded.
+
+When your search has words in it and finds more than a handful of conversations, the best
+matches come first as **Top results** (a match in the subject counts most, then the people,
+then the text and attachments), followed by **All results**, newest first.
+
+### Filters
+
+Under the search box, filter buttons add operators for you, so you don't have to remember them:
+**From**, **To**, **Date** (past week, month or year, or a range you pick), **Has attachment**
+(any, or PDFs, documents, spreadsheets, presentations or pictures), **Unread**, **Folder** and
+**Mailbox**. A filter in use shows its value; clear it to take its operator out of the query.
+
+### Search on server
+
+At the end of the results, **Search on server** asks your mail providers themselves (IMAP
+SEARCH, Gmail, Microsoft, JMAP) for the same words, sender, recipient, subject and dates. Use it
+for mail your copy can't search yet: old messages whose text was never downloaded, or a mailbox
+that is still syncing. What it finds appears under **Found on the server** and is kept, so it
+opens like any other conversation and its text becomes searchable. A mailbox whose provider
+can't search, or didn't answer, is named under the results.
+
+### Saved searches
+
+**Save search** (next to the results) keeps the query under a name in the sidebar's **Saved
+searches** section, with its number of unread conversations, on every device. A saved search
+is a live folder: it always shows all mail that matches now (like Apple Mail's smart mailboxes
+or Outlook's search folders). Right-click one (long-press on iPhone and iPad) to rename it,
+change its search, delete it, or show it as a tab of the [split inbox](inbox.md#split-inbox)
+instead.
+
+### Attachments
+
+**Attachments** in the sidebar lists every file in your mail, across all mailboxes, newest
+first. Filter it by kind (pictures, PDFs, documents, spreadsheets, presentations, archives),
+by sender or by file name. Open or save a file, forward it in a new message, or jump to the
+message it came with. Pictures in signatures and logos are left out, and so are Trash and Spam.
 
 ## What a search covers
 
@@ -50,7 +86,7 @@ Trash and Spam are left out unless the query asks for them with `in:trash` or `i
 
 | You type | Matches |
 |---|---|
-| `invoice` | Messages with a word starting with "invoice" (invoice, invoices, invoiced) in the subject, the sender's name or address, the recipients, the text or an attachment name. |
+| `invoice` | Messages with a word starting with "invoice" (invoice, invoices, invoiced) in the subject, the sender's name or address, the recipients, the text, an attachment name or the text inside an attachment (PDF, Word, Excel, PowerPoint, OpenDocument and text files). |
 | `invoice march` | Messages containing both words, anywhere. |
 | `"march invoice"` | The exact phrase. Inside quotes, `\"` is a quote and `\\` a backslash. |
 
@@ -86,6 +122,7 @@ report"`.
 | `cc:` | A Cc recipient. | `cc:carla@example.com` |
 | `bcc:` | A Bcc recipient (only visible on mail you sent). | `bcc:me@example.com` |
 | `subject:` | The subject contains the value (anywhere in a word). | `subject:invoice`, `subject:"Q3 report"` |
+| `body:` | Only the message's text contains the word or phrase (not the subject, the people or attachments). | `body:password`, `body:"see you"` |
 | `filename:` | An attachment name contains the value. | `filename:pdf`, `filename:contract` |
 | `list:` | The mailing-list ID (`List-Id` header) contains the value; angle brackets are ignored. | `list:news.example.com` |
 
@@ -94,7 +131,7 @@ report"`.
 | Operator | Values (aliases in brackets) |
 |---|---|
 | `is:` | `unread`, `read`, `starred` (`flagged`), `pinned`, `muted`, `vip`, `snoozed`, `answered` (`replied`), `draft` |
-| `has:` | `attachment` (`attachments`), `invite` (`invites`, a calendar invitation), `link` (`links`) |
+| `has:` | `attachment` (`attachments`), `pdf`, `document` (`doc`: Word, OpenDocument, RTF, Pages), `spreadsheet` (`sheet`: Excel, OpenDocument, CSV, Numbers), `presentation` (`slides`: PowerPoint, OpenDocument, Keynote), `image` (`picture`), `invite` (`invites`, a calendar invitation), `link` (`links`) |
 | `category:` | `people` (`person`, `primary`), `notifications` (`notification`), `newsletters` (`newsletter`): the [split inbox](inbox.md#split-inbox) section |
 
 Examples: `is:unread has:attachment`, `is:vip -is:read`, `category:newsletters older_than:1m`.
@@ -160,16 +197,17 @@ Error: **Invalid size "huge" for larger: (use e.g. 500K or 5M)**.
 
 ## Where the search runs
 
-Postern never sends your search to the mail provider. It searches the copy of your mail that the
-app is connected to:
+Postern searches the copy of your mail that the app is connected to. Your search goes to the mail
+provider only when you choose **Search on server**.
 
 | App | Searches |
 |---|---|
 | Web app | The Hub's copy of your mail. |
 | Desktop and phone apps | The app's own copy on the device. This also works when the Hub is unreachable. |
 
-The full text index holds the subject, sender, recipients, attachment names and the first 256 KB
-of each message's text. Until a message's body has been downloaded, only its first line is
+The full text index holds the subject, sender, recipients, attachment names, the first 256 KB
+of each message's text, and up to 256 KB of text from inside its attachments (64 KB per file;
+files over 25 MB, encrypted PDFs and pictures are not read). Until a message's body has been downloaded, only its first line is
 indexed. The Hub downloads bodies ahead of time for the last 30 days
 (`POSTERN_BODY_CACHE_DAYS`, see [Configuration](../configuration.md)); older bodies are
 downloaded when you open the message, and become searchable then. Searches on sender, subject,
@@ -187,4 +225,6 @@ dates, size and the other operators cover every message that has synced.
   (except with `subject:`, `from:`, `to:` and `filename:`, which match anywhere).
 - Only the first 256 KB of a message's text is searched.
 - Mail that has not synced yet (a mailbox still downloading) is not found.
-- Searches are not saved on your Hub; recent searches stay in the browser or app.
+- Recent searches stay on the device. Saved searches are kept on your Hub.
+- Text inside attachments is read only from files the Hub (or the app) has downloaded; large
+  attachments that are fetched only when you open them are searchable by name.
