@@ -29,6 +29,8 @@ import { buildMenu, type MenuState } from "./menu";
 import { goHistory, installNavigationGuards, openExternal } from "./navigation";
 import { applyQuickCompose, applyTrayOption, launchedHidden, noteStillRunning, onOptionsChanged } from "./options";
 import { mailtoFromArgv, sameOrigin } from "./policy";
+import { isPlusCallback, plusCallbackFromArgv, plusFailureMessage } from "./plus-policy";
+import { deliverPlusCallback } from "./plus-sign-in";
 import { deliverMailto, flushPendingMailto, isLive, reveal, routeMailto, sendCommand, watchDelivery } from "./routing";
 import { hardenSession, registerLocalScheme, serveLocalPages } from "./security";
 import { enqueue, hideOnClose, quitWhenAllWindowsClosed, retarget, themeChoice } from "./shell-policy";
@@ -102,6 +104,28 @@ function showApp(): void {
   } else if (state.signInWindow && !state.signInWindow.isDestroyed()) reveal(state.signInWindow, { steal: true });
   else reveal(openConnectWindow({ keepNotice: true }), { steal: true });
 }
+
+/**
+ * postern://plus-callback from the browser (the Postern+ sign-in): to the sign-in waiting for
+ * it, which the connect screen shows. When none waits (Postern was quit meanwhile, or the link
+ * was opened again), it can't be used: the app says so instead of doing nothing.
+ */
+function handlePlusLink(url: string): void {
+  if (deliverPlusCallback(url)) {
+    const win = state.connectWindow;
+    if (win && !win.isDestroyed()) reveal(win, { steal: true });
+    return;
+  }
+  if (appOpen()) {
+    showApp();
+    return;
+  }
+  const m = plusFailureMessage("stateMismatch");
+  reveal(openConnectWindow({ notice: { kind: "warn", title: m.title, detail: m.detail } }), { steal: true });
+}
+
+/** A postern://plus-callback that arrived before the app was ready (it launched the app). */
+let launchPlusLink: string | undefined;
 
 // The check asks the system; menus are rebuilt often, so remember the answer for a moment.
 let defaultMailApp = { value: false, at: 0 };
@@ -187,6 +211,11 @@ function start(): void {
   // macOS delivers mailto: links (and launches) through open-url; register early.
   app.on("open-url", (e, url) => {
     e.preventDefault();
+    if (isPlusCallback(url)) {
+      if (app.isReady()) handlePlusLink(url);
+      else launchPlusLink = url;
+      return;
+    }
     if (/^mailto:/i.test(url)) {
       if (app.isReady()) routeMailto(url);
       else enqueue(state.pendingMailto, url, Date.now(), 5);
@@ -195,6 +224,12 @@ function start(): void {
 
   // Windows/Linux: a second launch (e.g. clicking a mailto: link) lands here.
   app.on("second-instance", (_e, args) => {
+    const plus = plusCallbackFromArgv(args);
+    if (plus) {
+      if (app.isReady()) handlePlusLink(plus);
+      else launchPlusLink = plus;
+      return;
+    }
     const mailto = mailtoFromArgv(args);
     if (mailto) routeMailto(mailto);
     else showApp();
@@ -321,8 +356,14 @@ function start(): void {
 
     const launchMailto = mailtoFromArgv(process.argv);
     if (launchMailto) enqueue(state.pendingMailto, launchMailto, Date.now(), 5);
+    launchPlusLink ??= plusCallbackFromArgv(process.argv);
     await openLastHub();
     if (state.appOrigin && state.primary) flushPendingMailto(state.primary);
+    if (launchPlusLink) {
+      const link = launchPlusLink;
+      launchPlusLink = undefined;
+      handlePlusLink(link);
+    }
     setupUpdater();
     console.log(`[desktop] ready (default mail app: ${isDefaultCached(true)})`);
   });

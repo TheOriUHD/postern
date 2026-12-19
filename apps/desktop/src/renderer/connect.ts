@@ -29,6 +29,7 @@ const modeOption = $("mode-option");
 const throughHub = $("through-hub") as HTMLInputElement;
 const throughHubHint = $("through-hub-hint");
 const devHint = $("dev-hint");
+const plusBtn = $("plus-sign-in") as HTMLButtonElement;
 
 let state: LocalState | null = null;
 let busy = false;
@@ -61,6 +62,7 @@ function setBusy(on: boolean, label?: string): void {
   connectBtn.disabled = on;
   input.readOnly = on;
   embeddedBtn.disabled = on;
+  plusBtn.disabled = on;
   throughHub.disabled = on || !state?.direct.available;
   if (on && label) show("info", label);
   if (!on) progressActions.hidden = true;
@@ -133,6 +135,31 @@ async function connect(raw: string, allowInsecure = false, modeOverride?: Connec
     input.focus();
   } finally {
     setBusy(false);
+  }
+}
+
+/**
+ * "Continue with Postern+": the browser opens the Postern+ sign-in; the app waits for it to come
+ * back (with "Cancel"), then opens the user's Hub the way the checkbox below says.
+ */
+async function connectPlus(): Promise<void> {
+  if (busy) return;
+  clearStatus();
+  setBusy(true, "Waiting for you to sign in in your browser…");
+  try {
+    const res = await api.plusSignIn(chosenMode());
+    if (!res.ok) {
+      if (res.code === "cancelled") clearStatus();
+      else show(res.code === "sign_in_cancelled" ? "info" : "error", res.title, res.detail, { raw: res.raw });
+    }
+    // On success the main process opens the app and closes this window.
+  } catch (err) {
+    console.error(err);
+    show("error", "Something went wrong", "Postern couldn't finish signing in. Try again; if this keeps happening, quit Postern and open it again.", { raw: String(err) });
+  } finally {
+    setBusy(false);
+    // Whatever the error says is about Postern+, not the address field.
+    input.removeAttribute("aria-invalid");
   }
 }
 
@@ -240,6 +267,7 @@ dismiss.addEventListener("click", () => {
   input.select();
 });
 embeddedBtn.addEventListener("click", () => void startEmbedded());
+plusBtn.addEventListener("click", () => void connectPlus());
 docsBtn.addEventListener("click", () => {
   if (state) api.openLink(state.docsUrl);
 });

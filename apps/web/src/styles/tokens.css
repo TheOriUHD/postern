@@ -20,6 +20,8 @@
   --surface-2: #f0f1f4;
   --raised: #ffffff;
   --ink: #17181c;
+  /* The plus of the Postern+ wordmark (darker on light backgrounds, for contrast). */
+  --plus-yellow: #b38600;
   --ink-2: #3b3d45;
   /* Both text greys keep 4.5:1 on every surface, the canvas included (small labels use them),
      and stay a clear step apart (about 6:1 and 4.5:1 on the canvas), so there are three text levels. */
@@ -114,6 +116,7 @@
   --surface-2: #1b1c21;
   --raised: #212228;
   --ink: #ececf0;
+  --plus-yellow: #f5c518;
   --ink-2: #c5c7ce;
   --muted: #9c9ea8;
   --faint: #8d8f99;

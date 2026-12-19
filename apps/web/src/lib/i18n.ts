@@ -10,6 +10,8 @@
  * Table values that are shown later through t(table[x]) are marked with N_("…") so that the
  * extraction (scripts/i18n-scan.mjs) and the completeness test see them.
  */
+import { plusDe } from "./locales/plus";
+
 type Catalog = Record<string, string>;
 
 export type Language = "en" | "de";
@@ -20,6 +22,8 @@ export const LANGUAGES: ReadonlyArray<{ value: Language; label: string }> = [
 
 const catalogs: Record<string, Catalog> = {
   en: {},
+  // Feature catalogs merge into their locale (the full German catalog spreads in next to them).
+  de: { ...plusDe },
 };
 
 const loaders: Record<string, () => Promise<Catalog>> = {

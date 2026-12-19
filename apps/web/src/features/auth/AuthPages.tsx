@@ -11,6 +11,8 @@ import { errorText, readable } from "../../lib/errors";
 import { t } from "../../lib/i18n";
 import { RecoverDialog } from "./Unlock";
 import { isAppLoginPath, safeReturnTo, withReturnTo } from "../../lib/returnTo";
+import { plusLang, plusLoginAction } from "../plus/model";
+import { PlusSignInButton } from "../plus/PlusSignIn";
 
 export function deviceName(): string {
   const ua = navigator.userAgent;
@@ -265,6 +267,15 @@ export function LoginPage() {
   };
 
   const passkeys = hub?.auth.passkeys && typeof window.PublicKeyCredential !== "undefined";
+  // A Postern+ Hub leads with its own way in (single sign-on through the portal); a self-hosted
+  // Hub never shows it.
+  const plus = needTotp ? null : plusLoginAction(hub, plusLang());
+  const continueWithPlus = () => {
+    if (!plus) return;
+    if (plus.kind === "oidc") oidc();
+    else location.assign(plus.url);
+  };
+  const otherSso = hub?.auth.oidc && plus?.kind !== "oidc";
   return (
     <AuthLayout title={needTotp ? t("Two-step verification") : t("Sign in")} subtitle={needTotp ? (useRecovery ? t("Enter one of your recovery codes.") : t("Enter the 6-digit code from your authenticator app.")) : t("One account for all your mailboxes, on every device.")}>
       {signedOutReason && !error && (
@@ -278,6 +289,14 @@ export function LoginPage() {
         <p className="error-text" role="alert">
           {error}
         </p>
+      )}
+      {plus && (
+        <>
+          <PlusSignInButton onClick={continueWithPlus} disabled={busy} />
+          <div className="auth-or">
+            <span>{t("or")}</span>
+          </div>
+        </>
       )}
       <form className="stack" onSubmit={submit}>
         {!needTotp ? (
@@ -315,7 +334,7 @@ export function LoginPage() {
           {busy ? <Spinner size={14} /> : <LogIn />} {needTotp ? t("Verify") : t("Sign in")}
         </button>
       </form>
-      {!needTotp && (passkeys || hub?.auth.oidc) && (
+      {!needTotp && (passkeys || otherSso) && (
         <>
           <div className="auth-or">
             <span>{t("or")}</span>
@@ -326,7 +345,7 @@ export function LoginPage() {
                 <Fingerprint /> {t("Sign in with a passkey")}
               </button>
             )}
-            {hub?.auth.oidc && (
+            {otherSso && hub?.auth.oidc && (
               <button type="button" className="btn btn-lg btn-block" onClick={oidc} disabled={busy}>
                 <ShieldCheck /> {t("Continue with {name}", { name: hub.auth.oidc.name })}
               </button>

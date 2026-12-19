@@ -56,7 +56,16 @@ export type SignInResult =
       /** The account key K (base64) when the sign-in page sealed it to this computer, else null. */
       accountKey: string | null;
     }
-  | { ok: false; code: "sign_in_cancelled" | "sign_in_failed"; title: string; detail: string; raw?: string };
+  | {
+      ok: false;
+      code: "sign_in_cancelled" | "sign_in_failed";
+      title: string;
+      detail: string;
+      raw?: string;
+      /** The exchange: the Hub didn't answer (network), or answered with this HTTP status. */
+      network?: boolean;
+      status?: number;
+    };
 
 export interface SignInHooks {
   /** The sign-in window is on screen. */
@@ -85,16 +94,17 @@ function signInSession(): Session {
   return ses;
 }
 
-function fail(code: "sign_in_cancelled" | "sign_in_failed", title: string, detail: string, raw?: string): SignInResult {
+function fail(code: "sign_in_cancelled" | "sign_in_failed", title: string, detail: string, raw?: string): Extract<SignInResult, { ok: false }> {
   return raw ? { ok: false, code, title, detail, raw } : { ok: false, code, title, detail };
 }
 
 /**
  * Exchanges the code for a device token. `redirectEdge`: the gateway headers
  * from the sign-in redirect (needed to get through Access at all); the ones in
- * the answer win when present.
+ * the answer win when present. Also the last step of the Postern+ sign-in
+ * through the browser (plus-sign-in.ts): the same code, the same exchange.
  */
-async function exchange(hubUrl: string, code: string, codeVerifier: string, redirectEdge: EdgeHeaders | null, deviceKey: DeviceKeyPair): Promise<SignInResult> {
+export async function exchangeAppCode(hubUrl: string, code: string, codeVerifier: string, redirectEdge: EdgeHeaders | null, deviceKey: DeviceKeyPair): Promise<SignInResult> {
   let res: HubResponse;
   try {
     res = await hubRequest(`${hubUrl}/api/v1/auth/app-token`, {
@@ -106,7 +116,7 @@ async function exchange(hubUrl: string, code: string, codeVerifier: string, redi
       timeoutMs: 20_000,
     });
   } catch (err) {
-    return fail("sign_in_failed", "Couldn't finish signing in", "Your Hub didn't answer. Check your connection and try again.", err instanceof Error ? err.message : String(err));
+    return { ...fail("sign_in_failed", "Couldn't finish signing in", "Your Hub didn't answer. Check your connection and try again.", err instanceof Error ? err.message : String(err)), network: true };
   }
   if (res.kind === "gateway") {
     return fail(
@@ -121,7 +131,7 @@ async function exchange(hubUrl: string, code: string, codeVerifier: string, redi
   const body = (jsonBody(res) ?? null) as unknown;
   if (res.status < 200 || res.status > 299) {
     const msg = (body as { error?: { message?: string } } | null)?.error?.message;
-    return fail("sign_in_failed", "Couldn't finish signing in", msg || "Your Hub didn't accept the sign-in. Try signing in again.", `HTTP ${res.status}`);
+    return { ...fail("sign_in_failed", "Couldn't finish signing in", msg || "Your Hub didn't accept the sign-in. Try signing in again.", `HTTP ${res.status}`), status: res.status };
   }
   const auth = body as AuthResult | null;
   if (!auth || typeof auth.token !== "string" || !auth.token) {
@@ -232,7 +242,7 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
       if (!win.isDestroyed()) win.hide();
       hooks.onFinishing?.();
       void (async () => {
-        const r = await exchange(hubOrigin, parsed.code, pkce.verifier, parsed.edgeHeaders ?? null, deviceKey);
+        const r = await exchangeAppCode(hubOrigin, parsed.code, pkce.verifier, parsed.edgeHeaders ?? null, deviceKey);
         await dropBrowserSession(win, hubOrigin);
         settle(r);
       })();

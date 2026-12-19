@@ -25,9 +25,20 @@
 
         <img class="mark" src="icon.svg" alt="" width="64" height="64" />
         <h1>Connect to your Hub</h1>
-        <p class="lede" id="lede">Your Hub is your own server: it keeps your account, mailbox sign-ins and settings in sync across your devices. Enter its address to sign in.</p>
+        <p class="lede" id="lede">Your Hub keeps your account, mailbox sign-ins and settings in sync across your devices.</p>
 
-        <form id="connect-form" novalidate>
+        <div class="plus" id="plus">
+          <button type="button" class="plus-button" id="plus-sign-in" aria-describedby="plus-sub">
+            <span>Continue with</span>
+            <span class="plus-wordmark" role="img" aria-label="Postern+"><span aria-hidden="true">Postern</span><span class="plus-wordmark-plus" aria-hidden="true">+</span></span>
+          </button>
+          <p class="plus-sub" id="plus-sub">We host your Hub. Sign in with your browser.</p>
+        </div>
+
+        <div class="or" aria-hidden="true"><span>or</span></div>
+
+        <form id="connect-form" novalidate aria-labelledby="own-hub-title">
+          <h2 class="section-title" id="own-hub-title">Use my own Hub</h2>
           <label for="hub-url">Hub address</label>
           <div class="field">
             <input

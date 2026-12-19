@@ -41,6 +41,8 @@ export const Channels = {
   state: "local:state",
   check: "local:check",
   use: "local:use",
+  /** "Continue with Postern+": sign in through the browser. */
+  plusSignIn: "local:plus-sign-in",
   removeRecent: "local:remove-recent",
   startEmbedded: "local:start-embedded",
   cancel: "local:cancel",

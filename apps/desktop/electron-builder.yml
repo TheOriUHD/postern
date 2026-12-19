@@ -34,6 +34,10 @@ protocols:
   - name: Email
     schemes: [mailto]
     role: Viewer
+  # Postern's own links: the Postern+ sign-in in the browser ends at postern://plus-callback.
+  - name: Postern
+    schemes: [postern]
+    role: Viewer
 
 electronFuses:
   runAsNode: false
@@ -60,6 +64,7 @@ linux:
   vendor: Postern
   mimeTypes:
     - x-scheme-handler/mailto
+    - x-scheme-handler/postern
   # AppImage and .deb, both architectures: the update feed's linux-<arch>-appimage and linux-<arch>-deb.
   target:
     - target: AppImage

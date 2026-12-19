@@ -8,6 +8,23 @@ function handlerArgs(): [string, string[]] | [] {
   return [];
 }
 
+/**
+ * Makes postern:// links open this app: the Postern+ sign-in in the browser ends with
+ * postern://plus-callback (plus-sign-in.ts). It is Postern's own scheme, so unlike mailto: it is
+ * claimed without asking, right before a sign-in needs it. The installed Linux packages declare
+ * it too (electron-builder.yml), so it works there from the start.
+ */
+export function registerPosternLinks(): boolean {
+  if (state.smoke) return false;
+  const [exe, args] = handlerArgs();
+  try {
+    return exe ? app.setAsDefaultProtocolClient("postern", exe, args) : app.setAsDefaultProtocolClient("postern");
+  } catch (err) {
+    console.warn("[desktop] couldn't register postern:// links:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
 export function isDefaultMailApp(): boolean {
   const [exe, args] = handlerArgs();
   return exe ? app.isDefaultProtocolClient("mailto", exe, args) : app.isDefaultProtocolClient("mailto");
