@@ -133,6 +133,7 @@ final class ComposeModel: Identifiable {
         editor.onTemplate = { [weak self] t in self?.templateInserted(t) }
         editor.sendsOnReturn = { [weak self] in self?.store.settings.sendShortcut == "enter" }
         editor.onSend = { [weak self] in self?.menuAction = .send }
+        editor.onLink = { [weak self] in self?.menuAction = .link }
         let api = store.api
         editor.loadPicture = { id in try? await api.uploadData(id) }
     }

@@ -144,39 +144,40 @@ struct ReactionBar: View {
 /// Conversations where your message is still unanswered, at the top of the Inbox.
 struct NudgesSection: View {
     let model: MailModel
-    @AppStorage("nudgesFolded") private var folded = false
+    // One slim row until opened; rows rather than a Section, so no heading gap follows it.
+    @AppStorage("nudgesFolded") private var folded = true
     @State private var showAll = false
 
+    @ViewBuilder
     var body: some View {
         let nudges = model.nudges
-        Section {
-            if !folded {
-                ForEach(showAll ? nudges : Array(nudges.prefix(3))) { n in
-                    row(n)
-                }
-                if nudges.count > 3 && !showAll {
-                    Button("Show All \(nudges.count)") { withAnimation { showAll = true } }
-                        .font(.subheadline)
-                        .selectionDisabled()
-                }
+        Button {
+            withAnimation(.snappy(duration: 0.25)) { folded.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Text("No reply yet")
+                Text(nudges.count, format: .number).foregroundStyle(.secondary)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .rotationEffect(.degrees(folded ? -90 : 0))
+                    .foregroundStyle(.secondary)
             }
-        } header: {
-            Button {
-                withAnimation(.snappy(duration: 0.25)) { folded.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Text("No reply yet")
-                    Text(nudges.count, format: .number).foregroundStyle(.secondary)
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(folded ? -90 : 0))
-                        .foregroundStyle(.secondary)
-                }
-                .font(.subheadline.weight(.semibold))
-                .contentShape(.rect)
+            .font(.subheadline.weight(.semibold))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(folded ? Text("Collapsed") : Text("Expanded"))
+        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+        .selectionDisabled()
+        if !folded {
+            ForEach(showAll ? nudges : Array(nudges.prefix(3))) { n in
+                row(n)
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(folded ? Text("Collapsed") : Text("Expanded"))
+            if nudges.count > 3 && !showAll {
+                Button("Show All \(nudges.count)") { withAnimation { showAll = true } }
+                    .font(.subheadline)
+                    .selectionDisabled()
+            }
         }
     }
 

@@ -89,7 +89,7 @@ struct ComposeView: View {
     @FocusState private var subjectFocused: Bool
     /// The Cc or Bcc field just opened by its button: the cursor goes there.
     @State private var opened: String?
-    @AppStorage("composeShowsFormatBar") private var showFormatBar = false
+    @State private var tableSheet: TableDraft?
 
     enum ConfirmSend: Identifiable {
         case noSubject, attachment, confirmSend
@@ -107,13 +107,11 @@ struct ComposeView: View {
                 conflictBanner
             }
             header
-            if showFormatBar {
-                FormatBar(editor: model.editor, link: openLinkSheet)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
-                    .transition(.slide(from: .top))
-                Divider()
-            }
+            FormatBar(editor: model.editor, link: openLinkSheet,
+                      table: { tableSheet = TableDraft(editing: model.editor.selectedTable) })
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+            Divider()
             // Files sit right under the header, where they are seen before sending (Mail shows
             // them in the text; a tray keeps them out of the way of writing).
             if !model.attachments.isEmpty || (model.isForward && model.includeOriginalAttachments) {
@@ -162,6 +160,9 @@ struct ComposeView: View {
             }
         }
         .sheet(isPresented: $linkSheet) { linkEditor }
+        .sheet(item: $tableSheet) { draft in
+            TableSheet(draft: draft) { model.editor.insertTable($0) }
+        }
         .focusedSceneValue(\.composeModel, AppLock.shared.locked && AppLock.shared.enabled ? nil : model)
         .onChange(of: model.menuAction) { _, a in
             guard let a else { return }
@@ -195,7 +196,6 @@ struct ComposeView: View {
             }
         }
         .disabled(model.phase == .sending)
-        .animation(Motion.animation(.snappy(duration: 0.2)), value: showFormatBar)
         .overlay {
             if model.phase == .loading {
                 ProgressView().controlSize(.small)
@@ -385,7 +385,6 @@ struct ComposeView: View {
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            formatBarToggle
             ComposeOptionsMenu(model: model)
             TemplatesMenu(model: model)
             RemindMenu(model: model)
@@ -397,16 +396,6 @@ struct ComposeView: View {
             } label: { Label("Delete Draft", systemImage: "trash") }
                 .help("Delete Draft")
         }
-    }
-
-    /// Mail's "Aa" button: shows or hides the format bar.
-    private var formatBarToggle: some View {
-        Toggle(isOn: $showFormatBar) {
-            Label(showFormatBar ? "Hide Format Bar" : "Show Format Bar", systemImage: "textformat")
-        }
-        .toggleStyle(.button)
-        .help(showFormatBar ? "Hide Format Bar (⇧⌘T)" : "Show Format Bar (⇧⌘T)")
-        .accessibilityIdentifier("compose.formatBarToggle")
     }
 
     private var inlineBar: some View {
@@ -431,7 +420,6 @@ struct ComposeView: View {
                 .menuStyle(.borderlessButton)
             ComposeOptionsMenu(model: model)
                 .menuStyle(.borderlessButton)
-            formatBarToggle
             Spacer()
             SaveStatus(state: model.saveState)
             if let popOut {
@@ -764,13 +752,24 @@ struct SaveStatus: View {
 }
 
 /// Mail's format bar: text style, bold / italic / underline / strikethrough, colour, lists,
-/// quote, link and clear formatting. Hidden until shown with the "Aa" button or
-/// Format ▸ Show Format Bar (⇧⌘T); the choice is remembered.
+/// quote, link, table, emoji and clear formatting. Always there.
 struct FormatBar: View {
     let editor: RichTextController
     let link: () -> Void
+    let table: () -> Void
 
     var body: some View {
+        // Scrolls sideways in a narrow reply pane.
+        ScrollView(.horizontal) { bar }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .controlSize(.small)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Format Bar")
+            .accessibilityIdentifier("compose.formatBar")
+    }
+
+    private var bar: some View {
         HStack(spacing: 8) {
             Picker("Text Style", selection: Binding(get: { editor.style }, set: { editor.setStyle($0) })) {
                 ForEach(RichTextStyle.allCases, id: \.self) { s in Text(s.title).tag(s) }
@@ -801,17 +800,22 @@ struct FormatBar: View {
                 .fixedSize()
             toggle("link", "Add Link (⌘K)", "format.link", on: editor.selectedLink != nil, action: link)
                 .fixedSize()
+            Button(action: table) { Label("Insert Table", systemImage: "tablecells") }
+                .labelStyle(.iconOnly)
+                .help("Insert Table")
+                .accessibilityIdentifier("format.table")
+                .fixedSize()
+            Button { editor.showEmojiPicker() } label: { Label("Emoji & Symbols", systemImage: "face.smiling") }
+                .labelStyle(.iconOnly)
+                .help("Emoji & Symbols")
+                .accessibilityIdentifier("format.emoji")
+                .fixedSize()
             Button { editor.clearFormatting() } label: { Label("Clear Formatting", systemImage: "eraser") }
                 .labelStyle(.iconOnly)
                 .help("Clear Formatting")
                 .accessibilityIdentifier("format.clear")
                 .fixedSize()
-            Spacer(minLength: 0)
         }
-        .controlSize(.small)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Format Bar")
-        .accessibilityIdentifier("compose.formatBar")
     }
 
     private var colorMenu: some View {

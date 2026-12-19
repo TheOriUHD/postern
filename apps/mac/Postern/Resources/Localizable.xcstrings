@@ -2351,6 +2351,16 @@
         }
       }
     },
+    "Columns: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spalten: %lld"
+          }
+        }
+      }
+    },
     "Conflicts with: %@" : {
       "localizations" : {
         "de" : {
@@ -2687,6 +2697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht senden"
+          }
+        }
+      }
+    },
+    "Emoji & Symbols" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji & Symbole"
           }
         }
       }
@@ -3511,6 +3531,16 @@
         }
       }
     },
+    "Header Row" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopfzeile"
+          }
+        }
+      }
+    },
     "Hides the conversations" : {
       "localizations" : {
         "de" : {
@@ -3527,6 +3557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Platzhalter einfügen"
+          }
+        }
+      }
+    },
+    "Insert Table" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabelle einfügen"
           }
         }
       }
@@ -5787,6 +5827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wiederholt sich"
+          }
+        }
+      }
+    },
+    "Rows: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen: %lld"
           }
         }
       }
@@ -13117,26 +13167,6 @@
         }
       }
     },
-    "Hide Format Bar" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatierungsleiste ausblenden"
-          }
-        }
-      }
-    },
-    "Hide Format Bar (⇧⌘T)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatierungsleiste ausblenden (⇧⌘T)"
-          }
-        }
-      }
-    },
     "Hide Quoted Text" : {
       "localizations" : {
         "de" : {
@@ -19553,26 +19583,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gestaltete E-Mails im Dunkelmodus anzeigen"
-          }
-        }
-      }
-    },
-    "Show Format Bar" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatierungsleiste einblenden"
-          }
-        }
-      }
-    },
-    "Show Format Bar (⇧⌘T)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatierungsleiste einblenden (⇧⌘T)"
           }
         }
       }

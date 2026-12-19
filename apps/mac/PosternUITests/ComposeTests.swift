@@ -24,9 +24,7 @@ final class ComposeTests: PosternUITestCase {
         element("compose.subject").click()
         element("compose.subject").typeText(subject)
 
-        // The format bar is hidden until asked for, the Mail way.
-        XCTAssertFalse(element("compose.formatBar").exists)
-        app.typeKey("t", modifierFlags: [.shift, .command])
+        // The format bar is always there.
         XCTAssertTrue(element("compose.formatBar").waitForExistence(timeout: 5))
         body.click()
         body.typeText("Bold words ")
@@ -34,8 +32,6 @@ final class ComposeTests: PosternUITestCase {
         body.typeText("here")
         XCTAssertTrue(element("format.style").exists && element("format.color").exists && element("format.clear").exists)
         shot("compose-format-bar-\(appearance)")
-        app.typeKey("t", modifierFlags: [.shift, .command])
-        XCTAssertTrue(waitGone(element("compose.formatBar"), timeout: 5))
 
         element("compose.send").click()
         XCTAssertTrue(waitGone(body, timeout: 20), "the window did not close after Send")
