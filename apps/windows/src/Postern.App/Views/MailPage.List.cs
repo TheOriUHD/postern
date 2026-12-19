@@ -154,6 +154,34 @@ public sealed partial class MailPage
             FilterChipText.Text = Loc.Format("MailList_OnlyMailbox", filter.Email);
         }
         UpdateSpectrum();
+        UpdateListAccountButton();
+    }
+
+    /// <summary>"All accounts ▾" / the mailbox's address under the title: narrows the list on screen.</summary>
+    private void UpdateListAccountButton()
+    {
+        var show = _query.View != "search" && _searchText is null && !IsSpecialView && SpaceMailboxes().Count > 1;
+        ListAccountButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show) ListAccountButton.Content = FilterMailbox?.Email ?? Loc.Get("MailList_AllAccounts");
+    }
+
+    private void OnAccountMenuOpening(object? sender, object e)
+    {
+        ListAccountMenu.Items.Clear();
+        var active = _query.Mailbox;
+        var all = new RadioMenuFlyoutItem { Text = Loc.Get("MailList_AllAccounts"), GroupName = "account", IsChecked = active is null };
+        AutomationProperties.SetAutomationId(all, "Account-all");
+        all.Click += (_, _) => PickMailbox(null);
+        ListAccountMenu.Items.Add(all);
+        ListAccountMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var m in SpaceMailboxes())
+        {
+            var id = m.Id;
+            var item = new RadioMenuFlyoutItem { Text = m.Email, GroupName = "account", IsChecked = active == id };
+            AutomationProperties.SetAutomationId(item, "Account-" + id);
+            item.Click += (_, _) => PickMailbox(id);
+            ListAccountMenu.Items.Add(item);
+        }
     }
 
     private string _spectrumKey = "";

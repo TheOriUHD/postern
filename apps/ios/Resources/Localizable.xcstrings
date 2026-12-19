@@ -18123,6 +18123,16 @@
           }
         }
       }
+    },
+    "All Accounts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Konten"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

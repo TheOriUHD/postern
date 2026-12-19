@@ -25494,6 +25494,26 @@
           }
         }
       }
+    },
+    "All Accounts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Konten"
+          }
+        }
+      }
+    },
+    "Show one account or all accounts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Konto oder alle Konten zeigen"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

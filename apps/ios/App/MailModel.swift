@@ -100,8 +100,13 @@ final class MailModel {
     /// and unfolding then has to find the same list again.
     private(set) var shown = Place.view("inbox")
     var split: String? { didSet { if split != oldValue { rebuild() } } }
-    /// The mailbox chips above the unified inbox.
+    /// The account menu over a smart view (Inbox, Starred, …): one mailbox, nil = all accounts.
     var mailboxFilter: ID? { didSet { if mailboxFilter != oldValue { rebuild() } } }
+    var showsAccountMenu: Bool {
+        guard store.mailboxes.count > 1, !isSearching else { return false }
+        if case .view = shown { return true }
+        return false
+    }
     var searchText = "" { didSet { if searchText.isEmpty, search != nil { search = nil; rebuild() } } }
     /// What the list shows the results of.
     private(set) var search: String?
@@ -177,7 +182,7 @@ final class MailModel {
     var query: ThreadQuery {
         var q: ThreadQuery
         switch shown {
-        case .view(let v): q = ThreadQuery(view: v)
+        case .view(let v): q = ThreadQuery(view: v, mailbox: mailboxFilter)
         case .space(let id): q = ThreadQuery(view: "inbox", space: id)
         case .mailbox(let id): q = ThreadQuery(view: "inbox", mailbox: id)
         case .folder(let id): q = ThreadQuery(view: "folder:\(id)")
@@ -187,11 +192,10 @@ final class MailModel {
         }
         if let search {
             if searchScope == .all { return ThreadQuery(view: "search", search: search) }
-            let mailbox = q.view == "inbox" ? mailboxFilter ?? q.mailbox : q.mailbox
+            let mailbox = q.mailbox
             return ThreadQuery(view: "search", space: q.space, mailbox: mailbox, search: scoped(search, view: q.view))
         }
         if q.view == "inbox" {
-            if let mailboxFilter { q.mailbox = mailboxFilter }
             if store.settings.splitInbox { q.split = split }
         }
         // Order, quick filters and message rows: only Hubs with "listPower" know them.

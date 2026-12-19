@@ -513,6 +513,13 @@
                 <StackPanel>
                     <TextBlock x:Name="ListTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ListTitle" />
                     <TextBlock x:Name="ListSubtitle" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- All accounts / one mailbox for the list on screen (built in code, MailPage.List.cs). -->
+                    <DropDownButton x:Name="ListAccountButton" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Padding="0,2,6,2" Margin="0,2,0,0"
+                                    FontSize="12" HorizontalAlignment="Left" AutomationProperties.AutomationId="ListAccountButton" x:Uid="MailPage_ListAccountButton">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout x:Name="ListAccountMenu" Placement="BottomEdgeAlignedLeft" Opening="OnAccountMenuOpening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                 </StackPanel>
                 <!-- Empty Trash / Empty Spam (only there, only when something is in it). -->
                 <Button Grid.Column="1" x:Name="EmptyViewButton" Click="OnEmptyView" VerticalAlignment="Center" Visibility="Collapsed" Padding="10,4,10,5"

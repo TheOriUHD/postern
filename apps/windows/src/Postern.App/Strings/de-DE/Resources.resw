@@ -9979,4 +9979,13 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Rules_ServerFiltersNote" xml:space="preserve">
     <value>Serverfilter laufen bei deinem Mailanbieter, bevor Postern die Mail sieht. Sie stehen hier, damit du weißt, dass es sie gibt.</value>
   </data>
+  <data name="MailList_AllAccounts" xml:space="preserve">
+    <value>Alle Konten</value>
+  </data>
+  <data name="MailPage_ListAccountButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="MailPage_ListAccountButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ein Konto oder alle Konten zeigen</value>
+  </data>
 </root>

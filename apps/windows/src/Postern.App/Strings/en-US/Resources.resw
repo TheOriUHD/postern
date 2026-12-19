@@ -10208,4 +10208,13 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Rules_ServerFiltersNote" xml:space="preserve">
     <value>Server filters run at your mail provider before Postern sees the mail. They're shown here so you know they're there.</value>
   </data>
+  <data name="MailList_AllAccounts" xml:space="preserve">
+    <value>All accounts</value>
+  </data>
+  <data name="MailPage_ListAccountButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="MailPage_ListAccountButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show one account or all accounts</value>
+  </data>
 </root>

@@ -65,6 +65,7 @@ struct ThreadListView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 OutOfOfficeBanner(store: model.store)
+                if model.showsAccountMenu { AccountMenuBar(model: model) }
                 if model.showsSplitPicker { SplitPicker(model: model) }
                 if model.activeSearch != nil {
                     SearchScopeBar(model: model)
@@ -836,6 +837,49 @@ private struct EmptyListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// "All Accounts ▾" over the list: narrows the current view to one connected mailbox.
+private struct AccountMenuBar: View {
+    @Bindable var model: WindowModel
+
+    var body: some View {
+        let selected = model.accountFilter.flatMap { model.store.mailbox($0) }
+        HStack(spacing: 6) {
+            Menu {
+                Picker("Account", selection: $model.accountFilter) {
+                    Text("All Accounts").tag(ID?.none)
+                    ForEach(model.store.mailboxes) { mb in
+                        Label {
+                            Text(mb.title)
+                        } icon: {
+                            Image(systemName: "circle.fill").foregroundStyle(mb.swiftColor)
+                        }
+                        .tag(ID?.some(mb.id))
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                HStack(spacing: 4) {
+                    if let selected {
+                        Circle().fill(selected.swiftColor).frame(width: 8, height: 8)
+                    }
+                    Text(selected?.title ?? String(localized: "All Accounts"))
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Show one account or all accounts")
+            .accessibilityLabel(Text("Account"))
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .background(.bar)
     }
 }
 
