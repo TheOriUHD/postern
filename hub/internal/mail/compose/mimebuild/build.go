@@ -59,6 +59,10 @@ type Message struct {
 
 	Text     string // plain text body; derived from HTML when empty and HTML is set
 	HTML     string // HTML body (fragment or full document)
+	// PlainText sends Text only, as format=flowed text/plain (no HTML
+	// alternative); HTML and inline parts are not used (inline parts go
+	// out as attachments).
+	PlainText bool
 	Calendar *Calendar
 
 	Inline      []Part // multipart/related parts referenced by cid: from HTML
@@ -191,10 +195,21 @@ func (b *builder) bodyTree() (*node, error) {
 		text = HTMLToText(m.HTML)
 	}
 	text = normalizeNewlines(text)
+	html := m.HTML
+	if m.PlainText {
+		html = ""
+	}
 
 	var alts []*node
-	alts = append(alts, textLeaf("text/plain", text))
-	if m.HTML != "" {
+	if m.PlainText {
+		alts = append(alts, &node{
+			header: []field{{"Content-Type", FlowedContentType}, {"Content-Transfer-Encoding", "quoted-printable"}},
+			data:   []byte(EncodeFlowed(m.Text)),
+		})
+	} else {
+		alts = append(alts, textLeaf("text/plain", text))
+	}
+	if html != "" {
 		alts = append(alts, textLeaf("text/html", WrapHTMLDocument(m.HTML)))
 	}
 	if m.Calendar != nil {
@@ -207,7 +222,7 @@ func (b *builder) bodyTree() (*node, error) {
 
 	// Pre-allocate boundaries outermost-first so they read naturally.
 	needMixed := len(m.Attachments) > 0
-	needRelated := len(m.Inline) > 0 && m.HTML != ""
+	needRelated := len(m.Inline) > 0 && html != ""
 	var mixed, related *node
 	if needMixed {
 		mixed = b.multipart("mixed")
