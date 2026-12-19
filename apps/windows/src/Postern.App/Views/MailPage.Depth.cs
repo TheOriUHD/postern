@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
 using Postern.App.Services;
 using Postern.App.Services.Desktop;
@@ -48,60 +49,17 @@ public sealed partial class MailPage
     private bool? _aiConfigured;
     private DateTimeOffset _aiCheckedAt;
     private int _viewRun;
+    private bool _hoverLogged;
 
     private void InitDepth()
     {
         _zoom = DesktopSettings.ReaderZoom;
         (_hover, _hoverText) = ReadingWidgets.HoverBubble();
         BodyArea.Children.Add(_hover);
+        AutomationProperties.SetAutomationId(Body, "MessageBody");
 
-        // Signature badge and the details button next to the date.
-        if (MsgDate.Parent is StackPanel dateRow)
-        {
-            _sigHost = new ContentControl { VerticalAlignment = VerticalAlignment.Center, IsTabStop = false };
-            dateRow.Children.Insert(0, _sigHost);
-            _detailsButton = new Button { Background = Ui.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(6), Content = new FontIcon { Glyph = "\uE946", FontSize = 14 } };
-            AutomationProperties.SetAutomationId(_detailsButton, "MsgDetails");
-            AutomationProperties.SetName(_detailsButton, Loc.Get("MailDetails_Button"));
-            ToolTipService.SetToolTip(_detailsButton, Loc.Get("MailDetails_Button"));
-            _detailsButton.Click += (_, _) =>
-            {
-                if (_shownMessage is { } m) _ = ShowDetailsAsync(m, _detailsButton);
-            };
-            dateRow.Children.Insert(dateRow.Children.IndexOf(MsgDate) + 1, _detailsButton);
-        }
-
-        // The plain-text / translation bar, under the pictures bar.
-        if (ImagesBar.Parent is StackPanel bars)
-        {
-            _viewText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-            _viewRing = new ProgressRing { Width = 14, Height = 14, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-            _viewBack = new Button { VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetAutomationId(_viewBack, "ViewBarBack");
-            _viewBack.Click += async (_, _) => await ShowFormattedAsync();
-            var g = new Grid { ColumnSpacing = 10 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { new FontIcon { Glyph = "\uE8C1", FontSize = 14 }, _viewRing } };
-            g.Children.Add(icon);
-            Grid.SetColumn(_viewText, 1);
-            g.Children.Add(_viewText);
-            Grid.SetColumn(_viewBack, 2);
-            g.Children.Add(_viewBack);
-            _viewBar = new Border
-            {
-                Child = g,
-                Visibility = Visibility.Collapsed,
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(12, 4, 4, 4),
-                BorderThickness = new Thickness(1),
-                Background = Settings.SettingsUi.Res("CardBackgroundFillColorSecondaryBrush"),
-                BorderBrush = Settings.SettingsUi.Res("CardStrokeColorDefaultBrush"),
-            };
-            AutomationProperties.SetAutomationId(_viewBar, "ViewBar");
-            bars.Children.Insert(bars.Children.IndexOf(ImagesBar) + 1, _viewBar);
-        }
+        // The tree's parents are known once the page is loaded.
+        Loaded += (_, _) => AttachDepthUi();
 
         // "Show the whole message" for a message too long for the WebView's direct route.
         _largeButton = new Button { Content = Loc.Get("MailRead_ShowWhole"), Visibility = Visibility.Collapsed };
@@ -144,11 +102,76 @@ public sealed partial class MailPage
         _ = CheckAiAsync();
     }
 
+    /// <summary>The signature badge and details button by the date, the plain-text / translation bar under the pictures bar.</summary>
+    private void AttachDepthUi()
+    {
+        // Signature badge and the details button next to the date.
+        if (_sigHost is null && (MsgDate.Parent ?? VisualTreeHelper.GetParent(MsgDate)) is StackPanel dateRow)
+        {
+            _sigHost = new ContentControl { VerticalAlignment = VerticalAlignment.Center, IsTabStop = false };
+            dateRow.Children.Insert(0, _sigHost);
+            _detailsButton = new Button { Background = Ui.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(6), Content = new FontIcon { Glyph = "\uE946", FontSize = 14 } };
+            AutomationProperties.SetAutomationId(_detailsButton, "MsgDetails");
+            AutomationProperties.SetName(_detailsButton, Loc.Get("MailDetails_Button"));
+            ToolTipService.SetToolTip(_detailsButton, Loc.Get("MailDetails_Button"));
+            _detailsButton.Click += (_, _) =>
+            {
+                if (_shownMessage is { } m) _ = ShowDetailsAsync(m, _detailsButton);
+            };
+            dateRow.Children.Insert(dateRow.Children.IndexOf(MsgDate) + 1, _detailsButton);
+        }
+
+        // The plain-text / translation bar, under the pictures bar.
+        if (_viewBar is null && (ImagesBar.Parent ?? VisualTreeHelper.GetParent(ImagesBar)) is StackPanel bars)
+        {
+            _viewText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetAutomationId(_viewText, "ViewBarText");
+            _viewRing = new ProgressRing { Width = 14, Height = 14, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+            _viewBack = new Button { VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetAutomationId(_viewBack, "ViewBarBack");
+            _viewBack.Click += async (_, _) => await ShowFormattedAsync();
+            var g = new Grid { ColumnSpacing = 10 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var icon = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { new FontIcon { Glyph = "\uE8C1", FontSize = 14 }, _viewRing } };
+            g.Children.Add(icon);
+            Grid.SetColumn(_viewText, 1);
+            g.Children.Add(_viewText);
+            Grid.SetColumn(_viewBack, 2);
+            g.Children.Add(_viewBack);
+            _viewBar = new Border
+            {
+                Child = g,
+                Visibility = Visibility.Collapsed,
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(12, 4, 4, 4),
+                BorderThickness = new Thickness(1),
+                Background = Settings.SettingsUi.Res("CardBackgroundFillColorSecondaryBrush"),
+                BorderBrush = Settings.SettingsUi.Res("CardStrokeColorDefaultBrush"),
+            };
+            AutomationProperties.SetAutomationId(_viewBar, "ViewBar");
+            bars.Children.Insert(bars.Children.IndexOf(ImagesBar) + 1, _viewBar);
+        }
+
+        Log.Info($"reading pane: depth ui (date row {_sigHost is not null}, view bar {_viewBar is not null})");
+    }
+
     /// <summary>The body view's link bubble and the app-served long document (called once the WebView2 is ready).</summary>
     private void InitDepthBody(CoreWebView2 core)
     {
+
         // The status bar is off; its text (the link under the pointer) shows in our own bubble.
-        core.StatusBarTextChanged += (sender, _) => ReadingWidgets.ShowHover(_hover, _hoverText, sender.StatusBarText, _links);
+        core.StatusBarTextChanged += (sender, _) =>
+        {
+            var text = sender.StatusBarText;
+            if (text.Length > 0 && !_hoverLogged)
+            {
+                _hoverLogged = true;
+                Log.Info("reading pane: link hover (status)");
+            }
+            ReadingWidgets.ShowHover(_hover, _hoverText, text, _links);
+        };
     }
 
     /// <summary>The one document the app serves itself (a long message); null for every other request.</summary>

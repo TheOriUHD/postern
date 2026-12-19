@@ -147,7 +147,9 @@ internal static class ReadingWidgets
     {
         var panel = new StackPanel { Spacing = 10, MinWidth = 320, MaxWidth = 520 };
         AutomationProperties.SetAutomationId(panel, "MessageDetails");
-        panel.Children.Add(new TextBlock { Text = Loc.Get("MailDetails_Title"), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
+        var title = new TextBlock { Text = Loc.Get("MailDetails_Title"), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
+        AutomationProperties.SetAutomationId(title, "MessageDetailsTitle");
+        panel.Children.Add(title);
         MessageHeaders h;
         try
         {
@@ -242,7 +244,7 @@ internal static class ReadingWidgets
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
         };
-        AutomationProperties.SetAutomationId(bubble, "LinkHover");
+        AutomationProperties.SetAutomationId(text, "LinkHover");
         return (bubble, text);
     }
 
@@ -269,7 +271,7 @@ internal static class ReadingWidgets
         {
             text.Inlines.Add(new Run { Text = "  ·  " + Loc.Format("MailLink_HoverMismatch", shown), Foreground = Ui.Brush("#c42b1c") });
         }
-        AutomationProperties.SetName(bubble, string.Concat(parts.Select(p => p.Text)));
+        AutomationProperties.SetName(text, string.Concat(parts.Select(p => p.Text)));
         bubble.Visibility = Visibility.Visible;
     }
 
