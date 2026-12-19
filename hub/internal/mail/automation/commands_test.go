@@ -69,8 +69,12 @@ func TestUnsubscribeOneClick(t *testing.T) {
 	defer fail.Close()
 	h.listMsg("msg_newest", "2026-11-03T00:00:00.000Z", &mailapi.ListUnsubscribe{URL: fail.URL, Mailto: "unsub@shop.test?subject=stop", OneClick: true})
 	data, err = h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
-	if err != nil || data.(UnsubscribeResult) != (UnsubscribeResult{Method: "mailto", URL: "mailto:unsub@shop.test?subject=stop"}) {
+	if err != nil || data.(UnsubscribeResult) != (UnsubscribeResult{Method: "mailto", To: "unsub@shop.test"}) {
 		t.Errorf("fallback: %+v %v", data, err)
+	}
+	if sent := h.core.Adapter.Messages(); len(sent) != 1 || sent[0].Recipients[0] != "unsub@shop.test" ||
+		!bytes.Contains(sent[0].Raw, []byte("Subject: stop")) {
+		t.Errorf("fallback did not send the unsubscribe email: %+v", sent)
 	}
 
 	if _, err := h.svc.HandleCommand(context.Background(), user2, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"}); errCode(err) != "not_found" {
@@ -128,6 +132,73 @@ func TestUnsubscribeSSRFRefused(t *testing.T) {
 	h.core.AddMessage(user1, mailapi.Content{Message: mailapi.Message{ID: "msg_x", ThreadID: "thr_x", MailboxID: "mbx_work"}})
 	if _, err := h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_x"}); errCode(err) != "invalid_request" {
 		t.Errorf("no info: %v", err)
+	}
+}
+
+func TestUnsubscribeMailtoSendsEmail(t *testing.T) {
+	h := newHarness(t, false)
+	// The list wrote to the home address: the request goes out from there.
+	m := mailapi.Message{ID: "msg_list", ThreadID: "thr_news", MailboxID: "mbx_home", From: mailapi.Address{Email: "news@shop.test"},
+		To: []mailapi.Address{{Email: "alice@gmail.com"}}, Subject: "Deals", Date: "2026-11-01T00:00:00.000Z",
+		ListUnsubscribe: &mailapi.ListUnsubscribe{Mailto: "mailto:leave-42@lists.shop.test?body=please%20remove%20me"}}
+	h.core.AddMessage(user1, mailapi.Content{Message: m})
+
+	data, err := h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := data.(UnsubscribeResult); res.Method != "mailto" || res.To != "leave-42@lists.shop.test" || res.URL != "" {
+		t.Errorf("result: %+v", res)
+	}
+	sent := h.core.Adapter.Messages()
+	if len(sent) != 1 || sent[0].From.Email != "alice@gmail.com" || strings.Join(sent[0].Recipients, ",") != "leave-42@lists.shop.test" {
+		t.Fatalf("sent: %+v", sent)
+	}
+	r, err := gomail.CreateReader(bytes.NewReader(sent[0].Raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if subj, _ := r.Header.Subject(); subj != "unsubscribe" {
+		t.Errorf("subject %q, want the default", subj)
+	}
+	if r.Header.Get("Auto-Submitted") != "auto-generated" {
+		t.Errorf("Auto-Submitted missing")
+	}
+	p, err := r.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := io.ReadAll(p.Body); !strings.Contains(string(b), "please remove me") {
+		t.Errorf("body %q", b)
+	}
+
+	// Sending fails and there is no web page: an honest error, not "Unsubscribed".
+	h.core.Adapter.SendErrs = []error{errors.New("smtp: 554 relay denied")}
+	_, err = h.svc.HandleCommand(context.Background(), user1, mailapi.Command{Type: "thread.unsubscribe", ThreadID: "thr_news"})
+	if errCode(err) != "provider_error" || !strings.Contains(err.Error(), "could not be sent") {
+		t.Errorf("failed send: %v", err)
+	}
+}
+
+func TestParseUnsubscribeMailto(t *testing.T) {
+	for raw, want := range map[string]string{
+		"mailto:a@x.test":                                "a@x.test|unsubscribe",
+		"a@x.test?subject=stop%20it":                     "a@x.test|stop it",
+		"MAILTO:a@x.test?to=b@x.test&subject=unsub":      "a@x.test,b@x.test|unsub",
+		"mailto:a@x.test,a@x.test":                       "a@x.test|unsubscribe",
+		"mailto:?subject=x":                              "",
+		"mailto:not an address":                          "",
+		"mailto:a@x.test,b@x.test,c@x.test,d@x.test":     "",
+		"mailto:a@x.test?subject=a%0D%0ABcc:%20e@x.test": "a@x.test|a  Bcc: e@x.test",
+		"https://x.test/u":                               "",
+	} {
+		got := ""
+		if m, ok := ParseUnsubscribeMailto(raw); ok {
+			got = strings.Join(m.To, ",") + "|" + m.Subject
+		}
+		if got != want {
+			t.Errorf("%q: got %q, want %q", raw, got, want)
+		}
 	}
 }
 

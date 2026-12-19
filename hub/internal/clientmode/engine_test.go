@@ -722,6 +722,7 @@ func TestProxyRouteTable(t *testing.T) {
 		{"GET", "/api/v1/vault/mailboxes", false},
 		{"POST", "/api/v1/compose/prefill", false},
 		{"GET", "/api/v1/contacts", false},
+		{"GET", "/api/v1/subscriptions", false},
 		{"GET", "/mail/inbox", false},
 	}
 	for _, c := range cases {

@@ -118,6 +118,7 @@ type fakeAuto struct {
 	calls    [][]string
 	outcomes map[string]mailapi.RuleOutcome
 	handled  []mailapi.Command
+	result   any // HandleCommand's data when set
 }
 
 func (f *fakeAuto) OnNewMessages(_ context.Context, _ string, ids []string) (map[string]mailapi.RuleOutcome, error) {
@@ -139,6 +140,9 @@ func (f *fakeAuto) HandleCommand(_ context.Context, _ string, c mailapi.Command)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.handled = append(f.handled, c)
+	if f.result != nil {
+		return f.result, nil
+	}
 	return map[string]string{"handled": c.Type}, nil
 }
 

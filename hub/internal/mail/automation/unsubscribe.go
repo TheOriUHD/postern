@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	netmail "net/mail"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -14,7 +15,10 @@ import (
 	"time"
 
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/mail/compose"
+	"postern/hub/internal/mail/compose/mimebuild"
 	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/provider"
 )
 
 // ErrBlockedAddress is returned when a request would reach a private,
@@ -121,9 +125,15 @@ func checkHostLiteral(u *url.URL, allowPrivate bool) error {
 }
 
 // UnsubscribeResult is the command data for "thread.unsubscribe".
+//
+//   - oneclick: the Hub posted the RFC 8058 request.
+//   - mailto: the Hub sent the unsubscribe email to To from the mailbox the
+//     list mail arrived at.
+//   - url: nothing was sent; the client opens URL (the sender's page).
 type UnsubscribeResult struct {
 	Method string `json:"method"` // oneclick | mailto | url
 	URL    string `json:"url,omitempty"`
+	To     string `json:"to,omitempty"`
 }
 
 func (s *Service) devMode() bool { return s.d.Config != nil && s.d.Config.Dev }
@@ -140,9 +150,10 @@ func (s *Service) unsubscribe(ctx context.Context, userID, threadID string) (any
 		return nil, httpx.Internal(err)
 	}
 	var lu *mailapi.ListUnsubscribe
+	var src *mailapi.Message
 	for i := len(td.Messages) - 1; i >= 0; i-- {
 		if l := td.Messages[i].ListUnsubscribe; l != nil && (l.URL != "" || l.Mailto != "") {
-			lu = l
+			lu, src = l, &td.Messages[i]
 			break
 		}
 	}
@@ -157,21 +168,170 @@ func (s *Service) unsubscribe(ctx context.Context, userID, threadID string) (any
 		}
 		s.log.Info("one-click unsubscribe failed", "thread", threadID, "err", oneClickErr)
 	}
-	if m := strings.TrimSpace(lu.Mailto); m != "" {
-		if !strings.HasPrefix(strings.ToLower(m), "mailto:") {
-			m = "mailto:" + m
+	var mailErr error
+	if req, ok := ParseUnsubscribeMailto(lu.Mailto); ok {
+		if mailErr = s.sendUnsubscribeMail(ctx, userID, src, req); mailErr == nil {
+			return UnsubscribeResult{Method: "mailto", To: strings.Join(req.To, ", ")}, nil
 		}
-		if u, err := url.Parse(m); err == nil && u.Scheme == "mailto" && u.Opaque != "" {
-			return UnsubscribeResult{Method: "mailto", URL: m}, nil
-		}
+		s.log.Info("unsubscribe email failed", "thread", threadID, "err", mailErr)
 	}
 	if webURL != "" {
 		return UnsubscribeResult{Method: "url", URL: webURL}, nil
+	}
+	if mailErr != nil {
+		var he *httpx.Error
+		if errors.As(mailErr, &he) {
+			return nil, mailErr
+		}
+		return nil, httpx.E(http.StatusBadGateway, httpx.CodeProviderError, "The unsubscribe email could not be sent: "+truncate(mailErr.Error(), 300))
 	}
 	if oneClickErr != nil {
 		return nil, httpx.E(http.StatusBadGateway, httpx.CodeProviderError, "The sender's unsubscribe service did not accept the request")
 	}
 	return nil, httpx.BadRequest("This conversation has no usable unsubscribe link")
+}
+
+// UnsubscribeMail is what a List-Unsubscribe mailto: URL asks for.
+type UnsubscribeMail struct {
+	To      []string
+	Subject string
+	Body    string
+}
+
+// ParseUnsubscribeMailto reads a mailto: URL (RFC 6068) from a
+// List-Unsubscribe header: the addresses (path and "to"), subject and body.
+// The subject defaults to "unsubscribe"; at most three plain addresses are
+// accepted, so a header can't turn the Hub into a mass mailer.
+func ParseUnsubscribeMailto(raw string) (UnsubscribeMail, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return UnsubscribeMail{}, false
+	}
+	if !strings.HasPrefix(strings.ToLower(raw), "mailto:") {
+		raw = "mailto:" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "mailto") {
+		return UnsubscribeMail{}, false
+	}
+	q := u.Query()
+	var addrs []string
+	path := u.Opaque
+	if p, err := url.PathUnescape(path); err == nil {
+		path = p
+	}
+	addrs = append(addrs, strings.Split(path, ",")...)
+	for _, v := range q["to"] {
+		addrs = append(addrs, strings.Split(v, ",")...)
+	}
+	out := UnsubscribeMail{}
+	seen := map[string]bool{}
+	for _, a := range addrs {
+		a = strings.TrimSpace(a)
+		if a == "" {
+			continue
+		}
+		pa, err := netmail.ParseAddress(a)
+		if err != nil || pa.Address != a || strings.ContainsAny(a, "\r\n") {
+			return UnsubscribeMail{}, false
+		}
+		if k := strings.ToLower(a); !seen[k] {
+			seen[k] = true
+			out.To = append(out.To, a)
+		}
+	}
+	if len(out.To) == 0 || len(out.To) > 3 {
+		return UnsubscribeMail{}, false
+	}
+	out.Subject = strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(q.Get("subject")))
+	if out.Subject == "" {
+		out.Subject = "unsubscribe"
+	}
+	if len(out.Subject) > 200 {
+		out.Subject = out.Subject[:200]
+	}
+	out.Body = q.Get("body")
+	if strings.TrimSpace(out.Body) == "" {
+		out.Body = "unsubscribe"
+	}
+	if len(out.Body) > 2000 {
+		out.Body = out.Body[:2000]
+	}
+	if !strings.HasSuffix(out.Body, "\n") {
+		out.Body += "\n"
+	}
+	return out, true
+}
+
+// sendUnsubscribeMail sends the unsubscribe request by email, from the
+// identity the list mail was addressed to (the mailbox it arrived at),
+// through that mailbox's provider like any other mail.
+func (s *Service) sendUnsubscribeMail(ctx context.Context, userID string, src *mailapi.Message, req UnsubscribeMail) error {
+	ident, err := compose.PickIdentity(ctx, s.d.Store, s.core, userID, compose.SmartFromInput{Original: src, MailboxID: src.MailboxID})
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	if ident == nil {
+		return httpx.BadRequest("Add a mailbox before unsubscribing")
+	}
+	// PickIdentity prefers the address the list wrote to; it must belong to
+	// the mailbox the mail arrived at, which is the one that sends.
+	if ident.MailboxID != src.MailboxID {
+		idents, err := s.core.Identities(ctx, userID)
+		if err != nil {
+			return httpx.Internal(err)
+		}
+		ident = nil
+		for i := range idents {
+			if idents[i].MailboxID == src.MailboxID && (ident == nil || idents[i].IsDefault) {
+				ident = &idents[i]
+			}
+		}
+		if ident == nil {
+			email, err := s.core.MailboxEmail(ctx, userID, src.MailboxID)
+			if err != nil || email == "" {
+				return httpx.BadRequest("The mailbox this mail arrived at can't send")
+			}
+			ident = &mailapi.Identity{MailboxID: src.MailboxID, Email: email}
+		}
+	}
+	idents, _ := s.core.Identities(ctx, userID)
+	var to []mailapi.Address
+	for _, a := range req.To {
+		if compose.IsOwnAddress(a, idents, ident.Email) {
+			return httpx.BadRequest("The unsubscribe address is one of your own")
+		}
+		to = append(to, mailapi.Address{Email: a})
+	}
+	from := mailapi.Address{Name: ident.Name, Email: ident.Email}
+	raw, err := mimebuild.Build(&mimebuild.Message{
+		From:      from,
+		To:        to,
+		Subject:   req.Subject,
+		Date:      s.now(),
+		MessageID: s.newMessageID(domainOf(ident.Email)),
+		UserAgent: s.userAgent,
+		// RFC 3834: an automatic response, so nobody answers it automatically.
+		Headers: [][2]string{{"Auto-Submitted", "auto-generated"}},
+		Text:    req.Body,
+	})
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	out := provider.OutgoingMessage{From: from, Recipients: req.To, Raw: raw}
+	sctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	err = s.core.WithAdapter(sctx, userID, src.MailboxID, func(a provider.Adapter, _ provider.Caps) error {
+		_, err := a.Send(sctx, out)
+		return err
+	})
+	if err != nil {
+		if provider.IsAuthError(err) {
+			return httpx.E(422, httpx.CodeAuthFailed, "The mail provider rejected the mailbox credentials")
+		}
+		return err
+	}
+	return nil
 }
 
 // safeWebURL accepts http(s) URLs without credentials (https only outside dev).

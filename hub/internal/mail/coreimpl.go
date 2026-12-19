@@ -290,6 +290,7 @@ func (s *Service) routes(srv *api.Server) {
 	h("GET /api/v1/contacts", a, s.hListContacts)
 	h("GET /api/v1/contacts/{id}", a, s.hGetContact)
 	h("PATCH /api/v1/contacts/{id}", a, s.hPatchContact)
+	h("GET /api/v1/subscriptions", a, s.hSubscriptions)
 
 	if hub {
 		h("POST /api/v1/mailboxes/discover", a, s.hDiscover)
@@ -408,7 +409,7 @@ func (s *Service) deleteUser(ctx context.Context, userID string) error {
 		for _, t := range []string{"mail_attachments", "mail_messages", "mail_threads", "mail_thread_keys", "mail_folders",
 			"mail_contacts", "mail_identities", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands",
 			"mail_pending_followups", "mail_oauth_flows", "mail_sent_log", "mail_mailboxes", "mail_marks", "mail_senders",
-			"mail_folder_prefs", "mail_known_ids"} {
+			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes"} {
 			stmts = append(stmts, `DELETE FROM `+t+` WHERE user_id = ?`)
 		}
 		for _, q := range stmts {

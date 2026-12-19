@@ -202,6 +202,9 @@ func (s *Service) execOne(ctx context.Context, userID string, c mailapi.Command)
 		return res
 	}
 	_ = s.d.Store.Tx(ctx, func(tx *store.Tx) error { return saveResult(tx, userID, res) })
+	if err == nil && c.Type == "thread.unsubscribe" {
+		s.noteUnsubscribed(ctx, userID, c.ThreadID, data)
+	}
 	return res
 }
 
