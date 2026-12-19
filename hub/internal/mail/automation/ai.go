@@ -179,6 +179,14 @@ const (
 
 type aiClientConfig struct {
 	provider, model, baseURL, key string
+	maxTokens                     int // 0: aiMaxTokens
+}
+
+func (c *aiClientConfig) tokens() int {
+	if c.maxTokens > 0 {
+		return c.maxTokens
+	}
+	return aiMaxTokens
 }
 
 func notConfigured(msg string) *httpx.Error {
@@ -239,7 +247,7 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 		headers["anthropic-version"] = anthropicVersion
 		body = map[string]any{
 			"model":      c.model,
-			"max_tokens": aiMaxTokens,
+			"max_tokens": c.tokens(),
 			"system":     system,
 			"messages":   []map[string]string{{"role": "user", "content": user}},
 		}
@@ -254,7 +262,7 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 		}
 		body = map[string]any{
 			"model":       c.model,
-			"max_tokens":  aiMaxTokens,
+			"max_tokens":  c.tokens(),
 			"temperature": 0.3,
 			"stream":      false,
 			"messages": []map[string]string{

@@ -142,7 +142,7 @@ func toLowerULID() string {
 }
 
 // SetClientMode switches to device-engine mode: Routes registers only
-// /rules/test, /rules/{id}/apply, /ai/summarize and /ai/draft (rule CRUD and
+// /rules/test, /rules/{id}/apply and the AI requests (rule CRUD and
 // AI config are proxied to the Hub by clientmode), AI requests are sent to
 // the Hub with the locally collected thread text. Rules run on the Hub;
 // mail-core calls OnNewMessages on a device only while the Hub has been
@@ -159,6 +159,7 @@ func (s *Service) Routes(srv *api.Server) {
 		srv.Handle("POST /api/v1/rules/{id}/apply", api.Authed, s.handleApplyRule)
 		srv.Handle("POST /api/v1/ai/summarize", api.Authed, s.handleSummarize)
 		srv.Handle("POST /api/v1/ai/draft", api.Authed, s.handleAIDraft)
+		srv.Handle("POST /api/v1/ai/translate", api.Authed, s.handleTranslate)
 		return
 	}
 	srv.Handle("GET /api/v1/rules", api.Authed, s.handleListRules)
@@ -191,6 +192,7 @@ func (s *Service) Routes(srv *api.Server) {
 	srv.Handle("PUT /api/v1/ai/config", api.Authed, s.handlePutAIConfig)
 	srv.Handle("POST /api/v1/ai/summarize", api.Authed, s.handleSummarize)
 	srv.Handle("POST /api/v1/ai/draft", api.Authed, s.handleAIDraft)
+	srv.Handle("POST /api/v1/ai/translate", api.Authed, s.handleTranslate)
 
 	srv.AddBootstrap("rules", func(ctx context.Context, p *hubcore.Principal) (any, error) {
 		return s.listRules(ctx, p.UserID)

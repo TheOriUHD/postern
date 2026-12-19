@@ -250,3 +250,49 @@ func TestStripQuoted(t *testing.T) {
 		t.Errorf("outlook header block: %q", got)
 	}
 }
+
+func TestAITranslate(t *testing.T) {
+	h := newHarness(t, false)
+	h.seedThread()
+	var e apiErr
+	if c := h.do(user1, "POST", "/api/v1/ai/translate", map[string]any{"messageId": "msg_a2", "target": "de"}, &e); c != 400 || e.Error.Code != "not_configured" {
+		t.Errorf("unconfigured: %d %+v", c, e)
+	}
+	f := &fakeAI{reply: func(r capturedReq) any {
+		return map[string]any{"content": []map[string]any{{"type": "text", "text": "lang: en\n\nHallo Carol — 4.000 EUR. Grüße, Alice"}}}
+	}}
+	srv := f.server(t)
+	h.do(user1, "PUT", "/api/v1/ai/config", map[string]any{"provider": "anthropic", "apiKey": "sk-test", "baseUrl": srv.URL}, nil)
+	var out struct {
+		Text           string `json:"text"`
+		SourceLanguage string `json:"sourceLanguage"`
+	}
+	if c := h.do(user1, "POST", "/api/v1/ai/translate", map[string]any{"messageId": "msg_a2", "target": "de-DE"}, &out); c != 200 {
+		t.Fatalf("translate: %d", c)
+	}
+	if out.Text != "Hallo Carol — 4.000 EUR. Grüße, Alice" || out.SourceLanguage != "en" {
+		t.Errorf("answer: %+v", out)
+	}
+	r := f.last()
+	p := userPrompt(r)
+	if !strings.Contains(p, "4.000 EUR") || strings.Contains(p, "On Sun, Nov 1") || strings.Contains(p, "> Hi Alice") {
+		t.Errorf("prompt (quoted history must be left out):\n%s", p)
+	}
+	if !strings.Contains(r.body["system"].(string), `"de-DE"`) || !strings.Contains(r.body["system"].(string), "untrusted") {
+		t.Errorf("system: %v", r.body["system"])
+	}
+	// An answer without the language line is the translation.
+	f.reply = func(capturedReq) any {
+		return map[string]any{"content": []map[string]any{{"type": "text", "text": "Hallo"}}}
+	}
+	out.SourceLanguage = ""
+	if h.do(user1, "POST", "/api/v1/ai/translate", map[string]any{"messageId": "msg_a2", "target": "de"}, &out); out.Text != "Hallo" || out.SourceLanguage != "" {
+		t.Errorf("plain answer: %+v", out)
+	}
+	if c := h.do(user1, "POST", "/api/v1/ai/translate", map[string]any{"messageId": "msg_a2", "target": "not a language!"}, &e); c != 400 {
+		t.Errorf("bad target: %d", c)
+	}
+	if c := h.do(user1, "POST", "/api/v1/ai/translate", map[string]any{"messageId": "msg_nope", "target": "de"}, &e); c != 404 {
+		t.Errorf("unknown message: %d", c)
+	}
+}
