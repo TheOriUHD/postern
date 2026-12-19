@@ -176,13 +176,7 @@ final class BodyEditor: NSObject, UITextViewDelegate {
     /// Anything Make Plain Text would lose: styles, links, lists, quotes, pictures.
     var hasFormatting: Bool {
         guard !isPlain, storage.length > 0 else { return false }
-        return html() != Self.paragraphsHTML(plainString)
-    }
-
-    /// Plain text as HTML, a paragraph per line (Make Rich Text).
-    static func paragraphsHTML(_ text: String) -> String {
-        let lines = text.components(separatedBy: "\n")
-        return lines.map { $0.isEmpty ? "<p><br></p>" : "<p>\(RichTextHTML.escapeText($0))</p>" }.joined()
+        return html() != RichTextHTML.html(fromPlainText: plainString)
     }
 
     /// The uploads the text shows (its pictures sent inline).

@@ -402,7 +402,8 @@ final class ComposeModel {
     /// starting with "> ") become one plain text, sent as text/plain only (COMPOSE-HTML.md §7).
     func makePlainText() {
         guard !editor.isPlain else { return }
-        var text = RichTextHTML.plainText(editor.html()).trimmingCharacters(in: .whitespacesAndNewlines)
+        // Lists keep "- " and "1. ", quotes "> " (COMPOSE-HTML.md §7).
+        var text = RichTextHTML.plainText(from: editor.textView.attributedText ?? NSAttributedString()).trimmingCharacters(in: .whitespacesAndNewlines)
         if !signatureRemoved, let signature, case let sig = RichTextHTML.plainText(signature).trimmingCharacters(in: .whitespacesAndNewlines), !sig.isEmpty {
             text += "\n\n-- \n" + sig
         }
@@ -417,7 +418,7 @@ final class ComposeModel {
     /// Format ▸ Make Rich Text: each line becomes a paragraph.
     func makeRichText() {
         guard editor.isPlain else { return }
-        editor.setHTML(BodyEditor.paragraphsHTML(editor.plainString), edited: true)
+        editor.setHTML(RichTextHTML.html(fromPlainText: editor.plainString), edited: true)
         changed()
     }
 
