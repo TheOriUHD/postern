@@ -8,6 +8,8 @@ final class SettingsModel {
     let store: MailStore
     private let toasts: Toasts
     private(set) var account = SettingsAccount.defaults
+    /// This device's own settings (images through the Hub, sound, …).
+    private(set) var device = SettingsDevice.defaults
     private(set) var mailboxes: [AccountsMailbox] = []
     private(set) var devices: [DevicesDevice] = []
     private(set) var loaded = false
@@ -21,7 +23,9 @@ final class SettingsModel {
 
     func load() async {
         do {
-            account = try await store.api.settingsDocument().account
+            let doc = try await store.api.settingsDocument()
+            account = doc.account
+            device = doc.device
             mailboxes = try await store.api.mailboxesFull().sorted { $0.sortOrder < $1.sortOrder }
             loaded = true
         } catch {
@@ -45,6 +49,39 @@ final class SettingsModel {
             } catch {
                 account = before
                 toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// Changes one setting of this device.
+    func setDevice(_ key: String, _ value: JSONValue) {
+        let before = device
+        let patch = SettingsPatch.device(key, value)
+        device = patch.applied(to: SettingsDocument(account: account, device: device)).device
+        Task {
+            do {
+                device = try await store.api.updateSettings(patch).device
+                store.noteDeviceSettings(device)
+            } catch {
+                device = before
+                toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// The sound for new mail in these mailboxes; plays it so it can be heard.
+    func setSound(_ id: ID, _ sound: AccountsMailbox.Sound) {
+        guard let i = mailboxes.firstIndex(where: { $0.id == id }) else { return }
+        let before = mailboxes[i]
+        mailboxes[i].sound = sound
+        MailboxSoundPreview.play(sound)
+        guard before.sound != sound else { return }
+        Task {
+            do {
+                _ = try await store.api.updateMailbox(id, sound: sound)
+            } catch {
+                if let j = mailboxes.firstIndex(where: { $0.id == id }) { mailboxes[j] = before }
+                toasts.show(String(localized: "That choice couldn’t be saved. Try again."))
             }
         }
     }
@@ -216,7 +253,7 @@ struct SettingsView: View {
                     Label("Appearance", systemImage: "paintpalette")
                 }
                 NavigationLink {
-                    ReadingSettings(model: model)
+                    ReadingSettings(model: model, onDevice: session.engineEndpoint != nil)
                 } label: {
                     Label("Reading and Writing", systemImage: "text.alignleft")
                 }
@@ -305,6 +342,9 @@ struct SettingsView: View {
 
 private struct ReadingSettings: View {
     let model: SettingsModel
+    /// This iPhone runs its own engine (direct mode).
+    let onDevice: Bool
+    @State private var reportTo: String?
 
     var body: some View {
         Form {
@@ -327,11 +367,31 @@ private struct ReadingSettings: View {
                     Text("From known senders").tag(SettingsAccount.RemoteImages.known)
                     Text("Always").tag(SettingsAccount.RemoteImages.allow)
                 }
+                Toggle("Remove tracking from links", isOn: model.binding(\.stripLinkTracking, .stripLinkTracking) { .bool($0) })
                 Picker("After archiving", selection: model.binding(\.afterArchive, .afterArchive) { .string($0.rawValue) }) {
                     Text("Next conversation").tag(SettingsAccount.AfterArchive.next)
                     Text("Previous conversation").tag(SettingsAccount.AfterArchive.previous)
                     Text("Back to the list").tag(SettingsAccount.AfterArchive.list)
                 }
+            }
+            if onDevice {
+                Section {
+                    Toggle("Load images through my Hub", isOn: Binding(get: { model.device.imagesThroughHub }, set: { model.setDevice("imagesThroughHub", .bool($0)) }))
+                } footer: {
+                    Text("In direct mode images otherwise load from this device, so senders can see its IP address. Used while your Hub is reachable.")
+                }
+            }
+            Section {
+                TextField("Report phishing to", text: Binding(get: { reportTo ?? model.account.phishingReportAddress }, set: { reportTo = $0 }), prompt: Text(verbatim: "abuse@example.com"))
+                    .textContentType(.emailAddress)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit(saveReportTo)
+            } header: {
+                Text("Report phishing to")
+            } footer: {
+                Text("Microsoft mailboxes report to Microsoft. Other mail is moved to Spam and, if set, forwarded to this address.")
             }
             Section("Writing") {
                 Picker("Reply button", selection: model.binding(\.defaultReply, .defaultReply) { .string($0.rawValue) }) {
@@ -343,9 +403,23 @@ private struct ReadingSettings: View {
                         Text(s == 0 ? "Off" : "\(s) seconds").tag(s)
                     }
                 }
+                Toggle("Warn about recipients outside my organisation", isOn: model.binding(\.warnExternalRecipients, .warnExternalRecipients) { .bool($0) })
+                Toggle("Confirm before sending", isOn: model.binding(\.confirmBeforeSend, .confirmBeforeSend) { .bool($0) })
             }
         }
         .navigationTitle("Reading and Writing")
+        .onDisappear(perform: saveReportTo)
+    }
+
+    private func saveReportTo() {
+        guard let typed = reportTo?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        reportTo = nil
+        guard typed != model.account.phishingReportAddress else { return }
+        guard typed.isEmpty || SettingsEmail.isValid(typed) else {
+            model.report(String(localized: "That isn’t an email address."))
+            return
+        }
+        model.set(.phishingReportAddress, .string(typed))
     }
 }
 

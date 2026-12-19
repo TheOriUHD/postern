@@ -68,6 +68,11 @@ private struct MailboxDetail: View {
                     Picker("Notifications", selection: Binding(get: { m.notify }, set: { model.setNotify([id], $0) })) {
                         ForEach(AccountsMailbox.Notify.allCases, id: \.self) { Text($0.choiceLabel).tag($0) }
                     }
+                    Picker("Sound", selection: Binding(get: { m.sound }, set: { model.setSound(id, $0) })) {
+                        ForEach(AccountsMailbox.Sound.allCases, id: \.self) { Text($0.choiceLabel).tag($0) }
+                    }
+                } footer: {
+                    if m.notify == .people { Text("Not newsletters or automated mail") }
                 }
                 Section {
                     Button("Download Mail Again") { Task { await model.resync(id) } }

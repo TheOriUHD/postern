@@ -32,6 +32,13 @@ targets:
       - path: Resources/demo.json
       - path: Resources/Localizable.xcstrings
       - path: Resources/InfoPlist.xcstrings
+      # Notification sounds a mailbox can pick (apps/shared/sounds), also in the extension below.
+      - path: ../shared/sounds/chime.wav
+        buildPhase: resources
+      - path: ../shared/sounds/bell.wav
+        buildPhase: resources
+      - path: ../shared/sounds/ping.wav
+        buildPhase: resources
     dependencies:
       - target: PosternKit
       - target: PosternNotificationService
@@ -85,6 +92,13 @@ targets:
     platform: iOS
     sources:
       - path: NotificationService/NotificationService.swift
+      # The push names the mailbox's sound ("chime.wav"); iOS plays it from this bundle.
+      - path: ../shared/sounds/chime.wav
+        buildPhase: resources
+      - path: ../shared/sounds/bell.wav
+        buildPhase: resources
+      - path: ../shared/sounds/ping.wav
+        buildPhase: resources
     info:
       path: NotificationService/Info.plist
       properties:

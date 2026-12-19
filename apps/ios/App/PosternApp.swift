@@ -94,6 +94,7 @@ struct RootView: View {
                 .onAppear {
                     UserDefaults.standard.set(false, forKey: "inDemo")
                     PushCenter.shared.forget()
+                    FocusMailboxes.forget()
                     WatchConnection.shared.signedOut()
                     AppLock.shared.reset()
                 }
