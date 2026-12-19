@@ -346,6 +346,10 @@ struct ThreadRow: View {
                     if thread.hasAttachments { Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary) }
                     if thread.flagged { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star) }
                     if thread.muted { Image(systemName: "speaker.slash").font(.caption).foregroundStyle(.tertiary) }
+                    else if thread.notifyReplies {
+                        Image(systemName: "bell.fill").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel("Notifies about replies")
+                    }
                 }
                 if !thread.snippet.isEmpty || thread.draftCount > 0 {
                     Text("\(Text(thread.draftCount > 0 ? "Draft · " : "").foregroundStyle(.red))\(thread.snippet)")
@@ -420,9 +424,18 @@ struct ThreadMenu: View {
             Button("Move…", systemImage: "folder") { model.picker = .move(ids) }
             Button("Tags…", systemImage: "tag") { model.picker = .tag(ids) }
             Button(!threads.isEmpty && threads.allSatisfy(\.muted) ? "Unmute" : "Mute", systemImage: "speaker.slash") { model.toggleMute(ids) }
+            // Muting wins: no reply notifications for muted conversations.
+            let unmuted = threads.filter { !$0.muted }
+            if !unmuted.isEmpty {
+                let on = unmuted.allSatisfy(\.notifyReplies)
+                Button(on ? "Stop Notifying" : "Notify Me About Replies", systemImage: on ? "bell.slash" : "bell") { model.toggleNotifyReplies(ids) }
+            }
         }
         Section {
             Button(model.view == "spam" ? "Not Spam" : "Report Spam", systemImage: "xmark.bin") { model.spam(ids) }
+            if model.view != "spam" {
+                Button("Report Phishing", systemImage: "exclamationmark.shield") { model.askReportPhishing(ids) }
+            }
             Button("Trash", systemImage: "trash", role: .destructive) { model.trash(ids) }
         }
     }

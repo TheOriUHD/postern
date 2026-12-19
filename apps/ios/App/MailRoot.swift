@@ -151,5 +151,11 @@ private struct MailColumns: View {
         } message: {
             Text("This can’t be undone.")
         }
+        .alert("Report Phishing", isPresented: Binding(get: { model.confirmPhishing != nil }, set: { if !$0 { model.confirmPhishing = nil } }), presenting: model.confirmPhishing) { report in
+            Button("Report", role: .destructive) { model.reportPhishing(report.ids) }
+            Button("Cancel", role: .cancel) {}
+        } message: { report in
+            Text(report.message)
+        }
     }
 }

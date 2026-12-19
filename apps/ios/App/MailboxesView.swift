@@ -11,6 +11,8 @@ struct MailboxesView: View {
     @State private var editing = false
     @State private var collapsed: Set<ID> = []
     @AppStorage(FolderPrefs.showHiddenKey) private var showHidden = false
+    /// Folder notification switches changed here, until the Hub's copy says so too.
+    @State private var notifyNow: [ID: Bool] = [:]
 
     private var store: MailStore { model.store }
 
@@ -129,6 +131,7 @@ struct MailboxesView: View {
                 }
             }
         }
+        .onChange(of: store.folders) { notifyNow = notifyNow.filter { id, on in store.folder(id)?.notify != on } }
         .task {
             await store.refreshDrafts()
             await store.refreshOutbox()
@@ -138,6 +141,21 @@ struct MailboxesView: View {
     private var visibleMailboxes: [Mailbox] {
         guard let space, let s = store.space(space) else { return store.mailboxes }
         return store.mailboxes.filter { s.mailboxIds.contains($0.id) }
+    }
+
+    /// New mail that lands in this folder (by a rule or a filter) notifies like inbox mail.
+    private func setNotify(_ f: Folder, _ on: Bool) {
+        notifyNow[f.id] = on
+        Task {
+            do {
+                _ = try await store.api.updateFolder(f.id, notify: on)
+                await store.pull()
+                model.toasts.show(on ? String(localized: "New mail in \(f.name) notifies you") : String(localized: "No more notifications for \(f.name)"))
+            } catch {
+                notifyNow[f.id] = nil
+                model.toasts.show(String(localized: "That choice couldn’t be saved. Try again."))
+            }
+        }
     }
 
     private func subtitle(_ m: Mailbox) -> String {
@@ -183,7 +201,13 @@ struct MailboxesView: View {
             }
             Label {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(f.name).lineLimit(1)
+                    HStack(spacing: 4) {
+                        Text(f.name).lineLimit(1)
+                        if notifyNow[f.id] ?? f.notify {
+                            Image(systemName: "bell.fill").font(.caption2).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("Notifies about new mail"))
+                        }
+                    }
                     if mailboxName, let mb = store.mailbox(f.mailboxId) {
                         Text(mb.title).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     }
@@ -220,7 +244,14 @@ struct MailboxesView: View {
                 link(.folder(f.id), count: count) { label }
             }
         }
-        .contextMenu { FolderMenu(model: model, folder: f) }
+        .contextMenu {
+            FolderMenu(model: model, folder: f)
+            if f.offersNotifyToggle {
+                Toggle(isOn: Binding(get: { notifyNow[f.id] ?? f.notify }, set: { setNotify(f, $0) })) {
+                    Label("Notify about new mail", systemImage: "bell")
+                }
+            }
+        }
         .swipeActions(edge: .leading) {
             Button {
                 model.setFolderPrefs(f, favorite: !f.favorite)
