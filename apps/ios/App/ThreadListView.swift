@@ -91,7 +91,8 @@ struct ThreadListView: View {
         if !top.isEmpty {
             Section("Top Results") { threadRows(top) }
             let topIds = Set(top.map(\.id))
-            Section("All Results") { threadRows(list.threads.filter { !topIds.contains($0.id) }) }
+            let rest = list.threads.filter { !topIds.contains($0.id) }
+            if !rest.isEmpty { Section("All Results") { threadRows(rest) } }
         } else {
             threadRows(list.threads)
         }

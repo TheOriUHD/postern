@@ -106,8 +106,9 @@ struct ThreadListView: View {
                 Section("Everything Else") { rows(list.threads.filter { !$0.pinned }) }
             } else if !top.isEmpty {
                 let topIds = Set(top.map(\.id))
+                let rest = list.threads.filter { !topIds.contains($0.id) }
                 Section("Top Results") { rows(top) }
-                Section("All Results") { rows(list.threads.filter { !topIds.contains($0.id) }) }
+                if !rest.isEmpty { Section("All Results") { rows(rest) } }
             } else {
                 rows(list.threads)
             }
