@@ -220,7 +220,7 @@ private struct MessageView: View {
                         .font(.subheadline)
                 }
                 if showDetails { details }
-                ForEach(message.warnings, id: \.self) { w in
+                ForEach(message.dangerWarnings, id: \.self) { w in
                     Label(w.message, systemImage: "exclamationmark.shield")
                         .font(.subheadline)
                         .padding(10)

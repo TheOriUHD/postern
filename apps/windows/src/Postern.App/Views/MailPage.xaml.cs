@@ -709,11 +709,12 @@ public sealed partial class MailPage : UserControl
         MsgTo.Text = string.Join("  ·  ", to);
         MsgDate.Text = Ui.LongDate(m.Date);
         PinTheme(WarningBar);
-        WarningBar.IsOpen = m.Warnings.Count > 0;
-        if (m.Warnings.Count > 0)
+        var warnings = m.DangerWarnings.ToList();
+        WarningBar.IsOpen = warnings.Count > 0;
+        if (warnings.Count > 0)
         {
             WarningBar.Title = Loc.Get("MailRead_WarningTitle");
-            WarningBar.Message = string.Join(" ", m.Warnings.Select(w => w.Message));
+            WarningBar.Message = string.Join(" ", warnings.Select(w => w.Message));
         }
         ShowAttachments(m);
         ShowInvite(m);

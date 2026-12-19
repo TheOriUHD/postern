@@ -233,6 +233,7 @@ public sealed record Attachment
 
 public sealed record SecurityWarning
 {
+    public const string FirstTimeSender = "first_time_sender";
     /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender".</summary>
     public string Kind { get; init; } = "";
     public string Message { get; init; } = "";
@@ -292,6 +293,12 @@ public sealed record Message
     public List<string> References { get; init; } = [];
     public ListUnsubscribe? ListUnsubscribe { get; init; }
     public List<SecurityWarning> Warnings { get; init; } = [];
+    /// <summary>
+    /// The warnings shown as a "be careful" bar: all but first_time_sender, which is only a hint
+    /// (web and Mac show it nowhere as a danger), so real warnings keep their weight.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<SecurityWarning> DangerWarnings => Warnings.Where(w => w.Kind != SecurityWarning.FirstTimeSender);
     public CalendarInvite? Invite { get; init; }
     /// <summary>"available" | "fetchable" | "unavailable".</summary>
     public string BodyState { get; init; } = "";

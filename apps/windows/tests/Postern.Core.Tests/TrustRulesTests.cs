@@ -50,3 +50,20 @@ public class TrustRulesTests
         }
     }
 }
+
+public class WarningBarTests
+{
+    [Fact]
+    public void FirstTimeSender_IsNotADangerWarning()
+    {
+        var m = new Postern.Core.Models.Message
+        {
+            Warnings =
+            [
+                new() { Kind = "first_time_sender", Message = "First message from this sender." },
+                new() { Kind = "lookalike_domain", Message = "Looks like paypal.com." },
+            ],
+        };
+        Assert.Equal(["lookalike_domain"], m.DangerWarnings.Select(w => w.Kind));
+    }
+}

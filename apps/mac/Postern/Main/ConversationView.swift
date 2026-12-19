@@ -308,7 +308,7 @@ struct MessageView: View {
             headerRow
             if expanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(message.warnings.filter { $0.kind != "first_time_sender" }, id: \.self) { w in
+                    ForEach(message.dangerWarnings, id: \.self) { w in
                         Banner(symbol: "exclamationmark.shield.fill", tint: .red, text: w.message)
                     }
                     if let invite = message.invite {

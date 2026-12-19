@@ -402,6 +402,8 @@ public struct Attachment: Decodable, Sendable, Hashable, Identifiable {
 public struct SecurityWarning: Decodable, Sendable, Hashable {
     public var kind: String
     public var message: String
+
+    public static let firstTimeSender = "first_time_sender"
 }
 
 public enum BodyState: String, Sendable, Hashable { case available, fetchable, unavailable }
@@ -776,4 +778,11 @@ public struct CommandResult: Decodable, Sendable {
 public struct CommandBatchResult: Decodable, Sendable {
     public var results: [CommandResult]
     public var cursor: Int64?
+}
+
+public extension Message {
+    /// The warnings shown as a "be careful" banner: all but first_time_sender, which is only a
+    /// hint (web shows it nowhere as a danger), so real warnings keep their weight. Every app
+    /// uses this.
+    var dangerWarnings: [SecurityWarning] { warnings.filter { $0.kind != SecurityWarning.firstTimeSender } }
 }
