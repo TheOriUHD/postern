@@ -35,5 +35,5 @@ Google or Microsoft once to grant it.
 ## Moving to Postern rules
 
 To bring Gmail filters or a Sieve script over as Postern rules, export them at the provider and
-import the file (see the Rules page's import). Turn the server filter off afterwards, or both
+import the file (see [Importing rules](import.md)). Turn the server filter off afterwards, or both
 will act on the same mail.
