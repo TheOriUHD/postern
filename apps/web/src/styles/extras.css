@@ -97,7 +97,7 @@
 
 /* ── nudges ("no reply yet") */
 .nudges {
-  margin: 6px 8px 4px;
+  margin: 2px 4px;
   border-radius: var(--radius);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 3px 10px;
   font-weight: 600;
   color: var(--ink-2);
   text-align: left;

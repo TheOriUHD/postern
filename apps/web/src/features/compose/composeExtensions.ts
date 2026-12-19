@@ -52,9 +52,18 @@ export const ComposeBlockAttributes = Extension.create({
       "Mod-]": () => indent(this.editor, 1),
       "Mod-[": () => indent(this.editor, -1),
       "Mod-\\": () => clearFormatting(this.editor),
+      // Backspace on an empty quoted line takes the quote off.
+      Backspace: () => unquoteEmptyLine(this.editor),
     };
   },
 });
+
+/** Lifts an empty quoted line at the caret out of its quote; false anywhere else. */
+export function unquoteEmptyLine(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection;
+  if (!empty || $from.parent.content.size || $from.depth < 2 || $from.node(-1).type.name !== "blockquote") return false;
+  return editor.commands.lift("blockquote");
+}
 
 /** Indent or outdent: list items nest, other blocks change their indent level. */
 export function indent(editor: Editor, dir: 1 | -1): boolean {

@@ -1,7 +1,7 @@
 import { checkRecipients, domainOf, htmlToText, plainSignature, type RecipientCheck } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
-import { Archive, BellRing, Building2, Check, ChevronDown, EyeOff, Info, Link2, MailCheck, Users, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { Archive, BellRing, Building2, Check, ChevronDown, EyeOff, Info, Link2, MailCheck, Users, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, Type, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useCollection, useDateFormat, useHasCapability, useMyEmails, useSettings, useSingleton, useSorted } from "../../app/hooks";
@@ -16,7 +16,6 @@ import { quoteInner } from "./draftHtml";
 import { forgotAttachment } from "./checks";
 import { FormatBar, MailEditor, type EditorHandle } from "./Editor";
 import { hasFormatting, toPlainText } from "./composeHtml";
-import { FORMAT_LINK_EVENT } from "./FormatBar";
 import { RecipientField, type RecipientHandle } from "./Recipients";
 import { useShownSignature } from "./signaturePictures";
 import { identitySignatures } from "./signatures";
@@ -35,23 +34,6 @@ setComposeNotifier((n) => {
   if (n.kind === "uploadFailed") toast.error(t("Couldn't attach {name}", { name: n.name }), { description: n.message });
 });
 
-const FORMAT_BAR_KEY = "mc-compose-format";
-
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeFlag(key: string, on: boolean): void {
-  try {
-    localStorage.setItem(key, on ? "1" : "0");
-  } catch {
-    /* private mode */
-  }
-}
 
 function titleOf(v: SessionView, s: ComposeSession): string {
   const f = v.fields;
@@ -194,13 +176,11 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
 
   const [confirm, setConfirm] = useState<null | SendCheck & { onOk: () => void }>(null);
   /** Mod-K while the format bar was hidden: it opens in the link field. */
-  const [linkTick, setLinkTick] = useState(0);
   const [problem, setProblem] = useState<SendProblem | null>(null);
   const [closing, setClosing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [sendLaterOpen, setSendLaterOpen] = useState(false);
   const [remindOpen, setRemindOpen] = useState(false);
-  const [formatOpen, setFormatOpen] = useState(() => readFlag(FORMAT_BAR_KEY));
   const [aiBusy, setAiBusy] = useState(false);
   const [archiveLater, setArchiveLater] = useState(() => !!settings.sendAndArchive);
   const [bigFiles, setBigFiles] = useState<File[] | null>(null);
@@ -509,19 +489,6 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
     if (doc && hasFormatting(doc)) setConfirm({ title: t("Make this message plain text?"), body: t("Formatting, pictures and links will be removed."), okLabel: t("Make plain text"), onOk: go });
     else go();
   };
-
-  // Mod-K with the format bar hidden: show it, in the link field.
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root || formatOpen) return;
-    const on = () => {
-      writeFlag(FORMAT_BAR_KEY, true);
-      setFormatOpen(true);
-      setLinkTick((n) => n + 1);
-    };
-    root.addEventListener(FORMAT_LINK_EVENT, on);
-    return () => root.removeEventListener(FORMAT_LINK_EVENT, on);
-  }, [formatOpen]);
 
   // ── keyboard
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -889,9 +856,9 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
           )}
         </div>
 
-        {formatOpen && (
+        {!v.plainText && (
           <div className="composer-format">
-            <FormatBar editor={editor} plainText={v.plainText} onPlainText={switchPlainText} linkTick={linkTick} />
+            <FormatBar editor={editor} onPlainText={switchPlainText} />
           </div>
         )}
 
@@ -980,24 +947,6 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               {saveLabel}
             </span>
           )}
-          <Tip label={formatOpen ? t("Hide formatting") : t("Formatting")} side="top">
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t("Formatting")}
-              aria-pressed={formatOpen}
-              data-active={formatOpen ? "true" : undefined}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                writeFlag(FORMAT_BAR_KEY, !formatOpen);
-                setFormatOpen(!formatOpen);
-              }}
-            >
-              <span className="format-aa" aria-hidden>
-                Aa
-              </span>
-            </button>
-          </Tip>
           <Tip label={t("Attach files")} side="top">
             <button type="button" className="icon-btn" aria-label={t("Attach files")} onClick={() => fileRef.current?.click()}>
               <Paperclip aria-hidden />
@@ -1081,6 +1030,11 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                 </MenuItem>
               )}
               {(inline || sigChoices.length > 0 || readReceiptsCap) && <MenuSep />}
+              {v.plainText && (
+                <MenuItem icon={<Type />} onSelect={() => switchPlainText(false)}>
+                  {t("Make rich text")}
+                </MenuItem>
+              )}
               <MenuItem icon={<Trash2 />} danger onSelect={discard}>
                 {t("Discard draft")}
               </MenuItem>

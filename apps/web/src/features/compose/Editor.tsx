@@ -7,6 +7,7 @@ import { composeExtensions } from "./composeExtensions";
 import { normalizeComposeHtml, toComposeHtml } from "./composeHtml";
 import { requestLink } from "./FormatBar";
 import { pasteTakesFiles } from "./paste";
+import { SelectionToolbar } from "./SelectionToolbar";
 import { placeCaretAtMark } from "./templateInsert";
 
 export { FormatBar } from "./FormatBar";
@@ -207,6 +208,7 @@ export const MailEditor = forwardRef<EditorHandle, Props>(function MailEditor({ 
   return (
     <div className="editor" style={style}>
       <EditorContent editor={editor} />
+      {editor && <SelectionToolbar editor={editor} />}
       {templateHit && (
         <div className="template-hint" role="status">
           <span>

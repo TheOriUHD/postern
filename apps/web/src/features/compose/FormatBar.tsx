@@ -43,7 +43,7 @@ import { normalizeLink } from "./links";
 
 const LINK_EVENT = "postern:link";
 
-/** Mod-K in the editor: ask the format bar for the link field (the composer opens the bar first if it is hidden). */
+/** Mod-K in the editor: ask the format bar for the link field. */
 export function requestLink(dom: Element): void {
   dom.dispatchEvent(new CustomEvent(LINK_EVENT, { bubbles: true }));
 }
@@ -103,18 +103,15 @@ function setBlock(editor: Editor, kind: BlockKind): void {
 /** Groups in the order they leave the bar for "More" when it gets narrow (last first). */
 const GROUP_WIDTH = { style: 228, marks: 118, color: 64, align: 92, lists: 92, insert: 84 } as const;
 type Group = keyof typeof GROUP_WIDTH;
-const GROUPS: Group[] = ["marks", "style", "lists", "color", "align", "insert"];
+// In the order they claim room: link, emoji and table stay in the bar before the rest.
+const GROUPS: Group[] = ["marks", "insert", "style", "lists", "color", "align"];
 
 interface Props {
   editor: Editor | null;
-  /** Plain text on (composer only): the bar offers the way back to rich text. */
-  plainText?: boolean;
   onPlainText?: (on: boolean) => void;
-  /** Goes up when the composer opened the bar for Mod-K: start in the link field. */
-  linkTick?: number;
 }
 
-export function FormatBar({ editor, plainText, onPlainText, linkTick }: Props) {
+export function FormatBar({ editor, onPlainText }: Props) {
   const [, force] = useState(0);
   /** null: the buttons. A string: the link field, with what is typed in it. */
   const [link, setLink] = useState<string | null>(null);
@@ -150,10 +147,6 @@ export function FormatBar({ editor, plainText, onPlainText, linkTick }: Props) {
     dom.addEventListener(LINK_EVENT, on);
     return () => dom.removeEventListener(LINK_EVENT, on);
   }, [editor]);
-
-  useEffect(() => {
-    if (linkTick) openLinkRef.current();
-  }, [linkTick]);
 
   useLayoutEffect(() => {
     const el = bar?.parentElement;
@@ -191,20 +184,6 @@ export function FormatBar({ editor, plainText, onPlainText, linkTick }: Props) {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [editing, editor]);
-
-  if (plainText) {
-    return (
-      <div ref={barRef} className="format-bar" role="toolbar" aria-label={t("Formatting")}>
-        <span className="format-plain-note">{t("Plain text")}</span>
-        {onPlainText && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onPlainText(false)}>
-            <Type aria-hidden />
-            {t("Make rich text")}
-          </button>
-        )}
-      </div>
-    );
-  }
 
   if (!editor) return null;
 

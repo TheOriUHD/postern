@@ -20,9 +20,9 @@ const SHOWN = 3;
 
 function readCollapsed(): boolean {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
+    return localStorage.getItem(COLLAPSED_KEY) !== "0"; // one slim row until opened
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -91,8 +91,9 @@ export function NudgesSection({ refreshKey }: { refreshKey: string }) {
   return (
     <section className="nudges" aria-label={t("No reply yet")}>
       <button type="button" className="nudges-head" aria-expanded={!collapsed} onClick={toggle}>
-        {collapsed ? <ChevronRight aria-hidden /> : <ChevronDown aria-hidden />}
         {t("No reply yet")} <span className="nudges-count tabular">{formatCount(list.length)}</span>
+        <span className="grow" />
+        {collapsed ? <ChevronRight aria-hidden /> : <ChevronDown aria-hidden />}
       </button>
       {!collapsed && (
         <>
