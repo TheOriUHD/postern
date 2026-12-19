@@ -25,6 +25,7 @@ import {
   type DiscoverResult,
   type Draft,
   type DraftInput,
+  type EmbeddedMessage,
   type EntityName,
   type ErrorCode,
   type Folder,
@@ -32,6 +33,8 @@ import {
   type FolderRole,
   type HubInfo,
   type ID,
+  type ImportFormat,
+  type ImportJob,
   type Identity,
   type Invite,
   type Mailbox,
@@ -40,6 +43,7 @@ import {
   type MarkUpdate,
   type Message,
   type MessageBody,
+  type MessageHeaders,
   type OutboxItem,
   type Rule,
   type RuleSettings,
@@ -65,6 +69,9 @@ import {
 } from "@postern/protocol";
 import type { SocketFactory, SocketLike, Transport, TransportRequest, TransportResponse } from "../transport";
 import { domainOf } from "../util/address";
+import { linkHost, linkMismatch } from "../util/links";
+import { textQuoteLine } from "../util/quote";
+import { uniqueNames, zipStore } from "./zip";
 import { htmlToText } from "../util/mailto";
 import { normalizeMessageIdHeader } from "../notifications";
 import { SEARCH_OPERATORS, tokenizeQuery, type QueryToken } from "../util/query";
@@ -175,6 +182,12 @@ export class FakeHub {
   meta = new Map<ID, ThreadMeta>();
   bodies = new Map<ID, BodyRecord>();
   attachmentData = new Map<ID, AttachmentData>();
+  /** Attached messages (GET /attachments/{id}/message), by attachment id. */
+  embedded = new Map<ID, EmbeddedMessage>();
+  /** Imports (POST /import …) and their spooled bytes. */
+  importJobs = new Map<ID, { job: ImportJob; chunks: Blob[]; files: number; polls: number }>();
+  /** Signed export links (POST /folders/{id}/export) → folder id. */
+  exportLinks = new Map<string, ID>();
   uploads = new Map<ID, { upload: Upload; blob: Blob }>();
   invites = new Map<ID, Invite>();
   updates: HubUpdateStatus = {
@@ -339,6 +352,7 @@ export class FakeHub {
     for (const t of d.threads) this.meta.set(t.id, t);
     this.bodies = d.bodies;
     this.attachmentData = d.attachments;
+    this.embedded = d.embedded;
     this.settings = { ...DEFAULT_ACCOUNT_SETTINGS, splitInbox: true, screener: true };
     this.devices = [
       this.device,
@@ -1397,11 +1411,61 @@ export class FakeHub {
     }
     return {
       messageId: m.id,
-      html,
+      html: markLinks(html),
       text: rec.text,
       remoteContent: rec.remoteImages === 0 ? "none" : allow ? "loaded" : "blocked",
       trackersBlocked: rec.trackers,
+      ...(rec.quoteLine !== undefined ? { quoteLine: rec.quoteLine } : {}),
+      ...(rec.signature ? { signature: rec.signature } : {}),
     };
+  }
+
+  /** GET /messages/{id}/body?format=text: the text part only, like the Hub. */
+  private renderTextBody(m: Message): MessageBody {
+    const rec = this.bodies.get(m.id);
+    const text = rec?.text || htmlToText(rec?.html ?? "");
+    const quoteLine = rec?.quoteLine ?? textQuoteLine(text) ?? undefined;
+    return { messageId: m.id, text, remoteContent: "none", trackersBlocked: 0, ...(quoteLine !== undefined ? { quoteLine } : {}), ...(rec?.signature ? { signature: rec.signature } : {}) };
+  }
+
+  /** GET /messages/{id}/headers: plausible Authentication-Results for the demo. */
+  private renderHeaders(m: Message): MessageHeaders {
+    const domain = domainOf(m.from.email);
+    const phish = m.warnings.some((w) => w.kind === "link_mismatch" || w.kind === "lookalike_domain" || w.kind === "auth_failed");
+    const freemail = /gmail\.com|icloud\.com|outlook\.com|proton\.me|fastmail/.test(domain);
+    const bulk = !!m.listUnsubscribe;
+    const origin: MessageHeaders["origin"] = phish
+      ? { mailedBy: domain, spf: "softfail", dkim: "none", dmarc: "fail", encrypted: false, returnPath: `bounce@${domain}` }
+      : {
+          mailedBy: bulk ? `bounces.${domain}` : domain,
+          signedBy: domain,
+          spf: "pass",
+          dkim: "pass",
+          dmarc: freemail || !bulk ? "pass" : "pass",
+          encrypted: true,
+          returnPath: bulk ? `bounce-8812@bounces.${domain}` : m.from.email,
+          ...(bulk ? { listId: `<news.${domain}>` } : {}),
+          mailer: freemail ? undefined : "Microsoft Outlook 16.0",
+        };
+    const ar = `mx.demo.example; spf=${origin.spf} smtp.mailfrom=${origin.mailedBy}; dkim=${origin.dkim}${origin.signedBy ? ` header.d=${origin.signedBy}` : ""}; dmarc=${origin.dmarc} header.from=${domain}`;
+    return {
+      origin,
+      headers: [
+        { name: "Authentication-Results", value: ar },
+        { name: "Received", value: `from mail.${domain} by mx.demo.example with ESMTP${origin.encrypted ? "S (TLS1.3)" : ""}; ${new Date(m.date).toUTCString()}` },
+        { name: "From", value: `${m.from.name ?? ""} <${m.from.email}>` },
+        { name: "To", value: m.to.map((a) => a.email).join(", ") },
+        { name: "Subject", value: m.subject },
+        { name: "Date", value: new Date(m.date).toUTCString() },
+        { name: "Message-ID", value: m.messageIdHeader },
+      ],
+    };
+  }
+
+  /** The raw message the demo hands out for "View source" and "Download .eml". */
+  private rawMessage(m: Message): string {
+    const b = this.bodies.get(m.id);
+    return `From: ${m.from.name ?? ""} <${m.from.email}>\r\nTo: ${m.to.map((a) => a.email).join(", ")}\r\nSubject: ${m.subject}\r\nDate: ${new Date(m.date).toUTCString()}\r\nMessage-ID: ${m.messageIdHeader}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${b?.html ?? ""}`;
   }
 
   private attachmentBlob(id: ID): { blob: Blob; type: string } | null {
@@ -1414,6 +1478,12 @@ export class FakeHub {
       return { blob: makeBlob(svg, "image/svg+xml"), type: "image/svg+xml" };
     }
     if (a.kind === "pdf") return { blob: makeBlob(minimalPdf(a.filename), "application/pdf"), type: "application/pdf" };
+    if (a.kind === "eml") {
+      const e = this.embedded.get(id);
+      const raw = e ? `From: ${e.from.name ?? ""} <${e.from.email}>\r\nTo: ${e.to.map((x) => x.email).join(", ")}\r\nSubject: ${e.subject}\r\nDate: ${e.date ? new Date(e.date).toUTCString() : ""}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${e.text ?? ""}` : "";
+      return { blob: makeBlob(raw, "message/rfc822"), type: "message/rfc822" };
+    }
+    if (a.kind === "file") return { blob: makeBlob(`Demo file: ${a.filename}\n`, a.contentType), type: a.contentType };
     return { blob: makeBlob(`BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n`, a.contentType), type: a.contentType };
   }
 
@@ -2288,6 +2358,12 @@ export class FakeHub {
     if (seg[0] === "tags") return this.crud(this.tags, "tag", method, seg[1], B, "tag", "tags");
     if (seg[0] === "templates") return this.crud(this.templates, "template", method, seg[1], B, "tpl", "templates");
     if (seg[0] === "splits") return this.crud(this.splits, "split", method, seg[1], { builtin: false, enabled: true, ...B }, "spl", "splits");
+    if (seg[0] === "folders" && seg[1] && seg[2] === "export" && method === "POST") {
+      if (!this.folders.get(seg[1])) throw new HttpError(404, "not_found", "Folder not found");
+      const token = this.nid("exp");
+      this.exportLinks.set(token, seg[1]);
+      return ok({ url: `/api/v1/export/${token}?exp=600&sig=demo` });
+    }
     if (seg[0] === "folders") {
       if (method === "GET" && !seg[1]) return ok({ folders: [...this.folders.values()] });
       if (method === "POST" && !seg[1]) return ok(this.createFolder(B));
@@ -2435,12 +2511,23 @@ export class FakeHub {
       const m = this.messages.get(seg[1]);
       if (!m) throw new HttpError(404, "not_found", "Message not found");
       if (!seg[2]) return ok(m);
+      if (seg[2] === "body" && q.get("format") === "text") return ok(this.renderTextBody(m));
       if (seg[2] === "body") return ok(this.renderBody(m, (q.get("remote") as "load" | "block" | null) ?? undefined));
-      if (seg[2] === "raw") {
-        const b = this.bodies.get(m.id);
-        const raw = `From: ${m.from.name ?? ""} <${m.from.email}>\r\nTo: ${m.to.map((a) => a.email).join(", ")}\r\nSubject: ${m.subject}\r\nDate: ${new Date(m.date).toUTCString()}\r\nMessage-ID: ${m.messageIdHeader}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${b?.html ?? ""}`;
-        return { status: 200, body: raw, contentType: "message/rfc822" };
+      if (seg[2] === "headers") return ok(this.renderHeaders(m));
+      if (seg[2] === "raw") return { status: 200, body: this.rawMessage(m), contentType: "message/rfc822" };
+      if (seg[2] === "attachments.zip" && method === "GET") {
+        const files = m.attachments.filter((a) => !a.inline);
+        if (!files.length) throw new HttpError(404, "not_found", "This message has no attachments");
+        const names = uniqueNames(files.map((a) => a.filename));
+        const data = await Promise.all(files.map(async (a) => new Uint8Array(await (this.attachmentBlob(a.id)?.blob ?? makeBlob("", "text/plain")).arrayBuffer())));
+        const zip = zipStore(files.map((_, i) => ({ name: names[i]!, data: data[i]! })));
+        return { status: 200, body: new Blob([zip as BlobPart], { type: "application/zip" }), contentType: "application/zip" };
       }
+    }
+    if (seg[0] === "attachments" && seg[1] && seg[2] === "message" && method === "GET") {
+      const e = this.embedded.get(seg[1]);
+      if (!e) throw new HttpError(404, "not_found", "This attachment isn't a message");
+      return ok({ ...e, ...(e.html ? { html: markLinks(e.html) } : {}) });
     }
     if ((seg[0] === "attachments" || seg[0] === "uploads") && seg[1] && method === "GET") {
       const a = this.attachmentBlob(seg[1]);
@@ -2624,6 +2711,79 @@ export class FakeHub {
         return ok({ summary: `${people.join(", ")} discussed “${msgs[0]?.subject ?? ""}”. ${msgs.at(-1)?.snippet.split(/[.!?]/)[0] ?? ""}. No action is required from you unless you want to reply.` });
       }
       if (path === "/ai/draft") return ok({ html: "<p>Thanks — this looks good to me. I'll follow up with details by Friday.</p>" });
+      if (path === "/ai/translate" && method === "POST") {
+        if (!this.aiConfig.hasKey) throw new HttpError(422, "not_configured", "Set up an AI provider in Settings first");
+        const m = this.messages.get(String(B.messageId));
+        if (!m) throw new HttpError(404, "not_found", "Message not found");
+        return ok(fakeTranslation(this.renderTextBody(m), String(B.target ?? "en")));
+      }
+    }
+
+    // Import and export
+    if (path === "/import" && method === "POST") {
+      const folder = this.folders.get(String(B.folderId));
+      if (!folder) throw new HttpError(404, "not_found", "Folder not found");
+      const format = B.format as ImportFormat;
+      if (format !== "mbox" && format !== "eml") throw new HttpError(400, "invalid_request", "PST files can't be imported yet. Export the folder as mbox from Outlook or Thunderbird first.");
+      const job: ImportJob = { id: this.nid("imp"), folderId: folder.id, format, state: "uploading", received: 0, imported: 0, failed: 0 };
+      this.importJobs.set(job.id, { job, chunks: [], files: 0, polls: 0 });
+      return { status: 201, body: clone(job) };
+    }
+    if (seg[0] === "import" && seg[1]) {
+      const rec = this.importJobs.get(seg[1]);
+      if (!rec) throw new HttpError(404, "not_found", "Import not found");
+      const job = rec.job;
+      if (!seg[2] && method === "GET") {
+        if (job.state === "running") {
+          rec.polls++;
+          const total = job.total ?? 0;
+          const failed = total > 5 ? 1 : 0;
+          job.imported = Math.min(total - failed, Math.ceil(((total - failed) * rec.polls) / 3));
+          if (job.imported >= total - failed) {
+            job.failed = failed;
+            job.state = "done";
+          }
+        }
+        return ok(clone(job));
+      }
+      if (!seg[2] && method === "DELETE") {
+        job.state = "cancelled";
+        rec.chunks = [];
+        return ok();
+      }
+      if (job.state !== "uploading") throw new HttpError(409, "conflict", "This import is no longer taking files");
+      if (seg[2] === "data" && method === "PUT") {
+        const offset = Number(q.get("offset"));
+        if (offset !== job.received) throw new HttpError(409, "conflict", "Wrong offset", { received: job.received });
+        const chunk = req.body as Blob;
+        rec.chunks.push(chunk);
+        job.received += chunk.size;
+        return ok(clone(job));
+      }
+      if (seg[2] === "files" && method === "POST") {
+        const file = req.body as Blob;
+        rec.chunks.push(file);
+        rec.files++;
+        job.received += file.size;
+        return ok(clone(job));
+      }
+      if (seg[2] === "finish" && method === "POST") {
+        if (job.format === "eml") job.total = rec.files;
+        else {
+          const text = (await Promise.all(rec.chunks.map((c) => c.text()))).join("");
+          job.total = (text.match(/(^|\n)From /g) ?? []).length;
+        }
+        rec.chunks = [];
+        job.state = job.total ? "running" : "done";
+        return ok(clone(job));
+      }
+    }
+    if (seg[0] === "export" && seg[1] && method === "GET") {
+      const folderId = this.exportLinks.get(seg[1]);
+      if (!folderId) throw new HttpError(404, "not_found", "This link has expired");
+      const list = [...this.messages.values()].filter((m) => m.folderIds.includes(folderId));
+      const mbox = list.map((m) => `From ${m.from.email} ${new Date(m.date).toUTCString()}\r\n${this.rawMessage(m).replace(/\n(>*From )/g, "\n>$1")}\r\n`).join("\r\n");
+      return { status: 200, body: makeBlob(mbox, "application/mbox"), contentType: "application/mbox" };
     }
 
     throw new HttpError(404, "not_found", `No route for ${method} ${path}`);
@@ -2643,6 +2803,33 @@ function parseUrl(url: string): { pathname: string; query: { get(k: string): str
     if (!map.has(k)) map.set(k, v);
   }
   return { pathname: pathPart, query: { get: (k: string) => map.get(k) ?? null, has: (k: string) => map.has(k), raw: qs } };
+}
+
+/** What the Hub's sanitiser adds to links: data-host (the real host) and data-mismatch (the domain the text shows). */
+function markLinks(html: string): string {
+  return html.replace(/<a\b([^>]*?)\shref="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/gi, (all, pre: string, href: string, post: string, inner: string) => {
+    const host = linkHost(href.replace(/&amp;/g, "&"));
+    if (!host || /data-host=/.test(pre + post)) return all;
+    const text = inner.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+    const shown = linkMismatch(href, text);
+    return `<a${pre} href="${href}"${post} data-host="${host}"${shown ? ` data-mismatch="${shown}"` : ""}>${inner}</a>`;
+  });
+}
+
+/** POST /ai/translate in the demo: a canned translation of Lena's German mail, a marked copy otherwise. */
+function fakeTranslation(body: MessageBody, target: string): { text: string; sourceLanguage?: string } {
+  const lines = (body.text ?? "").split("\n");
+  const main = (body.quoteLine !== undefined ? lines.slice(0, body.quoteLine) : lines).join("\n").trim();
+  const german = /\b(und|der|die|das|ich|du|nicht|für)\b/i.test(main);
+  const lang = target.toLowerCase().split("-")[0]!;
+  if (german && lang === "en") {
+    return {
+      sourceLanguage: "de",
+      text: "Hello Jordan,\n\nthanks for the quick reply! I've entered the dates; the current overview is here: https://northwind.studio/plan/januar\n\nFor the sign-off we still need your OK in the client portal.\n\nBest regards,\nLena",
+    };
+  }
+  if (!german && lang === "de") return { sourceLanguage: "en", text: `[Demo-Übersetzung]\n\n${main}` };
+  return { sourceLanguage: german ? "de" : "en", text: `[Demo translation into ${target}]\n\n${main}` };
 }
 
 /** AbortError without relying on DOMException (absent in React Native). */

@@ -28,6 +28,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "subscriptions", label: N_("Subscriptions"), group: "Mail", keywords: "newsletters mailing lists unsubscribe manage archive block abos abbestellen" },
   { id: "splits", label: N_("Split inbox"), group: "Mail", keywords: "tabs" },
   { id: "templates", label: N_("Templates"), group: "Mail", keywords: "snippets canned replies" },
+  { id: "import-export", label: N_("Import and export"), group: "Mail", keywords: "mbox eml thunderbird takeout backup migrate move importieren exportieren" },
   { id: "rules", label: N_("Rules"), group: "Rules", keywords: "filters conditions limits" },
   { id: "rule-activity", label: N_("Rule activity"), group: "Rules", keywords: "log undo history test simulated" },
   { id: "captured", label: N_("Captured mail"), group: "Rules", keywords: "capture kept restore eml" },

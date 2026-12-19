@@ -1,9 +1,11 @@
-import { parseMailto } from "@postern/core";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { parseMailto, splitTextQuote } from "@postern/core";
+import { MoreHorizontal } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../lib/i18n";
 import { bodyFromText } from "../compose/shared";
 import { openCompose } from "../compose/store";
 import { HtmlFrame } from "./HtmlFrame";
+import { askBeforeOpening, frameLinkHref, hostOf, LinkHostTip } from "./linkCheck";
 import {
   adaptElementForDark,
   INLINE_POLICY,
@@ -49,9 +51,13 @@ interface Built {
 
 const POSITION_OK = new Set(["", "static", "relative", "inherit", "initial", "unset"]);
 
-/** Find quoted history: our own marker, Gmail / Apple Mail markers, or "On … wrote:" followed by a blockquote. */
-function markQuote(root: HTMLElement): boolean {
-  let q: Element | null = root.querySelector("[data-quote], .gmail_quote, blockquote[type='cite']");
+/**
+ * Find quoted history: the Hub's marker (`data-quote`, on exactly one element that holds the
+ * header line and everything after it), else Gmail / Apple Mail markers, or "On … wrote:" /
+ * "Am … schrieb …:" followed by a blockquote (Hubs without the marker).
+ */
+function markQuote(root: Element): boolean {
+  let q: Element | null = root.querySelector("[data-quote]") ?? root.querySelector(".gmail_quote, blockquote[type='cite']");
   if (!q) {
     for (const b of root.querySelectorAll("blockquote")) {
       if (/wrote:\s*$|\bschrieb\b.*:\s*$|forwarded message|weitergeleitete nachricht/i.test(b.previousElementSibling?.textContent ?? "")) {
@@ -140,6 +146,30 @@ interface Props {
   onQuote?: (hasQuote: boolean) => void;
 }
 
+/**
+ * The HTML for the sandboxed frame, which runs nothing and can't be listened to: the quoted
+ * history is left out while it is folded, and links whose text shows another domain lead to the
+ * page that asks first (/link-check) instead of straight to the address.
+ */
+function prepareForFrame(html: string, showQuote: boolean, origin: string): { html: string; hasQuote: boolean } {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const hasQuote = markQuote(doc.body);
+  let changed = false;
+  if (hasQuote && !showQuote) {
+    for (const el of doc.body.querySelectorAll(".mc-quote, .mc-quote-head")) el.remove();
+    changed = true;
+  }
+  for (const a of doc.body.querySelectorAll("a[data-mismatch]")) {
+    const href = a.getAttribute("href") ?? "";
+    const host = hostOf(a);
+    if (!host) continue;
+    a.setAttribute("href", frameLinkHref(origin, { href, host, shown: a.getAttribute("data-mismatch") ?? "" }));
+    changed = true;
+  }
+  if (!changed) return { html, hasQuote };
+  return { html: doc.head.innerHTML + doc.body.innerHTML, hasQuote };
+}
+
 export const MailBody = memo(function MailBody({ html, dark, title, showQuote, onQuote }: Props) {
   const tidy = useMemo(() => tidyBlockedImages(html, t("Image not loaded")), [html]);
   const traits = useMemo(() => mailTraits(tidy), [tidy]);
@@ -153,12 +183,21 @@ export const MailBody = memo(function MailBody({ html, dark, title, showQuote, o
     }
   }, [tidy, traits, tone]);
 
-  const hasQuote = built?.hasQuote ?? false;
+  const framed = useMemo(() => {
+    if (built) return null;
+    try {
+      return prepareForFrame(tidy, showQuote, location.origin);
+    } catch {
+      return { html: tidy, hasQuote: false };
+    }
+  }, [built, tidy, showQuote]);
+
+  const hasQuote = built?.hasQuote ?? framed?.hasQuote ?? false;
   useEffect(() => {
     onQuote?.(hasQuote);
   }, [hasQuote, onQuote]);
 
-  if (!built) return <HtmlFrame html={tidy} tone={tone} title={title} />;
+  if (!built) return <HtmlFrame html={framed?.html ?? tidy} tone={tone} title={title} />;
   return <InlineMail built={built} paper={tone === "paper"} showQuote={showQuote} title={title} />;
 });
 
@@ -211,6 +250,7 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
     built.root.classList.toggle("mc-hide-quote", !showQuote);
   }, [built, showQuote]);
 
+  const [tip, setTip] = useState<{ host: string; x: number; y: number; mismatch: boolean } | null>(null);
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -218,10 +258,38 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
       const first = e.composedPath()[0];
       return first instanceof Element ? first.closest<HTMLAnchorElement>("a[href]") : null;
     };
-    // mailto: links write the message here instead of leaving for another mail app.
+    // The real address under the pointer, the part that decides who owns it in bold.
+    let shown: Element | null = null;
+    const onOver = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const a = link(e);
+      if (a === shown) return;
+      shown = a;
+      const real = a ? hostOf(a) : null;
+      if (!a || !real) return setTip(null);
+      const r = a.getBoundingClientRect();
+      setTip({ host: real, x: r.left, y: r.bottom + 6, mismatch: a.hasAttribute("data-mismatch") });
+    };
+    const onLeave = () => {
+      shown = null;
+      setTip(null);
+    };
     const onClick = (e: MouseEvent) => {
+      onLeave();
       const a = link(e);
       const href = a?.getAttribute("href") ?? "";
+      // Text that shows one domain on a link that opens another: ask first.
+      const mismatch = a?.getAttribute("data-mismatch");
+      if (a && mismatch) {
+        const real = hostOf(a);
+        if (real) {
+          e.preventDefault();
+          setTip(null);
+          askBeforeOpening({ href, host: real, shown: mismatch });
+          return;
+        }
+      }
+      // mailto: links write the message here instead of leaving for another mail app.
       if (!/^mailto:/i.test(href)) return;
       const m = parseMailto(href);
       if (!m) return;
@@ -234,20 +302,37 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
     };
     host.addEventListener("click", onClick);
     host.addEventListener("keydown", onKeyDown);
+    host.addEventListener("pointerover", onOver);
+    host.addEventListener("pointerleave", onLeave);
+    // Scrolling moves the link away from its tip.
+    const scroller = host.closest(".reading-scroll, .embedded-scroll");
+    scroller?.addEventListener("scroll", onLeave, { passive: true });
+    // So do keys (text size, the next conversation) and a resized window.
+    window.addEventListener("keydown", onLeave);
+    window.addEventListener("resize", onLeave);
     return () => {
       host.removeEventListener("click", onClick);
       host.removeEventListener("keydown", onKeyDown);
+      host.removeEventListener("pointerover", onOver);
+      host.removeEventListener("pointerleave", onLeave);
+      scroller?.removeEventListener("scroll", onLeave);
+      window.removeEventListener("keydown", onLeave);
+      window.removeEventListener("resize", onLeave);
     };
   }, []);
 
-  return <div ref={hostRef} className={paper ? "mail-inline is-paper" : "mail-inline"} role="document" aria-label={title} />;
+  return (
+    <>
+      <div ref={hostRef} className={paper ? "mail-inline is-paper" : "mail-inline"} role="document" aria-label={title} />
+      <LinkHostTip tip={tip} />
+    </>
+  );
 }
 
-/** Plain-text body with links made clickable (rendered as React text, so no HTML injection). */
-export const TextBody = memo(function TextBody({ text }: { text: string }) {
+function TextRun({ text }: { text: string }) {
   const parts = useMemo(() => text.split(/(https?:\/\/[^\s<>()]+)/g), [text]);
   return (
-    <div className="text-body" dir="auto">
+    <>
       {parts.map((p, i) =>
         /^https?:\/\//.test(p) ? (
           <a key={i} href={p} target="_blank" rel="noopener noreferrer">
@@ -256,6 +341,33 @@ export const TextBody = memo(function TextBody({ text }: { text: string }) {
         ) : (
           <span key={i}>{p}</span>
         ),
+      )}
+    </>
+  );
+}
+
+/**
+ * Plain-text body with links made clickable (rendered as React text, so no HTML injection). The
+ * quoted history (from `quoteLine`, else found here) is folded behind "…".
+ */
+export const TextBody = memo(function TextBody({ text, quoteLine }: { text: string; quoteLine?: number }) {
+  const { main, quote } = useMemo(() => splitTextQuote(text, quoteLine), [text, quoteLine]);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="text-body" dir="auto">
+      <TextRun text={main} />
+      {quote && (
+        <>
+          {"\n"}
+          <button type="button" className="quote-toggle msg-quote-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            <MoreHorizontal aria-hidden />
+            <span className="sr-only">{open ? t("Hide quoted text") : t("Show quoted text")}</span>
+          </button>
+          <span className={open ? "text-quote" : "text-quote is-folded"}>
+            {"\n"}
+            <TextRun text={quote} />
+          </span>
+        </>
       )}
     </div>
   );

@@ -580,7 +580,7 @@ export function AiSettings() {
     }
   };
   return (
-    <Page title={t("AI assist")} description={t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize or Draft with AI.")}>
+    <Page title={t("AI assist")} description={t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize, Translate or Draft with AI.")}>
       {!available ? (
         <Section>
           <Row label={t("Your Hub doesn't offer AI assist yet")} description={t("Update the Hub to the latest version to use it.")} />
@@ -588,7 +588,7 @@ export function AiSettings() {
       ) : (
         <>
           <Section>
-            <Row label={t("Show AI buttons")} description={t("Adds Summarize to conversations and Draft with AI to replies.")}>
+            <Row label={t("Show AI buttons")} description={t("Adds Summarize to conversations, Translate to messages and Draft with AI to replies.")}>
               <Switch checked={s.aiEnabled} onChange={(v) => void update({ account: { aiEnabled: v } })} label={t("Show AI buttons")} />
             </Row>
           </Section>

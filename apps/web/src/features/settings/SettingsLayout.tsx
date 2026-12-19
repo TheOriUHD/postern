@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Bell, BookOpen, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUpDown, Bell, BookOpen, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
 import { openExternal } from "../../app/client";
@@ -13,6 +13,7 @@ import { AccountSettings, DeviceSettings, SecuritySettings } from "./Account";
 import { AdminSettings } from "./Admin";
 import { AiSettings, AppearanceSettings, NotificationSettings, ReadingSettings, ShortcutSettings } from "./General";
 import { IdentitySettings, MailboxSettings, RuleSettings, SpaceSettings, SplitSettings, TagSettings, TemplateSettings } from "./Mail";
+import { ImportExportSettings } from "./ImportExport";
 import { SETTINGS_SECTIONS } from "./sections";
 import { CapturedSettings, QueueSettings, RuleActivitySettings } from "./RulePages";
 import { useQueueAttention } from "./ruleQueueCount";
@@ -36,6 +37,7 @@ const VIEW: Record<string, { icon: ReactNode; el: ReactNode }> = {
   subscriptions: { icon: <MailMinus />, el: <SubscriptionSettings /> },
   splits: { icon: <Columns3 />, el: <SplitSettings /> },
   templates: { icon: <FileText />, el: <TemplateSettings /> },
+  "import-export": { icon: <ArrowUpDown />, el: <ImportExportSettings /> },
   notifications: { icon: <Bell />, el: <NotificationSettings /> },
   appearance: { icon: <Palette />, el: <AppearanceSettings /> },
   reading: { icon: <Wand2 />, el: <ReadingSettings /> },
