@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type TextInputInstance,
 
 import { FOLLOW_UP } from "@/lib/copy";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { useFontScale } from "@/theme/fontScale";
 import { BULLET, bulletReturn } from "@/lib/bullets";
 import { usePalette } from "@/theme/ThemeProvider";
@@ -62,8 +63,8 @@ export const ComposeHeaderActions = memo(function ComposeHeaderActions({
         onPress={onSendLater}
         disabled={off}
         accessibilityRole="button"
-        accessibilityLabel="Send later"
-        accessibilityHint={canSend ? undefined : "Add a recipient first"}
+        accessibilityLabel={t("Send later")}
+        accessibilityHint={canSend ? undefined : t("Add a recipient first")}
         accessibilityState={{ disabled: off }}
         style={({ pressed }) => [styles.headerTarget, (pressed || off) && { opacity: off ? 0.35 : 0.5 }]}
       >
@@ -73,8 +74,8 @@ export const ComposeHeaderActions = memo(function ComposeHeaderActions({
         onPress={onSend}
         disabled={off}
         accessibilityRole="button"
-        accessibilityLabel={sending ? "Sending" : "Send"}
-        accessibilityHint={canSend ? undefined : "Add a recipient first"}
+        accessibilityLabel={sending ? t("Sending") : t("Send")}
+        accessibilityHint={canSend ? undefined : t("Add a recipient first")}
         accessibilityState={{ disabled: off, busy: sending }}
         style={({ pressed }) => [styles.headerTarget, pressed && { opacity: 0.6 }]}
       >
@@ -187,7 +188,7 @@ export const BodyEditor = memo(function BodyEditor({
       selectionColor={p.accent}
       autoFocus={autoFocus}
       editable={editable}
-      accessibilityLabel="Message"
+      accessibilityLabel={t("Message")}
     />
   );
 });
@@ -228,7 +229,7 @@ export const SubjectField = memo(function SubjectField({
         }}
         style={[type.body, styles.flex, styles.subject, { color: p.text }]}
         selectionColor={p.accent}
-        accessibilityLabel="Subject"
+        accessibilityLabel={t("Subject")}
         returnKeyType="next"
         onSubmitEditing={onSubmit}
         submitBehavior="submit"
@@ -322,7 +323,7 @@ export const AttachmentList = memo(function AttachmentList({
             onPress={() => onRemove(a.id)}
             disabled={!editable}
             accessibilityRole="button"
-            accessibilityLabel={`Remove ${a.filename}`}
+            accessibilityLabel={t("Remove {name}", { name: a.filename })}
             style={({ pressed }) => [styles.chipButton, pressed && { opacity: 0.5 }]}
           >
             <Icon name="closeCircle" size={20} color={p.textTertiary} />
@@ -334,7 +335,13 @@ export const AttachmentList = memo(function AttachmentList({
           key={u.key}
           style={[styles.attachment, { backgroundColor: u.state === "failed" ? p.dangerSoft : p.fill }]}
           accessible={u.state === "uploading"}
-          accessibilityLabel={u.state === "uploading" ? `Uploading ${u.filename}${u.measured ? `, ${Math.round(u.progress * 100)} percent` : ""}` : undefined}
+          accessibilityLabel={
+            u.state === "uploading"
+              ? u.measured
+                ? t("Uploading {name}, {percent} percent", { name: u.filename, percent: Math.round(u.progress * 100) })
+                : t("Uploading {name}", { name: u.filename })
+              : undefined
+          }
         >
           {u.state === "uploading" ? <ActivityIndicator size="small" color={p.accent} /> : <Icon name="error" size={18} color={p.danger} />}
           <View style={styles.attachmentText}>
@@ -344,7 +351,11 @@ export const AttachmentList = memo(function AttachmentList({
             {u.state === "uploading" ? (
               <>
                 <Text variant="caption1" tone="secondary" style={styles.tabular}>
-                  {u.measured ? `${Math.round(u.progress * 100)}%${u.size ? ` of ${formatBytes(u.size)}` : ""}` : "Uploading…"}
+                  {u.measured
+                    ? u.size
+                      ? t("{percent}% of {size}", { percent: Math.round(u.progress * 100), size: formatBytes(u.size) })
+                      : `${Math.round(u.progress * 100)}%`
+                    : t("Uploading…")}
                 </Text>
                 <View style={[styles.track, { backgroundColor: p.separator }]}>
                   <View style={[styles.bar, { backgroundColor: p.accent, width: `${Math.max(4, Math.round(u.progress * 100))}%` }]} />
@@ -352,15 +363,15 @@ export const AttachmentList = memo(function AttachmentList({
               </>
             ) : (
               <Text variant="caption1" tone="danger" numberOfLines={2}>
-                {u.message ?? "Not attached."}
+                {u.message ?? t("Not attached.")}
               </Text>
             )}
           </View>
-          {u.state === "failed" ? <TextButton title="Retry" onPress={() => onRetry(u.key)} bold /> : null}
+          {u.state === "failed" ? <TextButton title={t("Retry")} onPress={() => onRetry(u.key)} bold /> : null}
           <Pressable
             onPress={() => onCancel(u.key)}
             accessibilityRole="button"
-            accessibilityLabel={u.state === "failed" ? `Remove ${u.filename}` : `Cancel upload of ${u.filename}`}
+            accessibilityLabel={u.state === "failed" ? t("Remove {name}", { name: u.filename }) : t("Cancel upload of {name}", { name: u.filename })}
             style={({ pressed }) => [styles.chipButton, pressed && { opacity: 0.5 }]}
           >
             <Icon name="close" size={14} color={p.textSecondary} weight="semibold" />
@@ -403,11 +414,11 @@ export const ComposeToolbar = memo(function ComposeToolbar({
   return (
     <View style={[styles.toolbar, { backgroundColor: p.surfaceElevated, borderTopColor: p.separator, paddingBottom: Math.max(bottomInset, 4) }]}>
       {/* Acts on the message text: only while the cursor is in it. */}
-      <ToolButton label="Bulleted list" hint={bodyFocused ? undefined : "Put the cursor in the message first"} onPress={onBullets} disabled={disabled || !bodyFocused} icon="list" />
+      <ToolButton label={t("Bulleted list")} hint={bodyFocused ? undefined : t("Put the cursor in the message first")} onPress={onBullets} disabled={disabled || !bodyFocused} icon="list" />
       <View style={styles.flex} />
-      {hasTemplates ? <ToolButton label="Insert template" onPress={onTemplates} disabled={disabled} icon="template" /> : null}
-      <ToolButton label={reminderSet ? `${FOLLOW_UP}, set` : FOLLOW_UP} onPress={onReminder} active={reminderSet} disabled={disabled} icon="alarm" />
-      <ToolButton label="Attach" onPress={onAttach} disabled={disabled} icon="attach" />
+      {hasTemplates ? <ToolButton label={t("Insert template")} onPress={onTemplates} disabled={disabled} icon="template" /> : null}
+      <ToolButton label={reminderSet ? t("{followUp}, set", { followUp: FOLLOW_UP }) : FOLLOW_UP} onPress={onReminder} active={reminderSet} disabled={disabled} icon="alarm" />
+      <ToolButton label={t("Attach")} onPress={onAttach} disabled={disabled} icon="attach" />
     </View>
   );
 });

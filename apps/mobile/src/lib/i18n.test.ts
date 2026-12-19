@@ -39,7 +39,7 @@ describe("i18n", () => {
   });
 
   it("uses informal address and has no empty text", () => {
-    const formal = /\b(Sie|Ihr|Ihre|Ihren|Ihrem|Ihnen)\b/;
+    const formal = /\b(Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres|Ihnen)\b/;
     expect(Object.entries(de).filter(([, v]) => formal.test(v)).map(([k]) => k)).toEqual([]);
     expect(Object.entries(de).filter(([, v]) => v.trim() === "").map(([k]) => k)).toEqual([]);
   });

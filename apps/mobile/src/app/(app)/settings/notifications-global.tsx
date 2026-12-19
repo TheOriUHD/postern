@@ -4,6 +4,7 @@ import { ChoiceRow, Row, Section, SwitchRow } from "@/components/ui";
 import { useDateFormat } from "@/data/dateFormat";
 import { useSettings } from "@/data/hooks";
 import { useUpdateSettings } from "@/data/settings";
+import { t } from "@/lib/i18n";
 import { actionSheet } from "@/lib/sheet";
 import { usePalette } from "@/theme/ThemeProvider";
 
@@ -38,29 +39,29 @@ export default function GlobalNotificationSettings() {
     const apply = (hour: number) => void update.account({ quietHours: { ...settings.quietHours, [which]: `${String(hour).padStart(2, "0")}:00` } });
     // The system sheet on iOS, the app's bottom sheet on Android (it holds every hour).
     actionSheet({
-      title: which === "start" ? "Quiet hours start at" : "Quiet hours end at",
+      title: which === "start" ? t("Quiet hours start at") : t("Quiet hours end at"),
       options: hours.map((h, i) => ({ label: labels[i]!, onPress: () => apply(h) })),
     });
   };
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
-      <Section title="Notify me about" footer="For every mailbox that has no setting of its own, on all your devices.">
-        <ChoiceRow title="All new mail" selected={settings.notifyMode === "all"} onPress={() => void update.account({ notifyMode: "all" })} />
-        <ChoiceRow title="VIPs only" selected={settings.notifyMode === "vip"} onPress={() => void update.account({ notifyMode: "vip" })} />
-        <ChoiceRow title="Off" selected={settings.notifyMode === "none"} last onPress={() => void update.account({ notifyMode: "none" })} />
+      <Section title={t("Notify me about")} footer={t("For every mailbox that has no setting of its own, on all your devices.")}>
+        <ChoiceRow title={t("All new mail")} selected={settings.notifyMode === "all"} onPress={() => void update.account({ notifyMode: "all" })} />
+        <ChoiceRow title={t("VIPs only")} selected={settings.notifyMode === "vip"} onPress={() => void update.account({ notifyMode: "vip" })} />
+        <ChoiceRow title={t("Off")} selected={settings.notifyMode === "none"} last onPress={() => void update.account({ notifyMode: "none" })} />
       </Section>
 
-      <Section footer="Shows the sender and subject in notifications on phones. That text then passes through Apple or Google.">
-        <SwitchRow title="Show previews on phones" value={settings.notifyPreviewOnMobile} onValueChange={(v) => void update.account({ notifyPreviewOnMobile: v })} last />
+      <Section footer={t("Shows the sender and subject in notifications on phones. That text then passes through Apple or Google.")}>
+        <SwitchRow title={t("Show previews on phones")} value={settings.notifyPreviewOnMobile} onValueChange={(v) => void update.account({ notifyPreviewOnMobile: v })} last />
       </Section>
 
       <Section
-        title="Quiet hours"
-        footer="No notifications during quiet hours, on all your devices. Times to the minute can be set in the web app."
+        title={t("Quiet hours")}
+        footer={t("No notifications during quiet hours, on all your devices. Times to the minute can be set in the web app.")}
       >
         <SwitchRow
-          title="Quiet hours"
+          title={t("Quiet hours")}
           value={settings.quietHours.enabled}
           onValueChange={(v) => void update.account({ quietHours: { ...settings.quietHours, enabled: v } })}
           last={!settings.quietHours.enabled}
@@ -68,18 +69,18 @@ export default function GlobalNotificationSettings() {
         {settings.quietHours.enabled ? (
           <>
             <Row
-              title="From"
+              title={t("From")}
               value={df.time(parseClock(settings.quietHours.start))}
               chevron
               onPress={() => pickHour("start")}
-              accessibilityHint="Choose when quiet hours start"
+              accessibilityHint={t("Choose when quiet hours start")}
             />
             <Row
-              title="Until"
+              title={t("Until")}
               value={df.time(parseClock(settings.quietHours.end))}
               chevron
               onPress={() => pickHour("end")}
-              accessibilityHint="Choose when quiet hours end"
+              accessibilityHint={t("Choose when quiet hours end")}
               last
             />
           </>

@@ -2,6 +2,7 @@ import { ApiError, canSendWithDraft, conflictDraft, newId, userMessage, type Mai
 import type { Draft, DraftInput, ID, OutboxItem, SendRequest } from "@postern/protocol";
 
 import { deviceNoun } from "./device";
+import { t } from "./i18n";
 import { hasPendingText, hasServerContent, pickIdentity, toDraftInput, type ComposeFields } from "./composeModel";
 import { isEditing, listLocalDrafts, readLocalDraft, removeLocalDraft, writeLocalDraft, type LocalDraft } from "./localDrafts";
 
@@ -529,7 +530,7 @@ export class DraftSession {
   private failed(err: unknown, mode: "auto" | "explicit" | "send"): SaveOutcome {
     const transient = !(err instanceof ApiError) || err.isTransient || err.code === "gateway";
     const retrying = transient && mode !== "send" && !this.closed;
-    const message = userMessage(err, "This draft couldn't be saved.");
+    const message = userMessage(err, t("This draft couldn't be saved."));
     this.status = { kind: "failed", message, retrying };
     this.emit();
     // Make sure the text is on disk now, not after the next pause in typing.
@@ -554,12 +555,12 @@ export class DraftSession {
         const message =
           saved.reason === "sentElsewhere"
             ? saved.message
-            : `${saved.message} Nothing was sent. What you wrote is kept on this ${deviceNoun()}.`;
+            : t("{message} Nothing was sent. What you wrote is kept on this {device}.", { message: saved.message, device: deviceNoun() });
         return { ok: false, stage: "save", message };
       }
       if (saved.queued) return this.finishSend(saved.queued);
       if (this.rev !== saved.rev || !this.draftId) {
-        return { ok: false, stage: "changed", message: "The message changed while it was being sent. Nothing was sent. Check it and send again." };
+        return { ok: false, stage: "changed", message: t("The message changed while it was being sent. Nothing was sent. Check it and send again.") };
       }
       const id = this.draftId;
       // A server that checks `baseUpdatedAt` refuses to send anything but the version saved a
@@ -588,7 +589,7 @@ export class DraftSession {
             return {
               ok: false,
               stage: "unknown",
-              message: "We couldn't confirm that your message was sent. Check your connection, then send again. It won't go out twice.",
+              message: t("We couldn't confirm that your message was sent. Check your connection, then send again. It won't go out twice."),
             };
           }
         }
@@ -600,7 +601,7 @@ export class DraftSession {
         }
         this.status = { kind: "saved" };
         this.emit();
-        return { ok: false, stage: "send", message: `${userMessage(err, "Your message couldn't be sent.")} Nothing was sent. The message is in Drafts.` };
+        return { ok: false, stage: "send", message: t("{message} Nothing was sent. The message is in Drafts.", { message: userMessage(err, t("Your message couldn't be sent.")) }) };
       }
     });
   }
@@ -646,7 +647,7 @@ export class DraftSession {
           return {
             ok: false,
             stage: "unknown",
-            message: "We couldn't confirm that your message was sent. Check your connection, then send again. It won't go out twice.",
+            message: t("We couldn't confirm that your message was sent. Check your connection, then send again. It won't go out twice."),
           };
         }
       }
@@ -744,9 +745,9 @@ export class DraftSession {
   }
 }
 
-const CONFLICT = "This draft was changed on another device.";
-const SENT_ELSEWHERE = "This message was already sent from another device.";
-const CHANGED_WHILE_SENDING = "This draft was changed on another device just now. Nothing was sent. Choose which version to keep, then send again.";
+const CONFLICT = t("This draft was changed on another device.");
+const SENT_ELSEWHERE = t("This message was already sent from another device.");
+const CHANGED_WHILE_SENDING = t("This draft was changed on another device just now. Nothing was sent. Choose which version to keep, then send again.");
 
 /** Removes a draft optimistically; puts it back when the server could not be told. */
 export async function deleteDraft(client: MailClient, id: ID): Promise<DiscardOutcome> {
@@ -758,7 +759,7 @@ export async function deleteDraft(client: MailClient, id: ID): Promise<DiscardOu
   } catch (err) {
     if (ApiError.is(err, "not_found")) return { ok: true };
     if (prev) client.store.upsert("draft", prev);
-    return { ok: false, draft: prev, message: userMessage(err, "The draft couldn't be deleted.") };
+    return { ok: false, draft: prev, message: userMessage(err, t("The draft couldn't be deleted.")) };
   }
 }
 

@@ -1,6 +1,8 @@
+import type { ClientKind } from "@postern/protocol";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
-import type { ClientKind } from "@postern/protocol";
+
+import { t, tc } from "@/lib/i18n";
 
 export const CLIENT_KIND: ClientKind = Platform.OS === "android" ? "android" : "ios";
 
@@ -17,23 +19,23 @@ export function deviceName(): string {
 export function deviceNoun(): string {
   const tablet = Device.deviceType === Device.DeviceType.TABLET;
   if (Platform.OS === "ios") return tablet ? "iPad" : "iPhone";
-  return tablet ? "tablet" : "phone";
+  return tablet ? tc("device noun", "tablet") : tc("device noun", "phone");
 }
 
 /** A kind of client in words ("ios" → "iPhone or iPad"), for device lists and sign-in requests. */
 export function clientLabel(kind: ClientKind | string | undefined): string {
   switch (kind) {
     case "ios":
-      return "iPhone or iPad";
+      return t("iPhone or iPad");
     case "android":
-      return "Android device";
+      return t("Android device");
     case "web":
-      return "Web browser";
+      return t("Web browser");
     case "desktop":
-      return "Desktop app";
+      return t("Desktop app");
     case "watchos":
       return "Apple Watch";
     default:
-      return "Device";
+      return t("Device");
   }
 }

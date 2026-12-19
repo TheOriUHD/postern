@@ -6,6 +6,7 @@ import { useClient } from "@/data/ClientProvider";
 import { useThread } from "@/data/hooks";
 import { useIsSelected, useSelecting, type SelectionStore } from "@/data/selection";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 import { SwipeableRow, type SwipeSpec } from "./SwipeableRow";
@@ -94,7 +95,7 @@ function Row({ thread, env }: { thread: ThreadSummary; env: ThreadListEnv }) {
     const out: RowAccessibilityAction[] = [];
     if (trailing) out.push({ name: "trailing", label: swipeActionName(trailing) });
     if (leading) out.push({ name: "leading", label: swipeActionName(leading) });
-    if (selection) out.push({ name: "select", label: selected ? "Deselect" : "Select" });
+    if (selection) out.push({ name: "select", label: selected ? t("Deselect") : t("Select") });
     return out;
   }, [leading, trailing, selection, selected]);
 

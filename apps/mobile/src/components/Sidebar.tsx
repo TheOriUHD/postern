@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MailboxList, placeOf } from "@/app/(app)/index";
 import { SIDEBAR_WIDTH } from "@/lib/columns";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
 
@@ -32,11 +33,11 @@ export function Sidebar() {
   return (
     <View style={[styles.sidebar, { backgroundColor: p.groupedBackground, borderRightColor: p.separator, paddingTop: insets.top, paddingLeft: insets.left }]}>
       <View style={styles.header}>
-        <HeaderButton icon="settings" label="Settings" onPress={() => router.push("/settings")} />
+        <HeaderButton icon="settings" label={t("Settings")} onPress={() => router.push("/settings")} />
         <Text variant="headline" accessibilityRole="header">
           Mailboxes
         </Text>
-        <HeaderButton icon="search" label="Search all mail" onPress={() => router.push("/search")} />
+        <HeaderButton icon="search" label={t("Search all mail")} onPress={() => router.push("/search")} />
       </View>
       <MailboxList onOpen={open} current={current} />
     </View>

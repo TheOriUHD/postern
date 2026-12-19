@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { FOLLOW_UP } from "@/lib/copy";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 
@@ -30,12 +31,12 @@ export const FromRow = memo(function FromRow({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`From ${label}`}
-      accessibilityHint={note ? `${note}. Double tap to change` : "Double tap to change the sending address"}
+      accessibilityLabel={t("From {label}", { label })}
+      accessibilityHint={note ? t("{note}. Double tap to change", { note }) : t("Double tap to change the sending address")}
       style={({ pressed }) => [styles.fieldRow, { borderBottomColor: p.separator }, pressed && { backgroundColor: p.fill }]}
     >
       <Text variant="body" tone="secondary" style={styles.fieldLabel}>
-        From:
+        {t("From:")}
       </Text>
       {color ? <Dot color={color} size={8} /> : null}
       <View style={styles.flex}>
@@ -62,16 +63,16 @@ export const FollowUpRow = memo(function FollowUpRow({ when, onChange, onRemove,
         onPress={onChange}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={`${FOLLOW_UP} ${when} if nobody replies`}
-        accessibilityHint="Double tap to change the time"
+        accessibilityLabel={t("{followUp} {when} if nobody replies", { followUp: FOLLOW_UP, when })}
+        accessibilityHint={t("Double tap to change the time")}
         style={styles.noteMain}
       >
         <Icon name="alarm" size={16} color={p.warning} />
         <Text variant="footnote" style={styles.flex}>
-          {FOLLOW_UP} {when} if nobody replies
+          {t("{followUp} {when} if nobody replies", { followUp: FOLLOW_UP, when })}
         </Text>
       </Pressable>
-      <Pressable onPress={onRemove} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Remove ${FOLLOW_UP.toLowerCase()}`} style={styles.iconTarget}>
+      <Pressable onPress={onRemove} disabled={disabled} accessibilityRole="button" accessibilityLabel={t("Remove follow-up")} style={styles.iconTarget}>
         <Icon name="close" size={13} color={p.textSecondary} weight="semibold" />
       </Pressable>
     </View>
@@ -98,20 +99,20 @@ export const SignatureBlock = memo(function SignatureBlock({
     return (
       <View style={styles.blockRow}>
         <Text variant="footnote" tone="secondary" style={styles.flex}>
-          No signature on this message
+          {t("No signature on this message")}
         </Text>
-        <TextButton title="Add signature" onPress={onRestore} disabled={!editable} />
+        <TextButton title={t("Add signature")} onPress={onRestore} disabled={!editable} />
       </View>
     );
   }
   return (
     <View style={styles.block}>
-      <Text variant="subhead" tone="secondary" numberOfLines={6} accessibilityLabel={`Signature: ${text}`}>
+      <Text variant="subhead" tone="secondary" numberOfLines={6} accessibilityLabel={t("Signature: {text}", { text })}>
         {text}
       </Text>
       <View style={styles.blockActions}>
-        <TextButton title="Edit" onPress={onEdit} disabled={!editable} />
-        <TextButton title="Remove" onPress={onRemove} disabled={!editable} />
+        <TextButton title={t("Edit")} onPress={onEdit} disabled={!editable} />
+        <TextButton title={t("Remove")} onPress={onRemove} disabled={!editable} />
       </View>
     </View>
   );
@@ -146,14 +147,15 @@ export const QuoteBlock = memo(function QuoteBlock({
 }) {
   const p = usePalette();
   const [open, setOpen] = useState(false);
-  const what = forward ? "forwarded message" : "quoted text";
+  const hideLabel = forward ? t("Hide forwarded message") : t("Hide quoted text");
+  const showLabel = forward ? t("Show forwarded message") : t("Show quoted text");
   return (
     <View style={styles.quoteWrap}>
       {loading ? (
         <View style={styles.loadingRow} accessibilityLiveRegion="polite">
           <ActivityIndicator size="small" color={p.textSecondary} />
           <Text variant="footnote" tone="secondary">
-            {forward ? "Loading the message you're forwarding…" : "Loading the message you're answering…"}
+            {forward ? t("Loading the message you're forwarding…") : t("Loading the message you're answering…")}
           </Text>
         </View>
       ) : null}
@@ -162,7 +164,7 @@ export const QuoteBlock = memo(function QuoteBlock({
           <Text variant="footnote" style={styles.flex}>
             {problem}
           </Text>
-          <TextButton title="Try again" onPress={onRetry} bold />
+          <TextButton title={t("Try again")} onPress={onRetry} bold />
         </View>
       ) : null}
       {preview ? (
@@ -173,7 +175,7 @@ export const QuoteBlock = memo(function QuoteBlock({
               setOpen((o) => !o);
             }}
             accessibilityRole="button"
-            accessibilityLabel={open ? `Hide ${what}` : `Show ${what}`}
+            accessibilityLabel={open ? hideLabel : showLabel}
             accessibilityState={{ expanded: open }}
             style={[styles.quote, { borderLeftColor: p.separator }]}
           >
@@ -181,12 +183,12 @@ export const QuoteBlock = memo(function QuoteBlock({
               {preview}
             </Text>
             <Text variant="footnote" tone="accent" style={styles.more}>
-              {open ? `Hide ${what}` : `Show ${what}`}
+              {open ? hideLabel : showLabel}
             </Text>
           </Pressable>
           <View style={styles.blockActions}>
-            <TextButton title={forward ? "Edit forwarded text" : "Edit quoted text"} onPress={onEdit} disabled={!editable} />
-            {forward ? null : <TextButton title="Remove" onPress={onRemove} disabled={!editable} />}
+            <TextButton title={forward ? t("Edit forwarded text") : t("Edit quoted text")} onPress={onEdit} disabled={!editable} />
+            {forward ? null : <TextButton title={t("Remove")} onPress={onRemove} disabled={!editable} />}
           </View>
         </>
       ) : null}

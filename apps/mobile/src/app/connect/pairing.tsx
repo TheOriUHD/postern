@@ -11,6 +11,7 @@ import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { CLIENT_KIND, deviceName, deviceNoun } from "@/lib/device";
 import { devicePublicKey } from "@/lib/deviceKeys";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { hubHost, isInsecurePublicHub, isPrivateHost, normalizeHubUrl, wasTypedPairing } from "@/lib/session";
 import { usePalette } from "@/theme/ThemeProvider";
 import { radius, space } from "@/theme/tokens";
@@ -23,7 +24,7 @@ type Phase =
   | { kind: "failed"; message: string; retry: boolean };
 
 const POLL_MS = 2000;
-const EXPIRED = "The request ran out of time before it was approved. Try again.";
+const EXPIRED = t("The request ran out of time before it was approved. Try again.");
 
 export default function Pairing() {
   const p = usePalette();
@@ -57,12 +58,12 @@ export default function Pairing() {
           haptic.error();
           const message =
             err instanceof ApiError && (err.code === "not_found" || err.code === "gone")
-              ? `This code has expired or was already used. Make a new one on your other device: ${CONNECT_DEVICE_PATH}.`
+              ? t("This code has expired or was already used. Make a new one on your other device: {path}.", { path: CONNECT_DEVICE_PATH })
               : err instanceof ApiError && err.code === "gateway"
-                ? `Your Hub has an extra access check in front of it. Scan the QR code from the Hub's web app (${CONNECT_DEVICE_PATH}): it lets this ${deviceNoun()} through.`
+                ? t("Your Hub has an extra access check in front of it. Scan the QR code from the Hub's web app ({path}): it lets this {device} through.", { path: CONNECT_DEVICE_PATH, device: deviceNoun() })
                 : err instanceof ApiError && err.isNetwork
-                  ? `Can't reach ${hub.replace(/^https?:\/\//, "")}. Is this ${deviceNoun()} on a network that can reach your Hub?`
-                  : userMessage(err, "That didn't work. Try again.");
+                  ? t("Can't reach {host}. Is this {device} on a network that can reach your Hub?", { host: hub.replace(/^https?:\/\//, ""), device: deviceNoun() })
+                  : userMessage(err, t("That didn't work. Try again."));
           setPhase({ kind: "failed", message, retry: true });
           return;
         }
@@ -86,7 +87,7 @@ export default function Pairing() {
               sealedAccountKey = status.sealedAccountKey ?? status.auth.sealedAccountKey;
             } else if (status.status === "denied") {
               haptic.error();
-              setPhase({ kind: "failed", message: "The request was declined on your other device.", retry: false });
+              setPhase({ kind: "failed", message: t("The request was declined on your other device."), retry: false });
               return;
             } else if (status.status === "expired") {
               setPhase({ kind: "failed", message: EXPIRED, retry: true });
@@ -95,7 +96,7 @@ export default function Pairing() {
           } catch (err) {
             // Transient network errors: keep polling until the deadline.
             if (err instanceof ApiError && !err.isTransient) {
-              setPhase({ kind: "failed", message: userMessage(err, "That didn't work. Try again."), retry: true });
+              setPhase({ kind: "failed", message: userMessage(err, t("That didn't work. Try again.")), retry: true });
               return;
             }
           }
@@ -112,7 +113,7 @@ export default function Pairing() {
           haptic.error();
           setPhase({
             kind: "failed",
-            message: `Your other device approved this ${deviceNoun()}, but setting it up didn't finish. ${userMessage(err, "Scan a new code to try again.")}`,
+            message: t("Your other device approved this {device}, but setting it up didn't finish. {detail}", { device: deviceNoun(), detail: userMessage(err, t("Scan a new code to try again.")) }),
             // The code is used up: a new one is needed.
             retry: false,
           });
@@ -123,7 +124,7 @@ export default function Pairing() {
   );
 
   const invalid = !hub || !code;
-  const shown: Phase = invalid ? { kind: "failed", message: "This code is incomplete. Scan the QR code again.", retry: false } : phase;
+  const shown: Phase = invalid ? { kind: "failed", message: t("This code is incomplete. Scan the QR code again."), retry: false } : phase;
 
   useEffect(() => {
     if (!confirmed) return;
@@ -141,25 +142,25 @@ export default function Pairing() {
         <View style={[styles.card, { backgroundColor: p.surface }]}>
           <Icon name="server" size={36} color={p.accent} />
           <Text variant="title2" style={styles.center} accessibilityRole="header">
-            Connect to this Hub?
+            {t("Connect to this Hub?")}
           </Text>
           <Text variant="title3" weight="700" style={styles.center} selectable>
             {hubHost(hub)}
           </Text>
           <Text variant="body" tone="secondary" style={styles.center}>
-            {`This ${deviceNoun()} will sign in to the Hub at this address and show its mail. Continue only if it is your Hub, the one whose QR code or link you just opened.`}
+            {t("This {device} will sign in to the Hub at this address and show its mail. Continue only if it is your Hub, the one whose QR code or link you just opened.", { device: deviceNoun() })}
           </Text>
           {insecure ? (
             <Text variant="footnote" weight="600" style={[styles.center, { color: isPrivateHost(hub) ? p.warning : p.danger }]}>
               {isInsecurePublicHub(hub)
-                ? "Not encrypted (HTTP) over the internet: anyone on the way could read your mail. Only continue if you know why this Hub has no HTTPS."
-                : "Not encrypted (HTTP). Fine on your own network."}
+                ? t("Not encrypted (HTTP) over the internet: anyone on the way could read your mail. Only continue if you know why this Hub has no HTTPS.")
+                : t("Not encrypted (HTTP). Fine on your own network.")}
             </Text>
           ) : null}
         </View>
         <View style={styles.actions}>
-          <Button title="Continue" kind={isInsecurePublicHub(hub) ? "tinted" : "filled"} destructive={isInsecurePublicHub(hub)} onPress={() => setConfirmed(true)} />
-          <Button title="Cancel" kind="plain" onPress={cancel} />
+          <Button title={t("Continue")} kind={isInsecurePublicHub(hub) ? "tinted" : "filled"} destructive={isInsecurePublicHub(hub)} onPress={() => setConfirmed(true)} />
+          <Button title={t("Cancel")} kind="plain" onPress={cancel} />
         </View>
       </ScrollView>
     );
@@ -181,23 +182,23 @@ export default function Pairing() {
         )}
         <Text variant="title2" style={styles.center} accessibilityRole="header" accessibilityLiveRegion="polite">
           {shown.kind === "claiming"
-            ? "Contacting your Hub…"
+            ? t("Contacting your Hub…")
             : shown.kind === "waiting"
-              ? "Approve on your other device"
+              ? t("Approve on your other device")
               : shown.kind === "approved"
-                ? "Approved"
-                : `Couldn't connect this ${deviceNoun()}`}
+                ? t("Approved")
+                : t("Couldn't connect this {device}", { device: deviceNoun() })}
         </Text>
         <Text variant="body" tone="secondary" style={styles.center}>
           {shown.kind === "failed"
             ? shown.message
             : shown.kind === "approved"
-              ? "Setting up your mailboxes… The first time can take up to half a minute."
-              : `A request from “${name}” is waiting. Confirm it on the device that shows the QR code.`}
+              ? t("Setting up your mailboxes… The first time can take up to half a minute.")
+              : t("A request from “{name}” is waiting. Confirm it on the device that shows the QR code.", { name })}
         </Text>
         {shown.kind === "approved" ? <ActivityIndicator color={p.textSecondary} /> : null}
         {shown.kind === "waiting" || shown.kind === "claiming" ? (
-          <View style={[styles.codeBox, { backgroundColor: p.fill }]} accessible accessibilityLabel={`Code ${code.split("").join(" ")}`}>
+          <View style={[styles.codeBox, { backgroundColor: p.fill }]} accessible accessibilityLabel={t("Code {code}", { code: code.split("").join(" ") })}>
             <Text variant="title3" style={{ fontFamily: mono, letterSpacing: 2 }}>
               {code}
             </Text>
@@ -214,17 +215,17 @@ export default function Pairing() {
         <View style={styles.actions}>
           {shown.retry ? (
             <Button
-              title="Try again"
+              title={t("Try again")}
               onPress={() => {
                 setPhase({ kind: "claiming" });
                 setAttempt((a) => a + 1);
               }}
             />
           ) : null}
-          <Button title="Scan another code" kind={shown.retry ? "tinted" : "filled"} onPress={() => router.replace("/connect/scan")} />
+          <Button title={t("Scan another code")} kind={shown.retry ? "tinted" : "filled"} onPress={() => router.replace("/connect/scan")} />
         </View>
       ) : shown.kind === "approved" ? null : (
-        <Button title="Cancel" kind="plain" onPress={cancel} />
+        <Button title={t("Cancel")} kind="plain" onPress={cancel} />
       )}
     </ScrollView>
   );

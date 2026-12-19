@@ -12,6 +12,7 @@ import { useHubOffline, useSingleton } from "@/data/hooks";
 import { CONNECT_DEVICE } from "@/lib/copy";
 import { clientLabel, deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 const ICON = { ios: "phone", android: "phone", web: "globe", desktop: "laptop", watchos: "watch" } as const;
@@ -27,7 +28,7 @@ function describe(d: Device): string {
 function parentName(d: Device, all: Device[]): string | null {
   if (!d.parentId) return null;
   const parent = all.find((x) => x.id === d.parentId);
-  return parent ? `With ${parent.name}` : null;
+  return parent ? t("With {name}", { name: parent.name }) : null;
 }
 
 /** The account's devices, most recently active first. */
@@ -87,21 +88,27 @@ export default function DevicesSettings() {
 
   const signOutDevice = (d: Device) => {
     const companions = devices?.filter((x) => x.parentId === d.id) ?? [];
-    const withCompanions = companions.length ? ` ${companions.map((c) => c.name).join(" and ")} connected through it is signed out too.` : "";
-    Alert.alert(`Sign out “${d.name}”?`, `That device loses access at once, and the mail saved on it is removed the next time it connects.${withCompanions}`, [
-      { text: "Cancel", style: "cancel" },
+    const names = companions.length > 1 ? companions.map((c) => c.name).reduce((a, b) => t("{a} and {b}", { a, b })) : "";
+    const message =
+      companions.length === 0
+        ? t("That device loses access at once, and the mail saved on it is removed the next time it connects.")
+        : companions.length === 1
+          ? t("That device loses access at once, and the mail saved on it is removed the next time it connects. {names} connected through it is signed out too.", { names: companions[0]!.name })
+          : t("That device loses access at once, and the mail saved on it is removed the next time it connects. {names} connected through it are signed out too.", { names });
+    Alert.alert(t("Sign out “{name}”?", { name: d.name }), message, [
+      { text: t("Cancel"), style: "cancel" },
       {
-        text: "Sign out",
+        text: t("Sign out"),
         style: "destructive",
         onPress: async () => {
           haptic.medium();
           try {
             await client.api.devices.revoke(d.id);
             setDevices((list) => list?.filter((x) => x.id !== d.id && x.parentId !== d.id) ?? null);
-            snack.show({ message: `${d.name} was signed out` });
+            snack.show({ message: t("{name} was signed out", { name: d.name }) });
           } catch (err) {
             haptic.error();
-            snack.show({ message: userMessage(err, "That device couldn't be signed out. Try again."), tone: "error" });
+            snack.show({ message: userMessage(err, t("That device couldn't be signed out. Try again.")), tone: "error" });
           }
         },
       },
@@ -127,31 +134,31 @@ export default function DevicesSettings() {
         />
       }
     >
-      <Section footer="Use this to sign in on another phone, computer or browser.">
+      <Section footer={t("Use this to sign in on another phone, computer or browser.")}>
         <Row title={CONNECT_DEVICE} icon="qrCode" iconColor={p.tileGreen} chevron last onPress={() => router.push("/settings/pair")} />
       </Section>
       {away ? (
-        <EmptyState icon="hubOffline" title="Can't reach your Hub" message={`The list of your devices is kept on your Hub. Mail keeps working on this ${deviceNoun()}.`} />
+        <EmptyState icon="hubOffline" title={t("Can't reach your Hub")} message={t("The list of your devices is kept on your Hub. Mail keeps working on this {device}.", { device: deviceNoun() })} />
       ) : error && !devices ? (
-        <ErrorState error={error} title="The list couldn't be loaded" onRetry={() => void load()} />
+        <ErrorState error={error} title={t("The list couldn't be loaded")} onRetry={() => void load()} />
       ) : !devices ? (
         <Spinner style={styles.spinner} />
       ) : (
-        <Section title="Signed-in devices" footer="Tap a device to sign it out. Signing out one device never affects the others.">
+        <Section title={t("Signed-in devices")} footer={t("Tap a device to sign it out. Signing out one device never affects the others.")}>
           {devices.map((d, i) => {
             const current = d.id === me?.id || d.current;
             return (
               <Row
                 key={d.id}
-                title={current ? `${d.name} (this device)` : d.name}
-                subtitle={[describe(d), parentName(d, devices), current ? "Active now" : df.relative(d.lastSeenAt), d.pushEnabled ? "Notifications on" : null]
+                title={current ? t("{name} (this device)", { name: d.name }) : d.name}
+                subtitle={[describe(d), parentName(d, devices), current ? t("Active now") : df.relative(d.lastSeenAt), d.pushEnabled ? t("Notifications on") : null]
                   .filter(Boolean)
                   .join(" · ")}
                 icon={ICON[d.client] ?? "phone"}
                 iconColor={current ? p.success : p.tileGray}
                 last={i === devices.length - 1}
                 onPress={current ? undefined : () => signOutDevice(d)}
-                accessibilityHint={current ? undefined : "Signs this device out"}
+                accessibilityHint={current ? undefined : t("Signs this device out")}
               />
             );
           })}

@@ -5,6 +5,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { dateLocale } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 
@@ -143,16 +144,16 @@ export function DateTimePicker({
       />
       <View style={[styles.timeRow, { backgroundColor: p.surface }]}>
         <Text variant="body" style={styles.timeLabel}>
-          Time
+          {t("Time")}
         </Text>
         <View style={styles.wheels}>
           <View pointerEvents="none" style={[styles.band, { backgroundColor: p.fill }]} />
-          <Wheel items={hour12 ? HOURS_12 : HOURS_24} index={hour12 ? value.getHours() % 12 : value.getHours()} onIndex={setHour} label="Hour" width={56} />
+          <Wheel items={hour12 ? HOURS_12 : HOURS_24} index={hour12 ? value.getHours() % 12 : value.getHours()} onIndex={setHour} label={t("Hour")} width={56} />
           <Text variant="title3" style={styles.colon} accessibilityElementsHidden importantForAccessibility="no">
             :
           </Text>
-          <Wheel items={MINUTES} index={Math.min(MINUTES.length - 1, Math.floor(value.getMinutes() / MINUTE_STEP))} onIndex={setMinute} label="Minute" width={56} />
-          {hour12 ? <Wheel items={MERIDIEM} index={value.getHours() >= 12 ? 1 : 0} onIndex={setMeridiem} label="AM or PM" width={60} /> : null}
+          <Wheel items={MINUTES} index={Math.min(MINUTES.length - 1, Math.floor(value.getMinutes() / MINUTE_STEP))} onIndex={setMinute} label={t("Minute")} width={56} />
+          {hour12 ? <Wheel items={MERIDIEM} index={value.getHours() >= 12 ? 1 : 0} onIndex={setMeridiem} label={t("AM or PM")} width={60} /> : null}
         </View>
       </View>
     </View>
@@ -214,7 +215,7 @@ const MonthGrid = memo(function MonthGrid({
           onPress={() => onMove(-1)}
           disabled={atMinMonth}
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t("Previous month")}
           accessibilityState={{ disabled: atMinMonth }}
           style={({ pressed }) => [styles.monthButton, (pressed || atMinMonth) && { opacity: atMinMonth ? 0.3 : 0.5 }]}
         >
@@ -225,7 +226,7 @@ const MonthGrid = memo(function MonthGrid({
         <Pressable
           onPress={() => onMove(1)}
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={t("Next month")}
           style={({ pressed }) => [styles.monthButton, pressed && { opacity: 0.5 }]}
         >
           <Icon name="chevronRight" size={17} color={p.accent} weight="semibold" />
@@ -358,8 +359,8 @@ const Wheel = memo(function Wheel({
 });
 
 const WHEEL_ACTIONS = [
-  { name: "increment", label: "Next" },
-  { name: "decrement", label: "Previous" },
+  { name: "increment", label: t("Next") },
+  { name: "decrement", label: t("Previous") },
 ] as const;
 
 const styles = StyleSheet.create({

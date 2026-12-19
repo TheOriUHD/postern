@@ -11,6 +11,7 @@ import { useDateFormat } from "@/data/dateFormat";
 import { attachmentDir } from "@/lib/attachmentCache";
 import { dateLocale } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
+import { plural, t } from "@/lib/i18n";
 import { actionSheet } from "@/lib/sheet";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
@@ -30,7 +31,7 @@ export function SecurityWarnings({ warnings }: { warnings: SecurityWarning[] }) 
       style={[styles.banner, { backgroundColor: serious ? p.dangerSoft : p.fill }]}
       accessible
       accessibilityRole="alert"
-      accessibilityLabel={`Security warning. ${warnings.map((w) => w.message).join(". ")}`}
+      accessibilityLabel={t("Security warning. {warnings}", { warnings: warnings.map((w) => w.message).join(". ") })}
     >
       <Icon name={serious ? "warning" : "info"} size={18} color={serious ? p.danger : p.textSecondary} />
       <View style={styles.flex}>
@@ -66,10 +67,10 @@ export function RemoteImagesBanner({
   const p = usePalette();
   if (state === "loading") {
     return (
-      <View style={[styles.banner, styles.bannerCenter, { backgroundColor: p.fill }]} accessible accessibilityRole="progressbar" accessibilityLabel="Loading images" accessibilityLiveRegion="polite">
+      <View style={[styles.banner, styles.bannerCenter, { backgroundColor: p.fill }]} accessible accessibilityRole="progressbar" accessibilityLabel={t("Loading images")} accessibilityLiveRegion="polite">
         <ActivityIndicator size="small" color={p.textSecondary} />
         <Text variant="footnote" tone="secondary" style={styles.flex}>
-          Loading images…
+          {t("Loading images…")}
         </Text>
       </View>
     );
@@ -80,19 +81,21 @@ export function RemoteImagesBanner({
       <View style={styles.flex}>
         <Text variant="footnote" tone={state === "failed" ? "danger" : "secondary"}>
           {state === "failed"
-            ? "The images couldn't be loaded. Check your connection and try again."
-            : `Remote images are blocked to protect your privacy${trackers > 0 ? ` · ${trackers} tracker${trackers === 1 ? "" : "s"} removed` : ""}.`}
+            ? t("The images couldn't be loaded. Check your connection and try again.")
+            : trackers > 0
+              ? plural(trackers, "Remote images are blocked to protect your privacy · {n} tracker removed.", "Remote images are blocked to protect your privacy · {n} trackers removed.")
+              : t("Remote images are blocked to protect your privacy.")}
         </Text>
         <View style={styles.bannerActions}>
-          <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={state === "failed" ? "Try loading the images again" : "Load images"} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
+          <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={state === "failed" ? t("Try loading the images again") : t("Load images")} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
             <Text variant="footnote" weight="600" tone="accent">
-              {state === "failed" ? "Try again" : "Load images"}
+              {state === "failed" ? t("Try again") : t("Load images")}
             </Text>
           </Pressable>
           {onAlways ? (
-            <Pressable onPress={onAlways} accessibilityRole="button" accessibilityLabel="Always load images from this sender" style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
+            <Pressable onPress={onAlways} accessibilityRole="button" accessibilityLabel={t("Always load images from this sender")} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
               <Text variant="footnote" weight="600" tone="accent">
-                Always from this sender
+                {t("Always from this sender")}
               </Text>
             </Pressable>
           ) : null}
@@ -105,9 +108,9 @@ export function RemoteImagesBanner({
 // ─────────────────────────────────────────────── Calendar invite ──
 
 const RSVP: { value: "accepted" | "tentative" | "declined"; label: string }[] = [
-  { value: "accepted", label: "Accept" },
-  { value: "tentative", label: "Maybe" },
-  { value: "declined", label: "Decline" },
+  { value: "accepted", label: t("Accept") },
+  { value: "tentative", label: t("Maybe") },
+  { value: "declined", label: t("Decline") },
 ];
 
 export function InviteCard({ message, invite }: { message: Message; invite: CalendarInvite }) {
@@ -131,8 +134,8 @@ export function InviteCard({ message, invite }: { message: Message; invite: Cale
     const h = client.commands.respondInvite(message.id, value);
     void h.done.then((r) => {
       setChosen(null);
-      if (!r.ok) snack.show({ message: userMessage(r.error?.message, "Your reply couldn't be sent. Try again."), tone: "error" });
-      else snack.show({ message: `Replied “${RSVP.find((x) => x.value === value)!.label}”` });
+      if (!r.ok) snack.show({ message: userMessage(r.error?.message, t("Your reply couldn't be sent. Try again.")), tone: "error" });
+      else snack.show({ message: t("Replied “{answer}”", { answer: RSVP.find((x) => x.value === value)!.label }) });
     });
   };
 
@@ -144,7 +147,7 @@ export function InviteCard({ message, invite }: { message: Message; invite: Cale
         </View>
         <View style={styles.flex}>
           <Text variant="headline" style={canceled ? styles.struck : undefined}>
-            {invite.summary || "Invitation"}
+            {invite.summary || t("Invitation")}
           </Text>
           <Text variant="subhead" tone="secondary">
             {when}
@@ -156,14 +159,14 @@ export function InviteCard({ message, invite }: { message: Message; invite: Cale
           ) : null}
           {invite.organizer ? (
             <Text variant="footnote" tone="secondary">
-              Organizer: {invite.organizer.name || invite.organizer.email}
+              {t("Organizer: {name}", { name: invite.organizer.name || invite.organizer.email })}
             </Text>
           ) : null}
         </View>
       </View>
       {canceled ? (
         <Text variant="footnote" tone="danger">
-          This event was canceled.
+          {t("This event was canceled.")}
         </Text>
       ) : invite.method === "REQUEST" ? (
         <View style={styles.rsvp} accessibilityRole="radiogroup">
@@ -275,7 +278,7 @@ function AttachmentChip({ attachment }: { attachment: Attachment }) {
 
   const share = async (file: File) => {
     if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: attachment.contentType, dialogTitle: attachment.filename });
-    else snack.show({ message: "This file can't be opened on this device." });
+    else snack.show({ message: t("This file can't be opened on this device.") });
   };
 
   const open = async (how: "preview" | "share") => {
@@ -287,7 +290,7 @@ function AttachmentChip({ attachment }: { attachment: Attachment }) {
         await file.preview({ title: attachment.filename });
       } else await share(file);
     } catch (err) {
-      snack.show({ message: `${attachment.filename} couldn't be opened. ${userMessage(err, "Try again.")}`, tone: "error" });
+      snack.show({ message: t("{name} couldn't be opened. {reason}", { name: attachment.filename, reason: userMessage(err, t("Try again.")) }), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -298,8 +301,8 @@ function AttachmentChip({ attachment }: { attachment: Attachment }) {
     actionSheet({
       title: attachment.filename,
       options: [
-        { label: "Preview", onPress: () => void open("preview") },
-        { label: "Share or save…", onPress: () => void open("share") },
+        { label: t("Preview"), onPress: () => void open("preview") },
+        { label: t("Share or save…"), onPress: () => void open("share") },
       ],
     });
   };
@@ -310,8 +313,8 @@ function AttachmentChip({ attachment }: { attachment: Attachment }) {
       onLongPress={more}
       delayLongPress={350}
       accessibilityRole="button"
-      accessibilityLabel={`Attachment ${attachment.filename}, ${attachmentSize(attachment)}`}
-      accessibilityHint="Opens a preview. Touch and hold to share or save it."
+      accessibilityLabel={t("Attachment {name}, {size}", { name: attachment.filename, size: attachmentSize(attachment) })}
+      accessibilityHint={t("Opens a preview. Touch and hold to share or save it.")}
       accessibilityState={{ busy }}
       accessibilityActions={SHARE_ACTION}
       onAccessibilityAction={() => void open("share")}
@@ -329,14 +332,14 @@ function AttachmentChip({ attachment }: { attachment: Attachment }) {
           {attachment.filename}
         </Text>
         <Text variant="caption1" tone="secondary">
-          {busy ? "Downloading…" : attachmentSize(attachment)}
+          {busy ? t("Downloading…") : attachmentSize(attachment)}
         </Text>
       </View>
     </Pressable>
   );
 }
 
-const SHARE_ACTION = [{ name: "share", label: "Share or save" }];
+const SHARE_ACTION = [{ name: "share", label: t("Share or save") }];
 
 async function blobToBytes(blob: Blob): Promise<Uint8Array> {
   const dataUri: string = await new Promise((resolve, reject) => {

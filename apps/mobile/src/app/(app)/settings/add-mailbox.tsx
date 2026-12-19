@@ -14,6 +14,7 @@ import { useClient, useClientRoute, useIsDemo, useSession } from "@/data/ClientP
 import { useHubOffline } from "@/data/hooks";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { keyboardScroll } from "@/lib/keyboardScroll";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
@@ -25,12 +26,12 @@ const SECURITY: ServerConfig["security"][] = ["tls", "starttls", "none"];
 const ICLOUD_GUIDE = "https://docs.posternmail.app/providers/icloud/";
 const ICLOUD_DOMAINS = ["icloud.com", "me.com", "mac.com"];
 const ICLOUD_STEPS = [
-  "Tap “Create an app password” and sign in to your Apple Account.",
-  "Open Sign-In and Security → App-Specific Passwords, add one and name it Postern.",
-  "Copy the password Apple shows, come back and paste it below. Your normal Apple password won't work.",
+  t("Tap “Create an app password” and sign in to your Apple Account."),
+  t("Open Sign-In and Security → App-Specific Passwords, add one and name it Postern."),
+  t("Copy the password Apple shows, come back and paste it below. Your normal Apple password won't work."),
 ];
 
-const GOOGLE_NEEDS_HUB = "Adding a Google account needs your Hub, and it can't be reached right now.";
+const GOOGLE_NEEDS_HUB = t("Adding a Google account needs your Hub, and it can't be reached right now.");
 
 /** Close the in-app browser if it is open (iOS; Android closes it itself when the app returns). */
 function closeBrowser(): void {
@@ -81,7 +82,7 @@ export default function AddMailbox() {
 
   const done = (address: string) => {
     haptic.success();
-    snack.show({ message: reauth ? "Signed in again. Mail picks up where it stopped." : `${address} added. Its mail is downloading now.` });
+    snack.show({ message: reauth ? t("Signed in again. Mail picks up where it stopped.") : t("{address} added. Its mail is downloading now.", { address }) });
     router.back();
   };
 
@@ -100,7 +101,7 @@ export default function AddMailbox() {
       provider: "imap",
       providerLabel: domain,
       authMethods: ["password"],
-      help: `Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This ${deviceNoun()} connects to your mail provider itself and tells your Hub later.`,
+      help: t("Your Hub can't be reached, so the server settings couldn't be looked up. Check them below. This {device} connects to your mail provider itself and tells your Hub later.", { device: deviceNoun() }),
     });
     setUsername(address);
     setImap({ host: `imap.${domain}`, port: 993, security: "tls" });
@@ -113,7 +114,7 @@ export default function AddMailbox() {
     // A pasted address may bring spaces, a name or "mailto:" along.
     const address = parseAddress(email)?.email ?? email.trim();
     if (!isValidEmail(address)) {
-      setError("Enter the full email address, like you@example.com.");
+      setError(t("Enter the full email address, like you@example.com."));
       return;
     }
     if (address !== email) setEmail(address);
@@ -132,7 +133,7 @@ export default function AddMailbox() {
     } catch (err) {
       if (!alive.current) return;
       if (isHubUnreachableError(err)) offlineManual(address);
-      else setError(userMessage(err, "The settings for this address couldn't be looked up. Try again."));
+      else setError(userMessage(err, t("The settings for this address couldn't be looked up. Try again.")));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -174,10 +175,10 @@ export default function AddMailbox() {
       haptic.error();
       setError(
         err instanceof ApiError && err.code === "auth_failed"
-          ? "Your mail provider didn't accept this sign-in. Many providers want an app password here instead of your normal password."
+          ? t("Your mail provider didn't accept this sign-in. Many providers want an app password here instead of your normal password.")
           : err instanceof ApiError && err.code === "provider_error" && !isHubUnreachableError(err)
-            ? "Your mail provider's server couldn't be reached. Check the server settings and try again."
-            : userMessage(err, "The mailbox couldn't be added. Check the details and try again."),
+            ? t("Your mail provider's server couldn't be reached. Check the server settings and try again.")
+            : userMessage(err, t("The mailbox couldn't be added. Check the details and try again.")),
       );
     } finally {
       if (alive.current) setBusy(false);
@@ -201,7 +202,7 @@ export default function AddMailbox() {
   // through sync; the sheet closes by itself when it arrives.
   const openWebAppForGoogle = async () => {
     if (demo || !hubUrl) {
-      setError("Signing in to a mail provider isn't part of the demo.");
+      setError(t("Signing in to a mail provider isn't part of the demo."));
       return;
     }
     setBusy(true);
@@ -216,7 +217,7 @@ export default function AddMailbox() {
       if (!alive.current) return;
       if (arrived()) done(email.trim());
     } catch (err) {
-      if (alive.current) setError(userMessage(err, "The web app couldn't be opened. Try again."));
+      if (alive.current) setError(userMessage(err, t("The web app couldn't be opened. Try again.")));
     } finally {
       off();
       if (alive.current) setBusy(false);
@@ -226,7 +227,7 @@ export default function AddMailbox() {
   // Microsoft: a short code, typed on Microsoft's sign-in page. No redirect back is needed.
   const startDeviceFlow = async () => {
     if (demo) {
-      setError("Signing in to a mail provider isn't part of the demo.");
+      setError(t("Signing in to a mail provider isn't part of the demo."));
       return;
     }
     setBusy(true);
@@ -236,7 +237,7 @@ export default function AddMailbox() {
       if (alive.current) setDeviceFlow(flow);
     } catch (err) {
       haptic.error();
-      if (alive.current) setError(userMessage(err, "The sign-in couldn't be started. Try again."));
+      if (alive.current) setError(userMessage(err, t("The sign-in couldn't be started. Try again.")));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -253,7 +254,7 @@ export default function AddMailbox() {
       if (stopped) return;
       if (Date.now() > deadline) {
         setDeviceFlow(null);
-        setError("That code ran out of time. Start again to get a new one.");
+        setError(t("That code ran out of time. Start again to get a new one."));
         return;
       }
       try {
@@ -263,7 +264,13 @@ export default function AddMailbox() {
           if (s.mailbox) client.store.upsert("mailbox", s.mailbox);
           closeBrowser();
           haptic.success();
-          snack.show({ message: reauth ? "Signed in again. Mail picks up where it stopped." : `${s.mailbox?.email ?? "The mailbox"} added. Its mail is downloading now.` });
+          snack.show({
+            message: reauth
+              ? t("Signed in again. Mail picks up where it stopped.")
+              : s.mailbox
+                ? t("{address} added. Its mail is downloading now.", { address: s.mailbox.email })
+                : t("The mailbox added. Its mail is downloading now."),
+          });
           router.back();
           return;
         }
@@ -272,7 +279,7 @@ export default function AddMailbox() {
           haptic.error();
           setDeviceFlow(null);
           // The Hub's sentences are plain ("Sign-in was declined.", "You signed in as … but this mailbox is …").
-          setError(s.message?.trim() || (s.status === "expired" ? "That code ran out of time. Start again to get a new one." : "Microsoft didn't finish the sign-in. Start again."));
+          setError(s.message?.trim() || (s.status === "expired" ? t("That code ran out of time. Start again to get a new one.") : t("Microsoft didn't finish the sign-in. Start again.")));
           return;
         }
       } catch (err) {
@@ -281,7 +288,7 @@ export default function AddMailbox() {
           if (stopped) return;
           closeBrowser();
           setDeviceFlow(null);
-          setError("That sign-in was lost. Start again to get a new code.");
+          setError(t("That sign-in was lost. Start again to get a new code."));
           return;
         }
         /* any other failed check is not the end: ask again */
@@ -299,7 +306,7 @@ export default function AddMailbox() {
     if (!deviceFlow) return;
     await Clipboard.setStringAsync(deviceFlow.userCode).catch(() => undefined);
     haptic.selection();
-    snack.show({ message: "Code copied. Paste it on Microsoft's page." });
+    snack.show({ message: t("Code copied. Paste it on Microsoft's page.") });
     await WebBrowser.openBrowserAsync(deviceFlow.verificationUri).catch(() => undefined);
   };
 
@@ -324,10 +331,10 @@ export default function AddMailbox() {
       bottomOffset={40}
     >
       <Field
-        label="Email address"
+        label={t("Email address")}
         value={email}
-        onChangeText={(t) => {
-          setEmail(t);
+        onChangeText={(text) => {
+          setEmail(text);
           setFound(null);
           setDeviceFlow(null);
           setError(null);
@@ -346,17 +353,19 @@ export default function AddMailbox() {
       {!found ? (
         <>
           {errorNote}
-          <Button title="Continue" loading={busy} disabled={!email.trim()} onPress={discover} />
+          <Button title={t("Continue")} loading={busy} disabled={!email.trim()} onPress={discover} />
         </>
       ) : null}
 
       {found && !native && !deviceFlow ? (
         <View style={[styles.card, { backgroundColor: p.surface }]}>
-          <Text variant="headline">Sign in with {found.providerLabel}</Text>
+          <Text variant="headline">{t("Sign in with {provider}", { provider: found.providerLabel })}</Text>
           <Text variant="subhead" tone="secondary">
             {viaDeviceCode
-              ? `You'll get a short code to enter on ${found.providerLabel}'s sign-in page. Postern never sees your password.`
-              : `${found.providerLabel} accounts are ${reauth ? "signed in again" : "added"} in your Hub's web app for now. It opens here: sign in to your Hub if it asks, then ${reauth ? "choose Sign in again for this mailbox" : "choose Add mailbox"}. The mailbox shows up on this ${deviceNoun()} by itself, and this page closes. Postern never sees your password.`}
+              ? t("You'll get a short code to enter on {provider}'s sign-in page. Postern never sees your password.", { provider: found.providerLabel })
+              : reauth
+                ? t("{provider} accounts are signed in again in your Hub's web app for now. It opens here: sign in to your Hub if it asks, then choose Sign in again for this mailbox. The mailbox shows up on this {device} by itself, and this page closes. Postern never sees your password.", { provider: found.providerLabel, device: deviceNoun() })
+                : t("{provider} accounts are added in your Hub's web app for now. It opens here: sign in to your Hub if it asks, then choose Add mailbox. The mailbox shows up on this {device} by itself, and this page closes. Postern never sees your password.", { provider: found.providerLabel, device: deviceNoun() })}
           </Text>
           {providerBlocked ? (
             <Text variant="subhead" tone="secondary" accessibilityLiveRegion="polite">
@@ -365,7 +374,7 @@ export default function AddMailbox() {
           ) : null}
           {errorNote}
           <Button
-            title={viaDeviceCode ? `Sign in with ${found.providerLabel}` : "Open the web app"}
+            title={viaDeviceCode ? t("Sign in with {provider}", { provider: found.providerLabel }) : t("Open the web app")}
             icon={viaDeviceCode ? "globe" : "openExternal"}
             loading={busy}
             disabled={providerBlocked}
@@ -373,7 +382,7 @@ export default function AddMailbox() {
           />
           {found.authMethods.includes("password") ? (
             <Button
-              title="Use an app password instead"
+              title={t("Use an app password instead")}
               kind="plain"
               onPress={() => {
                 setError(null);
@@ -386,20 +395,20 @@ export default function AddMailbox() {
 
       {found && deviceFlow ? (
         <View style={[styles.card, { backgroundColor: p.surface }]}>
-          <Text variant="headline">Enter this code at {found.providerLabel}</Text>
-          <View style={[styles.code, { backgroundColor: p.fill }]} accessible accessibilityLabel={`Code ${deviceFlow.userCode.split("").join(" ")}`}>
+          <Text variant="headline">{t("Enter this code at {provider}", { provider: found.providerLabel })}</Text>
+          <View style={[styles.code, { backgroundColor: p.fill }]} accessible accessibilityLabel={t("Code {code}", { code: deviceFlow.userCode.split("").join(" ") })}>
             <Text variant="title1" style={{ fontFamily: mono, letterSpacing: 3 }} selectable>
               {deviceFlow.userCode}
             </Text>
           </View>
           <Text variant="subhead" tone="secondary">
-            The button copies the code and opens {found.providerLabel}&apos;s sign-in page. Paste the code there and sign in. This screen moves on by itself.
+            {t("The button copies the code and opens {provider}'s sign-in page. Paste the code there and sign in. This screen moves on by itself.", { provider: found.providerLabel })}
           </Text>
-          <Button title="Copy code and open sign-in" icon="openExternal" onPress={() => void openDeviceSignIn()} />
-          <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLabel="Waiting for the sign-in">
+          <Button title={t("Copy code and open sign-in")} icon="openExternal" onPress={() => void openDeviceSignIn()} />
+          <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLabel={t("Waiting for the sign-in")}>
             <ActivityIndicator color={p.textSecondary} />
             <Text variant="footnote" tone="secondary">
-              Waiting for the sign-in…
+              {t("Waiting for the sign-in…")}
             </Text>
           </View>
         </View>
@@ -423,7 +432,7 @@ export default function AddMailbox() {
                 ))}
                 {ICLOUD_DOMAINS.includes(domainOf(email.trim()).toLowerCase()) ? null : (
                   <Text variant="subhead" tone="secondary">
-                    Your own domain on iCloud+: if signing in fails, use your @icloud.com address as the username.
+                    {t("Your own domain on iCloud+: if signing in fails, use your @icloud.com address as the username.")}
                   </Text>
                 )}
               </>
@@ -436,7 +445,7 @@ export default function AddMailbox() {
               <Pressable onPress={() => void WebBrowser.openBrowserAsync(found.appPasswordUrl!)} accessibilityRole="link" style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
                 <Icon name="openExternal" size={15} color={p.accent} />
                 <Text variant="subhead" tone="accent" weight="600">
-                  {useToken ? "Create an API token" : "Create an app password"}
+                  {useToken ? t("Create an API token") : t("Create an app password")}
                 </Text>
               </Pressable>
             ) : null}
@@ -444,15 +453,15 @@ export default function AddMailbox() {
               <Pressable onPress={() => void WebBrowser.openBrowserAsync(ICLOUD_GUIDE)} accessibilityRole="link" style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
                 <Icon name="openExternal" size={15} color={p.accent} />
                 <Text variant="subhead" tone="accent">
-                  Step-by-step guide
+                  {t("Step-by-step guide")}
                 </Text>
               </Pressable>
             ) : null}
           </View>
-          {!reauth ? <Field label="Your name (shown to recipients)" value={displayName} onChangeText={setDisplayName} autoCapitalize="words" textContentType="name" /> : null}
-          {!useToken ? <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" /> : null}
+          {!reauth ? <Field label={t("Your name (shown to recipients)")} value={displayName} onChangeText={setDisplayName} autoCapitalize="words" textContentType="name" /> : null}
+          {!useToken ? <Field label={t("Username")} value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" /> : null}
           <Field
-            label={useToken ? "API token" : "Password or app password"}
+            label={useToken ? t("API token") : t("Password or app password")}
             value={secret}
             onChangeText={setSecret}
             secureTextEntry
@@ -469,27 +478,27 @@ export default function AddMailbox() {
             >
               <Icon name={advanced ? "chevronUp" : "chevronDown"} size={14} color={p.accent} />
               <Text variant="subhead" tone="accent">
-                Server settings
+                {t("Server settings")}
               </Text>
             </Pressable>
           ) : null}
           {advanced && !useToken ? (
-            <Section title="Incoming mail (IMAP)" style={styles.section}>
+            <Section title={t("Incoming mail (IMAP)")} style={styles.section}>
               <ServerFields value={imap} onChange={setImap} />
             </Section>
           ) : null}
           {advanced && !useToken ? (
-            <Section title="Outgoing mail (SMTP)" style={styles.section}>
+            <Section title={t("Outgoing mail (SMTP)")} style={styles.section}>
               <ServerFields value={smtp} onChange={setSmtp} />
             </Section>
           ) : null}
           {/* Above the button, so the keyboard never hides what went wrong. */}
           {errorNote}
-          <Button title={reauth ? "Sign in" : "Add mailbox"} loading={busy} disabled={!secret || (!useToken && (!imap.host || !smtp.host))} onPress={save} />
+          <Button title={reauth ? t("Sign in") : t("Add mailbox")} loading={busy} disabled={!secret || (!useToken && (!imap.host || !smtp.host))} onPress={save} />
           <Text variant="footnote" tone="secondary" style={styles.center}>
             {direct
-              ? `The sign-in is checked first, then kept encrypted on your Hub and on this ${deviceNoun()}.`
-              : `Your Hub checks the sign-in and keeps it encrypted. It is not kept on this ${deviceNoun()}.`}
+              ? t("The sign-in is checked first, then kept encrypted on your Hub and on this {device}.", { device: deviceNoun() })
+              : t("Your Hub checks the sign-in and keeps it encrypted. It is not kept on this {device}.", { device: deviceNoun() })}
           </Text>
         </>
       ) : null}
@@ -501,9 +510,9 @@ function ServerFields({ value, onChange }: { value: ServerConfig; onChange: (v: 
   const p = usePalette();
   return (
     <View style={styles.server}>
-      <Field label="Server" value={value.host} onChangeText={(host) => onChange({ ...value, host: host.trim() })} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-      <Field label="Port" value={String(value.port || "")} onChangeText={(t) => onChange({ ...value, port: Number(t.replace(/\D/g, "")) || 0 })} keyboardType="number-pad" />
-      <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Encryption">
+      <Field label={t("Server")} value={value.host} onChangeText={(host) => onChange({ ...value, host: host.trim() })} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+      <Field label={t("Port")} value={String(value.port || "")} onChangeText={(text) => onChange({ ...value, port: Number(text.replace(/\D/g, "")) || 0 })} keyboardType="number-pad" />
+      <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t("Encryption")}>
         {SECURITY.map((s) => (
           <Pressable
             key={s}
@@ -516,7 +525,7 @@ function ServerFields({ value, onChange }: { value: ServerConfig; onChange: (v: 
             style={[styles.segmentItem, { backgroundColor: value.security === s ? p.accent : p.fill }]}
           >
             <Text variant="footnote" weight="600" style={{ color: value.security === s ? p.accentText : p.text }}>
-              {s === "tls" ? "SSL/TLS" : s === "starttls" ? "STARTTLS" : "None"}
+              {s === "tls" ? "SSL/TLS" : s === "starttls" ? "STARTTLS" : t("None")}
             </Text>
           </Pressable>
         ))}

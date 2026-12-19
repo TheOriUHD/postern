@@ -2,6 +2,8 @@ import { ApiError, userMessage, type MailClient } from "@postern/core";
 import type { Draft, ID } from "@postern/protocol";
 import { useSyncExternalStore } from "react";
 
+import { t } from "./i18n";
+
 /**
  * Deleting a draft with Undo: the draft leaves the list at once, the server is
  * told only when the time to undo is over. Kept outside the screen so it also
@@ -32,7 +34,7 @@ export function trashDraft(client: MailClient, draft: Draft, onFailed: (message:
         if (ApiError.is(err, "not_found")) return;
         // Not deleted after all: show it again and say so.
         client.store.upsert("draft", draft);
-        onFailed(userMessage(err, "The draft couldn't be deleted."));
+        onFailed(userMessage(err, t("The draft couldn't be deleted.")));
       })
       .finally(changed);
   }, UNDO_DELETE_MS);

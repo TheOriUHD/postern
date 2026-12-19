@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View, type AccessibilityActionEvent, type TextIn
 
 import { useClient } from "@/data/ClientProvider";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { type } from "@/theme/typography";
@@ -212,8 +213,8 @@ export const RecipientField = memo(function RecipientField({
               }}
               hitSlop={TOKEN_SLOP}
               accessibilityRole="button"
-              accessibilityLabel={`${displayName(a)}, ${a.email}`}
-              accessibilityHint="Double tap to edit"
+              accessibilityLabel={t("{name}, {email}", { name: displayName(a), email: a.email })}
+              accessibilityHint={t("Double tap to edit")}
               accessibilityActions={TOKEN_ACTIONS}
               onAccessibilityAction={(e: AccessibilityActionEvent) => {
                 if (e.nativeEvent.actionName === "delete" && editable) remove(a.email);
@@ -259,15 +260,15 @@ export const RecipientField = memo(function RecipientField({
             submitBehavior="submit"
             style={[type.body, styles.input, { color: invalid ? p.danger : p.text }]}
             selectionColor={p.accent}
-            accessibilityLabel={`${label.replace(/:$/, "")} recipients`}
-            accessibilityHint={invalid ? "This is not a complete email address" : undefined}
+            accessibilityLabel={t("{field} recipients", { field: label.replace(/:$/, "") })}
+            accessibilityHint={invalid ? t("This is not a complete email address") : undefined}
           />
         </View>
         {trailing}
       </Pressable>
       {invalid && text.trim() ? (
         <Text variant="footnote" tone="danger" style={styles.problem} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-          “{text.trim()}” isn’t a complete email address. Fix it or delete it.
+          {t("“{text}” isn’t a complete email address. Fix it or delete it.", { text: text.trim() })}
         </Text>
       ) : null}
       {suggestions.length > 0 && focused && text.trim() ? (
@@ -281,7 +282,7 @@ export const RecipientField = memo(function RecipientField({
                   add([c.name ? { name: c.name, email } : { email }]);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Add ${c.name ?? email}, ${email}`}
+                accessibilityLabel={t("Add {name}, {email}", { name: c.name ?? email, email })}
                 style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: p.fill }]}
               >
                 <Text variant="body" numberOfLines={1}>
@@ -301,7 +302,7 @@ export const RecipientField = memo(function RecipientField({
 });
 
 const TOKEN_SLOP = { top: 6, bottom: 6 } as const;
-const TOKEN_ACTIONS = [{ name: "delete", label: "Remove" }] as const;
+const TOKEN_ACTIONS = [{ name: "delete", label: t("Remove") }] as const;
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start", paddingHorizontal: space.lg, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 48 },

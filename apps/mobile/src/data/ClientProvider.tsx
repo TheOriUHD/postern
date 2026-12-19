@@ -6,6 +6,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { clearAttachmentCache, pruneAttachmentCache } from "@/lib/attachmentCache";
 import { CLIENT_KIND } from "@/lib/device";
 import { acceptSealedAccountKey, forgetDeviceKeys, registerDeviceKey, saveUnlockConfig } from "@/lib/deviceKeys";
+import { t } from "@/lib/i18n";
 import { clearLocalDrafts, dropForeignLocalDrafts } from "@/lib/localDrafts";
 import { clearSession, loadSession, saveSession, type StoredSession } from "@/lib/session";
 import { disconnectWatch, publishPhoneState } from "@/lib/watch";
@@ -63,8 +64,8 @@ interface ClientContextValue {
 
 const ClientContext = createContext<ClientContextValue | null>(null);
 
-const REVOKED_NOTICE = "This device was signed out from another device. Mail saved on it has been removed.";
-const ENDED_NOTICE = "Your session has ended. Please sign in again.";
+const REVOKED_NOTICE = t("This device was signed out from another device. Mail saved on it has been removed.");
+const ENDED_NOTICE = t("Your session has ended. Please sign in again.");
 /** How often a Hub fallback retries the in-app engine when the app comes to the foreground. */
 const RETRY_DIRECT_MS = 60_000;
 /** Two engine restarts within this window → give up on direct mode until the next retry. */
@@ -476,7 +477,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (hubUrl: string, auth: AuthResult, hubName?: string) => {
-      if (!auth.token) throw new Error("Your Hub didn't finish the sign-in. Please try again.");
+      if (!auth.token) throw new Error(t("Your Hub didn't finish the sign-in. Please try again."));
       const session: HubSession = {
         mode: "hub",
         hubUrl,
@@ -504,7 +505,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       const route = await resolveRoute(session, FIRST_START_TIMEOUT_MS);
       if (isSignedOutRoute(route)) {
         await signOut({ remote: false });
-        throw new Error("Your Hub didn't accept this device's sign-in. Please try again.");
+        throw new Error(t("Your Hub didn't accept this device's sign-in. Please try again."));
       }
       lastRetry.current = Date.now();
       await attach(session, route, createClient(route));

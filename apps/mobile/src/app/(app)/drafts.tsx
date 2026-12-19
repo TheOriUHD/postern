@@ -16,6 +16,7 @@ import { useDraftOwner } from "@/lib/draftOwner";
 import { syncLocalDrafts } from "@/lib/draftSession";
 import { restoreDraft, trashDraft, usePendingDraftDeletes } from "@/lib/draftTrash";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { dropForeignLocalDrafts, readLocalDraft, removeLocalDraft, useLocalDrafts, writeLocalDraft, type LocalDraftSummary } from "@/lib/localDrafts";
 import { usePalette } from "@/theme/ThemeProvider";
 import { radius, space } from "@/theme/tokens";
@@ -37,6 +38,15 @@ interface Row {
 
 function names(list: Address[]): string {
   return list.map((a) => a.name || a.email).join(", ");
+}
+
+/** The spoken label of a row: who it is to, the subject, whether it is saved, and when. */
+function draftLabel(to: string, subject: string, unsaved: boolean, when: string): string {
+  const who = to || t("no recipients");
+  const what = subject || t("no subject");
+  return unsaved
+    ? t("Draft to {to}, {subject}, not saved yet, {when}", { to: who, subject: what, when })
+    : t("Draft to {to}, {subject}, {when}", { to: who, subject: what, when });
 }
 
 function localSnippet(text: string): string {
@@ -113,8 +123,8 @@ export default function Drafts() {
       if (row.localKey) removeLocalDraft(owner, row.localKey);
       if (row.draft) trashDraft(client, row.draft, (message) => snack.show({ message, tone: "error" }));
       snack.show({
-        message: "Draft deleted",
-        actionLabel: "Undo",
+        message: t("Draft deleted"),
+        actionLabel: t("Undo"),
         persistent: false,
         onAction: () => {
           if (row.draftId) restoreDraft(row.draftId);
@@ -153,12 +163,12 @@ export default function Drafts() {
       const to = names(item.to);
       const when = item.updatedAt ? dates.listDate(new Date(item.updatedAt)) : "";
       return (
-        <SwipeableRow rowKey={item.key} trailing={{ action: "trash", label: "Delete", icon: "trash", color: p.swipeTrash, removes: true }} onCommit={() => remove(item)}>
+        <SwipeableRow rowKey={item.key} trailing={{ action: "trash", label: t("Delete"), icon: "trash", color: p.swipeTrash, removes: true }} onCommit={() => remove(item)}>
           <Pressable
             onPress={() => open(item)}
             accessibilityRole="button"
-            accessibilityLabel={`Draft to ${to || "no recipients"}, ${item.subject || "no subject"}${item.unsaved ? ", not saved yet" : ""}, ${when}`}
-            accessibilityActions={[{ name: "delete", label: "Delete" }]}
+            accessibilityLabel={draftLabel(to, item.subject, item.unsaved, when)}
+            accessibilityActions={[{ name: "delete", label: t("Delete") }]}
             onAccessibilityAction={(e) => {
               if (e.nativeEvent.actionName === "delete") remove(item);
             }}
@@ -166,7 +176,7 @@ export default function Drafts() {
           >
             <View style={styles.line}>
               <Text variant="headline" numberOfLines={1} style={styles.flex}>
-                {to || "No recipients"}
+                {to || t("No recipients")}
               </Text>
               {color ? <Dot color={color} size={7} /> : null}
               <Text variant="footnote" tone="secondary">
@@ -174,7 +184,7 @@ export default function Drafts() {
               </Text>
             </View>
             <Text variant="subhead" numberOfLines={1}>
-              {item.subject || "No subject"}
+              {item.subject || t("No subject")}
             </Text>
             {item.snippet ? (
               <Text variant="subhead" tone="secondary" numberOfLines={2}>
@@ -184,7 +194,7 @@ export default function Drafts() {
             {item.unsaved ? (
               <View style={[styles.badge, { backgroundColor: p.warningSoft }]}>
                 <Text variant="caption1" weight="600" style={{ color: p.warning }}>
-                  Not saved yet · kept on this {deviceNoun()}
+                  {t("Not saved yet · kept on this {device}", { device: deviceNoun() })}
                 </Text>
               </View>
             ) : null}
@@ -203,7 +213,7 @@ export default function Drafts() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: p.background }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
-      ListEmptyComponent={<EmptyState icon="drafts" title="No drafts" message="Drafts you start on any device show up here." />}
+      ListEmptyComponent={<EmptyState icon="drafts" title={t("No drafts")} message={t("Drafts you start on any device show up here.")} />}
     />
   );
 }

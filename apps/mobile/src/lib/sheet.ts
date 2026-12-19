@@ -1,5 +1,7 @@
 import { ActionSheetIOS, Platform } from "react-native";
 
+import { t } from "@/lib/i18n";
+
 export interface SheetOption {
   label: string;
   onPress: () => void;
@@ -16,7 +18,7 @@ export interface SheetOption {
  */
 export function actionSheet(opts: { title?: string; message?: string; options: SheetOption[]; cancelLabel?: string; tintColor?: string }): void {
   const options = opts.options;
-  const cancel = opts.cancelLabel ?? "Cancel";
+  const cancel = opts.cancelLabel ?? t("Cancel");
   if (Platform.OS === "ios") {
     const destructive: number[] = [];
     const disabled: number[] = [];

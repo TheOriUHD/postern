@@ -10,6 +10,7 @@ import { sealAccountKeyFor } from "@/lib/deviceKeys";
 import { useDraftOwner } from "@/lib/draftOwner";
 import { syncLocalDrafts } from "@/lib/draftSession";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { ACTION_ARCHIVE, ACTION_MARK_READ, dismissStaleMailNotifications, enablePush, notificationTarget, pushPermission, registerMailCategory, registerPushToken, resolveThreadId, type MailTarget } from "@/lib/push";
 import { askForContactPhotos, contactPhotosState, loadContactPhotos, setSiteIcons } from "@/lib/senderPictures";
 import { connectWatch, isOwnWatchPairing, onWatchSetupRequest, publishPhoneState, WatchSetupError } from "@/lib/watch";
@@ -92,7 +93,7 @@ export function SessionBridges() {
         return;
       }
       const attempt = async () => {
-        const waiting = setTimeout(() => snack.show({ id: "open-mail", message: "Opening message…", duration: 15_000, persistent: false }), 350);
+        const waiting = setTimeout(() => snack.show({ id: "open-mail", message: t("Opening message…"), duration: 15_000, persistent: false }), 350);
         const id = await resolveThreadId(client, target, { direct });
         clearTimeout(waiting);
         if (id) {
@@ -102,8 +103,8 @@ export function SessionBridges() {
         }
         snack.show({
           id: "open-mail",
-          message: `That message isn't on this ${deviceNoun()} yet.`,
-          actionLabel: "Try again",
+          message: t("That message isn't on this {device} yet.", { device: deviceNoun() }),
+          actionLabel: t("Try again"),
           onAction: () => void attempt(),
           duration: 8000,
           persistent: false,
@@ -120,7 +121,7 @@ export function SessionBridges() {
       client.outbox.events.on("failed", ({ error }) => {
         haptic.error();
         const reason = readableMessage(error.message);
-        snack.show({ message: reason ? `That change was undone. ${reason}` : "That change couldn't be saved, so it was undone.", tone: "error" });
+        snack.show({ message: reason ? t("That change was undone. {reason}", { reason }) : t("That change couldn't be saved, so it was undone."), tone: "error" });
       }),
     [client, snack],
   );
@@ -131,7 +132,7 @@ export function SessionBridges() {
       client.sync.events.on("notification", (n) => {
         if (AppState.currentState !== "active" || isAppCovered()) return;
         if (n.kind === "sendFailed") {
-          snack.show({ message: readableMessage(n.title) ?? "A message couldn't be sent.", tone: "error", actionLabel: "View", onAction: () => router.push("/scheduled") });
+          snack.show({ message: readableMessage(n.title) ?? t("A message couldn't be sent."), tone: "error", actionLabel: t("View"), onAction: () => router.push("/scheduled") });
           return;
         }
         if (n.kind !== "mail" && n.kind !== "followup" && n.kind !== "snooze") return;
@@ -140,8 +141,8 @@ export function SessionBridges() {
         const openable = Boolean(n.messageIdHeader || (!direct && n.threadId));
         snack.show({
           id: "new-mail",
-          message: n.kind === "mail" ? `New mail from ${who}` : n.title,
-          actionLabel: openable ? "Open" : undefined,
+          message: n.kind === "mail" ? t("New mail from {who}", { who }) : n.title,
+          actionLabel: openable ? t("Open") : undefined,
           onAction: openable ? () => openTarget(target) : undefined,
           persistent: false,
         });
@@ -153,19 +154,19 @@ export function SessionBridges() {
     (req: PairingRequest) => {
       haptic.warning();
       Alert.alert(
-        "Connect a new device?",
-        `“${req.deviceName}” (${clientLabel(req.client)}) wants to connect to your account. Approve it only if you are setting up that device right now.`,
+        t("Connect a new device?"),
+        t("“{name}” ({kind}) wants to connect to your account. Approve it only if you are setting up that device right now.", { name: req.deviceName, kind: clientLabel(req.client) }),
         [
-          { text: "Don't allow", style: "destructive", onPress: () => void client.api.pairing.deny(req.claimId).catch(() => undefined) },
+          { text: t("Don't allow"), style: "destructive", onPress: () => void client.api.pairing.deny(req.claimId).catch(() => undefined) },
           {
-            text: "Approve",
+            text: t("Approve"),
             style: "default",
             onPress: () =>
               // Zero-access: the new device gets the account key sealed to its own key.
               void sealAccountKeyFor(req.publicKey)
                 .then((sealed) => client.api.pairing.approve(req.claimId, undefined, sealed))
-                .then(() => snack.show({ message: `${req.deviceName} is connected` }))
-                .catch((err: unknown) => snack.show({ message: userMessage(err, "That didn't work. Start again on the new device."), tone: "error" })),
+                .then(() => snack.show({ message: t("{name} is connected", { name: req.deviceName }) }))
+                .catch((err: unknown) => snack.show({ message: userMessage(err, t("That didn't work. Start again on the new device.")), tone: "error" })),
           },
         ],
       );
@@ -202,17 +203,17 @@ export function SessionBridges() {
   const waitingWatch = useRef(false);
   const askToConnectWatch = useCallback(() => {
     if (!hubSession) return;
-    Alert.alert("Connect your Apple Watch?", "Postern on your Apple Watch gets its own sign-in to your Hub. You can remove it any time in Settings → Devices.", [
-      { text: "Not now", style: "cancel" },
+    Alert.alert(t("Connect your Apple Watch?"), t("Postern on your Apple Watch gets its own sign-in to your Hub. You can remove it any time in Settings → Devices."), [
+      { text: t("Not now"), style: "cancel" },
       {
-        text: "Connect",
+        text: t("Connect"),
         onPress: () =>
           void connectWatch(hubSession).then(
             () => {
               haptic.success();
-              snack.show({ message: "Your Apple Watch is connected" });
+              snack.show({ message: t("Your Apple Watch is connected") });
             },
-            (err: unknown) => snack.show({ message: err instanceof WatchSetupError ? err.message : "The watch couldn't be connected.", tone: "error" }),
+            (err: unknown) => snack.show({ message: err instanceof WatchSetupError ? err.message : t("The watch couldn't be connected."), tone: "error" }),
           ),
       },
     ]);
@@ -255,12 +256,12 @@ export function SessionBridges() {
       if ((await pushPermission()) !== "undetermined" || cancelled) return;
       setPrefs({ pushAsked: true });
       Alert.alert(
-        "Get notified about new mail?",
-        "Postern can tell you when new mail arrives. You choose which mail in Settings → Notifications.",
+        t("Get notified about new mail?"),
+        t("Postern can tell you when new mail arrives. You choose which mail in Settings → Notifications."),
         [
-          { text: "Not now", style: "cancel" },
+          { text: t("Not now"), style: "cancel" },
           {
-            text: "Turn on",
+            text: t("Turn on"),
             onPress: () =>
               void enablePush(client, { prompt: true }).then((res) => {
                 // "No" to the system's question is an answer, not an error; Settings shows how to change it.

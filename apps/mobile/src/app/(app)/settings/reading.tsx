@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet } from "react-native";
 import { ChoiceRow, Section, SwitchRow } from "@/components/ui";
 import { useSettings } from "@/data/hooks";
 import { useUpdateSettings } from "@/data/settings";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 
 function Choice<K extends keyof AccountSettings>({
@@ -41,47 +42,47 @@ export default function ReadingSettings() {
   const update = useUpdateSettings();
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
-      <Section title="Inbox" footer="Split inbox sorts mail into People, Notifications, Newsletters and your own splits. The Screener holds mail from first-time senders until you allow them.">
-        <SwitchRow title="Split inbox" value={settings.splitInbox} onValueChange={(v) => void update.account({ splitInbox: v })} />
-        <SwitchRow title="Screen new senders" value={settings.screener} onValueChange={(v) => void update.account({ screener: v })} last />
+      <Section title={t("Inbox")} footer={t("Split inbox sorts mail into People, Notifications, Newsletters and your own splits. The Screener holds mail from first-time senders until you allow them.")}>
+        <SwitchRow title={t("Split inbox")} value={settings.splitInbox} onValueChange={(v) => void update.account({ splitInbox: v })} />
+        <SwitchRow title={t("Screen new senders")} value={settings.screener} onValueChange={(v) => void update.account({ screener: v })} last />
       </Section>
       <Choice
-        title="Mark as read"
+        title={t("Mark as read")}
         field="markReadOnOpen"
         options={[
-          { value: "immediately", label: "When opened" },
-          { value: "delay", label: "After 2 seconds" },
-          { value: "never", label: "Only by hand" },
+          { value: "immediately", label: t("When opened") },
+          { value: "delay", label: t("After 2 seconds") },
+          { value: "never", label: t("Only by hand") },
         ]}
       />
       <Choice
-        title="Images in messages"
-        footer="Images that are loaded from the internet can tell the sender that you opened their mail. Blocking them stops that."
+        title={t("Images in messages")}
+        footer={t("Images that are loaded from the internet can tell the sender that you opened their mail. Blocking them stops that.")}
         field="remoteImages"
         options={[
-          { value: "block", label: "Always block" },
-          { value: "known", label: "Load from people I know", subtitle: "Senders you've written to or allowed" },
-          { value: "allow", label: "Always load" },
+          { value: "block", label: t("Always block") },
+          { value: "known", label: t("Load from people I know"), subtitle: t("Senders you've written to or allowed") },
+          { value: "allow", label: t("Always load") },
         ]}
       />
       <Choice
-        title="Default reply"
+        title={t("Default reply")}
         field="defaultReply"
         options={[
-          { value: "reply", label: "Reply" },
-          { value: "replyAll", label: "Reply all" },
+          { value: "reply", label: t("Reply") },
+          { value: "replyAll", label: t("Reply all") },
         ]}
       />
       <Choice
-        title="Undo send"
-        footer="A message waits this long before it is sent, so you can take it back."
+        title={t("Undo send")}
+        footer={t("A message waits this long before it is sent, so you can take it back.")}
         field="undoSendSeconds"
         options={[
-          { value: 0, label: "Off" },
-          { value: 5, label: "5 seconds" },
-          { value: 10, label: "10 seconds" },
-          { value: 20, label: "20 seconds" },
-          { value: 30, label: "30 seconds" },
+          { value: 0, label: t("Off") },
+          { value: 5, label: t("{n} seconds", { n: 5 }) },
+          { value: 10, label: t("{n} seconds", { n: 10 }) },
+          { value: 20, label: t("{n} seconds", { n: 20 }) },
+          { value: 30, label: t("{n} seconds", { n: 30 }) },
         ]}
       />
     </ScrollView>

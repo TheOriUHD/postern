@@ -9,13 +9,14 @@ import { Icon } from "@/components/Icon";
 import { Button, Field, Text } from "@/components/ui";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { keyboardScroll } from "@/lib/keyboardScroll";
 import { normalizeHubUrl, noteTypedPairing, parsePairingUrl } from "@/lib/session";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
 
 const WHITE = "#FFFFFF";
-const HINT = `On a device that is already signed in, or in your Hub's web app, open ${CONNECT_DEVICE_PATH}.`;
+const HINT = t("On a device that is already signed in, or in your Hub's web app, open {path}.", { path: CONNECT_DEVICE_PATH });
 
 export default function ScanPairingCode() {
   const router = useRouter();
@@ -35,7 +36,7 @@ export default function ScanPairingCode() {
     if (handled.current) return;
     const pairing = parsePairingUrl(result.data);
     if (!pairing) {
-      setHint("That QR code isn't from Postern. Scan the one shown under Connect a device.");
+      setHint(t("That QR code isn't from Postern. Scan the one shown under Connect a device."));
       return;
     }
     handled.current = true;
@@ -49,11 +50,11 @@ export default function ScanPairingCode() {
     const hub = pasted?.hub ?? normalizeHubUrl(hubInput);
     const code = pasted?.code ?? codeInput.trim();
     if (!hub) {
-      setFormError("Enter your Hub's address, for example mail.example.com.");
+      setFormError(t("Enter your Hub's address, for example mail.example.com."));
       return;
     }
     if (!code) {
-      setFormError("Enter the code shown next to the QR code.");
+      setFormError(t("Enter the code shown next to the QR code."));
       return;
     }
     haptic.success();
@@ -67,7 +68,7 @@ export default function ScanPairingCode() {
     <Pressable
       onPress={() => router.back()}
       accessibilityRole="button"
-      accessibilityLabel="Close"
+      accessibilityLabel={t("Close")}
       style={({ pressed }) => [styles.round, styles.close, { top: insets.top + space.sm }, pressed && styles.pressed]}
     >
       <Icon name="close" size={18} color={WHITE} weight="semibold" fixed />
@@ -85,16 +86,16 @@ export default function ScanPairingCode() {
           bottomOffset={24}
         >
           <Text variant="title2" accessibilityRole="header">
-            Enter the code
+            {t("Enter the code")}
           </Text>
           <Text variant="body" tone="secondary">
-            {HINT} The code is shown next to the QR code.
+            {t("On a device that is already signed in, or in your Hub's web app, open {path}. The code is shown next to the QR code.", { path: CONNECT_DEVICE_PATH })}
           </Text>
           <Field
-            label="Hub address"
+            label={t("Hub address")}
             value={hubInput}
-            onChangeText={(t) => {
-              setHubInput(t);
+            onChangeText={(text) => {
+              setHubInput(text);
               setFormError(null);
             }}
             placeholder="mail.example.com"
@@ -106,10 +107,10 @@ export default function ScanPairingCode() {
             autoFocus
           />
           <Field
-            label="Code"
+            label={t("Code")}
             value={codeInput}
-            onChangeText={(t) => {
-              setCodeInput(t);
+            onChangeText={(text) => {
+              setCodeInput(text);
               setFormError(null);
             }}
             autoCapitalize="characters"
@@ -118,13 +119,13 @@ export default function ScanPairingCode() {
             onSubmitEditing={submitTyped}
             error={formError}
           />
-          <Button title="Continue" onPress={submitTyped} disabled={!hubInput.trim()} />
-          <Button title="Scan the QR code instead" kind="plain" icon="qr" onPress={() => setTyping(false)} />
+          <Button title={t("Continue")} onPress={submitTyped} disabled={!hubInput.trim()} />
+          <Button title={t("Scan the QR code instead")} kind="plain" icon="qr" onPress={() => setTyping(false)} />
         </KeyboardAwareScrollView>
         <Pressable
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t("Close")}
           style={({ pressed }) => [styles.round, styles.close, { top: insets.top + space.sm, backgroundColor: p.fill }, pressed && styles.pressed]}
         >
           <Icon name="close" size={18} color={p.text} weight="semibold" fixed />
@@ -133,7 +134,7 @@ export default function ScanPairingCode() {
     );
   }
 
-  const typeInstead = <Button title="Enter the code instead" kind="plain" icon="keyboard" onPress={() => setTyping(true)} />;
+  const typeInstead = <Button title={t("Enter the code instead")} kind="plain" icon="keyboard" onPress={() => setTyping(true)} />;
 
   if (!permission) return <View style={styles.fill}>{close}</View>;
 
@@ -143,15 +144,15 @@ export default function ScanPairingCode() {
         {close}
         <Icon name="qr" size={56} color={WHITE} />
         <Text variant="title2" style={styles.white} accessibilityRole="header">
-          Camera access
+          {t("Camera access")}
         </Text>
         <Text variant="body" style={[styles.white, styles.center, styles.soft]}>
-          Postern uses the camera only to read the QR code that connects this device.
+          {t("Postern uses the camera only to read the QR code that connects this device.")}
         </Text>
         {permission.canAskAgain ? (
-          <Button title="Allow camera" onPress={requestPermission} style={styles.wide} />
+          <Button title={t("Allow camera")} onPress={requestPermission} style={styles.wide} />
         ) : (
-          <Button title="Open Settings" onPress={() => Linking.openSettings()} style={styles.wide} />
+          <Button title={t("Open Settings")} onPress={() => Linking.openSettings()} style={styles.wide} />
         )}
         {typeInstead}
       </View>
@@ -166,7 +167,7 @@ export default function ScanPairingCode() {
         enableTorch={torch}
         barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
         onBarcodeScanned={onScanned}
-        accessibilityLabel="Camera viewfinder"
+        accessibilityLabel={t("Camera viewfinder")}
       />
       <View style={styles.overlay} pointerEvents="none">
         <View style={styles.frame} />
@@ -175,10 +176,10 @@ export default function ScanPairingCode() {
       <Pressable
         onPress={() => {
           haptic.selection();
-          setTorch((t) => !t);
+          setTorch((on) => !on);
         }}
         accessibilityRole="switch"
-        accessibilityLabel="Flashlight"
+        accessibilityLabel={t("Flashlight")}
         accessibilityState={{ checked: torch }}
         style={({ pressed }) => [styles.round, styles.torch, { top: insets.top + space.sm }, torch && styles.torchOn, pressed && styles.pressed]}
       >
@@ -186,7 +187,7 @@ export default function ScanPairingCode() {
       </Pressable>
       <View style={[styles.caption, { paddingBottom: insets.bottom + space.xl }]}>
         <Text variant="headline" style={[styles.white, styles.center]}>
-          Scan the QR code
+          {t("Scan the QR code")}
         </Text>
         <Text variant="subhead" style={[styles.white, styles.center, styles.soft]} accessibilityLiveRegion="polite">
           {hint ?? HINT}

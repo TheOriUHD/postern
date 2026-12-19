@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { useDateFormat } from "@/data/dateFormat";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 import { type } from "@/theme/typography";
@@ -48,24 +49,28 @@ function at(d: Date, hours: number): Date {
 export function sendLaterPresets(now: Date): SchedulePreset[] {
   const daysToMonday = ((8 - now.getDay()) % 7) || 7;
   return [
-    { id: "inAnHour", label: "In an hour", date: roundToPickerStep(new Date(now.getTime() + 3600_000)) },
-    { id: "tomorrowMorning", label: "Tomorrow morning", date: at(addDays(now, 1), 8) },
-    { id: "tomorrowAfternoon", label: "Tomorrow afternoon", date: at(addDays(now, 1), 13) },
-    { id: "monday", label: "Monday morning", date: at(addDays(now, daysToMonday), 8) },
+    { id: "inAnHour", label: t("In an hour"), date: roundToPickerStep(new Date(now.getTime() + 3600_000)) },
+    { id: "tomorrowMorning", label: t("Tomorrow morning"), date: at(addDays(now, 1), 8) },
+    { id: "tomorrowAfternoon", label: t("Tomorrow afternoon"), date: at(addDays(now, 1), 13) },
+    { id: "monday", label: t("Monday morning"), date: at(addDays(now, daysToMonday), 8) },
   ];
 }
 
 /** Suggestions for a follow-up ("remind me if nobody replies"). */
 export function followUpPresets(now: Date): SchedulePreset[] {
   return [
-    { id: "tomorrow", label: "Tomorrow", date: at(addDays(now, 1), 9) },
-    { id: "in3Days", label: "In 3 days", date: at(addDays(now, 3), 9) },
-    { id: "inAWeek", label: "In a week", date: at(addDays(now, 7), 9) },
-    { id: "in2Weeks", label: "In two weeks", date: at(addDays(now, 14), 9) },
+    { id: "tomorrow", label: t("Tomorrow"), date: at(addDays(now, 1), 9) },
+    { id: "in3Days", label: t("In 3 days"), date: at(addDays(now, 3), 9) },
+    { id: "inAWeek", label: t("In a week"), date: at(addDays(now, 7), 9) },
+    { id: "in2Weeks", label: t("In two weeks"), date: at(addDays(now, 14), 9) },
   ];
 }
 
-const CONFIRM: Record<ScheduleKind, string> = { snooze: "Snooze until", send: "Send", remind: "Remind me" };
+function confirmLabel(kind: ScheduleKind, when: string): string {
+  if (kind === "snooze") return t("Snooze until {when}", { when });
+  if (kind === "send") return t("Send {when}", { when });
+  return t("Remind me {when}", { when });
+}
 
 /**
  * Picking a time for snooze, send later and follow-up reminders.
@@ -152,7 +157,7 @@ export function SchedulePicker({
       <View style={styles.wrap}>
         <View style={styles.backRow}>
           <TextButton
-            title="Suggestions"
+            title={t("Suggestions")}
             onPress={() => {
               setMode("suggestions");
               onCustom?.(false);
@@ -162,15 +167,15 @@ export function SchedulePicker({
         </View>
         <DateTimePicker value={custom} onChange={setCustom} minimumDate={opened} hour12={hour12} />
         <Button
-          title={`${CONFIRM[kind]} ${dates.futureDate(custom)}`}
+          title={confirmLabel(kind, dates.futureDate(custom))}
           onPress={() => pick(custom)}
           disabled={inPast}
           loading={busy}
-          accessibilityHint={inPast ? "Pick a time that is still ahead" : undefined}
+          accessibilityHint={inPast ? t("Pick a time that is still ahead") : undefined}
         />
         {inPast ? (
           <Text variant="footnote" tone="secondary" style={styles.center} accessibilityLiveRegion="polite">
-            That time has passed. Pick a later one.
+            {t("That time has passed. Pick a later one.")}
           </Text>
         ) : null}
       </View>
@@ -184,7 +189,7 @@ export function SchedulePicker({
         <SteadyTextInput
           value={text}
           onChangeText={setText}
-          placeholder="Type a time, like “fri 3pm”"
+          placeholder={t("Type a time, like “fri 3pm”")}
           placeholderTextColor={p.textTertiary}
           style={[type.body, styles.input, { color: p.text }]}
           returnKeyType="done"
@@ -193,7 +198,7 @@ export function SchedulePicker({
           autoCorrect={false}
           autoCapitalize="none"
           clearButtonMode="while-editing"
-          accessibilityLabel="Type a time"
+          accessibilityLabel={t("Type a time")}
           selectionColor={p.accent}
         />
       </View>
@@ -202,12 +207,12 @@ export function SchedulePicker({
           onPress={() => parsed && pick(parsed)}
           disabled={!parsed || busy}
           accessibilityRole="button"
-          accessibilityLabel={parsed ? `${CONFIRM[kind]} ${dates.futureDate(parsed)}` : "Time not recognized. Try “tomorrow 8am”, or pick a date below."}
+          accessibilityLabel={parsed ? confirmLabel(kind, dates.futureDate(parsed)) : t("Time not recognized. Try “tomorrow 8am”, or pick a date below.")}
           accessibilityState={{ disabled: !parsed || busy }}
           style={({ pressed }) => [styles.parsed, { backgroundColor: parsed ? p.accentSoft : p.fill }, pressed && { opacity: 0.6 }]}
         >
           <Text variant="body" weight="600" tone={parsed ? "accent" : "secondary"} style={styles.center}>
-            {parsed ? `${CONFIRM[kind]} ${dates.futureDate(parsed)}` : "Try “tomorrow 8am” or “in 2 hours”, or pick a date below"}
+            {parsed ? confirmLabel(kind, dates.futureDate(parsed)) : t("Try “tomorrow 8am” or “in 2 hours”, or pick a date below")}
           </Text>
         </Pressable>
       ) : null}
@@ -221,7 +226,7 @@ export function SchedulePicker({
               onPress={() => pick(pr.date)}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel={`${pr.label}, ${dates.futureDate(pr.date)}`}
+              accessibilityLabel={t("{label}, {when}", { label: pr.label, when: dates.futureDate(pr.date) })}
               accessibilityState={{ disabled: busy, busy: working }}
               style={({ pressed }) => [styles.preset, { borderBottomColor: p.separator }, pressed && { backgroundColor: p.fill }, busy && !working && styles.dim]}
             >
@@ -245,14 +250,14 @@ export function SchedulePicker({
         }}
         disabled={busy}
         accessibilityRole="button"
-        accessibilityLabel="Pick date and time"
+        accessibilityLabel={t("Pick date and time")}
         style={({ pressed }) => [styles.customRow, pressed && { backgroundColor: p.fill }, busy && styles.dim]}
       >
         <View style={styles.presetIcon}>
           <Icon name="calendar" size={20} color={p.accent} />
         </View>
         <Text variant="body" style={styles.flex}>
-          Pick date and time
+          {t("Pick date and time")}
         </Text>
         <Icon name="chevronRight" size={14} color={p.textTertiary} weight="semibold" />
       </Pressable>

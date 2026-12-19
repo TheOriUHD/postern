@@ -1,5 +1,7 @@
 import { tidyBlockedImages } from "@postern/core";
 
+import { t } from "./i18n";
+
 /**
  * Wraps sanitized message HTML (already cleaned by the server's allow-list
  * sanitizer) in a document for the WebView:
@@ -77,7 +79,7 @@ a{color:${link}${darkThemed ? "!important" : ""};}
 }
 
 /** What a picture that is not shown says (its description follows). */
-const IMAGE_OFF = "Image not loaded";
+const IMAGE_OFF = t("Image not loaded");
 
 /**
  * A picture that is not shown (blocked, or it could not be loaded): a quiet box of its size with

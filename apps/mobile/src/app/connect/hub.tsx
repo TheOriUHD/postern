@@ -13,6 +13,7 @@ import { useSession } from "@/data/ClientProvider";
 import { CLIENT_KIND, deviceName, deviceNoun } from "@/lib/device";
 import { devicePublicKey, toBase64Url } from "@/lib/deviceKeys";
 import { haptic } from "@/lib/haptics";
+import { t } from "@/lib/i18n";
 import { keyboardScroll } from "@/lib/keyboardScroll";
 import { createPkce } from "@/lib/pkce";
 import { hubHost, isInsecurePublicHub, normalizeHubUrl, parseQuery } from "@/lib/session";
@@ -30,7 +31,7 @@ function preAuthClient(hub: string, edgeHeaders?: EdgeHeaders | null): ApiClient
   return new ApiClient({ baseUrl: hub, client: CLIENT_KIND, auth: { kind: "bearer", token: null }, getRetries: 0, edgeHeaders });
 }
 
-const NOT_A_HUB = "There's no Postern Hub at this address. Check the address and try again.";
+const NOT_A_HUB = t("There's no Postern Hub at this address. Check the address and try again.");
 
 /**
  * Tries the address as typed; when no scheme was given and https fails, also tries http (LAN Hubs).
@@ -38,7 +39,7 @@ const NOT_A_HUB = "There's no Postern Hub at this address. Check the address and
  */
 async function probe(input: string): Promise<{ hub: string; info: HubInfo | null }> {
   const hub = normalizeHubUrl(input);
-  if (!hub) throw new Error("That doesn't look like a web address. It should look like mail.example.com.");
+  if (!hub) throw new Error(t("That doesn't look like a web address. It should look like mail.example.com."));
   const candidates = [hub];
   if (!/^https?:\/\//i.test(input.trim()) && hub.startsWith("https://")) candidates.push(hub.replace(/^https:/, "http:"));
   let lastErr: unknown;
@@ -55,7 +56,7 @@ async function probe(input: string): Promise<{ hub: string; info: HubInfo | null
     }
   }
   if (lastErr instanceof ApiError && lastErr.isNetwork) {
-    throw new Error(`Can't reach a Hub at this address. Check the address, and that this ${deviceNoun()} is on a network that can reach it.`);
+    throw new Error(t("Can't reach a Hub at this address. Check the address, and that this {device} is on a network that can reach it.", { device: deviceNoun() }));
   }
   if (lastErr instanceof ApiError && lastErr.status === 404) throw new Error(NOT_A_HUB);
   throw new Error(userMessage(lastErr, NOT_A_HUB));
@@ -65,15 +66,30 @@ async function probe(input: string): Promise<{ hub: string; info: HubInfo | null
 function confirmUnencrypted(host: string): Promise<boolean> {
   return new Promise((resolve) => {
     Alert.alert(
-      "This Hub isn't encrypted",
-      `${host} answers only over HTTP, without encryption. Your password and your mail would cross the internet readable by anyone on the way, and someone could pose as your Hub. Continue only if you know why this Hub has no HTTPS.`,
+      t("This Hub isn't encrypted"),
+      t(
+        "{host} answers only over HTTP, without encryption. Your password and your mail would cross the internet readable by anyone on the way, and someone could pose as your Hub. Continue only if you know why this Hub has no HTTPS.",
+        { host },
+      ),
       [
-        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-        { text: "Connect without encryption", style: "destructive", onPress: () => resolve(true) },
+        { text: t("Cancel"), style: "cancel", onPress: () => resolve(false) },
+        { text: t("Connect without encryption"), style: "destructive", onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     );
   });
+}
+
+/** What the browser sign-in will ask for, as whole sentences (the methods differ per Hub). */
+function signInHint(info: HubInfo, device: string): string {
+  const passkeys = Boolean(info.auth.passkeys);
+  const oidc = info.auth.oidc?.name;
+  if (passkeys && oidc) {
+    return t("You'll sign in on your Hub's page in a secure browser window with a passkey or your password or {provider}. This {device} then stays signed in.", { provider: oidc, device });
+  }
+  if (passkeys) return t("You'll sign in on your Hub's page in a secure browser window with a passkey or your password. This {device} then stays signed in.", { device });
+  if (oidc) return t("You'll sign in on your Hub's page in a secure browser window with your password or {provider}. This {device} then stays signed in.", { provider: oidc, device });
+  return t("You'll sign in on your Hub's page in a secure browser window with your password. This {device} then stays signed in.", { device });
 }
 
 export default function ConnectHub() {
@@ -97,7 +113,7 @@ export default function ConnectHub() {
       // pose as the Hub): only after an explicit yes. Addresses on this device or the local
       // network are allowed as they are.
       if (isInsecurePublicHub(hub) && !(await confirmUnencrypted(hubHost(hub)))) {
-        setError(`${hubHost(hub)} can only be reached without encryption (HTTP). Set up HTTPS for your Hub, or connect over your local network.`);
+        setError(t("{host} can only be reached without encryption (HTTP). Set up HTTPS for your Hub, or connect over your local network.", { host: hubHost(hub) }));
         haptic.error();
         return;
       }
@@ -142,9 +158,9 @@ export default function ConnectHub() {
       }
       const qs = result.url.includes("?") ? result.url.slice(result.url.indexOf("?") + 1).split("#")[0]! : "";
       const params = parseQuery(qs);
-      if (params.error) throw new Error("The sign-in was canceled. Try again when you're ready.");
-      if (params.state !== pkce.state) throw new Error("That sign-in didn't match this request. Please try again.");
-      if (!params.code) throw new Error("Your Hub didn't finish the sign-in. Please try again.");
+      if (params.error) throw new Error(t("The sign-in was canceled. Try again when you're ready."));
+      if (params.state !== pkce.state) throw new Error(t("That sign-in didn't match this request. Please try again."));
+      if (!params.code) throw new Error(t("Your Hub didn't finish the sign-in. Please try again."));
       // Behind an access check the Hub adds its access key to the redirect: the exchange needs it.
       const edge = decodeEdgeHeaders(params[EDGE_PARAM]);
       const auth = await preAuthClient(hub, edge).auth.appToken({ code: params.code, codeVerifier: pkce.verifier });
@@ -157,7 +173,7 @@ export default function ConnectHub() {
       setBusy(false);
       setStep({ kind: "ready", hub, info });
       haptic.error();
-      setError(userMessage(err, "Signing in didn't work. Please try again."));
+      setError(userMessage(err, t("Signing in didn't work. Please try again.")));
     }
   };
 
@@ -176,28 +192,28 @@ export default function ConnectHub() {
             <Icon name={settingUp ? "checkCircle" : "server"} size={28} color={settingUp ? p.success : p.accent} />
           </View>
           <Text variant="title2" style={styles.center} accessibilityRole="header" accessibilityLiveRegion="polite">
-            {settingUp ? "Signed in" : info?.name || "Postern Hub"}
+            {settingUp ? t("Signed in") : info?.name || "Postern Hub"}
           </Text>
           <Text variant="subhead" tone="secondary" style={styles.center} selectable>
             {hub.replace(/^https?:\/\//, "")}
           </Text>
           {settingUp ? (
-            <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel="Setting up your mailboxes">
+            <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={t("Setting up your mailboxes")}>
               <ActivityIndicator color={p.textSecondary} />
               <Text variant="subhead" tone="secondary" style={styles.center}>
-                Setting up your mailboxes… The first time can take up to half a minute.
+                {t("Setting up your mailboxes… The first time can take up to half a minute.")}
               </Text>
             </View>
           ) : (
             <>
               <Text variant="footnote" tone="secondary" style={styles.center}>
-                {info ? `Hub version ${info.version}` : "Protected by an extra access check"}
+                {info ? t("Hub version {version}", { version: info.version }) : t("Protected by an extra access check")}
               </Text>
               {hub.startsWith("http://") ? (
-                <View style={styles.insecure} accessible accessibilityRole="text" accessibilityLabel="Not encrypted. This connection uses HTTP.">
+                <View style={styles.insecure} accessible accessibilityRole="text" accessibilityLabel={t("Not encrypted. This connection uses HTTP.")}>
                   <Icon name="warning" size={13} color={p.warning} />
                   <Text variant="footnote" weight="600" style={{ color: p.warning }}>
-                    Not encrypted (HTTP)
+                    {t("Not encrypted (HTTP)")}
                   </Text>
                 </View>
               ) : null}
@@ -208,25 +224,23 @@ export default function ConnectHub() {
         {settingUp ? null : info?.setupRequired ? (
           <View style={styles.gap}>
             <Text variant="body" style={styles.center}>
-              This Hub hasn&apos;t been set up yet. Create the admin account in a browser first, then come back.
+              {t("This Hub hasn't been set up yet. Create the admin account in a browser first, then come back.")}
             </Text>
-            <Button title="Open setup in browser" icon="openExternal" onPress={() => WebBrowser.openBrowserAsync(`${hub}/setup`)} />
+            <Button title={t("Open setup in browser")} icon="openExternal" onPress={() => WebBrowser.openBrowserAsync(`${hub}/setup`)} />
           </View>
         ) : (
           <View style={styles.gap}>
             <Text variant="subhead" tone="secondary" style={styles.center}>
-              {info
-                ? `You'll sign in on your Hub's page in a secure browser window${info.auth.passkeys ? " with a passkey or your password" : " with your password"}${info.auth.oidc ? ` or ${info.auth.oidc.name}` : ""}. This ${deviceNoun()} then stays signed in.`
-                : `You'll first confirm your email address in a secure browser window, then sign in on your Hub's page. This ${deviceNoun()} then stays signed in. Scanning the QR code from the Hub's web app skips the email step.`}
+              {info ? signInHint(info, deviceNoun()) : t("You'll first confirm your email address in a secure browser window, then sign in on your Hub's page. This {device} then stays signed in. Scanning the QR code from the Hub's web app skips the email step.", { device: deviceNoun() })}
             </Text>
             {error ? (
               <Text variant="footnote" tone="danger" style={styles.center} accessibilityLiveRegion="polite" accessibilityRole="alert">
                 {error}
               </Text>
             ) : null}
-            <Button title="Sign in with browser" icon="globe" loading={busy} onPress={() => signInWithBrowser(hub, info)} />
+            <Button title={t("Sign in with browser")} icon="globe" loading={busy} onPress={() => signInWithBrowser(hub, info)} />
             <Button
-              title="Use a different Hub"
+              title={t("Use a different Hub")}
               kind="plain"
               disabled={busy}
               onPress={() => {
@@ -250,13 +264,13 @@ export default function ConnectHub() {
       keyboardDismissMode="interactive"
     >
       <Text variant="body" tone="secondary">
-        Enter the address of your Postern Hub, for example mail.example.com or 192.168.1.20:8080.
+        {t("Enter the address of your Postern Hub, for example mail.example.com or 192.168.1.20:8080.")}
       </Text>
       <Field
-        label="Hub address"
+        label={t("Hub address")}
         value={url}
-        onChangeText={(t) => {
-          setUrl(t);
+        onChangeText={(text) => {
+          setUrl(text);
           if (error) setError(null);
         }}
         placeholder="mail.example.com"
@@ -270,7 +284,7 @@ export default function ConnectHub() {
         autoFocus
         error={error}
       />
-      <Button title="Continue" loading={busy} disabled={!url.trim()} onPress={check} />
+      <Button title={t("Continue")} loading={busy} disabled={!url.trim()} onPress={check} />
     </KeyboardAwareScrollView>
   );
 }

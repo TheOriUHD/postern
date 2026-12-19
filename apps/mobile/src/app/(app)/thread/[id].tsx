@@ -15,9 +15,10 @@ import { useClient, useClientRoute } from "@/data/ClientProvider";
 import { useDateFormat, type DateFormat } from "@/data/dateFormat";
 import { useCollection, useMailboxColors, useMyEmails, useSettings, useThread, useThreadMessages } from "@/data/hooks";
 import { continueToThread, finishesThread, neighboursOf, originOf, rememberOrigin } from "@/data/threadNav";
-import { FOLLOW_UP, MOVE_TO_TRASH, STAR, UNSTAR } from "@/lib/copy";
+import { MOVE_TO_TRASH, STAR, UNSTAR } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
+import { plural, t } from "@/lib/i18n";
 import { actionSheet, confirmDestructive } from "@/lib/sheet";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
@@ -80,11 +81,11 @@ function ThreadLookup({ messageIdHeader, hubThreadId }: { messageIdHeader?: stri
       {failed ? (
         <EmptyState
           icon="mail"
-          title={`That message isn't on this ${deviceNoun()} yet`}
-          message="It may still be on its way. Try again in a moment."
+          title={t("That message isn't on this {device} yet", { device: deviceNoun() })}
+          message={t("It may still be on its way. Try again in a moment.")}
           action={
             <Button
-              title="Try again"
+              title={t("Try again")}
               kind="tinted"
               onPress={() => {
                 setFailed(false);
@@ -94,10 +95,10 @@ function ThreadLookup({ messageIdHeader, hubThreadId }: { messageIdHeader?: stri
           }
         />
       ) : (
-        <View style={styles.opening} accessible accessibilityLabel="Opening message">
+        <View style={styles.opening} accessible accessibilityLabel={t("Opening message")}>
           <Spinner />
           <Text variant="subhead" tone="secondary">
-            {slow ? "Getting this message from your mailbox…" : "Opening message…"}
+            {slow ? t("Getting this message from your mailbox…") : t("Opening message…")}
           </Text>
         </View>
       )}
@@ -177,13 +178,13 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
       if (n.previous || n.next) neighbours.current = n;
     };
     update();
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       client.prefetchThread(neighbours.current.next);
       client.prefetchThread(neighbours.current.previous);
     }, 400);
     const off = client.cache.subscribe(originOf(id), update);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       off();
     };
   }, [client, id]);
@@ -193,14 +194,14 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
   const unread = (thread?.unreadCount ?? 0) > 0;
   useEffect(() => {
     if (!unread || markedRead.current || settings.markReadOnOpen === "never") return;
-    const t = setTimeout(
+    const timer = setTimeout(
       () => {
         markedRead.current = true;
         client.commands.markRead([id], true);
       },
       settings.markReadOnOpen === "delay" ? 2000 : 0,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [client, id, unread, settings.markReadOnOpen]);
 
   // ── leaving ──
@@ -240,10 +241,10 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
       const gone = known.current && !client.store.get("thread", id);
       if (!leaveWhenBack.current && !gone) return;
       leaveWhenBack.current = false;
-      const t = setTimeout(() => {
+      const timer = setTimeout(() => {
         if (navigation.isFocused()) leave();
       }, SHEET_DISMISS_MS);
-      return () => clearTimeout(t);
+      return () => clearTimeout(timer);
     }, [client, id, navigation, leave]),
   );
 
@@ -273,13 +274,13 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
     return (
       <View style={[styles.center, { backgroundColor: p.groupedBackground }]}>
         {pane ? null : <Stack.Screen options={{ title: "" }} />}
-        {loadError ? <ErrorState error={loadError} title="Couldn't open this conversation" onRetry={() => setAttempt((a) => a + 1)} /> : <Spinner />}
+        {loadError ? <ErrorState error={loadError} title={t("Couldn't open this conversation")} onRetry={() => setAttempt((a) => a + 1)} /> : <Spinner />}
       </View>
     );
   }
 
-  const subject = thread?.subject || lastMessage?.subject || "(no subject)";
-  const threadTags = (thread?.tagIds ?? []).map((t) => tags.get(t)).filter((t) => !!t);
+  const subject = thread?.subject || lastMessage?.subject || t("(no subject)");
+  const threadTags = (thread?.tagIds ?? []).map((tagId) => tags.get(tagId)).filter((tag) => !!tag);
   const list = messages ?? [];
   const open = expanded ?? NONE;
   // Long conversations fold their middle — unless something in it is open (it was unread).
@@ -291,9 +292,9 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
     haptic.longPress();
     actionSheet({
       options: [
-        { label: "Reply", onPress: () => reply("reply") },
-        { label: "Reply all", onPress: () => reply("replyAll") },
-        { label: "Forward", onPress: () => reply("forward") },
+        { label: t("Reply"), onPress: () => reply("reply") },
+        { label: t("Reply all"), onPress: () => reply("replyAll") },
+        { label: t("Forward"), onPress: () => reply("forward") },
       ],
     });
   };
@@ -310,7 +311,7 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
               thread ? (
                 <View style={styles.headerRight}>
                   <HeaderButton icon={thread.flagged ? "starFill" : "starred"} label={thread.flagged ? UNSTAR : STAR} color={thread.flagged ? p.star : p.accent} onPress={() => actions.flag([thread.id], !thread.flagged)} />
-                  <HeaderButton icon="moreCircle" label="More actions" onPress={moreActions} />
+                  <HeaderButton icon="moreCircle" label={t("More actions")} onPress={moreActions} />
                 </View>
               ) : null,
           }}
@@ -328,7 +329,7 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
 
         {messages === undefined ? (
           loadError ? (
-            <ErrorState error={loadError} title="Couldn't load this conversation" onRetry={() => setAttempt((a) => a + 1)} />
+            <ErrorState error={loadError} title={t("Couldn't load this conversation")} onRetry={() => setAttempt((a) => a + 1)} />
           ) : thread ? (
             <PendingCard thread={thread} fmt={fmt} />
           ) : null
@@ -340,11 +341,11 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
               key="older"
               onPress={() => setShowAllOlder(true)}
               accessibilityRole="button"
-              accessibilityLabel={`Show ${item.count} older messages`}
+              accessibilityLabel={plural(item.count, "Show {n} older message", "Show {n} older messages")}
               style={({ pressed }) => [styles.older, { borderTopColor: p.separator }, pressed && styles.pressed]}
             >
               <Text variant="subhead" tone="accent" weight="600">
-                {item.count} older message{item.count === 1 ? "" : "s"}
+                {plural(item.count, "{n} older message", "{n} older messages")}
               </Text>
             </Pressable>
           ) : (
@@ -369,21 +370,21 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
         // before), instead of an opaque slab of our own.
         <Stack.Toolbar placement="bottom">
           {thread.inInbox ? (
-            <Stack.Toolbar.Button icon={sfSymbol("archive")} accessibilityLabel="Archive" tintColor={p.accent} onPress={() => actions.archive([thread.id])} />
+            <Stack.Toolbar.Button icon={sfSymbol("archive")} accessibilityLabel={t("Archive")} tintColor={p.accent} onPress={() => actions.archive([thread.id])} />
           ) : (
-            <Stack.Toolbar.Button icon={sfSymbol("inbox")} accessibilityLabel="Move to Inbox" tintColor={p.accent} onPress={() => actions.moveToInbox([thread.id])} />
+            <Stack.Toolbar.Button icon={sfSymbol("inbox")} accessibilityLabel={t("Move to Inbox")} tintColor={p.accent} onPress={() => actions.moveToInbox([thread.id])} />
           )}
           <Stack.Toolbar.Spacer />
           <Stack.Toolbar.Button icon={sfSymbol("trash")} accessibilityLabel={MOVE_TO_TRASH} tintColor={p.accent} onPress={() => actions.trash([thread.id])} />
           <Stack.Toolbar.Spacer />
-          <Stack.Toolbar.Button icon={sfSymbol("move")} accessibilityLabel="Move" tintColor={p.accent} onPress={() => actions.openMove([thread.id], "thread")} />
+          <Stack.Toolbar.Button icon={sfSymbol("move")} accessibilityLabel={t("Move")} tintColor={p.accent} onPress={() => actions.openMove([thread.id], "thread")} />
           <Stack.Toolbar.Spacer />
-          <Stack.Toolbar.Button icon={sfSymbol("snoozed")} accessibilityLabel="Snooze" tintColor={p.accent} onPress={() => actions.openSnooze([thread.id], "snooze", true)} />
+          <Stack.Toolbar.Button icon={sfSymbol("snoozed")} accessibilityLabel={t("Snooze")} tintColor={p.accent} onPress={() => actions.openSnooze([thread.id], "snooze", true)} />
           <Stack.Toolbar.Spacer />
           {/* Tap: the default reply. Reply all and Forward are under each message (and in its menu). */}
           <Stack.Toolbar.Button
             icon={sfSymbol(settings.defaultReply === "replyAll" ? "replyAll" : "reply")}
-            accessibilityLabel={settings.defaultReply === "replyAll" ? "Reply all" : "Reply"}
+            accessibilityLabel={settings.defaultReply === "replyAll" ? t("Reply all") : t("Reply")}
             tintColor={p.accent}
             onPress={() => reply(settings.defaultReply)}
           />
@@ -394,17 +395,17 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
           accessibilityRole="toolbar"
         >
           {thread.inInbox ? (
-            <ToolbarButton icon="archive" label="Archive" onPress={() => actions.archive([thread.id])} />
+            <ToolbarButton icon="archive" label={t("Archive")} onPress={() => actions.archive([thread.id])} />
           ) : (
-            <ToolbarButton icon="inbox" label="Move to Inbox" onPress={() => actions.moveToInbox([thread.id])} />
+            <ToolbarButton icon="inbox" label={t("Move to Inbox")} onPress={() => actions.moveToInbox([thread.id])} />
           )}
           <ToolbarButton icon="trash" label={MOVE_TO_TRASH} onPress={() => actions.trash([thread.id])} />
-          <ToolbarButton icon="move" label="Move" onPress={() => actions.openMove([thread.id], "thread")} />
-          <ToolbarButton icon="snoozed" label="Snooze" onPress={() => actions.openSnooze([thread.id], "snooze", true)} />
+          <ToolbarButton icon="move" label={t("Move")} onPress={() => actions.openMove([thread.id], "thread")} />
+          <ToolbarButton icon="snoozed" label={t("Snooze")} onPress={() => actions.openSnooze([thread.id], "snooze", true)} />
           <ToolbarButton
             icon={settings.defaultReply === "replyAll" ? "replyAll" : "reply"}
-            label={settings.defaultReply === "replyAll" ? "Reply all" : "Reply"}
-            hint="Touch and hold for Reply, Reply all and Forward"
+            label={settings.defaultReply === "replyAll" ? t("Reply all") : t("Reply")}
+            hint={t("Touch and hold for Reply, Reply all and Forward")}
             onPress={() => reply(settings.defaultReply)}
             onLongPress={replyMenu}
           />
@@ -412,7 +413,7 @@ export function ThreadScreen({ id, pane }: { id: ID; pane?: ThreadPane }) {
           {pane ? (
             <>
               <ToolbarButton icon={thread.flagged ? "starFill" : "starred"} label={thread.flagged ? UNSTAR : STAR} onPress={() => actions.flag([thread.id], !thread.flagged)} />
-              <ToolbarButton icon="moreCircle" label="More actions" onPress={moreActions} />
+              <ToolbarButton icon="moreCircle" label={t("More actions")} onPress={moreActions} />
             </>
           ) : null}
         </View>
@@ -443,10 +444,10 @@ function ThreadChips({ thread, fmt, showMailbox, tags }: { thread: ThreadSummary
       {mailboxes.map((m) => (
         <Chip key={m.id} label={m.email} color={m.color} />
       ))}
-      {tags.map((t) => (t ? <Chip key={t.id} label={t.name} color={t.color} accessibilityLabel={`Tag ${t.name}. Opens tags`} onPress={() => actions.openTags([id])} /> : null))}
-      {snoozed ? <Chip icon="snoozed" color={p.swipeSnooze} label={fmt.futureDate(thread.snoozedUntil!)} accessibilityLabel={`Snoozed until ${fmt.futureDate(thread.snoozedUntil!)}`} onRemove={() => actions.unsnooze([id])} /> : null}
-      {thread.followUpAt ? <Chip icon="alarm" color={p.warning} label={`${FOLLOW_UP} ${fmt.futureDate(thread.followUpAt)}`} onRemove={() => actions.followUp([id], null)} /> : null}
-      {thread.muted ? <Chip icon="mute" label="Muted" onRemove={() => actions.mute([id], false)} /> : null}
+      {tags.map((tag) => (tag ? <Chip key={tag.id} label={tag.name} color={tag.color} accessibilityLabel={t("Tag {name}. Opens tags", { name: tag.name })} onPress={() => actions.openTags([id])} /> : null))}
+      {snoozed ? <Chip icon="snoozed" color={p.swipeSnooze} label={fmt.futureDate(thread.snoozedUntil!)} accessibilityLabel={t("Snoozed until {date}", { date: fmt.futureDate(thread.snoozedUntil!) })} onRemove={() => actions.unsnooze([id])} /> : null}
+      {thread.followUpAt ? <Chip icon="alarm" color={p.warning} label={t("Follow-up {date}", { date: fmt.futureDate(thread.followUpAt) })} onRemove={() => actions.followUp([id], null)} /> : null}
+      {thread.muted ? <Chip icon="mute" label={t("Muted")} onRemove={() => actions.mute([id], false)} /> : null}
     </View>
   );
 }
@@ -455,7 +456,7 @@ function ThreadChips({ thread, fmt, showMailbox, tags }: { thread: ThreadSummary
 function PendingCard({ thread, fmt }: { thread: ThreadSummary; fmt: DateFormat }) {
   const p = usePalette();
   return (
-    <View style={[styles.card, { borderTopColor: p.separator }]} accessible accessibilityLabel={`From ${displayName(thread.lastFrom)}. ${thread.snippet}. Loading the conversation`}>
+    <View style={[styles.card, { borderTopColor: p.separator }]} accessible accessibilityLabel={t("From {sender}. {snippet}. Loading the conversation", { sender: displayName(thread.lastFrom), snippet: thread.snippet })}>
       <View style={[styles.cardHeadMain, styles.cardHeadInset, styles.pendingHead]}>
         <Avatar address={thread.lastFrom} size={38} />
         <View style={styles.flex}>
@@ -505,14 +506,14 @@ function ScreenerBanner({ thread, onDecide }: { thread: ThreadSummary; onDecide:
       <Icon name="screener" size={22} color={p.accent} />
       <View style={styles.flex}>
         <Text variant="subhead" weight="600">
-          First message from {displayName(thread.lastFrom)}
+          {t("First message from {sender}", { sender: displayName(thread.lastFrom) })}
         </Text>
         <Text variant="footnote" tone="secondary">
-          Allow to let future mail into your inbox, or block to send it to Spam.
+          {t("Allow to let future mail into your inbox, or block to send it to Spam.")}
         </Text>
         <View style={styles.screenerActions}>
-          <Button title="Allow" kind="tinted" onPress={() => onDecide("allow")} style={styles.flex} />
-          <Button title="Block" kind="tinted" destructive onPress={() => onDecide("block")} style={styles.flex} />
+          <Button title={t("Allow")} kind="tinted" onPress={() => onDecide("allow")} style={styles.flex} />
+          <Button title={t("Block")} kind="tinted" destructive onPress={() => onDecide("block")} style={styles.flex} />
         </View>
       </View>
     </View>
@@ -524,7 +525,7 @@ function ScreenerBanner({ thread, onDecide }: { thread: ThreadSummary; onDecide:
 function recipientNames(message: Message, myEmails: ReadonlySet<string>): string {
   const names: string[] = [];
   for (const a of [...message.to, ...message.cc]) {
-    const n = myEmails.has(a.email.toLowerCase()) ? "me" : displayName(a);
+    const n = myEmails.has(a.email.toLowerCase()) ? t("me") : displayName(a);
     if (!names.includes(n)) names.push(n);
   }
   return names.join(", ");
@@ -580,19 +581,19 @@ const MessageCard = memo(function MessageCard({
 
   const unsubscribe = () =>
     confirmDestructive({
-      title: `Unsubscribe from ${sender}?`,
-      message: "The sender is asked to stop sending you these emails.",
-      confirmLabel: "Unsubscribe",
+      title: t("Unsubscribe from {sender}?", { sender }),
+      message: t("The sender is asked to stop sending you these emails."),
+      confirmLabel: t("Unsubscribe"),
       onConfirm: () => actions.unsubscribe(threadId, message.from),
     });
 
   const menu = () =>
     actionSheet({
       options: [
-        { label: "Reply", onPress: () => onReply("reply", message.id) },
-        { label: "Reply all", onPress: () => onReply("replyAll", message.id) },
-        { label: "Forward", onPress: () => onReply("forward", message.id) },
-        { label: "View full size", onPress: () => router.push(messageViewerHref(message.id, remote)) },
+        { label: t("Reply"), onPress: () => onReply("reply", message.id) },
+        { label: t("Reply all"), onPress: () => onReply("replyAll", message.id) },
+        { label: t("Forward"), onPress: () => onReply("forward", message.id) },
+        { label: t("View full size"), onPress: () => router.push(messageViewerHref(message.id, remote)) },
       ],
     });
 
@@ -604,8 +605,12 @@ const MessageCard = memo(function MessageCard({
           onPress={single ? () => setDetails((d) => !d) : () => onToggle(message.id)}
           accessibilityRole="button"
           accessibilityState={single ? { expanded: details } : { expanded }}
-          accessibilityLabel={`From ${sender}, ${fmt.fullDate(message.date)}${expanded ? "" : `, ${message.snippet}`}`}
-          accessibilityHint={single ? (details ? "Hides the addresses" : "Shows the addresses") : expanded ? "Collapses the message" : "Expands the message"}
+          accessibilityLabel={
+            expanded
+              ? t("From {sender}, {date}", { sender, date: fmt.fullDate(message.date) })
+              : t("From {sender}, {date}, {snippet}", { sender, date: fmt.fullDate(message.date), snippet: message.snippet })
+          }
+          accessibilityHint={single ? (details ? t("Hides the addresses") : t("Shows the addresses")) : expanded ? t("Collapses the message") : t("Expands the message")}
           // Collapsed rows have no "…" button at the right, so they need their own right inset.
           style={[styles.cardHeadMain, !expanded && styles.cardHeadInset]}
         >
@@ -622,7 +627,7 @@ const MessageCard = memo(function MessageCard({
             </View>
             {expanded ? (
               <Text variant="footnote" tone="secondary" numberOfLines={1}>
-                to {recipients || "undisclosed recipients"}
+                {t("to {recipients}", { recipients: recipients || t("undisclosed recipients") })}
               </Text>
             ) : (
               <Text variant="subhead" tone="secondary" numberOfLines={2}>
@@ -632,7 +637,7 @@ const MessageCard = memo(function MessageCard({
           </View>
         </Pressable>
         {expanded ? (
-          <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={`More actions for the message from ${sender}`} style={({ pressed }) => [styles.cardMenu, pressed && styles.pressed]}>
+          <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={t("More actions for the message from {sender}", { sender })} style={({ pressed }) => [styles.cardMenu, pressed && styles.pressed]}>
             <Icon name="more" size={18} color={p.accent} />
           </Pressable>
         ) : null}
@@ -644,21 +649,21 @@ const MessageCard = memo(function MessageCard({
             onPress={() => setDetails((d) => !d)}
             accessibilityRole="button"
             accessibilityState={{ expanded: details }}
-            accessibilityLabel={details ? "Hide details" : "Show details"}
+            accessibilityLabel={details ? t("Hide details") : t("Show details")}
             style={({ pressed }) => [styles.detailsToggle, pressed && styles.pressed]}
           >
             <Text variant="footnote" tone="accent" weight="600">
-              {details ? "Hide details" : "Details"}
+              {details ? t("Hide details") : t("Details")}
             </Text>
             <Icon name={details ? "chevronUp" : "chevronDown"} size={10} color={p.accent} weight="semibold" />
           </Pressable>
           {details ? (
             <View style={styles.details}>
-              <Detail label="From" value={addresses([message.from])} />
-              {message.to.length ? <Detail label="To" value={addresses(message.to)} /> : null}
+              <Detail label={t("From")} value={addresses([message.from])} />
+              {message.to.length ? <Detail label={t("To")} value={addresses(message.to)} /> : null}
               {message.cc.length ? <Detail label="Cc" value={addresses(message.cc)} /> : null}
-              {message.replyTo.length ? <Detail label="Reply-To" value={addresses(message.replyTo)} /> : null}
-              <Detail label="Date" value={fmt.fullDate(message.date)} />
+              {message.replyTo.length ? <Detail label={t("Reply-To")} value={addresses(message.replyTo)} /> : null}
+              <Detail label={t("Date")} value={fmt.fullDate(message.date)} />
             </View>
           ) : null}
           <SecurityWarnings warnings={message.warnings} />
@@ -680,7 +685,7 @@ const MessageCard = memo(function MessageCard({
           ) : null}
           {message.bodyState === "unavailable" ? (
             <Text variant="subhead" tone="secondary">
-              This message&apos;s content isn&apos;t available.
+              {t("This message's content isn't available.")}
             </Text>
           ) : (
             <MessageBodyView message={message} remote={remote} onBody={setBody} onLoadFailed={onLoadFailed} />
@@ -688,10 +693,10 @@ const MessageCard = memo(function MessageCard({
           <AttachmentList attachments={message.attachments} />
           {/* One row under the message: the replies, and Unsubscribe for a mailing list. */}
           <View style={styles.msgActions}>
-            <SmallAction icon="reply" label="Reply" onPress={() => onReply("reply", message.id)} />
-            <SmallAction icon="replyAll" label="Reply all" onPress={() => onReply("replyAll", message.id)} />
-            <SmallAction icon="forward" label="Forward" onPress={() => onReply("forward", message.id)} />
-            {isLast && message.listUnsubscribe ? <SmallAction icon="unsubscribe" label="Unsubscribe" accessibilityLabel={`Unsubscribe from ${sender}`} onPress={unsubscribe} /> : null}
+            <SmallAction icon="reply" label={t("Reply")} onPress={() => onReply("reply", message.id)} />
+            <SmallAction icon="replyAll" label={t("Reply all")} onPress={() => onReply("replyAll", message.id)} />
+            <SmallAction icon="forward" label={t("Forward")} onPress={() => onReply("forward", message.id)} />
+            {isLast && message.listUnsubscribe ? <SmallAction icon="unsubscribe" label={t("Unsubscribe")} accessibilityLabel={t("Unsubscribe from {sender}", { sender })} onPress={unsubscribe} /> : null}
           </View>
         </View>
       ) : null}

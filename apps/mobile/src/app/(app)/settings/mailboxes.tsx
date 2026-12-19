@@ -7,6 +7,7 @@ import { useDateFormat } from "@/data/dateFormat";
 import { mailboxHealth, mailboxNeedsAttention } from "@/data/health";
 import { useList } from "@/data/hooks";
 import { deviceNoun } from "@/lib/device";
+import { t } from "@/lib/i18n";
 import { bySortOrder } from "@/lib/sort";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
@@ -22,13 +23,13 @@ export default function MailboxesSettings() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
       {mailboxes.length === 0 ? (
-        <EmptyState icon="inbox" title="No mailboxes yet" message="Add Gmail, Outlook, iCloud, Fastmail or any other mail account. All of them show up in one inbox." />
+        <EmptyState icon="inbox" title={t("No mailboxes yet")} message={t("Add Gmail, Outlook, iCloud, Fastmail or any other mail account. All of them show up in one inbox.")} />
       ) : (
         <Section
           footer={
             direct
-              ? `This ${deviceNoun()} gets mail straight from your mail providers. Your Hub does too, so rules, send-later and notifications keep working while the ${deviceNoun()} is off.`
-              : `Your Hub gets the mail, so new mail, rules and send-later keep working while this ${deviceNoun()} is off.`
+              ? t("This {device} gets mail straight from your mail providers. Your Hub does too, so rules, send-later and notifications keep working while the {device} is off.", { device: deviceNoun() })
+              : t("Your Hub gets the mail, so new mail, rules and send-later keep working while this {device} is off.", { device: deviceNoun() })
           }
         >
           {mailboxes.map((m, i) => {
@@ -42,7 +43,7 @@ export default function MailboxesSettings() {
                 trailing={mailboxNeedsAttention(m) ? <View style={[styles.alert, { backgroundColor: health?.tone === "error" ? p.danger : p.warning }]} /> : null}
                 chevron
                 last={i === mailboxes.length - 1}
-                accessibilityHint={mailboxNeedsAttention(m) ? "Needs attention" : undefined}
+                accessibilityHint={mailboxNeedsAttention(m) ? t("Needs attention") : undefined}
                 onPress={() => router.push({ pathname: "/settings/mailbox/[id]", params: { id: m.id } })}
               />
             );
@@ -50,7 +51,7 @@ export default function MailboxesSettings() {
         </Section>
       )}
       <View style={styles.add}>
-        <Button title="Add mailbox" icon="add" kind="tinted" onPress={() => router.push("/settings/add-mailbox")} />
+        <Button title={t("Add mailbox")} icon="add" kind="tinted" onPress={() => router.push("/settings/add-mailbox")} />
       </View>
     </ScrollView>
   );

@@ -9,6 +9,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
 import { useApiBase, useClient } from "@/data/ClientProvider";
 import { absolutizeApiUrls, emailDocument, emailScript, mailAppearance, originOf, textAsHtml } from "@/lib/emailDocument";
+import { t } from "@/lib/i18n";
 import { fetchImageDataUri, imageReply } from "@/lib/inlineImages";
 import { mailtoParam } from "@/lib/mailtoParam";
 import { useMountTurn } from "@/lib/mountQueue";
@@ -133,9 +134,9 @@ export const MessageBodyView = memo(function MessageBodyView({
         <View style={styles.state}>
           <Icon name="warning" size={20} color={p.textSecondary} />
           <Text variant="subhead" tone="secondary" style={styles.center}>
-            {userMessage(error, "This message couldn't be loaded.")}
+            {userMessage(error, t("This message couldn't be loaded."))}
           </Text>
-          <Button title="Try again" kind="plain" onPress={() => setAttempt((a) => a + 1)} />
+          <Button title={t("Try again")} kind="plain" onPress={() => setAttempt((a) => a + 1)} />
         </View>
       );
     }
@@ -147,7 +148,7 @@ export const MessageBodyView = memo(function MessageBodyView({
   if (!text.trim()) {
     return (
       <Text variant="subhead" tone="secondary">
-        This message has no text.
+        {t("This message has no text.")}
       </Text>
     );
   }
@@ -159,7 +160,7 @@ export const MessageBodyView = memo(function MessageBodyView({
 function Opening({ snippet }: { snippet: string }) {
   const p = usePalette();
   return (
-    <View style={styles.opening} accessible accessibilityLabel={snippet ? `${snippet}. Loading the rest of the message` : "Loading message"}>
+    <View style={styles.opening} accessible accessibilityLabel={snippet ? t("{snippet}. Loading the rest of the message", { snippet }) : t("Loading message")}>
       {snippet ? (
         <Text variant="body" tone="secondary" numberOfLines={4}>
           {snippet}
@@ -318,16 +319,16 @@ const HtmlBody = memo(function HtmlBody({
               // One shared data store and cache for all messages (the CSP allows nothing but the
               // app's own image links), instead of a private store per web view.
               cacheEnabled
-              accessibilityLabel="Message"
+              accessibilityLabel={t("Message")}
             />
           </Animated.View>
         ) : null}
       </View>
       {fit < 0.9 ? (
-        <Pressable onPress={onOpenFull} accessibilityRole="button" accessibilityLabel="This message was shrunk to fit. View full size" style={({ pressed }) => [styles.fitHint, pressed && styles.pressed]}>
+        <Pressable onPress={onOpenFull} accessibilityRole="button" accessibilityLabel={t("This message was shrunk to fit. View full size")} style={({ pressed }) => [styles.fitHint, pressed && styles.pressed]}>
           <Icon name="search" size={14} color={p.accent} />
           <Text variant="footnote" tone="accent" weight="600">
-            Shrunk to fit · View full size
+            {t("Shrunk to fit · View full size")}
           </Text>
         </Pressable>
       ) : null}

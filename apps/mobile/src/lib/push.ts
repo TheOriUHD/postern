@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 
 import { withSystemPrompt } from "@/data/lockState";
+import { t } from "@/lib/i18n";
 import { DEFAULT_ACCENT } from "@/theme/colors";
 
 export const MAIL_CHANNEL = "mail";
@@ -14,7 +15,7 @@ export const MAIL_CHANNEL = "mail";
 export async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(MAIL_CHANNEL, {
-    name: "New mail",
+    name: t("New mail"),
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 200, 120, 200],
     lightColor: DEFAULT_ACCENT,
@@ -114,22 +115,22 @@ export async function enablePush(client: MailClient, opts: { prompt: boolean }):
       );
     }
     if (permissionOf(perm) !== "granted") {
-      return { ok: false, reason: "denied", message: "Notifications are turned off for Postern in the Settings app." };
+      return { ok: false, reason: "denied", message: t("Notifications are turned off for Postern in the Settings app.") };
     }
     if (Platform.OS === "android" && isExpoGo) {
-      return { ok: false, reason: "unsupported", message: "Notifications need the installed Postern app; they don't work in Expo Go on Android." };
+      return { ok: false, reason: "unsupported", message: t("Notifications need the installed Postern app; they don't work in Expo Go on Android.") };
     }
     const token = await Notifications.getDevicePushTokenAsync();
     await registerPushToken(client, String(token.data));
     return { ok: true };
   } catch (err) {
     if (err instanceof ApiError && err.code === "not_configured") {
-      return { ok: false, reason: "unsupported", message: "Your Hub isn't set up to send notifications yet. Whoever runs it can turn that on in the Hub's settings." };
+      return { ok: false, reason: "unsupported", message: t("Your Hub isn't set up to send notifications yet. Whoever runs it can turn that on in the Hub's settings.") };
     }
     if (isHubUnreachableError(err) || (err instanceof ApiError && err.isNetwork)) {
-      return { ok: false, reason: "offline", message: "Notifications will be turned on as soon as your Hub can be reached." };
+      return { ok: false, reason: "offline", message: t("Notifications will be turned on as soon as your Hub can be reached.") };
     }
-    return { ok: false, reason: "error", message: userMessage(err, "Notifications couldn't be turned on. Try again.") };
+    return { ok: false, reason: "error", message: userMessage(err, t("Notifications couldn't be turned on. Try again.")) };
   }
 }
 
@@ -205,8 +206,8 @@ export const ACTION_MARK_READ = "markRead";
 export async function registerMailCategory(): Promise<void> {
   try {
     await Notifications.setNotificationCategoryAsync(MAIL_CATEGORY, [
-      { identifier: ACTION_ARCHIVE, buttonTitle: "Archive", options: { opensAppToForeground: false } },
-      { identifier: ACTION_MARK_READ, buttonTitle: "Mark as Read", options: { opensAppToForeground: false } },
+      { identifier: ACTION_ARCHIVE, buttonTitle: t("Archive"), options: { opensAppToForeground: false } },
+      { identifier: ACTION_MARK_READ, buttonTitle: t("Mark as Read"), options: { opensAppToForeground: false } },
     ]);
   } catch {
     // Not supported here (web, Expo Go): the notifications just have no buttons.

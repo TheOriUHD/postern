@@ -6,6 +6,7 @@ import { followUpPresets, SchedulePicker, sendLaterPresets, type ScheduleKind } 
 import { Text, TextButton } from "@/components/ui";
 import { useThreadActions } from "@/data/actions";
 import { FOLLOW_UP } from "@/lib/copy";
+import { formatCount, t } from "@/lib/i18n";
 import { deliverPick } from "@/lib/pickerBridge";
 import { usePalette } from "@/theme/ThemeProvider";
 import { MIN_TOUCH, space } from "@/theme/tokens";
@@ -31,8 +32,20 @@ export default function SnoozeSheet() {
   const kind: ScheduleKind = mode === "send" ? "send" : mode === "remind" || mode === "followup" ? "remind" : "snooze";
   const [presets] = useState(() => (kind === "send" ? sendLaterPresets(now) : kind === "remind" ? followUpPresets(now) : undefined));
 
-  const title = kind === "send" ? "Send later" : kind === "remind" ? FOLLOW_UP : threadIds.length > 1 ? `Snooze ${threadIds.length} conversations` : "Snooze until…";
-  const hint = kind === "remind" ? "You’ll be reminded if nobody has replied by then." : kind === "send" ? "The message waits in Scheduled until then." : undefined;
+  const title =
+    kind === "send"
+      ? t("Send later")
+      : kind === "remind"
+        ? FOLLOW_UP
+        : threadIds.length > 1
+          ? t("Snooze {n} conversations", { n: formatCount(threadIds.length) })
+          : t("Snooze until…");
+  const hint =
+    kind === "remind"
+      ? t("You’ll be reminded if nobody has replied by then.")
+      : kind === "send"
+        ? t("The message waits in Scheduled until then.")
+        : undefined;
 
   const onPick = async (date: Date) => {
     if (busy) return;
@@ -58,7 +71,7 @@ export default function SnoozeSheet() {
     >
       <View style={styles.header}>
         <View style={styles.side}>
-          <TextButton title="Cancel" onPress={() => router.back()} disabled={busy} />
+          <TextButton title={t("Cancel")} onPress={() => router.back()} disabled={busy} />
         </View>
         <Text variant="headline" accessibilityRole="header" numberOfLines={1} style={styles.title}>
           {title}

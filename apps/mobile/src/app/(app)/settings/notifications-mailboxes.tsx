@@ -8,6 +8,7 @@ import { useClient } from "@/data/ClientProvider";
 import { useList, useSettings } from "@/data/hooks";
 import { GLOBAL_NOTIFY_LABEL, MAILBOX_NOTIFY, notifyChoiceLabel, setMailboxNotify, type MailboxNotify } from "@/data/mailboxNotify";
 import { haptic } from "@/lib/haptics";
+import { plural, t } from "@/lib/i18n";
 import { bySortOrder } from "@/lib/sort";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
@@ -26,7 +27,7 @@ export default function MailboxNotifications() {
   const [saving, setSaving] = useState(false);
 
   const first = mailboxes[0];
-  if (!first) return <EmptyState icon="inbox" title="This mailbox was removed" />;
+  if (!first) return <EmptyState icon="inbox" title={t("This mailbox was removed")} />;
   const several = mailboxes.length > 1;
   const shared = mailboxes.every((m) => m.notify === first.notify) ? first.notify : null;
   const shown = several ? (draft ?? shared) : first.notify;
@@ -40,16 +41,16 @@ export default function MailboxNotifications() {
       snack.show({ id: "notify-error", message: failed, tone: "error" });
     } else if (several) {
       router.back();
-      snack.show({ message: `Applied to ${mailboxes.length} mailboxes` });
+      snack.show({ message: plural(mailboxes.length, "Applied to {n} mailbox", "Applied to {n} mailboxes") });
     }
   };
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: p.groupedBackground }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: several ? `${mailboxes.length} mailboxes` : first.displayName || first.email }} />
+      <Stack.Screen options={{ title: several ? plural(mailboxes.length, "{n} mailbox", "{n} mailboxes") : first.displayName || first.email }} />
       <Section
-        title="Notify me about"
-        footer={[several ? mailboxes.map((m) => m.email).join(", ") : first.email, several && !shared && !draft ? "They differ at the moment." : null]
+        title={t("Notify me about")}
+        footer={[several ? mailboxes.map((m) => m.email).join(", ") : first.email, several && !shared && !draft ? t("They differ at the moment.") : null]
           .filter(Boolean)
           .join(". ")}
       >
@@ -57,7 +58,7 @@ export default function MailboxNotifications() {
           <ChoiceRow
             key={value}
             title={notifyChoiceLabel(value)}
-            subtitle={value === "default" ? `Now: ${GLOBAL_NOTIFY_LABEL[settings.notifyMode]}` : undefined}
+            subtitle={value === "default" ? t("Now: {mode}", { mode: GLOBAL_NOTIFY_LABEL[settings.notifyMode] }) : undefined}
             selected={shown === value}
             last={i === MAILBOX_NOTIFY.length - 1}
             onPress={() => (several ? setDraft(value) : void save(value))}
@@ -66,7 +67,7 @@ export default function MailboxNotifications() {
       </Section>
       {several ? (
         <View style={styles.apply}>
-          <Button title={`Apply to ${mailboxes.length} mailboxes`} disabled={!draft} loading={saving} onPress={() => draft && void save(draft)} />
+          <Button title={plural(mailboxes.length, "Apply to {n} mailbox", "Apply to {n} mailboxes")} disabled={!draft} loading={saving} onPress={() => draft && void save(draft)} />
         </View>
       ) : null}
     </ScrollView>

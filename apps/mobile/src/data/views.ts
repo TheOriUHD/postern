@@ -2,19 +2,20 @@ import type { EntityStore } from "@postern/core";
 import type { Folder, FolderRole, ViewId } from "@postern/protocol";
 
 import type { IconName } from "@/components/Icon";
+import { t, tc } from "@/lib/i18n";
 
 export const BUILTIN_VIEWS: Record<string, { title: string; icon: IconName; empty: string }> = {
-  inbox: { title: "Inbox", icon: "inbox", empty: "You're all caught up." },
-  starred: { title: "Starred", icon: "starred", empty: "Star conversations to find them here." },
-  snoozed: { title: "Snoozed", icon: "snoozed", empty: "Snoozed conversations come back when it's time." },
-  followups: { title: "Follow-ups", icon: "followups", empty: "Conversations with a follow-up show up here." },
-  screener: { title: "Screener", icon: "screener", empty: "First-time senders wait here until you decide." },
-  sent: { title: "Sent", icon: "sent", empty: "Nothing sent yet." },
-  all: { title: "All mail", icon: "all", empty: "No mail yet." },
-  archive: { title: "Archive", icon: "archive", empty: "Archived conversations land here." },
-  spam: { title: "Spam", icon: "spam", empty: "No spam." },
-  trash: { title: "Trash", icon: "trash", empty: "Trash is empty." },
-  search: { title: "Search", icon: "search", empty: "No results." },
+  inbox: { title: t("Inbox"), icon: "inbox", empty: t("You're all caught up.") },
+  starred: { title: t("Starred"), icon: "starred", empty: t("Star conversations to find them here.") },
+  snoozed: { title: t("Snoozed"), icon: "snoozed", empty: t("Snoozed conversations come back when it's time.") },
+  followups: { title: t("Follow-ups"), icon: "followups", empty: t("Conversations with a follow-up show up here.") },
+  screener: { title: t("Screener"), icon: "screener", empty: t("First-time senders wait here until you decide.") },
+  sent: { title: t("Sent"), icon: "sent", empty: t("Nothing sent yet.") },
+  all: { title: t("All mail"), icon: "all", empty: t("No mail yet.") },
+  archive: { title: tc("view", "Archive"), icon: "archive", empty: t("Archived conversations land here.") },
+  spam: { title: t("Spam"), icon: "spam", empty: t("No spam.") },
+  trash: { title: t("Trash"), icon: "trash", empty: t("Trash is empty.") },
+  search: { title: tc("view", "Search"), icon: "search", empty: t("No results.") },
 };
 
 /** Views that span every mailbox (as opposed to one folder or one tag). */
@@ -47,9 +48,9 @@ export function folderIcon(role: FolderRole): IconName {
 }
 
 export function viewTitle(view: ViewId | string, store: EntityStore): string {
-  if (view.startsWith("folder:")) return store.get("folder", view.slice(7))?.name ?? "Folder";
-  if (view.startsWith("tag:")) return store.get("tag", view.slice(4))?.name ?? "Tag";
-  return BUILTIN_VIEWS[view]?.title ?? "Mail";
+  if (view.startsWith("folder:")) return store.get("folder", view.slice(7))?.name ?? t("Folder");
+  if (view.startsWith("tag:")) return store.get("tag", view.slice(4))?.name ?? t("Tag");
+  return BUILTIN_VIEWS[view]?.title ?? t("Mail");
 }
 
 export function viewIcon(view: ViewId | string): IconName {
@@ -59,7 +60,7 @@ export function viewIcon(view: ViewId | string): IconName {
 }
 
 export function viewEmpty(view: ViewId | string): string {
-  if (view.startsWith("folder:")) return "This folder is empty.";
-  if (view.startsWith("tag:")) return "No conversations with this tag.";
-  return BUILTIN_VIEWS[view]?.empty ?? "Nothing here.";
+  if (view.startsWith("folder:")) return t("This folder is empty.");
+  if (view.startsWith("tag:")) return t("No conversations with this tag.");
+  return BUILTIN_VIEWS[view]?.empty ?? t("Nothing here.");
 }

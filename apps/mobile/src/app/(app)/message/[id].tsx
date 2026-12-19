@@ -10,6 +10,7 @@ import { Button, EmptyState, Spinner } from "@/components/ui";
 import { useApiBase, useClient } from "@/data/ClientProvider";
 import { useEntity } from "@/data/hooks";
 import { absolutizeApiUrls, emailDocument, emailScript, mailAppearance, originOf, textAsHtml } from "@/lib/emailDocument";
+import { t } from "@/lib/i18n";
 import { fetchImageDataUri, imageReply } from "@/lib/inlineImages";
 import { usePalette } from "@/theme/ThemeProvider";
 
@@ -104,7 +105,7 @@ export default function MessageViewer() {
 
   return (
     <View style={[styles.fill, { backgroundColor: background }]}>
-      <Stack.Screen options={{ title: message?.subject || "Message", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen options={{ title: message?.subject || t("Message"), headerBackButtonDisplayMode: "minimal" }} />
       {source ? (
         <WebView
           ref={web}
@@ -137,11 +138,11 @@ export default function MessageViewer() {
           thirdPartyCookiesEnabled={false}
           sharedCookiesEnabled={false}
           cacheEnabled
-          accessibilityLabel="Message"
+          accessibilityLabel={t("Message")}
         />
       ) : error ? (
         <View style={styles.center}>
-          <EmptyState icon="warning" title="Couldn't load this message" message={userMessage(error, "Try again.")} action={<Button title="Try again" kind="tinted" onPress={() => setAttempt((a) => a + 1)} />} />
+          <EmptyState icon="warning" title={t("Couldn't load this message")} message={userMessage(error, t("Try again."))} action={<Button title={t("Try again")} kind="tinted" onPress={() => setAttempt((a) => a + 1)} />} />
         </View>
       ) : (
         <View style={styles.center}>
