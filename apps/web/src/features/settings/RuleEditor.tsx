@@ -364,7 +364,7 @@ function ThenRow({
           <p className="hint">
             {a.from === "original"
               ? t("Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam.")
-              : t("Arrives from your address. Replies go to the original sender.")}
+              : t("Arrives as a mail from you. Replies come back to you.")}
           </p>
           <label className="rb-sub">
             <span className="label">{t("Put before the subject")}</span>

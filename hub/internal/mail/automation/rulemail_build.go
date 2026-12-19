@@ -17,9 +17,10 @@ import (
 
 // Building rule mail from the kept original (RULES-PLAN §2.5): a redirect
 // keeps the body bytes unchanged and rewrites only the envelope headers
-// (From = the mailbox, Reply-To = the original sender, To = the targets,
-// subject prefix; or, from the original sender: From and Reply-To unchanged,
-// Resent-From = the mailbox, RFC 5322 §3.6.6); a forward is a new message from the mailbox with the
+// (From = the mailbox and nothing that points to the original sender, so it
+// is plainly a mail from you; To = the targets, subject prefix; or, from the
+// original sender: From and Reply-To unchanged, Resent-From = the mailbox,
+// RFC 5322 §3.6.6); a forward is a new message from the mailbox with the
 // original inline or attached. Both carry X-Postern-Id and X-Postern-Rule.
 
 func redirectSubject(subject string, st mailapi.RuleStep) string {
@@ -127,9 +128,10 @@ func buildRedirect(raw []byte, from mailapi.Address, r *obRow, posternID string)
 		eol = "\n"
 	}
 	original := r.Step.From == mailapi.RedirectFromOriginal && r.Source.From.Email != ""
-	replyTo := r.Source.ReplyTo
-	if len(replyTo) == 0 && r.Source.From.Email != "" && !original {
-		replyTo = []mailapi.Address{r.Source.From}
+	// From you: a mail from you, replies come back to you. From the original sender: their Reply-To stays.
+	var replyTo []mailapi.Address
+	if original {
+		replyTo = r.Source.ReplyTo
 	}
 	to := make([]mailapi.Address, 0, len(r.Recipients))
 	for _, a := range r.Recipients {

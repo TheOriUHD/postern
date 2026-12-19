@@ -19,15 +19,19 @@ func TestBuildRedirectSender(t *testing.T) {
 	}
 	head := func(b []byte) string { h, _ := splitMessage(b); return string(h) }
 
-	// From the mailbox (the default): the original sender is the Reply-To.
-	mine := head(buildRedirect(raw, me, row(""), "pid"))
-	for _, want := range []string{"From: Me <me@example.net>\r\n", "Reply-To: Ann <ann@example.com>\r\n", "To: <fwd@example.org>\r\n"} {
+	// From the mailbox (the default): plainly a mail from you, nothing points to the original sender.
+	src := row("")
+	src.Source.ReplyTo = []mailapi.Address{{Email: "list@example.com"}}
+	mine := head(buildRedirect(raw, me, src, "pid"))
+	for _, want := range []string{"From: Me <me@example.net>\r\n", "To: <fwd@example.org>\r\n"} {
 		if !strings.Contains(mine, want) {
 			t.Errorf("from the mailbox: missing %q in\n%s", want, mine)
 		}
 	}
-	if strings.Contains(mine, "Resent-") {
-		t.Errorf("from the mailbox carries Resent- fields:\n%s", mine)
+	for _, not := range []string{"Reply-To", "Resent-", "ann@example.com", "list@example.com"} {
+		if strings.Contains(mine, not) {
+			t.Errorf("from the mailbox carries %q:\n%s", not, mine)
+		}
 	}
 
 	// From the original sender: From unchanged, the mailbox in Resent-From.

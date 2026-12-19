@@ -649,7 +649,7 @@ private struct RuleStepRow: View {
             .font(.callout)
             (from == .original
                 ? Text("Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam.")
-                : Text("Arrives from your address. Replies go to the original sender."))
+                : Text("Arrives as a mail from you. Replies come back to you."))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

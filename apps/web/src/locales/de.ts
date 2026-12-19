@@ -1417,7 +1417,7 @@ export const de: Record<string, string> = {
   "Your address": "Deine Adresse",
   "The original sender": "Ursprünglicher Absender",
   "Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam.": "Kommt an, als hätte der Absender direkt geschrieben. Gmail und Outlook senden sie trotzdem von deiner Adresse, und manche Mailserver legen sie in den Spam.",
-  "Arrives from your address. Replies go to the original sender.": "Kommt von deiner Adresse. Antworten gehen an den ursprünglichen Absender.",
+  "Arrives as a mail from you. Replies come back to you.": "Kommt als Mail von dir an. Antworten kommen zu dir zurück.",
   "Put before the subject": "Vor den Betreff setzen",
   "Forward to": "Weiterleiten an",
   "Note above the forwarded message": "Hinweis über der weitergeleiteten Nachricht",

@@ -1265,7 +1265,7 @@ export type RuleConditionKind = RuleCondition["kind"];
  */
 export type RuleStep =
   /** Resend the message unchanged, then remove it from the mailbox. 1–5 recipients. subjectPrefix default
-   *  "[REDIR]" ("" = unchanged). from: "mailbox" (default: From = the mailbox, Reply-To = the original sender) or
+   *  "[REDIR]" ("" = unchanged). from: "mailbox" (default: plainly a mail from the mailbox, replies come back to it) or
    *  "original" (From unchanged, the mailbox in Resent-From; providers like Gmail may still send it from the
    *  mailbox). Sending. Phase C. */
   | { type: "redirect"; to: string[]; subjectPrefix?: string; from?: "mailbox" | "original" }

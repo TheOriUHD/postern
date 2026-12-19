@@ -931,12 +931,12 @@
         }
       }
     },
-    "Arrives from your address. Replies go to the original sender." : {
+    "Arrives as a mail from you. Replies come back to you." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kommt von deiner Adresse. Antworten gehen an den ursprünglichen Absender."
+            "value" : "Kommt als Mail von dir an. Antworten kommen zu dir zurück."
           }
         }
       }

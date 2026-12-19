@@ -132,9 +132,9 @@ type RuleStep struct {
 	To []string `json:"to,omitempty"`
 	// redirect: subject prefix (default "[REDIR]"; "" keeps the subject).
 	SubjectPrefix *string `json:"subjectPrefix,omitempty"`
-	// redirect: who it comes from: "" / RedirectFromMailbox (the mailbox, the
-	// original sender as Reply-To) or RedirectFromOriginal (From unchanged,
-	// the mailbox in Resent-From).
+	// redirect: who it comes from: "" / RedirectFromMailbox (plainly a mail
+	// from the mailbox; replies come back to it) or RedirectFromOriginal (From
+	// and Reply-To unchanged, the mailbox in Resent-From).
 	From string `json:"from,omitempty"`
 	// forward: text above the forwarded message.
 	Comment string `json:"comment,omitempty"`

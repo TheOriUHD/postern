@@ -4495,7 +4495,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Ursprünglicher Absender</value>
   </data>
   <data name="RuleEditor_FromMailboxHint" xml:space="preserve">
-    <value>Kommt von deiner Adresse. Antworten gehen an den ursprünglichen Absender.</value>
+    <value>Kommt als Mail von dir an. Antworten kommen zu dir zurück.</value>
   </data>
   <data name="RuleEditor_FromOriginalHint" xml:space="preserve">
     <value>Kommt an, als hätte der Absender direkt geschrieben. Gmail und Outlook senden sie trotzdem von deiner Adresse, und manche Mailserver legen sie in den Spam.</value>
