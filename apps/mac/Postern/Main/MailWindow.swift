@@ -116,8 +116,11 @@ struct MailWindow: View {
         } detail: {
             // Without a floor the list keeps its width and the reading pane is what gives way:
             // sender names and the reply buttons were cut to a few letters.
+            // The reading actions belong to this column: attached to the window they were laid
+            // out leftwards over the list whenever they didn't fit next to the search field.
             detail
                 .navigationSplitViewColumnWidth(min: 400, ideal: 600)
+                .toolbar(id: "mail.v3") { MailToolbar(model: model) }
         }
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(model.title)
@@ -137,7 +140,6 @@ struct MailWindow: View {
                 model.searchFocused = false
             }
         }
-        .toolbar(id: "mail.v2") { MailToolbar(model: model) }
         .toolbarRole(.editor)
         .overlay { ToastOverlay() }
         .overlay { MailBannerOverlay() }
@@ -362,7 +364,8 @@ private struct SourceView: View {
 }
 
 /// The window's toolbar; every item can be moved or removed (View ▸ Customize Toolbar…).
-/// The default set is Apple Mail's: New Message | Archive, Trash, Junk | Reply, Reply All,
+/// It sits on the reading column (New Message is the list column's, as in Apple Mail).
+/// The default set is Apple Mail's: Archive, Trash, Junk | Reply, Reply All,
 /// Forward | Star | More. Move, Tag, Snooze, Read, Pin, Mute, Get Mail and the palette are in
 /// the customise palette, the More menu and the Message menu. (The toolbar id carries a version
 /// so a new default set replaces a saved one from an older build.)
@@ -370,18 +373,14 @@ struct MailToolbar: CustomizableToolbarContent {
     let model: WindowModel
 
     var body: some CustomizableToolbarContent {
-        ToolbarItem(id: "compose", placement: .navigation) {
-            Button { model.compose(.new()) } label: { Label("New Message", systemImage: "square.and.pencil") }
-                .help("New Message (⌘N)")
-        }
-        ToolbarItem(id: "checkMail", placement: .navigation) {
+        ToolbarItem(id: "checkMail", placement: .primaryAction) {
             Button { Task { await model.refresh() } } label: { Label("Get Mail", systemImage: "arrow.clockwise") }
                 .help("Check for New Mail (⇧⌘N)")
         }
         .defaultCustomization(.hidden)
 
         ToolbarItem(id: "file", placement: .primaryAction) {
-            ControlGroup {
+            HStack(spacing: 0) {
                 Button { model.archive() } label: { Label("Archive", systemImage: "archivebox") }
                     .help("Archive (E)")
                     .disabled(!model.canArchive)
@@ -391,24 +390,26 @@ struct MailToolbar: CustomizableToolbarContent {
                 Button { model.spam() } label: { Label("Junk", systemImage: "xmark.bin") }
                     .help("Move to Junk (⇧⌘J)")
                     .disabled(!model.hasSelection)
-            } label: {
-                Label("Archive", systemImage: "archivebox")
             }
+            .labelStyle(.iconOnly)
         }
 
+        if #available(macOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+
         ToolbarItem(id: "reply", placement: .primaryAction) {
-            ControlGroup {
+            HStack(spacing: 0) {
                 Button { model.reply(.reply) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
                     .help("Reply (⌘R)")
                 Button { model.reply(.replyAll) } label: { Label("Reply All", systemImage: "arrowshape.turn.up.left.2") }
                     .help("Reply All (⇧⌘R)")
                 Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
                     .help("Forward (⇧⌘F)")
-            } label: {
-                Label("Reply", systemImage: "arrowshape.turn.up.left")
             }
+            .labelStyle(.iconOnly)
             .disabled(model.detail == nil)
         }
+
+        if #available(macOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
 
         ToolbarItem(id: "move", placement: .primaryAction) {
             Menu {

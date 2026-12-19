@@ -68,6 +68,10 @@ struct ThreadListView: View {
             // Over the list's trailing edge: the select menu, and while several conversations are
             // selected, the X that clears them in the same spot (web: the list header's select button).
             ToolbarItem(placement: .primaryAction) {
+                Button { model.compose(.new()) } label: { Label("New Message", systemImage: "square.and.pencil") }
+                    .help("New Message (⌘N)")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 if model.sidebar != .drafts && model.sidebar != .outbox {
                     SelectMenu(model: model)
                 }
