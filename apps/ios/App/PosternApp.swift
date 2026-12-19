@@ -12,6 +12,10 @@ struct PosternApp: App {
     @State private var pendingPairing: PairingLink?
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        _ = AppLanguage.shared  // the language this run started in, and AppleLanguages kept current
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(pendingMailto: $pendingMailto, pendingPairing: $pendingPairing)

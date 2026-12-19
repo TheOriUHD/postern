@@ -2581,6 +2581,16 @@
         }
       }
     },
+    "For all your devices. This iPhone can use another language." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für alle deine Geräte. Dieses iPhone kann eine andere Sprache nutzen."
+          }
+        }
+      }
+    },
     "Forward" : {
       "localizations" : {
         "de" : {
@@ -3127,6 +3137,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tastenkurzbefehle"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        }
+      }
+    },
+    "Language on this iPhone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache auf diesem iPhone"
           }
         }
       }
@@ -5251,6 +5281,16 @@
         }
       }
     },
+    "Same as your account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie in deinem Konto"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "de" : {
@@ -6111,6 +6151,16 @@
         }
       }
     },
+    "System" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        }
+      }
+    },
     "Tag" : {
       "localizations" : {
         "de" : {
@@ -6157,6 +6207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aus dem Postfach entfernt"
+          }
+        }
+      }
+    },
+    "Takes effect when you restart Postern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt nach einem Neustart von Postern."
           }
         }
       }

@@ -188,6 +188,7 @@ struct SettingsView: View {
             if !session.isDemo, let plus = session.plus {
                 PlusAccountSection(status: plus)
             }
+            LanguageSettingsSection(model: model)
             Section {
                 NavigationLink {
                     MailboxSettingsList(model: model)
@@ -402,3 +403,45 @@ private struct DeviceSettingsList: View {
         }
     }
 }
+
+/// The account's language (synced, every device) and this iPhone's own choice (Mac AccountPanes
+/// LanguageSection, web Settings → Account). iOS reads the app's language at launch.
+private struct LanguageSettingsSection: View {
+    let model: SettingsModel
+    private let language = AppLanguage.shared
+
+    var body: some View {
+        Section {
+            Picker("Language", selection: Binding(get: { model.account.language }, set: { v in
+                language.noteAccount(v)
+                model.set(.language, .string(v))
+            })) {
+                Text("System").tag(AppLanguageResolver.system)
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "Deutsch").tag("de")
+                if !Self.known.contains(model.account.language) {
+                    Text(verbatim: Self.name(model.account.language)).tag(model.account.language)
+                }
+            }
+            Picker("Language on this iPhone", selection: Binding(get: { language.local }, set: { language.setLocal($0) })) {
+                Text("Same as your account").tag(AppLanguageResolver.followAccount)
+                Text("System").tag(AppLanguageResolver.system)
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "Deutsch").tag("de")
+            }
+        } footer: {
+            if language.needsRestart {
+                Text("Takes effect when you restart Postern.")
+            } else {
+                Text("For all your devices. This iPhone can use another language.")
+            }
+        }
+    }
+
+    private static let known: Set<String> = [AppLanguageResolver.system, "en", "de"]
+
+    private static func name(_ tag: String) -> String {
+        Locale(identifier: tag).localizedString(forIdentifier: tag)?.localizedCapitalized ?? tag
+    }
+}
+
