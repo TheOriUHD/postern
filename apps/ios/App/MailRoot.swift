@@ -77,6 +77,7 @@ private struct MailColumns: View {
                 switch model.shown {
                 case .drafts: DraftsView(model: model)
                 case .scheduled: ScheduledView(model: model)
+                case .attachments: AttachmentsView(model: model) { compactColumn = .detail }
                 default:
                     if relaying {
                         Color.clear.navigationTitle(model.title)

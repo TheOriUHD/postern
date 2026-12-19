@@ -1317,6 +1317,9 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     { id: "notifications", name: "Notifications", builtin: true, enabled: true, sortOrder: 1 },
     { id: "newsletters", name: "Newsletters", builtin: true, enabled: true, sortOrder: 2 },
     { id: "spl_clients", name: "Clients", builtin: false, query: "tag:Clients OR from:@acme-logistics.com", enabled: false, sortOrder: 3 },
+    // Saved searches (smart folders) in the sidebar.
+    { id: "spl_saved_files", name: "Files from people", builtin: false, query: "has:attachment category:people", enabled: true, sortOrder: 4, placement: "sidebar" },
+    { id: "spl_saved_receipts", name: "Receipts", builtin: false, query: "subject:receipt OR from:ledgerly.com", enabled: true, sortOrder: 5, placement: "sidebar" },
   ];
 
   const rules: Rule[] = [
@@ -1400,6 +1403,23 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
       createdAt: iso(new Date(now.getTime() - 86400_000)),
     },
   ];
+
+  // Office files and an archive next to the PDFs, for the attachment kinds (has:spreadsheet, the
+  // Attachments view's filters). Fixed ids, added last: nothing generated above moves.
+  const extraFiles: Array<{ next: string; filename: string; contentType: string; size: number }> = [
+    { next: "Q4-planning-agenda.pdf", filename: "Q4-budget-draft.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size: 58_200 },
+    { next: "Acme-Northwind-Renewal-2027-signed.pdf", filename: "Renewal-terms-redline.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 41_700 },
+    { next: "a11y-audit-oct.pdf", filename: "a11y-findings-readout.pptx", contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", size: 2_310_000 },
+    { next: "Hiroshi_Tanaka_CV.pdf", filename: "take-home-submission.zip", contentType: "application/zip", size: 812_000 },
+  ];
+  extraFiles.forEach((x, i) => {
+    const msg = messages.find((m) => m.attachments.some((a) => a.filename === x.next));
+    if (!msg) return;
+    const aid = `att_demo_x${i + 1}`;
+    attachments.set(aid, { contentType: x.contentType, kind: "text", seed: i, filename: x.filename });
+    msg.attachments.push({ id: aid, filename: x.filename, contentType: x.contentType, size: x.size, inline: false });
+    msg.size += x.size;
+  });
 
   return { user, mailboxes, folders, identities, spaces, tags, contacts, rules, splits, templates, drafts, outbox, messages, threads, bodies, attachments, embedded };
 }

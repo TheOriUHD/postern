@@ -39,6 +39,7 @@ import { hubStatusText } from "../../lib/hubStatus";
 import { formatCount, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useQueueAttention } from "../settings/ruleQueueCount";
+import { AttachmentsNavItem, SavedSearchesSection } from "./SavedSearches";
 import { favoriteFolders, sidebarFolders } from "./folderModel";
 import { folderUi, FolderRow, MailboxRow, useDrop, useMailDrops, type Drop } from "./FolderMenu";
 import { folderShowsUnread, footerStatus, foldersByMailbox, outboxSummary, placeFitsSpace, viewCount, type NavCount } from "./sidebarModel";
@@ -370,7 +371,10 @@ export function Sidebar() {
           ))}
           {/* Manage subscriptions: every list and newsletter, unsubscribe and clear out in one place. */}
           <NavItem to="/settings/subscriptions" icon={<MailMinus />} label={t("Subscriptions")} active={false} onClick={closeDrawer} />
+          <AttachmentsNavItem />
         </div>
+
+        <SavedSearchesSection />
 
         {favorites.length > 0 && (
           <div className="nav-group">

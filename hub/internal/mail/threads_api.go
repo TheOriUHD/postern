@@ -224,6 +224,13 @@ func (s *Service) viewCond(ctx context.Context, userID, view, q string) (cond, m
 		}
 		return c, ``, a, nil
 	}
+	if id, ok := strings.CutPrefix(view, "saved:"); ok {
+		c, a, err := s.savedSearchCond(ctx, userID, id)
+		if err != nil {
+			return "", "", nil, err
+		}
+		return c, ``, a, nil
+	}
 	if id, tag, ok := labelView(view); ok {
 		if tag {
 			return `tl.label_id = ? AND t.in_all = 1`, ``, []any{id}, nil
@@ -320,7 +327,7 @@ func (s *Service) splitCond(ctx context.Context, userID, split string) (string, 
 		return `t.category = ?`, []any{split}, nil
 	}
 	var q string
-	if err := s.d.Store.R.QueryRowContext(ctx, `SELECT query FROM mail_splits WHERE user_id = ? AND id = ? AND builtin = 0`, userID, split).Scan(&q); err != nil {
+	if err := s.d.Store.R.QueryRowContext(ctx, `SELECT query FROM mail_splits WHERE user_id = ? AND id = ? AND builtin = 0 AND placement <> 'sidebar'`, userID, split).Scan(&q); err != nil {
 		return "", nil, httpx.NotFound("Split")
 	}
 	cs, err := s.compileSearch(ctx, userID, q)
@@ -328,6 +335,26 @@ func (s *Service) splitCond(ctx context.Context, userID, split string) (string, 
 		return "", nil, queryError(err)
 	}
 	c, a := searchThreadCond(cs, userID)
+	return c, a, nil
+}
+
+// savedSearchCond is the thread condition of a saved search (a split shown
+// in the sidebar): every conversation matching its query, trash and spam left
+// out unless the query names them.
+func (s *Service) savedSearchCond(ctx context.Context, userID, id string) (string, []any, error) {
+	var q string
+	if err := s.d.Store.R.QueryRowContext(ctx, `SELECT query FROM mail_splits WHERE user_id = ? AND id = ? AND builtin = 0 AND placement = 'sidebar'`,
+		userID, id).Scan(&q); err != nil {
+		return "", nil, httpx.NotFound("Saved search")
+	}
+	cs, err := s.compileSearch(ctx, userID, q)
+	if err != nil {
+		return "", nil, queryError(err)
+	}
+	c, a := searchThreadCond(cs, userID)
+	if !cs.includesJunk {
+		c += ` AND t.in_all = 1`
+	}
 	return c, a, nil
 }
 
@@ -652,6 +679,16 @@ func (s *Service) counts(ctx context.Context, userID, space, mailbox string) (*C
 	}
 	for _, sp := range splits {
 		if sp.Builtin || !sp.Enabled {
+			continue
+		}
+		if sp.Sidebar() {
+			c, a, err := s.savedSearchCond(ctx, userID, sp.ID)
+			if err != nil {
+				continue
+			}
+			if out.Splits[sp.ID], err = count(c, ``, a...); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		cs, err := s.compileSearch(ctx, userID, sp.Query)

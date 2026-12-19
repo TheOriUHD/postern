@@ -25,6 +25,7 @@ import (
 
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/ids"
+	"postern/hub/internal/mail/attext"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/mailmime"
 	"postern/hub/internal/mail/phish"
@@ -340,6 +341,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 			hasAtt = true
 		}
 	}
+	attText := attachmentText(raw, parsed.Attachments, omitted)
 	// A client was handed the message before its body was stored, so without
 	// its attachments (noteBare).
 	bare := s.isBare(userID, msgID)
@@ -403,7 +405,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		}
 		summaryInputs := snippet != m.Snippet || hasAtt != m.HasAttachments
 		m.Snippet = snippet
-		if err := s.indexMessage(tx, m, text); err != nil {
+		if err := s.indexMessage(tx, m, text, attText); err != nil {
 			return err
 		}
 		// Fetched ahead of time for a message a client holds without its
@@ -437,6 +439,43 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		}
 		return s.emitRecomputedChanged(ctx, tx, userID, res, msgs)
 	})
+}
+
+// maxAttachmentText is the most attachment text indexed for one message.
+const maxAttachmentText = 256 << 10
+
+// attachmentText returns the searchable text inside the message's files (PDF,
+// Office, OpenDocument, plain text) that are part of raw. Parts the provider
+// left out (omitted, fetched when opened) are not read.
+func attachmentText(raw []byte, parts []mailmime.Part, omitted []provider.OmittedPart) string {
+	skip := map[int]bool{}
+	for _, o := range omitted {
+		skip[o.Index] = true
+	}
+	var b strings.Builder
+	for _, a := range parts {
+		if b.Len() >= maxAttachmentText {
+			break
+		}
+		if a.Inline || skip[a.Index] || a.Size > attext.MaxInput || attext.Kind(a.Filename, a.ContentType) == "" {
+			continue
+		}
+		_, data, err := mailmime.OpenPart(raw, a.Index)
+		if err != nil {
+			continue
+		}
+		if t := attext.Extract(a.Filename, a.ContentType, data); t != "" {
+			if b.Len() > 0 {
+				b.WriteByte('\n')
+			}
+			b.WriteString(t)
+		}
+	}
+	out := b.String()
+	if len(out) > maxAttachmentText {
+		out = strings.ToValidUTF8(out[:maxAttachmentText], "")
+	}
+	return out
 }
 
 // attKey identifies an attachment row as a client sees it.

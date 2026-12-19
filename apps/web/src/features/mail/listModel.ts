@@ -6,7 +6,11 @@
  */
 import type { Counts, ID, OutboxItem } from "@postern/protocol";
 
-export type ListItem = { kind: "header"; key: string; label: string } | { kind: "row"; key: string; id: ID };
+/**
+ * A row's `section` marks the extra rows of a search: "top" (best matches, shown again in the list
+ * below) and "server" (found by the mail providers). They are not part of the list's id range.
+ */
+export type ListItem = { kind: "header"; key: string; label: string } | { kind: "row"; key: string; id: ID; section?: "top" | "server" };
 
 /** Row heights by density, and the height of a section header ("Pinned"). One place for the numbers. */
 export const ROW_HEIGHT = { comfortable: 82, compact: 40 } as const;
@@ -78,14 +82,38 @@ export function setSize(loaded: number, total: number | undefined, complete: boo
   return -1;
 }
 
-/** Index of a conversation's item, or -1. */
+/**
+ * A search's list with its extra sections: "Top results" above (only when there are some), then
+ * the newest-first rows under their own heading, then conversations the providers found that the
+ * list doesn't have yet.
+ */
+export function withSearchSections(items: readonly ListItem[], top: readonly ID[], server: readonly ID[], labels: { top: string; rest: string; server: string }): ListItem[] {
+  if (!top.length && !server.length) return items as ListItem[];
+  const out: ListItem[] = [];
+  if (top.length) {
+    out.push({ kind: "header", key: "h:top", label: labels.top });
+    for (const id of top) out.push({ kind: "row", key: `top:${id}`, id, section: "top" });
+    if (items.length) out.push({ kind: "header", key: "h:all", label: labels.rest });
+  }
+  out.push(...items);
+  if (server.length) {
+    out.push({ kind: "header", key: "h:server", label: labels.server });
+    for (const id of server) out.push({ kind: "row", key: `srv:${id}`, id, section: "server" });
+  }
+  return out;
+}
+
+/** Index of a conversation's item, or -1. Its place in the list proper wins over a "Top results" copy. */
 export function itemIndexOf(items: readonly ListItem[], id: ID | null | undefined): number {
   if (!id) return -1;
+  let extra = -1;
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;
-    if (it.kind === "row" && it.id === id) return i;
+    if (it.kind !== "row" || it.id !== id) continue;
+    if (!it.section || it.section === "server") return i;
+    if (extra < 0) extra = i;
   }
-  return -1;
+  return extra;
 }
 
 /** Distance from the top of the list to the top of item `index`. */
@@ -104,13 +132,14 @@ export function rowRange(items: readonly ListItem[], startIndex: number, endInde
   if (!items.length || endIndex < startIndex) return null;
   const from = Math.max(0, startIndex);
   const to = Math.min(items.length - 1, endIndex);
+  const listRow = (it: ListItem) => it.kind === "row" && !it.section;
   let before = 0;
-  for (let i = 0; i < from; i++) if (items[i]!.kind === "row") before++;
+  for (let i = 0; i < from; i++) if (listRow(items[i]!)) before++;
   let first = -1;
   let last = -1;
   let n = before;
   for (let i = from; i <= to; i++) {
-    if (items[i]!.kind !== "row") continue;
+    if (!listRow(items[i]!)) continue;
     if (first < 0) first = n;
     last = n;
     n++;
@@ -221,6 +250,7 @@ export function viewTotal(input: { view: string; split?: string; mailbox?: strin
   // Quick filters and message lists: the counters count conversations of the whole view.
   if (!counts || input.mailbox || input.narrowed) return undefined;
   if (view === "inbox" && input.split) return counts.splits[input.split]?.total;
+  if (view.startsWith("saved:")) return counts.splits[view.slice(6)]?.total;
   if (view.startsWith("tag:")) return counts.tags[view.slice(4)]?.total;
   const known = counts.views[view as keyof Counts["views"]]?.total;
   return typeof known === "number" ? known : undefined;

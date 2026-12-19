@@ -40,6 +40,7 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("sidebar.subscriptions")
+                AttachmentsSidebarEntry(model: model)
             }
 
             let favorites = FolderModel.favorites(store.folders, mailboxes: store.mailboxes, showHidden: showHidden)
@@ -50,6 +51,7 @@ struct SidebarView: View {
                     }
                 }
             }
+            SavedSearchesSection(model: model)
 
             if !store.spaces.isEmpty {
                 Section("Spaces") {

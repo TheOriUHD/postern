@@ -16,10 +16,13 @@ import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "./actions";
 import { EmptyView } from "./EmptyView";
 import { dueLabel, FLAG_COLOR_NAMES, FlagSubmenu } from "./flagMenu";
-import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, type ListItem, type ScrollAnchor } from "./listModel";
+import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, withSearchSections, type ListItem, type ScrollAnchor } from "./listModel";
 import { openRow, openRowKey, rowSummary } from "./rows";
+import { inboxSplitsOf, SaveSearchButton } from "./SavedSearches";
 import { SearchBar } from "./SearchBar";
+import { SearchChips } from "./SearchChips";
 import { hasScope, resultCount, searchTerms, unscopedQuery } from "./searchModel";
+import { ServerSearchFooter, useServerSearch, useTopResults } from "./SearchResults";
 import { outboxSummary } from "./sidebarModel";
 import { ThreadRow, type RowContext } from "./ThreadRow";
 
@@ -39,10 +42,14 @@ export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollectio
     trash: t("Trash"),
     drafts: t("Drafts"),
     scheduled: t("Scheduled"),
+    attachments: t("Attachments"),
     search: q ? `“${q}”` : t("Search"),
   };
   return names[view] ?? view;
 }
+
+/** "Top results" show above a search's list only when it holds more conversations than this. */
+const TOP_MIN_LIST = 5;
 
 /** "Select all" loads at most this many more pages before it selects (a page is ~100 conversations). */
 const SELECT_ALL_MAX_PAGES = 100;
@@ -180,7 +187,8 @@ function useListCounts(counts: Counts | null, space?: ID | null, mailbox?: strin
  */
 function SplitTabs({ counts, split, onPick }: { counts: Counts | null; split?: string; onPick: (s: string | null) => void }) {
   const splits = useCollection("split");
-  const enabled = useMemo(() => [...splits.values()].filter((s) => s.enabled).sort((a, b) => a.sortOrder - b.sortOrder), [splits]);
+  // Saved searches (placement "sidebar") live in the sidebar, never as an inbox tab.
+  const enabled = useMemo(() => inboxSplitsOf([...splits.values()]).filter((s) => s.enabled).sort((a, b) => a.sortOrder - b.sortOrder), [splits]);
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
 
@@ -410,6 +418,7 @@ export function ThreadList() {
   const tags = useCollection("tag");
   const folders = useCollection("folder");
   const spaces = useCollection("space");
+  const splits = useCollection("split");
   const myEmails = useMyEmails();
   const fmt = useDateFormat();
   const query: ThreadListQuery = useStableQuery(route.query);
@@ -428,16 +437,31 @@ export function ThreadList() {
   const space = route.spaceId ? spaces.get(route.spaceId) : undefined;
   const sortedMailboxes = useMemo(() => [...mailboxes.values()].filter((m) => !space || space.mailboxIds.includes(m.id)).sort((a, b) => a.sortOrder - b.sortOrder), [mailboxes, space]);
 
+  // Search: "Top results" above the list, and what "Search on server" found below it.
+  const isSearch = route.view === "search";
+  const searchScopeArgs = { space: route.spaceId ?? undefined, mailbox: route.mailbox };
+  const topIds = useTopResults(isSearch ? route.q : undefined, searchScopeArgs);
+  const server = useServerSearch(isSearch ? route.q : undefined, searchScopeArgs);
+  const serverExtra = useMemo(() => {
+    if (server.state.status !== "done") return [];
+    const have = new Set(ids);
+    return server.state.ids.filter((id) => !have.has(id));
+  }, [server.state, ids]);
+  const navIds = useMemo(() => (serverExtra.length ? [...ids, ...serverExtra] : ids), [ids, serverExtra]);
+
   useEffect(() => {
-    ui.set({ listIds: ids });
-  }, [ids]);
+    ui.set({ listIds: navIds });
+  }, [navIds]);
+
+  // A short list needs no best-of above it: the top results would only repeat it.
+  const top = useMemo(() => (meta.complete && ids.length <= TOP_MIN_LIST ? [] : topIds), [meta.complete, ids.length, topIds]);
 
   const isInbox = route.view === "inbox";
   const pinned = useMemo(() => (isInbox ? pinnedPrefix(ids, (id) => !!mc.store.get(rows, id)?.pinned) : 0), [ids, isInbox, mc, rows]);
   // Date headers in lists sorted by date ("Today", "Yesterday", "Last week"…), newest or oldest first.
   const byDate = !query.sort || query.sort === "date";
   const dateGroups = settings.dateGroups !== false && byDate;
-  const items = useMemo(() => {
+  const baseItems = useMemo(() => {
     const labels = { pinned: t("Pinned"), rest: t("Everything else") };
     if (!dateGroups) return buildItems(ids, pinned, labels);
     const now = new Date();
@@ -450,6 +474,10 @@ export function ThreadList() {
     };
     return buildItems(ids, pinned, labels, group);
   }, [ids, pinned, dateGroups, mc, rows]);
+  const items = useMemo(
+    () => withSearchSections(baseItems, top, serverExtra, { top: t("Top results"), rest: t("All results"), server: t("Found on the server") }),
+    [baseItems, top, serverExtra],
+  );
   const positions = useMemo(() => rowPositions(items), [items]);
   const itemsRef = useRef<ListItem[]>(items);
   itemsRef.current = items;
@@ -635,7 +663,8 @@ export function ThreadList() {
       .finally(() => setManual(false));
   };
 
-  const title = viewTitle(route.view, folders, tags, route.q);
+  const savedSplit = route.view.startsWith("saved:") ? splits.get(route.view.slice(6)) : undefined;
+  const title = route.view.startsWith("saved:") ? (savedSplit?.name ?? t("Saved search")) : viewTitle(route.view, folders, tags, route.q);
   const filterMailbox = route.mailbox ? mailboxes.get(route.mailbox) : undefined;
   const total = viewTotal({ view: route.view, split: route.split, mailbox: route.mailbox, counts, loaded: ids.length, complete: meta.complete, narrowed: !!query.filter || messageMode });
   const unread = isInbox ? (route.split ? listCounts?.splits[route.split]?.unread : filterMailbox ? counts?.mailboxes[filterMailbox.id]?.inboxUnread : counts?.views.inbox?.unread) : undefined;
@@ -724,6 +753,7 @@ export function ThreadList() {
             <span className="grow" />
             {ids.length > 0 && <MarkAllReadButton />}
             {power && route.view !== "search" && <SortMenu />}
+            {route.view === "search" && <SaveSearchButton query={route.q ?? ""} />}
             <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
               <RefreshCw />
             </IconButton>
@@ -752,6 +782,7 @@ export function ThreadList() {
             )}
           </div>
         )}
+        {route.view === "search" && selection.size === 0 && <SearchChips />}
         {route.view === "search" && (hasScope(route.q) || filterMailbox) && (
           <div className="filter-row">
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => route.goView("search", { q: unscopedQuery(route.q ?? "") })}>
@@ -811,9 +842,10 @@ export function ThreadList() {
             </button>
           </div>
         ) : null}
-        {meta.loaded && !ids.length && !meta.error && !locked && !(filters.length > 0 && power) && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
+        {meta.loaded && !ids.length && !serverExtra.length && !meta.error && !locked && !(filters.length > 0 && power) && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
+        {meta.loaded && !ids.length && !serverExtra.length && !meta.error && !locked && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
         {/* Locked: nothing of the mail shows, not even what this device has saved. */}
-        {ids.length > 0 && !locked && (
+        {items.length > 0 && !locked && (
           <div className="vlist" role="presentation" style={{ height: virtualizer.getTotalSize() }}>
             {vItems.map((v) => {
               const it = items[v.index];
@@ -830,6 +862,7 @@ export function ThreadList() {
             })}
           </div>
         )}
+        {isSearch && server.available && meta.loaded && !meta.error && !locked && (meta.complete || !ids.length) && <ServerSearchFooter state={server.state} extra={serverExtra.length} onRun={server.run} />}
         {ids.length > 0 && (meta.loadingMore || meta.loadMoreError) && (
           <div className="list-more" role={meta.loadMoreError ? "alert" : undefined}>
             {meta.loadMoreError ? (

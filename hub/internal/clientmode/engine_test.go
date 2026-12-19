@@ -1252,8 +1252,12 @@ func TestEdgeHeadersThroughGateway(t *testing.T) {
 func TestEngineInfoDropsSendWithDraft(t *testing.T) {
 	out := engineInfo(json.RawMessage(`{"capabilities":["search","sendWithDraft","mailboxSets","sendLater"]}`), "http://hub", 25<<20)
 	// Mailbox sets are the engine's own (it serves the lists), listed once whatever the Hub says.
-	if string(out["capabilities"]) != `["search","sendLater","mailboxSets"]` {
+	if string(out["capabilities"]) != `["search","sendLater","mailboxSets","searchTop","searchServer","attachmentList"]` {
 		t.Fatalf("capabilities: %s", out["capabilities"])
+	}
+	// Saved searches are stored on the Hub: listed only when the Hub has them.
+	if out2 := engineInfo(json.RawMessage(`{"capabilities":["savedSearches"]}`), "http://hub", 0); !strings.Contains(string(out2["capabilities"]), "savedSearches") {
+		t.Fatalf("savedSearches dropped: %s", out2["capabilities"])
 	}
 	if string(out["maxUploadBytes"]) != "26214400" {
 		t.Fatalf("maxUploadBytes: %s", out["maxUploadBytes"])

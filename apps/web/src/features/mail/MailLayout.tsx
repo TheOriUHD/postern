@@ -12,6 +12,7 @@ import { t } from "../../lib/i18n";
 import { ComposerView, preloadComposer } from "../compose/LazyComposer";
 import { bodyFromText } from "../compose/shared";
 import { compose, openCompose } from "../compose/store";
+import { AttachmentsView } from "./AttachmentsView";
 import { DraftsList, ScheduledList } from "./LocalViews";
 import { Pickers } from "./Pickers";
 import { ReadingPane } from "./ReadingPane";
@@ -112,7 +113,7 @@ export function MailLayout() {
           </ErrorBoundary>
         ) : (
           <ErrorBoundary variant="pane" resetKey={`${route.view}|${route.q ?? ""}`}>
-            {route.view === "drafts" ? <DraftsList /> : route.view === "scheduled" ? <ScheduledList /> : <ThreadList />}
+            {route.view === "drafts" ? <DraftsList /> : route.view === "scheduled" ? <ScheduledList /> : route.view === "attachments" ? <AttachmentsView /> : <ThreadList />}
           </ErrorBoundary>
         )}
         {!local && !welcome && (

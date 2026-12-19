@@ -12,6 +12,10 @@ enum SidebarItem: Hashable, Codable {
     case tag(ID)
     case drafts
     case outbox
+    /// A saved search (split with placement "sidebar"): view "saved:<id>".
+    case saved(ID)
+    /// Every attachment across the mailboxes (not a conversation list).
+    case attachments
 
     static let inbox = SidebarItem.view("inbox")
 }
@@ -112,8 +116,15 @@ final class WindowModel {
         }
     }
     private(set) var activeSearch: String? {
-        didSet { if activeSearch != oldValue { rebuildList() } }
+        didSet {
+            if activeSearch != oldValue { rebuildList() }
+            if let activeSearch { RecentSearches.remember(activeSearch); recentSearches = RecentSearches.list() }
+        }
     }
+    /// The last searches on this Mac, offered while the search field is empty.
+    private(set) var recentSearches = RecentSearches.list()
+    /// Top results and "Search on server" for the search on screen.
+    private(set) var searchExtras: SearchExtras?
     /// Search stays in the current list ("This Mailbox") or covers all mail.
     var searchAllMail = false {
         didSet { if activeSearch != nil, searchAllMail != oldValue { rebuildList() } }
@@ -202,6 +213,7 @@ final class WindowModel {
 
     func close() {
         list.close()
+        searchExtras?.close()
         detail?.close()
         markReadTask?.cancel()
     }
@@ -216,7 +228,8 @@ final class WindowModel {
         case .mailbox(let id): q = ThreadQuery(view: "inbox", mailbox: id)
         case .folder(let id): q = ThreadQuery(view: "folder:\(id)")
         case .tag(let id): q = ThreadQuery(view: "tag:\(id)")
-        case .drafts, .outbox: q = ThreadQuery(view: "inbox")
+        case .saved(let id): q = ThreadQuery(view: "saved:\(id)")
+        case .drafts, .outbox, .attachments: q = ThreadQuery(view: "inbox")
         }
         if let s = activeSearch, !s.isEmpty {
             q = ThreadQuery(view: "search", space: searchAllMail ? nil : q.space, mailbox: searchAllMail ? nil : q.mailbox, search: searchAllMail ? s : scoped(s))
@@ -238,17 +251,21 @@ final class WindowModel {
 
     /// Search inside the current list, the way the web app scopes it (searchModel.ts).
     private func scoped(_ s: String) -> String {
-        let view: String
         switch sidebar ?? .inbox {
-        case .view(let v): view = v
-        case .folder(let id): view = "folder:\(id)"
-        case .tag(let id): view = "tag:\(id)"
+        case .view(let v): return SearchQuery.scoped(s, view: v)
+        case .folder(let id): return SearchQuery.scoped(s, view: "folder:\(id)", folderPath: store.folder(id)?.path)
+        case .tag(let id): return SearchQuery.scoped(s, view: "tag:\(id)", tagName: store.tag(id)?.name)
+        case .saved(let id): return SearchQuery.scoped(s, view: "saved:\(id)", savedQuery: savedSearch(id)?.query)
         default: return s
         }
-        return SearchScope.scoped(s, scope: SearchScope.scope(view: view, folderPath: { self.store.folder($0)?.path }, tagName: { self.store.tag($0)?.name }))
     }
 
-    var isLocalList: Bool { sidebar == .drafts || sidebar == .outbox }
+    /// The query a search runs with (scope included): what "Save Search" keeps.
+    var effectiveSearch: String? { query.view == "search" ? query.search : nil }
+
+    func savedSearch(_ id: ID) -> Split? { store.splits.first { $0.id == id } }
+
+    var isLocalList: Bool { sidebar == .drafts || sidebar == .outbox || sidebar == .attachments }
 
     var showsSplitPicker: Bool { activeSearch == nil && query.view == "inbox" && store.settings.splitInbox && !isLocalList }
 
@@ -265,15 +282,79 @@ final class WindowModel {
         activeSearch = nil
     }
 
+    /// A filter chip changed the query: search again with it at once.
+    func applySearch(_ q: String) {
+        searchText = q.trimmingCharacters(in: .whitespaces)
+        submitSearch()
+    }
+
+    func clearRecentSearches() {
+        RecentSearches.clear()
+        recentSearches = []
+    }
+
+    /// The operators new in this version, offered as their name is typed (the Hub suggests the rest).
+    static let localOperators: [(insert: String, label: String)] = [
+        ("body:", String(localized: "body: — only the message text")),
+        ("has:pdf", String(localized: "has:pdf — PDF attached")),
+        ("has:document", String(localized: "has:document — document attached")),
+        ("has:spreadsheet", String(localized: "has:spreadsheet — spreadsheet attached")),
+        ("has:presentation", String(localized: "has:presentation — presentation attached")),
+        ("has:image", String(localized: "has:image — picture attached")),
+    ]
+
     private func scheduleSuggestions() {
         suggestTask?.cancel()
         let q = searchText.trimmingCharacters(in: .whitespaces)
         guard q.count >= 1, q != activeSearch else { suggestions = []; return }
+        let last = (searchText.split(separator: " ", omittingEmptySubsequences: false).last.map(String.init) ?? "").lowercased()
+        let local = last.count >= 2 ? Self.localOperators.filter { $0.insert.hasPrefix(last) && $0.insert != last }
+            .map { SearchSuggestion(kind: "operator", label: $0.label, insert: $0.insert) } : []
         suggestTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(140))
             guard let self, !Task.isCancelled else { return }
             let s = (try? await self.store.api.searchSuggestions(q)) ?? []
-            if !Task.isCancelled { self.suggestions = Array(s.prefix(8)) }
+            let merged = local + s.filter { hub in !local.contains { $0.insert == hub.insert } }
+            if !Task.isCancelled { self.suggestions = Array(merged.prefix(8)) }
+        }
+    }
+
+    // MARK: Saved searches
+
+    /// Saves the search on screen as a saved search in the sidebar.
+    func saveSearch(named name: String) async {
+        guard let q = effectiveSearch, !q.isEmpty else { return }
+        do {
+            let s = try await store.api.createSavedSearch(name: name, query: q)
+            store.noteSplit(s)
+            ToastCenter.shared.show(String(localized: "Saved “\(name)” to the sidebar"))
+        } catch {
+            ToastCenter.shared.show(String(localized: "Couldn't save the search: \(error.localizedDescription)"))
+        }
+    }
+
+    func updateSavedSearch(_ id: ID, name: String? = nil, query: String? = nil, placement: String? = nil) async {
+        do {
+            let s = try await store.api.updateSavedSearch(id, name: name, query: query, placement: placement)
+            store.noteSplit(s)
+            if placement == "inbox" {
+                if sidebar == .saved(id) { go(to: .inbox) }
+                ToastCenter.shared.show(String(localized: "“\(s.name)” is now a tab in your Inbox"))
+            } else if query != nil, sidebar == .saved(id) {
+                await list.refresh()
+            }
+        } catch {
+            ToastCenter.shared.show(String(localized: "Couldn't change the saved search: \(error.localizedDescription)"))
+        }
+    }
+
+    func deleteSavedSearch(_ id: ID) async {
+        do {
+            try await store.api.deleteSplit(id)
+            store.forgetSplit(id)
+            if sidebar == .saved(id) { go(to: .inbox) }
+        } catch {
+            ToastCenter.shared.show(String(localized: "Couldn't delete the saved search: \(error.localizedDescription)"))
         }
     }
 
@@ -288,6 +369,9 @@ final class WindowModel {
         selection = []
         let l = list
         if !isLocalList { Task { await l.load() } }
+        searchExtras?.close()
+        searchExtras = q.view == "search" ? SearchExtras(store: store, query: q) : nil
+        if let x = searchExtras { Task { await x.loadTop() } }
         if sidebar == .drafts { Task { await store.refreshDrafts() } }
         if sidebar == .outbox { Task { await store.refreshOutbox() } }
     }
@@ -308,8 +392,10 @@ final class WindowModel {
         case .mailbox(let id): return store.mailbox(id)?.title ?? String(localized: "Inbox")
         case .folder(let id): return store.folder(id)?.name ?? String(localized: "Folder")
         case .tag(let id): return store.tag(id)?.name ?? String(localized: "Tag")
+        case .saved(let id): return savedSearch(id)?.name ?? String(localized: "Saved Search")
         case .drafts: return String(localized: "Drafts")
         case .outbox: return String(localized: "Scheduled")
+        case .attachments: return String(localized: "Attachments")
         }
     }
 
@@ -322,6 +408,8 @@ final class WindowModel {
         case .folder(let id): n = store.folder(id)?.unreadCount ?? 0
         case .tag(let id): n = store.counts.tags[id]?.unread ?? 0
         case .space(let id): n = store.spaceUnread[id] ?? 0
+        case .saved(let id): n = store.counts.splits[id]?.unread ?? 0
+        case .attachments: return ""
         case .drafts: return store.drafts.isEmpty ? "" : store.drafts.count == 1 ? String(localized: "1 draft") : String(localized: "\(store.drafts.count) drafts")
         case .outbox: return ""
         }

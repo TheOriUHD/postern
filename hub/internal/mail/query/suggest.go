@@ -7,8 +7,9 @@ import (
 
 // Operators lists operator completions for /search/suggest, in display order.
 var Operators = []string{
-	"from:", "to:", "cc:", "bcc:", "subject:", "filename:",
-	"has:attachment", "has:invite", "has:link",
+	"from:", "to:", "cc:", "bcc:", "subject:", "body:", "filename:",
+	"has:attachment", "has:pdf", "has:document", "has:spreadsheet", "has:presentation", "has:image",
+	"has:invite", "has:link",
 	"is:unread", "is:read", "is:starred", "is:pinned", "is:muted", "is:vip", "is:snoozed",
 	"in:inbox", "in:sent", "in:archive", "in:trash", "in:spam", "in:drafts", "in:all", "in:",
 	"mailbox:", "space:", "tag:",

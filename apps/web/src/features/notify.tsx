@@ -46,6 +46,7 @@ const VIEW_TITLE: Record<string, string> = {
   spam: N_("Spam"),
   trash: N_("Trash"),
   search: N_("Search"),
+  attachments: N_("Attachments"),
 };
 
 /**
@@ -84,12 +85,14 @@ function usePlaceTitle(): string {
   const route = useMailRoute();
   const folders = useCollection("folder");
   const tags = useCollection("tag");
+  const splits = useCollection("split");
   const path = route.location.pathname;
   return useMemo(() => {
     if (route.inMail) {
       const v = route.view;
       if (v.startsWith("folder:")) return folders.get(v.slice(7))?.name ?? t("Folder");
       if (v.startsWith("tag:")) return tags.get(v.slice(4))?.name ?? t("Tag");
+      if (v.startsWith("saved:")) return splits.get(v.slice(6))?.name ?? t("Saved search");
       return t(VIEW_TITLE[v] ?? N_("Inbox"));
     }
     if (path.startsWith("/settings")) {
@@ -97,7 +100,7 @@ function usePlaceTitle(): string {
       return section ? `${t("Settings")}: ${t(section.label)}` : t("Settings");
     }
     return "";
-  }, [route.inMail, route.view, path, folders, tags]);
+  }, [route.inMail, route.view, path, folders, tags, splits]);
 }
 
 /**

@@ -72,7 +72,11 @@ type Account struct {
 	// Refreshable enables provider.Refresher (Refresh); Refreshed records it.
 	Refreshable bool
 	Refreshed   []provider.MessageRef
-	cursorGen   int
+	// Searchable enables provider.Searcher (Search matches the words of the
+	// subject, snippet and raw source); Searched records the queries.
+	Searchable bool
+	Searched   []provider.SearchQuery
+	cursorGen  int
 }
 
 // ExpireCursor makes the next incremental Sync find its cursor expired (Gmail
@@ -850,6 +854,46 @@ func (d *Adapter) Close() error {
 	d.acct.mu.Unlock()
 	d.closed = true
 	return nil
+}
+
+// Search implements provider.Searcher when the account is Searchable.
+func (d *Adapter) Search(ctx context.Context, q provider.SearchQuery, limit int, sink provider.Sink) ([]provider.MessageRef, error) {
+	a := d.acct
+	a.mu.Lock()
+	if !a.Searchable {
+		a.mu.Unlock()
+		return nil, provider.ErrNotSupported
+	}
+	a.Searched = append(a.Searched, q)
+	var found []provider.Message
+	for _, e := range a.msgs {
+		text := strings.ToLower(e.msg.Subject + " " + e.msg.Snippet + " " + string(a.raws[e.msg.MessageID]) + " " + string(e.msg.Raw))
+		ok := true
+		for _, t := range q.Text {
+			ok = ok && strings.Contains(text, strings.ToLower(t))
+		}
+		for _, f := range q.From {
+			ok = ok && e.msg.From != nil && strings.Contains(strings.ToLower(e.msg.From.Email+" "+e.msg.From.Name), strings.ToLower(f))
+		}
+		if ok {
+			found = append(found, e.msg)
+		}
+	}
+	a.mu.Unlock()
+	sort.Slice(found, func(i, j int) bool { return found[i].ReceivedAt.After(found[j].ReceivedAt) })
+	if limit > 0 && len(found) > limit {
+		found = found[:limit]
+	}
+	refs := make([]provider.MessageRef, 0, len(found))
+	for _, m := range found {
+		refs = append(refs, m.Ref)
+	}
+	if len(found) > 0 {
+		if err := sink.Upsert(ctx, found); err != nil {
+			return nil, err
+		}
+	}
+	return refs, nil
 }
 
 // ─── folder management (provider.FolderManager) ───

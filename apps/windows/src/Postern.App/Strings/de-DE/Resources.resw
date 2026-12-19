@@ -994,6 +994,81 @@
   <data name="AppearanceLive_KeysThen" xml:space="preserve">
     <value>dann</value>
   </data>
+  <data name="AttachmentsView_Empty" xml:space="preserve">
+    <value>Noch keine Anhänge. Dateien aus deinen Mails erscheinen hier, sobald die Mails geladen sind.</value>
+  </data>
+  <data name="AttachmentsView_EmptyFiltered" xml:space="preserve">
+    <value>Keine Anhänge passen zu diesen Filtern.</value>
+  </data>
+  <data name="AttachmentsView_Forward" xml:space="preserve">
+    <value>Weiterleiten</value>
+  </data>
+  <data name="AttachmentsView_ForwardFailed" xml:space="preserve">
+    <value>{0} konnte nicht weitergeleitet werden: {1}</value>
+  </data>
+  <data name="AttachmentsView_Forwarding" xml:space="preserve">
+    <value>{0} wird vorbereitet…</value>
+  </data>
+  <data name="AttachmentsView_From" xml:space="preserve">
+    <value>Absender</value>
+  </data>
+  <data name="AttachmentsView_FromPlaceholder" xml:space="preserve">
+    <value>Nach Absender filtern</value>
+  </data>
+  <data name="AttachmentsView_ItemAutomation" xml:space="preserve">
+    <value>{0}, {1}, von {2}, {3}</value>
+  </data>
+  <data name="AttachmentsView_Kind" xml:space="preserve">
+    <value>Art</value>
+  </data>
+  <data name="AttachmentsView_KindAll" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="AttachmentsView_KindArchive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="AttachmentsView_KindDocument" xml:space="preserve">
+    <value>Dokumente</value>
+  </data>
+  <data name="AttachmentsView_KindImage" xml:space="preserve">
+    <value>Bilder</value>
+  </data>
+  <data name="AttachmentsView_KindOther" xml:space="preserve">
+    <value>Andere</value>
+  </data>
+  <data name="AttachmentsView_KindPdf" xml:space="preserve">
+    <value>PDFs</value>
+  </data>
+  <data name="AttachmentsView_KindPresentation" xml:space="preserve">
+    <value>Präsentationen</value>
+  </data>
+  <data name="AttachmentsView_KindSpreadsheet" xml:space="preserve">
+    <value>Tabellen</value>
+  </data>
+  <data name="AttachmentsView_LoadFailed" xml:space="preserve">
+    <value>Die Anhänge konnten nicht geladen werden: {0}</value>
+  </data>
+  <data name="AttachmentsView_More" xml:space="preserve">
+    <value>Mehr</value>
+  </data>
+  <data name="AttachmentsView_MoreFor" xml:space="preserve">
+    <value>Mehr zu {0}</value>
+  </data>
+  <data name="AttachmentsView_Name" xml:space="preserve">
+    <value>Dateiname</value>
+  </data>
+  <data name="AttachmentsView_NamePlaceholder" xml:space="preserve">
+    <value>Dateinamen durchsuchen</value>
+  </data>
+  <data name="AttachmentsView_ShowMessage" xml:space="preserve">
+    <value>Nachricht anzeigen</value>
+  </data>
+  <data name="AttachmentsView_SizeFrom" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="AttachmentsView_Unavailable" xml:space="preserve">
+    <value>Dieser Hub kann noch keine Anhänge auflisten. Aktualisiere den Hub, um diese Ansicht zu nutzen.</value>
+  </data>
   <data name="Captured_AlreadyPutBack" xml:space="preserve">
     <value>Bereits zurückgelegt</value>
   </data>
@@ -2683,6 +2758,213 @@
   </data>
   <data name="ListSort_ZToA" xml:space="preserve">
     <value>Z bis A</value>
+  </data>
+  <data name="MailChips_Active" xml:space="preserve">
+    <value>Filter aktiv</value>
+  </data>
+  <data name="MailChips_Apply" xml:space="preserve">
+    <value>Übernehmen</value>
+  </data>
+  <data name="MailChips_Attachment" xml:space="preserve">
+    <value>Mit Anhang</value>
+  </data>
+  <data name="MailChips_AttachmentAny" xml:space="preserve">
+    <value>Beliebiger Anhang</value>
+  </data>
+  <data name="MailChips_AttachmentDocument" xml:space="preserve">
+    <value>Dokument</value>
+  </data>
+  <data name="MailChips_AttachmentImage" xml:space="preserve">
+    <value>Bild</value>
+  </data>
+  <data name="MailChips_AttachmentPdf" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="MailChips_AttachmentPresentation" xml:space="preserve">
+    <value>Präsentation</value>
+  </data>
+  <data name="MailChips_AttachmentSpreadsheet" xml:space="preserve">
+    <value>Tabelle</value>
+  </data>
+  <data name="MailChips_Automation" xml:space="preserve">
+    <value>Suchfilter</value>
+  </data>
+  <data name="MailChips_Clear" xml:space="preserve">
+    <value>Filter entfernen</value>
+  </data>
+  <data name="MailChips_DateAny" xml:space="preserve">
+    <value>Beliebige Zeit</value>
+  </data>
+  <data name="MailChips_DateCustom" xml:space="preserve">
+    <value>Eigener Zeitraum…</value>
+  </data>
+  <data name="MailChips_DateCustomLabel" xml:space="preserve">
+    <value>Eigener Zeitraum</value>
+  </data>
+  <data name="MailChips_DateCustomTitle" xml:space="preserve">
+    <value>Zeitraum wählen</value>
+  </data>
+  <data name="MailChips_DateEnd" xml:space="preserve">
+    <value>Bis</value>
+  </data>
+  <data name="MailChips_DateFromTo" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="MailChips_DateMonth" xml:space="preserve">
+    <value>Letzter Monat</value>
+  </data>
+  <data name="MailChips_DateSince" xml:space="preserve">
+    <value>Seit {0}</value>
+  </data>
+  <data name="MailChips_DateStart" xml:space="preserve">
+    <value>Von</value>
+  </data>
+  <data name="MailChips_DateUntil" xml:space="preserve">
+    <value>Bis {0}</value>
+  </data>
+  <data name="MailChips_DateWeek" xml:space="preserve">
+    <value>Letzte Woche</value>
+  </data>
+  <data name="MailChips_DateYear" xml:space="preserve">
+    <value>Letztes Jahr</value>
+  </data>
+  <data name="MailChips_Folder" xml:space="preserve">
+    <value>Ordner</value>
+  </data>
+  <data name="MailChips_FolderValue" xml:space="preserve">
+    <value>In: {0}</value>
+  </data>
+  <data name="MailChips_From" xml:space="preserve">
+    <value>Von</value>
+  </data>
+  <data name="MailChips_FromValue" xml:space="preserve">
+    <value>Von: {0}</value>
+  </data>
+  <data name="MailChips_Mailbox" xml:space="preserve">
+    <value>Postfach</value>
+  </data>
+  <data name="MailChips_PersonPlaceholder" xml:space="preserve">
+    <value>Name oder Adresse</value>
+  </data>
+  <data name="MailChips_To" xml:space="preserve">
+    <value>An</value>
+  </data>
+  <data name="MailChips_ToValue" xml:space="preserve">
+    <value>An: {0}</value>
+  </data>
+  <data name="MailChips_Unread" xml:space="preserve">
+    <value>Ungelesen</value>
+  </data>
+  <data name="MailEmpty_SavedBody" xml:space="preserve">
+    <value>Keine Mail passt zu dieser gespeicherten Suche.</value>
+  </data>
+  <data name="MailEmpty_SavedTitle" xml:space="preserve">
+    <value>Nichts gefunden</value>
+  </data>
+  <data name="MailNav_Attachments" xml:space="preserve">
+    <value>Anhänge</value>
+  </data>
+  <data name="MailNav_SavedSearches" xml:space="preserve">
+    <value>Gespeicherte Suchen</value>
+  </data>
+  <data name="MailSaved_Delete" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="MailSaved_DeleteBody" xml:space="preserve">
+    <value>Die gespeicherte Suche verschwindet auf all deinen Geräten. Es werden keine Mails gelöscht.</value>
+  </data>
+  <data name="MailSaved_DeleteTitle" xml:space="preserve">
+    <value>„{0}“ löschen?</value>
+  </data>
+  <data name="MailSaved_Deleted" xml:space="preserve">
+    <value>„{0}“ gelöscht.</value>
+  </data>
+  <data name="MailSaved_EditQuery" xml:space="preserve">
+    <value>Suche bearbeiten…</value>
+  </data>
+  <data name="MailSaved_EditTitle" xml:space="preserve">
+    <value>Gespeicherte Suche bearbeiten</value>
+  </data>
+  <data name="MailSaved_Failed" xml:space="preserve">
+    <value>Die gespeicherte Suche konnte nicht geändert werden: {0}</value>
+  </data>
+  <data name="MailSaved_MovedToInbox" xml:space="preserve">
+    <value>„{0}“ ist jetzt ein Tab im Posteingang.</value>
+  </data>
+  <data name="MailSaved_QueryLabel" xml:space="preserve">
+    <value>Suche</value>
+  </data>
+  <data name="MailSaved_Rename" xml:space="preserve">
+    <value>Umbenennen…</value>
+  </data>
+  <data name="MailSaved_RenameTitle" xml:space="preserve">
+    <value>Gespeicherte Suche umbenennen</value>
+  </data>
+  <data name="MailSaved_ShowInInbox" xml:space="preserve">
+    <value>Im Posteingang als Tab zeigen</value>
+  </data>
+  <data name="MailSearch_AllMailInstead" xml:space="preserve">
+    <value>Stattdessen in allen Mails suchen</value>
+  </data>
+  <data name="MailSearch_AllResults" xml:space="preserve">
+    <value>Alle Treffer</value>
+  </data>
+  <data name="MailSearch_ClearRecent" xml:space="preserve">
+    <value>Letzte Suchen löschen</value>
+  </data>
+  <data name="MailSearch_OnServer" xml:space="preserve">
+    <value>Auf dem Server suchen</value>
+  </data>
+  <data name="MailSearch_Save" xml:space="preserve">
+    <value>Suche speichern</value>
+  </data>
+  <data name="MailSearch_SaveBody" xml:space="preserve">
+    <value>Sie erscheint in der Seitenleiste unter „Gespeicherte Suchen“, auf all deinen Geräten.</value>
+  </data>
+  <data name="MailSearch_SaveButton" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="MailSearch_SaveFailed" xml:space="preserve">
+    <value>Die Suche konnte nicht gespeichert werden: {0}</value>
+  </data>
+  <data name="MailSearch_SaveName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="MailSearch_SaveTitle" xml:space="preserve">
+    <value>Suche speichern</value>
+  </data>
+  <data name="MailSearch_Saved" xml:space="preserve">
+    <value>„{0}“ gespeichert.</value>
+  </data>
+  <data name="MailSearch_Searching" xml:space="preserve">
+    <value>Suche auf dem Server…</value>
+  </data>
+  <data name="MailSearch_ServerError" xml:space="preserve">
+    <value>Die Suche auf dem Server ist fehlgeschlagen: {0}</value>
+  </data>
+  <data name="MailSearch_ServerFailed" xml:space="preserve">
+    <value>{0} konnte nicht auf dem Server durchsucht werden.</value>
+  </data>
+  <data name="MailSearch_ServerFailedWhy" xml:space="preserve">
+    <value>{0} konnte nicht auf dem Server durchsucht werden: {1}</value>
+  </data>
+  <data name="MailSearch_ServerNone" xml:space="preserve">
+    <value>Der Server hat nichts weiter gefunden.</value>
+  </data>
+  <data name="MailSearch_ServerSection_One" xml:space="preserve">
+    <value>{0} weitere vom Server</value>
+  </data>
+  <data name="MailSearch_ServerSection_Other" xml:space="preserve">
+    <value>{0} weitere vom Server</value>
+  </data>
+  <data name="MailSearch_ServerUnsupported" xml:space="preserve">
+    <value>{0} kann nicht auf dem Server suchen.</value>
+  </data>
+  <data name="MailSearch_TopResults" xml:space="preserve">
+    <value>Top-Treffer</value>
+  </data>
+  <data name="MailSearch_TryAgain" xml:space="preserve">
+    <value>Erneut versuchen</value>
   </data>
   <data name="Mail_NoSubject" xml:space="preserve">
     <value>(Kein Betreff)</value>
@@ -6070,6 +6352,9 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="SearchOp_Before" xml:space="preserve">
     <value>Gesendet vor einem Datum</value>
   </data>
+  <data name="SearchOp_Body" xml:space="preserve">
+    <value>Nur im Nachrichtentext</value>
+  </data>
   <data name="SearchOp_Cc" xml:space="preserve">
     <value>Empfänger in Kopie</value>
   </data>
@@ -6082,11 +6367,26 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="SearchOp_HasAttachment" xml:space="preserve">
     <value>Hat Anhänge</value>
   </data>
+  <data name="SearchOp_HasDocument" xml:space="preserve">
+    <value>Mit Dokument (Word, OpenDocument…)</value>
+  </data>
+  <data name="SearchOp_HasImage" xml:space="preserve">
+    <value>Mit Bild</value>
+  </data>
   <data name="SearchOp_HasInvite" xml:space="preserve">
     <value>Kalendereinladungen</value>
   </data>
   <data name="SearchOp_HasLink" xml:space="preserve">
     <value>Enthält Links</value>
+  </data>
+  <data name="SearchOp_HasPdf" xml:space="preserve">
+    <value>Mit PDF</value>
+  </data>
+  <data name="SearchOp_HasPresentation" xml:space="preserve">
+    <value>Mit Präsentation</value>
+  </data>
+  <data name="SearchOp_HasSpreadsheet" xml:space="preserve">
+    <value>Mit Tabelle</value>
   </data>
   <data name="SearchOp_IsPinned" xml:space="preserve">
     <value>Angeheftete Unterhaltungen</value>

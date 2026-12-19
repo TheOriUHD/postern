@@ -315,6 +315,25 @@ public final class MailStore {
         if let i = list.firstIndex(where: { $0.id == item.id }) { list[i] = item } else { list.append(item) }
     }
 
+    // MARK: Saved searches
+
+    /// Inbox sections (splits not placed in the sidebar), in order.
+    public var inboxSplits: [Split] { splits.filter { !$0.isSavedSearch } }
+
+    /// Saved searches (splits placed in the sidebar), in order.
+    public var savedSearches: [Split] { splits.filter(\.isSavedSearch) }
+
+    /// A split the Hub just answered with (created, renamed, moved): shown before the feed brings it.
+    public func noteSplit(_ split: Split) {
+        upsert(&splits, split)
+        splits.sort { $0.sortOrder < $1.sortOrder }
+        scheduleCounts()
+    }
+
+    public func forgetSplit(_ id: ID) {
+        splits.removeAll { $0.id == id }
+    }
+
     static func mailboxOrder(_ a: Mailbox, _ b: Mailbox) -> Bool {
         a.sortOrder != b.sortOrder ? a.sortOrder < b.sortOrder : a.email < b.email
     }

@@ -405,8 +405,16 @@ public struct Split: Decodable, Sendable, Hashable, Identifiable {
     public var builtin: Bool
     public var enabled: Bool
     public var sortOrder: Int
+    /// The search query (custom splits and saved searches).
+    public var query: String?
+    /// "sidebar": a saved search (smart folder) in the sidebar, view "saved:<id>"; nil or
+    /// "inbox": a section of the Inbox.
+    public var placement: String?
 
-    enum CodingKeys: String, CodingKey { case id, name, builtin, enabled, sortOrder }
+    /// A saved search shown in the sidebar rather than a section of the Inbox.
+    public var isSavedSearch: Bool { placement == "sidebar" }
+
+    enum CodingKeys: String, CodingKey { case id, name, builtin, enabled, sortOrder, query, placement }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -415,6 +423,8 @@ public struct Split: Decodable, Sendable, Hashable, Identifiable {
         builtin = try c.bool(.builtin)
         enabled = try c.bool(.enabled)
         sortOrder = try c.int(.sortOrder)
+        query = try c.decodeIfPresent(String.self, forKey: .query)
+        placement = try c.decodeIfPresent(String.self, forKey: .placement)
     }
 }
 
@@ -445,6 +455,12 @@ public struct SearchSuggestion: Decodable, Sendable, Hashable {
     public var kind: String
     public var label: String
     public var insert: String
+
+    public init(kind: String, label: String, insert: String) {
+        self.kind = kind
+        self.label = label
+        self.insert = insert
+    }
 }
 
 /// A notification the engine relays over the WebSocket (protocol MailNotification).

@@ -11,6 +11,15 @@ enum Place: Hashable {
     case tag(ID)
     case drafts
     case scheduled
+    /// A saved search (split placed in the sidebar): view "saved:<id>".
+    case saved(ID)
+    /// Every attachment across the mailboxes.
+    case attachments
+}
+
+/// Where a search looks: the list on screen, or all mail.
+enum SearchScope: Hashable {
+    case here, all
 }
 
 /// The built-in lists, in the order every Postern app shows them.
@@ -83,7 +92,7 @@ final class MailModel {
             picks += 1
             guard let place, place != oldValue else { return }
             shown = place
-            split = nil; mailboxFilter = nil; searchText = ""; search = nil; searchAllMail = false
+            split = nil; mailboxFilter = nil; searchText = ""; search = nil; searchScope = .here
             rebuild()
         }
     }
@@ -96,6 +105,10 @@ final class MailModel {
     var searchText = "" { didSet { if searchText.isEmpty, search != nil { search = nil; rebuild() } } }
     /// What the list shows the results of.
     private(set) var search: String?
+    /// This list or all mail (bug O6: a search from Sent, a folder or a tag used to cover all mail).
+    var searchScope = SearchScope.here { didSet { if searchScope != oldValue, search != nil { rebuild() } } }
+    /// Top results and "Search on server" for the search on screen.
+    private(set) var searchExtras: SearchExtras?
 
     /// Quick filters (Unread, Flagged…), all of which must hold. Kept while moving between
     /// places, as in Apple Mail; not synced.
@@ -165,14 +178,13 @@ final class MailModel {
         case .mailbox(let id): q = ThreadQuery(view: "inbox", mailbox: id)
         case .folder(let id): q = ThreadQuery(view: "folder:\(id)")
         case .tag(let id): q = ThreadQuery(view: "tag:\(id)")
-        case .drafts, .scheduled: q = ThreadQuery(view: "inbox")
+        case .saved(let id): q = ThreadQuery(view: "saved:\(id)")
+        case .drafts, .scheduled, .attachments: q = ThreadQuery(view: "inbox")
         }
         if let search {
-            // Searching from a list searches that list (as on the web and the Mac), unless
-            // "All Mail" is picked above the results.
-            if searchAllMail { return ThreadQuery(view: "search", search: search) }
-            return ThreadQuery(view: "search", space: q.space, mailbox: q.mailbox ?? (q.view == "inbox" ? mailboxFilter : nil),
-                               search: SearchScope.scoped(search, scope: searchScope(q.view)))
+            if searchScope == .all { return ThreadQuery(view: "search", search: search) }
+            let mailbox = q.view == "inbox" ? mailboxFilter ?? q.mailbox : q.mailbox
+            return ThreadQuery(view: "search", space: q.space, mailbox: mailbox, search: scoped(search, view: q.view))
         }
         if q.view == "inbox" {
             if let mailboxFilter { q.mailbox = mailboxFilter }
@@ -191,34 +203,43 @@ final class MailModel {
 
     var isSearching: Bool { search != nil }
 
-    /// Search everywhere instead of in the list on screen.
-    var searchAllMail = false { didSet { if search != nil, searchAllMail != oldValue { rebuild() } } }
-
-    private func searchScope(_ view: String) -> String {
-        SearchScope.scope(view: view, folderPath: { self.store.folder($0)?.path }, tagName: { self.store.tag($0)?.name })
+    /// The list's own operator in front of the search ("in:sent", "tag:Clients"), like the Mac and the web.
+    private func scoped(_ s: String, view: String) -> String {
+        SearchQuery.scoped(s, view: view,
+                           folderPath: view.hasPrefix("folder:") ? store.folder(String(view.dropFirst(7)))?.path : nil,
+                           tagName: view.hasPrefix("tag:") ? store.tag(String(view.dropFirst(4)))?.name : nil,
+                           savedQuery: view.hasPrefix("saved:") ? savedSearch(String(view.dropFirst(6)))?.query : nil)
     }
 
-    /// The list a search is limited to, named for the scope bar (nil: it searches everything).
-    var searchPlace: String? {
+    /// Whether "This list" and "All mail" differ here.
+    var searchHasScope: Bool {
         switch shown {
-        case .space, .mailbox: return title
-        case .view(let v): return searchScope(v).isEmpty ? (v == "inbox" && mailboxFilter != nil ? title : nil) : title
-        case .folder(let id): return searchScope("folder:\(id)").isEmpty ? nil : title
-        case .tag(let id): return searchScope("tag:\(id)").isEmpty ? nil : title
-        default: return nil
+        case .view(let v): !["inbox", "all"].contains(v)
+        case .space, .mailbox, .folder, .tag, .saved: true
+        case .drafts, .scheduled, .attachments: false
         }
     }
+
+    /// The query a search runs with (scope included): what "Save Search" keeps.
+    var effectiveSearch: String? { query.view == "search" ? query.search : nil }
+
+    func savedSearch(_ id: ID) -> Split? { store.splits.first { $0.id == id } }
 
     func submitSearch() {
         let s = searchText.trimmingCharacters(in: .whitespaces)
         search = s.isEmpty ? nil : s
-        if let search { SearchSuggestionList.remember(search) }
+        if let search { RecentSearches.remember(search) }
         rebuild()
     }
 
     /// Reads the list again when what it shows changed (a setting such as the order, the Hub's
     /// capabilities arriving).
     func syncList() { rebuild() }
+    /// A filter chip changed the query: search again with it at once.
+    func applySearch(_ q: String) {
+        searchText = q.trimmingCharacters(in: .whitespaces)
+        submitSearch()
+    }
 
     private func rebuild() {
         let q = query
@@ -227,6 +248,47 @@ final class MailModel {
         list = ThreadListStore(store: store, query: q)
         let l = list
         Task { await l.load() }
+        searchExtras?.close()
+        searchExtras = q.view == "search" ? SearchExtras(store: store, query: q) : nil
+        if let x = searchExtras { Task { await x.loadTop() } }
+    }
+
+    // MARK: Saved searches
+
+    func saveSearch(named name: String) async {
+        guard let q = effectiveSearch, !q.isEmpty else { return }
+        do {
+            let s = try await store.api.createSavedSearch(name: name, query: q)
+            store.noteSplit(s)
+            toasts.show(String(localized: "Saved “\(name)” to Mailboxes"))
+        } catch {
+            toasts.show(String(localized: "Couldn't save the search: \(error.localizedDescription)"))
+        }
+    }
+
+    func updateSavedSearch(_ id: ID, name: String? = nil, query: String? = nil, placement: String? = nil) async {
+        do {
+            let s = try await store.api.updateSavedSearch(id, name: name, query: query, placement: placement)
+            store.noteSplit(s)
+            if placement == "inbox" {
+                if shown == .saved(id) { place = .view("inbox") }
+                toasts.show(String(localized: "“\(s.name)” is now a tab in your Inbox"))
+            } else if query != nil, shown == .saved(id) {
+                await list.refresh()
+            }
+        } catch {
+            toasts.show(String(localized: "Couldn't change the saved search: \(error.localizedDescription)"))
+        }
+    }
+
+    func deleteSavedSearch(_ id: ID) async {
+        do {
+            try await store.api.deleteSplit(id)
+            store.forgetSplit(id)
+            if shown == .saved(id) { place = .view("inbox") }
+        } catch {
+            toasts.show(String(localized: "Couldn't delete the saved search: \(error.localizedDescription)"))
+        }
     }
 
     func refresh() async {
@@ -256,8 +318,10 @@ final class MailModel {
         case .mailbox(let id): store.mailbox(id)?.title ?? String(localized: "Inbox")
         case .folder(let id): store.folder(id)?.name ?? String(localized: "Folder")
         case .tag(let id): store.tag(id)?.name ?? String(localized: "Tag")
+        case .saved(let id): savedSearch(id)?.name ?? String(localized: "Saved Search")
         case .drafts: String(localized: "Drafts")
         case .scheduled: String(localized: "Scheduled")
+        case .attachments: String(localized: "Attachments")
         }
     }
 
@@ -859,6 +923,7 @@ final class MailModel {
     /// Everything from one person: a search, back in the list.
     func showMail(from email: String) {
         openThread = nil
+        searchScope = .all
         searchText = "from:\(email)"
         submitSearch()
     }

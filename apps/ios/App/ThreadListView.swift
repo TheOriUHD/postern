@@ -13,6 +13,8 @@ struct ThreadListView: View {
     @State private var onScreen: Set<ID> = []
     @State private var selectingAll = false
     @FocusState private var searchFocused: Bool
+    @State private var savingSearch = false
+    @State private var newSearchName = ""
 
     private var store: MailStore { model.store }
     private var list: ThreadListStore { model.list }
@@ -53,6 +55,16 @@ struct ThreadListView: View {
         .onChange(of: model.finished) { finishSelecting() }
         // The order, conversations on or off, or the Hub's capabilities changed: another list.
         .onChange(of: model.query) { model.syncList() }
+        .alert("Save Search", isPresented: $savingSearch) {
+            TextField("Name", text: $newSearchName)
+            Button("Save") {
+                let n = newSearchName.trimmingCharacters(in: .whitespaces)
+                if !n.isEmpty { Task { await model.saveSearch(named: n) } }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It shows in Mailboxes under Saved Searches, with its unread count.")
+        }
         .onChange(of: model.shown) {
             editMode = .inactive
             picked = []
@@ -87,6 +99,18 @@ struct ThreadListView: View {
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
         }
+        if model.isSearching {
+            SearchChipRow(model: model)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+        }
+        let top = model.searchExtras?.top ?? []
+        if model.isSearching, list.loaded, list.threads.isEmpty, top.isEmpty, list.error == nil {
+            ContentUnavailableView.search(text: model.search ?? "")
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+        }
         if let v = emptiable, !selecting {
             Button(role: .destructive) { model.confirmEmpty = v } label: {
                 Label(v == "spam" ? "Empty Spam" : "Empty Trash", systemImage: "trash.slash")
@@ -101,6 +125,9 @@ struct ThreadListView: View {
             .selectionDisabled()
         }
         let loadAt = list.threads.suffix(5).first?.rowKey
+        if !top.isEmpty {
+            Section("Top Results") { ForEach(top, id: \.rowKey) { row($0, loadAt: nil) } }
+        }
         ForEach(sections) { section in
             if let title = section.title {
                 Section {
@@ -114,12 +141,17 @@ struct ThreadListView: View {
         }
         if list.isLoadingMore {
             ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
+        } else if !list.hasMore, list.loaded, let extras = model.searchExtras, extras.offersServerSearch {
+            ServerSearchRows(model: model, extras: extras) { threads in ForEach(threads, id: \.rowKey) { row($0, loadAt: nil) } }
         }
     }
 
+    /// The search's words, marked in the rows.
+    private var highlightTerms: [String] { model.search.map(SearchQuery.highlightTerms) ?? [] }
+
     private func row(_ thread: ThreadSummary, loadAt: ID?) -> some View {
         let right = swipes(right: true), left = swipes(right: false)
-        return ThreadRow(thread: thread, store: store, view: model.view, sort: list.query.effectiveSort)
+        return ThreadRow(thread: thread, store: store, view: model.view, sort: list.query.effectiveSort, highlight: highlightTerms)
             .tag(thread.rowKey)
             .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 16))
             // A full swipe does the long action; a shorter one shows both buttons when they differ.
@@ -190,7 +222,7 @@ struct ThreadListView: View {
             if store.settings.splitInbox {
                 chipRow {
                     FilterChip(title: String(localized: "All"), selected: model.split == nil) { model.split = nil }
-                    ForEach(store.splits.filter(\.enabled)) { s in
+                    ForEach(store.inboxSplits.filter(\.enabled)) { s in
                         let n = listCounts?.splits[s.id]?.unread ?? 0
                         FilterChip(title: n > 0 ? "\(s.name) \(n)" : s.name, selected: model.split == s.id) { model.split = s.id }
                     }
@@ -219,7 +251,8 @@ struct ThreadListView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if list.threads.isEmpty {
+        // A search's chips and "Search on server" stay usable with no results.
+        if list.threads.isEmpty && !model.isSearching {
             if let error = list.error {
                 ContentUnavailableView {
                     Label("Couldn’t load this list", systemImage: "exclamationmark.triangle")
@@ -344,6 +377,12 @@ struct ThreadListView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Select", systemImage: "checkmark.circle") { editMode = .active }
+                    if model.isSearching, store.hub?.has("savedSearches") == true {
+                        Button("Save Search…", systemImage: "folder.badge.plus") {
+                            newSearchName = model.search ?? ""
+                            savingSearch = true
+                        }
+                    }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
                     if model.markAllReadCommands != nil {
                         Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
@@ -475,6 +514,8 @@ struct ThreadRow: View {
     let view: String
     /// Sorted by size, the date's place shows the size.
     var sort: ListSort = .date
+    /// Search terms to mark in the subject and snippet.
+    var highlight: [String] = []
 
     var body: some View {
         let unread = thread.isUnread
@@ -502,7 +543,7 @@ struct ThreadRow: View {
                 }
                 HStack(spacing: 6) {
                     if thread.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange) }
-                    Text(thread.subject.isEmpty ? String(localized: "(no subject)") : thread.subject)
+                    Text(marked(thread.subject.isEmpty ? String(localized: "(no subject)") : thread.subject))
                         .font(.subheadline)
                         .fontWeight(unread ? .semibold : .regular)
                         .lineLimit(1)
@@ -530,7 +571,7 @@ struct ThreadRow: View {
                     }
                 }
                 if previewLines > 0, !thread.snippet.isEmpty || thread.draftCount > 0 {
-                    Text("\(Text(thread.draftCount > 0 ? "Draft · " : "").foregroundStyle(.red))\(thread.snippet)")
+                    Text("\(Text(thread.draftCount > 0 ? "Draft · " : "").foregroundStyle(.red))\(Text(marked(thread.snippet)))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(previewLines)
@@ -559,6 +600,10 @@ struct ThreadRow: View {
     private var previewLines: Int {
         let n = store.settings.previewLines
         return store.settings.density == "compact" ? min(1, n) : n
+    }
+
+    private func marked(_ text: String) -> AttributedString {
+        SearchHighlight.attributed(text, terms: highlight) { a, r in a[r].backgroundColor = .yellow.opacity(0.35) }
     }
 
     private var mine: Set<String> {

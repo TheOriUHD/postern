@@ -17,6 +17,9 @@ namespace Postern.App.Services;
 ///                                          list's empty states; repeatable (states devmail can't make)
 ///   --dev-rule-attention N                 the rule sending queue has N messages that need you
 ///   --dev-capability NAME                  act as if the Hub listed capability NAME (UI tests: ai)
+///   --dev-fake-search 1                    answer top results, Search on server, saved searches
+///                                          and the attachment list from the dev Hub's mail
+///                                          (DevSearchFake), with their capabilities
 /// Debug builds also honour POSTERN_APP_DATA (see AppPaths).
 /// Used to check the app over SSH on the Windows build machine, where nobody can click.
 /// </summary>
@@ -40,6 +43,9 @@ public sealed record DevOptions(Uri? Hub, string? TokenFile, int SmokeSeconds, s
     /// the real dev Hub. Always empty in Release builds.
     /// </summary>
     public static IReadOnlySet<string> ExtraCapabilities => Extra;
+
+    /// <summary>--dev-fake-search (Debug): see <see cref="DevSearchFake"/>.</summary>
+    public static bool FakeSearch { get; private set; }
 
     private static readonly HashSet<string> Extra = [];
 
@@ -71,6 +77,10 @@ public sealed record DevOptions(Uri? Hub, string? TokenFile, int SmokeSeconds, s
                     break;
                 case "--dev-capability":
                     Extra.Add(args[++i]);
+                    break;
+                case "--dev-fake-search":
+                    FakeSearch = args[++i] != "0";
+                    if (FakeSearch) Extra.UnionWith(["searchTop", "searchServer", "savedSearches", "attachmentList"]);
                     break;
                 case "--smoke-seconds":
                     int.TryParse(args[++i], out smoke);

@@ -56,6 +56,7 @@ struct MailboxesView: View {
                     Label("Subscriptions", systemImage: "newspaper")
                 }
                 .foregroundStyle(.primary)
+                AttachmentsMailboxRow(model: model)
             }
 
             let favorites = FolderModel.favorites(store.folders, mailboxes: visibleMailboxes, showHidden: showHidden || editing)
@@ -66,6 +67,7 @@ struct MailboxesView: View {
                     }
                 }
             }
+            SavedSearchesSection(model: model)
 
             ForEach(visibleMailboxes) { mailbox in
                 Section {

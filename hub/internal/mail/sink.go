@@ -916,7 +916,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 		return nil, err
 	}
 	row.N, _ = r.LastInsertId()
-	if err := s.indexMessage(tx, row, ""); err != nil {
+	if err := s.indexMessage(tx, row, "", ""); err != nil {
 		return nil, err
 	}
 	if err := s.writeFolders(tx, row.ID, row.FolderIDs); err != nil {
@@ -1088,8 +1088,9 @@ func addrText(as ...[]mailapi.Address) string {
 	return b.String()
 }
 
-// indexMessage (re)writes the message's full-text row.
-func (s *Service) indexMessage(tx *store.Tx, m *msgRow, body string) error {
+// indexMessage (re)writes the message's full-text row. attText is the text
+// found inside its attachments (attext), indexed with their names.
+func (s *Service) indexMessage(tx *store.Tx, m *msgRow, body, attText string) error {
 	if _, err := tx.Exec(`DELETE FROM mail_fts WHERE rowid = ?`, m.N); err != nil {
 		return err
 	}
@@ -1100,8 +1101,15 @@ func (s *Service) indexMessage(tx *store.Tx, m *msgRow, body string) error {
 		body = body[:256<<10]
 	}
 	_, err := tx.Exec(`INSERT INTO mail_fts(rowid, subject, sender, recipients, body, attachments) VALUES (?, ?, ?, ?, ?, ?)`,
-		m.N, m.Subject, m.FromName+" "+m.FromEmail, addrText(m.To, m.Cc, m.Bcc), body, m.AttachmentNames)
+		m.N, m.Subject, m.FromName+" "+m.FromEmail, addrText(m.To, m.Cc, m.Bcc), body, joinNonEmpty(m.AttachmentNames, attText))
 	return err
+}
+
+func joinNonEmpty(a, b string) string {
+	if a == "" || b == "" {
+		return a + b
+	}
+	return a + "\n" + b
 }
 
 // ─── Flags ───

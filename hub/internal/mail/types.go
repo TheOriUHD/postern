@@ -172,7 +172,13 @@ type Split struct {
 	Query     string `json:"query,omitempty"`
 	Enabled   bool   `json:"enabled"`
 	SortOrder int    `json:"sortOrder"`
+	// Placement is "sidebar" for a saved search (smart folder), "" or
+	// "inbox" for an inbox split.
+	Placement string `json:"placement,omitempty"`
 }
+
+// Sidebar reports a saved search.
+func (sp Split) Sidebar() bool { return sp.Placement == "sidebar" }
 
 // Contact is protocol Contact.
 type Contact struct {

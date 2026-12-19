@@ -1,0 +1,47 @@
+import type { Split } from "@postern/protocol";
+import { describe, expect, it } from "vitest";
+import { buildItems, itemIndexOf, rowRange, viewTotal, withSearchSections } from "../src/features/mail/listModel";
+import { inboxSplitsOf, savedSearchesOf } from "../src/features/mail/SavedSearches";
+import { hasFreeText } from "../src/features/mail/SearchResults";
+
+const labels = { top: "Top results", rest: "All results", server: "Found on the server" };
+
+describe("search result sections", () => {
+  it("put top results above the list and server finds below it", () => {
+    const items = withSearchSections(buildItems(["a", "b", "c"], 0, { pinned: "", rest: "" }), ["c"], ["x"], labels);
+    expect(items.map((i) => i.key)).toEqual(["h:top", "top:c", "h:all", "a", "b", "c", "h:server", "srv:x"]);
+    // The list proper wins over the "Top results" copy.
+    expect(itemIndexOf(items, "c")).toBe(5);
+    expect(itemIndexOf(items, "x")).toBe(7);
+    // The rows on screen are counted in the list's own ids, extras left out.
+    expect(rowRange(items, 0, 4)).toEqual({ first: 0, last: 1 });
+    expect(rowRange(items, 0, 1)).toBeNull();
+  });
+
+  it("leave a plain list alone", () => {
+    const base = buildItems(["a"], 0, { pinned: "", rest: "" });
+    expect(withSearchSections(base, [], [], labels)).toBe(base);
+  });
+
+  it("rank only queries with words of their own", () => {
+    expect(hasFreeText("invoice from:anna")).toBe(true);
+    expect(hasFreeText("from:anna has:pdf -spam")).toBe(false);
+    expect(hasFreeText("OR")).toBe(false);
+    expect(hasFreeText(undefined)).toBe(false);
+  });
+});
+
+describe("saved searches", () => {
+  const split = (id: string, placement?: "inbox" | "sidebar", sortOrder = 0, builtin = false): Split => ({ id, name: id, builtin, enabled: true, sortOrder, placement, query: "x" });
+
+  it("list the sidebar splits in order, and keep them out of the inbox tabs", () => {
+    const all = [split("people", undefined, 0, true), split("s2", "sidebar", 5), split("tab", "inbox", 3), split("s1", "sidebar", 4)];
+    expect(savedSearchesOf(all).map((s) => s.id)).toEqual(["s1", "s2"]);
+    expect(inboxSplitsOf(all).map((s) => s.id)).toEqual(["people", "tab"]);
+  });
+
+  it("know their total from the counts", () => {
+    const counts = { views: {}, splits: { s1: { total: 7, unread: 2 } }, mailboxes: {}, tags: {} };
+    expect(viewTotal({ view: "saved:s1", counts, loaded: 3, complete: false })).toBe(7);
+  });
+});

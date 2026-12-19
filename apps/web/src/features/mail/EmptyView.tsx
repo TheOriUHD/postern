@@ -20,6 +20,7 @@ const COPY: Record<string, { title: string; body: string; shortcut?: string }> =
   trash: { title: N_("Trash is empty"), body: N_("Deleted conversations stay here until your mail provider clears them.") },
   search: { title: N_("No results"), body: N_("Try fewer words, or narrow it down with from:, has:attachment or older_than:30d.") },
   folder: { title: N_("This folder is empty"), body: N_("Conversations you move here show up in this list.") },
+  saved: { title: N_("Nothing matches right now"), body: N_("Conversations that match this saved search show up here as they arrive.") },
   tag: { title: N_("Nothing tagged yet"), body: N_("Press {key} on a conversation to tag it.|Tag a conversation to find it here."), shortcut: "thread.tag" },
 };
 
@@ -140,7 +141,7 @@ export function EmptyView({ kind, view, q, mailboxes, filterMailbox, onClearFilt
   }
   if (kind === "split") return <Plain title={t("All caught up here")} body={t("Nothing new in this section.")} />;
   if (kind === "zero") return <InboxZero mailboxes={mailboxes} />;
-  const key = view.startsWith("folder:") ? "folder" : view.startsWith("tag:") ? "tag" : view;
+  const key = view.startsWith("folder:") ? "folder" : view.startsWith("tag:") ? "tag" : view.startsWith("saved:") ? "saved" : view;
   const copy = COPY[key] ?? COPY.folder!;
   const body = view === "search" && q ? `${t("Nothing matches {q}.", { q: `“${q}”` })} ${t(copy.body)}` : t(copy.body);
   return (

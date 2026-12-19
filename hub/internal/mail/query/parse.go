@@ -15,6 +15,7 @@ var fieldAliases = map[string]string{
 	"bcc":        "bcc",
 	"subject":    "subject",
 	"filename":   "filename",
+	"body":       "body",
 	"has":        "has",
 	"is":         "is",
 	"in":         "in",
@@ -409,12 +410,27 @@ var isValues = map[string]string{
 }
 
 var hasValues = map[string]string{
-	"attachment":  "attachment",
-	"attachments": "attachment",
-	"invite":      "invite",
-	"invites":     "invite",
-	"link":        "link",
-	"links":       "link",
+	"attachment":    "attachment",
+	"attachments":   "attachment",
+	"invite":        "invite",
+	"invites":       "invite",
+	"link":          "link",
+	"links":         "link",
+	"pdf":           "pdf",
+	"pdfs":          "pdf",
+	"document":      "document",
+	"documents":     "document",
+	"doc":           "document",
+	"docs":          "document",
+	"spreadsheet":   "spreadsheet",
+	"spreadsheets":  "spreadsheet",
+	"sheet":         "spreadsheet",
+	"presentation":  "presentation",
+	"presentations": "presentation",
+	"slides":        "presentation",
+	"image":         "image",
+	"images":        "image",
+	"picture":       "image",
 }
 
 var inRoles = map[string]string{
@@ -461,7 +477,7 @@ func normalizeTerm(t Term) (Term, error) {
 	case "has":
 		v, ok := hasValues[lv]
 		if !ok {
-			return t, errf("Unknown value %q for has: (try attachment, invite or link)", t.Value)
+			return t, errf("Unknown value %q for has: (try attachment, pdf, document, spreadsheet, presentation, image, invite or link)", t.Value)
 		}
 		t.Value = v
 	case "in":
