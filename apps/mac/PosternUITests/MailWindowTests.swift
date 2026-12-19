@@ -51,6 +51,18 @@ final class MailWindowTests: PosternUITestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
+    func testClickingSubjectSwitchesConversations() {
+        launchToInbox(defaults: ["listDensity": "standard", "listAvatars": "NO"])
+        let first = unique("First conversation"), second = unique("Second conversation")
+        deliver(subject: first)
+        deliver(subject: second)
+        for subject in [first, second] {
+            // Click the subject itself. The empty part of the row already worked.
+            row(subject).coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).click()
+            XCTAssertTrue(element("conversation").staticTexts[subject].waitForExistence(timeout: 10))
+        }
+    }
+
     func testDragConversationOntoSidebarArchive() {
         launchToInbox()
         let subject = unique("Drag")
