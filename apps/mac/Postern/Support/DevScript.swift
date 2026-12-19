@@ -11,7 +11,7 @@ import PosternKit
 ///     do <shortcut action id> · undo · search <text> · clear
 ///     snooze <minutes> · followup <minutes> · tag <name> · move <folder path>
 ///     compose <to>|<subject>|<text> · reply <text> · replyall <text> · forward <to>|<text>
-///     attach <path> · send · state
+///     attach <path> · send · state · palette <query> · lock · markup
 @MainActor
 enum DevScript {
     static var started = false
@@ -129,6 +129,19 @@ enum DevScript {
                 model.endInlineReply()
             case "expand":
                 model.detail?.expandAll()
+            case "palette":
+                CommandPalette.devQuery = arg
+                model.paletteShown = true
+                try? await Task.sleep(for: .milliseconds(800))
+            case "lock":
+                AppLock.shared.lockNow()
+                try? await Task.sleep(for: .milliseconds(600))
+            case "markup":
+                // The first picture or PDF in the open conversation, in Markup.
+                guard let a = model.detail?.messages.flatMap(\.fileAttachments).first(where: AttachmentMarkup.canMarkUp) else { log("markup: nothing to mark up"); break }
+                let url = try? await AttachmentFiles.shared.file(for: a, api: model.store.api)
+                if let url { AttachmentMarkup.shared.start(url) { log("markup done: \($0.path)") } }
+                try? await Task.sleep(for: .milliseconds(1500))
             default:
                 log("unknown step: \(step)")
             }

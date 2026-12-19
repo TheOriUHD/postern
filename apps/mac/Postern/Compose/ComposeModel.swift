@@ -17,8 +17,12 @@ struct ComposeRequest: Codable, Hashable, Sendable {
 
     var id = UUID()
     var kind: Kind
+    /// Files to attach once the message is open (a marked-up attachment).
+    var files: [URL] = []
 
-    static func new(identityId: ID? = nil, to: [Address] = []) -> ComposeRequest { .init(kind: .new(identityId: identityId, to: to)) }
+    static func new(identityId: ID? = nil, to: [Address] = [], files: [URL] = []) -> ComposeRequest {
+        .init(kind: .new(identityId: identityId, to: to), files: files)
+    }
 }
 
 /// A file on its way into the message: uploading, uploaded, or failed.
@@ -108,6 +112,7 @@ final class ComposeModel: Identifiable {
         editor.onChange = { [weak self] in self?.changed() }
         editor.onFiles = { [weak self] urls, inline in self?.attach(urls: urls, inline: inline) }
         editor.onImageData = { [weak self] data, name in self?.attachInlineImage(data, filename: name) }
+        editor.onFileData = { [weak self] data, name, type in self?.attach(data: data, filename: name, contentType: type) }
         editor.onUploadInline = { [weak self] att, data in self?.uploadInline(att, data: data) }
         editor.templates = { [weak self] in self?.store.templates ?? [] }
         editor.onTemplate = { [weak self] t in self?.templateInserted(t) }
@@ -195,6 +200,10 @@ final class ComposeModel: Identifiable {
             }
         }
         saveState = created ? .saved(Date()) : .clean
+        if !request.files.isEmpty, phase == .loading {
+            attach(urls: request.files)
+            changedAfterLoad = true
+        }
         if changedAfterLoad {
             changedAfterLoad = false
             loadingContent = false

@@ -83,13 +83,13 @@ struct MailBannerOverlay: View {
         VStack {
             if let b = banners.current, active == .key {
                 card(b)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(.slide(from: .trailing))
                     .id(b.id)
             }
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .animation(.spring(duration: 0.35, bounce: 0.12), value: banners.current)
+        .animation(Motion.animation(.spring(duration: 0.35, bounce: 0.12)), value: banners.current)
         .allowsHitTesting(banners.current != nil)
     }
 
@@ -132,6 +132,7 @@ struct MailBannerOverlay: View {
         .buttonStyle(.plain)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+        .contrastEdge(cornerRadius: 16)
         .shadow(color: .black.opacity(0.16), radius: 14, y: 5)
         // The close button sits on the corner while the pointer is on the card, as on macOS's own.
         .overlay(alignment: .topLeading) {

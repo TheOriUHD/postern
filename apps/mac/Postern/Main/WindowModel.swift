@@ -451,7 +451,7 @@ final class WindowModel {
         let ids = list.threads.map(\.id)
         let firstIndex = ids.firstIndex { before.contains($0) } ?? 0
         let inverse = undoable ? store.inverse(for: commands) : nil
-        withAnimation(.snappy(duration: 0.25)) {
+        Motion.animate(.snappy(duration: 0.25)) {
             store.applyOptimistic(commands)
         }
         // The open conversation left the list: go on as the setting says. A bulk action on
@@ -503,7 +503,7 @@ final class WindowModel {
     }
 
     private func runUndo(_ inverse: [MailCommand], label: String, reselect: Set<ID>) {
-        withAnimation(.snappy(duration: 0.25)) { store.applyOptimistic(inverse) }
+        Motion.animate(.snappy(duration: 0.25)) { store.applyOptimistic(inverse) }
         Task {
             do { try await store.run(inverse) } catch {
                 ToastCenter.shared.show(String(localized: "Couldn't undo: \(error.localizedDescription)"))

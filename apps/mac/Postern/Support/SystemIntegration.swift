@@ -85,6 +85,7 @@ final class SystemIntegration: NSObject {
         guard let session else { return }
         let store = session.phase == .ready ? session.store : nil
         guard let store else {
+            if case .signedOut = session.phase { AppLock.shared.reset() }
             hookedStore = nil
             inboxUnread = 0
             recent = []
@@ -98,6 +99,9 @@ final class SystemIntegration: NSObject {
             askForPermission(then: store)
             flushPending()
         }
+        // App Lock is this device's setting on the Hub: turned on here, in Settings, or elsewhere.
+        if store.deviceSettingsLoaded, !session.isDemo { AppLock.shared.follow(store.deviceSettings.appLock) }
+        applyTheme(store.settings.theme)
         inboxUnread = store.counts.unread(view: "inbox")
         if inboxUnread == 0 { clearReadNotifications() }
         applyBadge()
@@ -142,6 +146,21 @@ final class SystemIntegration: NSObject {
                 .map(\.request.identifier)
             if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         }
+    }
+
+    // MARK: Theme
+
+    /// The account's theme (Settings ▸ Appearance, the palette): light, dark, or the Mac's own.
+    private func applyTheme(_ theme: String) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["POSTERN_DEV_APPEARANCE"] != nil { return }
+        #endif
+        let want: NSAppearance? = switch theme {
+        case "dark": NSAppearance(named: .darkAqua)
+        case "light": NSAppearance(named: .aqua)
+        default: nil
+        }
+        if NSApp.appearance?.name != want?.name { NSApp.appearance = want }
     }
 
     // MARK: Dock badge

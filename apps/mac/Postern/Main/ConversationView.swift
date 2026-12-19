@@ -42,7 +42,7 @@ struct ConversationView: View {
                     }
                     .accessibilityIdentifier("conversation")
                     .onChange(of: model.inlineReply?.id) { _, id in
-                        if id != nil { withAnimation { proxy.scrollTo("reply", anchor: .bottom) } }
+                        if id != nil { Motion.animate { proxy.scrollTo("reply", anchor: .bottom) } }
                     }
                 }
             }
@@ -143,7 +143,7 @@ struct ConversationView: View {
             case .folded(let ms):
                 Divider().padding(.horizontal, 20)
                 Button {
-                    withAnimation(.snappy) { showFolded = true }
+                    Motion.animate(.snappy) { showFolded = true }
                 } label: {
                     HStack {
                         Spacer()
@@ -173,7 +173,7 @@ struct ConversationView: View {
             .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
             .padding(.horizontal, 20)
             .padding(.top, 14)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.slide(from: .bottom))
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let d = store.drafts.first(where: { $0.threadId == detail.threadId }) {
@@ -260,6 +260,7 @@ private struct ScreenerBanner: View {
         }
         .padding(12)
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .contrastEdge(cornerRadius: 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screenerBanner")
     }
@@ -294,7 +295,9 @@ struct MessageView: View {
                     }
                     bodyView
                     if !message.fileAttachments.isEmpty {
-                        AttachmentStrip(attachments: message.fileAttachments, api: store.api)
+                        AttachmentStrip(attachments: message.fileAttachments, api: store.api,
+                                        replyWith: { url in model.compose(ComposeRequest(kind: .reply(mode: .reply, messageId: message.id, threadId: detail.threadId), files: [url])) },
+                                        newMessageWith: { url in model.compose(.new(files: [url])) })
                     }
                 }
                 .padding(.leading, 20 + 36 + 12)
@@ -359,14 +362,14 @@ struct MessageView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
+        .onTapGesture { Motion.animate(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
         .background(hovering && !expanded ? Color.primary.opacity(0.035) : .clear)
         // "contain", not "combine": the hover bar's buttons stay reachable on their own. VoiceOver
         // also gets them as actions, since the bar only shows under the pointer.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("\(message.from.displayName), \(MailDate.long(message.date))\(message.seen ? "" : String(localized: ", unread"))"))
         .accessibilityIdentifier("message.header")
-        .accessibilityAction { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
+        .accessibilityAction { Motion.animate(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
         .accessibilityAction(named: "Reply") { model.reply(.reply, to: message) }
         .accessibilityAction(named: "Reply All") { model.reply(.replyAll, to: message) }
         .accessibilityAction(named: "Forward") { model.reply(.forward, to: message) }
@@ -440,7 +443,7 @@ struct MessageView: View {
     private func recipientLine(_ label: LocalizedStringKey, _ people: [Address], me: Set<String>) -> some View {
         if !people.isEmpty {
             Flow(spacing: 0) {
-                Text(label).foregroundStyle(.tertiary).padding(.trailing, 4)
+                Text(label).faintText().padding(.trailing, 4)
                 ForEach(Array(people.enumerated()), id: \.offset) { i, a in
                     PersonButton(address: a, message: message, model: model) {
                         Text(me.contains(a.email.lowercased()) ? String(localized: "me") : a.displayName)
@@ -550,6 +553,7 @@ private struct RemoteImagesBanner: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        .contrastEdge(cornerRadius: 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("remoteImagesBanner")
     }
@@ -613,6 +617,7 @@ struct Banner: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background((tint == .red ? Color.red.opacity(0.08) : Color.primary.opacity(0.04)), in: RoundedRectangle(cornerRadius: 8))
+        .contrastEdge(cornerRadius: 8)
     }
 }
 
@@ -667,6 +672,7 @@ private struct InviteCard: View {
         }
         .padding(12)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .contrastEdge(cornerRadius: 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("invite")
     }

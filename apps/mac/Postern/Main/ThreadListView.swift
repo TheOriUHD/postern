@@ -136,7 +136,7 @@ struct ThreadListView: View {
             if model.canTrash { model.trash() }
         }
         .refreshable { await model.refresh() }
-        .animation(.snappy(duration: 0.25), value: list.threads.map(\.id))
+        .animation(Motion.movement(.snappy(duration: 0.25)), value: list.threads.map(\.id))
     }
 
     private func rows(_ threads: [ThreadSummary]) -> some View {
@@ -158,7 +158,7 @@ struct ThreadListView: View {
                     let ids = model.selection.contains(t.id) ? model.selection : [t.id]
                     return NSItemProvider(object: ThreadDrag.encode(ids) as NSString)
                 }
-                .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                .transition(.asymmetric(insertion: .opacity, removal: .slide(from: .leading)))
                 .onAppear { model.visibleThreadIds.insert(t.id) }
                 .onDisappear { model.visibleThreadIds.remove(t.id) }
         }
@@ -383,7 +383,7 @@ struct ThreadRow: View {
             if !thread.snippet.isEmpty {
                 Text(thread.snippet)
                     .font(.system(size: 12))
-                    .foregroundStyle(.tertiary)
+                    .faintText()
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -419,6 +419,7 @@ struct ThreadRow: View {
                 .padding(.vertical, 1)
                 .foregroundStyle(tag.swiftColor)
                 .background(Capsule().fill(tag.swiftColor.opacity(0.15)))
+                .contrastEdge(Capsule())
                 .lineLimit(1)
                 .fixedSize()
         }

@@ -157,7 +157,7 @@ struct MailWindow: View {
         } message: { c in
             Text(confirmMessage(c))
         }
-        .focusedSceneValue(\.windowModel, model)
+        .focusedSceneValue(\.windowModel, AppLock.shared.locked && AppLock.shared.enabled ? nil : model)
         .background(WindowAccessor { window in
             keys.attach(window: window, model: model)
             if model.undoManager == nil { model.undoManager = window.undoManager }
@@ -217,7 +217,7 @@ struct MailWindow: View {
                 if !model.list.threads.isEmpty {
                     Text("Press J or K to move through the list, or ⌘K for every command.")
                         .font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .faintText()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

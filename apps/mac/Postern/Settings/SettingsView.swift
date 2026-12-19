@@ -114,6 +114,20 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+extension SettingsPane {
+    static let openRequest = Notification.Name("app.postern.settings.open")
+    /// A screen asked for before the Settings window was open.
+    @MainActor static var requested: SettingsPane?
+
+    /// Opens the Settings window at `pane` (the command palette's "Settings: …").
+    @MainActor static func open(_ pane: SettingsPane) {
+        requested = pane
+        NotificationCenter.default.post(name: openRequest, object: pane.rawValue)
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        NSApp.activate()
+    }
+}
+
 /// Postern ▸ Settings…: a sidebar of every settings screen, like System Settings.
 struct SettingsView: View {
     var body: some View {
@@ -175,6 +189,14 @@ struct SettingsWindowContent: View {
         }
         .frame(minWidth: 820, idealWidth: 900, minHeight: 560, idealHeight: 680)
         .environment(\.settingsNavigate) { p in paneRaw = p.rawValue }
+        .onAppear {
+            if let p = SettingsPane.requested { paneRaw = p.rawValue }
+            SettingsPane.requested = nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsPane.openRequest)) { note in
+            if let raw = note.object as? String, SettingsPane(rawValue: raw) != nil { paneRaw = raw }
+            SettingsPane.requested = nil
+        }
         #if DEBUG
         .modifier(SettingsDevLaunchModifier(paneRaw: $paneRaw))
         #endif

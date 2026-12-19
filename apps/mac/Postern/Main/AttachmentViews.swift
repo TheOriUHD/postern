@@ -70,11 +70,138 @@ final class AttachmentFiles {
     }
 }
 
+/// Markup on an attachment, with the Mac's own Markup tools (the same as in Quick Look and
+/// Mail): draw, write, sign or crop a copy, then send the result on.
+@MainActor
+final class AttachmentMarkup: NSObject, NSSharingServiceDelegate {
+    static let shared = AttachmentMarkup()
+    private static let serviceName = NSSharingService.Name("com.apple.MarkupUI.Markup")
+
+    private var pending: (copy: URL, done: (URL) -> Void)?
+    private var service: NSSharingService?
+
+    /// Pictures and PDFs, on a Mac that has Markup.
+    static func canMarkUp(_ a: Attachment) -> Bool {
+        let type = UTType(mimeType: a.contentType) ?? UTType(filenameExtension: (a.filename as NSString).pathExtension)
+        guard let type, type.conforms(to: .image) || type.conforms(to: .pdf) else { return false }
+        return NSSharingService(named: serviceName) != nil
+    }
+
+    /// Opens Markup on a copy of `source` (the downloaded original stays as it arrived) and
+    /// hands back the edited file when the user clicks Done.
+    func start(_ source: URL, done: @escaping (URL) -> Void) {
+        guard let s = NSSharingService(named: Self.serviceName) else { return }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Markup/\(UUID().uuidString)", isDirectory: true)
+        let copy = dir.appendingPathComponent(source.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source, to: copy)
+        } catch {
+            ToastCenter.shared.show(String(localized: "Couldn't open Markup: \(error.localizedDescription)"))
+            return
+        }
+        s.delegate = self
+        service = s
+        pending = (copy, done)
+        s.perform(withItems: [copy])
+    }
+
+    func sharingService(_ sharingService: NSSharingService, sourceWindowForShareItems items: [Any],
+                        sharingContentScope: UnsafeMutablePointer<NSSharingService.SharingContentScope>) -> NSWindow? {
+        NSApp.keyWindow ?? NSApp.mainWindow
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
+        guard let p = pending else { return }
+        pending = nil
+        service = nil
+        Task {
+            let url = await Self.edited(items, copy: p.copy)
+            p.done(url)
+        }
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didFailToShareItems items: [Any], error: any Error) {
+        // Cancel in Markup ends here too: nothing to do.
+        pending = nil
+        service = nil
+    }
+
+    /// Markup answers with the edited file, its data, or a picture; or it edited the copy in place.
+    private static func edited(_ items: [Any], copy: URL) async -> URL {
+        for item in items {
+            if let url = item as? URL, url.isFileURL { return url }
+            if let image = item as? NSImage, let png = image.pngData() {
+                if (try? png.write(to: copy.deletingPathExtension().appendingPathExtension("png"))) != nil {
+                    return copy.deletingPathExtension().appendingPathExtension("png")
+                }
+            }
+            guard let ext = item as? NSExtensionItem else { continue }
+            for provider in ext.attachments ?? [] {
+                let types = [UTType(filenameExtension: copy.pathExtension), .pdf, .png, .jpeg, .image].compactMap { $0 }
+                guard let type = types.first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }) else { continue }
+                if let data = await load(provider, type: type) {
+                    let out = type.conforms(to: UTType(filenameExtension: copy.pathExtension) ?? .data)
+                        ? copy : copy.deletingPathExtension().appendingPathExtension(type.preferredFilenameExtension ?? "png")
+                    if (try? data.write(to: out, options: .atomic)) != nil { return out }
+                }
+            }
+        }
+        return copy
+    }
+
+    private static func load(_ provider: NSItemProvider, type: UTType) async -> Data? {
+        await withCheckedContinuation { c in
+            _ = provider.loadDataRepresentation(for: type) { data, _ in c.resume(returning: data) }
+        }
+    }
+
+    /// After Markup: reply with the file, start a new message with it, or keep it in Downloads.
+    static func offer(_ url: URL, reply: (() -> Void)?, newMessage: () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Send the marked-up file?")
+        alert.informativeText = url.lastPathComponent
+        if reply != nil { alert.addButton(withTitle: String(localized: "Reply with It")) }
+        alert.addButton(withTitle: String(localized: "New Message"))
+        alert.addButton(withTitle: String(localized: "Save to Downloads"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        var choice = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        if reply == nil { choice += 1 }
+        switch choice {
+        case 0: reply?()
+        case 1: newMessage()
+        case 2:
+            let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+            let dest = AttachmentFiles.freeURL(in: downloads, name: url.lastPathComponent)
+            do {
+                try FileManager.default.copyItem(at: url, to: dest)
+                ToastCenter.shared.show(String(localized: "Saved to Downloads"), actionTitle: String(localized: "Show")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([dest])
+                }
+            } catch {
+                ToastCenter.shared.show(String(localized: "Couldn't save: \(error.localizedDescription)"))
+            }
+        default: break
+        }
+    }
+}
+
+private extension NSImage {
+    func pngData() -> Data? {
+        guard let tiff = tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        return rep.representation(using: .png, properties: [:])
+    }
+}
+
 /// The files of one message: a tile each (thumbnail for pictures and PDFs), with Quick
 /// Look on click or Space, drag-out to Finder, and a menu for Open, Save and Save All.
 struct AttachmentStrip: View {
     let attachments: [Attachment]
     let api: APIClient
+    /// After Markup: a reply to this message with the edited file (nil: no reply possible).
+    var replyWith: ((URL) -> Void)?
+    /// After Markup: a new message with the edited file.
+    var newMessageWith: ((URL) -> Void)?
     @State private var preview: URL?
     @State private var saving = false
 
@@ -97,7 +224,9 @@ struct AttachmentStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(attachments) { a in
-                        AttachmentTile(attachment: a, api: api) { url in preview = url }
+                        AttachmentTile(attachment: a, api: api, quickLook: { url in preview = url }, markedUp: newMessageWith.map { newMessage in
+                            { url in AttachmentMarkup.offer(url, reply: replyWith.map { r in { r(url) } }, newMessage: { newMessage(url) }) }
+                        })
                     }
                 }
                 .padding(.vertical, 2)
@@ -125,6 +254,8 @@ private struct AttachmentTile: View {
     let attachment: Attachment
     let api: APIClient
     let quickLook: (URL) -> Void
+    /// Markup is offered when there is somewhere to send the result.
+    var markedUp: ((URL) -> Void)?
     @State private var thumb: NSImage?
     @State private var busy = false
     @State private var hover = false
@@ -168,6 +299,7 @@ private struct AttachmentTile: View {
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(hover ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.12)))
+        .contrastEdge(cornerRadius: 8)
         .shadow(color: .black.opacity(hover ? 0.08 : 0), radius: 4, y: 1)
         .onHover { hover = $0 }
         .contentShape(Rectangle())
@@ -175,6 +307,11 @@ private struct AttachmentTile: View {
         .onDrag { dragProvider() }
         .contextMenu {
             Button("Quick Look", systemImage: "eye") { run { quickLook($0) } }
+            if let markedUp, AttachmentMarkup.canMarkUp(attachment) {
+                Button("Markup…", systemImage: "pencil.tip.crop.circle") {
+                    run { AttachmentMarkup.shared.start($0, done: markedUp) }
+                }
+            }
             Button("Open", systemImage: "arrow.up.forward.app") { run { NSWorkspace.shared.open($0) } }
             Button("Save to Downloads", systemImage: "arrow.down.circle") { saveToDownloads() }
             Button("Save As…", systemImage: "square.and.arrow.down") { saveAs() }
@@ -194,6 +331,9 @@ private struct AttachmentTile: View {
         .accessibilityIdentifier("attachment.tile")
         .accessibilityAction(named: "Quick Look") { run { quickLook($0) } }
         .accessibilityAction(named: "Save to Downloads") { saveToDownloads() }
+        .accessibilityAction(named: "Markup") {
+            if let markedUp, AttachmentMarkup.canMarkUp(attachment) { run { AttachmentMarkup.shared.start($0, done: markedUp) } }
+        }
         .task(id: attachment.id) { await loadThumb() }
     }
 
