@@ -49,8 +49,8 @@ func isProxied(method, p string) bool {
 			return false
 		case n == 2: // /rules/{id} CRUD, /rules/activity, /rules/settings, /rules/queue, /rules/captured
 			return true
-		case n == 3 && segs[2] == "apply":
-			return false // /rules/{id}/apply runs against local mail
+		case n == 3 && (segs[2] == "apply" || segs[2] == "run"):
+			return false // /rules/{id}/apply and /run (Quick Steps, Run on folder) run against local mail
 		}
 		return true // activity undo, captured and queue items (Hub-owned)
 	case "ai":

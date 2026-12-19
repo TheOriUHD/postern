@@ -25,6 +25,9 @@ type ruleTestRequest struct {
 	Actions        mailapi.RuleActions     `json:"actions"`
 	Steps          []mailapi.RuleStep      `json:"steps"`
 	StopProcessing bool                    `json:"stopProcessing"`
+	// Trigger (batch 2I): "older" age conditions are fine on periodic and
+	// manual rules.
+	Trigger string `json:"trigger"`
 }
 
 // RuleTestMessage is protocol RuleTestMessage.
@@ -60,7 +63,7 @@ func (s *Service) handleTestRule(w http.ResponseWriter, r *http.Request) error {
 	}
 	rule := mailapi.Rule{ID: "test", Name: "Test", Enabled: true, Query: strings.TrimSpace(in.Query), MailboxIDs: in.MailboxIDs,
 		Conditions: in.Conditions, Exceptions: in.Exceptions, Match: in.Match, Mode: in.Mode, Actions: in.Actions, Steps: in.Steps,
-		StopProcessing: in.StopProcessing}
+		StopProcessing: in.StopProcessing, Trigger: in.Trigger}
 	rule.Normalize()
 	if in.Mode == "" {
 		rule.Mode = mailapi.RuleModeLive

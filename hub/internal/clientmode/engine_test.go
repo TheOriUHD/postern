@@ -689,6 +689,8 @@ func TestProxyRouteTable(t *testing.T) {
 		{"PATCH", "/api/v1/rules/rul_1", true},
 		{"POST", "/api/v1/rules/test", false},
 		{"POST", "/api/v1/rules/rul_1/apply", false},
+		{"POST", "/api/v1/rules/rul_1/run", false},
+		{"POST", "/api/v1/rules/import", true},
 		// Rule mail (phase B) runs on the Hub only: the device proxies it.
 		{"GET", "/api/v1/rules/captured", true},
 		{"GET", "/api/v1/rules/captured/cus_1/eml", true},

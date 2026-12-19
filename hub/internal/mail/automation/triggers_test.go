@@ -414,3 +414,37 @@ func TestArrivalRulesListFilter(t *testing.T) {
 		t.Errorf("%v", ids)
 	}
 }
+
+func TestDeviceRunsQuickStepsLocally(t *testing.T) {
+	h := newHarness(t, false)
+	ctx := context.Background()
+	ctl := &fakeControl{rules: []mailapi.Rule{
+		{ID: "rul_q", Name: "Hand over", Enabled: true, Mode: "live", Trigger: "manual", Actions: mailapi.RuleActions{Flag: true},
+			Steps: []mailapi.RuleStep{{Type: mailapi.StepForward, To: []string{"boss@example.org"}}, {Type: mailapi.StepMarkUnread}}},
+		{ID: "rul_p", Name: "Periodic", Enabled: true, Mode: "live", Trigger: "periodic", Query: "from:bob", Actions: mailapi.RuleActions{Archive: true}},
+	}}
+	h.svc.SetClientMode(ctl)
+	h.msg("m1", "mbx_work", mailapi.Address{Email: "bob@x.test"}, "Hi")
+	// Mirrored periodic rules don't run on new mail on a device either.
+	if out, _ := h.svc.OnNewMessages(ctx, user1, []string{"m1"}); len(out) != 0 || len(h.core.Commands()) != 0 {
+		t.Fatalf("periodic rule ran on arrival: %+v %+v", out, h.core.Commands())
+	}
+	rule, err := h.svc.hubRule(ctx, "rul_q")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.svc.runOnSelection(ctx, user1, rule, []string{"thr_m1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Matched != 1 || strings.Join(res.NotRun, ",") != "forward" {
+		t.Errorf("result: %+v", res)
+	}
+	types := map[string]bool{}
+	for _, c := range h.core.Commands() {
+		types[c.Type] = true
+	}
+	if !types["thread.flag"] || !types["message.markRead"] || len(types) != 2 {
+		t.Errorf("commands: %+v", h.core.Commands())
+	}
+}
