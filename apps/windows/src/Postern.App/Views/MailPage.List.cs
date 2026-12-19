@@ -65,9 +65,7 @@ public sealed partial class MailPage
     private void AddFavorites(List<NavItem> items)
     {
         var state = _s.State;
-        var order = state.Mailboxes.Select((m, i) => (m.Id, i)).ToDictionary(x => x.Id, x => x.i);
-        var favorites = state.AllFolders.Where(f => f.Favorite && order.ContainsKey(f.MailboxId))
-            .OrderBy(f => order[f.MailboxId]).ThenBy(f => f.SortOrder).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var favorites = FolderModel.Favorites(state.AllFolders, state.Mailboxes, ShowHiddenFolders);
         if (favorites.Count == 0) return;
         items.Add(new NavItem { Kind = NavKind.Section, Key = "section:favorites", Label = Loc.Get("MailNav_Favorites") });
         foreach (var f in favorites)
@@ -79,7 +77,7 @@ public sealed partial class MailPage
             {
                 Kind = NavKind.Favorite, Key = "fav:" + f.Id, FolderId = f.Id, MailboxId = f.MailboxId, Label = f.Name, Title = f.Name,
                 Marker = Ui.Brush(mb?.Color), Tip = $"{f.Path} · {mb?.Email ?? ""}", Unread = UnreadText(count),
-                Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null,
+                Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null, Dimmed = f.Hidden,
             });
         }
     }

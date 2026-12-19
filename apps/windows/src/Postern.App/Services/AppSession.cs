@@ -89,6 +89,13 @@ public sealed class AppSession : IAsyncDisposable
         NavigationChanged?.Invoke();
     }
 
+    /// <summary>A folder was created, renamed, moved, deleted or changed here: the sidebar shows it at once (the change feed confirms it).</summary>
+    public void ChangeFolders(Action<MailState> change)
+    {
+        change(State);
+        NavigationChanged?.Invoke();
+    }
+
     /// <summary>The Hub was renamed in Settings → Admin.</summary>
     public void UpdateHubName(string name)
     {

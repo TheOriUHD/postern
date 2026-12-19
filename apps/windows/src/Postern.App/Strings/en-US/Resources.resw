@@ -7021,4 +7021,211 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Weekday_Wed" xml:space="preserve">
     <value>Wed</value>
   </data>
+  <data name="Folder_ColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Folder_ColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Folder_ColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Folder_ColorAmber" xml:space="preserve">
+    <value>Amber</value>
+  </data>
+  <data name="Folder_ColorPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="Folder_ColorTeal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="Folder_ColorPink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="Folder_ColorViolet" xml:space="preserve">
+    <value>Violet</value>
+  </data>
+  <data name="Folder_NameEmpty" xml:space="preserve">
+    <value>Enter a folder name.</value>
+  </data>
+  <data name="Folder_NameTooLong" xml:space="preserve">
+    <value>That name is too long.</value>
+  </data>
+  <data name="Folder_NameSlash" xml:space="preserve">
+    <value>A folder name can't contain / or \.</value>
+  </data>
+  <data name="Folder_NameTaken" xml:space="preserve">
+    <value>There's already a folder with that name here.</value>
+  </data>
+  <data name="Folder_DeleteWhat" xml:space="preserve">
+    <value>“{0}” is deleted.</value>
+  </data>
+  <data name="Folder_DeleteWhatSub_One" xml:space="preserve">
+    <value>“{1}” and its {0} subfolder are deleted.</value>
+  </data>
+  <data name="Folder_DeleteWhatSub_Other" xml:space="preserve">
+    <value>“{1}” and its {0} subfolders are deleted.</value>
+  </data>
+  <data name="Folder_DeleteKeep" xml:space="preserve">
+    <value>Conversations keep their other labels and stay in All Mail.</value>
+  </data>
+  <data name="Folder_DeleteTrash" xml:space="preserve">
+    <value>Its mail moves to the trash.</value>
+  </data>
+  <data name="Folder_DeleteTitle" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="Folder_DeleteButton" xml:space="preserve">
+    <value>Delete folder</value>
+  </data>
+  <data name="Folder_Deleted" xml:space="preserve">
+    <value>Deleted “{0}”</value>
+  </data>
+  <data name="Folder_DeleteFailed" xml:space="preserve">
+    <value>Couldn't delete the folder. {0}</value>
+  </data>
+  <data name="Folder_MenuNewSubfolder" xml:space="preserve">
+    <value>New subfolder…</value>
+  </data>
+  <data name="Folder_MenuRename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="Folder_MenuMove" xml:space="preserve">
+    <value>Move to…</value>
+  </data>
+  <data name="Folder_MenuColor" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="Folder_NoColor" xml:space="preserve">
+    <value>No color</value>
+  </data>
+  <data name="Folder_AddFavorite" xml:space="preserve">
+    <value>Add to Favorites</value>
+  </data>
+  <data name="Folder_RemoveFavorite" xml:space="preserve">
+    <value>Remove from Favorites</value>
+  </data>
+  <data name="Folder_Hide" xml:space="preserve">
+    <value>Hide from sidebar</value>
+  </data>
+  <data name="Folder_Show" xml:space="preserve">
+    <value>Show in sidebar</value>
+  </data>
+  <data name="Folder_ShowHidden" xml:space="preserve">
+    <value>Show hidden folders</value>
+  </data>
+  <data name="Folder_MenuDelete" xml:space="preserve">
+    <value>Delete folder…</value>
+  </data>
+  <data name="Folder_MenuNewFolder" xml:space="preserve">
+    <value>New folder…</value>
+  </data>
+  <data name="Folder_MenuNewInInbox" xml:space="preserve">
+    <value>New folder in Inbox…</value>
+  </data>
+  <data name="Folder_AddInboxFavorite" xml:space="preserve">
+    <value>Add Inbox to Favorites</value>
+  </data>
+  <data name="Folder_RemoveInboxFavorite" xml:space="preserve">
+    <value>Remove Inbox from Favorites</value>
+  </data>
+  <data name="Folder_IsHidden" xml:space="preserve">
+    <value>“{0}” is hidden</value>
+  </data>
+  <data name="Folder_HiddenAutomation" xml:space="preserve">
+    <value>{0}, hidden</value>
+  </data>
+  <data name="Folder_ChangeFailed" xml:space="preserve">
+    <value>Couldn't change the folder. {0}</value>
+  </data>
+  <data name="Folder_CreateFailed" xml:space="preserve">
+    <value>Couldn't create the folder. {0}</value>
+  </data>
+  <data name="Folder_MoveFailed" xml:space="preserve">
+    <value>Couldn't move the folder. {0}</value>
+  </data>
+  <data name="Folder_Moved" xml:space="preserve">
+    <value>Moved “{0}” into {1}</value>
+  </data>
+  <data name="Folder_MovedTop" xml:space="preserve">
+    <value>Moved “{0}” to the top level</value>
+  </data>
+  <data name="Folder_Renamed" xml:space="preserve">
+    <value>Renamed to “{0}”</value>
+  </data>
+  <data name="Folder_Created" xml:space="preserve">
+    <value>Created “{0}”</value>
+  </data>
+  <data name="Folder_Inside" xml:space="preserve">
+    <value>Inside {0} in {1}.</value>
+  </data>
+  <data name="Folder_AtTop" xml:space="preserve">
+    <value>At the top level of {0}.</value>
+  </data>
+  <data name="Folder_RenameTitle" xml:space="preserve">
+    <value>Rename folder</value>
+  </data>
+  <data name="Folder_NewSubfolderTitle" xml:space="preserve">
+    <value>New subfolder</value>
+  </data>
+  <data name="Folder_NewFolderTitle" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="Folder_CreateButton" xml:space="preserve">
+    <value>Create folder</value>
+  </data>
+  <data name="Folder_RenameButton" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Folder_NameHeader" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Folder_MoveTitle" xml:space="preserve">
+    <value>Move “{0}” to…</value>
+  </data>
+  <data name="Folder_TopLevel" xml:space="preserve">
+    <value>Top level</value>
+  </data>
+  <data name="Folder_MoveButton" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="Folder_NoDestination" xml:space="preserve">
+    <value>There's nowhere else in this mailbox to put this folder.</value>
+  </data>
+  <data name="MovePick_Title" xml:space="preserve">
+    <value>Move to folder</value>
+  </data>
+  <data name="MovePick_TitleMany_One" xml:space="preserve">
+    <value>Move {0} conversation to a folder</value>
+  </data>
+  <data name="MovePick_TitleMany_Other" xml:space="preserve">
+    <value>Move {0} conversations to a folder</value>
+  </data>
+  <data name="MovePick_Placeholder" xml:space="preserve">
+    <value>Move to folder…</value>
+  </data>
+  <data name="MovePick_None" xml:space="preserve">
+    <value>No folder with that name</value>
+  </data>
+  <data name="MovePick_Recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="MovePick_CopiesThere" xml:space="preserve">
+    <value>{0} (copies the mail there)</value>
+  </data>
+  <data name="MovePick_NewFolderNamed" xml:space="preserve">
+    <value>New folder “{0}”</value>
+  </data>
+  <data name="MovePick_Search" xml:space="preserve">
+    <value>Search folders…</value>
+  </data>
+  <data name="MailAct_MovedAcross" xml:space="preserve">
+    <value>Moving to {0} in {1}. The originals go to the trash.</value>
+  </data>
+  <data name="MailDrop_Nest" xml:space="preserve">
+    <value>Move into {0}</value>
+  </data>
+  <data name="MailDrop_TopLevel" xml:space="preserve">
+    <value>Move to the top level</value>
+  </data>
 </root>

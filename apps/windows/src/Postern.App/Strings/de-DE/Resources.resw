@@ -6792,4 +6792,211 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Weekday_Wed" xml:space="preserve">
     <value>Mi</value>
   </data>
+  <data name="Folder_ColorBlue" xml:space="preserve">
+    <value>Blau</value>
+  </data>
+  <data name="Folder_ColorRed" xml:space="preserve">
+    <value>Rot</value>
+  </data>
+  <data name="Folder_ColorGreen" xml:space="preserve">
+    <value>Grün</value>
+  </data>
+  <data name="Folder_ColorAmber" xml:space="preserve">
+    <value>Bernstein</value>
+  </data>
+  <data name="Folder_ColorPurple" xml:space="preserve">
+    <value>Lila</value>
+  </data>
+  <data name="Folder_ColorTeal" xml:space="preserve">
+    <value>Petrol</value>
+  </data>
+  <data name="Folder_ColorPink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="Folder_ColorViolet" xml:space="preserve">
+    <value>Violett</value>
+  </data>
+  <data name="Folder_NameEmpty" xml:space="preserve">
+    <value>Gib einen Ordnernamen ein.</value>
+  </data>
+  <data name="Folder_NameTooLong" xml:space="preserve">
+    <value>Der Name ist zu lang.</value>
+  </data>
+  <data name="Folder_NameSlash" xml:space="preserve">
+    <value>Ein Ordnername darf kein / oder \ enthalten.</value>
+  </data>
+  <data name="Folder_NameTaken" xml:space="preserve">
+    <value>Hier gibt es schon einen Ordner mit diesem Namen.</value>
+  </data>
+  <data name="Folder_DeleteWhat" xml:space="preserve">
+    <value>„{0}“ wird gelöscht.</value>
+  </data>
+  <data name="Folder_DeleteWhatSub_One" xml:space="preserve">
+    <value>„{1}“ und {0} Unterordner werden gelöscht.</value>
+  </data>
+  <data name="Folder_DeleteWhatSub_Other" xml:space="preserve">
+    <value>„{1}“ und {0} Unterordner werden gelöscht.</value>
+  </data>
+  <data name="Folder_DeleteKeep" xml:space="preserve">
+    <value>Die Unterhaltungen behalten ihre anderen Labels und bleiben in „Alle Mails“.</value>
+  </data>
+  <data name="Folder_DeleteTrash" xml:space="preserve">
+    <value>Die Mails darin kommen in den Papierkorb.</value>
+  </data>
+  <data name="Folder_DeleteTitle" xml:space="preserve">
+    <value>„{0}“ löschen?</value>
+  </data>
+  <data name="Folder_DeleteButton" xml:space="preserve">
+    <value>Ordner löschen</value>
+  </data>
+  <data name="Folder_Deleted" xml:space="preserve">
+    <value>„{0}“ gelöscht</value>
+  </data>
+  <data name="Folder_DeleteFailed" xml:space="preserve">
+    <value>Der Ordner konnte nicht gelöscht werden. {0}</value>
+  </data>
+  <data name="Folder_MenuNewSubfolder" xml:space="preserve">
+    <value>Neuer Unterordner …</value>
+  </data>
+  <data name="Folder_MenuRename" xml:space="preserve">
+    <value>Umbenennen …</value>
+  </data>
+  <data name="Folder_MenuMove" xml:space="preserve">
+    <value>Verschieben nach …</value>
+  </data>
+  <data name="Folder_MenuColor" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="Folder_NoColor" xml:space="preserve">
+    <value>Keine Farbe</value>
+  </data>
+  <data name="Folder_AddFavorite" xml:space="preserve">
+    <value>Zu Favoriten hinzufügen</value>
+  </data>
+  <data name="Folder_RemoveFavorite" xml:space="preserve">
+    <value>Aus Favoriten entfernen</value>
+  </data>
+  <data name="Folder_Hide" xml:space="preserve">
+    <value>In der Seitenleiste ausblenden</value>
+  </data>
+  <data name="Folder_Show" xml:space="preserve">
+    <value>In der Seitenleiste zeigen</value>
+  </data>
+  <data name="Folder_ShowHidden" xml:space="preserve">
+    <value>Ausgeblendete Ordner zeigen</value>
+  </data>
+  <data name="Folder_MenuDelete" xml:space="preserve">
+    <value>Ordner löschen …</value>
+  </data>
+  <data name="Folder_MenuNewFolder" xml:space="preserve">
+    <value>Neuer Ordner …</value>
+  </data>
+  <data name="Folder_MenuNewInInbox" xml:space="preserve">
+    <value>Neuer Ordner im Posteingang …</value>
+  </data>
+  <data name="Folder_AddInboxFavorite" xml:space="preserve">
+    <value>Posteingang zu Favoriten hinzufügen</value>
+  </data>
+  <data name="Folder_RemoveInboxFavorite" xml:space="preserve">
+    <value>Posteingang aus Favoriten entfernen</value>
+  </data>
+  <data name="Folder_IsHidden" xml:space="preserve">
+    <value>„{0}“ ist ausgeblendet</value>
+  </data>
+  <data name="Folder_HiddenAutomation" xml:space="preserve">
+    <value>{0}, ausgeblendet</value>
+  </data>
+  <data name="Folder_ChangeFailed" xml:space="preserve">
+    <value>Der Ordner konnte nicht geändert werden. {0}</value>
+  </data>
+  <data name="Folder_CreateFailed" xml:space="preserve">
+    <value>Der Ordner konnte nicht erstellt werden. {0}</value>
+  </data>
+  <data name="Folder_MoveFailed" xml:space="preserve">
+    <value>Der Ordner konnte nicht verschoben werden. {0}</value>
+  </data>
+  <data name="Folder_Moved" xml:space="preserve">
+    <value>„{0}“ nach {1} verschoben</value>
+  </data>
+  <data name="Folder_MovedTop" xml:space="preserve">
+    <value>„{0}“ auf die oberste Ebene verschoben</value>
+  </data>
+  <data name="Folder_Renamed" xml:space="preserve">
+    <value>Umbenannt in „{0}“</value>
+  </data>
+  <data name="Folder_Created" xml:space="preserve">
+    <value>„{0}“ erstellt</value>
+  </data>
+  <data name="Folder_Inside" xml:space="preserve">
+    <value>In {0} in {1}.</value>
+  </data>
+  <data name="Folder_AtTop" xml:space="preserve">
+    <value>Auf der obersten Ebene von {0}.</value>
+  </data>
+  <data name="Folder_RenameTitle" xml:space="preserve">
+    <value>Ordner umbenennen</value>
+  </data>
+  <data name="Folder_NewSubfolderTitle" xml:space="preserve">
+    <value>Neuer Unterordner</value>
+  </data>
+  <data name="Folder_NewFolderTitle" xml:space="preserve">
+    <value>Neuer Ordner</value>
+  </data>
+  <data name="Folder_CreateButton" xml:space="preserve">
+    <value>Ordner erstellen</value>
+  </data>
+  <data name="Folder_RenameButton" xml:space="preserve">
+    <value>Umbenennen</value>
+  </data>
+  <data name="Folder_NameHeader" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Folder_MoveTitle" xml:space="preserve">
+    <value>„{0}“ verschieben nach …</value>
+  </data>
+  <data name="Folder_TopLevel" xml:space="preserve">
+    <value>Oberste Ebene</value>
+  </data>
+  <data name="Folder_MoveButton" xml:space="preserve">
+    <value>Verschieben</value>
+  </data>
+  <data name="Folder_NoDestination" xml:space="preserve">
+    <value>In diesem Postfach gibt es keinen anderen Ort für diesen Ordner.</value>
+  </data>
+  <data name="MovePick_Title" xml:space="preserve">
+    <value>In Ordner verschieben</value>
+  </data>
+  <data name="MovePick_TitleMany_One" xml:space="preserve">
+    <value>{0} Unterhaltung in einen Ordner verschieben</value>
+  </data>
+  <data name="MovePick_TitleMany_Other" xml:space="preserve">
+    <value>{0} Unterhaltungen in einen Ordner verschieben</value>
+  </data>
+  <data name="MovePick_Placeholder" xml:space="preserve">
+    <value>In Ordner verschieben …</value>
+  </data>
+  <data name="MovePick_None" xml:space="preserve">
+    <value>Kein Ordner mit diesem Namen</value>
+  </data>
+  <data name="MovePick_Recent" xml:space="preserve">
+    <value>Zuletzt verwendet</value>
+  </data>
+  <data name="MovePick_CopiesThere" xml:space="preserve">
+    <value>{0} (kopiert die Mails dorthin)</value>
+  </data>
+  <data name="MovePick_NewFolderNamed" xml:space="preserve">
+    <value>Neuer Ordner „{0}“</value>
+  </data>
+  <data name="MovePick_Search" xml:space="preserve">
+    <value>Ordner suchen …</value>
+  </data>
+  <data name="MailAct_MovedAcross" xml:space="preserve">
+    <value>Wird nach {0} in {1} verschoben. Die Originale kommen in den Papierkorb.</value>
+  </data>
+  <data name="MailDrop_Nest" xml:space="preserve">
+    <value>Nach {0} verschieben</value>
+  </data>
+  <data name="MailDrop_TopLevel" xml:space="preserve">
+    <value>Auf die oberste Ebene verschieben</value>
+  </data>
 </root>

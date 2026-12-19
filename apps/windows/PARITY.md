@@ -29,8 +29,8 @@ Notes that apply to every item:
 | 5. Search | 7 | 33 | 0 | 0 |
 | 6. Palette and shortcuts | 8 | 57 | 0 | 0 |
 | 7. Settings | 24 | 155 | 4 | 1 |
-| 8. Notifications and everything else | 21 | 32 | 3 | 8 |
-| **Total (662)** | **212** | **433** | **8** | **9** |
+| 8. Notifications and everything else | 21 | 34 | 1 | 8 |
+| **Total (662)** | **212** | **435** | **6** | **9** |
 
 How the markers were checked:
 
@@ -38,13 +38,11 @@ How the markers were checked:
   covered it (tests/Postern.UiTests), or a screenshot of it was reviewed in light and dark.
 - Most `[~]` items are settings flows and editor details. They are built and compile, but
   no test has run them yet.
-- All 7 remaining `[ ]` items have no UI in the web app either. They are defined in the API or
+- All 5 remaining `[ ]` items have no UI in the web app either. They are defined in the API or
   the protocol but unused:
   - `message.flag` and `folder.markAllRead`
   - the space icon
   - the cache days and app lock device settings
-  - folder favorite, hide and reorder
-  - folder create and rename
   - contacts
 
 ## 1. Mail list and navigation
@@ -75,7 +73,7 @@ How the markers were checked:
 - [~] Per-mailbox collapsible section; open state stored per mailbox (web uses localStorage `mc-mb-open-{id}`) — features/mail/Sidebar.tsx — client-side — chevron per mailbox; open state kept for the session only
 - [x] Per-mailbox colour tab — features/mail/Sidebar.tsx — GET /mailboxes (`color`) — colour dot per mailbox and colour spine per row (screenshots)
 - [~] Mailbox health badges: Reconnect (auth_error), download progress ring (backfilling or connecting), warning (degraded), Paused — features/mail/Sidebar.tsx — GET /mailboxes (`status`, `progress`, `paused`), engine.status over WebSocket — built from mailbox status; the dev mailboxes are always healthy, so not seen
-- [~] System folders listed first (minus inbox and hidden), then custom folder tree built by `buildTree` (children under parent, ordered by sort order then name) — features/mail/Sidebar.tsx — GET /folders — system folders then custom ones; the tree order not checked in a test
+- [~] System folders listed first (minus inbox and hidden), then custom folder tree built by `buildTree` (children under parent, ordered by sort order then name) — features/mail/Sidebar.tsx — GET /folders — system folders (each followed by the folders inside it), then the custom tree (FolderModelTests.SidebarOrder_*)
 - [~] "Add your first mailbox" button when there are no mailboxes — features/mail/Sidebar.tsx — client-side — onboarding page when there are no mailboxes; not UI-tested (the dev account has mailboxes)
 - [x] Tags group with colour dot and unread count — features/mail/Sidebar.tsx — GET /tags — screenshots
 - [~] Hub link status line: "Hub offline · n changes waiting", "Syncing…" — features/mail/Sidebar.tsx — engine.status over WebSocket, `Outbox.pendingCount` — connection bar above the list; not shown in tests (Hub always reachable)
@@ -272,7 +270,7 @@ How the markers were checked:
 
 ### 2.8 Move and tag pickers
 
-- [x] Move-to-folder picker: folders grouped by mailbox with a mailbox colour dot; excludes non-selectable folders and roles drafts, sent, all, starred; matches on path plus mailbox email; empty state "No folder with that name" — features/mail/FolderPicker.tsx — GET /folders, command thread.move — folders by mailbox (menu-move-*); no type-to-filter
+- [x] Move-to-folder picker: folders grouped by mailbox with a mailbox colour dot; excludes non-selectable folders and roles drafts, sent, all, starred; matches on path plus mailbox email; empty state "No folder with that name" — features/mail/FolderPicker.tsx — GET /folders, command thread.move — folders by mailbox (menu-move-*); searchable picker (thread.move key, "Search folders…" in the menu) with Recent on top, every mailbox ("copies the mail there" for others) and New folder “name”
 - [x] Tag picker: toggle existing tags (check mark when all selected threads have it) — features/mail/TagPicker.tsx — GET /tags, command thread.tag — ContextMenu, More → Tags
 - [x] Tag picker: type a name to create ("Create tag “{name}”") with a colour from the swatches; empty state "No tags yet. Type a name to create one." — features/mail/TagPicker.tsx — POST /tags — "New tag…" (ContextMenu)
 - [~] Tag colour swatches: #e0623f, #d9467a, #8b5cf6, #4b63e6, #0ea5e9, #169873, #65a30d, #c98a06, #64748b — core:util/colors.ts (`COLOR_SWATCHES`) — client-side
@@ -911,9 +909,9 @@ How the markers were checked:
 
 ### 8.6 Folders, marks and misc API use
 
-- [~] Folder list and per-folder prefs (favorite, hidden, sort order) from the server — core:api.ts — GET /folders, GET /folder-prefs — folders listed; prefs (favorite, hidden) not used
-- [ ] Favorite / hide / reorder a folder (no UI control found in the web app) — core:api.ts — PATCH /folders/{id} {favorite, hidden, sortOrder} — no web UI either
-- [ ] Create or rename a folder (defined in api.ts, not used by the web UI) — core:api.ts — POST /folders, PATCH /folders/{id} — not used by the web UI either
+- [~] Folder list and per-folder prefs (favorite, hidden, sort order, color) from the server — core:api.ts — GET /folders, bootstrap folderPrefs, change feed folderPref — Favorites section, hidden folders left out (shown dimmed with "Show hidden folders"), colour tints the folder icon (MailState / FolderStateTests)
+- [~] Favorite / hide / color a folder — features/mail/FolderMenu.tsx — PATCH /folders/{id} {favorite, hidden, color} — sidebar folder menu (right-click, Shift+F10); mailbox menu: Inbox in Favorites, Show hidden folders; built, not UI-tested
+- [~] Create, rename, move and delete a folder — features/mail/FolderMenu.tsx, folderModel.ts — POST /folders, PUT /folders/{id}, DELETE /folders/{id} — New folder / New subfolder / New folder in Inbox, Rename…, Move to… (valid parents and Top level), Delete folder… (names subfolders and what happens to the mail per Mailbox.folderDelete), drag a folder onto a folder or its mailbox to nest it; the open folder follows an IMAP rename's new id (FolderModel in Core tests; dialogs not UI-tested)
 - [~] Marks (engine-only use): read and post — core:api.ts — GET /marks, POST /marks — the engine handles marks
 - [ ] Contacts get/update (defined, not used by the web UI) — core:api.ts — GET /contacts/{id}, PATCH /contacts/{id} — not used by the web UI either
 - [~] Resync of a mailbox after a failure — features/settings/Mailboxes.tsx — POST /mailboxes/{id}/resync — Settings → Mailboxes

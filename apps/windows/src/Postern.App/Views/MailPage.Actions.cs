@@ -226,8 +226,16 @@ public sealed partial class MailPage : ICommandContext
         ? RunAsync(Loc.Format("MailAct_FollowUpSet", Presets.Describe(at, DateTime.Now)), [MailCommand.FollowUp(ids, new DateTimeOffset(at))])
         : RunAsync(Loc.Get("MailAct_FollowUpRemoved"), [MailCommand.FollowUp(ids, null)]);
 
-    public Task Move(IReadOnlyList<string> ids, Folder folder) =>
-        RunAsync(Loc.Format("MailAct_MovedTo", folder.Name), [MailCommand.Move(ids, folder.Id)]);
+    public Task Move(IReadOnlyList<string> ids, Folder folder)
+    {
+        if (ids.Count == 0) return Task.CompletedTask;
+        RememberMoveTarget(folder.Id);
+        // Another mailbox: the Hub copies the mail there and trashes the originals. No undo for that (web actions.move).
+        var across = ids.Any(id => Summary(id) is { } t && !t.MailboxIds.Contains(folder.MailboxId));
+        return across
+            ? RunAsync(Loc.Format("MailAct_MovedAcross", folder.Name, _s.State.Mailbox(folder.MailboxId)?.Email ?? ""), [MailCommand.Move(ids, folder.Id)], undoable: false)
+            : RunAsync(Loc.Format("MailAct_MovedTo", folder.Name), [MailCommand.Move(ids, folder.Id)]);
+    }
 
     public Task TagThreads(IReadOnlyList<string> ids, Tag tag, bool? add = null)
     {
@@ -668,27 +676,7 @@ public sealed partial class MailPage : ICommandContext
         return sub;
     }
 
-    /// <summary>Folders grouped by mailbox (not drafts, sent, all, starred; only ones that hold mail).</summary>
-    private MenuFlyoutSubItem MoveMenu(IReadOnlyList<string> ids)
-    {
-        var sub = new MenuFlyoutSubItem { Text = Loc.Get("MailMenu_MoveTo"), Icon = Icon(Glyph.Move) };
-        AutomationProperties.SetAutomationId(sub, "MenuMove");
-        var mailboxes = ids.Select(Summary).Where(t => t is not null).SelectMany(t => t!.MailboxIds).ToHashSet();
-        foreach (var mb in _s.State.Mailboxes.Where(m => mailboxes.Count == 0 || mailboxes.Contains(m.Id)))
-        {
-            var group = new MenuFlyoutSubItem { Text = mb.Email, Icon = new FontIcon { Glyph = Glyph.Dot, Foreground = Ui.Brush(mb.Color) } };
-            foreach (var f in _s.State.FoldersOf(mb.Id).Where(f => f.Selectable && f.Role is not (FolderRoles.Drafts or FolderRoles.Sent or FolderRoles.All or FolderRoles.Starred)))
-            {
-                var f1 = f;
-                var item = Item(f.Path.Replace("/", " › ", StringComparison.Ordinal), FolderGlyph(f.Role), () => Move(ids, f1), auto: "Move-" + f.Id);
-                group.Items.Add(item);
-            }
-            if (mailboxes.Count == 1) foreach (var i in group.Items.ToList()) { group.Items.Remove(i); sub.Items.Add(i); }
-            else sub.Items.Add(group);
-        }
-        if (sub.Items.Count == 0) sub.Items.Add(new MenuFlyoutItem { Text = Loc.Get("MailMenu_NoFolder"), IsEnabled = false });
-        return sub;
-    }
+    // MoveMenu and the searchable move picker: MailPage.Folders.cs.
 
     private MenuFlyoutSubItem TagMenu(IReadOnlyList<string> ids)
     {
@@ -832,12 +820,16 @@ public sealed partial class MailPage : ICommandContext
         return null;
     }
 
-    /// <summary>Where a dragged conversation can go: a folder, Inbox, Archive, Trash, Spam, Starred, a tag.</summary>
-    private static bool CanDropOn(NavItem? n) => n is not null && (n.Kind is NavKind.Folder or NavKind.Favorite && n.Query is not null
-        || n.Key is "view:inbox" or "view:archive" or "view:trash" or "view:spam" or "view:starred" || n.Kind == NavKind.Tag);
+    /// <summary>Where a dragged conversation can go: a folder, a mailbox (its inbox), Inbox, Archive, Trash, Spam, Starred, a tag.</summary>
+    private bool CanDropOn(NavItem? n) => n is not null && (n.Kind is NavKind.Folder or NavKind.Favorite && n.Query is not null
+            && (n.FolderId is null || _s.State.Folder(n.FolderId) is not { } f || IsConversationDropTarget(f))
+        || n.Key is "view:inbox" or "view:archive" or "view:trash" or "view:spam" or "view:starred" || n.Kind is NavKind.Tag or NavKind.Mailbox);
+
+    private static bool IsConversationDropTarget(Folder f) => f.Role is not (FolderRoles.Drafts or FolderRoles.Sent or FolderRoles.All or FolderRoles.Starred);
 
     private void OnNavDragOver(object sender, DragEventArgs e)
     {
+        if (FolderDragOver(e)) return;
         var target = NavTarget(e.OriginalSource);
         if (!e.DataView.Properties.ContainsKey("postern/threads") || !CanDropOn(target))
         {
@@ -851,6 +843,7 @@ public sealed partial class MailPage : ICommandContext
 
     private async void OnNavDrop(object sender, DragEventArgs e)
     {
+        if (await FolderDropAsync(e)) return;
         var target = NavTarget(e.OriginalSource);
         if (!CanDropOn(target) || !e.DataView.Properties.TryGetValue("postern/threads", out var raw) || raw is not string list) return;
         await DropOnAsync(target!, list.Split(',', StringSplitOptions.RemoveEmptyEntries));
@@ -868,8 +861,8 @@ public sealed partial class MailPage : ICommandContext
             case "view:starred": await Star(ids, true); break;
             default:
                 if (target.Kind == NavKind.Tag && target.TagId is { } tagId && _s.State.Tag(tagId) is { } tag) await TagThreads(ids, tag, true);
-                else if (target.Kind == NavKind.Folder && target.Key.StartsWith("folder:", StringComparison.Ordinal) && _s.State.Folder(target.Key[7..]) is { } folder) await Move(ids, folder);
-                else if (target.Kind == NavKind.Favorite && target.FolderId is { } favId && _s.State.Folder(favId) is { } fav) await Move(ids, fav);
+                else if (target.Kind is NavKind.Folder or NavKind.Favorite && target.FolderId is { } folderId && _s.State.Folder(folderId) is { } folder) await DropOnFolderAsync(ids, folder);
+                else if (target.Kind == NavKind.Mailbox && target.MailboxId is { } mailboxId) await DropOnMailboxAsync(ids, mailboxId);
                 break;
         }
     }
@@ -1486,7 +1479,7 @@ public sealed partial class MailPage : ICommandContext
             case "thread.followUp": ShowMenuFor("ReaderBar", () => FollowUpMenu(ids)); break;
             case "thread.pin": await Pin(ids); break;
             case "thread.mute": await Mute(ids); break;
-            case "thread.move": ShowMenuFor("ReaderMove", () => MoveMenu(ids)); break;
+            case "thread.move": await MovePickerAsync(ids); break;
             case "thread.tag": ShowMenuFor("ReaderBar", () => TagMenu(ids)); break;
             case "thread.read": await MarkRead(ids, true); break;
             case "thread.unread": await MarkRead(ids, false); break;
