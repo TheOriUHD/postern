@@ -80,7 +80,7 @@ function useDownloadHref(a: Attachment): string | null {
   return new URL(mc.api.attachments.url(a.id, true), location.href).href;
 }
 
-function DownloadLink({ a, className, children, label }: { a: Attachment; className?: string; children: React.ReactNode; label?: string }) {
+export function DownloadLink({ a, className, children, label }: { a: Attachment; className?: string; children: React.ReactNode; label?: string }) {
   const href = useDownloadHref(a);
   return (
     <a className={className} href={href ?? undefined} download={a.filename} aria-label={label ?? t("Download {name}", { name: a.filename })} onClick={(e) => e.stopPropagation()} aria-disabled={!href}>

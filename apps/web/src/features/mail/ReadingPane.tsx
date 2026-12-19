@@ -30,9 +30,12 @@ import {
   Tag as TagIcon,
   Trash2,
   TriangleAlert,
+  UserRound,
+  WandSparkles,
   X,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { desktop } from "../../app/client";
 import { useCollection, useDateFormat, useHasCapability, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useThread, useThreadMessages } from "../../app/hooks";
 import { useMC } from "../../app/session";
@@ -51,6 +54,8 @@ import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { MailBody, TextBody } from "./MailBody";
+import { PersonCardBody, PersonTrigger } from "./PersonCard";
+import { ReactButton, ReactionChips, ReadReceiptBanner } from "./Reactions";
 
 export function ReadingPane({ threadId }: { threadId: ID | null }) {
   if (!threadId) return <ReadingPlaceholder />;
@@ -86,6 +91,29 @@ function ReadingPlaceholder() {
         </dl>
       </div>
     </section>
+  );
+}
+
+/** "to Ana, Ben +2", each name opening the person card. */
+function RecipientsLinks({ m, me }: { m: Message; me: string[] }) {
+  const all = [...m.to, ...m.cc];
+  if (!all.length) return <>{t("to undisclosed recipients")}</>;
+  const opts = { me, meLabel: t("me") };
+  const shown = all.slice(0, 3);
+  const names = shown.map((a, i) => (
+    <span key={a.email}>
+      {i > 0 && ", "}
+      {me.includes(a.email.toLowerCase()) ? displayName(a, opts) : <PersonTrigger address={a}>{displayName(a, opts)}</PersonTrigger>}
+    </span>
+  ));
+  const [before, after] = t("to {names}", { names: "\u0000" }).split("\u0000");
+  return (
+    <>
+      {before}
+      {names}
+      {all.length > 3 ? ` +${all.length - 3}` : ""}
+      {after}
+    </>
   );
 }
 
@@ -193,7 +221,9 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
   const kReplyAll = useShortcutKeys("thread.replyAll");
   const kForward = useShortcutKeys("thread.forward");
   const { body, error, retry, loadImages, loadingImages } = useBody(m.id, expanded);
+  const canReact = useHasCapability("reactions");
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
   const [hasQuote, setHasQuote] = useState(false);
   const fromMe = me.includes(m.from.email.toLowerCase());
@@ -229,12 +259,18 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
       <Avatar address={m.from} size={34} />
       <span className="msg-who">
         <span className="msg-from">
-          <span className="msg-name">{name}</span>
+          {isLast && !fromMe ? (
+            <PersonTrigger address={m.from} className="msg-name">
+              {name}
+            </PersonTrigger>
+          ) : (
+            <span className="msg-name">{name}</span>
+          )}
           {vip && <Crown className="msg-vip" role="img" aria-label={t("VIP")} />}
           {m.from.name && <span className="msg-email">{m.from.email}</span>}
         </span>
         <span className="msg-to">
-          <span className="msg-to-names">{recipientsLine(m, me)}</span>
+          <span className="msg-to-names">{isLast ? <RecipientsLinks m={m} me={me} /> : recipientsLine(m, me)}</span>
           {mailbox && (
             <span className="msg-via" style={{ "--dot": mailbox.color } as React.CSSProperties}>
               <span className="dot" /> {mailbox.email}
@@ -266,6 +302,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           <time className="msg-date tabular" dateTime={m.date}>
             {fmt.full(m.date)}
           </time>
+          {canReact && !fromMe && !m.listUnsubscribe && <ReactButton m={m} gmail={mailbox?.provider === "gmail"} />}
           <IconButton size="sm" label={isLast ? t("Reply") : t("Reply to this message")} keys={isLast ? kReply : undefined} onClick={() => reply("reply")}>
             <Reply />
           </IconButton>
@@ -292,6 +329,11 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
               <MenuItem icon={<Copy />} onSelect={() => void copyWithToast(formatAddress(m.from), t("Address copied"))}>
                 {t("Copy sender address")}
               </MenuItem>
+              {!fromMe && (
+                <MenuItem icon={<UserRound />} onSelect={() => setAboutOpen(true)}>
+                  {t("About {name}", { name })}
+                </MenuItem>
+              )}
               {!fromMe && (
                 <MenuItem icon={<Crown />} onSelect={() => actions.vip(m.from.email, !vip)}>
                   {vip ? t("Remove from VIPs") : t("Mark sender as VIP")}
@@ -334,6 +376,8 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
       )}
 
       {m.invite && <InviteCard invite={m.invite} messageId={m.id} />}
+
+      {!fromMe && <ReadReceiptBanner m={m} body={body} />}
 
       {body?.remoteContent === "blocked" && (
         <div className="banner remote-banner">
@@ -402,8 +446,12 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
         )}
       </div>
 
+      <ReactionChips m={m} me={me} />
       <AttachmentList attachments={m.attachments} hasInvite={!!m.invite} />
       <SourceDialog open={sourceOpen} onOpenChange={setSourceOpen} messageId={m.id} />
+      <Dialog open={aboutOpen} onOpenChange={setAboutOpen} title={name}>
+        {aboutOpen && <PersonCardBody address={m.from} onDone={() => setAboutOpen(false)} />}
+      </Dialog>
     </article>
   );
 });
@@ -485,6 +533,7 @@ const isDone = (s: { loaded: boolean; nextCursor: string | null }) => s.loaded &
 function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
   const mc = useMC();
   const actions = useThreadActions();
+  const canCleanUp = useHasCapability("threadCleanup");
   const route = useMailRoute();
   const folders = useCollection("folder");
   const counts = useSingleton("counts");
@@ -534,6 +583,31 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
     });
   };
   const snoozed = !!thread.snoozedUntil && Date.parse(thread.snoozedUntil) > Date.now();
+  /** Conversation clean up: messages whose text is quoted later go to Trash, after a look and a yes. */
+  const cleanUp = async () => {
+    let found: ID[];
+    try {
+      found = (await mc.api.threads.cleanup(thread.id, true)).messageIds;
+    } catch (e) {
+      toast.error(t("Couldn't clean up the conversation. {reason}", { reason: errorText(e) }));
+      return;
+    }
+    if (!found.length) {
+      toast(t("Nothing to clean up — every message has text that isn't quoted later."));
+      return;
+    }
+    confirm({
+      title: plural(found.length, "Move {n} message to Trash?", "Move {n} messages to Trash?"),
+      description: t("Their text is quoted in later messages."),
+      confirmLabel: t("Move to Trash"),
+      done: plural(found.length, "{n} message moved to Trash.", "{n} messages moved to Trash."),
+      run: async () => {
+        await mc.api.threads.cleanup(thread.id);
+        for (const id of found) mc.store.remove("message", id);
+        await mc.loadThread(thread.id).catch(() => undefined);
+      },
+    });
+  };
   const deleteForever = () =>
     confirm({
       title: t("Delete this conversation forever?"),
@@ -595,6 +669,11 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
           <MenuItem icon={<BellOff />} right={k.mute ? <Keys keys={k.mute} /> : undefined} onSelect={() => actions.mute(ids)}>
             {thread.muted ? t("Unmute") : t("Mute conversation")}
           </MenuItem>
+          {canCleanUp && thread.messageCount >= 3 && !inTrash && (
+            <MenuItem icon={<WandSparkles />} onSelect={() => void cleanUp()}>
+              {t("Clean up conversation")}
+            </MenuItem>
+          )}
           <MenuSep />
           {inSpam ? (
             <MenuItem icon={<Inbox />} onSelect={() => actions.spam(ids, false)}>
@@ -636,6 +715,20 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
       {confirmDialog}
     </div>
   );
+}
+
+const NO_MESSAGES: readonly Message[] = [];
+const visibleCache = new WeakMap<readonly Message[], readonly Message[]>();
+/** Reaction mails are shown as chips on the message they react to, not as messages of their own. */
+function visibleMessages(list: readonly Message[] | undefined): readonly Message[] {
+  if (!list) return NO_MESSAGES;
+  let out = visibleCache.get(list);
+  if (!out) {
+    const shown = list.filter((m) => !m.isReaction);
+    out = shown.length ? shown : list;
+    visibleCache.set(list, out);
+  }
+  return out;
 }
 
 const NO_IDS: readonly ID[] = [];
@@ -793,8 +886,8 @@ function ThreadView({ threadId }: { threadId: ID }) {
   }
 
   const exp = expanded ?? new Set<ID>();
-  const list = messages ?? [];
-  const ids = messageIds(messages);
+  const list = visibleMessages(messages);
+  const ids = messageIds(list);
 
   // Long runs of read messages fold into "N earlier messages".
   const rendered: Rendered[] = [];
