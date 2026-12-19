@@ -93,14 +93,14 @@ final class AppLock {
                 asking = nil
             }
             do {
-                if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Postern") {
+                if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Unlock Postern")) {
                     locked = false
                     covered = false
                     show()
                 }
             } catch let e as LAError where [.userCancel, .systemCancel, .appCancel].contains(e.code) {
             } catch {
-                problem = "That didn’t work. Try again."
+                problem = String(localized: "That didn’t work. Try again.")
             }
         }
     }
@@ -112,7 +112,7 @@ final class AppLock {
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return false }
         authenticating = true
         defer { authenticating = false }
-        let ok = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: on ? "Turn on App Lock" : "Turn off App Lock")) ?? false
+        let ok = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: on ? String(localized: "Turn on App Lock") : String(localized: "Turn off App Lock"))) ?? false
         if ok {
             set(on)
             locked = false

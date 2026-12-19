@@ -31,11 +31,11 @@ struct AccountPane: View {
     private var profileDirty: Bool { name.trimmingCharacters(in: .whitespaces) != (user?.name ?? "") || emailChanged }
     private var emailProblem: String? {
         let e = email.trimmingCharacters(in: .whitespaces)
-        return emailChanged && !e.isEmpty && !SettingsEmail.isValid(e) ? "Enter a full email address, like you@example.com." : nil
+        return emailChanged && !e.isEmpty && !SettingsEmail.isValid(e) ? String(localized: "Enter a full email address, like you@example.com.") : nil
     }
     private var passwordProblem: String? {
-        if !newPassword.isEmpty && newPassword.count < 10 { return "Use at least 10 characters." }
-        if !confirmPassword.isEmpty && confirmPassword != newPassword { return "The two new passwords don't match." }
+        if !newPassword.isEmpty && newPassword.count < 10 { return String(localized: "Use at least 10 characters.") }
+        if !confirmPassword.isEmpty && confirmPassword != newPassword { return String(localized: "The two new passwords don't match.") }
         return nil
     }
 
@@ -52,7 +52,7 @@ struct AccountPane: View {
                         Text(user?.name.isEmpty == false ? user!.name : (user?.email ?? "")).font(.title3.weight(.semibold))
                         Text(user?.email ?? "").foregroundStyle(.secondary)
                         HStack(spacing: 6) {
-                            if user?.isAdmin == true { SettingsChip(text: "Hub admin", tint: .brand) }
+                            if user?.isAdmin == true { SettingsChip(text: String(localized: "Hub admin"), tint: .brand) }
                             if let d = user?.createdAt { Text("Member since \(d.formatted(.dateTime.month(.wide).year()))").font(.caption).foregroundStyle(.secondary) }
                         }
                     }
@@ -139,15 +139,15 @@ struct AccountPane: View {
             Text("Mail stored on this Mac is deleted. Your mail stays on your mail servers and your settings stay on your Hub.")
         }
         .sheet(isPresented: $deleting) {
-            SettingsPasswordPrompt(title: "Delete your account?",
-                           message: "This can't be undone. Your mailboxes, rules, settings and devices are removed from this Hub. Enter your password to confirm.",
-                           confirm: "Delete Account", destructive: true) { pw in
+            SettingsPasswordPrompt(title: String(localized: "Delete your account?"),
+                           message: String(localized: "This can't be undone. Your mailboxes, rules, settings and devices are removed from this Hub. Enter your password to confirm."),
+                           confirm: String(localized: "Delete Account"), destructive: true) { pw in
                 do {
                     try await store.api.deleteAccount(password: pw)
                     await session.signOut()
                     return nil
                 } catch {
-                    return SettingsErrorText.describe(error, fallback: "Your account wasn't deleted. Try again.")
+                    return SettingsErrorText.describe(error, fallback: String(localized: "Your account wasn't deleted. Try again."))
                 }
             }
         }
@@ -167,7 +167,7 @@ struct AccountPane: View {
 
     private func saveProfile() {
         profileSaved = false
-        profile.run(fallback: "Your profile wasn't saved. Try again.") {
+        profile.run(fallback: String(localized: "Your profile wasn't saved. Try again.")) {
             let n = name.trimmingCharacters(in: .whitespaces)
             let e = email.trimmingCharacters(in: .whitespaces)
             let u = try await store.api.updateAccount(name: n != user?.name ? n : nil,
@@ -180,7 +180,7 @@ struct AccountPane: View {
 
     private func changePassword() {
         passwordChanged = false
-        password.run(fallback: "Your password wasn't changed. Try again.") {
+        password.run(fallback: String(localized: "Your password wasn't changed. Try again.")) {
             try await store.api.changePassword(current: currentPassword, new: newPassword)
             currentPassword = ""; newPassword = ""; confirmPassword = ""
             passwordChanged = true
@@ -188,7 +188,7 @@ struct AccountPane: View {
     }
 
     private func exportData() {
-        export.run(fallback: "The export couldn't be made. Try again.") {
+        export.run(fallback: String(localized: "The export couldn't be made. Try again.")) {
             let data = try await store.api.exportAccount()
             let day = Date().formatted(.iso8601.year().month().day())
             try SettingsFiles.save(data, suggestedName: "postern-export-\(day).json", type: .json)
@@ -249,7 +249,7 @@ struct SecurityPane: View {
                         HStack {
                             Image(systemName: "person.badge.key.fill").foregroundStyle(.secondary)
                             VStack(alignment: .leading) {
-                                Text(p.name.isEmpty ? "Passkey" : p.name)
+                                Text(p.name.isEmpty ? String(localized: "Passkey") : p.name)
                                 Text("Added \(SettingsDate.short(p.createdAt)) · Last used \(SettingsDate.relative(p.lastUsedAt))")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
@@ -305,26 +305,26 @@ struct SecurityPane: View {
         }
         .sheet(isPresented: $settingUp) { TotpSetupSheet() }
         .sheet(isPresented: $turningOff) {
-            SettingsPasswordPrompt(title: "Turn off two-step sign-in?",
-                           message: "Signing in will only ask for your password. Your recovery codes stop working.",
-                           confirm: "Turn Off", destructive: true) { pw in
+            SettingsPasswordPrompt(title: String(localized: "Turn off two-step sign-in?"),
+                           message: String(localized: "Signing in will only ask for your password. Your recovery codes stop working."),
+                           confirm: String(localized: "Turn Off"), destructive: true) { pw in
                 do {
                     try await store.api.totpDisable(password: pw)
                     await store.load()
                     await load()
                     return nil
-                } catch { return SettingsErrorText.describe(error, fallback: "Two-step sign-in is still on. Try again.") }
+                } catch { return SettingsErrorText.describe(error, fallback: String(localized: "Two-step sign-in is still on. Try again.")) }
             }
         }
         .confirmationDialog("Remove this passkey?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { p in
             Button("Remove", role: .destructive) {
-                action.run(fallback: "The passkey wasn't removed. Try again.") {
+                action.run(fallback: String(localized: "The passkey wasn't removed. Try again.")) {
                     try await store.api.deletePasskey(p.id)
                     await load()
                 }
             }
         } message: { p in
-            Text("\(p.name.isEmpty ? "This passkey" : p.name) can't be used to sign in any more.")
+            Text("\(p.name.isEmpty ? String(localized: "This passkey") : p.name) can't be used to sign in any more.")
         }
     }
 
@@ -363,7 +363,7 @@ struct TotpSetupSheet: View {
                 .padding(12)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
-                    SettingsCopyButton(text: recovery.joined(separator: "\n"), label: "Copy Codes")
+                    SettingsCopyButton(text: recovery.joined(separator: "\n"), label: String(localized: "Copy Codes"))
                     Spacer()
                     Button("I Saved Them") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
@@ -409,7 +409,7 @@ struct TotpSetupSheet: View {
 
     private func confirm() {
         guard code.count == 6 else { return }
-        action.run(fallback: "That code didn't work. Check the time on your phone and try the newest code.") {
+        action.run(fallback: String(localized: "That code didn't work. Check the time on your phone and try the newest code.")) {
             let r = try await store.api.totpEnable(code: code)
             recovery = r.recoveryCodes
             await store.load()

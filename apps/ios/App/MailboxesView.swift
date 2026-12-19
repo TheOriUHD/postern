@@ -15,7 +15,7 @@ struct MailboxesView: View {
                 Section {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
-                            FilterChip(title: "All mailboxes", selected: space == nil) { space = nil }
+                            FilterChip(title: String(localized: "All mailboxes"), selected: space == nil) { space = nil }
                             ForEach(store.spaces) { s in
                                 FilterChip(title: s.name, color: Color(hex: s.color), selected: space == s.id) {
                                     space = s.id
@@ -36,8 +36,8 @@ struct MailboxesView: View {
                         row(.view(v.id), v.title, v.symbol, count: ["inbox", "starred", "snoozed", "followups", "screener"].contains(v.id) ? store.counts.unread(view: v.id) : 0)
                     }
                     if v.id == "sent" {
-                        row(.drafts, "Drafts", "doc.text", count: store.drafts.count)
-                        row(.scheduled, "Scheduled", "clock.arrow.circlepath", count: store.pendingOutbox.count)
+                        row(.drafts, String(localized: "Drafts"), "doc.text", count: store.drafts.count)
+                        row(.scheduled, String(localized: "Scheduled"), "clock.arrow.circlepath", count: store.pendingOutbox.count)
                     }
                 }
             }
@@ -109,11 +109,11 @@ struct MailboxesView: View {
 
     private func subtitle(_ m: Mailbox) -> String {
         switch m.status {
-        case .authError: m.statusMessage ?? "Sign in again"
-        case .degraded: m.statusMessage ?? "Having trouble connecting"
-        case .backfilling: "Downloading \(Int(m.backfillProgress * 100)) %"
-        case .connecting: "Connecting…"
-        case .paused: "Paused"
+        case .authError: m.statusMessage ?? String(localized: "Sign in again")
+        case .degraded: m.statusMessage ?? String(localized: "Having trouble connecting")
+        case .backfilling: String(localized: "Downloading \(Int(m.backfillProgress * 100)) %")
+        case .connecting: String(localized: "Connecting…")
+        case .paused: String(localized: "Paused")
         default: m.providerLabel
         }
     }

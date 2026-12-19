@@ -101,7 +101,7 @@ struct PairingApprovalView: View {
     private var clientName: String {
         switch request.client {
         case "ios": "iOS"
-        case "android": "Android"
+        case "android": String(localized: "Android")
         case "desktop": String(localized: "Desktop app")
         default: String(localized: "Web browser")
         }
@@ -127,7 +127,7 @@ struct PairingApprovalView: View {
                     needPassword = true
                     return
                 }
-                self.error = SettingsErrorText.describe(error, fallback: approve ? "Couldn't approve the sign-in." : "Couldn't deny the sign-in.")
+                self.error = SettingsErrorText.describe(error, fallback: approve ? String(localized: "Couldn't approve the sign-in.") : String(localized: "Couldn't deny the sign-in."))
             }
         }
     }

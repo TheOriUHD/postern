@@ -8,6 +8,7 @@ options:
     macOS: "15.0"
   createIntermediateGroups: true
   developmentLanguage: en
+  knownRegions: [en, de]
   groupSortPosition: top
 
 # Debug: development (sandboxed, with the updater for its tests). Release: the App Store build
@@ -43,6 +44,10 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
     ENABLE_MODULE_VERIFIER: NO
+    # String Catalogs: the compiler extracts Swift strings into Localizable.xcstrings (en source, de).
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: NO
 
 targets:
   Postern:

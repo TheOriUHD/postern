@@ -5,19 +5,19 @@ import UIKit
 extension AccountsMailbox.Notify {
     var choiceLabel: String {
         switch self {
-        case .default: "Use global setting"
-        case .all: "All new mail"
-        case .vip: "VIPs only"
-        case .none: "Off"
+        case .default: String(localized: "Use global setting")
+        case .all: String(localized: "All new mail")
+        case .vip: String(localized: "VIPs only")
+        case .none: String(localized: "Off")
         }
     }
 
     var rowValue: String {
         switch self {
-        case .default: "Global"
-        case .all: "All"
+        case .default: String(localized: "Global")
+        case .all: String(localized: "All")
         case .vip: "VIPs"
-        case .none: "Off"
+        case .none: String(localized: "Off")
         }
     }
 }
@@ -122,7 +122,7 @@ struct NotificationSettings: View {
                 store.noteDeviceSettings(try await store.api.updateSettings(.device("notifications", .bool(on))).device)
                 if on { await push.enable(store, prompt: true) } else { await push.disable(store) }
             } catch {
-                model.report("That couldn’t be saved. Try again.")
+                model.report(String(localized: "That couldn’t be saved. Try again."))
             }
         }
     }

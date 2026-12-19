@@ -61,7 +61,7 @@ struct ConversationView: View {
         }
         .alert("Unsubscribe from \(unsubscribing?.displayName ?? "")?", isPresented: Binding(get: { unsubscribing != nil }, set: { if !$0 { unsubscribing = nil } }), presenting: unsubscribing) { sender in
             Button("Unsubscribe", role: .destructive) {
-                model.act([.unsubscribe(threadId: detail.threadId)], note: "Asked \(sender.displayName) to stop")
+                model.act([.unsubscribe(threadId: detail.threadId)], note: String(localized: "Asked \(sender.displayName) to stop"))
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
@@ -74,7 +74,7 @@ struct ConversationView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(thread?.subject.isEmpty == false ? thread!.subject : "(no subject)")
+            Text(thread?.subject.isEmpty == false ? thread!.subject : String(localized: "(no subject)"))
                 .font(.title2.bold())
                 .textSelection(.enabled)
             if let thread {
@@ -85,8 +85,8 @@ struct ConversationView: View {
                     ForEach(thread.tagIds, id: \.self) { id in
                         if let t = store.tag(id) { Chip(text: t.name, color: Color(hex: t.color)) }
                     }
-                    if let d = thread.snoozedUntil { Chip(text: "Snoozed until \(MailDate.long(d))", color: .purple, symbol: "clock") }
-                    if let d = thread.followUpAt { Chip(text: "Follow up \(MailDate.long(d))", color: .orange, symbol: "bell") }
+                    if let d = thread.snoozedUntil { Chip(text: String(localized: "Snoozed until \(MailDate.long(d))"), color: .purple, symbol: "clock") }
+                    if let d = thread.followUpAt { Chip(text: String(localized: "Follow up \(MailDate.long(d))"), color: .orange, symbol: "bell") }
                 }
             }
         }
@@ -121,7 +121,7 @@ struct ConversationView: View {
                     Section {
                         Button(thread.isVip ? "Remove from VIPs" : "Add to VIPs", systemImage: thread.isVip ? "crown.fill" : "crown") {
                             model.act([.senderVIP(email: sender.email, vip: !thread.isVip)],
-                                      note: thread.isVip ? "\(sender.displayName) is no longer a VIP" : "\(sender.displayName) is a VIP now")
+                                      note: thread.isVip ? String(localized: "\(sender.displayName) is no longer a VIP") : String(localized: "\(sender.displayName) is a VIP now"))
                         }
                         if blocked {
                             Button("Unblock \(sender.displayName)", systemImage: "hand.raised.slash") { setBlocked(sender, false) }
@@ -154,7 +154,7 @@ struct ConversationView: View {
 
     private func setBlocked(_ sender: Address, _ value: Bool) {
         blocked = value
-        model.act([.senderBlock(email: sender.email, blocked: value)], note: "\(value ? "Blocked" : "Unblocked") \(sender.email)")
+        model.act([.senderBlock(email: sender.email, blocked: value)], note: "\(value ? String(localized: "Blocked") : String(localized: "Unblocked")) \(sender.email)")
     }
 
     /// Downloads an attachment and shows it in Quick Look.
@@ -173,7 +173,7 @@ struct ConversationView: View {
                 try data.write(to: url)
                 preview = url
             } catch {
-                model.toasts.show("Couldn’t open the attachment: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Couldn’t open the attachment: \(error.localizedDescription)"))
             }
         }
     }
@@ -229,7 +229,7 @@ private struct MessageView: View {
                 }
                 MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin) {
                     let email = message.from.email
-                    model.act([.senderAllowImages(email: email, allow: true)], note: "Pictures from \(message.from.displayName) will load from now on")
+                    model.act([.senderAllowImages(email: email, allow: true)], note: String(localized: "Pictures from \(message.from.displayName) will load from now on"))
                     detail.loadRemoteImages(message.id)
                 }
                 attachments
@@ -243,7 +243,7 @@ private struct MessageView: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(message.isDraft ? "Draft" : message.from.displayName)
+                    Text(message.isDraft ? String(localized: "Draft") : message.from.displayName)
                         .fontWeight(message.seen ? .semibold : .bold)
                         .foregroundStyle(message.isDraft ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                         .lineLimit(1)
@@ -251,7 +251,7 @@ private struct MessageView: View {
                     if !message.attachments.isEmpty { Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary) }
                     Text(MailDate.short(message.date)).font(.footnote).foregroundStyle(.secondary)
                 }
-                Text(expanded ? "to \((message.to + message.cc).map(\.displayName).joined(separator: ", "))" : message.snippet)
+                Text(expanded ? String(localized: "to \((message.to + message.cc).map(\.displayName).joined(separator: ", "))") : message.snippet)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -262,10 +262,10 @@ private struct MessageView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            line("From", [message.from])
+            line(String(localized: "From"), [message.from])
             line("To", message.to)
             line("Cc", message.cc)
-            line("Bcc", message.bcc)
+            line(String(localized: "Bcc"), message.bcc)
             Text(MailDate.long(message.date))
         }
         .font(.footnote)

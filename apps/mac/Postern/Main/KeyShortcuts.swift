@@ -339,7 +339,7 @@ struct ShortcutsHelp: View {
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], spacing: 18) {
                     ForEach(SettingsShortcuts.groups, id: \.self) { g in
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(g).font(.headline)
+                            Text(SettingsShortcuts.groupTitle(g)).font(.headline)
                             ForEach(SettingsShortcuts.all.filter { $0.group == g }) { d in
                                 HStack {
                                     Text(d.label).font(.callout)

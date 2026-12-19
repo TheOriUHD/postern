@@ -165,11 +165,11 @@ struct WelcomeView: View {
             if case .server(let status, _, _) = e, status == 404 {
                 problem = Problem(title: String(localized: "No Postern Hub at this address"), detail: String(localized: "Check the address and try again."))
             } else {
-                problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? "the Hub")"), detail: e.localizedDescription)
+                problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? String(localized: "the Hub"))"), detail: e.localizedDescription)
             }
             return
         } catch {
-            problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? "the Hub")"), detail: error.localizedDescription)
+            problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? String(localized: "the Hub"))"), detail: error.localizedDescription)
             return
         }
 

@@ -23,7 +23,7 @@ struct PosternApp: App {
                         pendingMailto = link
                     } else if let link = PairingLink(url) {
                         if case .signedOut = session.phase { pendingPairing = link }
-                        else if !session.isDemo { toasts.show("Sign out first to connect to another Hub.") }
+                        else if !session.isDemo { toasts.show(String(localized: "Sign out first to connect to another Hub.")) }
                         else { session.leaveDemo(); pendingPairing = link }
                     }
                 }

@@ -14,8 +14,8 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
         switch self {
         case .server(_, _, let message): message
         case .transport(let m): m
-        case .decoding(let m): "Unexpected answer: \(m)"
-        case .gateway: "An access gateway in front of the Hub turned this request away."
+        case .decoding(let m): String(localized: "Unexpected answer: \(m)")
+        case .gateway: String(localized: "An access gateway in front of the Hub turned this request away.")
         }
     }
 
@@ -111,7 +111,7 @@ public final class APIClient: Sendable {
         } catch {
             throw APIError.transport(error.localizedDescription)
         }
-        guard let http = response as? HTTPURLResponse else { throw APIError.transport("No HTTP answer") }
+        guard let http = response as? HTTPURLResponse else { throw APIError.transport(String(localized: "No HTTP answer")) }
         if (300...399).contains(http.statusCode) {
             // The API never redirects; a redirect is a gateway's sign-in page.
             throw APIError.gateway
@@ -170,7 +170,7 @@ public final class APIClient: Sendable {
         let batch = Batch(commands: commands.map { $0.json(id: UUID().uuidString.lowercased()) })
         let result: CommandBatchResult = try await send("POST", "/api/v1/commands", json: batch)
         if let failed = result.results.first(where: { !$0.ok }) {
-            throw APIError.server(status: 200, code: failed.error?.code ?? "internal", message: failed.error?.message ?? "The change couldn't be made.")
+            throw APIError.server(status: 200, code: failed.error?.code ?? "internal", message: failed.error?.message ?? String(localized: "The change couldn't be made."))
         }
         return result
     }

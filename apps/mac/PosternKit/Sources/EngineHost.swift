@@ -20,10 +20,10 @@ public enum EngineError: Error, LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .signedOut: "Your Hub signed \(EngineHost.thisDevice) out."
-        case .startFailed(let m): "The mail engine couldn't start: \(m)"
-        case .badAnswer(let m): "The mail engine gave an unexpected answer (\(m))."
-        case .notLinked: "This build doesn't include the mail engine."
+        case .signedOut: String(localized: "Your Hub signed \(EngineHost.thisDevice) out.")
+        case .startFailed(let m): String(localized: "The mail engine couldn't start: \(m)")
+        case .badAnswer(let m): String(localized: "The mail engine gave an unexpected answer (\(m)).")
+        case .notLinked: String(localized: "This build doesn't include the mail engine.")
         }
     }
 }
@@ -120,9 +120,9 @@ public enum EngineHost {
     /// How the sign-in messages name the device the app runs on.
     public static var thisDevice: String {
         #if os(macOS)
-        "this Mac"
+        String(localized: "this Mac", comment: "Fills 'Your Hub signed %@ out.' (accusative in German: diesen Mac)")
         #else
-        "this device"
+        String(localized: "this device", comment: "Fills 'Your Hub signed %@ out.' (accusative in German: dieses Gerät)")
         #endif
     }
 

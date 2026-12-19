@@ -41,7 +41,7 @@ struct ComposeSheet: View {
                     }
                     if showCc || !model.cc.isEmpty || !model.bcc.isEmpty {
                         RecipientField(label: "Cc", store: mail.store, addresses: $model.cc, text: $model.typedCc, commit: { model.commit(\.typedCc, into: \.cc) }, focus: $addressFocus, field: .cc) { EmptyView() }
-                        RecipientField(label: "Bcc", store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $addressFocus, field: .bcc) { EmptyView() }
+                        RecipientField(label: String(localized: "Bcc"), store: mail.store, addresses: $model.bcc, text: $model.typedBcc, commit: { model.commit(\.typedBcc, into: \.bcc) }, focus: $addressFocus, field: .bcc) { EmptyView() }
                     }
                     from
                     TextField("Subject", text: $model.subject)
@@ -114,7 +114,7 @@ struct ComposeSheet: View {
                 for (i, item) in items.enumerated() {
                     guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
                     let type = item.supportedContentTypes.first
-                    let kind = type?.conforms(to: .movie) == true ? "Video" : "Photo"
+                    let kind = type?.conforms(to: .movie) == true ? String(localized: "Video") : String(localized: "Photo")
                     model.attach(data: data, filename: "\(kind) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")", contentType: type?.preferredMIMEType)
                 }
             }
@@ -124,12 +124,12 @@ struct ComposeSheet: View {
                 Group {
                     switch kind {
                     case .sendLater:
-                        TimeList(title: "Send Later", presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : "Send Now Instead") {
+                        TimeList(title: String(localized: "Send Later"), presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : String(localized: "Send Now Instead")) {
                             model.sendAt = $0
                             scheduling = nil
                         }
                     case .followUp:
-                        TimeList(title: "Remind Me If No Reply", presets: TimePresets.followUp(), remove: model.followUpAt == nil ? nil : "Remove Reminder") {
+                        TimeList(title: String(localized: "Remind Me If No Reply"), presets: TimePresets.followUp(), remove: model.followUpAt == nil ? nil : String(localized: "Remove Reminder")) {
                             model.followUpAt = $0
                             scheduling = nil
                         }
@@ -189,7 +189,7 @@ struct ComposeSheet: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(model.identity?.email ?? "Choose").lineLimit(1)
+                        Text(model.identity?.email ?? String(localized: "Choose")).lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down").font(.caption2)
                     }
                 }
@@ -203,8 +203,8 @@ struct ComposeSheet: View {
     @ViewBuilder
     private var notices: some View {
         Group {
-            if let d = model.sendAt { Chip(text: "Sends \(MailDate.long(d))", color: .accentColor, symbol: "clock") }
-            if let d = model.followUpAt { Chip(text: "Reminds you \(MailDate.long(d)) if nobody replies", color: .orange, symbol: "bell") }
+            if let d = model.sendAt { Chip(text: String(localized: "Sends \(MailDate.long(d))"), color: .accentColor, symbol: "clock") }
+            if let d = model.followUpAt { Chip(text: String(localized: "Reminds you \(MailDate.long(d)) if nobody replies"), color: .orange, symbol: "bell") }
             if model.hasFormatting {
                 Text("This draft has formatting. Changing the text here turns it into plain text.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -254,7 +254,7 @@ struct ComposeSheet: View {
                 .confirmationDialog("Keep this draft?", isPresented: $confirmDiscard, titleVisibility: .hidden) {
                     Button("Save Draft") {
                         Task {
-                            if await model.closeAndKeep() { toasts.show("Saved to Drafts") }
+                            if await model.closeAndKeep() { toasts.show(String(localized: "Saved to Drafts")) }
                             dismiss()
                         }
                     }
@@ -301,19 +301,19 @@ struct ComposeSheet: View {
             dismiss()
             if item.isUndoWindow {
                 let mail = mail
-                toasts.show("Sending…", undo: {
+                toasts.show(String(localized: "Sending…"), undo: {
                     Task {
                         do {
                             let draft = try await mail.store.api.cancelOutbox(item.id)
                             mail.store.noteDraft(draft)
                             mail.open(draft: draft.id)
                         } catch {
-                            mail.toasts.show("Too late, it was already sent.")
+                            mail.toasts.show(String(localized: "Too late, it was already sent."))
                         }
                     }
                 }, seconds: Double(mail.store.settings.undoSendSeconds))
             } else {
-                toasts.show("Will send \(MailDate.long(item.sendAt))")
+                toasts.show(String(localized: "Will send \(MailDate.long(item.sendAt))"))
             }
         }
     }

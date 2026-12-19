@@ -130,8 +130,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         center.delegate = self
         center.setNotificationCategories([
             UNNotificationCategory(identifier: PushCenter.category, actions: [
-                UNNotificationAction(identifier: "archive", title: "Archive"),
-                UNNotificationAction(identifier: "markRead", title: "Mark as Read"),
+                UNNotificationAction(identifier: "archive", title: String(localized: "Archive")),
+                UNNotificationAction(identifier: "markRead", title: String(localized: "Mark as Read")),
             ], intentIdentifiers: []),
         ])
         return true
@@ -149,8 +149,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         guard session.saved != nil, !session.isDemo else { return .noData }
         if await session.wakeToUnlock() { return .newData }
         let c = UNMutableNotificationContent()
-        c.title = "Your mail is locked"
-        c.body = "Open Postern to unlock your mail."
+        c.title = String(localized: "Your mail is locked")
+        c.body = String(localized: "Open Postern to unlock your mail.")
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "unlock", content: c, trigger: nil))
         return .noData
     }

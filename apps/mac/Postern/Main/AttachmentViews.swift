@@ -283,7 +283,7 @@ enum Printing {
         tv.textStorage?.setAttributedString(attr)
         tv.sizeToFit()
         let op = NSPrintOperation(view: tv, printInfo: info)
-        op.jobTitle = detail.thread?.subject ?? "Mail"
+        op.jobTitle = detail.thread?.subject ?? String(localized: "Mail")
         op.showsPrintPanel = true
         if let w = NSApp.keyWindow { op.runModal(for: w, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
     }

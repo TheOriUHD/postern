@@ -44,7 +44,7 @@ private struct RuleEditorLoader: View {
             var rule: Rule?
             if let ruleId {
                 rule = try await store.api.rules().first { $0.id == ruleId }
-                if rule == nil { state = .failed("This rule was deleted."); return }
+                if rule == nil { state = .failed(String(localized: "This rule was deleted.")); return }
             }
             state = .loaded((rule, await settings))
         } catch {
@@ -127,10 +127,10 @@ struct RuleEditorView: View {
                     Text(d.mode == .live ? "Steps run on new mail." : "Nothing is changed or sent. Each step is written to the activity log as simulated.")
                         .font(.callout).foregroundStyle(.secondary)
                     if d.hasSendingStep && d.mode == .test {
-                        callout("This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live.", warn: false)
+                        callout(String(localized: "This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live."), warn: false)
                     }
                     if d.hasSendingStep && d.mode == .live {
-                        callout("This rule sends mail as soon as you save it.", warn: true)
+                        callout(String(localized: "This rule sends mail as soon as you save it."), warn: true)
                     }
                     LabeledContent("In mailboxes") {
                         mailboxChips
@@ -140,7 +140,7 @@ struct RuleEditorView: View {
                 }
 
                 Section {
-                    conditionList(\.conditions, path: "conditions", rowLabel: "Condition", addLabel: "Add a Condition")
+                    conditionList(\.conditions, path: "conditions", rowLabel: String(localized: "Condition"), addLabel: String(localized: "Add a Condition"))
                     SettingsFieldError(message: errors["conditions"])
                 } header: {
                     HStack {
@@ -158,7 +158,7 @@ struct RuleEditorView: View {
                 }
 
                 Section {
-                    conditionList(\.exceptions, path: "exceptions", rowLabel: "Exception", addLabel: "Add an Exception")
+                    conditionList(\.exceptions, path: "exceptions", rowLabel: String(localized: "Exception"), addLabel: String(localized: "Add an Exception"))
                     SettingsFieldError(message: errors["exceptions"])
                 } header: {
                     HStack {
@@ -234,7 +234,7 @@ struct RuleEditorView: View {
     private var mailboxChips: some View {
         let mbs = store.mailboxes
         return SettingsFlowLayout(spacing: 6) {
-            chip("All", on: d.mailboxIds.isEmpty, color: nil) { update { $0.mailboxIds = [] } }
+            chip(String(localized: "All"), on: d.mailboxIds.isEmpty, color: nil) { update { $0.mailboxIds = [] } }
             ForEach(mbs) { m in
                 chip(m.email, on: d.mailboxIds.contains(m.id), color: m.color) {
                     update { x in
@@ -287,7 +287,7 @@ struct RuleEditorView: View {
                                 let tags = session.store?.tags ?? []
                                 update { $0.add(RuleThen.make(ty, tagId: tags.count == 1 ? tags[0].id : nil)) }
                             } label: {
-                                Text(ty.label + (why == .terminal ? "  (only one)" : why == .conflict ? "  (conflicts)" : ""))
+                                Text(ty.label + (why == .terminal ? String(localized: "  (only one)") : why == .conflict ? String(localized: "  (conflicts)") : ""))
                             }
                             .disabled(why != nil)
                         }
@@ -318,7 +318,7 @@ struct RuleEditorView: View {
         guard !saving else { return }
         tried = true
         if !d.problems.isEmpty {
-            saveError = "The rule wasn't saved. Check the marked field."
+            saveError = String(localized: "The rule wasn't saved. Check the marked field.")
             return
         }
         saving = true
@@ -332,10 +332,10 @@ struct RuleEditorView: View {
                 let res = try await store.api.applyRule(saved.id)
                 let n = res.matched
                 if res.simulated == true {
-                    savedNote = n == 1 ? "Rule saved. It's in Test, so nothing was changed: 1 conversation you already have matches."
-                        : "Rule saved. It's in Test, so nothing was changed: \(n) conversations you already have match."
+                    savedNote = n == 1 ? String(localized: "Rule saved. It's in Test, so nothing was changed: 1 conversation you already have matches.")
+                        : String(localized: "Rule saved. It's in Test, so nothing was changed: \(n) conversations you already have match.")
                 } else {
-                    savedNote = n == 1 ? "Rule saved and applied to 1 conversation you already have." : "Rule saved and applied to \(n) conversations you already have."
+                    savedNote = n == 1 ? String(localized: "Rule saved and applied to 1 conversation you already have.") : String(localized: "Rule saved and applied to \(n) conversations you already have.")
                 }
                 try? await Task.sleep(for: .seconds(2.5))
             }
@@ -343,9 +343,9 @@ struct RuleEditorView: View {
         } catch {
             if let fe = RuleDraft.parseFieldError(error) {
                 serverErrors = [d.fieldKey(forPath: fe.path): fe.message]
-                saveError = "The rule wasn't saved. Check the marked field."
+                saveError = String(localized: "The rule wasn't saved. Check the marked field.")
             } else {
-                saveError = "The rule wasn't saved. \(SettingsErrorText.describe(error))"
+                saveError = String(localized: "The rule wasn't saved. \(SettingsErrorText.describe(error))")
             }
         }
     }
@@ -449,11 +449,11 @@ private struct RuleConditionRow: View {
                     .font(op == .regex ? .system(.body, design: .monospaced) : .body)
             }
         case .hasAttachments(let v):
-            yesNo(v, "Has attachments", "Has no attachments") { .hasAttachments($0) }
+            yesNo(v, String(localized: "Has attachments"), String(localized: "Has no attachments")) { .hasAttachments($0) }
         case .isReply(let v):
-            yesNo(v, "Is a reply", "Is not a reply") { .isReply($0) }
+            yesNo(v, String(localized: "Is a reply"), String(localized: "Is not a reply")) { .isReply($0) }
         case .isAutomated(let v):
-            yesNo(v, "Sent automatically (newsletters, notifications)", "Sent by a person") { .isAutomated($0) }
+            yesNo(v, String(localized: "Sent automatically (newsletters, notifications)"), String(localized: "Sent by a person")) { .isAutomated($0) }
         case let .size(op, kb):
             Picker("Larger or smaller", selection: Binding(get: { op }, set: { onChange(.size(op: $0, kb: kb)) })) {
                 Text("Larger than").tag(RuleSizeOp.gt)
@@ -544,7 +544,7 @@ private struct RuleStepRow: View {
             HStack(spacing: 8) {
                 Text("\(index + 1).").foregroundStyle(.tertiary).monospacedDigit()
                 Text(item.value.type.label).fontWeight(.medium)
-                if item.value.type.isSending { SettingsChip(text: "Sends mail", tint: .brand) }
+                if item.value.type.isSending { SettingsChip(text: String(localized: "Sends mail"), tint: .brand) }
                 controls
                 if !hasControls, let h = item.value.type.hint { Text(h).font(.callout).foregroundStyle(.secondary) }
                 Spacer(minLength: 0)
@@ -747,7 +747,7 @@ private struct RuleTestPanel: View {
                         Spacer()
                         if let d = m.date { Text(MailDate.short(d)).font(.caption).foregroundStyle(.secondary) }
                     }
-                    Text(m.subject.isEmpty ? "(no subject)" : m.subject).font(.callout).lineLimit(1)
+                    Text(m.subject.isEmpty ? String(localized: "(no subject)") : m.subject).font(.callout).lineLimit(1)
                     if m.matched {
                         ForEach(Array(m.actions.enumerated()), id: \.offset) { _, a in
                             Text("→ \(a.summary)" + (a.outcome == "skipped" ? " · \(a.detail ?? "skipped")" : ""))
@@ -787,9 +787,9 @@ private struct RuleTestPanel: View {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if let fe = RuleDraft.parseFieldError(error) {
                 onFieldErrors([draft.fieldKey(forPath: fe.path): fe.message])
-                self.error = "Fix the marked field to see what the rule catches."
+                self.error = String(localized: "Fix the marked field to see what the rule catches.")
             } else {
-                self.error = SettingsErrorText.describe(error, fallback: "The test didn't run. Try again.")
+                self.error = SettingsErrorText.describe(error, fallback: String(localized: "The test didn't run. Try again."))
             }
         }
         busy = false

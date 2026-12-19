@@ -106,13 +106,13 @@ private struct DefaultMailAppRow: View {
         if Self.declaresMailto {
             LabeledContent {
                 if isDefault == true {
-                    SettingsChip(text: "Postern is the default", tint: .green)
+                    SettingsChip(text: String(localized: "Postern is the default"), tint: .green)
                 } else {
                     Button("Make Default") { makeDefault() }
                 }
             } label: {
                 Text("Default mail app")
-                Text(isDefault == true ? "Email links on this Mac open in Postern." : error ?? "Open email links on this Mac in Postern.")
+                Text(isDefault == true ? String(localized: "Email links on this Mac open in Postern.") : error ?? String(localized: "Open email links on this Mac in Postern."))
             }
             .onAppear(perform: check)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in check() }
@@ -127,7 +127,7 @@ private struct DefaultMailAppRow: View {
     private func makeDefault() {
         NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "mailto") { err in
             Task { @MainActor in
-                error = err == nil ? nil : "Your Mac didn't accept the change. Set the default mail app in Mail ▸ Settings ▸ General."
+                error = err == nil ? nil : String(localized: "Your Mac didn't accept the change. Set the default mail app in Mail ▸ Settings ▸ General.")
                 check()
             }
         }
@@ -255,7 +255,7 @@ private struct AlertChannelEditor: View {
             let next = try await store.api.updateAlertChannels(input)
             onSaved(next)
             d = draft(from: next)
-            note = "Saved"
+            note = String(localized: "Saved")
             return true
         } catch {
             self.error = RuleDraft.parseFieldError(error)?.message ?? SettingsErrorText.describe(error)
@@ -277,9 +277,9 @@ private struct AlertChannelEditor: View {
         defer { busy = false }
         do {
             let r = try await store.api.testAlertChannel(kind)
-            if r.ok { note = "Test sent to \(kind.name). Check that it arrived."; error = nil } else { error = "The test didn't arrive. \(r.error ?? "")" }
+            if r.ok { note = String(localized: "Test sent to \(kind.name). Check that it arrived."); error = nil } else { error = String(localized: "The test didn't arrive. \(r.error ?? "")") }
         } catch {
-            self.error = "The test didn't arrive. \(SettingsErrorText.describe(error))"
+            self.error = String(localized: "The test didn't arrive. \(SettingsErrorText.describe(error))")
         }
     }
 }
@@ -346,8 +346,8 @@ struct ReadingPane: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.settingsNavigate) private var navigate
 
-    private let swipes: [(SettingsAccount.Swipe, String)] = [(.archive, "Archive"), (.trash, "Move to Trash"), (.read, "Mark as read or unread"),
-                                                             (.flag, "Star"), (.snooze, "Snooze"), (.none, "Nothing")]
+    private let swipes: [(SettingsAccount.Swipe, String)] = [(.archive, String(localized: "Archive")), (.trash, String(localized: "Move to Trash")), (.read, String(localized: "Mark as read or unread")),
+                                                             (.flag, String(localized: "Star")), (.snooze, String(localized: "Snooze")), (.none, String(localized: "Nothing"))]
 
     var body: some View {
         Form {
@@ -449,7 +449,7 @@ struct ShortcutsPane: View {
                 Text("Press ? on any screen to see them all. ⌘K opens the command palette.").foregroundStyle(.secondary)
             }
             ForEach(SettingsShortcuts.groups, id: \.self) { g in
-                Section(g) {
+                Section(SettingsShortcuts.groupTitle(g)) {
                     ForEach(SettingsShortcuts.all.filter { $0.group == g }) { def in row(def) }
                     ForEach(SettingsShortcuts.fixed.filter { $0.group == g }) { def in
                         LabeledContent {
@@ -711,7 +711,7 @@ struct AIPane: View {
 
     private func save() {
         saved = false
-        action.run(fallback: "The AI settings weren't saved. Try again.") {
+        action.run(fallback: String(localized: "The AI settings weren't saved. Try again.")) {
             let c = try await store.api.setAIConfig(provider: provider, model: model.isEmpty ? nil : model, baseUrl: baseUrl.isEmpty ? nil : baseUrl, apiKey: apiKey.isEmpty ? nil : apiKey)
             config = .loaded(c)
             apiKey = ""

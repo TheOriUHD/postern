@@ -96,7 +96,7 @@ struct ThreadListView: View {
         VStack(alignment: .leading, spacing: 8) {
             if store.settings.splitInbox {
                 chipRow {
-                    FilterChip(title: "All", selected: model.split == nil) { model.split = nil }
+                    FilterChip(title: String(localized: "All"), selected: model.split == nil) { model.split = nil }
                     ForEach(store.splits.filter(\.enabled)) { s in
                         let n = listCounts?.splits[s.id]?.unread ?? 0
                         FilterChip(title: n > 0 ? "\(s.name) \(n)" : s.name, selected: model.split == s.id) { model.split = s.id }
@@ -186,11 +186,11 @@ struct ThreadListView: View {
     @ViewBuilder
     private func swipeButton(_ action: String, _ t: ThreadSummary) -> some View {
         let spec: (String, String, Color)? = switch action {
-        case "archive": t.inInbox ? ("Archive", "archivebox", .green) : ("Inbox", "tray.and.arrow.down", .green)
-        case "trash": ("Trash", "trash", .red)
-        case "read": t.isUnread ? ("Read", "envelope.open", .accentColor) : ("Unread", "envelope.badge", .accentColor)
-        case "flag": (t.flagged ? "Unstar" : "Star", t.flagged ? "star.slash" : "star", .orange)
-        case "snooze": ("Snooze", "clock", .purple)
+        case "archive": t.inInbox ? (String(localized: "Archive"), "archivebox", .green) : (String(localized: "Inbox"), "tray.and.arrow.down", .green)
+        case "trash": (String(localized: "Trash"), "trash", .red)
+        case "read": t.isUnread ? (String(localized: "Read"), "envelope.open", .accentColor) : (String(localized: "Unread"), "envelope.badge", .accentColor)
+        case "flag": (t.flagged ? String(localized: "Unstar") : String(localized: "Star"), t.flagged ? "star.slash" : "star", .orange)
+        case "snooze": (String(localized: "Snooze"), "clock", .purple)
         default: nil
         }
         if let spec {
@@ -278,7 +278,7 @@ struct ThreadRow: View {
                 }
                 HStack(spacing: 6) {
                     if thread.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange) }
-                    Text(thread.subject.isEmpty ? "(no subject)" : thread.subject)
+                    Text(thread.subject.isEmpty ? String(localized: "(no subject)") : thread.subject)
                         .font(.subheadline)
                         .fontWeight(unread ? .semibold : .regular)
                         .lineLimit(1)
@@ -296,8 +296,8 @@ struct ThreadRow: View {
                 if thread.snoozedUntil != nil || thread.followUpAt != nil || !thread.tagIds.isEmpty || thread.screened {
                     Flow(spacing: 6) {
                         if let d = thread.snoozedUntil { Chip(text: MailDate.long(d), color: .purple, symbol: "clock") }
-                        if let d = thread.followUpAt { Chip(text: "Follow up \(MailDate.long(d))", color: .orange, symbol: "bell") }
-                        if thread.screened { Chip(text: "New sender", symbol: "person.crop.circle.badge.questionmark") }
+                        if let d = thread.followUpAt { Chip(text: String(localized: "Follow up \(MailDate.long(d))"), color: .orange, symbol: "bell") }
+                        if thread.screened { Chip(text: String(localized: "New sender"), symbol: "person.crop.circle.badge.questionmark") }
                         ForEach(thread.tagIds.prefix(3), id: \.self) { id in
                             if let t = store.tag(id) { Chip(text: t.name, color: Color(hex: t.color)) }
                         }
@@ -321,7 +321,7 @@ struct ThreadRow: View {
         let me = mine
         if view == "sent" {
             let to = thread.participants.filter { !me.contains($0.email.lowercased()) }.map(\.displayName)
-            return "To: \(to.isEmpty ? "me" : to.joined(separator: ", "))"
+            return String(localized: "To: \(to.isEmpty ? "me" : to.joined(separator: ", "))")
         }
         var names: [String] = []
         for a in thread.participants {

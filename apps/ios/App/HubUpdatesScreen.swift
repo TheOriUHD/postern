@@ -68,7 +68,7 @@ struct HubUpdatesScreen: View {
                 if v.canUpdateNow && !restarting {
                     Button {
                         let from = st.current
-                        run("The update didn’t start") {
+                        run(String(localized: "The update didn’t start")) {
                             let next = try await model.store.api.adminInstallUpdate()
                             installingFrom = from
                             return next
@@ -82,7 +82,7 @@ struct HubUpdatesScreen: View {
                     Link(destination: url) { Label("What’s New", systemImage: "doc.text") }
                 }
                 Button {
-                    run("Couldn’t check for updates") { try await model.store.api.adminCheckUpdates() }
+                    run(String(localized: "Couldn’t check for updates")) { try await model.store.api.adminCheckUpdates() }
                 } label: {
                     Label("Check Now", systemImage: "arrow.clockwise")
                 }
@@ -96,12 +96,12 @@ struct HubUpdatesScreen: View {
             Section {
                 if v.showAuto {
                     Toggle("Update Automatically", isOn: Binding(get: { st.auto }, set: { on in
-                        run("That wasn’t saved") { try await model.store.api.adminSetUpdates(auto: on) }
+                        run(String(localized: "That wasn’t saved")) { try await model.store.api.adminSetUpdates(auto: on) }
                     }))
                     .disabled(!st.canInstall || busy)
                 }
                 Picker("Channel", selection: Binding(get: { st.channel }, set: { c in
-                    run("That wasn’t saved") { try await model.store.api.adminSetUpdates(channel: c) }
+                    run(String(localized: "That wasn’t saved")) { try await model.store.api.adminSetUpdates(channel: c) }
                 })) {
                     Text("Stable").tag("stable")
                     Text("Beta").tag("beta")
@@ -141,7 +141,7 @@ struct HubUpdatesScreen: View {
             if let from = installingFrom {
                 if st.current != from {
                     installingFrom = nil
-                    model.report("Your Hub now runs version \(st.current).")
+                    model.report(String(localized: "Your Hub now runs version \(st.current)."))
                     // The restarted Hub hasn't read the feed yet: ask, so it says "Up to date."
                     if st.latest == nil, let checked = try? await model.store.api.adminCheckUpdates() { st = checked }
                 } else if st.state == "failed" || (st.state == "idle" && !st.available) {

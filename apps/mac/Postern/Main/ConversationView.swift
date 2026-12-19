@@ -209,10 +209,10 @@ struct ConversationView: View {
                 HStack(spacing: 8) {
                     let primary: ReplyMode = store.settings.defaultReply == .replyAll ? .replyAll : .reply
                     Button { model.reply(primary) } label: {
-                        Label(primary == .reply ? "Reply" : "Reply All", systemImage: primary == .reply ? "arrowshape.turn.up.left" : "arrowshape.turn.up.left.2")
+                        Label(primary == .reply ? "Reply" : String(localized: "Reply All"), systemImage: primary == .reply ? "arrowshape.turn.up.left" : "arrowshape.turn.up.left.2")
                     }
                     Button { model.reply(primary == .reply ? .replyAll : .reply) } label: {
-                        Label(primary == .reply ? "Reply All" : "Reply", systemImage: primary == .reply ? "arrowshape.turn.up.left.2" : "arrowshape.turn.up.left")
+                        Label(primary == .reply ? String(localized: "Reply All") : "Reply", systemImage: primary == .reply ? "arrowshape.turn.up.left.2" : "arrowshape.turn.up.left")
                     }
                     Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
                 }
@@ -385,7 +385,7 @@ struct MessageView: View {
         // "contain", not "combine": the hover bar's buttons stay reachable on their own. VoiceOver
         // also gets them as actions, since the bar only shows under the pointer.
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("\(message.from.displayName), \(MailDate.long(message.date))\(message.seen ? "" : ", unread")"))
+        .accessibilityLabel(Text("\(message.from.displayName), \(MailDate.long(message.date))\(message.seen ? "" : String(localized: ", unread"))"))
         .accessibilityIdentifier("message.header")
         .accessibilityAction { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
         .accessibilityAction(named: "Reply") { model.reply(.reply, to: message) }
@@ -593,7 +593,7 @@ struct MessageMenu: View {
     var body: some View {
         let sender = message.from.email
         Button("Reply", systemImage: "arrowshape.turn.up.left") { model.reply(.reply, to: message) }
-        Button("Reply All", systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
+        Button(String(localized: "Reply All"), systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
         Button("Forward", systemImage: "arrowshape.turn.up.right") { model.reply(.forward, to: message) }
         Divider()
         Button("Mark as Unread from Here", systemImage: "envelope.badge") { model.markUnreadFromHere(message) }

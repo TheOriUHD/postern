@@ -425,10 +425,10 @@ public enum RuleActivityOutcome: String, Codable, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .done: "Done"
-        case .simulated: "Simulated"
-        case .skipped: "Skipped"
-        case .failed: "Failed"
+        case .done: String(localized: "Done")
+        case .simulated: String(localized: "Simulated")
+        case .skipped: String(localized: "Skipped")
+        case .failed: String(localized: "Failed")
         }
     }
 }
@@ -520,10 +520,10 @@ public enum RuleCustodyKind: String, Codable, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .capture: "Captured"
-        case .redirectSource: "Redirected"
-        case .deleted: "Deleted for good"
-        case .outgoing: "Sent by a rule"
+        case .capture: String(localized: "Captured")
+        case .redirectSource: String(localized: "Redirected")
+        case .deleted: String(localized: "Deleted for good")
+        case .outgoing: String(localized: "Sent by a rule")
         }
     }
 }
@@ -589,12 +589,12 @@ public enum RuleOutboundStatus: String, Codable, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .waiting: "Waiting"
-        case .sending: "Sending"
-        case .paused: "Paused"
-        case .needsAttention: "Needs you"
-        case .sent: "Sent"
-        case .restored: "Put back"
+        case .waiting: String(localized: "Waiting")
+        case .sending: String(localized: "Sending")
+        case .paused: String(localized: "Paused")
+        case .needsAttention: String(localized: "Needs you")
+        case .sent: String(localized: "Sent")
+        case .restored: String(localized: "Put back")
         }
     }
 }
@@ -604,12 +604,12 @@ public enum RuleOutboundStage: String, Codable, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .pending: "Not started"
-        case .custodySaved: "Copy saved"
-        case .sourceRemoved: "Taken out of the mailbox"
-        case .queued: "Ready to send"
-        case .sent: "Sent"
-        case .done: "Done"
+        case .pending: String(localized: "Not started")
+        case .custodySaved: String(localized: "Copy saved")
+        case .sourceRemoved: String(localized: "Taken out of the mailbox")
+        case .queued: String(localized: "Ready to send")
+        case .sent: String(localized: "Sent")
+        case .done: String(localized: "Done")
         }
     }
 
@@ -677,12 +677,12 @@ public struct RuleOutboundItem: Decodable, Sendable, Hashable, Identifiable {
 
     public var kindLabel: String {
         switch kind {
-        case "redirect": "Redirect"
-        case "forward": "Forward"
-        case "reply": "Automatic reply"
-        case "capture": "Capture"
-        case "delete": "Permanent delete"
-        case "copy": "Copy"
+        case "redirect": String(localized: "Redirect")
+        case "forward": String(localized: "Forward")
+        case "reply": String(localized: "Automatic reply")
+        case "capture": String(localized: "Capture")
+        case "delete": String(localized: "Permanent delete")
+        case "copy": String(localized: "Copy")
         default: kind.capitalized
         }
     }
@@ -690,12 +690,12 @@ public struct RuleOutboundItem: Decodable, Sendable, Hashable, Identifiable {
     /// The web's ERROR_LABEL.
     public var errorLabel: String? {
         switch errorClass {
-        case "temporary": "The mail server had a problem. It is tried again."
-        case "auth": "The mailbox needs you to sign in again."
-        case "rejected": "The mail was refused."
-        case "limit": "A daily limit was reached."
-        case "breaker": "Sending is paused because many messages went out in a short time."
-        case "unconfirmed": "We could not confirm whether this was sent. Check your Sent folder or ask a recipient; Retry sends it again."
+        case "temporary": String(localized: "The mail server had a problem. It is tried again.")
+        case "auth": String(localized: "The mailbox needs you to sign in again.")
+        case "rejected": String(localized: "The mail was refused.")
+        case "limit": String(localized: "A daily limit was reached.")
+        case "breaker": String(localized: "Sending is paused because many messages went out in a short time.")
+        case "unconfirmed": String(localized: "We could not confirm whether this was sent. Check your Sent folder or ask a recipient; Retry sends it again.")
         default: nil
         }
     }

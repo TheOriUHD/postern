@@ -11,8 +11,8 @@ struct DraftsView: View {
                     model.open(draft: d.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(d.to.isEmpty ? "No recipient" : d.to.map(\.displayName).joined(separator: ", ")).fontWeight(.medium).lineLimit(1)
-                        Text(d.subject.isEmpty ? "(no subject)" : d.subject).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(d.to.isEmpty ? String(localized: "No recipient") : d.to.map(\.displayName).joined(separator: ", ")).fontWeight(.medium).lineLimit(1)
+                        Text(d.subject.isEmpty ? String(localized: "(no subject)") : d.subject).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 .foregroundStyle(.primary)
@@ -43,7 +43,7 @@ struct DraftsView: View {
                 try await model.store.api.deleteDraft(id)
                 model.store.forgetDraft(id)
             } catch {
-                model.toasts.show("Couldn’t delete the draft: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Couldn’t delete the draft: \(error.localizedDescription)"))
             }
         }
     }
@@ -62,8 +62,8 @@ struct ScheduledView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.to.map(\.displayName).joined(separator: ", ")).fontWeight(.medium).lineLimit(1)
-                        Text(item.subject.isEmpty ? "(no subject)" : item.subject).font(.subheadline).lineLimit(1)
-                        Text(item.status == .failed ? item.error ?? "Couldn’t be sent" : "Sends \(MailDate.long(item.sendAt))")
+                        Text(item.subject.isEmpty ? String(localized: "(no subject)") : item.subject).font(.subheadline).lineLimit(1)
+                        Text(item.status == .failed ? item.error ?? String(localized: "Couldn’t be sent") : String(localized: "Sends \(MailDate.long(item.sendAt))"))
                             .font(.footnote)
                             .foregroundStyle(item.status == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                     }
@@ -102,7 +102,7 @@ struct ScheduledView: View {
                 await model.store.refreshOutbox()
                 model.open(draft: draft.id)
             } catch {
-                model.toasts.show("Couldn’t stop it: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Couldn’t stop it: \(error.localizedDescription)"))
             }
         }
     }
@@ -113,7 +113,7 @@ struct ScheduledView: View {
                 model.store.noteOutbox(try await model.store.api.sendNow(id))
                 await model.store.refreshOutbox()
             } catch {
-                model.toasts.show("Couldn’t send it: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Couldn’t send it: \(error.localizedDescription)"))
             }
         }
     }

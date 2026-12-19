@@ -483,7 +483,7 @@ private struct SearchScopeBar: View {
             .labelsHidden()
             .fixedSize()
             Spacer()
-            Text(model.list.threads.count == 1 && !model.list.hasMore ? "1 result" : "\(model.list.threads.count)\(model.list.hasMore ? "+" : "") results").foregroundStyle(.secondary)
+            Text(model.list.hasMore ? String(localized: "\(model.list.threads.count)+ results") : String(localized: "\(model.list.threads.count) results")).foregroundStyle(.secondary)
         }
         .font(.callout)
         .controlSize(.small)

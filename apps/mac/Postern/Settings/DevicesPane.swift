@@ -64,7 +64,7 @@ struct DevicesPane: View {
         }
         .confirmationDialog("Sign out \(revoking?.name ?? "")?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), presenting: revoking) { d in
             Button("Sign Out", role: .destructive) {
-                action.run(fallback: "That device is still signed in. Try again.") {
+                action.run(fallback: String(localized: "That device is still signed in. Try again.")) {
                     try await store.api.revokeDevice(d.id)
                     await load()
                 }
@@ -83,7 +83,7 @@ struct DevicesPane: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(d.name)
-                    if d.current { SettingsChip(text: "This Mac", tint: .brand) }
+                    if d.current { SettingsChip(text: String(localized: "This Mac"), tint: .brand) }
                 }
                 Text(detail(d)).font(.caption).foregroundStyle(.secondary)
             }
@@ -118,17 +118,17 @@ struct DevicesPane: View {
     private func detail(_ d: DevicesDevice) -> String {
         var parts: [String] = []
         let kind = switch d.client {
-        case "ios": "iOS app"
-        case "android": "Android app"
-        case "watchos": "Apple Watch"
-        case "desktop": "Desktop app"
-        default: "Web browser"
+        case "ios": String(localized: "iOS app")
+        case "android": String(localized: "Android app")
+        case "watchos": String(localized: "Apple Watch")
+        case "desktop": String(localized: "Desktop app")
+        default: String(localized: "Web browser")
         }
         parts.append(kind)
         if let p = d.shownPlatform { parts.append(p) }
-        parts.append(d.current ? "Active now" : "Last seen \(SettingsDate.relative(d.lastSeenAt))")
+        parts.append(d.current ? String(localized: "Active now") : String(localized: "Last seen \(SettingsDate.relative(d.lastSeenAt))"))
         if let ip = d.lastIp, !ip.isEmpty { parts.append(ip) }
-        if d.pushEnabled { parts.append("Notifications on") }
+        if d.pushEnabled { parts.append(String(localized: "Notifications on")) }
         return parts.joined(separator: " · ")
     }
 
@@ -140,7 +140,7 @@ struct DevicesPane: View {
         let n = newName.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return }
         renaming = nil
-        action.run(fallback: "The device wasn't renamed. Try again.") {
+        action.run(fallback: String(localized: "The device wasn't renamed. Try again.")) {
             _ = try await store.api.renameDevice(d.id, name: n)
             await load()
         }
@@ -195,7 +195,7 @@ struct PairDeviceSheet: View {
         case .loading:
             SettingsPaneLoading().frame(height: 200)
         case .failed(let m):
-            SettingsErrorBanner(message: "Couldn't create a code. \(m)")
+            SettingsErrorBanner(message: String(localized: "Couldn't create a code. \(m)"))
             HStack { Spacer(); Button("Try Again") { attempt += 1 } }
         case .loaded(let c):
             let left = max(0, Int(c.expiresAt.timeIntervalSince(now).rounded()))
@@ -211,9 +211,9 @@ struct PairDeviceSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Code").font(.caption).foregroundStyle(.secondary)
                     Text(c.code).font(.system(size: 26, weight: .semibold, design: .monospaced)).textSelection(.enabled)
-                    Text(left > 0 ? String(format: "Works for another %d:%02d", left / 60, left % 60) : "Get a new code to continue.")
+                    Text(left > 0 ? String(localized: "Works for another \(left / 60):\(String(format: "%02d", left % 60))") : String(localized: "Get a new code to continue."))
                         .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    if left > 0 { SettingsCopyButton(text: c.url, label: "Copy Link") }
+                    if left > 0 { SettingsCopyButton(text: c.url, label: String(localized: "Copy Link")) }
                     Button { attempt += 1 } label: { Label("New Code", systemImage: "arrow.clockwise") }
                     Spacer(minLength: 0)
                     HStack(spacing: 6) {
@@ -280,15 +280,15 @@ struct PairDeviceSheet: View {
                 } else {
                     try await store.api.denyPairing(r.claimId)
                 }
-                result = approve ? "\(r.deviceName) is signed in" : "Sign-in denied"
+                result = approve ? "\(r.deviceName) is signed in" : String(localized: "Sign-in denied")
                 request = nil
             } catch {
                 if approve, SettingsErrorText.code(error) == "reauth_required" {
-                    decision.error = needPassword && !password.isEmpty ? "That password isn't right." : nil
+                    decision.error = needPassword && !password.isEmpty ? String(localized: "That password isn't right.") : nil
                     needPassword = true
                     return
                 }
-                decision.error = SettingsErrorText.describe(error, fallback: approve ? "Couldn't approve the sign-in." : "Couldn't deny the sign-in.")
+                decision.error = SettingsErrorText.describe(error, fallback: approve ? String(localized: "Couldn't approve the sign-in.") : String(localized: "Couldn't deny the sign-in."))
             }
         }
     }

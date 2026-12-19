@@ -9,7 +9,7 @@ struct InviteCard: View {
     /// What was just tapped, until the message says so itself.
     @State private var chosen: String?
 
-    private static let answers = [("accepted", "Accept"), ("tentative", "Maybe"), ("declined", "Decline")]
+    private static let answers = [("accepted", String(localized: "Accept")), ("tentative", String(localized: "Maybe")), ("declined", String(localized: "Decline"))]
 
     private var when: String {
         if invite.allDay { return invite.start.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
@@ -21,7 +21,7 @@ struct InviteCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(invite.summary.isEmpty ? "Invitation" : invite.summary)
+                    Text(invite.summary.isEmpty ? String(localized: "Invitation") : invite.summary)
                         .fontWeight(.semibold)
                         .strikethrough(invite.isCanceled)
                     Text(when).font(.subheadline).foregroundStyle(.secondary)
@@ -60,10 +60,10 @@ struct InviteCard: View {
         Task {
             do {
                 try await model.store.perform([.inviteRespond(messageId: message.id, response: value)])
-                model.toasts.show("Replied “\(title)”")
+                model.toasts.show(String(localized: "Replied “\(title)”"))
             } catch {
                 chosen = nil
-                model.toasts.show("Your reply couldn’t be sent: \(error.localizedDescription)")
+                model.toasts.show(String(localized: "Your reply couldn’t be sent: \(error.localizedDescription)"))
             }
         }
     }
@@ -95,8 +95,8 @@ struct ScreenerBanner: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                Button { decide("allow", "Mail from \(sender.email) now reaches your inbox") } label: { Text("Allow").frame(maxWidth: .infinity) }
-                Button(role: .destructive) { decide("block", "Mail from \(sender.email) now goes to Spam") } label: { Text("Block").frame(maxWidth: .infinity) }
+                Button { decide("allow", String(localized: "Mail from \(sender.email) now reaches your inbox")) } label: { Text("Allow").frame(maxWidth: .infinity) }
+                Button(role: .destructive) { decide("block", String(localized: "Mail from \(sender.email) now goes to Spam")) } label: { Text("Block").frame(maxWidth: .infinity) }
             }
             .buttonStyle(.bordered)
         }

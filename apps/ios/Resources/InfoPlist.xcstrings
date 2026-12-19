@@ -1,0 +1,56 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern verbindet sich mit deinem Hub, der in deinem lokalen Netzwerk laufen kann."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern nutzt die Kamera, um den Verbindungs-QR-Code deines Hubs oder eines anderen angemeldeten Geräts zu scannen und um Fotos für Anhänge aufzunehmen."
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern nutzt Face ID, um die App zu entsperren, wenn der App-Schutz aktiviert ist."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern sichert ein Bild aus einer E-Mail in deiner Fotomediathek, wenn du das möchtest."
+          }
+        }
+      }
+    },
+    "NSContactsUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern zeigt die Fotos deiner Kontakte neben ihren E-Mails. Deine Kontakte bleiben auf diesem Gerät."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

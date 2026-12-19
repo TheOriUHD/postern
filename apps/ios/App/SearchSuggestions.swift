@@ -9,9 +9,9 @@ struct SearchSuggestionList: View {
     @State private var found: [SearchSuggestion] = []
 
     private static let filters = [
-        ("Unread", "is:unread", "envelope.badge"), ("Starred", "is:starred", "star"),
-        ("With Attachments", "has:attachment", "paperclip"), ("From VIPs", "is:vip", "crown"),
-        ("Last 7 Days", "newer_than:7d", "calendar.badge.clock"), ("Invitations", "has:invite", "calendar"),
+        (String(localized: "Unread"), "is:unread", "envelope.badge"), (String(localized: "Starred"), "is:starred", "star"),
+        (String(localized: "With Attachments"), "has:attachment", "paperclip"), (String(localized: "From VIPs"), "is:vip", "crown"),
+        (String(localized: "Last 7 Days"), "newer_than:7d", "calendar.badge.clock"), (String(localized: "Invitations"), "has:invite", "calendar"),
     ]
 
     static let recentKey = "recentSearches"

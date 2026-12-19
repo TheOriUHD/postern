@@ -25,12 +25,12 @@ final class SettingsModel {
             mailboxes = try await store.api.mailboxesFull().sorted { $0.sortOrder < $1.sortOrder }
             loaded = true
         } catch {
-            toasts.show("Couldn’t load settings: \(error.localizedDescription)")
+            toasts.show(String(localized: "Couldn’t load settings: \(error.localizedDescription)"))
         }
     }
 
     func loadDevices() async {
-        do { devices = try await store.api.devices() } catch { toasts.show("Couldn’t load your devices: \(error.localizedDescription)") }
+        do { devices = try await store.api.devices() } catch { toasts.show(String(localized: "Couldn’t load your devices: \(error.localizedDescription)")) }
     }
 
     /// Changes one account setting: shown at once, put back if the Hub says no.
@@ -44,7 +44,7 @@ final class SettingsModel {
                 await store.pull()
             } catch {
                 account = before
-                toasts.show("That couldn’t be saved: \(error.localizedDescription)")
+                toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
             }
         }
     }
@@ -63,7 +63,7 @@ final class SettingsModel {
                     _ = try await store.api.updateMailbox(before.id, notify: notify)
                 } catch {
                     if let j = mailboxes.firstIndex(where: { $0.id == before.id }) { mailboxes[j] = before }
-                    toasts.show("That choice couldn’t be saved. Try again.")
+                    toasts.show(String(localized: "That choice couldn’t be saved. Try again."))
                 }
             }
         }
@@ -75,7 +75,7 @@ final class SettingsModel {
             await load()
             await store.pull()
         } catch {
-            toasts.show("Couldn’t rename it: \(error.localizedDescription)")
+            toasts.show(String(localized: "Couldn’t rename it: \(error.localizedDescription)"))
         }
     }
 
@@ -85,16 +85,16 @@ final class SettingsModel {
             await load()
             await store.pull()
         } catch {
-            toasts.show(paused ? "The mailbox couldn’t be paused. Try again." : "The mailbox couldn’t be resumed. Try again.")
+            toasts.show(paused ? String(localized: "The mailbox couldn’t be paused. Try again.") : String(localized: "The mailbox couldn’t be resumed. Try again."))
         }
     }
 
     func resync(_ id: ID) async {
         do {
             try await store.api.resyncMailbox(id)
-            toasts.show("Downloading again")
+            toasts.show(String(localized: "Downloading again"))
         } catch {
-            toasts.show("Couldn’t start that: \(error.localizedDescription)")
+            toasts.show(String(localized: "Couldn’t start that: \(error.localizedDescription)"))
         }
     }
 
@@ -104,7 +104,7 @@ final class SettingsModel {
             await store.pull()
             await load()
         } catch {
-            toasts.show("Couldn’t remove it: \(error.localizedDescription)")
+            toasts.show(String(localized: "Couldn’t remove it: \(error.localizedDescription)"))
         }
     }
 
@@ -113,7 +113,7 @@ final class SettingsModel {
             try await store.api.revokeDevice(id)
             await loadDevices()
         } catch {
-            toasts.show("Couldn’t sign that device out: \(error.localizedDescription)")
+            toasts.show(String(localized: "Couldn’t sign that device out: \(error.localizedDescription)"))
         }
     }
 }
@@ -163,13 +163,13 @@ struct SettingsView: View {
         Binding(get: { AppLock.shared.enabled }, set: { on in
             Task {
                 guard await AppLock.shared.change(to: on) else {
-                    toasts.show("App Lock needs a passcode on \(EngineHost.thisDevice).")
+                    toasts.show(String(localized: "App Lock needs a passcode on \(EngineHost.thisDevice)."))
                     return
                 }
                 do {
                     mail.store.noteDeviceSettings(try await mail.store.api.updateSettings(.device("appLock", .bool(on))).device)
                 } catch {
-                    toasts.show("That couldn’t be saved: \(error.localizedDescription)")
+                    toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
                 }
             }
         })
@@ -339,8 +339,8 @@ private struct SwipeSettings: View {
 
     var body: some View {
         Form {
-            picker("Swipe right", \.swipeRight, .swipeRight)
-            picker("Swipe left", \.swipeLeft, .swipeLeft)
+            picker(String(localized: "Swipe right"), \.swipeRight, .swipeRight)
+            picker(String(localized: "Swipe left"), \.swipeLeft, .swipeLeft)
         }
         .navigationTitle("Swipe Actions")
     }
@@ -368,7 +368,7 @@ private struct DeviceSettingsList: View {
             ForEach(DevicesDevice.sorted(model.devices, current: model.store.device?.id)) { d in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.name)
-                    Text(d.current ? "This device" : d.lastSeenAt.map { "Last seen \(MailDate.short($0))" } ?? d.platform)
+                    Text(d.current ? String(localized: "This device") : d.lastSeenAt.map { String(localized: "Last seen \(MailDate.short($0))") } ?? d.platform)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -390,7 +390,7 @@ private struct DeviceSettingsList: View {
         }
         .task { await model.loadDevices() }
         .refreshable { await model.loadDevices() }
-        .confirmationDialog("Sign out \(revoking?.name ?? "this device")?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible) {
+        .confirmationDialog("Sign out \(revoking?.name ?? String(localized: "this device"))?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) {
                 if let id = revoking?.id { Task { await model.revoke(id) } }
             }

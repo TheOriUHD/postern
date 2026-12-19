@@ -12,7 +12,17 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 
     enum Group: String, CaseIterable {
-        case you = "You", mail = "Mail", rules = "Rules", app = "App", hub = "Hub"
+        case you, mail, rules, app, hub
+
+        var title: String {
+            switch self {
+            case .you: String(localized: "You")
+            case .mail: String(localized: "Mail")
+            case .rules: String(localized: "Rules")
+            case .app: String(localized: "App")
+            case .hub: String(localized: "Hub")
+            }
+        }
     }
 
     var group: Group {
@@ -27,27 +37,27 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .account: "Account"
-        case .security: "Security"
-        case .devices: "Devices"
-        case .mailboxes: "Mailboxes"
-        case .identities: "Identities & Signatures"
-        case .spaces: "Spaces"
-        case .tags: "Tags"
-        case .senders: "Senders"
-        case .splitInbox: "Split Inbox"
-        case .templates: "Templates"
-        case .rules: "Rules"
-        case .ruleActivity: "Rule Activity"
-        case .captured: "Captured Mail"
-        case .queue: "Sending Queue"
-        case .notifications: "Notifications"
-        case .appearance: "Appearance"
-        case .reading: "Reading & Sending"
-        case .shortcuts: "Keyboard Shortcuts"
-        case .ai: "AI Assist"
-        case .thisMac: "This Mac"
-        case .hub: "Hub Administration"
+        case .account: String(localized: "Account")
+        case .security: String(localized: "Security")
+        case .devices: String(localized: "Devices")
+        case .mailboxes: String(localized: "Mailboxes")
+        case .identities: String(localized: "Identities & Signatures")
+        case .spaces: String(localized: "Spaces")
+        case .tags: String(localized: "Tags")
+        case .senders: String(localized: "Senders")
+        case .splitInbox: String(localized: "Split Inbox")
+        case .templates: String(localized: "Templates")
+        case .rules: String(localized: "Rules")
+        case .ruleActivity: String(localized: "Rule Activity")
+        case .captured: String(localized: "Captured Mail")
+        case .queue: String(localized: "Sending Queue")
+        case .notifications: String(localized: "Notifications")
+        case .appearance: String(localized: "Appearance")
+        case .reading: String(localized: "Reading & Sending")
+        case .shortcuts: String(localized: "Keyboard Shortcuts")
+        case .ai: String(localized: "AI Assist")
+        case .thisMac: String(localized: "This Mac")
+        case .hub: String(localized: "Hub Administration")
         }
     }
 
@@ -132,7 +142,7 @@ struct SettingsWindowContent: View {
                 ForEach(SettingsPane.Group.allCases, id: \.self) { g in
                     let items = visiblePanes.filter { $0.group == g }
                     if !items.isEmpty {
-                        Section(g.rawValue) {
+                        Section(g.title) {
                             ForEach(items) { p in
                                 Label {
                                     Text(p.title)
@@ -155,7 +165,7 @@ struct SettingsWindowContent: View {
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
-                .navigationTitle(pane.wrappedValue?.title ?? "Settings")
+                .navigationTitle(pane.wrappedValue?.title ?? String(localized: "Settings"))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let e = store.changeError {
                         SettingsErrorBanner(message: e) { store.changeError = nil }

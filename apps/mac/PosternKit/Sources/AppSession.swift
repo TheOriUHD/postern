@@ -152,7 +152,7 @@ public final class AppSession {
             onDevice = true
             if EngineHost.status().locked, keys.accountKey() == nil { store?.noteLocked() }
         } catch EngineError.signedOut {
-            await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
+            await forget(notice: String(localized: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue."))
         } catch let e as APIError where e.isUnauthorized {
             await handleRevoked()
         } catch {
@@ -164,7 +164,7 @@ public final class AppSession {
                     onDevice = false
                     return
                 } catch let e as APIError where e.isUnauthorized {
-                    await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
+                    await forget(notice: String(localized: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue."))
                     return
                 } catch {}
             }
@@ -278,7 +278,7 @@ public final class AppSession {
         if signingOut { return }
         let status = EngineHost.status()
         if !onDevice || status.signedOut || !status.running {
-            await forget(notice: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue.")
+            await forget(notice: String(localized: "Your Hub signed \(EngineHost.thisDevice) out. Sign in again to continue."))
         } else if let s = saved {
             // A 401 can also mean the engine restarted with a new local token: start again.
             await connect(s, firstStart: false)
@@ -317,7 +317,7 @@ public final class AppSession {
     }
 
     struct Timeout: Error, LocalizedError {
-        var errorDescription: String? { "The mail engine took too long to start." }
+        var errorDescription: String? { String(localized: "The mail engine took too long to start.") }
     }
 
     /// Waits for `work` at most `limit`. Unlike a task group this does not wait for work that

@@ -110,7 +110,7 @@ struct WelcomeView: View {
         }
         .onAppear {
             if case .signedOut(let notice?) = session.phase {
-                problem = Problem(title: "Signed out", detail: notice)
+                problem = Problem(title: String(localized: "Signed out"), detail: notice)
             }
             #if DEBUG
             // Simulator checks: start the sign-in without typing the address.
@@ -121,18 +121,18 @@ struct WelcomeView: View {
 
     private var statusText: String {
         switch step {
-        case .idle: "Sign In"
-        case .checking: "Looking for your Hub…"
-        case .browser: "Waiting for you to sign in…"
-        case .finishing: "Setting up your mail…"
+        case .idle: String(localized: "Sign In")
+        case .checking: String(localized: "Looking for your Hub…")
+        case .browser: String(localized: "Waiting for you to sign in…")
+        case .finishing: String(localized: "Setting up your mail…")
         }
     }
 
     private func connect() {
         guard step == .idle else { return }
         guard let hub = HubSignIn.normalizeHubAddress(address) else {
-            problem = Problem(title: "That isn’t a Hub address",
-                              detail: "Enter the address you open your Hub at, like mail.example.com. It must use HTTPS.")
+            problem = Problem(title: String(localized: "That isn’t a Hub address"),
+                              detail: String(localized: "Enter the address you open your Hub at, like mail.example.com. It must use HTTPS."))
             return
         }
         problem = nil
@@ -150,18 +150,18 @@ struct WelcomeView: View {
         do {
             let info = try await APIClient(baseURL: hub, token: nil).info()
             if info.mode == "engine" {
-                problem = Problem(title: "That’s a Postern app, not a Hub", detail: "Enter the address of your Hub.")
+                problem = Problem(title: String(localized: "That’s a Postern app, not a Hub"), detail: String(localized: "Enter the address of your Hub."))
                 return
             }
             if info.setupRequired {
-                problem = Problem(title: "This Hub isn’t set up yet",
-                                  detail: "Create the first account in your browser, then come back and sign in.", openHub: hub)
+                problem = Problem(title: String(localized: "This Hub isn’t set up yet"),
+                                  detail: String(localized: "Create the first account in your browser, then come back and sign in."), openHub: hub)
                 return
             }
             hubName = info.name
         } catch APIError.gateway {
         } catch {
-            problem = Problem(title: "Couldn’t reach \(hub.host() ?? "the Hub")", detail: error.localizedDescription)
+            problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? String(localized: "the Hub"))"), detail: error.localizedDescription)
             return
         }
 
@@ -176,16 +176,16 @@ struct WelcomeView: View {
                 let auth = try await HubSignIn.exchange(hub: hub, code: code, verifier: pkce.verifier, edgeHeaders: edgeHeaders)
                 try await session.signedIn(hub: hub, auth: auth, edgeHeaders: auth.edgeHeaders ?? edgeHeaders, hubName: hubName)
             case .denied:
-                problem = Problem(title: "Sign-in cancelled", detail: "You didn’t allow Postern on this device. Sign in again whenever you like.")
+                problem = Problem(title: String(localized: "Sign-in cancelled"), detail: String(localized: "You didn’t allow Postern on this device. Sign in again whenever you like."))
             case .stateMismatch:
-                problem = Problem(title: "Sign-in didn’t finish", detail: "The answer from the sign-in page didn’t match this request. Try again.")
+                problem = Problem(title: String(localized: "Sign-in didn’t finish"), detail: String(localized: "The answer from the sign-in page didn’t match this request. Try again."))
             case .invalid(let message):
-                problem = Problem(title: "Sign-in didn’t finish", detail: message ?? "The sign-in page sent an incomplete answer. Try again.")
+                problem = Problem(title: String(localized: "Sign-in didn’t finish"), detail: message ?? String(localized: "The sign-in page sent an incomplete answer. Try again."))
             }
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
         } catch {
             step = .idle
-            problem = Problem(title: "Sign-in didn’t finish", detail: error.localizedDescription)
+            problem = Problem(title: String(localized: "Sign-in didn’t finish"), detail: error.localizedDescription)
         }
     }
 }

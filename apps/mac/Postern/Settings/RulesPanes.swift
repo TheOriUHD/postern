@@ -17,7 +17,7 @@ private struct SettingsNotAvailable: View {
 }
 
 @MainActor private func mailboxEmail(_ store: SettingsStore, _ id: ID) -> String {
-    store.mailboxes.first { $0.id == id }?.email ?? "a removed mailbox"
+    store.mailboxes.first { $0.id == id }?.email ?? String(localized: "a removed mailbox")
 }
 
 private func emlName(_ subject: String, _ id: ID) -> String {
@@ -96,7 +96,7 @@ struct RulesPane: View {
         .task(id: store.rulesRevision) { await load() }
         .confirmationDialog("Delete the rule “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { r in
             Button("Delete Rule", role: .destructive) {
-                action.run(fallback: "The rule wasn't deleted. Try again.") {
+                action.run(fallback: String(localized: "The rule wasn't deleted. Try again.")) {
                     try await store.api.deleteRule(r.id)
                     await load()
                 }
@@ -110,7 +110,7 @@ struct RulesPane: View {
         HStack(spacing: 10) {
             Toggle("Use the rule \(r.name)", isOn: Binding(get: { r.enabled }, set: { v in
                 setLocal(r.id) { $0.enabled = v }
-                action.run(fallback: "That wasn't saved. Try again.") {
+                action.run(fallback: String(localized: "That wasn't saved. Try again.")) {
                     do { _ = try await store.api.patchRule(r.id, enabled: v) } catch { setLocal(r.id) { $0.enabled = !v }; throw error }
                 }
             }))
@@ -120,7 +120,7 @@ struct RulesPane: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(r.name).fontWeight(.medium)
-                    if r.mode == .test { SettingsChip(text: "Test", tint: .brand) }
+                    if r.mode == .test { SettingsChip(text: String(localized: "Test"), tint: .brand) }
                 }
                 Text(subtitle(r)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -142,8 +142,8 @@ struct RulesPane: View {
 
     private func subtitle(_ r: Rule) -> String {
         var s = RuleWords.matchText(r)
-        if r.matchCount > 0 { s += (s.isEmpty ? "" : " · ") + (r.matchCount == 1 ? "1 match" : "\(r.matchCount) matches") }
-        if let at = r.lastMatchedAt { s += " · last \(SettingsDate.relative(at))" }
+        if r.matchCount > 0 { s += (s.isEmpty ? "" : " · ") + (r.matchCount == 1 ? String(localized: "1 match") : "\(r.matchCount) matches") }
+        if let at = r.lastMatchedAt { s += String(localized: " · last \(SettingsDate.relative(at))") }
         return s
     }
 
@@ -156,12 +156,12 @@ struct RulesPane: View {
         case .loaded(let saved):
             let s = limits ?? saved
             Section {
-                numberRow("Per rule, each day", nil, s.limits.perRulePerDay, "messages") { v in edit(saved) { $0.limits.perRulePerDay = v } }
-                numberRow("Per mailbox, each day", nil, s.limits.perMailboxPerDay, "messages") { v in edit(saved) { $0.limits.perMailboxPerDay = v } }
-                numberRow("Pause sending after", "More than this many in one minute pauses a mailbox's rule mail.", s.limits.breakerPerMinute, "a minute") { v in edit(saved) { $0.limits.breakerPerMinute = v } }
-                numberRow("Pause for", nil, s.limits.breakerPauseMinutes, "minutes") { v in edit(saved) { $0.limits.breakerPauseMinutes = v } }
-                numberRow("Keep removed mail for", "Copies of redirected mail and mail deleted for good. Captured mail stays until you delete it.", s.custodyRetentionDays, "days") { v in edit(saved) { $0.custodyRetentionDays = v } }
-                numberRow("Keep the activity log for", nil, s.activityRetentionDays, "days") { v in edit(saved) { $0.activityRetentionDays = v } }
+                numberRow(String(localized: "Per rule, each day"), nil, s.limits.perRulePerDay, String(localized: "messages")) { v in edit(saved) { $0.limits.perRulePerDay = v } }
+                numberRow(String(localized: "Per mailbox, each day"), nil, s.limits.perMailboxPerDay, String(localized: "messages")) { v in edit(saved) { $0.limits.perMailboxPerDay = v } }
+                numberRow(String(localized: "Pause sending after"), String(localized: "More than this many in one minute pauses a mailbox's rule mail."), s.limits.breakerPerMinute, String(localized: "a minute")) { v in edit(saved) { $0.limits.breakerPerMinute = v } }
+                numberRow(String(localized: "Pause for"), nil, s.limits.breakerPauseMinutes, String(localized: "minutes")) { v in edit(saved) { $0.limits.breakerPauseMinutes = v } }
+                numberRow(String(localized: "Keep removed mail for"), String(localized: "Copies of redirected mail and mail deleted for good. Captured mail stays until you delete it."), s.custodyRetentionDays, String(localized: "days")) { v in edit(saved) { $0.custodyRetentionDays = v } }
+                numberRow(String(localized: "Keep the activity log for"), nil, s.activityRetentionDays, String(localized: "days")) { v in edit(saved) { $0.activityRetentionDays = v } }
                 Picker("Time zone for “Time received”", selection: Binding(get: { s.timeZone }, set: { z in edit(saved) { $0.timeZone = z } })) {
                     Text("Your Hub's time zone").tag("")
                     let zones = TimeZone.knownTimeZoneIdentifiers.sorted()
@@ -217,7 +217,7 @@ struct RulesPane: View {
 
     private func saveLimits() {
         guard let l = limits, l.isValid else { return }
-        limitsAction.run(fallback: "That wasn't saved. Try again.") {
+        limitsAction.run(fallback: String(localized: "That wasn't saved. Try again.")) {
             do {
                 settings = .loaded(try await store.api.updateRuleSettings(l))
                 limits = nil
@@ -245,7 +245,7 @@ struct RulesPane: View {
         next[j].sortOrder = orderA
         next[i].sortOrder = orderB
         rules = .loaded(next)
-        action.run(fallback: "The order wasn't changed. Try again.") {
+        action.run(fallback: String(localized: "The order wasn't changed. Try again.")) {
             do {
                 _ = try await store.api.patchRule(a.id, sortOrder: orderA)
                 _ = try await store.api.patchRule(b.id, sortOrder: orderB)
@@ -328,7 +328,7 @@ struct RuleActivityPane: View {
 
     @ViewBuilder private var content: some View {
         if notBuilt {
-            SettingsNotAvailable(what: "the activity log")
+            SettingsNotAvailable(what: String(localized: "the activity log"))
         } else {
             switch items {
             case .loading: SettingsPaneLoading().frame(maxHeight: .infinity)
@@ -359,9 +359,9 @@ struct RuleActivityPane: View {
                 HStack(spacing: 6) {
                     Text(a.summary).fontWeight(.medium).strikethrough(a.undoneAt != nil)
                     SettingsChip(text: a.outcome.label, tint: tone(a.outcome))
-                    if a.mode == .test && a.outcome != .simulated { SettingsChip(text: "Test") }
+                    if a.mode == .test && a.outcome != .simulated { SettingsChip(text: String(localized: "Test")) }
                 }
-                Text("\(a.subject.isEmpty ? "(no subject)" : a.subject) · from \(a.from) · \(a.ruleName)")
+                Text("\(a.subject.isEmpty ? String(localized: "(no subject)") : a.subject) · from \(a.from) · \(a.ruleName)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let d = a.detail, !d.isEmpty { Text(d).font(.caption).foregroundStyle(a.outcome == .failed ? .red : .secondary) }
                 if let u = a.undoneAt { Text("Undone \(SettingsDate.relative(u))").font(.caption).foregroundStyle(.secondary) }
@@ -418,7 +418,7 @@ struct RuleActivityPane: View {
             items = .loaded(list + page.items.filter { n in !list.contains { $0.id == n.id } })
             next = page.nextCursor
         } catch {
-            note = "Couldn't load more. \(SettingsErrorText.describe(error))"
+            note = String(localized: "Couldn't load more. \(SettingsErrorText.describe(error))")
         }
     }
 
@@ -429,7 +429,7 @@ struct RuleActivityPane: View {
             do {
                 let n = try await store.api.undoRuleActivity(a.id)
                 replace(n)
-                note = "Undone: \(a.summary)"
+                note = String(localized: "Undone: \(a.summary)")
             } catch {
                 let f = RuleWords.undoFailure(error)
                 if f.final { var x = a; x.undoable = false; replace(x) }
@@ -476,7 +476,7 @@ struct CapturedMailPane: View {
                 Divider()
             }
             if notBuilt {
-                SettingsNotAvailable(what: "captured mail")
+                SettingsNotAvailable(what: String(localized: "captured mail"))
             } else {
                 switch items {
                 case .loading: SettingsPaneLoading().frame(maxHeight: .infinity)
@@ -512,9 +512,9 @@ struct CapturedMailPane: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(c.subject.isEmpty ? "(no subject)" : c.subject).fontWeight(.medium).lineLimit(1)
+                    Text(c.subject.isEmpty ? String(localized: "(no subject)") : c.subject).fontWeight(.medium).lineLimit(1)
                     if c.kind != .capture { SettingsChip(text: c.kind.label) }
-                    if c.restoredAt != nil { SettingsChip(text: "Put back", tint: .green) }
+                    if c.restoredAt != nil { SettingsChip(text: String(localized: "Put back"), tint: .green) }
                 }
                 Text("\(c.from.name?.isEmpty == false ? c.from.name! : c.from.email) · \(mailboxEmail(store, c.mailboxId))\(c.ruleName.map { " · \($0)" } ?? "")")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -567,8 +567,8 @@ private struct CapturedReader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(item.subject.isEmpty ? "(no subject)" : item.subject).font(.title3.weight(.semibold))
-            Text("\(item.kind.label) by \(item.ruleName ?? "a rule")").foregroundStyle(.secondary)
+            Text(item.subject.isEmpty ? String(localized: "(no subject)") : item.subject).font(.title3.weight(.semibold))
+            Text("\(item.kind.label) by \(item.ruleName ?? String(localized: "a rule"))").foregroundStyle(.secondary)
             switch detail {
             case .loading: SettingsPaneLoading()
             case .failed(let m): SettingsErrorBanner(message: m)
@@ -586,7 +586,7 @@ private struct CapturedReader: View {
                     HStack { ForEach(d.attachments, id: \.self) { a in Label(a.filename, systemImage: "paperclip").font(.caption) } }
                 }
                 ScrollView {
-                    Text(d.text.isEmpty ? "This message has no plain text. Download the .eml file to see all of it." : d.text)
+                    Text(d.text.isEmpty ? String(localized: "This message has no plain text. Download the .eml file to see all of it.") : d.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                         .padding(10)
@@ -599,7 +599,7 @@ private struct CapturedReader: View {
                 Spacer()
                 Button { downloadEML() } label: { Label("Download .eml", systemImage: "arrow.down.doc") }
                 Button(item.restoredAt != nil ? "Already Put Back" : "Restore to Mailbox") {
-                    action.run(fallback: "It wasn't put back.") {
+                    action.run(fallback: String(localized: "It wasn't put back.")) {
                         let r = try await store.api.restoreCaptured(item.id)
                         onRestored(r)
                         dismiss()
@@ -631,7 +631,7 @@ private struct CapturedReader: View {
     private func addr(_ a: Address) -> String { a.name?.isEmpty == false ? "\(a.name!) <\(a.email)>" : a.email }
 
     private func downloadEML() {
-        action.run(fallback: "The download didn't work.") {
+        action.run(fallback: String(localized: "The download didn't work.")) {
             let data = try await store.api.capturedEML(item.id)
             try SettingsFiles.save(data, suggestedName: emlName(item.subject, item.id), type: emlType)
         }
@@ -676,7 +676,7 @@ struct SendingQueuePane: View {
                 Divider()
             }
             if notBuilt {
-                SettingsNotAvailable(what: "the sending queue")
+                SettingsNotAvailable(what: String(localized: "the sending queue"))
             } else {
                 switch items {
                 case .loading: SettingsPaneLoading().frame(maxHeight: .infinity)
@@ -700,12 +700,12 @@ struct SendingQueuePane: View {
             }
         }
         .task(id: filter) { await load() }
-        .sheet(item: $changing) { o in RecipientsSheet(item: o) { replace($0); note = "Recipient changed. It is sent again shortly." } }
+        .sheet(item: $changing) { o in RecipientsSheet(item: o) { replace($0); note = String(localized: "Recipient changed. It is sent again shortly.") } }
         .confirmationDialog(restoring?.kind == "copy" ? "Cancel this copy?" : "Restore to mailbox?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { o in
             Button(o.kind == "copy" ? "Cancel Copy" : "Restore") {
                 action.run {
                     replace(try await store.api.restoreQueueItem(o.id))
-                    note = o.kind == "copy" ? "Cancelled." : "Put back in \(mailboxEmail(store, o.mailboxId))."
+                    note = o.kind == "copy" ? String(localized: "Cancelled.") : String(localized: "Put back in \(mailboxEmail(store, o.mailboxId)).")
                 }
             }
         } message: { o in
@@ -718,12 +718,12 @@ struct SendingQueuePane: View {
         let stageIdx = RuleOutboundStage.shown.firstIndex(of: o.stage) ?? -1
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Text(o.subject.isEmpty ? "(no subject)" : o.subject).fontWeight(.medium).lineLimit(1)
+                Text(o.subject.isEmpty ? String(localized: "(no subject)") : o.subject).fontWeight(.medium).lineLimit(1)
                 SettingsChip(text: o.status.label, tint: o.status == .needsAttention ? .red : o.status == .sent ? .green : o.status == .paused || o.status == .waiting ? .brand : .secondary)
                 Spacer()
                 Text(o.createdAt.map { MailDate.short($0) } ?? "").font(.caption).foregroundStyle(.secondary)
             }
-            Text("\(o.kindLabel)\(o.to.isEmpty ? "" : " to \(o.to.joined(separator: ", "))") · \(mailboxEmail(store, o.mailboxId))\(o.ruleName.map { " · \($0)" } ?? "")")
+            Text("\(o.kindLabel)\(o.to.isEmpty ? "" : String(localized: " to \(o.to.joined(separator: ", "))")) · \(mailboxEmail(store, o.mailboxId))\(o.ruleName.map { " · \($0)" } ?? "")")
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 ForEach(Array(RuleOutboundStage.shown.enumerated()), id: \.offset) { i, s in
@@ -746,7 +746,7 @@ struct SendingQueuePane: View {
                 Button("Sign in to \(mailboxEmail(store, o.mailboxId)) again") { navigate(.mailboxes) }.buttonStyle(.link).font(.caption)
             }
             if let b = o.bounce { Text("Bounced \(SettingsDate.relative(b.at)): \(b.reason)").font(.caption).foregroundStyle(.red) }
-            Text((o.attempts == 1 ? "1 try" : "\(o.attempts) tries") + (o.nextAttemptAt != nil && o.isOpen && o.status != .needsAttention ? " · next try \(SettingsDate.relative(o.nextAttemptAt))" : ""))
+            Text((o.attempts == 1 ? String(localized: "1 try") : "\(o.attempts) tries") + (o.nextAttemptAt != nil && o.isOpen && o.status != .needsAttention ? String(localized: " · next try \(SettingsDate.relative(o.nextAttemptAt))") : ""))
                 .font(.caption).foregroundStyle(.tertiary)
             HStack {
                 if o.isOpen {
@@ -762,14 +762,14 @@ struct SendingQueuePane: View {
     }
 
     private func retry(_ o: RuleOutboundItem) {
-        action.run(fallback: "It wasn't retried.") {
+        action.run(fallback: String(localized: "It wasn't retried.")) {
             replace(try await store.api.retryQueueItem(o.id))
-            note = "Trying again shortly."
+            note = String(localized: "Trying again shortly.")
         }
     }
 
     private func download(_ o: RuleOutboundItem) {
-        action.run(fallback: "The download didn't work.") {
+        action.run(fallback: String(localized: "The download didn't work.")) {
             let data = try await store.api.queueEML(o.id)
             try SettingsFiles.save(data, suggestedName: emlName(o.subject, o.id), type: emlType)
         }
@@ -840,8 +840,8 @@ private struct RecipientsSheet: View {
 
     private func submit() {
         let to = text.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isWhitespace }).map(String.init)
-        if to.isEmpty { error = "Add at least one address."; return }
-        if let bad = to.first(where: { !SettingsEmail.isValid($0) }) { error = "“\(bad)” isn't an email address."; return }
+        if to.isEmpty { error = String(localized: "Add at least one address."); return }
+        if let bad = to.first(where: { !SettingsEmail.isValid($0) }) { error = String(localized: "“\(bad)” isn't an email address."); return }
         busy = true
         Task {
             defer { busy = false }

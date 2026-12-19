@@ -20,8 +20,8 @@ final class WatchConnection {
 
     /// Why the watch can't be connected now; nil when it can.
     var problem: String? {
-        if !paired { return "No Apple Watch is paired with this iPhone." }
-        if !appInstalled { return "Install Postern on your Apple Watch first: open the Watch app on this iPhone, then Available Apps." }
+        if !paired { return String(localized: "No Apple Watch is paired with this iPhone.") }
+        if !appInstalled { return String(localized: "Install Postern on your Apple Watch first: open the Watch app on this iPhone, then Available Apps.") }
         return nil
     }
 
@@ -69,7 +69,7 @@ final class WatchConnection {
 
     /// Signs the watch in and hands the sign-in over. Returns what to tell the user.
     func connect() async -> String {
-        guard !busy, let s = saved, let api = api(s) else { return "The watch couldn’t be connected." }
+        guard !busy, let s = saved, let api = api(s) else { return String(localized: "The watch couldn’t be connected.") }
         if let problem { return problem }
         busy = true
         defer { busy = false }
@@ -78,12 +78,12 @@ final class WatchConnection {
         do {
             auth = try await api.createWatchSignIn()
         } catch let e as APIError {
-            if case .server = e { return "Your Hub didn’t allow a sign-in for the watch." }
-            return "Your Hub can’t be reached right now."
+            if case .server = e { return String(localized: "Your Hub didn’t allow a sign-in for the watch.") }
+            return String(localized: "Your Hub can’t be reached right now.")
         } catch {
-            return "Your Hub can’t be reached right now."
+            return String(localized: "Your Hub can’t be reached right now.")
         }
-        guard let token = auth.token else { return "Your Hub didn’t allow a sign-in for the watch." }
+        guard let token = auth.token else { return String(localized: "Your Hub didn’t allow a sign-in for the watch.") }
         // The state names the new device before the token goes out: the watch drops an older
         // sign-in when it sees another device named there, never the new one.
         remember(auth.device.id)
@@ -94,14 +94,14 @@ final class WatchConnection {
         if let name = s.hubName { fields["hubName"] = name }
         switch await WatchLink.shared.send(.init("setup.credentials", fields)) {
         case .delivered:
-            return "Your Apple Watch is connected"
+            return String(localized: "Your Apple Watch is connected")
         case .queued:
-            return "Your Apple Watch connects the next time Postern opens on it"
+            return String(localized: "Your Apple Watch connects the next time Postern opens on it")
         case .unavailable:
             try? await api.revokeDevice(auth.device.id)
             remember(nil)
             publish()
-            return "The watch couldn’t be reached. Open Postern on your Apple Watch and try again."
+            return String(localized: "The watch couldn’t be reached. Open Postern on your Apple Watch and try again.")
         }
     }
 
@@ -129,7 +129,7 @@ struct WatchSettings: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Status", value: watch.deviceId == nil ? "Not connected" : "Connected")
+                LabeledContent("Status", value: watch.deviceId == nil ? String(localized: "Not connected") : String(localized: "Connected"))
                 if watch.problem == nil {
                     Button(watch.busy && !watch.disconnecting ? "Connecting…" : watch.deviceId == nil ? "Connect Apple Watch" : "Connect Again") {
                         Task { toasts.show(await watch.connect()) }
@@ -141,7 +141,7 @@ struct WatchSettings: View {
                         .disabled(watch.busy)
                 }
             } footer: {
-                Text(watch.problem ?? "Your Inbox on your wrist: read, reply with dictation or a quick reply, archive and snooze. The watch gets its own sign-in to your Hub, listed in Devices, and uses your iPhone when it can’t reach the Hub itself.")
+                Text(watch.problem ?? String(localized: "Your Inbox on your wrist: read, reply with dictation or a quick reply, archive and snooze. The watch gets its own sign-in to your Hub, listed in Devices, and uses your iPhone when it can’t reach the Hub itself."))
             }
         }
         .navigationTitle("Apple Watch")
@@ -151,7 +151,7 @@ struct WatchSettings: View {
             Button("Disconnect", role: .destructive) {
                 Task {
                     await watch.disconnect()
-                    toasts.show("Your Apple Watch is disconnected")
+                    toasts.show(String(localized: "Your Apple Watch is disconnected"))
                 }
             }
             Button("Cancel", role: .cancel) {}

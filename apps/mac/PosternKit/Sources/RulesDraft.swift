@@ -39,39 +39,39 @@ public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
 
     public var label: String {
         switch self {
-        case .archive: "Archive"
-        case .move: "Move to folder"
-        case .copy: "Copy to folder"
-        case .trash: "Move to Trash"
-        case .spam: "Move to Spam"
-        case .delete: "Delete"
-        case .capture: "Capture"
-        case .markRead: "Mark as read"
-        case .markUnread: "Mark as unread"
-        case .flag: "Star"
-        case .unflag: "Remove star"
-        case .addTag: "Tag"
+        case .archive: String(localized: "Archive")
+        case .move: String(localized: "Move to folder")
+        case .copy: String(localized: "Copy to folder")
+        case .trash: String(localized: "Move to Trash")
+        case .spam: String(localized: "Move to Spam")
+        case .delete: String(localized: "Delete")
+        case .capture: String(localized: "Capture")
+        case .markRead: String(localized: "Mark as read")
+        case .markUnread: String(localized: "Mark as unread")
+        case .flag: String(localized: "Star")
+        case .unflag: String(localized: "Remove star")
+        case .addTag: String(localized: "Tag")
         case .category: "Inbox tab"
-        case .notify: "Notify me"
-        case .notifyMessage: "Send a notification"
-        case .redirect: "Redirect"
-        case .forward: "Forward"
-        case .reply: "Reply automatically"
-        case .webhook: "Call a web address"
+        case .notify: String(localized: "Notify me")
+        case .notifyMessage: String(localized: "Send a notification")
+        case .redirect: String(localized: "Redirect")
+        case .forward: String(localized: "Forward")
+        case .reply: String(localized: "Reply automatically")
+        case .webhook: String(localized: "Call a web address")
         }
     }
 
     public var hint: String? {
         switch self {
-        case .archive: "Skip the Inbox."
-        case .capture: "Keep a copy on your Hub and take it out of the mailbox."
-        case .delete: "Move to Trash, or delete for good."
-        case .redirect: "Send it on unchanged, then take it out of the mailbox."
-        case .forward: "Send a copy to someone else."
-        case .reply: "Answer the sender with a fixed text."
-        case .webhook: "Tell another service that mail arrived."
-        case .notifyMessage: "A notification with your own text."
-        case .notify: "Always or never notify for this mail."
+        case .archive: String(localized: "Skip the Inbox.")
+        case .capture: String(localized: "Keep a copy on your Hub and take it out of the mailbox.")
+        case .delete: String(localized: "Move to Trash, or delete for good.")
+        case .redirect: String(localized: "Send it on unchanged, then take it out of the mailbox.")
+        case .forward: String(localized: "Send a copy to someone else.")
+        case .reply: String(localized: "Answer the sender with a fixed text.")
+        case .webhook: String(localized: "Tell another service that mail arrived.")
+        case .notifyMessage: String(localized: "A notification with your own text.")
+        case .notify: String(localized: "Always or never notify for this mail.")
         case .category: "Put it in an Inbox tab."
         default: nil
         }
@@ -79,10 +79,10 @@ public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
 
     /// The "Add a step" menu, grouped as on the web.
     public static let menuGroups: [(label: String, types: [RuleThenType])] = [
-        ("Move or remove", [.archive, .move, .copy, .spam, .delete, .capture]),
-        ("Mark", [.markRead, .markUnread, .flag, .unflag, .addTag, .category]),
-        ("Tell me or another service", [.notify, .notifyMessage, .webhook]),
-        ("Send mail", [.redirect, .forward, .reply]),
+        (String(localized: "Move or remove"), [.archive, .move, .copy, .spam, .delete, .capture]),
+        (String(localized: "Mark"), [.markRead, .markUnread, .flag, .unflag, .addTag, .category]),
+        (String(localized: "Tell me or another service"), [.notify, .notifyMessage, .webhook]),
+        (String(localized: "Send mail"), [.redirect, .forward, .reply]),
     ]
 
     public static let defaultRedirectPrefix = "[REDIR]"
@@ -352,27 +352,27 @@ public struct RuleDraft: Sendable, Hashable {
         case let .text(_, op, value):
             textProblem(value, regex: op == .regex, at: "\(p).value", into: &out)
         case let .header(name, op, value):
-            if name.trimmingCharacters(in: .whitespaces).isEmpty { out["\(p).name"] = "Enter a header name." }
+            if name.trimmingCharacters(in: .whitespaces).isEmpty { out["\(p).name"] = String(localized: "Enter a header name.") }
             if op != .exists, op != .notExists {
                 let v = (value ?? "").trimmingCharacters(in: .whitespaces)
-                if v.isEmpty { out["\(p).value"] = "Enter something to look for." }
-                else if op == .regex, !regexOK(value ?? "") { out["\(p).value"] = "This pattern isn't valid." }
+                if v.isEmpty { out["\(p).value"] = String(localized: "Enter something to look for.") }
+                else if op == .regex, !regexOK(value ?? "") { out["\(p).value"] = String(localized: "This pattern isn't valid.") }
             }
         case let .size(_, kb):
-            if !(1...1_000_000).contains(kb) { out["\(p).kb"] = "Enter a size between 1 and 1,000,000 KB." }
+            if !(1...1_000_000).contains(kb) { out["\(p).kb"] = String(localized: "Enter a size between 1 and 1,000,000 KB.") }
         case let .receivedTime(days, from, to):
-            if days.isEmpty { out["\(p).days"] = "Pick at least one day." }
-            if (try? timePattern.wholeMatch(in: from)) == nil { out["\(p).from"] = "Enter a time." }
-            if (try? timePattern.wholeMatch(in: to)) == nil { out["\(p).to"] = "Enter a time." }
+            if days.isEmpty { out["\(p).days"] = String(localized: "Pick at least one day.") }
+            if (try? timePattern.wholeMatch(in: from)) == nil { out["\(p).from"] = String(localized: "Enter a time.") }
+            if (try? timePattern.wholeMatch(in: to)) == nil { out["\(p).to"] = String(localized: "Enter a time.") }
         default:
             break
         }
     }
 
     static func textProblem(_ value: String, regex: Bool, at key: String, into out: inout FieldErrors) {
-        if value.trimmingCharacters(in: .whitespaces).isEmpty { out[key] = "Enter something to look for." }
-        else if value.count > 500 { out[key] = "Use at most 500 characters." }
-        else if regex, !regexOK(value) { out[key] = "This pattern isn't valid." }
+        if value.trimmingCharacters(in: .whitespaces).isEmpty { out[key] = String(localized: "Enter something to look for.") }
+        else if value.count > 500 { out[key] = String(localized: "Use at most 500 characters.") }
+        else if regex, !regexOK(value) { out[key] = String(localized: "This pattern isn't valid.") }
     }
 
     static func actionProblems(_ item: RuleKeyed<RuleThen>, into out: inout FieldErrors) {
@@ -380,21 +380,21 @@ public struct RuleDraft: Sendable, Hashable {
         switch item.value {
         case .step(.redirect(let to, _)), .step(.forward(let to, _, _, _)):
             let list = to.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            if list.isEmpty { out["\(p).to"] = "Add at least one address." }
-            else if list.count > 5 { out["\(p).to"] = "Use at most 5 addresses." }
-            else if let bad = list.first(where: { !SettingsEmail.isValid($0) }) { out["\(p).to"] = "“\(bad)” isn't an email address." }
+            if list.isEmpty { out["\(p).to"] = String(localized: "Add at least one address.") }
+            else if list.count > 5 { out["\(p).to"] = String(localized: "Use at most 5 addresses.") }
+            else if let bad = list.first(where: { !SettingsEmail.isValid($0) }) { out["\(p).to"] = String(localized: "“\(bad)” isn't an email address.") }
         case .step(.reply(let text, _)):
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if t.isEmpty { out["\(p).text"] = "Write the reply." }
-            else if text.count > 10_000 { out["\(p).text"] = "Use at most 10,000 characters." }
+            if t.isEmpty { out["\(p).text"] = String(localized: "Write the reply.") }
+            else if text.count > 10_000 { out["\(p).text"] = String(localized: "Use at most 10,000 characters.") }
         case .step(.webhook(let url)):
             if (try? /^https?:\/\/\S+$/.ignoresCase().wholeMatch(in: url.trimmingCharacters(in: .whitespaces))) == nil {
                 out["\(p).url"] = "Enter a web address that starts with https://"
             }
         case .step(.copy(let folder)), .move(let folder):
-            if folder.isEmpty { out["\(p).folderId"] = "Pick a folder." }
+            if folder.isEmpty { out["\(p).folderId"] = String(localized: "Pick a folder.") }
         case .addTag(let tag):
-            if tag.isEmpty { out["\(p).tagId"] = "Pick a tag." }
+            if tag.isEmpty { out["\(p).tagId"] = String(localized: "Pick a tag.") }
         default:
             break
         }
@@ -403,23 +403,23 @@ public struct RuleDraft: Sendable, Hashable {
     /// Everything that keeps the rule from being saved, before asking the Hub.
     public var problems: FieldErrors {
         var out: FieldErrors = [:]
-        if name.trimmingCharacters(in: .whitespaces).isEmpty { out["name"] = "Give the rule a name." }
-        if query.trimmingCharacters(in: .whitespaces).isEmpty, conditions.isEmpty { out["conditions"] = "Add a condition, or a search under Advanced." }
-        if conditions.count > Self.maxConditions { out["conditions"] = "Use at most 20 conditions." }
-        if exceptions.count > Self.maxConditions { out["exceptions"] = "Use at most 20 exceptions." }
+        if name.trimmingCharacters(in: .whitespaces).isEmpty { out["name"] = String(localized: "Give the rule a name.") }
+        if query.trimmingCharacters(in: .whitespaces).isEmpty, conditions.isEmpty { out["conditions"] = String(localized: "Add a condition, or a search under Advanced.") }
+        if conditions.count > Self.maxConditions { out["conditions"] = String(localized: "Use at most 20 conditions.") }
+        if exceptions.count > Self.maxConditions { out["exceptions"] = String(localized: "Use at most 20 exceptions.") }
         for c in conditions { Self.conditionProblems("conditions", c, into: &out) }
         for c in exceptions { Self.conditionProblems("exceptions", c, into: &out) }
-        if then.isEmpty { out["then"] = "Add at least one step." }
-        else if steps.count > Self.maxSteps { out["then"] = "Use at most 10 of the newer steps." }
+        if then.isEmpty { out["then"] = String(localized: "Add at least one step.") }
+        else if steps.count > Self.maxSteps { out["then"] = String(localized: "Use at most 10 of the newer steps.") }
         for i in then { Self.actionProblems(i, into: &out) }
         let terminals = then.filter { $0.value.type.isTerminal }
         let counted = terminals.filter { !$0.value.type.isLegacy }.count + (terminals.contains { $0.value.type.isLegacy } ? 1 : 0)
         if counted > 1 {
-            out["then"] = "Only one step can take the message out of its folder. Keep one of: \(terminals.map(\.value.type.label).joined(separator: ", "))."
+            out["then"] = String(localized: "Only one step can take the message out of its folder. Keep one of: \(terminals.map(\.value.type.label).joined(separator: ", ")).")
         }
         let types = then.map(\.value.type)
-        if types.contains(.markRead), types.contains(.markUnread) { out["then"] = "“Mark as read” and “Mark as unread” can't be used together." }
-        if types.contains(.flag), types.contains(.unflag) { out["then"] = "“Star” and “Remove star” can't be used together." }
+        if types.contains(.markRead), types.contains(.markUnread) { out["then"] = String(localized: "“Mark as read” and “Mark as unread” can't be used together.") }
+        if types.contains(.flag), types.contains(.unflag) { out["then"] = String(localized: "“Star” and “Remove star” can't be used together.") }
         return out
     }
 
@@ -436,7 +436,7 @@ public struct RuleDraft: Sendable, Hashable {
         guard case .server(let status, _, let message)? = e as? APIError, status == 400 else { return nil }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let m = try? /^([a-zA-Z]+(?:\.[a-zA-Z0-9_]+)*):\s*(.+)$/.dotMatchesNewlines().wholeMatch(in: text) else { return nil }
-        return (String(m.1), SettingsErrorText.readable(String(m.2)) ?? "Check this field.")
+        return (String(m.1), SettingsErrorText.readable(String(m.2)) ?? String(localized: "Check this field."))
     }
 
     /// The on-screen field for a Hub path. Steps are numbered among steps only (older actions are
@@ -473,67 +473,67 @@ public struct RuleDraft: Sendable, Hashable {
 public enum RuleWords {
     public static func kind(_ k: RuleConditionKind) -> String {
         switch k {
-        case .address: "Address"
-        case .text: "Text"
-        case .header: "Header"
-        case .hasAttachments: "Attachments"
-        case .size: "Size"
-        case .receivedTime: "Time received"
-        case .isReply: "Is a reply"
-        case .isAutomated: "Sent automatically"
+        case .address: String(localized: "Address")
+        case .text: String(localized: "Text")
+        case .header: String(localized: "Header")
+        case .hasAttachments: String(localized: "Attachments")
+        case .size: String(localized: "Size")
+        case .receivedTime: String(localized: "Time received")
+        case .isReply: String(localized: "Is a reply")
+        case .isAutomated: String(localized: "Sent automatically")
         }
     }
 
     public static func part(_ p: RuleAddressPart) -> String {
         switch p {
-        case .from: "From"
+        case .from: String(localized: "From")
         case .to: "To"
         case .cc: "Cc"
-        case .replyTo: "Reply-To"
-        case .anyRecipient: "To or Cc"
+        case .replyTo: String(localized: "Reply-To")
+        case .anyRecipient: String(localized: "To or Cc")
         }
     }
 
     public static func op(_ o: RuleAddressOp) -> String {
         switch o {
         case .contains: "contains"
-        case .notContains: "doesn't contain"
+        case .notContains: String(localized: "doesn't contain")
         case .equals: "is"
-        case .domain: "is at domain"
-        case .regex: "matches pattern"
+        case .domain: String(localized: "is at domain")
+        case .regex: String(localized: "matches pattern")
         }
     }
 
     public static func part(_ p: RuleTextPart) -> String {
         switch p {
-        case .subject: "Subject"
-        case .body: "Message text"
-        case .attachmentName: "Attachment name"
+        case .subject: String(localized: "Subject")
+        case .body: String(localized: "Message text")
+        case .attachmentName: String(localized: "Attachment name")
         }
     }
 
     public static func op(_ o: RuleTextOp) -> String {
         switch o {
         case .contains: "contains"
-        case .notContains: "doesn't contain"
+        case .notContains: String(localized: "doesn't contain")
         case .equals: "is"
-        case .startsWith: "starts with"
-        case .endsWith: "ends with"
-        case .regex: "matches pattern"
+        case .startsWith: String(localized: "starts with")
+        case .endsWith: String(localized: "ends with")
+        case .regex: String(localized: "matches pattern")
         }
     }
 
     public static func op(_ o: RuleHeaderOp) -> String {
         switch o {
-        case .exists: "is present"
-        case .notExists: "is missing"
+        case .exists: String(localized: "is present")
+        case .notExists: String(localized: "is missing")
         case .contains: "contains"
         case .equals: "is"
-        case .regex: "matches pattern"
+        case .regex: String(localized: "matches pattern")
         }
     }
 
-    public static let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    public static var weekdays: [String] { Calendar.current.shortWeekdaySymbols }
     public static let headerSuggestions = ["List-Id", "List-Unsubscribe", "Auto-Submitted", "Precedence", "X-Spam-Flag", "X-Mailer", "Authentication-Results"]
 
     /// One condition as a short phrase: "From is at domain “acme.com”".
@@ -544,14 +544,14 @@ public enum RuleWords {
         case let .text(part, op, value): return "\(Self.part(part)) \(Self.op(op)) \(q(value))"
         case let .header(name, op, value):
             return op == .exists || op == .notExists ? "\(name) \(Self.op(op))" : "\(name) \(Self.op(op)) \(q(value ?? ""))"
-        case .hasAttachments(let v): return v ? "Has attachments" : "Has no attachments"
-        case let .size(op, kb): return op == .gt ? "Larger than \(kb) KB" : "Smaller than \(kb) KB"
+        case .hasAttachments(let v): return v ? String(localized: "Has attachments") : String(localized: "Has no attachments")
+        case let .size(op, kb): return op == .gt ? String(localized: "Larger than \(kb) KB") : String(localized: "Smaller than \(kb) KB")
         case let .receivedTime(days, from, to):
-            let d = days.count == 7 ? "any day" : days.compactMap { weekdays.indices.contains($0) ? weekdays[$0] : nil }.joined(separator: ", ")
-            return "Received \(d), \(from) to \(to)"
-        case .isReply(let v): return v ? "Is a reply" : "Is not a reply"
-        case .isAutomated(let v): return v ? "Sent automatically" : "Not sent automatically"
-        case .unknown: return "A condition this app doesn't know yet"
+            let d = days.count == 7 ? String(localized: "any day") : days.compactMap { weekdays.indices.contains($0) ? weekdays[$0] : nil }.joined(separator: ", ")
+            return String(localized: "Received \(d), \(from) to \(to)")
+        case .isReply(let v): return v ? String(localized: "Is a reply") : String(localized: "Is not a reply")
+        case .isAutomated(let v): return v ? String(localized: "Sent automatically") : String(localized: "Not sent automatically")
+        case .unknown: return String(localized: "A condition this app doesn't know yet")
         }
     }
 
@@ -569,9 +569,9 @@ public enum RuleWords {
             parts.append(conditions.enumerated().map { i, c in i == 0 ? text(c) : inPhrase(c) }.joined(separator: match == .any ? " or " : " and "))
         }
         let q = query.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty { parts.append(conditions.isEmpty ? q : "search \(q)") }
+        if !q.isEmpty { parts.append(conditions.isEmpty ? q : String(localized: "search \(q)")) }
         var s = parts.joined(separator: " and ")
-        if !exceptions.isEmpty { s += ", except " + exceptions.map(inPhrase).joined(separator: " or ") }
+        if !exceptions.isEmpty { s += String(localized: ", except ") + exceptions.map(inPhrase).joined(separator: " or ") }
         return s
     }
 
@@ -583,16 +583,16 @@ public enum RuleWords {
     public static func undoFailure(_ e: Error) -> (text: String, final: Bool) {
         if case .server(let status, let code, let message)? = e as? APIError {
             switch status {
-            case 409: return ("This can't be undone any more. The message was probably moved or deleted since.", true)
-            case 502: return ("Your mail provider refused the change, so nothing was undone. Try again in a few minutes.", false)
-            case 404: return ("This entry isn't in the activity log any more.", true)
-            case 501: return ("Your Hub can't undo this yet.", true)
+            case 409: return (String(localized: "This can't be undone any more. The message was probably moved or deleted since."), true)
+            case 502: return (String(localized: "Your mail provider refused the change, so nothing was undone. Try again in a few minutes."), false)
+            case 404: return (String(localized: "This entry isn't in the activity log any more."), true)
+            case 501: return (String(localized: "Your Hub can't undo this yet."), true)
             default:
-                if code == "not_implemented" { return ("Your Hub can't undo this yet.", true) }
+                if code == "not_implemented" { return (String(localized: "Your Hub can't undo this yet."), true) }
                 if status < 500, !message.isEmpty { return (message, false) }
             }
         }
-        return ("That wasn't undone. Try again.", false)
+        return (String(localized: "That wasn't undone. Try again."), false)
     }
 
     /// The Hub has this part in its protocol but not built yet (501 not_implemented).

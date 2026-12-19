@@ -16,7 +16,7 @@ struct MessageBodyView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if body.remoteContent == .blocked {
                     HStack {
-                        Label(body.trackersBlocked > 0 ? "Pictures aren’t loaded · \(body.trackersBlocked) tracker\(body.trackersBlocked == 1 ? "" : "s") removed" : "Pictures aren’t loaded", systemImage: "photo")
+                        Label(body.trackersBlocked > 0 ? String(localized: "Pictures aren’t loaded · \(body.trackersBlocked) trackers removed") : String(localized: "Pictures aren’t loaded"), systemImage: "photo")
                             .foregroundStyle(.secondary)
                         Spacer()
                         Menu("Load") {
@@ -79,7 +79,7 @@ struct MailWebView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
         view.scrollView.isScrollEnabled = false
-        view.accessibilityLabel = "Message"
+        view.accessibilityLabel = String(localized: "Message")
         return view
     }
 

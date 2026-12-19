@@ -97,7 +97,7 @@ final class WatchLink: NSObject, WCSessionDelegate, Sendable {
 
     private func handle(_ message: [String: Any], reply: Reply?) {
         if let v = message["v"] as? Int, v > Self.version {
-            reply?.send(["error": "Update Postern on your iPhone."])
+            reply?.send(["error": String(localized: "Update Postern on your iPhone.")])
             return
         }
         switch message["kind"] as? String {
@@ -107,7 +107,7 @@ final class WatchLink: NSObject, WCSessionDelegate, Sendable {
         case "relay":
             if let reply { relay(message, reply: reply) }
         default:
-            reply?.send(["error": "Unknown request"])
+            reply?.send(["error": String(localized: "Unknown request")])
         }
     }
 
@@ -115,14 +115,14 @@ final class WatchLink: NSObject, WCSessionDelegate, Sendable {
     /// only passes it on, and only to the API of its own Hub.
     private func relay(_ message: [String: Any], reply: Reply) {
         guard let hub = hub.flatMap(URL.init(string:)) else {
-            return reply.send(["error": "Postern on your iPhone isn't signed in."])
+            return reply.send(["error": String(localized: "Postern on your iPhone isn't signed in.")])
         }
         guard let url = (message["url"] as? String).flatMap(URL.init(string:)), WatchRelay.allows(url, hub: hub) else {
-            return reply.send(["error": "That address isn't your Hub."])
+            return reply.send(["error": String(localized: "That address isn't your Hub.")])
         }
         let method = (message["method"] as? String ?? "GET").uppercased()
         guard ["GET", "POST", "PUT", "PATCH", "DELETE"].contains(method) else {
-            return reply.send(["error": "Unsupported request"])
+            return reply.send(["error": String(localized: "Unsupported request")])
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -132,9 +132,9 @@ final class WatchLink: NSObject, WCSessionDelegate, Sendable {
         request.httpBody = message["body"] as? Data
         relaySession.dataTask(with: request) { data, response, error in
             if let error { return reply.send(["error": error.localizedDescription]) }
-            guard let http = response as? HTTPURLResponse else { return reply.send(["error": "No answer from your Hub"]) }
+            guard let http = response as? HTTPURLResponse else { return reply.send(["error": String(localized: "No answer from your Hub")]) }
             let body = data ?? Data()
-            guard body.count <= Self.maxRelayBytes else { return reply.send(["error": "Too much to pass on to the watch"]) }
+            guard body.count <= Self.maxRelayBytes else { return reply.send(["error": String(localized: "Too much to pass on to the watch")]) }
             reply.send(["status": http.statusCode, "body": body])
         }.resume()
     }

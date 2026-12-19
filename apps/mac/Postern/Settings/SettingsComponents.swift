@@ -121,7 +121,7 @@ final class SettingsAction {
     var busy = false
     var error: String?
 
-    func run(fallback: String = "That didn't work. Try again.", _ work: @escaping @MainActor () async throws -> Void) {
+    func run(fallback: String = String(localized: "That didn't work. Try again."), _ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         busy = true
         error = nil
@@ -131,7 +131,7 @@ final class SettingsAction {
         }
     }
 
-    func perform(fallback: String = "That didn't work. Try again.", _ work: @MainActor () async throws -> Void) async -> Bool {
+    func perform(fallback: String = String(localized: "That didn't work. Try again."), _ work: @MainActor () async throws -> Void) async -> Bool {
         busy = true
         error = nil
         defer { busy = false }
@@ -245,7 +245,7 @@ enum SettingsFiles {
 /// A "Copy" button that says "Copied" for a moment.
 struct SettingsCopyButton: View {
     var text: String
-    var label: String = "Copy"
+    var label: String = String(localized: "Copy")
     @State private var copied = false
 
     var body: some View {
@@ -254,7 +254,7 @@ struct SettingsCopyButton: View {
             copied = true
             Task { try? await Task.sleep(for: .seconds(1.6)); copied = false }
         } label: {
-            Label(copied ? "Copied" : label, systemImage: copied ? "checkmark" : "doc.on.doc")
+            Label(copied ? String(localized: "Copied") : label, systemImage: copied ? "checkmark" : "doc.on.doc")
         }
     }
 }
@@ -299,7 +299,7 @@ struct SettingsChip: View {
 
 /// Bytes in words ("1.2 GB").
 enum SettingsBytes {
-    static func of(_ n: Int64) -> String { n <= 0 ? "None" : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+    static func of(_ n: Int64) -> String { n <= 0 ? String(localized: "None") : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
 }
 
 /// A password prompt sheet (turning off two-step sign-in, deleting the account, approving a
@@ -380,12 +380,12 @@ struct SettingsSavedField: View {
     private func commit() {
         let v = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard v != value else { error = nil; return }
-        if required && v.isEmpty { error = "This can't be empty."; text = value; return }
+        if required && v.isEmpty { error = String(localized: "This can't be empty."); text = value; return }
         if let p = validate(v) { error = p; return }
         error = nil
         Task {
             do { try await save(v) } catch {
-                self.error = SettingsErrorText.describe(error, fallback: "That wasn't saved. Try again.")
+                self.error = SettingsErrorText.describe(error, fallback: String(localized: "That wasn't saved. Try again."))
                 text = value
             }
         }

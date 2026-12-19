@@ -92,62 +92,62 @@ public struct HubUpdateView: Sendable, Equatable {
 
         switch st.state {
         case "checking":
-            text = "Checking for updates…"
+            text = String(localized: "Checking for updates…")
             return
         case "downloading":
-            text = "Downloading version \(latest ?? "")…"
+            text = String(localized: "Downloading version \(latest ?? "")…")
             return
         case "waiting":
-            text = "Version \(latest ?? "") is ready. It installs as soon as your Hub is quiet."
+            text = String(localized: "Version \(latest ?? "") is ready. It installs as soon as your Hub is quiet.")
             let busy = Self.busyText(st.busy)
-            detail = busy.isEmpty ? nil : "Waiting while \(busy)."
+            detail = busy.isEmpty ? nil : String(localized: "Waiting while \(busy).")
             return
         case "installing":
-            text = "Installing version \(latest ?? ""). Your Hub restarts in a moment."
+            text = String(localized: "Installing version \(latest ?? ""). Your Hub restarts in a moment.")
             return
         default: break
         }
 
         if let err = st.error, let failed = st.failedVersion, failed == latest, st.available {
             var d = err
-            if let at = st.retryAt, st.auto, st.canInstall { d += " Trying again \(future(at))." }
-            text = "Updating to version \(failed) didn't work."
+            if let at = st.retryAt, st.auto, st.canInstall { d += String(localized: " Trying again \(future(at)).") }
+            text = String(localized: "Updating to version \(failed) didn't work.")
             tone = .error
             detail = d
             return
         }
         guard let latest else {
             if let e = st.checkError {
-                text = "Couldn't check for updates."
+                text = String(localized: "Couldn't check for updates.")
                 tone = .warn
                 detail = e
             } else {
-                text = "Not checked yet."
+                text = String(localized: "Not checked yet.")
             }
             return
         }
         if !Self.isRelease(st.current) {
-            text = "This Hub was built from source. The newest release is \(latest)."
+            text = String(localized: "This Hub was built from source. The newest release is \(latest).")
             canUpdateNow = false
             return
         }
         if st.available {
             let how = st.canInstall
-                ? (st.auto ? "It installs automatically when your Hub is quiet." : "Install it with Update now.")
-                : "Update your Hub as described below."
-            text = "Version \(latest) is available. \(how)"
+                ? (st.auto ? String(localized: "It installs automatically when your Hub is quiet.") : String(localized: "Install it with Update now."))
+                : String(localized: "Update your Hub as described below.")
+            text = String(localized: "Version \(latest) is available. \(how)")
             return
         }
-        text = "Up to date."
+        text = String(localized: "Up to date.")
         tone = .ok
-        if let e = st.checkError { detail = "The last check didn't work: \(e)" }
+        if let e = st.checkError { detail = String(localized: "The last check didn't work: \(e)") }
     }
 
     static func busyText(_ kinds: [String]) -> String {
-        let words = ["send": "a message is being sent", "provider write": "a change is being saved to a mail provider", "backup": "a backup is being written"]
+        let words = ["send": String(localized: "a message is being sent"), "provider write": String(localized: "a change is being saved to a mail provider"), "backup": String(localized: "a backup is being written")]
         let parts = kinds.map { words[$0] ?? $0 }
         guard let last = parts.last else { return "" }
-        return parts.count == 1 ? last : "\(parts.dropLast().joined(separator: ", ")) and \(last)"
+        return ListFormatter.localizedString(byJoining: parts)
     }
 
     static func isRelease(_ v: String) -> Bool {
