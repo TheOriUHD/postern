@@ -110,7 +110,27 @@ export type Capability =
   /** POST /devices/current/companions: a phone app signs in its watch directly (no pairing prompt). */
   | "companionDevices"
   /** `mailbox` of GET /threads and GET /counts takes several ids joined by commas. */
-  | "mailboxSets";
+  | "mailboxSets"
+  /** SendRequest.archive: archive the conversation once the message is sent (also send later). */
+  | "sendAndArchive"
+  /** DraftInput.requestReadReceipt, MessageBody.readReceipt and POST /messages/{id}/read-receipt. */
+  | "readReceipts"
+  /** Template.attachments and POST /templates/{id}/use. */
+  | "templateAttachments"
+  /** GET /nudges and POST /nudges/{threadId}/dismiss ("no reply yet"). */
+  | "nudges"
+  /** POST /threads/{id}/cleanup (conversation clean up). */
+  | "threadCleanup"
+  /** Message.reactions / Message.isReaction and POST /messages/{id}/react. */
+  | "reactions"
+  /** POST /cloud-links (share a large file as a OneDrive / Google Drive link). */
+  | "cloudLinks"
+  /** Provider address books (Mailbox.extras "contacts"), Contact.sources/phones/…, GET /contacts/lookup. */
+  | "providerContacts"
+  /** POST /mailboxes/{id}/shared (Microsoft shared or delegated mailboxes), Identity.delegation. */
+  | "sharedMailboxes"
+  /** GET /mailboxes/{id}/aliases (send-as addresses the provider knows). */
+  | "aliasDiscovery";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -554,6 +574,16 @@ export interface AccountSettings {
   /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
    *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
   hubMailCopy: "auto" | "always";
+  /** Replies and forwards show a "Send and archive" button (and the send-later menu an
+   *  "and archive" choice). Older servers: absent = false. */
+  sendAndArchive: boolean;
+  /** How to answer a sender's read-receipt request: "ask" shows a prompt on the message,
+   *  "never" ignores every request. Receipts are never sent automatically. */
+  readReceipts: "ask" | "never";
+  /** New messages start with "Request a read receipt" switched on. */
+  requestReadReceipts: boolean;
+  /** Show "No reply yet" suggestions for mail you sent (GET /nudges). */
+  nudges: boolean;
 }
 
 export interface DeviceSettings {
@@ -588,6 +618,10 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   timeFormat: "system",
   aiEnabled: false,
   hubMailCopy: "auto",
+  sendAndArchive: false,
+  readReceipts: "ask",
+  requestReadReceipts: false,
+  nudges: true,
 };
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -644,6 +678,58 @@ export interface Mailbox {
   imap?: ServerConfig; // password mailboxes
   smtp?: ServerConfig;
   username?: string;
+  /**
+   * Optional provider features that need more access than mail (capability "providerContacts",
+   * "cloudLinks", "sharedMailboxes"). `available`: what this mailbox's provider offers and this
+   * Hub can ask for; `granted`: what the mailbox's sign-in allows today. A Google or Microsoft
+   * mailbox gets more with POST /mailboxes/oauth/start {provider, mailboxId, extras} (a new
+   * consent); IMAP/JMAP mailboxes get "contacts" when the Hub finds a CardDAV / JMAP address
+   * book with the mailbox's password. The Hub never uses a feature that is not granted.
+   * Absent on older Hubs = nothing.
+   */
+  extras?: { available: MailboxExtra[]; granted: MailboxExtra[] };
+  /** Provider address book state, when "contacts" is granted. */
+  contacts?: { count: number; syncedAt?: ISODate; error?: string };
+  /** A Microsoft shared or delegated mailbox: the id of the mailbox whose sign-in opens it
+   *  (POST /mailboxes/{id}/shared). Removing that mailbox removes this one. */
+  sharedVia?: ID;
+}
+
+/**
+ * "contacts": read the provider's address book (Google People incl. "other contacts",
+ *   Microsoft Graph contacts, CardDAV / JMAP contacts). Read-only.
+ * "cloudFiles": put large attachments in the account's OneDrive / Google Drive and send a link.
+ * "sharedMailboxes": open Microsoft shared and delegated mailboxes, send as / on behalf of them.
+ */
+export type MailboxExtra = "contacts" | "cloudFiles" | "sharedMailboxes";
+
+/**
+ * POST /api/v1/mailboxes/{id}/shared {email, displayName?} → Mailbox (capability "sharedMailboxes").
+ * Adds the Microsoft shared mailbox (or a colleague's mailbox delegated to you) `email` as its own
+ * mailbox that uses the sign-in of mailbox {id}, which must have "sharedMailboxes" granted.
+ * The Hub checks access first: 403 forbidden "You don't have access to {email}." / 404.
+ * Its default identity sends as the shared address (Identity.delegation "sendAs").
+ */
+export interface AddSharedMailboxRequest {
+  email: string;
+  displayName?: string;
+}
+
+/**
+ * GET /api/v1/mailboxes/{id}/aliases → {aliases: DiscoveredAlias[]; supported: boolean}
+ * (capability "aliasDiscovery"). The send-as addresses the provider knows for the mailbox:
+ * Gmail "Send mail as" (users.settings.sendAs), Microsoft proxy addresses, JMAP identities.
+ * `supported` is false for IMAP mailboxes (no such list). Add one with POST /identities.
+ */
+export interface DiscoveredAlias {
+  email: string;
+  name?: string;
+  /** The provider confirmed the address (Gmail: verificationStatus accepted). */
+  verified: boolean;
+  /** The mailbox's own primary address. */
+  primary: boolean;
+  /** An identity with this address already exists for the mailbox. */
+  hasIdentity: boolean;
 }
 
 /** POST /api/v1/mailboxes/discover → DiscoverResult */
@@ -713,6 +799,10 @@ export interface OAuthStartRequest {
   loginHint?: string;
   returnTo?: string; // path within the web app, default "/settings/mailboxes"
   mailboxId?: ID; // re-authenticate an existing mailbox
+  /** Ask for more access as well (a new consent; with mailboxId). What the person allows ends
+   *  up in Mailbox.extras.granted; the mail access stays. The callback redirects to
+   *  `${returnTo}?mailboxAdded=<id>` as usual. Older Hubs ignore it. */
+  extras?: MailboxExtra[];
 }
 export interface OAuthStartResponse {
   authUrl: string;
@@ -788,6 +878,10 @@ export interface Identity {
   replyTo?: string;
   isDefault: boolean; // default identity for its mailbox
   sortOrder: number;
+  /** Sending for someone else (capability "sharedMailboxes"): "sendAs" — the mail comes from
+   *  `email` alone; "onBehalf" — From is `email` and Sender is the signed-in mailbox's own address
+   *  ("Ana on behalf of Sales"). Absent = an ordinary address of your own. */
+  delegation?: "sendAs" | "onBehalf";
 }
 /** GET /api/v1/identities → {identities}; POST → Identity; PATCH /{id} → Identity; DELETE /{id} → 204.
  *  Every mailbox always has at least one identity (created automatically). */
@@ -934,6 +1028,34 @@ export interface Message {
   warnings: SecurityWarning[];
   invite?: CalendarInvite;
   bodyState: "available" | "fetchable" | "unavailable";
+  /** Emoji reactions to this message (capability "reactions"): reaction mails in the
+   *  conversation (Gmail's email-reaction format, from any client) and, on Microsoft mailboxes,
+   *  Outlook reactions. */
+  reactions?: MessageReaction[];
+  /** This message is itself a reaction to another one in the conversation: clients show it as
+   *  a reaction on that message instead of as a message of its own. */
+  isReaction?: boolean;
+}
+
+export interface MessageReaction {
+  emoji: string;
+  /** Who reacted, when known (Outlook gives only a count for others). */
+  from: Address[];
+  count: number;
+  /** You reacted with this emoji. */
+  mine: boolean;
+}
+/**
+ * POST /api/v1/messages/{id}/react {emoji} → OutboxItem (capability "reactions").
+ * Sends a reaction mail in Gmail's email-reaction format (a text/vnd.google.email-reaction+json
+ * part between plain-text and HTML fallbacks, In-Reply-To the message) to the sender and the
+ * other recipients, from the identity Smart From picks. It goes through the outbox with the undo
+ * window like any send. 400 for mailing-list mail, mail from yourself, more than 20 recipients,
+ * or anything but exactly one emoji. Gmail shows it as a reaction; other clients show a short mail.
+ * Microsoft has no public API to add Outlook reactions, so Microsoft mailboxes use the same mail.
+ */
+export interface ReactRequest {
+  emoji: string;
 }
 
 /** GET /api/v1/messages/{id}/body?remote=load|block → MessageBody (default per settings + sender allow list) */
@@ -946,6 +1068,18 @@ export interface MessageBody {
   text?: string;
   remoteContent: "none" | "blocked" | "loaded";
   trackersBlocked: number;
+  /** The sender asked for a read receipt (Disposition-Notification-To; capability "readReceipts").
+   *  Absent for mail you sent, mailing lists, Spam and Trash, and when AccountSettings.readReceipts
+   *  is "never". "pending": not answered yet — show "Send receipt" / "Don't send". */
+  readReceipt?: { to: string; state: "pending" | "sent" | "declined" };
+}
+/**
+ * POST /api/v1/messages/{id}/read-receipt {send: boolean} → {state: "sent" | "declined"}.
+ * send=true sends an RFC 8098 receipt (multipart/report, "displayed", manual-action/MDN-sent-manually)
+ * from the identity that received the message; send=false only remembers the answer. Never automatic.
+ */
+export interface ReadReceiptRequest {
+  send: boolean;
 }
 
 export interface ThreadDetail {
@@ -1151,6 +1285,9 @@ export interface DraftInput {
    *  Hub can build the reply without having the original (direct mode). */
   inReplyToHeader?: string;
   referencesHeader?: string[];
+  /** Ask the recipients for a read receipt (Disposition-Notification-To: the sender; capability
+   *  "readReceipts"). Older servers ignore it. */
+  requestReadReceipt?: boolean;
 }
 
 export interface Draft extends Omit<DraftInput, "attachmentIds"> {
@@ -1187,6 +1324,10 @@ export interface SendRequest {
   /** Without `draft`: the version this client last saved. A newer stored draft answers 409
    *  conflict with details {draft}, and nothing is sent. Older servers ignore it. */
   baseUpdatedAt?: ISODate;
+  /** Send and archive (capability "sendAndArchive"): once the message has gone out (after the undo
+   *  window, or at the send-later time), the Hub archives the conversation it replies to or
+   *  forwards. Canceling the send cancels the archive. Ignored for new mail. */
+  archive?: boolean;
 }
 
 export interface OutboxItem {
@@ -1203,6 +1344,25 @@ export interface OutboxItem {
   error?: string;
   sentMessageId?: ID;
   createdAt: ISODate;
+  /** The conversation is archived once this is sent (SendRequest.archive). */
+  archive?: boolean;
+}
+
+/**
+ * POST /api/v1/cloud-links (multipart/form-data: "mailboxId", and "file" or "uploadId") → CloudLink
+ * (capability "cloudLinks"). Puts the file in the mailbox account's own cloud storage (Microsoft:
+ * OneDrive folder "Postern attachments"; Google: Drive, app-created files only) and makes a
+ * view-only link anyone with it can open (Microsoft accounts whose admin forbids anonymous links
+ * get an organization-only link: `scope` says which). Needs Mailbox.extras.granted "cloudFiles":
+ * 403 forbidden otherwise. Files up to 2 GB ("file" streams through the Hub; nothing is kept).
+ * The composer then removes the attachment and puts a link in the message.
+ */
+export interface CloudLink {
+  url: string;
+  filename: string;
+  size: number;
+  provider: "onedrive" | "googledrive";
+  scope: "anyone" | "organization";
 }
 /** GET /api/v1/outbox → {items: OutboxItem[]} (scheduled + failed + sent in the last 24 h) */
 /** POST /api/v1/outbox/{id}/cancel → Draft (back to drafts) */
@@ -1262,9 +1422,32 @@ export interface Contact {
   lastContactedAt?: ISODate;
   messageCount: number;
   sentCount: number; // messages you sent to them
+  /** From provider address books (capability "providerContacts"; read-only here, edited at the
+   *  provider). `sources` lists where the person is known: "mail" (collected from mail),
+   *  "google", "microsoft", "carddav". Absent fields = not known. */
+  sources?: Array<"mail" | "google" | "microsoft" | "carddav">;
+  phones?: Array<{ label?: string; number: string }>;
+  company?: string;
+  jobTitle?: string;
+  /** Postal addresses, one line each ("Hauptstr. 1, 10115 Berlin"). */
+  addresses?: Array<{ label?: string; text: string }>;
+  birthday?: string; // "1990-04-02" or "--04-02"
+  /** The provider's page for the contact, when it has one (Google Contacts). */
+  webUrl?: string;
 }
-/** GET /api/v1/contacts?q=&limit=20 → {contacts} (ranked for autocomplete) */
-/** GET /api/v1/contacts/{id} → {contact, recentThreads: ThreadSummary[]} */
+/** GET /api/v1/contacts?q=&limit=20 → {contacts} (ranked for autocomplete; provider contacts
+ *  rank like people you wrote to, and their names win over names seen in mail) */
+/** GET /api/v1/contacts/{id} → PersonCard */
+/** GET /api/v1/contacts/lookup?email= → PersonCard (404 when nobody has that address; capability
+ *  "providerContacts"). Clients open the person card from an address with it. */
+export interface PersonCard {
+  contact: Contact;
+  /** Up to 10 conversations with them, newest first. */
+  recentThreads: ThreadSummary[];
+  /** Up to 12 files they sent or you sent them, newest first (absent on older Hubs). */
+  recentFiles?: Array<{ attachment: Attachment; messageId: ID; threadId: ID; date: ISODate; fromMe: boolean }>;
+}
+/** POST /api/v1/mailboxes/{id}/contacts/sync → 204: read the address book again now. */
 /** PATCH /api/v1/contacts/{id} {name?, vip?, blocked?, allowImages?} → Contact */
 
 // ───────────────────────────────────────── Rules, splits, templates ──
@@ -1610,11 +1793,69 @@ export interface Template {
   name: string;
   shortcut?: string; // typed as ";shortcut" in the composer
   subject?: string;
+  /** May contain placeholders, filled in by the client on insert (see TEMPLATE_PLACEHOLDERS). */
   html: string;
   sortOrder: number;
+  /** Files that come with the template (capability "templateAttachments"). */
+  attachments?: Upload[];
 }
 /** GET/POST/PATCH/DELETE /api/v1/templates[/{id}] */
-export type TemplateInput = Omit<Template, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+export type TemplateInput = Omit<Template, "id" | "sortOrder" | "attachments"> & {
+  sortOrder?: number;
+  /** client-generated id (offline-first creates) */ id?: ID;
+  /** Upload ids (POST /uploads) of the template's files; absent on PATCH = unchanged. */
+  attachmentIds?: ID[];
+};
+/** POST /api/v1/templates/{id}/use → {attachments: Upload[]}: fresh copies of the template's
+ *  files for a draft (add their ids to the draft's attachmentIds). */
+
+/**
+ * Template placeholders, filled in on the device when a template is inserted (also in its
+ * subject). Written in braces; case, spaces, "_" and "-" don't matter ({First name} =
+ * {first_name} = {firstname}); German names work too. A placeholder whose value is unknown (no
+ * recipient yet) stays as written, so the person sees what to fill in. {cursor} is removed and
+ * the caret goes there. Values come from the first To recipient (name from the address book when
+ * known, else the display name, else the address's local part when it looks like
+ * "first.last"), the sending identity, and the device's clock and language.
+ * Shared test vectors: packages/protocol/testdata/template-placeholders.json.
+ */
+export const TEMPLATE_PLACEHOLDERS = {
+  firstName: ["first name", "vorname"],
+  lastName: ["last name", "nachname"],
+  name: ["name", "full name", "vollständiger name"],
+  email: ["email", "e-mail", "e-mail-adresse"],
+  myName: ["my name", "mein name"],
+  myFirstName: ["my first name", "mein vorname"],
+  myEmail: ["my email", "meine e-mail", "meine email"],
+  date: ["date", "datum"], // en "December 19, 2026", de "19. Dezember 2026"
+  weekday: ["weekday", "day", "wochentag", "tag"], // "Saturday" / "Samstag"
+  time: ["time", "uhrzeit", "zeit"], // en "2:05 PM", de "14:05"
+  cursor: ["cursor"],
+} as const;
+
+/**
+ * GET /api/v1/nudges → {nudges: Nudge[]} (capability "nudges"; empty when AccountSettings.nudges
+ * is off). Conversations where your message is the newest one, sent 3 to 14 days ago to people
+ * (not lists, no-reply addresses or yourself), with no follow-up reminder set, not muted, archived
+ * nowhere special (not in Trash/Spam), and not dismissed. Newest first, at most 20.
+ * POST /api/v1/nudges/{threadId}/dismiss → 204 (hidden until someone writes again).
+ */
+export interface Nudge {
+  thread: ThreadSummary;
+  sentAt: ISODate;
+  to: Address[];
+}
+
+/**
+ * POST /api/v1/threads/{id}/cleanup {dryRun?: boolean} → {messageIds: ID[]} (capability
+ * "threadCleanup"). Conversation clean up: moves to Trash every message whose whole text is
+ * quoted in a later message of the conversation (read, not starred, not a draft, and each of its
+ * files is also attached to that later message). The newest message always stays. dryRun only
+ * lists them. Clients confirm with the count first ("Move 3 messages to Trash?").
+ */
+export interface ThreadCleanupRequest {
+  dryRun?: boolean;
+}
 
 // ──────────────────────────────────────────────────────────────── AI ──
 
@@ -2163,6 +2404,9 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "DELETE", path: "/api/v1/mailboxes/{id}", access: "authed", owner: "mail" },
   { method: "PUT", path: "/api/v1/mailboxes/{id}/credentials", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/mailboxes/{id}/resync", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes/{id}/shared", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/mailboxes/{id}/aliases", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/mailboxes/{id}/contacts/sync", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/mailboxes/check", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/mailboxes/oauth/start", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/oauth/callback/google", access: "public", owner: "mail" },
@@ -2207,6 +2451,11 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "GET", path: "/api/v1/messages/{id}/body", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/messages/{id}/raw", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/messages/{id}/headers", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/messages/{id}/read-receipt", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/messages/{id}/react", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/threads/{id}/cleanup", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/nudges", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/nudges/{threadId}/dismiss", access: "authed", owner: "mail" },
   // Public routes guarded by signed, expiring, user-bound URLs (emitted inside sanitized HTML so
   // sandboxed iframes and native WebViews can load them without cookies); unsigned requests need a session.
   { method: "GET", path: "/api/v1/attachments/{id}", access: "public", owner: "mail" },
@@ -2227,8 +2476,11 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "GET", path: "/api/v1/outbox", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/outbox/{id}/cancel", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/outbox/{id}/send-now", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/cloud-links", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/templates/{id}/use", access: "authed", owner: "mail" },
   // mail — people & automation
   { method: "GET", path: "/api/v1/contacts", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/contacts/lookup", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/contacts/{id}", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/contacts/{id}", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/rules", access: "authed", owner: "mail" },
