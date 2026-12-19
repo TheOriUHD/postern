@@ -836,6 +836,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	res.live = live
 	hub := !s.client()
 	firstTime := false
+	impersonates := ""
 	duplicate := false
 	screen := false
 	if row.MessageIDHeader != "" {
@@ -859,6 +860,11 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 			return nil, err
 		}
 		firstTime = live && prev == 0 && !flags.known
+		if firstTime && !flags.vip {
+			if impersonates, err = s.impersonatedContact(ctx, tx, w.userID, from); err != nil {
+				return nil, err
+			}
+		}
 		// Blocked senders and the Screener run on the Hub only (one executor).
 		res.blocked = hub && live && flags.blocked && !row.InSpam && !row.InTrash && !row.Draft
 		if hub && live && env.prefs.Screener && row.InInbox && !row.Draft && !flags.known && !flags.vip {
@@ -886,7 +892,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 			return nil, err
 		}
 		row.Warnings = localWarnings(s.warnLang(ctx, env), phish.Check(phish.Input{From: from, ReplyTo: row.ReplyTo, Headers: hdr, KnownDomains: known,
-			MyDomains: env.myDomains, FirstTime: firstTime}))
+			MyDomains: env.myDomains, FirstTime: firstTime, ContactEmail: impersonates}))
 	}
 	tid, merged, err := s.assignThread(ctx, tx, w.userID, w.id, row)
 	if err != nil {

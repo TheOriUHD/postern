@@ -38,6 +38,9 @@ type Options struct {
 	// a signature picture's /api/v1/uploads/<id>) may stay as an <img src>.
 	// Nil drops every relative image URL.
 	LocalImage func(path string) bool
+	// StripLinkTracking removes tracking parameters (utm_*, fbclid, ...)
+	// from link targets (AccountSettings.stripLinkTracking).
+	StripLinkTracking bool
 }
 
 // Link is an <a href> that survived sanitizing (for phishing checks).
@@ -53,7 +56,12 @@ type Result struct {
 	// "loaded" (rewritten to the proxy).
 	RemoteContent   string
 	TrackersBlocked int
-	Links           []Link
+	// Trackers names the companies behind blocked trackers (unique, in the
+	// order found); trackers known only by their shape are not named.
+	Trackers []string
+	// LinksCleaned counts links whose tracking parameters were removed.
+	LinksCleaned int
+	Links        []Link
 }
 
 type state struct {
@@ -61,6 +69,8 @@ type state struct {
 	remote   bool // saw at least one remote reference
 	loaded   int  // remote references rewritten to the proxy
 	trackers int
+	names    []string
+	cleaned  int
 	links    []Link
 	styles   []string
 }
@@ -116,6 +126,8 @@ func HTML(input string, opt Options) Result {
 	final.Write(out)
 	res.HTML = final.String()
 	res.TrackersBlocked = st.trackers
+	res.Trackers = st.names
+	res.LinksCleaned = st.cleaned
 	res.Links = st.links
 	if res.Links == nil {
 		res.Links = []Link{}
@@ -247,7 +259,7 @@ func (st *state) image(n *html.Node) bool {
 		// Trackers are removed for good, whatever "Load images" says, so
 		// they don't count as remote content waiting to be loaded: mail
 		// whose only remote pictures are trackers has nothing to load.
-		st.trackers++
+		st.countTracker(norm)
 		return false
 	}
 	u, ok := st.resourceURL(src)
@@ -285,6 +297,12 @@ func (st *state) anchor(n *html.Node) {
 	if err != nil || ((u.Scheme == "http" || u.Scheme == "https") && u.Host == "") {
 		return
 	}
+	if st.opt.StripLinkTracking {
+		if clean, changed := StripTrackingParams(norm); changed {
+			norm = clean
+			st.cleaned++
+		}
+	}
 	n.Attr = append(n.Attr,
 		html.Attribute{Key: "href", Val: norm},
 		html.Attribute{Key: "target", Val: "_blank"},
@@ -315,7 +333,7 @@ func (st *state) resourceURL(raw string) (string, bool) {
 			return "", false
 		}
 		if trackerHost(u) {
-			st.trackers++
+			st.countTracker(abs)
 			return "", false
 		}
 		st.remote = true
@@ -375,32 +393,99 @@ type trackerPattern struct {
 	host     string // exact host or parent domain
 	path     string // optional case-insensitive path prefix
 	contains bool   // host contains `host` anywhere
+	name     string // the company, shown to the user
 }
 
 var trackerPatterns = []trackerPattern{
-	{host: "list-manage.com", path: "/track/"},
-	{host: "sendgrid.net", path: "/wf/open"},
-	{host: "sendgrid.net", path: "/trk"},
-	{host: "mandrillapp.com", path: "/track/open"},
-	{host: "mailtrack.io"},
-	{host: "mailstat.us"},
-	{host: "mailfoogae.appspot.com"},
-	{host: "t.yesware.com"},
-	{host: "track.hubspot.com"},
-	{host: "sidekickopen", contains: true},
-	{host: "t.signaux.com"},
-	{host: "pstmrk.it", path: "/open"},
-	{host: "cmail19.com", path: "/t/"},
-	{host: "cmail20.com", path: "/t/"},
-	{host: "createsend1.com", path: "/t/"},
-	{host: "exct.net", path: "/open.aspx"},
-	{host: "google-analytics.com"},
-	{host: "bananatag.com"},
-	{host: "getnotify.com"},
-	{host: "readnotify.com"},
-	{host: "r.superhuman.com"},
-	{host: "emltrk.com"},
-	{host: "mixmax.com", path: "/api/track"},
+	{host: "list-manage.com", path: "/track/", name: "Mailchimp"},
+	{host: "sendgrid.net", path: "/wf/open", name: "SendGrid"},
+	{host: "sendgrid.net", path: "/trk", name: "SendGrid"},
+	{host: "mandrillapp.com", path: "/track/open", name: "Mailchimp"},
+	{host: "mailtrack.io", name: "Mailtrack"},
+	{host: "mailstat.us", name: "Streak"},
+	{host: "mailfoogae.appspot.com", name: "Streak"},
+	{host: "t.yesware.com", name: "Yesware"},
+	{host: "track.hubspot.com", name: "HubSpot"},
+	{host: "sidekickopen", contains: true, name: "HubSpot"},
+	{host: "t.signaux.com", name: "HubSpot"},
+	{host: "pstmrk.it", path: "/open", name: "Postmark"},
+	{host: "cmail19.com", path: "/t/", name: "Campaign Monitor"},
+	{host: "cmail20.com", path: "/t/", name: "Campaign Monitor"},
+	{host: "createsend1.com", path: "/t/", name: "Campaign Monitor"},
+	{host: "exct.net", path: "/open.aspx", name: "Salesforce Marketing Cloud"},
+	{host: "google-analytics.com", name: "Google Analytics"},
+	{host: "bananatag.com", name: "Bananatag"},
+	{host: "getnotify.com", name: "GetNotify"},
+	{host: "readnotify.com", name: "ReadNotify"},
+	{host: "r.superhuman.com", name: "Superhuman"},
+	{host: "emltrk.com", name: "Litmus"},
+	{host: "mixmax.com", path: "/api/track", name: "Mixmax"},
+}
+
+// trackerSenders names trackers recognised by shape (a 1-px image) or a
+// generic open path, by the sending service's host.
+var trackerSenders = []struct{ host, name string }{
+	{"list-manage.com", "Mailchimp"}, {"mcusercontent.com", "Mailchimp"}, {"mailchimp.com", "Mailchimp"},
+	{"mandrillapp.com", "Mailchimp"}, {"sendgrid.net", "SendGrid"}, {"hubspot.com", "HubSpot"},
+	{"hubspotemail.net", "HubSpot"}, {"hs-analytics.net", "HubSpot"}, {"klaviyo.com", "Klaviyo"},
+	{"klclick.com", "Klaviyo"}, {"mailgun.org", "Mailgun"}, {"mailgun.net", "Mailgun"},
+	{"sparkpostmail.com", "SparkPost"}, {"mktomail.com", "Marketo"}, {"mktoweb.com", "Marketo"},
+	{"pardot.com", "Pardot"}, {"exacttarget.com", "Salesforce Marketing Cloud"},
+	{"exct.net", "Salesforce Marketing Cloud"}, {"braze.com", "Braze"}, {"iterable.com", "Iterable"},
+	{"customer.io", "Customer.io"}, {"customeriomail.com", "Customer.io"}, {"intercom-mail.com", "Intercom"},
+	{"intercom.io", "Intercom"}, {"sendinblue.com", "Brevo"}, {"brevo.com", "Brevo"}, {"sendibt3.com", "Brevo"},
+	{"constantcontact.com", "Constant Contact"}, {"rs6.net", "Constant Contact"}, {"mailerlite.com", "MailerLite"},
+	{"convertkit-mail.com", "ConvertKit"}, {"ck.page", "ConvertKit"}, {"substack.com", "Substack"},
+	{"amazonses.com", "Amazon SES"}, {"awstrack.me", "Amazon SES"}, {"postmarkapp.com", "Postmark"},
+	{"pstmrk.it", "Postmark"}, {"createsend.com", "Campaign Monitor"}, {"activehosted.com", "ActiveCampaign"},
+	{"getresponse.com", "GetResponse"}, {"emarsys.net", "Emarsys"}, {"salesforce.com", "Salesforce"},
+	{"mailjet.com", "Mailjet"}, {"mjt.lu", "Mailjet"}, {"omnisend.com", "Omnisend"},
+	{"beehiiv.com", "beehiiv"}, {"linkedin.com", "LinkedIn"}, {"facebookmail.com", "Facebook"},
+}
+
+// trackerName names the company behind a tracker URL, "" when unknown.
+func trackerName(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	path := strings.ToLower(u.EscapedPath())
+	for _, p := range trackerPatterns {
+		match := false
+		if p.contains {
+			match = strings.Contains(host, p.host)
+		} else {
+			match = host == p.host || strings.HasSuffix(host, "."+p.host)
+		}
+		if match && (p.path == "" || strings.HasPrefix(path, p.path)) {
+			return p.name
+		}
+	}
+	for _, t := range trackerSenders {
+		if host == t.host || strings.HasSuffix(host, "."+t.host) {
+			return t.name
+		}
+	}
+	return ""
+}
+
+// countTracker counts one blocked tracker and remembers its company.
+func (st *state) countTracker(raw string) {
+	st.trackers++
+	if strings.HasPrefix(raw, "//") {
+		raw = "https:" + raw
+	}
+	name := trackerName(raw)
+	if name == "" {
+		return
+	}
+	for _, n := range st.names {
+		if n == name {
+			return
+		}
+	}
+	st.names = append(st.names, name)
 }
 
 var trackerPaths = []string{"/track/open", "/wf/open", "/open.aspx", "/email/open", "/tracking/open"}

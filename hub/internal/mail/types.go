@@ -192,6 +192,9 @@ type MessageBody struct {
 	Text            string `json:"text,omitempty"`
 	RemoteContent   string `json:"remoteContent"`
 	TrackersBlocked int    `json:"trackersBlocked"`
+	// Trackers names the companies behind the blocked trackers.
+	Trackers     []string `json:"trackers,omitempty"`
+	LinksCleaned int      `json:"linksCleaned,omitempty"`
 }
 
 // ThreadPage is protocol ThreadPage.

@@ -45,6 +45,7 @@ var catalogs = map[Lang]map[string]string{
 		"This message failed sender authentication (DMARC). The sender may be forged.":        "Diese Nachricht hat die Absenderprüfung (DMARC) nicht bestanden. Der Absender ist vielleicht gefälscht.",
 		"This message failed sender authentication (SPF and DKIM). The sender may be forged.": "Diese Nachricht hat die Absenderprüfung (SPF und DKIM) nicht bestanden. Der Absender ist vielleicht gefälscht.",
 		"A link shows %s but leads to %s.":                                                    "Ein Link zeigt %s, führt aber zu %s.",
+		"%s usually writes from %s. This message comes from %s, a new address.":               "%s schreibt sonst von %s. Diese Nachricht kommt von %s, einer neuen Adresse.",
 
 		// ── replies and forwards (mail/compose/prefill.go, automation/rulemail_build.go) ──
 		"On %s, %s wrote:":                       "Am %s schrieb %s:",

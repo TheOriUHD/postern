@@ -969,7 +969,9 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 	// day): reopening a message serves it from memory instead of decrypting,
 	// decoding and sanitizing it again.
 	allowed := s.remoteAllowed(ctx, userID, m, remote)
-	key := fmt.Sprintf("body\x00%s\x00%s\x00%t\x00%d", userID, msgID, allowed, s.urlExpiry().Unix())
+	strip := true
+	s.accountSetting(ctx, userID, "stripLinkTracking", &strip)
+	key := fmt.Sprintf("body\x00%s\x00%s\x00%t\x00%t\x00%d", userID, msgID, allowed, strip, s.urlExpiry().Unix())
 	if v, ok := s.bodyCache.get(key); ok {
 		b := v.(MessageBody)
 		return &b, nil
@@ -989,8 +991,11 @@ func (s *Service) messageBody(ctx context.Context, userID, msgID, remote string)
 			Remote:   allowed,
 			ProxyURL: proxyURL,
 			CIDURL:   cidURL,
+			// Tracking parameters go before anyone can click.
+			StripLinkTracking: strip,
 		})
 		out.HTML, out.RemoteContent, out.TrackersBlocked = res.HTML, res.RemoteContent, res.TrackersBlocked
+		out.Trackers, out.LinksCleaned = res.Trackers, res.LinksCleaned
 	}
 	s.bodyCache.put(key, userID, msgID, *out, len(out.HTML)+len(out.Text))
 	return out, nil

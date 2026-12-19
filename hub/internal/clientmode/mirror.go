@@ -628,9 +628,10 @@ const defaultAccountSettings = `{"theme":"system","accent":"#3b6cf6","density":"
 	`"conversationView":true,"markReadOnOpen":"immediately","undoSendSeconds":10,"remoteImages":"known","splitInbox":false,` +
 	`"screener":false,"swipeLeft":"archive","swipeRight":"read","shortcuts":"default","customShortcuts":{},"notifyMode":"all",` +
 	`"quietHours":{"enabled":false,"start":"22:00","end":"07:00"},"notifyPreviewOnMobile":false,"defaultReply":"reply",` +
-	`"sendShortcut":"mod+enter","afterArchive":"next","language":"system","timeFormat":"system","aiEnabled":false,"hubMailCopy":"auto","timeZone":""}`
+	`"sendShortcut":"mod+enter","afterArchive":"next","language":"system","timeFormat":"system","aiEnabled":false,"hubMailCopy":"auto","timeZone":"",` +
+	`"stripLinkTracking":true,"warnExternalRecipients":true,"confirmBeforeSend":false,"phishingReportAddress":""}`
 
-const defaultDeviceSettings = `{"notifications":true,"sound":true,"cacheDays":90,"appLock":false}`
+const defaultDeviceSettings = `{"notifications":true,"sound":true,"cacheDays":90,"appLock":false,"imagesThroughHub":false}`
 
 // mirrorSettings implements core.SettingsReader from the mirrored settings.
 type mirrorSettings struct{ e *Engine }
