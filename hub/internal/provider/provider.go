@@ -456,6 +456,36 @@ type Importer interface {
 	Import(ctx context.Context, folderRemoteID string, raw []byte, opt ImportOptions) (*MessageRef, error)
 }
 
+// FolderManager is implemented by adapters that can rename, move and delete
+// folders (IMAP RENAME/DELETE, Gmail labels, Graph mailFolders, JMAP
+// Mailbox/set). The engine only calls it for custom folders (Role ==
+// RoleCustom); adapters refuse system folders themselves as well.
+type FolderManager interface {
+	// ListFolders returns the complete folder list as Sync reports it.
+	ListFolders(ctx context.Context) ([]Folder, error)
+	// UpdateFolder renames the folder and/or moves it under another parent
+	// ("" = top level). Subfolders go with it. It returns the folder as it
+	// is now; IMAP folders get a new RemoteID (their name), so do their
+	// subfolders.
+	UpdateFolder(ctx context.Context, remoteID, name, parentRemoteID string) (Folder, error)
+	// DeleteFolder deletes the folder and its subfolders. What happens to
+	// the mail inside depends on the provider (FolderDeleteMail).
+	DeleteFolder(ctx context.Context, remoteID string) error
+	// FolderDeleteMail tells what DeleteFolder does with the mail inside:
+	// FolderMailToTrash or FolderMailKept.
+	FolderDeleteMail() string
+}
+
+// What DeleteFolder does with the mail inside a folder.
+const (
+	// FolderMailToTrash: the mail moves to the trash (IMAP, JMAP: moved
+	// first; Graph: the folder goes to Deleted Items with its mail).
+	FolderMailToTrash = "trash"
+	// FolderMailKept: only the label goes; the mail keeps its other labels
+	// and stays in All Mail (Gmail).
+	FolderMailKept = "keep"
+)
+
 // ImportOptions are the state an imported message gets.
 type ImportOptions struct {
 	Seen, Flagged, Answered bool
@@ -553,6 +583,10 @@ var ErrNotSupported = errors.New("provider: not supported")
 // ErrGone is wrapped (inside a *PermanentError) by Apply when none of the
 // operation's messages exist any more at the provider.
 var ErrGone = errors.New("provider: message no longer exists")
+
+// ErrFolderExists is wrapped (inside a *PermanentError) by folder operations
+// when a folder with that name already exists in that place.
+var ErrFolderExists = errors.New("provider: a folder with that name already exists")
 
 // TokenInvalidator is an OAuth token source that can drop its cached access
 // token: the next Token() gets a new one with the refresh token. Adapters

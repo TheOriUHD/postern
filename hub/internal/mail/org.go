@@ -802,8 +802,11 @@ func (s *Service) hCreateFolder(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	in.Name = strings.TrimSpace(in.Name)
-	if in.MailboxID == "" || in.Name == "" || strings.ContainsAny(in.Name, "\r\n") {
+	if in.MailboxID == "" {
 		return httpx.BadRequest("mailboxId and name are required")
+	}
+	if err := validFolderName(in.Name); err != nil {
+		return err
 	}
 	ctx := r.Context()
 	w0, err := s.workerFor(ctx, p.UserID, in.MailboxID)
@@ -816,7 +819,18 @@ func (s *Service) hCreateFolder(w http.ResponseWriter, r *http.Request) error {
 		if err != nil || pf.MailboxID != in.MailboxID {
 			return httpx.NotFound("Parent folder")
 		}
+		if m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, in.MailboxID); err == nil &&
+			!parentAllowed(pf.Role, s.capsOf(ctx, m).Labels || m.Provider == string(provider.KindGmail)) {
+			return httpx.BadRequest("Folders can't go inside this folder")
+		}
 		parentRemote = pf.RemoteID
+	}
+	if all, err := s.listFolderRows(ctx, s.d.Store.R, p.UserID, in.MailboxID); err == nil {
+		for _, o := range all {
+			if o.ParentRemoteID == parentRemote && strings.EqualFold(o.Name, in.Name) && (parentRemote != "" || o.Role == "custom") {
+				return httpx.Conflict("There's already a folder with that name here", nil)
+			}
+		}
 	}
 	var created provider.Folder
 	err = w0.do(ctx, func(a provider.Adapter, caps provider.Caps) error {

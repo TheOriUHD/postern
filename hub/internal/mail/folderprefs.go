@@ -20,14 +20,16 @@ type folderPrefRow struct {
 	FolderID, MailboxID string
 	Favorite, Hidden    bool
 	SortOrder           int
+	Color               string
 }
 
 func (p *folderPrefRow) api() mailapi.FolderPref {
-	return mailapi.FolderPref{ID: p.FolderID, MailboxID: p.MailboxID, Favorite: p.Favorite, Hidden: p.Hidden, SortOrder: p.SortOrder}
+	return mailapi.FolderPref{ID: p.FolderID, MailboxID: p.MailboxID, Favorite: p.Favorite, Hidden: p.Hidden, SortOrder: p.SortOrder,
+		Color: p.Color}
 }
 
 func (s *Service) queryFolderPrefs(ctx context.Context, q querier, where string, args ...any) ([]*folderPrefRow, error) {
-	rows, err := q.QueryContext(ctx, `SELECT folder_id, mailbox_id, favorite, hidden, sort_order FROM mail_folder_prefs WHERE `+where, args...)
+	rows, err := q.QueryContext(ctx, `SELECT folder_id, mailbox_id, favorite, hidden, sort_order, color FROM mail_folder_prefs WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +37,7 @@ func (s *Service) queryFolderPrefs(ctx context.Context, q querier, where string,
 	var out []*folderPrefRow
 	for rows.Next() {
 		var p folderPrefRow
-		if err := rows.Scan(&p.FolderID, &p.MailboxID, &p.Favorite, &p.Hidden, &p.SortOrder); err != nil {
+		if err := rows.Scan(&p.FolderID, &p.MailboxID, &p.Favorite, &p.Hidden, &p.SortOrder, &p.Color); err != nil {
 			return nil, err
 		}
 		out = append(out, &p)
@@ -71,11 +73,11 @@ func (s *Service) listFolderPrefs(ctx context.Context, q querier, userID string)
 
 // writeFolderPref stores a pref and emits it plus the folder (when known here).
 func (s *Service) writeFolderPref(ctx context.Context, tx *store.Tx, userID string, p *folderPrefRow) error {
-	if _, err := tx.Exec(`INSERT INTO mail_folder_prefs(user_id, folder_id, mailbox_id, favorite, hidden, sort_order, updated_at)
-		VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id, folder_id) DO UPDATE SET mailbox_id = CASE WHEN excluded.mailbox_id = ''
+	if _, err := tx.Exec(`INSERT INTO mail_folder_prefs(user_id, folder_id, mailbox_id, favorite, hidden, sort_order, color, updated_at)
+		VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id, folder_id) DO UPDATE SET mailbox_id = CASE WHEN excluded.mailbox_id = ''
 		THEN mailbox_id ELSE excluded.mailbox_id END, favorite = excluded.favorite, hidden = excluded.hidden,
-		sort_order = excluded.sort_order, updated_at = excluded.updated_at`,
-		userID, p.FolderID, p.MailboxID, b2i(p.Favorite), b2i(p.Hidden), p.SortOrder, store.FormatTime(s.nowUTC())); err != nil {
+		sort_order = excluded.sort_order, color = excluded.color, updated_at = excluded.updated_at`,
+		userID, p.FolderID, p.MailboxID, b2i(p.Favorite), b2i(p.Hidden), p.SortOrder, p.Color, store.FormatTime(s.nowUTC())); err != nil {
 		return err
 	}
 	if err := s.d.Changes.Upsert(tx, userID, entFolderPref, p.FolderID, p.api()); err != nil {
@@ -98,7 +100,7 @@ func (s *Service) deleteFolderPref(ctx context.Context, tx *store.Tx, userID, fo
 	return s.emitFolders(ctx, tx, userID, []string{folderID})
 }
 
-// applyFolderPrefs overrides favorite/hidden/sortOrder of folders with the prefs.
+// applyFolderPrefs overrides favorite/hidden/sortOrder/color of folders with the prefs.
 func (s *Service) applyFolderPrefs(ctx context.Context, q querier, userID string, folders []Folder) error {
 	if len(folders) == 0 {
 		return nil
@@ -113,25 +115,29 @@ func (s *Service) applyFolderPrefs(ctx context.Context, q querier, userID string
 	}
 	for i := range folders {
 		if p := prefs[folders[i].ID]; p != nil {
-			folders[i].Favorite, folders[i].Hidden, folders[i].SortOrder = p.Favorite, p.Hidden, p.SortOrder
+			folders[i].Favorite, folders[i].Hidden, folders[i].SortOrder, folders[i].Color = p.Favorite, p.Hidden, p.SortOrder, p.Color
 		}
 	}
 	return nil
 }
 
-// hPatchFolder stores favorite/hidden/sortOrder as a folder pref. It works
+// hPatchFolder stores favorite/hidden/sortOrder/color as a folder pref. It works
 // for folder IDs this Hub has no row for (another engine's folder): the
 // body may then carry mailboxId.
 func (s *Service) hPatchFolder(w http.ResponseWriter, r *http.Request) error {
 	p := httpx.MustPrincipal(r)
 	var in struct {
-		Favorite  *bool  `json:"favorite"`
-		Hidden    *bool  `json:"hidden"`
-		SortOrder *int   `json:"sortOrder"`
-		MailboxID string `json:"mailboxId"`
+		Favorite  *bool   `json:"favorite"`
+		Hidden    *bool   `json:"hidden"`
+		SortOrder *int    `json:"sortOrder"`
+		Color     *string `json:"color"`
+		MailboxID string  `json:"mailboxId"`
 	}
 	if err := httpx.DecodeJSON(r, &in); err != nil {
 		return err
+	}
+	if in.Color != nil && !validColor(*in.Color) {
+		return httpx.BadRequest("color must be a hex colour like #3b6cf6")
 	}
 	id := r.PathValue("id")
 	if !ids.HasPrefix(id, ids.Folder) || len(id) > 64 {
@@ -171,6 +177,9 @@ func (s *Service) hPatchFolder(w http.ResponseWriter, r *http.Request) error {
 		if in.SortOrder != nil {
 			pref.SortOrder = *in.SortOrder
 		}
+		if in.Color != nil {
+			pref.Color = *in.Color
+		}
 		return s.writeFolderPref(ctx, tx, p.UserID, pref)
 	})
 	if err != nil {
@@ -184,7 +193,7 @@ func (s *Service) hPatchFolder(w http.ResponseWriter, r *http.Request) error {
 		return httpx.OK(w, f)
 	}
 	return httpx.OK(w, Folder{ID: id, MailboxID: pref.MailboxID, Role: "custom", Selectable: true, Favorite: pref.Favorite,
-		Hidden: pref.Hidden, SortOrder: pref.SortOrder})
+		Hidden: pref.Hidden, SortOrder: pref.SortOrder, Color: pref.Color})
 }
 
 func (s *Service) hListFolderPrefs(w http.ResponseWriter, r *http.Request) error {

@@ -430,11 +430,14 @@ func TestMessageFolderAndSenderCommands(t *testing.T) {
 	}
 }
 
-func TestCrossMailboxMoveRejected(t *testing.T) {
+func TestCrossMailboxMove(t *testing.T) {
 	a, b := imapAccount("a@example.com"), imapAccount("b@example.com")
 	e := newTestEnv(t, a, b)
 	ma, mb := e.addMailbox(userA, a), e.addMailbox(userA, b)
-	a.Deliver("INBOX", msg("q1@x", "Hi", addr("X", "x@x.com"), e.clock.now().Add(-time.Hour)))
+	raw := []byte("Message-ID: <q1@x>\r\nFrom: X <x@x.com>\r\nSubject: Hi\r\n\r\nhello\r\n")
+	a.Deliver("INBOX", msg("q1@x", "Hi", addr("X", "x@x.com"), e.clock.now().Add(-time.Hour), func(m *provider.Message) {
+		m.Raw, m.Flagged = raw, true
+	}))
 	b.AddFolder("Other", "Other", provider.RoleCustom)
 	e.sync(ma.ID)
 	e.sync(mb.ID)
@@ -442,7 +445,19 @@ func TestCrossMailboxMoveRejected(t *testing.T) {
 	var other string
 	_ = e.d.Store.R.QueryRow(`SELECT id FROM mail_folders WHERE mailbox_id = ? AND remote_id = 'Other'`, mb.ID).Scan(&other)
 	res := e.exec(userA, mailapi.Command{ID: "x", Type: "thread.move", ThreadIDs: []string{th.ID}, FolderID: other})
-	if res[0].OK || !strings.Contains(res[0].Error.Message, "different mailbox") {
-		t.Fatalf("cross-mailbox move: %+v", res[0])
+	e.mustOK(res)
+	e.s.bgWG.Wait()
+	if len(b.Imports) != 1 || b.Imports[0].Folder != "Other" || !b.Imports[0].Opt.Flagged || !strings.Contains(string(b.Imports[0].Raw), "hello") {
+		t.Fatalf("imports: %+v", b.Imports)
+	}
+	e.runOps(ma.ID)
+	trashed := false
+	for _, op := range a.Ops() {
+		if op.Kind == provider.OpTrash {
+			trashed = true
+		}
+	}
+	if !trashed {
+		t.Fatalf("original not trashed: %+v", a.Ops())
 	}
 }
