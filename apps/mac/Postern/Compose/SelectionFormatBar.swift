@@ -26,9 +26,12 @@ final class SelectionFormatBar {
         let panel = self.panel ?? makePanel(editor)
         let size = panel.contentView?.fittingSize ?? NSSize(width: 200, height: 34)
         var origin = NSPoint(x: line.midX - size.width / 2, y: line.maxY + 4)
+        // Stay inside the text area: never past the window's edges, and below the line when
+        // there's no room above it (so the bar doesn't cover the format bar).
+        origin.x = max(visible.minX + 4, min(origin.x, visible.maxX - size.width - 4))
+        if origin.y + size.height > visible.maxY { origin.y = line.minY - size.height - 4 }
         if let screen = window.screen?.visibleFrame {
             origin.x = min(max(origin.x, screen.minX + 4), screen.maxX - size.width - 4)
-            if origin.y + size.height > screen.maxY { origin.y = line.minY - size.height - 4 }
         }
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         if panel.parent !== window {
