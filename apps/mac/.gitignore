@@ -3,3 +3,6 @@ build/
 DerivedData/
 *.xcodeproj/
 .swiftpm/
+Widgets/
+ShareExtension/Info.plist
+ShareExtension/PosternShare.entitlements

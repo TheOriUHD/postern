@@ -59,14 +59,21 @@ private struct MailColumns: View {
     // Read outside the split view: its narrow columns report "compact" themselves.
     @Environment(\.horizontalSizeClass) private var width
     @Environment(AppSession.self) private var session
+    @Environment(\.undoManager) private var undoManager
     @State private var relaying = false
     @State private var upright = false
+    /// Upright on iPad there is no room for Mailboxes beside the list: they take the list's
+    /// column instead of lying over it (the sidebar button swaps the two).
+    @State private var placesInList = false
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
             MailboxesView(model: model, wide: width == .regular)
         } content: {
             Group {
+                if placesInList {
+                    MailboxesView(model: model, wide: true)
+                } else {
                 switch model.shown {
                 case .drafts: DraftsView(model: model)
                 case .scheduled: ScheduledView(model: model)
@@ -76,6 +83,7 @@ private struct MailColumns: View {
                     } else {
                         ThreadListView(model: model, wide: width == .regular)
                     }
+                }
                 }
             }
             // As a side column the title stays small; left to itself it flips to large
@@ -91,6 +99,15 @@ private struct MailColumns: View {
                 ContentUnavailableView("No conversation open", systemImage: "envelope.open", description: Text("Pick one from the list."))
             }
         }
+        // Columns sit side by side and push each other aside; never one lying over another
+        // (the automatic style lays Mailboxes over the list when the iPad is upright).
+        .navigationSplitViewStyle(.balanced)
+        .onChange(of: columns) {
+            guard upright, width == .regular, columns == .all else { return }
+            columns = .doubleColumn
+            placesInList.toggle()
+        }
+        .onChange(of: upright) { if !upright { placesInList = false } }
         // Upright, the list lies over the conversation and iOS starts with it off screen,
         // which leaves "Pick one from the list" with no list in sight. So it slides in when
         // nothing is open, and out again once something is picked.
@@ -110,7 +127,10 @@ private struct MailColumns: View {
             }
         }
         // On the open Duo, Mailboxes gets out of the way once a place is picked.
-        .onChange(of: model.picks) { if columns == .all { columns = .doubleColumn } }
+        .onChange(of: model.picks) {
+            if columns == .all { columns = .doubleColumn }
+            placesInList = false
+        }
         // Unfolding needs two repairs. iOS can come back with the list column hidden. And
         // folded, search and the actions on a conversation live in a side toolbar that
         // never hands them back: they return once their column has been without them for
@@ -126,6 +146,18 @@ private struct MailColumns: View {
             }
         }
         .modifier(SessionBridges(model: model) { compactColumn = .detail })
+        .modifier(LinkHandling(model: model) { compactColumn = .detail })
+        // A hardware keyboard: the menu bar and ⌘ overlay act on this window; j, k, e … as on the web.
+        .focusedSceneValue(\.mailModel, model)
+        .background { SingleKeyButtons(model: model) }
+        .onChange(of: undoManager, initial: true) { model.undoManager = undoManager }
+        .sheet(isPresented: $model.showingPalette) {
+            CommandPalette(model: model)
+                .presentationDetents([.large])
+        }
+        .sheet(isPresented: $model.showingShortcuts) {
+            ShortcutsHelp(model: model)
+        }
         .sheet(item: $model.composing) { request in
             ComposeSheet(mail: model, request: request, owner: session.draftOwner(model.store))
         }

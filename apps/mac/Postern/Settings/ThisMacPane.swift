@@ -64,6 +64,7 @@ struct ThisMacPane: View {
                         HotKeyRecorder(combo: $combo, recording: $recording)
                     }
                 }
+                SpotlightSettingsRow()
             } header: {
                 Text("On this Mac")
             }

@@ -1,5 +1,6 @@
 import Observation
 import PosternKit
+import PosternShared
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -14,6 +15,10 @@ struct ComposeRequest: Identifiable, Hashable {
 
     let id = UUID()
     var kind: Kind
+    /// Files to attach once the message is open (shared from another app, dropped on Postern).
+    var files: [URL] = []
+    /// The share (PendingShares) these files came from; removed once they are attached.
+    var shareId: String?
 
     static func new(identityId: ID? = nil) -> ComposeRequest { .init(kind: .new(identityId: identityId)) }
 }
@@ -174,7 +179,12 @@ final class ComposeModel {
                 phase = .failed(error.localizedDescription)
             }
         }
+        for url in request.files { attach(url: url) }
+        if let share = request.shareId { PendingShares.remove(share) }
     }
+
+    /// The saved draft's id, once there is one on the Hub (Handoff continues it elsewhere).
+    var handoffDraftId: PosternKit.ID? { created ? draftId : nil }
 
     private func apply(draft d: Draft) {
         baseUpdatedAt = d.updatedAtRaw

@@ -1,5 +1,6 @@
 import PhotosUI
 import PosternKit
+import PosternShared
 import SwiftUI
 
 struct ComposeSheet: View {
@@ -92,6 +93,16 @@ struct ComposeSheet: View {
             .toolbar { toolbar }
         }
         .interactiveDismissDisabled()
+        // iPad: files and pictures dropped on the message are attached.
+        .modifier(FileDropTarget { model.attach(data: $0, filename: $1, contentType: $2) })
+        // Handoff: the draft continues on the Mac or another iPhone or iPad (drafts sync via the Hub).
+        .userActivity(PosternActivity.draft, isActive: model.handoffDraftId != nil && !Shared.session.isDemo) { activity in
+            activity.title = model.title
+            activity.isEligibleForHandoff = true
+            activity.isEligibleForSearch = false
+            activity.userInfo = ["draftId": model.handoffDraftId ?? "", "hubUrl": Shared.session.saved?.hubURL ?? ""]
+            activity.requiredUserInfoKeys = ["draftId"]
+        }
         .onAppear { model.appeared() }
         .onDisappear { model.disappeared() }
         .onChange(of: scenePhase) { if scenePhase != .active { model.keepCopy() } }
@@ -380,6 +391,7 @@ struct ComposeSheet: View {
         Task {
             guard let item = await model.send() else { return }
             dismiss()
+            SendActivities.start(item)
             if item.isUndoWindow {
                 let mail = mail
                 toasts.show(String(localized: "Sending…"), undo: {
@@ -387,6 +399,7 @@ struct ComposeSheet: View {
                         do {
                             let draft = try await mail.store.api.cancelOutbox(item.id)
                             mail.store.noteDraft(draft)
+                            await SendActivities.end(item.id, phase: .canceled)
                             mail.open(draft: draft.id)
                         } catch {
                             mail.toasts.show(String(localized: "Too late, it was already sent."))

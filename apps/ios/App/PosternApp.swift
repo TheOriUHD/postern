@@ -1,4 +1,6 @@
+import CoreSpotlight
 import PosternKit
+import PosternShared
 import SwiftUI
 
 @main
@@ -17,7 +19,7 @@ struct PosternApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: SceneID.main) {
             RootView(pendingMailto: $pendingMailto, pendingPairing: $pendingPairing)
                 .environment(session)
                 .modifier(ToastOverlay())
@@ -26,6 +28,8 @@ struct PosternApp: App {
                     // The Postern+ sign-in's answer belongs to the browser sheet that asked for it
                     // (ASWebAuthenticationSession takes it); one that arrives here on its own is stale.
                     if PlusSignIn.isCallback(url) { return }
+                    // Widgets, controls, Spotlight, the share extension.
+                    if LinkRouter.shared.open(url) { return }
                     if url.scheme?.lowercased() == "mailto", let link = MailtoLink.parse(url.absoluteString) {
                         pendingMailto = link
                     } else if let link = PairingLink(url) {
@@ -34,23 +38,22 @@ struct PosternApp: App {
                         else { session.leaveDemo(); pendingPairing = link }
                     }
                 }
-                // "Open on iPhone" from the watch: the same way as a notification tap.
-                .onContinueUserActivity("app.postern.conversation") { activity in
-                    if let target = MailTarget(userInfo: activity.userInfo ?? [:]) { PushCenter.shared.target = target }
-                }
+                // "Open on iPhone" from the watch, Handoff from the Mac or another iPhone or iPad
+                // (a conversation or a draft), and Spotlight results.
+                .onContinueUserActivity(PosternActivity.conversation) { continueActivity($0) }
+                .onContinueUserActivity(PosternActivity.draft) { continueActivity($0) }
+                .onContinueUserActivity(CSSearchableItemActionType) { continueActivity($0) }
                 .task {
                     AppLock.shared.show()
                     AppLock.shared.unlock()
-                    if UserDefaults.standard.bool(forKey: "inDemo"), !session.hasSavedSession {
-                        await Demo.start(session)
-                    } else {
-                        await session.start()
-                    }
+                    await SessionStarter.start(session)
                 }
                 .onChange(of: scenePhase) { _, phase in
                     AppLock.shared.phase(phase)
+                    if phase == .background { SystemBridge.wentToBackground() }
                     // Back in front: bring in what arrived meanwhile.
                     guard phase == .active else { return }
+                    SystemBridge.becameActive()
                     Task {
                         await session.reviveEngine()
                         session.store?.reconnectIfNeeded()
@@ -58,6 +61,40 @@ struct PosternApp: App {
                     }
                 }
         }
+        .commands { MailKeyCommands() }
+
+        // iPad: a conversation in its own window.
+        WindowGroup(for: MessageWindowValue.self) { $value in
+            if let value {
+                WindowFrame { MessageWindow(value: value) }
+            }
+        }
+        .handlesExternalEvents(matching: [])
+
+        // iPad: a message being written in its own window.
+        WindowGroup(for: ComposeWindowValue.self) { $value in
+            if let value {
+                WindowFrame { ComposeWindow(value: value) }
+            }
+        }
+        .handlesExternalEvents(matching: [])
+    }
+
+    private func continueActivity(_ activity: NSUserActivity) {
+        LinkRouter.shared.continue(activity, hubURL: session.saved?.hubURL, toasts: toasts)
+    }
+}
+
+/// What every extra window has: the session, its own notices, App Lock's cover.
+private struct WindowFrame<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var toasts = Toasts()
+
+    var body: some View {
+        content()
+            .environment(Shared.session)
+            .modifier(ToastOverlay())
+            .environment(toasts)
     }
 }
 
@@ -92,6 +129,7 @@ struct RootView: View {
         case .signedOut:
             WelcomeView(pairing: $pendingPairing)
                 .onAppear {
+                    SystemBridge.detach(signedOut: true)
                     UserDefaults.standard.set(false, forKey: "inDemo")
                     PushCenter.shared.forget()
                     WatchConnection.shared.signedOut()
@@ -117,6 +155,7 @@ struct RootView: View {
             if let store = session.store {
                 MailRoot(store: store, engineOrigin: session.engineEndpoint?.url.absoluteString, pendingMailto: $pendingMailto)
                     .id(ObjectIdentifier(store))
+                    .task(id: ObjectIdentifier(store)) { SystemBridge.attach(store, session: session) }
             }
         }
     }

@@ -244,6 +244,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Face ID, Touch ID or your passcode before Postern shows your mail.")
                 }
+                SpotlightSettingsSection()
             }
             if isAdmin {
                 Section {

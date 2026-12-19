@@ -16,6 +16,7 @@ struct MailboxesView: View {
 
     var body: some View {
         List(selection: $model.place) {
+            Group {
             if !store.spaces.isEmpty {
                 Section {
                     ScrollView(.horizontal) {
@@ -110,8 +111,15 @@ struct MailboxesView: View {
                     }
                 }
             }
+            }
+            // As a side column (iPad) the rows sit flat on the same surface as the list and the
+            // conversation: no cards, no second grey, selection in the accent tint, as Apple Mail.
+            .modifier(FlatSidebarRows(enabled: wide))
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(wide ? .compact : .default)
+        .scrollContentBackground(wide ? .hidden : .automatic)
+        .background { if wide { Color(uiColor: .systemBackground).ignoresSafeArea() } }
         .navigationTitle("Mailboxes")
         .navigationBarTitleDisplayMode(wide ? .inline : .automatic)
         .refreshable { await model.refresh() }
@@ -275,6 +283,33 @@ struct MailboxesView: View {
             // listens, and only as a side column: elsewhere a gesture swallows the tap.
             .simultaneousGesture(TapGesture().onEnded { model.pickAgain() }, isEnabled: wide && model.place == place)
         }
+        .listRowBackground(wide ? AnyView(SidebarSelection(selected: model.place == place)) : nil)
+        // Conversations dragged here (iPad): moved, tagged, archived…
+    }
+}
+
+/// Side-column rows: no card behind them and no separators between them.
+private struct FlatSidebarRows: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        } else {
+            content
+        }
+    }
+}
+
+/// The selected place in a side column: a light accent fill, not the system's grey block.
+private struct SidebarSelection: View {
+    let selected: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(selected ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(Color.clear))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 1)
     }
 }
 

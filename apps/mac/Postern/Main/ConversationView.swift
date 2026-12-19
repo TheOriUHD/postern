@@ -9,6 +9,7 @@ struct ConversationView: View {
     let detail: ThreadDetailStore
     let model: WindowModel
     @State private var showFolded = false
+    @State private var summarizing = false
 
     private var store: MailStore { model.store }
 
@@ -57,7 +58,7 @@ struct ConversationView: View {
             activity.isEligibleForHandoff = true
             activity.isEligibleForSearch = false
             activity.isEligibleForPublicIndexing = false
-            activity.userInfo = ["messageIdHeader": handoffHeader ?? ""]
+            activity.userInfo = ["messageIdHeader": handoffHeader ?? "", "hubUrl": AppDelegate.session?.saved?.hubURL ?? ""]
             activity.requiredUserInfoKeys = ["messageIdHeader"]
         }
     }
@@ -87,6 +88,16 @@ struct ConversationView: View {
                     if let f = t.followUpAt {
                         MailChip(text: String(localized: "Follow-up \(MailDate.long(f))"), color: .purple, symbol: "arrowshape.turn.up.backward.badge.clock",
                                  removeLabel: "Remove Follow-Up") { model.followUp([t.id], at: nil) }
+                    }
+                    if MailSummary.isAvailable {
+                        Button {
+                            summarizing = true
+                        } label: {
+                            MailChip(text: String(localized: "Summarize"), color: .accentColor, symbol: "apple.intelligence")
+                        }
+                        .buttonStyle(.plain)
+                        .help("A few lines about this conversation, written on this Mac by Apple Intelligence")
+                        .popover(isPresented: $summarizing, arrowEdge: .bottom) { SummaryPopover(detail: detail) }
                     }
                     if t.muted { MailChip(text: String(localized: "Muted"), color: .secondary, symbol: "bell.slash.fill") }
                     if t.pinned { MailChip(text: String(localized: "Pinned"), color: .orange, symbol: "pin.fill") }

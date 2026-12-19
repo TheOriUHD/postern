@@ -161,6 +161,16 @@
         }
       }
     },
+    "%@ doesn’t look like an email address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sieht nicht nach einer E-Mail-Adresse aus."
+          }
+        }
+      }
+    },
     "%@ has an encryption password, which you can't reset. They can set a new one with their recovery key on the sign-in page. Only if they lost that too: starting over turns the encryption password off, and their mailbox sign-ins and the mail saved on this Hub can't be read any more. Their mail stays with their mail providers; they sign in to their mailboxes again." : {
       "localizations" : {
         "de" : {
@@ -721,6 +731,16 @@
         }
       }
     },
+    "%lld unread conversations." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ungelesene Konversationen."
+          }
+        }
+      }
+    },
     "%lld%% downloaded" : {
       "localizations" : {
         "de" : {
@@ -921,6 +941,16 @@
         }
       }
     },
+    "1 unread conversation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ungelesene Konversation."
+          }
+        }
+      }
+    },
     "1. Scan this with your authenticator app (1Password, Google Authenticator, the Passwords app…)." : {
       "localizations" : {
         "de" : {
@@ -991,6 +1021,16 @@
         }
       }
     },
+    "A few lines about this conversation, written on this Mac by Apple Intelligence" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein paar Zeilen zu dieser Konversation, auf diesem Mac von Apple Intelligence geschrieben"
+          }
+        }
+      }
+    },
     "Above the quoted text" : {
       "localizations" : {
         "de" : {
@@ -1041,12 +1081,42 @@
         }
       }
     },
+    "All mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle E-Mails"
+          }
+        }
+      }
+    },
     "Archive All" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle archivieren"
+          }
+        }
+      }
+    },
+    "Archive Conversation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konversation archivieren"
+          }
+        }
+      }
+    },
+    "Archives a conversation in your Inbox." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiviert eine Konversation im Posteingang."
           }
         }
       }
@@ -1121,12 +1191,32 @@
         }
       }
     },
+    "Choose a mailbox, or leave it empty for all of them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Postfach oder lass das Feld leer für alle."
+          }
+        }
+      }
+    },
     "Choose a scan or photo of your signature. The paper around it is removed." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Scan oder ein Foto deiner Unterschrift. Das Papier drumherum wird entfernt."
+          }
+        }
+      }
+    },
+    "Choose a time in the future." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Zeitpunkt in der Zukunft."
           }
         }
       }
@@ -1211,6 +1301,16 @@
         }
       }
     },
+    "Follow-ups" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachfassen"
+          }
+        }
+      }
+    },
     "Fingerprint" : {
       "localizations" : {
         "de" : {
@@ -1251,12 +1351,32 @@
         }
       }
     },
+    "Get Unread Count" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzahl ungelesener abrufen"
+          }
+        }
+      }
+    },
     "Handwritten signature" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Handschriftliche Unterschrift"
+          }
+        }
+      }
+    },
+    "How many conversations in your Inbox are unread." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viele Konversationen im Posteingang ungelesen sind."
           }
         }
       }
@@ -1311,6 +1431,26 @@
         }
       }
     },
+    "Mark Conversation as Read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konversation als gelesen markieren"
+          }
+        }
+      }
+    },
+    "Marks a conversation in your Inbox as read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert eine Konversation im Posteingang als gelesen."
+          }
+        }
+      }
+    },
     "No signatures yet. Add one with +." : {
       "localizations" : {
         "de" : {
@@ -1321,12 +1461,92 @@
         }
       }
     },
+    "No unread conversations." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine ungelesenen Konversationen."
+          }
+        }
+      }
+    },
+    "Open ${list}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${list} öffnen"
+          }
+        }
+      }
+    },
+    "Open Mailbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postfach öffnen"
+          }
+        }
+      }
+    },
+    "Open Postern and sign in first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne zuerst Postern und melde dich an."
+          }
+        }
+      }
+    },
+    "Opens Postern with the results of a search." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Postern mit den Ergebnissen einer Suche."
+          }
+        }
+      }
+    },
+    "Opens a list in Postern, or the Inbox of one mailbox." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine Liste in Postern oder den Posteingang eines Postfachs."
+          }
+        }
+      }
+    },
+    "Opens a new message in Postern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine neue Nachricht in Postern."
+          }
+        }
+      }
+    },
     "Picture" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bild"
+          }
+        }
+      }
+    },
+    "Reading the conversation…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konversation wird gelesen…"
           }
         }
       }
@@ -1431,12 +1651,42 @@
         }
       }
     },
+    "Search Mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails durchsuchen"
+          }
+        }
+      }
+    },
     "Search Subscriptions" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abos durchsuchen"
+          }
+        }
+      }
+    },
+    "Search for" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen nach"
+          }
+        }
+      }
+    },
+    "Search mail for ${query}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails nach ${query} durchsuchen"
           }
         }
       }
@@ -1451,12 +1701,92 @@
         }
       }
     },
+    "Send ${body} to ${to}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${body} an ${to} senden"
+          }
+        }
+      }
+    },
+    "Send Email" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail senden"
+          }
+        }
+      }
+    },
     "Send it from" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Send “%@” to %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ an %@ senden?"
+          }
+        }
+      }
+    },
+    "Sender" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Sending in %lld seconds. You can undo it in Postern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird in %lld Sekunden gesendet. Du kannst es in Postern rückgängig machen."
+          }
+        }
+      }
+    },
+    "Sends an email from Postern. You can still undo it for the time set in Postern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet eine E-Mail aus Postern. Du kannst sie so lange rückgängig machen, wie in Postern eingestellt."
+          }
+        }
+      }
+    },
+    "Sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet."
+          }
+        }
+      }
+    },
+    "Show mail in Spotlight" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails in Spotlight zeigen"
           }
         }
       }
@@ -1561,6 +1891,36 @@
         }
       }
     },
+    "Snooze ${conversation} until ${until}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${conversation} bis ${until} zurückstellen"
+          }
+        }
+      }
+    },
+    "Snooze Conversation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konversation zurückstellen"
+          }
+        }
+      }
+    },
+    "Snoozed until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückgestellt bis %@."
+          }
+        }
+      }
+    },
     "Signed" : {
       "localizations" : {
         "de" : {
@@ -1601,6 +1961,16 @@
         }
       }
     },
+    "Subjects, senders and previews of your mail are searchable on this Mac. The index stays on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreff, Absender und Vorschau deiner E-Mails sind auf diesem Mac durchsuchbar. Der Index bleibt auf diesem Mac."
+          }
+        }
+      }
+    },
     "Subscriptions" : {
       "localizations" : {
         "de" : {
@@ -1621,12 +1991,62 @@
         }
       }
     },
+    "Summaries need Apple Intelligence on this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassungen brauchen Apple Intelligence auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "Summarize" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassen"
+          }
+        }
+      }
+    },
+    "Summary" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassung"
+          }
+        }
+      }
+    },
+    "Takes a conversation out of the Inbox until the time you choose." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimmt eine Konversation bis zum gewählten Zeitpunkt aus dem Posteingang."
+          }
+        }
+      }
+    },
     "Takes effect when you restart Postern." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gilt nach einem Neustart von Postern."
+          }
+        }
+      }
+    },
+    "That device is signed in to another Hub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät ist bei einem anderen Hub angemeldet."
           }
         }
       }
@@ -1721,6 +2141,16 @@
         }
       }
     },
+    "There is no address to send from. Add a mailbox in Postern first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keine Absenderadresse. Füge zuerst ein Postfach in Postern hinzu."
+          }
+        }
+      }
+    },
     "The upload got out of step with the Hub." : {
       "localizations" : {
         "de" : {
@@ -1777,6 +2207,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "Unread Count" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungelesene"
+          }
+        }
+      }
+    },
+    "Unread conversations in ${mailbox}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungelesene Konversationen in ${mailbox}"
           }
         }
       }
@@ -1887,6 +2337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abbestellen …"
+          }
+        }
+      }
+    },
+    "Until" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis"
           }
         }
       }
@@ -2047,6 +2507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stattdessen ein Bild hochladen …"
+          }
+        }
+      }
+    },
+    "Written on this Mac by Apple Intelligence. Check anything important in the mail itself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac von Apple Intelligence geschrieben. Prüfe Wichtiges in der E-Mail selbst."
           }
         }
       }

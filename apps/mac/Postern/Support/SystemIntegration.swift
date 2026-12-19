@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 import Observation
 import os
 import PosternKit
+import PosternShared
 import SwiftUI
 import UserNotifications
 
@@ -28,6 +29,7 @@ final class SystemIntegration: NSObject {
     @ObservationIgnored private var session: AppSession?
     @ObservationIgnored private var hookedStore: ObjectIdentifier?
     @ObservationIgnored private var pendingMailto: [MailtoLink] = []
+    @ObservationIgnored private var pendingLinks: [PosternLink] = []
     @ObservationIgnored private var pendingThread: (id: ID?, header: String?)?
     @ObservationIgnored private var shownAt: [String: Date] = [:]
     @ObservationIgnored private var recentTask: Task<Void, Never>?
@@ -85,6 +87,9 @@ final class SystemIntegration: NSObject {
         guard let session else { return }
         let store = session.phase == .ready ? session.store : nil
         guard let store else {
+            if hookedStore != nil {
+                AppleIntegration.detach(signedOut: { if case .signedOut = session.phase { true } else { false } }())
+            }
             hookedStore = nil
             inboxUnread = 0
             recent = []
@@ -96,6 +101,7 @@ final class SystemIntegration: NSObject {
             store.onNotification = { [weak self] n in self?.announce(n) }
             store.onPairingRequest = { r in PairingCenter.shared.add(r) }
             askForPermission(then: store)
+            AppleIntegration.attach(store, session: session)
             flushPending()
         }
         inboxUnread = store.counts.unread(view: "inbox")
@@ -300,6 +306,9 @@ final class SystemIntegration: NSObject {
         if url.scheme?.lowercased() == "mailto", let link = MailtoLink.parse(url.absoluteString) {
             pendingMailto.append(link)
             flushPending()
+        } else if let link = PosternLink(url: url) {
+            pendingLinks.append(link)
+            flushPending()
         }
     }
 
@@ -317,6 +326,9 @@ final class SystemIntegration: NSObject {
         let links = pendingMailto
         pendingMailto = []
         for l in links { ComposeRouter.shared.open(.init(kind: .mailto(l))) }
+        let posternLinks = pendingLinks
+        pendingLinks = []
+        for l in posternLinks { AppleIntegration.open(l) }
         if let p = pendingThread {
             pendingThread = nil
             open(threadId: p.id, messageIdHeader: p.header)

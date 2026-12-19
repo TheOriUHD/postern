@@ -32,10 +32,15 @@ targets:
       - path: Resources/demo.json
       - path: Resources/Localizable.xcstrings
       - path: Resources/InfoPlist.xcstrings
+      # Siri, Shortcuts and widget buttons (shared with the Mac app; IntentHost is this app's).
+      - path: ../shared/Intents
     dependencies:
       - target: PosternKit
+      - target: PosternShared
       - target: PosternNotificationService
       - target: PosternWatch
+      - target: PosternWidgets
+      - target: PosternShare
     info:
       path: Resources/Info.plist
       properties:
@@ -44,6 +49,13 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
+        # iPad: a conversation or a message being written in a window of its own.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        # The send countdown (undo send, send later) on the Lock Screen.
+        NSSupportsLiveActivities: true
+        # Widgets, controls, intents and the share extension share this group (PosternShared).
+        PosternAppGroup: group.app.postern
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
@@ -55,7 +67,7 @@ targets:
         NSPhotoLibraryAddUsageDescription: Postern saves a picture from an email to your photo library when you choose to.
         NSContactsUsageDescription: Postern shows the photos of your contacts next to their mail. Your contacts stay on this device.
         UIBackgroundModes: [remote-notification]
-        NSUserActivityTypes: [INSendMessageIntent, app.postern.conversation]
+        NSUserActivityTypes: [INSendMessageIntent, app.postern.conversation, app.postern.draft]
         CFBundleURLTypes:
           - CFBundleURLSchemes: [postern, mailclient, mailto]
         # Zero-access: the device key sits in this group so the notification service extension
@@ -71,10 +83,18 @@ targets:
         keychain-access-groups:
           - $(AppIdentifierPrefix)app.postern
           - $(AppIdentifierPrefix)app.postern.shared
+        # The widgets' snapshot, their queued actions and shared files (PosternShared).
+        com.apple.security.application-groups:
+          - group.app.postern
+        # Default mail app (Settings ▸ Apps ▸ Default Apps ▸ Email) needs Apple's managed
+        # entitlement; add `com.apple.developer.mail-client: true` here once Apple grants it
+        # (docs/dev/APPLE-MAIL-ENTITLEMENT.md). The app already handles mailto: itself.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.postern
         PRODUCT_NAME: Postern
+        # Code shared with the extensions runs the app's own paths here (IntentHost).
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) POSTERN_APP"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -149,6 +169,96 @@ targets:
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+  # Widgets on the Home Screen, Lock Screen and in StandBy; the New Message control; the send
+  # countdown (Live Activity). Reads the App Group snapshot only: no engine in here.
+  PosternWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../shared/Widgets
+      - path: ../shared/Intents/MailEntities.swift
+      - path: ../shared/Intents/WidgetIntents.swift
+    dependencies:
+      - target: PosternShared
+        embed: false
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Postern
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        PosternAppGroup: group.app.postern
+    entitlements:
+      path: Widgets/PosternWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.postern
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.widgets
+        PRODUCT_NAME: PosternWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+  # "Postern" in the share sheet: text, links and files into a new message.
+  PosternShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: ../shared/ShareExtension
+    dependencies:
+      - target: PosternShared
+        embed: false
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Postern
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 5
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 10
+        PosternAppGroup: group.app.postern
+    entitlements:
+      path: ShareExtension/PosternShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.postern
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.share
+        PRODUCT_NAME: PosternShare
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # NSItemProvider and NSExtensionContext predate strict concurrency.
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+  # The App Group store (snapshot, widget actions, shared files, links): plain Foundation, so the
+  # extensions stay small. PosternKit writes it; the extensions read it.
+  PosternShared:
+    type: framework
+    platform: iOS
+    sources:
+      - path: ../shared/PosternShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.postern.shared
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   PosternKit:
     type: framework
     platform: iOS
@@ -156,6 +266,8 @@ targets:
       - path: ../mac/PosternKit/Sources
         excludes: [Updater.swift, UpdateFeed.swift, RichTextHTML.swift]
     dependencies:
+      - target: PosternShared
+        embed: false
       - framework: ../mobile/modules/mail-engine/ios/Engine.xcframework
         embed: false
       - sdk: Security.framework

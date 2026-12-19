@@ -12,20 +12,16 @@ struct ThreadListView: View {
     /// Rows on screen now, for Select Visible.
     @State private var onScreen: Set<ID> = []
     @State private var selectingAll = false
+    @FocusState private var searchFocused: Bool
 
     private var store: MailStore { model.store }
     private var list: ThreadListStore { model.list }
     private var selecting: Bool { editMode == .active }
 
     var body: some View {
-        Group {
-            // Two lists' worth of selection: one open conversation, or several marked.
-            if selecting {
-                List(selection: $picked) { rows }
-            } else {
-                List(selection: $model.openThread) { rows }
-            }
-        }
+        // One list with a set for its selection: one open conversation, or several marked. A
+        // two-finger swipe down the rows (or ⇧/⌘-click with a pointer) starts marking.
+        List(selection: selection) { rows }
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
         .overlay { emptyState }
@@ -40,6 +36,9 @@ struct ThreadListView: View {
                 Text("All Mail").tag(true)
             }
         }
+        .searchFocused($searchFocused)
+        .onChange(of: model.searchRequests) { searchFocused = true }
+        .onChange(of: searchFocused) { model.searchActive = searchFocused }
         .onSubmit(of: .search) { model.submitSearch() }
         .refreshable { await model.refresh() }
         .toolbar { toolbar }
@@ -53,6 +52,21 @@ struct ThreadListView: View {
         .onChange(of: model.shown) {
             editMode = .inactive
             picked = []
+        }
+    }
+
+    private var selection: Binding<Set<ID>> {
+        Binding {
+            selecting ? picked : Set(model.openThread.map { [$0] } ?? [])
+        } set: { new in
+            if selecting {
+                picked = new
+            } else if new.count > 1 {
+                picked = new
+                editMode = .active
+            } else {
+                model.openThread = new.first
+            }
         }
     }
 
@@ -78,6 +92,7 @@ struct ThreadListView: View {
                 .contextMenu { ThreadMenu(model: model, ids: [thread.id]) }
                 // iPad: drag onto a folder, mailbox or tag in Mailboxes (the marked ones when this is one of them).
                 .mailDrag(.threads(selecting && picked.contains(thread.id) ? picked : [thread.id]), enabled: wide)
+                .modifier(ThreadRowActions(model: model, thread: thread))
                 .onAppear {
                     onScreen.insert(thread.id)
                     if thread.id == list.threads.suffix(5).first?.id { Task { await list.loadMore() } }
@@ -247,6 +262,10 @@ struct ThreadListView: View {
                     if model.markAllReadCommands != nil {
                         Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
                     }
+                    if wide {
+                        Button("Command Palette", systemImage: "command") { model.showingPalette = true }
+                        Button("Keyboard Shortcuts", systemImage: "keyboard") { model.showingShortcuts = true }
+                    }
                 }
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
@@ -400,9 +419,13 @@ struct ThreadRow: View {
 struct ThreadMenu: View {
     let model: MailModel
     let ids: Set<ID>
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let threads = ids.compactMap(model.thread)
+        if Windows.available, ids.count == 1, let id = ids.first {
+            Button("Open in New Window", systemImage: "macwindow.badge.plus") { openWindow(value: MessageWindowValue(threadId: id)) }
+        }
         Section {
             if model.canArchiveHere {
                 Button("Archive", systemImage: "archivebox") { model.archive(ids) }
