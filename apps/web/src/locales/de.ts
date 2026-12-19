@@ -504,6 +504,7 @@ export const de: Record<string, string> = {
   "Change snooze": "Zurückstellung ändern",
   "Remove star": "Stern entfernen",
   "Star": "Mit Stern markieren",
+  "Unstar": "Stern entfernen",
   "More actions": "Weitere Aktionen",
   "Unpin": "Lösen",
   "Pin to the top of the Inbox": "Oben im Posteingang anheften",
@@ -653,6 +654,10 @@ export const de: Record<string, string> = {
   // src/features/mail/actions.ts
   "Archived": "Archiviert",
   "Archived {n} conversations": "{n} Unterhaltungen archiviert",
+  "Added a star": "Mit Stern markiert",
+  "Added a star to {n} conversations": "{n} Unterhaltungen mit Stern markiert",
+  "Removed the star": "Stern entfernt",
+  "Removed the star from {n} conversations": "Stern von {n} Unterhaltungen entfernt",
   "Moved to Inbox": "In den Posteingang verschoben",
   "Moved {n} conversations to Inbox": "{n} Unterhaltungen in den Posteingang verschoben",
   "Moved to Trash": "In den Papierkorb verschoben",

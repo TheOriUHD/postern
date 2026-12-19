@@ -153,7 +153,13 @@ export function useThreadActions() {
       star: (ids: ID[], flagged?: boolean) => {
         if (!ids.length) return;
         const next = flagged ?? !ids.every((id) => mc.store.get("thread", id)?.flagged);
-        mc.commands.flag(ids, next);
+        const h = mc.commands.flag(ids, next);
+        done(
+          next
+            ? count(ids, N_("Added a star"), N_("Added a star to {n} conversations"))
+            : count(ids, N_("Removed the star"), N_("Removed the star from {n} conversations")),
+          [h],
+        );
       },
       pin: (ids: ID[], pinned?: boolean) => {
         if (!ids.length) return;
