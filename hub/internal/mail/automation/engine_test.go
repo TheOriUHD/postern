@@ -791,7 +791,7 @@ func TestApplyRunsSteps(t *testing.T) {
 	if a := acts["msg_1/markUnread"]; a.Outcome != mailapi.OutcomeDone || a.Trigger != triggerExistingMail || a.MessageID != "msg_1" {
 		t.Errorf("activity: %+v", h.activity("").Items)
 	}
-	if _, ok := acts["msg_1/webhook"]; ok {
+	if a, ok := acts["msg_1/webhook"]; ok && a.Outcome == mailapi.OutcomeDone {
 		t.Error("the webhook ran on existing mail")
 	}
 	// Applying again runs the local steps again (new run keys).

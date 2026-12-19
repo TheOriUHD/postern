@@ -79,8 +79,11 @@ func (s *Service) handleRunRule(w http.ResponseWriter, r *http.Request) error {
 // runBatch is a batch for a manual run (fresh keys: running a Quick Step
 // again acts again).
 func (s *Service) runBatch(userID string, oldMail bool) *evalBatch {
+	if oldMail {
+		return s.existingBatch(userID, mailapi.TriggerManual)
+	}
 	b := s.newBatch(userID)
-	b.trigger, b.runTag, b.oldMail = mailapi.TriggerManual, "m"+s.newID("rrun")+":", oldMail
+	b.trigger, b.runTag = mailapi.TriggerManual, "m"+s.newID("rrun")+":"
 	return b
 }
 
@@ -117,7 +120,7 @@ func (s *Service) runOnFolder(ctx context.Context, userID string, rule *mailapi.
 		return RuleRunResult{}, httpx.Internal(err)
 	}
 	probe := s.runBatch(userID, true)
-	n, err := s.runOverMessages(ctx, userID, rule, ids, func() *evalBatch { return s.runBatch(userID, true) }, nil, nil)
+	n, err := s.runExisting(ctx, userID, rule, ids, mailapi.TriggerManual)
 	if err != nil {
 		return RuleRunResult{}, err
 	}

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -537,16 +536,14 @@ func notRunOnExisting(r *mailapi.Rule) []string {
 }
 
 // applyRule runs a rule on existing matching mail ("Save and apply to mail
-// I already have"): its legacy mailbox actions on the matching
-// conversations, and its mailbox steps (mark unread, remove star, move to
-// Trash, copy) on each matching message through the rule engine, so they
-// show in Rule activity with Undo. Steps that send, call out, notify or
-// remove mail for good never run on old mail; they are listed in NotRun.
-// When nothing of the rule runs on old mail, nothing is matched and
-// NothingToApply says so. A rule in test mode only counts. Rules with
-// conditions are matched message by message over the newest applyLimit
-// candidates; conditions that need a body that is not stored count as no
-// match.
+// I already have"). It picks the candidates (the newest applyLimit messages,
+// or the rule's query matches) and hands them to runExisting, the same code
+// "Run on folder" uses: the rule's mailbox actions and steps run through the
+// rule engine per message, so they show in Rule activity with Undo. Steps
+// that send, call out, notify or remove mail for good never run on old mail;
+// they are listed in NotRun. When nothing of the rule runs on old mail,
+// nothing is matched and NothingToApply says so. A rule in test mode only
+// counts.
 func (s *Service) applyRule(ctx context.Context, userID, id string) (*ApplyResult, error) {
 	var rule *mailapi.Rule
 	var err error
@@ -564,164 +561,50 @@ func (s *Service) applyRule(ctx context.Context, userID, id string) (*ApplyResul
 	for _, st := range rule.Steps {
 		steps = steps || runsOnExistingMail(st)
 	}
-	legacy := hasMailboxAction(rule.Actions)
-	if !legacy && !steps {
+	if !hasMailboxAction(rule.Actions) && !steps {
 		out.NothingToApply = true
 		return out, nil
 	}
-	threadIDs, msgIDs, err := s.existingMatches(ctx, userID, rule, applyLimit)
+	var ids []string
+	r := *rule
+	if r.Query != "" {
+		_, _, mids, err := s.core.SearchThreads(ctx, userID, r.Query, r.MailboxIDs, 0)
+		if err != nil {
+			return nil, queryError(err)
+		}
+		ids, r.Query = mids, ""
+	} else if ids, err = s.core.RecentMessageIDs(ctx, userID, r.MailboxIDs, applyLimit); err != nil {
+		return nil, httpx.Internal(err)
+	}
+	if len(ids) > applyLimit {
+		ids = ids[:applyLimit]
+	}
+	n, err := s.runExisting(ctx, userID, &r, ids, triggerExistingMail)
 	if err != nil {
 		return nil, err
 	}
-	out.Matched = len(threadIDs)
-	if out.Simulated || len(threadIDs) == 0 {
-		return out, nil
-	}
-	if legacy {
-		nonce := s.newID("rap")
-		for i := 0; i < len(threadIDs); i += applyChunk {
-			end := min(i+applyChunk, len(threadIDs))
-			cmds := threadCommands(fmt.Sprintf("%s:%d", nonce, i/applyChunk), rule.Actions, threadIDs[i:end])
-			if len(cmds) == 0 {
-				break
-			}
-			results, err := s.core.Exec(ctx, userID, rulesDeviceID, cmds)
-			if err != nil {
-				return nil, httpx.Internal(err)
-			}
-			logFailures(s, results)
-		}
-	}
-	if steps {
-		if err := s.applySteps(ctx, userID, rule, msgIDs); err != nil {
-			return nil, err
-		}
-	}
-	if !s.client() {
-		err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
-			return s.recordMatchesTx(ctx, tx, userID, map[string]int{rule.ID: len(threadIDs)})
-		})
-		if err != nil {
-			s.log.Warn("record rule matches", "err", err)
-		}
-	}
+	out.Matched = n
 	return out, nil
 }
 
 // triggerExistingMail marks activity of "Apply to mail I already have".
 const triggerExistingMail = "existingMail"
 
-// applySteps runs a rule's existing-mail steps on matched messages through
-// the engine (activity, undo, idempotent per message and step: a message
-// the step already ran on when it arrived is not handled twice).
-func (s *Service) applySteps(ctx context.Context, userID string, rule *mailapi.Rule, msgIDs []string) error {
-	r := *rule
-	r.Actions = mailapi.RuleActions{} // ran thread by thread above
-	runID := s.newID("rap")
-	for i := 0; i < len(msgIDs); i += applyChunk {
-		rms, err := s.core.RuleMessages(ctx, userID, msgIDs[i:min(i+applyChunk, len(msgIDs))])
-		if err != nil {
-			return httpx.Internal(err)
-		}
-		b := s.newBatch(userID)
-		b.trigger, b.existing, b.runID = triggerExistingMail, true, runID
-		for j := range rms {
-			rm := &rms[j]
-			mid := rm.Message.ID
-			getContent := func(ctx context.Context) (*mailapi.Content, error) { return s.core.MessageContent(ctx, userID, mid) }
-			p := &msgPlan{prefix: "rules:" + mid + ":"}
-			s.planRule(ctx, b, p, &r, rm, getContent)
-			s.finishMessage(b, p, rm)
-		}
-		s.commit(ctx, b, nil)
-	}
-	return nil
+// runExisting is the one code path that runs a rule on mail that is already
+// stored ("Apply to mail I already have" and "Run on folder"): the engine
+// evaluates each message (conditions, mailbox actions, steps except those
+// that send, call out or remove for good) and commits with activity and undo.
+// It returns the number of conversations that matched.
+func (s *Service) runExisting(ctx context.Context, userID string, rule *mailapi.Rule, ids []string, trigger string) (int, error) {
+	return s.runOverMessages(ctx, userID, rule, ids, func() *evalBatch { return s.existingBatch(userID, trigger) }, nil, nil)
 }
 
-// existingMatches returns the conversations (newest first, at most limit)
-// and the messages in them that match the rule's query and conditions.
-func (s *Service) existingMatches(ctx context.Context, userID string, rule *mailapi.Rule, limit int) ([]string, []string, error) {
-	if len(rule.Conditions) > 0 || len(rule.Exceptions) > 0 {
-		return s.matchingMessages(ctx, userID, rule, limit)
-	}
-	_, threads, mids, err := s.core.SearchThreads(ctx, userID, rule.Query, rule.MailboxIDs, limit)
-	if err != nil {
-		return nil, nil, queryError(err)
-	}
-	threadIDs := make([]string, 0, len(threads))
-	for _, t := range threads {
-		threadIDs = append(threadIDs, t.ID)
-	}
-	if len(rule.Steps) == 0 {
-		return threadIDs, nil, nil
-	}
-	keep := make(map[string]bool, len(threadIDs))
-	for _, t := range threadIDs {
-		keep[t] = true
-	}
-	var msgIDs []string
-	for i := 0; i < len(mids); i += 500 {
-		rms, err := s.core.RuleMessages(ctx, userID, mids[i:min(i+500, len(mids))])
-		if err != nil {
-			return nil, nil, httpx.Internal(err)
-		}
-		for _, rm := range rms {
-			if keep[rm.Message.ThreadID] {
-				msgIDs = append(msgIDs, rm.Message.ID)
-			}
-		}
-	}
-	return threadIDs, msgIDs, nil
-}
-
-// matchingMessages returns the threads and messages of the newest
-// candidate messages (the query's matches, or recent mail without a query)
-// that match the rule's conditions without fetching bodies.
-func (s *Service) matchingMessages(ctx context.Context, userID string, rule *mailapi.Rule, limit int) ([]string, []string, error) {
-	cr, err := rulematch.Compile(rule)
-	if err != nil {
-		return nil, nil, httpx.BadRequest("%s", err.Error())
-	}
-	var ids []string
-	if rule.Query != "" {
-		_, _, mids, err := s.core.SearchThreads(ctx, userID, rule.Query, rule.MailboxIDs, 0)
-		if err != nil {
-			return nil, nil, queryError(err)
-		}
-		ids = mids
-	} else if ids, err = s.core.RecentMessageIDs(ctx, userID, rule.MailboxIDs, limit); err != nil {
-		return nil, nil, httpx.Internal(err)
-	}
-	if len(ids) > limit {
-		ids = ids[:limit]
-	}
-	loc := s.location(ctx, userID)
-	seen := map[string]bool{}
-	var threads, msgs []string
-	for i := 0; i < len(ids); i += 500 {
-		rms, err := s.core.RuleMessages(ctx, userID, ids[i:min(i+500, len(ids))])
-		if err != nil {
-			return nil, nil, httpx.Internal(err)
-		}
-		byID := make(map[string]*mailapi.RuleMessage, len(rms))
-		for j := range rms {
-			byID[rms[j].Message.ID] = &rms[j]
-		}
-		for _, id := range ids[i:min(i+500, len(ids))] {
-			rm := byID[id]
-			if rm == nil || !inScope(*rule, rm.Message.MailboxID) {
-				continue
-			}
-			if cr.Eval(rulematch.NewInput(rm, loc)) == rulematch.True {
-				msgs = append(msgs, rm.Message.ID)
-				if !seen[rm.Message.ThreadID] {
-					seen[rm.Message.ThreadID] = true
-					threads = append(threads, rm.Message.ThreadID)
-				}
-			}
-		}
-	}
-	return threads, msgs, nil
+// existingBatch is a batch over mail that is already stored (fresh keys:
+// running again acts again).
+func (s *Service) existingBatch(userID, trigger string) *evalBatch {
+	b := s.newBatch(userID)
+	b.trigger, b.runTag, b.oldMail = trigger, "m"+s.newID("rrun")+":", true
+	return b
 }
 
 // hubRule fetches a rule definition from the Hub (client mode: rules are
@@ -766,35 +649,6 @@ func logFailures(s *Service, results []mailapi.CommandResult) {
 			s.log.Warn("rule action failed", "command", r.ID, "code", r.Error.Code, "message", r.Error.Message)
 		}
 	}
-}
-
-// threadCommands turns a rule's actions into thread-level commands (apply).
-func threadCommands(prefix string, a mailapi.RuleActions, threadIDs []string) []mailapi.Command {
-	if len(threadIDs) == 0 {
-		return nil
-	}
-	p := "rule-apply:" + prefix + ":"
-	var out []mailapi.Command
-	for _, tag := range a.AddTagIDs {
-		out = append(out, mailapi.Command{ID: p + "tag:" + tag, Type: "thread.tag", ThreadIDs: threadIDs, TagID: tag, Add: mailapi.Bool(true)})
-	}
-	if a.MarkRead {
-		out = append(out, mailapi.Command{ID: p + "read", Type: "thread.markRead", ThreadIDs: threadIDs, Read: mailapi.Bool(true)})
-	}
-	if a.Flag {
-		out = append(out, mailapi.Command{ID: p + "flag", Type: "thread.flag", ThreadIDs: threadIDs, Flagged: mailapi.Bool(true)})
-	}
-	switch {
-	case a.Trash:
-		out = append(out, mailapi.Command{ID: p + "trash", Type: "thread.trash", ThreadIDs: threadIDs})
-	case a.Spam:
-		out = append(out, mailapi.Command{ID: p + "spam", Type: "thread.spam", ThreadIDs: threadIDs, Spam: mailapi.Bool(true)})
-	case a.MoveToFolderID != "":
-		out = append(out, mailapi.Command{ID: p + "move", Type: "thread.move", ThreadIDs: threadIDs, FolderID: a.MoveToFolderID})
-	case a.Archive:
-		out = append(out, mailapi.Command{ID: p + "archive", Type: "thread.archive", ThreadIDs: threadIDs})
-	}
-	return out
 }
 
 func inScope(r mailapi.Rule, mailboxID string) bool {
