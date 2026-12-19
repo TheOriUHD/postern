@@ -11046,7 +11046,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regel gesichert. Ihre Aktionen laufen nur bei neuer Mail, deshalb wurde an vorhandener Mail nichts geändert."
+            "value" : "Regel gesichert. Die Aktionen dieser Regel laufen nur bei neuer Mail, deshalb wurde an vorhandener Mail nichts geändert."
           }
         }
       }

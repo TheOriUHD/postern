@@ -4339,7 +4339,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Regel gespeichert und auf {0} vorhandene Unterhaltungen angewendet.</value>
   </data>
   <data name="RuleEditor_NothingToApply" xml:space="preserve">
-    <value>Regel gespeichert. Ihre Aktionen laufen nur bei neuer Mail, deshalb wurde an vorhandener Mail nichts geändert.</value>
+    <value>Regel gespeichert. Die Aktionen dieser Regel laufen nur bei neuer Mail, deshalb wurde an vorhandener Mail nichts geändert.</value>
   </data>
   <data name="RuleEditor_SomeNewOnly" xml:space="preserve">
     <value>Manche ihrer Aktionen laufen nur bei neuer Mail.</value>
