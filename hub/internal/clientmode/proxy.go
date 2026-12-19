@@ -27,7 +27,8 @@ func isProxied(method, p string) bool {
 		return !(n == 2 && segs[1] == "local")
 	case "setup", "account", "devices", "pairing", "settings", "admin", "alerts",
 		"identities", "spaces", "tags", "splits", "templates", "drafts", "outbox", "uploads",
-		"marks", "senders":
+		"marks", "senders",
+		"import", "exports": // imports run on the Hub, which holds the mailbox credentials
 		return true
 	case "mailboxes":
 		switch {
@@ -61,6 +62,8 @@ func isProxied(method, p string) bool {
 			return method == http.MethodPost // the Hub creates the folder at the provider
 		case 2: // PATCH: folder prefs; PUT/DELETE: rename, move, delete at the provider
 			return method == http.MethodPatch || method == http.MethodPut || method == http.MethodDelete
+		case 3:
+			return segs[2] == "export" // the Hub streams the whole folder
 		}
 		return false
 	}

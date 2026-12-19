@@ -710,7 +710,18 @@ func TestProxyRouteTable(t *testing.T) {
 		{"PUT", "/api/v1/ai/config", true},
 		{"POST", "/api/v1/ai/summarize", false},
 		{"POST", "/api/v1/ai/draft", false},
+		{"POST", "/api/v1/ai/translate", false}, // forwarded with the device's copy of the text
 		{"GET", "/api/v1/folders", false},
+		// Import and export run on the Hub (it holds the credentials and the jobs).
+		{"POST", "/api/v1/import", true},
+		{"PUT", "/api/v1/import/imp_1/data", true},
+		{"DELETE", "/api/v1/import/imp_1", true},
+		{"POST", "/api/v1/folders/fld_1/export", true},
+		{"GET", "/api/v1/exports/fld_1", true},
+		// Reading is local: the device holds the source.
+		{"GET", "/api/v1/messages/msg_1/body", false},
+		{"GET", "/api/v1/messages/msg_1/attachments.zip", false},
+		{"GET", "/api/v1/attachments/att_1/message", false},
 		{"POST", "/api/v1/folders", true},
 		{"PATCH", "/api/v1/folders/fld_1", true},
 		{"PUT", "/api/v1/folders/fld_1", true},

@@ -337,6 +337,15 @@ func (s *Service) routes(srv *api.Server) {
 		h("POST /api/v1/marks", a, s.hPostMarks)
 		h("GET /api/v1/senders", a, s.hListSenders)
 		h("POST /api/v1/senders", a, s.hPostSender)
+		h("POST /api/v1/import", a, s.hCreateImport)
+		h("GET /api/v1/import/{id}", a, s.hGetImport)
+		h("DELETE /api/v1/import/{id}", a, s.hDeleteImport)
+		h("PUT /api/v1/import/{id}/data", a, s.hImportData)
+		h("POST /api/v1/import/{id}/files", a, s.hImportFile)
+		h("POST /api/v1/import/{id}/finish", a, s.hFinishImport)
+		h("POST /api/v1/folders/{id}/export", a, s.hExportFolder)
+		h("GET /api/v1/exports/{id}", pub, s.hExportDownload) // a signed link, no session
+
 		h("GET /api/v1/vault/mailboxes", a, s.hVaultMailboxes)
 		h("PUT /api/v1/vault/mailboxes/{id}", a, s.hPutVaultMailbox)
 	}

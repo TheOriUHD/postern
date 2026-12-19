@@ -1057,6 +1057,6 @@ func (d *Adapter) Import(ctx context.Context, folder string, raw []byte, opt pro
 	a.mu.Lock()
 	a.Imports = append(a.Imports, Imported{Folder: folder, Raw: raw, Opt: opt})
 	a.mu.Unlock()
-	ref := a.Deliver(folder, provider.Message{MessageID: mid, Raw: raw, Seen: opt.Seen, Flagged: opt.Flagged, ReceivedAt: opt.Received})
+	ref := a.Deliver(folder, provider.Message{MessageID: mid, Raw: raw, Seen: opt.Seen, Flagged: opt.Flagged, Answered: opt.Answered, ReceivedAt: opt.Received})
 	return &ref, nil
 }

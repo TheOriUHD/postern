@@ -89,6 +89,8 @@ type Service struct {
 	pgpGen atomic.Int64
 	// smimeRoots are the trusted S/MIME roots (nil: the system's; tests).
 	smimeRoots *x509.CertPool
+	// imports are the import jobs (importexport.go).
+	imports importJobs
 
 	modeMu sync.Mutex
 	modes  map[string]modeEntry // watch/full mode per user (syncmode.go)
@@ -132,6 +134,7 @@ func NewWithOptions(d *deps.Deps, registry provider.Registry, opts mailapi.Optio
 	}
 	s.bgCtx, s.bgCancel = context.WithCancel(context.Background())
 	s.sched = newScheduler(s.nowUTC)
+	s.cleanImportSpool()
 
 	key, err := s.proxyKey(context.Background())
 	if err != nil {

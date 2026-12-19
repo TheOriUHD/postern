@@ -2288,6 +2288,14 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "PATCH", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
   { method: "PUT", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
   { method: "DELETE", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/folders/{id}/export", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/exports/{id}", access: "public", owner: "mail" },
+  { method: "POST", path: "/api/v1/import", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/import/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/import/{id}", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/import/{id}/data", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/import/{id}/files", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/import/{id}/finish", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/tags", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/tags", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/tags/{id}", access: "authed", owner: "mail" },
@@ -2303,6 +2311,8 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   // Public routes guarded by signed, expiring, user-bound URLs (emitted inside sanitized HTML so
   // sandboxed iframes and native WebViews can load them without cookies); unsigned requests need a session.
   { method: "GET", path: "/api/v1/attachments/{id}", access: "public", owner: "mail" },
+  { method: "GET", path: "/api/v1/attachments/{id}/message", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/messages/{id}/attachments.zip", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/proxy/image", access: "public", owner: "mail" },
   { method: "GET", path: "/api/v1/proxy/site-icon", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/search/suggest", access: "authed", owner: "mail" },
@@ -2362,6 +2372,7 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "PUT", path: "/api/v1/ai/config", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/ai/summarize", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/ai/draft", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/ai/translate", access: "authed", owner: "mail" },
 ] as const;
 
 /**
