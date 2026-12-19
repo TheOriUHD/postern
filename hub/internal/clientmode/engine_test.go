@@ -724,6 +724,12 @@ func TestProxyRouteTable(t *testing.T) {
 		{"GET", "/api/v1/contacts", false},
 		{"GET", "/api/v1/subscriptions", false},
 		{"GET", "/mail/inbox", false},
+		{"GET", "/api/v1/nudges", false},
+		{"POST", "/api/v1/nudges/thr_1/dismiss", false},
+		{"POST", "/api/v1/threads/thr_1/cleanup", false},
+		{"POST", "/api/v1/messages/msg_1/react", false},
+		{"POST", "/api/v1/messages/msg_1/read-receipt", false},
+		{"POST", "/api/v1/templates/tpl_1/use", true},
 	}
 	for _, c := range cases {
 		if got := isProxied(c.method, c.path); got != c.want {

@@ -50,6 +50,15 @@ type AccountSettings struct {
 	// HubMailCopy: "auto" keeps a full copy of the user's mail on the Hub only
 	// while they use the web app; "always" keeps it (DIRECT-MODE.md §7).
 	HubMailCopy string `json:"hubMailCopy"`
+	// SendAndArchive: replies and forwards offer "Send and archive".
+	SendAndArchive bool `json:"sendAndArchive"`
+	// ReadReceipts: "ask" shows a prompt for read-receipt requests, "never"
+	// ignores them. Receipts are never sent automatically.
+	ReadReceipts string `json:"readReceipts"`
+	// RequestReadReceipts: new messages start with a read receipt requested.
+	RequestReadReceipts bool `json:"requestReadReceipts"`
+	// Nudges: "No reply yet" suggestions for sent mail (GET /nudges).
+	Nudges bool `json:"nudges"`
 }
 
 // DeviceSettings mirrors the protocol DeviceSettings.
@@ -96,6 +105,10 @@ func DefaultAccountSettings() AccountSettings {
 		TimeFormat:            "system",
 		AIEnabled:             false,
 		HubMailCopy:           "auto",
+		SendAndArchive:        false,
+		ReadReceipts:          "ask",
+		RequestReadReceipts:   false,
+		Nudges:                true,
 	}
 }
 
@@ -231,6 +244,10 @@ func accountValidators(cur AccountSettings) map[string]validator {
 		"timeFormat":            enumOf("system", "12h", "24h"),
 		"aiEnabled":             boolean,
 		"hubMailCopy":           enumOf("auto", "always"),
+		"sendAndArchive":        boolean,
+		"readReceipts":          enumOf("ask", "never"),
+		"requestReadReceipts":   boolean,
+		"nudges":                boolean,
 	}
 }
 
