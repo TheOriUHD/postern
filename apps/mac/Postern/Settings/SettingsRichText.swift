@@ -81,6 +81,18 @@ final class SettingsRichTextModel {
         }
     }
 
+    /// Plain text at the caret (template placeholders).
+    func insertText(_ text: String) {
+        guard let tv = textView else { return }
+        let range = tv.selectedRange()
+        if tv.shouldChangeText(in: range, replacementString: text) {
+            tv.textStorage?.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: tv.typingAttributes))
+            tv.didChangeText()
+            tv.setSelectedRange(NSRange(location: range.location + (text as NSString).length, length: 0))
+        }
+        tv.window?.makeFirstResponder(tv)
+    }
+
     func insertList() {
         guard let tv = textView else { return }
         let range = tv.selectedRange()
