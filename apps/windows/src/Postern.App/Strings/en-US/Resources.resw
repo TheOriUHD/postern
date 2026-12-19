@@ -800,10 +800,10 @@
     <value>AI assist</value>
   </data>
   <data name="Ai_UnavailableDescription" xml:space="preserve">
-    <value>A Hub admin can turn it on.</value>
+    <value>Update the Hub to the latest version to use it.</value>
   </data>
   <data name="Ai_UnavailableTitle" xml:space="preserve">
-    <value>AI assist isn't turned on for your Hub</value>
+    <value>Your Hub doesn't offer AI assist yet</value>
   </data>
   <data name="Ai_WebAddress" xml:space="preserve">
     <value>Web address</value>
@@ -4589,6 +4589,21 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="RuleEditor_PickTag" xml:space="preserve">
     <value>Pick a tag</value>
+  </data>
+  <data name="RuleEditor_SendFrom" xml:space="preserve">
+    <value>Send it from</value>
+  </data>
+  <data name="RuleEditor_FromMailbox" xml:space="preserve">
+    <value>Your address</value>
+  </data>
+  <data name="RuleEditor_FromOriginal" xml:space="preserve">
+    <value>The original sender</value>
+  </data>
+  <data name="RuleEditor_FromMailboxHint" xml:space="preserve">
+    <value>Arrives from your address. Replies go to the original sender.</value>
+  </data>
+  <data name="RuleEditor_FromOriginalHint" xml:space="preserve">
+    <value>Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam.</value>
   </data>
   <data name="RuleEditor_Prefix" xml:space="preserve">
     <value>Put before the subject</value>

@@ -166,6 +166,8 @@ public static class RuleModel
             {
                 var o = new JsonObject { ["type"] = "redirect", ["to"] = CleanList(s["to"]) };
                 if (s["subjectPrefix"] is not null) o["subjectPrefix"] = Str(s, "subjectPrefix");
+                // Who it comes from: absent (or anything else) is the mailbox's own address.
+                if (Str(s, "from") == "original") o["from"] = "original";
                 return o;
             }
             case "forward":

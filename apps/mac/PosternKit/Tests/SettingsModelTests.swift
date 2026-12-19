@@ -253,6 +253,19 @@ struct RuleEncodingTests {
         #expect(try object(RuleStep.notifyMessage(message: nil, alertChannels: nil)) == object(#"{"type":"notifyMessage"}"#))
     }
 
+    @Test func redirectSenderChoice() throws {
+        // Absent means the mailbox's address; only "original" goes on the wire.
+        #expect(try object(RuleStep.redirect(to: ["a@b.test"], subjectPrefix: nil, from: .mailbox)) == object(#"{"type":"redirect","to":["a@b.test"]}"#))
+        let original = #"{"type":"redirect","to":["a@b.test"],"subjectPrefix":"[R]","from":"original"}"#
+        let s = try decode(RuleStep.self, original)
+        #expect(s == .redirect(to: ["a@b.test"], subjectPrefix: "[R]", from: .original))
+        #expect(try object(s) == object(original))
+        #expect(try decode(RuleStep.self, #"{"type":"redirect","to":[],"from":"mailbox"}"#) == .redirect(to: [], subjectPrefix: nil, from: nil))
+        #expect(try decode(RuleStep.self, #"{"type":"redirect","to":[],"from":"somebody"}"#) == .redirect(to: [], subjectPrefix: nil, from: nil))
+        #expect(RuleDraft.clean(.redirect(to: [" a@b.test ", ""], subjectPrefix: nil, from: .original)) == .redirect(to: ["a@b.test"], subjectPrefix: nil, from: .original))
+        #expect(RuleDraft.clean(.redirect(to: ["a@b.test"], subjectPrefix: nil, from: .mailbox)) == .redirect(to: ["a@b.test"], subjectPrefix: nil, from: nil))
+    }
+
     @Test func actionsEncodeOnlyWhatIsSet() throws {
         #expect(try object(RuleActions(archive: true, addTagIds: ["tag_1"])) == object(#"{"archive":true,"addTagIds":["tag_1"]}"#))
         #expect(try object(RuleActions()) == object("{}"))

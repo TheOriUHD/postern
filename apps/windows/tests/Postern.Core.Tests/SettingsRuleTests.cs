@@ -170,4 +170,22 @@ public class SettingsRuleTests
         Assert.False(RuleModel.NeedsBody(new JsonObject { ["kind"] = "header", ["name"] = "List-Unsubscribe" }));
         Assert.True(RuleModel.NeedsBody(new JsonObject { ["kind"] = "header", ["name"] = "X-Mailer" }));
     }
+
+    [Fact]
+    public void CleanStep_RedirectSendsFromOnlyWhenOriginal()
+    {
+        JsonObject R(string? from)
+        {
+            var o = new JsonObject { ["type"] = "redirect", ["to"] = new JsonArray("x@y.de") };
+            if (from is not null) o["from"] = from;
+            return o;
+        }
+        Assert.Equal("""{"type":"redirect","to":["x@y.de"],"from":"original"}""", RuleModel.CleanStep(R("original")).ToJsonString());
+        Assert.Equal("""{"type":"redirect","to":["x@y.de"]}""", RuleModel.CleanStep(R("mailbox")).ToJsonString());
+        Assert.Equal("""{"type":"redirect","to":["x@y.de"]}""", RuleModel.CleanStep(R("somebody")).ToJsonString());
+        Assert.Equal("""{"type":"redirect","to":["x@y.de"]}""", RuleModel.CleanStep(R(null)).ToJsonString());
+        var rule = JsonNode.Parse("""{"name":"r","query":"","conditions":[],"actions":{},"steps":[{"type":"redirect","to":["x@y.de"],"from":"original"}]}""")!.AsObject();
+        var d = RuleModel.FromRule(rule);
+        Assert.Equal("""[{"type":"redirect","to":["x@y.de"],"from":"original"}]""", RuleModel.StepsFromDraft(d).ToJsonString());
+    }
 }

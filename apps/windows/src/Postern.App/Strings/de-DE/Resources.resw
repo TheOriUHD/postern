@@ -788,10 +788,10 @@
     <value>KI-Assistent</value>
   </data>
   <data name="Ai_UnavailableDescription" xml:space="preserve">
-    <value>Ein Hub-Admin kann ihn aktivieren.</value>
+    <value>Aktualisiere den Hub auf die neueste Version, um ihn zu nutzen.</value>
   </data>
   <data name="Ai_UnavailableTitle" xml:space="preserve">
-    <value>Der KI-Assistent ist für deinen Hub nicht aktiviert</value>
+    <value>Dein Hub bietet den KI-Assistenten noch nicht an</value>
   </data>
   <data name="Ai_WebAddress" xml:space="preserve">
     <value>Webadresse</value>
@@ -4481,6 +4481,21 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="RuleEditor_PickTag" xml:space="preserve">
     <value>Tag wählen</value>
+  </data>
+  <data name="RuleEditor_SendFrom" xml:space="preserve">
+    <value>Absender</value>
+  </data>
+  <data name="RuleEditor_FromMailbox" xml:space="preserve">
+    <value>Deine Adresse</value>
+  </data>
+  <data name="RuleEditor_FromOriginal" xml:space="preserve">
+    <value>Ursprünglicher Absender</value>
+  </data>
+  <data name="RuleEditor_FromMailboxHint" xml:space="preserve">
+    <value>Kommt von deiner Adresse. Antworten gehen an den ursprünglichen Absender.</value>
+  </data>
+  <data name="RuleEditor_FromOriginalHint" xml:space="preserve">
+    <value>Kommt an, als hätte der Absender direkt geschrieben. Gmail und Outlook senden sie trotzdem von deiner Adresse, und manche Mailserver legen sie in den Spam.</value>
   </data>
   <data name="RuleEditor_Prefix" xml:space="preserve">
     <value>Vor den Betreff setzen</value>

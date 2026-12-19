@@ -921,12 +921,52 @@
         }
       }
     },
-    "A Hub admin can turn it on." : {
+    "Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Hub-Admin kann ihn aktivieren."
+            "value" : "Kommt an, als hätte der Absender direkt geschrieben. Gmail und Outlook senden sie trotzdem von deiner Adresse, und manche Mailserver legen sie in den Spam."
+          }
+        }
+      }
+    },
+    "Arrives from your address. Replies go to the original sender." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommt von deiner Adresse. Antworten gehen an den ursprünglichen Absender."
+          }
+        }
+      }
+    },
+    "Send it from" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absender"
+          }
+        }
+      }
+    },
+    "The original sender" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ursprünglicher Absender"
+          }
+        }
+      }
+    },
+    "Update the Hub to the latest version to use it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere den Hub auf die neueste Version, um ihn zu nutzen."
           }
         }
       }
@@ -1051,12 +1091,22 @@
         }
       }
     },
-    "AI assist isn't turned on for your Hub" : {
+    "Your address" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "KI-Assistent ist für deinen Hub nicht aktiviert"
+            "value" : "Deine Adresse"
+          }
+        }
+      }
+    },
+    "Your Hub doesn't offer AI assist yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub bietet den KI-Assistenten noch nicht an"
           }
         }
       }

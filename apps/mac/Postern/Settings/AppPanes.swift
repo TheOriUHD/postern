@@ -651,8 +651,8 @@ struct AIPane: View {
                     LabeledContent {
                         EmptyView()
                     } label: {
-                        Text("AI assist isn't turned on for your Hub")
-                        Text("A Hub admin can turn it on.")
+                        Text("Your Hub doesn't offer AI assist yet")
+                        Text("Update the Hub to the latest version to use it.")
                     }
                 }
             } else {

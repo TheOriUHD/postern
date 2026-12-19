@@ -260,8 +260,8 @@ public struct RuleDraft: Sendable, Hashable {
     static func clean(_ s: RuleStep) -> RuleStep {
         func list(_ to: [String]) -> [String] { to.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
         switch s {
-        case let .redirect(to, prefix):
-            return .redirect(to: list(to), subjectPrefix: prefix)
+        case let .redirect(to, prefix, from):
+            return .redirect(to: list(to), subjectPrefix: prefix, from: from == .original ? .original : nil)
         case let .forward(to, comment, asAttachment, keepSentCopy):
             let c = comment?.trimmingCharacters(in: .whitespacesAndNewlines)
             return .forward(to: list(to), comment: c?.isEmpty == false ? c : nil, asAttachment: asAttachment == true ? true : nil, keepSentCopy: keepSentCopy == false ? false : nil)
@@ -378,7 +378,7 @@ public struct RuleDraft: Sendable, Hashable {
     static func actionProblems(_ item: RuleKeyed<RuleThen>, into out: inout FieldErrors) {
         let p = "then.\(item.key)"
         switch item.value {
-        case .step(.redirect(let to, _)), .step(.forward(let to, _, _, _)):
+        case .step(.redirect(let to, _, _)), .step(.forward(let to, _, _, _)):
             let list = to.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             if list.isEmpty { out["\(p).to"] = String(localized: "Add at least one address.") }
             else if list.count > 5 { out["\(p).to"] = String(localized: "Use at most 5 addresses.") }

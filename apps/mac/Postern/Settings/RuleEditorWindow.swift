@@ -612,8 +612,8 @@ private struct RuleStepRow: View {
                 Text("Never").tag("never")
             }
             .labelsHidden().fixedSize()
-        case let .step(.redirect(to, prefix)):
-            SettingsAddressList(value: to) { onChange(.step(.redirect(to: $0, subjectPrefix: prefix))) }
+        case let .step(.redirect(to, prefix, from)):
+            SettingsAddressList(value: to) { onChange(.step(.redirect(to: $0, subjectPrefix: prefix, from: from))) }
         case let .step(.forward(to, comment, att, keep)):
             SettingsAddressList(value: to) { onChange(.step(.forward(to: $0, comment: comment, asAttachment: att, keepSentCopy: keep))) }
         case .step(.webhook(let url)):
@@ -637,10 +637,24 @@ private struct RuleStepRow: View {
                 }
             }
             .toggleStyle(.checkbox)
-        case let .step(.redirect(to, prefix)):
+        case let .step(.redirect(to, prefix, from)):
+            HStack {
+                Text("Send it from").foregroundStyle(.secondary)
+                Picker("Send it from", selection: Binding(get: { from ?? .mailbox }, set: { onChange(.step(.redirect(to: to, subjectPrefix: prefix, from: $0 == .original ? .original : nil))) })) {
+                    Text("Your address").tag(RuleRedirectFrom.mailbox)
+                    Text("The original sender").tag(RuleRedirectFrom.original)
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+            }
+            .font(.callout)
+            (from == .original
+                ? Text("Arrives as if the sender wrote to them directly. Gmail and Outlook send it from your address anyway, and some mail servers put it in spam.")
+                : Text("Arrives from your address. Replies go to the original sender."))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("Put before the subject").foregroundStyle(.secondary)
-                TextField("Put before the subject", text: Binding(get: { prefix ?? "" }, set: { onChange(.step(.redirect(to: to, subjectPrefix: $0))) }), prompt: Text("Nothing"))
+                TextField("Put before the subject", text: Binding(get: { prefix ?? "" }, set: { onChange(.step(.redirect(to: to, subjectPrefix: $0, from: from))) }), prompt: Text("Nothing"))
                     .labelsHidden().frame(width: 140)
             }
             .font(.callout)

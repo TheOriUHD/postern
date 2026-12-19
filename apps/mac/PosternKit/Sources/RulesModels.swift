@@ -128,8 +128,15 @@ public enum RuleStepType: String, Codable, Sendable, CaseIterable {
     case redirect, forward, reply, capture, copy, delete, markUnread, unflag, webhook, notifyMessage
 }
 
+/// Who a redirected message comes from: the mailbox's own address (the default, and what an
+/// absent or unknown value means) or the original sender.
+public enum RuleRedirectFrom: String, Codable, Sendable, Hashable, CaseIterable {
+    case mailbox, original
+}
+
 public enum RuleStep: Codable, Sendable, Hashable {
-    case redirect(to: [String], subjectPrefix: String?)
+    /// `from` is nil for the default (`.mailbox`); only `.original` goes on the wire.
+    case redirect(to: [String], subjectPrefix: String?, from: RuleRedirectFrom? = nil)
     case forward(to: [String], comment: String?, asAttachment: Bool?, keepSentCopy: Bool?)
     case reply(text: String, keepSentCopy: Bool?)
     case capture
@@ -141,7 +148,7 @@ public enum RuleStep: Codable, Sendable, Hashable {
     case notifyMessage(message: String?, alertChannels: Bool?)
     case unknown(JSONValue)
 
-    enum CodingKeys: String, CodingKey { case type, to, subjectPrefix, comment, asAttachment, keepSentCopy, text, folderId, permanent, url, message, alertChannels }
+    enum CodingKeys: String, CodingKey { case type, to, subjectPrefix, from, comment, asAttachment, keepSentCopy, text, folderId, permanent, url, message, alertChannels }
 
     public var type: RuleStepType? {
         switch self {
@@ -163,7 +170,9 @@ public enum RuleStep: Codable, Sendable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let type = try c.decodeIfPresent(String.self, forKey: .type) ?? ""
         switch RuleStepType(rawValue: type) {
-        case .redirect: self = .redirect(to: try c.list(.to), subjectPrefix: try c.decodeIfPresent(String.self, forKey: .subjectPrefix))
+        case .redirect:
+            let from = (try? c.decodeIfPresent(String.self, forKey: .from)).flatMap { $0 }.flatMap(RuleRedirectFrom.init(rawValue:))
+            self = .redirect(to: try c.list(.to), subjectPrefix: try c.decodeIfPresent(String.self, forKey: .subjectPrefix), from: from == .original ? .original : nil)
         case .forward:
             self = .forward(to: try c.list(.to), comment: try c.decodeIfPresent(String.self, forKey: .comment),
                             asAttachment: try c.decodeIfPresent(Bool.self, forKey: .asAttachment), keepSentCopy: try c.decodeIfPresent(Bool.self, forKey: .keepSentCopy))
@@ -187,9 +196,10 @@ public enum RuleStep: Codable, Sendable, Hashable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(type!.rawValue, forKey: .type)
         switch self {
-        case let .redirect(to, prefix):
+        case let .redirect(to, prefix, from):
             try c.encode(to, forKey: .to)
             if let prefix { try c.encode(prefix, forKey: .subjectPrefix) }
+            if from == .original { try c.encode(RuleRedirectFrom.original, forKey: .from) }
         case let .forward(to, comment, asAttachment, keepSentCopy):
             try c.encode(to, forKey: .to)
             if let comment { try c.encode(comment, forKey: .comment) }

@@ -220,6 +220,20 @@ public sealed partial class RuleEditorPage
                 var to = AddressList(item, Loc.Get("RuleEditor_RedirectTo"), $"{idp}-to");
                 controls = to;
                 fields.Add(("to", to));
+                var fromHint = Caption("");
+                void ShowFromHint() => fromHint.Text = Loc.Get(RuleModel.Str(item.A, "from") == "original" ? "RuleEditor_FromOriginalHint" : "RuleEditor_FromMailboxHint");
+                var from = RulePagesKit.Segmented(
+                    [("mailbox", Loc.Get("RuleEditor_FromMailbox")), ("original", Loc.Get("RuleEditor_FromOriginal"))],
+                    RuleModel.Str(a, "from") == "original" ? "original" : "mailbox", v =>
+                    {
+                        if (v == "original") item.A["from"] = "original";
+                        else item.A.Remove("from");
+                        ShowFromHint();
+                        Changed();
+                    }, Loc.Get("RuleEditor_SendFrom"), $"{idp}-from", out _);
+                from.Margin = new Thickness(-8, 0, 0, 0);
+                ShowFromHint();
+                extra.Children.Add(VStack(4, Caption(Loc.Get("RuleEditor_SendFrom")), from, fromHint));
                 var prefix = new TextBox { Text = RuleModel.Str(a, "subjectPrefix"), PlaceholderText = Loc.Get("RuleEditor_Nothing"), Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
                 WithId(prefix, $"{idp}-prefix", Loc.Get("RuleEditor_Prefix"));
                 prefix.TextChanged += (s, e) =>
