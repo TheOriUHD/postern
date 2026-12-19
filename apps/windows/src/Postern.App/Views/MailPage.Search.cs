@@ -74,7 +74,7 @@ public sealed partial class MailPage
         ThreadList.Footer = null;
         var footer = new StackPanel();
         if (oldFooter is not null) footer.Children.Add(oldFooter);
-        _serverPanel = new StackPanel { Visibility = Visibility.Collapsed, Spacing = 6, Padding = new Thickness(12, 4, 12, 16) };
+        _serverPanel = new StackPanel { Visibility = Visibility.Collapsed, Spacing = 6, Padding = new Thickness(0, 4, 0, 16) };
         AutomationProperties.SetAutomationId(_serverPanel, "ServerSearch");
         footer.Children.Add(_serverPanel);
         ThreadList.Footer = footer;
@@ -122,6 +122,8 @@ public sealed partial class MailPage
         _serverState = "idle";
         RenderTop();
         RenderServer();
+        // Shown again once this list has loaded (UpdateSearchFooter).
+        if (_serverPanel is not null) _serverPanel.Visibility = Visibility.Collapsed;
         if (query.View == "search" && HasCapability(SearchCapabilities.Top) && SearchResults.HasFreeText(query.Q))
             _ = LoadTopAsync(query);
     }
@@ -584,7 +586,7 @@ public sealed partial class MailPage
                 var extra = _serverThreads.Where(t => !shown.Contains(t.Id)).ToList();
                 if (extra.Count > 0)
                 {
-                    _serverPanel.Children.Add(SectionLabel(Loc.Plural("MailSearch_ServerSection", extra.Count), new Thickness(4, 6, 0, 0)));
+                    _serverPanel.Children.Add(SectionLabel(Loc.Plural("MailSearch_ServerSection", extra.Count), new Thickness(16, 6, 12, 2)));
                     foreach (var t in extra) _serverPanel.Children.Add(ResultRow(t, "ServerResult"));
                 }
                 else
@@ -624,7 +626,7 @@ public sealed partial class MailPage
         TextWrapping = TextWrapping.Wrap,
         TextAlignment = center ? TextAlignment.Center : TextAlignment.Left,
         HorizontalAlignment = center ? HorizontalAlignment.Center : HorizontalAlignment.Stretch,
-        Margin = new Thickness(4, 2, 4, 0),
+        Margin = new Thickness(16, 2, 16, 0),
         Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         Foreground = Settings.SettingsUi.Res(warn ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"),
     };
