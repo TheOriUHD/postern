@@ -209,6 +209,7 @@ struct MailboxFolderMenu: View {
             }
         }
         Divider()
+        Button("Out of Office…", systemImage: "airplane") { SettingsPane.open(.outOfOffice) }
         Toggle("Show Hidden Folders", isOn: $showHidden)
     }
 }

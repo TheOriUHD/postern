@@ -4711,6 +4711,16 @@
         }
       }
     },
+    "Out of Office…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abwesenheitsnotiz …"
+          }
+        }
+      }
+    },
     "Phone" : {
       "localizations" : {
         "de" : {
