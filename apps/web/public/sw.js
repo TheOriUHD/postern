@@ -60,19 +60,23 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+// Only when a push carries no title (the Hub writes its titles in the user's language): the
+// browser's language decides, as the app has no catalog here.
+const NEW_MAIL = /^de\b/i.test((self.navigator && self.navigator.language) || "") ? "Neue E-Mail" : "New mail";
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { notification: { title: "New mail", body: event.data ? event.data.text() : "" } };
+    data = { notification: { title: NEW_MAIL, body: event.data ? event.data.text() : "" } };
   }
   const n = data.notification || {};
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       // A visible tab already shows an in-app toast.
       if (clients.some((c) => c.visibilityState === "visible")) return undefined;
-      return self.registration.showNotification(n.title || "New mail", {
+      return self.registration.showNotification(n.title || NEW_MAIL, {
         body: n.body || "",
         // Same tag as the page's own notification (features/notify.tsx), so the two replace
         // each other instead of showing the same mail twice.
