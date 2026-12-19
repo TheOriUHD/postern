@@ -7,8 +7,13 @@ struct ComposeSheet: View {
     private let mail: MailModel
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var editor = BodyEditor()
+    private var editor: BodyEditor { model.editor }
     @State private var takingPhoto = false
+    /// Photos and camera from the format bar go into the text, not the attachments.
+    @State private var photosInline = false
+    @State private var editingLink = false
+    @State private var linkAddress = ""
+    @State private var confirmPlain = false
     @Environment(\.dismiss) private var dismiss
     @Environment(Toasts.self) private var toasts
     @State private var showCc = false
@@ -30,7 +35,7 @@ struct ComposeSheet: View {
 
     init(mail: MailModel, request: ComposeRequest, owner: String?) {
         self.mail = mail
-        _model = State(initialValue: ComposeModel(store: mail.store, request: request, owner: owner))
+        _model = State(wrappedValue: ComposeModel(store: mail.store, request: request, owner: owner))
     }
 
     var body: some View {
@@ -52,11 +57,9 @@ struct ComposeSheet: View {
                         .padding(.vertical, 12)
                     Divider()
                     notices
-                    BodyInput(text: $model.text, editor: editor, wantsFocus: addressFocus == .body) { began in
-                        if began { addressFocus = .body } else if addressFocus == .body { addressFocus = nil }
-                    }
+                    BodyInput(editor: editor, wantsFocus: addressFocus == .body)
                     .overlay(alignment: .topLeading) {
-                        if model.text.isEmpty {
+                        if editor.isEmpty && !editor.textView.hasText {
                             Text("Write your message")
                                 .foregroundStyle(Color(uiColor: .placeholderText))
                                 .padding(.top, 8)
@@ -83,7 +86,32 @@ struct ComposeSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let trigger = editor.trigger { TemplateSuggestions(trigger: trigger) { editor.insertTemplate($0) } }
+                if let trigger = editor.trigger {
+                    TemplateSuggestions(trigger: trigger) { editor.insertTemplate($0) }
+                } else if editor.isFocused && !editor.isPlain {
+                    FormatBar(editor: editor, showFormats: { editor.toggleFormats() }, editLink: startLink,
+                              insertPhoto: { photosInline = true; pickingPhotos = true },
+                              takePhoto: UIImagePickerController.isSourceTypeAvailable(.camera) ? { photosInline = true; takingPhoto = true } : nil)
+                }
+            }
+            .alert(editor.link == nil ? "Add Link" : "Edit Link", isPresented: $editingLink) {
+                TextField("Address", text: $linkAddress)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("OK") { finishLink() }
+                if editor.link != nil {
+                    Button("Remove Link", role: .destructive) { editor.removeLink() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if !editor.selectedText.isEmpty { Text(editor.selectedText) }
+            }
+            .alert("Make Plain Text?", isPresented: $confirmPlain) {
+                Button("Make Plain Text") { model.makePlainText() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Formatting, pictures and links will be removed.")
             }
             .disabled(model.phase == .loading || model.phase == .sending)
             .navigationTitle(model.title)
@@ -93,9 +121,11 @@ struct ComposeSheet: View {
         .interactiveDismissDisabled()
         .onAppear {
             model.appeared()
-            let store = mail.store
-            editor.templates = { store.templates }
-            editor.onTemplate = { [model] in model.templateInserted($0) }
+            editor.onFocus = { began in
+                if began { addressFocus = .body } else if addressFocus == .body { addressFocus = nil }
+            }
+            editor.onLinkRequest = { startLink() }
+            editor.useFormatPanel()
         }
         .onDisappear { model.disappeared() }
         .onChange(of: scenePhase) { if scenePhase != .active { model.keepCopy() } }
@@ -103,7 +133,10 @@ struct ComposeSheet: View {
         .fullScreenCover(isPresented: $takingPhoto) {
             CameraPicker { data in
                 takingPhoto = false
-                if let data { model.attach(data: data, filename: "Photo.jpg", contentType: "image/jpeg") }
+                let inline = photosInline
+                photosInline = false
+                guard let data else { return }
+                if inline { editor.insertImage(data, filename: "Photo.jpg") } else { model.attach(data: data, filename: "Photo.jpg", contentType: "image/jpeg") }
             }
             .ignoresSafeArea()
         }
@@ -117,14 +150,21 @@ struct ComposeSheet: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] { model.attach(url: url) }
         }
-        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]))
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: photosInline ? .images : .any(of: [.images, .videos]))
+        .onChange(of: pickingPhotos) { if !pickingPhotos && photos.isEmpty { photosInline = false } }
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
             photos = []
+            let inline = photosInline
+            photosInline = false
             Task {
                 for (i, item) in items.enumerated() {
                     guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
                     let type = item.supportedContentTypes.first
+                    if inline, type?.conforms(to: .image) != false {
+                        editor.insertImage(data, filename: "\(String(localized: "Photo")) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")")
+                        continue
+                    }
                     let kind = type?.conforms(to: .movie) == true ? String(localized: "Video") : String(localized: "Photo")
                     model.attach(data: data, filename: "\(kind) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")", contentType: type?.preferredMIMEType)
                 }
@@ -182,7 +222,7 @@ struct ComposeSheet: View {
             }
             .accessibilityHint("Edit or remove the signature")
             .padding(.bottom, 12)
-        } else if model.removedSignature != nil {
+        } else if model.removedSignature != nil && !model.isPlain {
             HStack {
                 Text("No signature on this message").foregroundStyle(.secondary)
                 Spacer()
@@ -255,9 +295,8 @@ struct ComposeSheet: View {
         Group {
             if let d = model.sendAt { Chip(text: String(localized: "Sends \(MailDate.long(d))"), color: .accentColor, symbol: "clock") }
             if let d = model.followUpAt { Chip(text: String(localized: "Reminds you \(MailDate.long(d)) if nobody replies"), color: .orange, symbol: "bell") }
-            if model.hasFormatting {
-                Text("This draft has formatting. Changing the text here turns it into plain text.")
-                    .font(.footnote).foregroundStyle(.secondary)
+            if model.isPlain {
+                Label("Plain text", systemImage: "text.alignleft").font(.footnote).foregroundStyle(.secondary)
             }
             if model.conflict != nil {
                 VStack(alignment: .leading, spacing: 8) {
@@ -357,8 +396,8 @@ struct ComposeSheet: View {
                     Button("Take Photo", systemImage: "camera") { takingPhoto = true }
                 }
                 Button("Files", systemImage: "folder") { importing = true }
-                Divider()
-                Button("Bulleted List", systemImage: "list.bullet") { editor.toggleBullet() }
+            }
+            Menu("More", systemImage: "ellipsis") {
                 if !mail.store.templates.isEmpty {
                     Menu("Insert Template", systemImage: "text.badge.plus") {
                         ForEach(mail.store.templates) { t in
@@ -368,6 +407,14 @@ struct ComposeSheet: View {
                 }
                 Button("Send Later…", systemImage: "clock") { scheduling = .sendLater }
                 Button("Remind Me If No Reply…", systemImage: "bell") { scheduling = .followUp }
+                Divider()
+                if model.isPlain {
+                    Button("Make Rich Text", systemImage: "textformat") { model.makeRichText() }
+                } else {
+                    Button("Make Plain Text", systemImage: "text.alignleft") {
+                        if model.plainTextLosesFormatting { confirmPlain = true } else { model.makePlainText() }
+                    }
+                }
             }
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -379,6 +426,25 @@ struct ComposeSheet: View {
             }
             .disabled(!model.canSend)
         }
+    }
+
+    /// ⌘K and the link button: the address of the link at the caret, or a new one.
+    private func startLink() {
+        guard !editor.isPlain else { return }
+        let selected = editor.selectedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        linkAddress = editor.link?.absoluteString ?? (selected.contains("@") && !selected.contains(" ") ? "mailto:\(selected)" : selected.hasPrefix("http") ? selected : "")
+        editingLink = true
+    }
+
+    private func finishLink() {
+        var address = linkAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return }
+        if !address.contains(":") { address = address.contains("@") ? "mailto:\(address)" : "https://\(address)" }
+        guard let url = URL(string: address), ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") else {
+            toasts.show(String(localized: "That isn’t a web, email or phone address."))
+            return
+        }
+        editor.setLink(url)
     }
 
     /// "Send" on one question: the next one, or sending once all are answered.

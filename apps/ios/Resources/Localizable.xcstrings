@@ -471,12 +471,42 @@
         }
       }
     },
+    "Actual Size" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalgröße"
+          }
+        }
+      }
+    },
+    "Add Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link hinzufügen"
+          }
+        }
+      }
+    },
     "Add Template" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vorlage hinzufügen"
+          }
+        }
+      }
+    },
+    "Alignment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausrichtung"
           }
         }
       }
@@ -1171,6 +1201,26 @@
         }
       }
     },
+    "Body" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        }
+      }
+    },
+    "Bold" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett"
+          }
+        }
+      }
+    },
     "Bulleted List" : {
       "localizations" : {
         "de" : {
@@ -1291,6 +1341,16 @@
         }
       }
     },
+    "Center" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zentriert"
+          }
+        }
+      }
+    },
     "Changed on another device" : {
       "localizations" : {
         "de" : {
@@ -1381,6 +1441,16 @@
         }
       }
     },
+    "Clear Formatting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatierung entfernen"
+          }
+        }
+      }
+    },
     "Clear Recent Searches" : {
       "localizations" : {
         "de" : {
@@ -1417,6 +1487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code"
+          }
+        }
+      }
+    },
+    "Code Block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codeblock"
           }
         }
       }
@@ -1727,6 +1807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Updates konnten nicht geprüft werden."
+          }
+        }
+      }
+    },
+    "Couldn’t add the picture: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild konnte nicht hinzugefügt werden: %@"
           }
         }
       }
@@ -2051,6 +2141,26 @@
         }
       }
     },
+    "Decrease Quote Level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitatebene verringern"
+          }
+        }
+      }
+    },
+    "Default Font" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardschrift"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "de" : {
@@ -2367,6 +2477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für diese E-Mail bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link bearbeiten"
           }
         }
       }
@@ -2701,6 +2821,16 @@
         }
       }
     },
+    "Fixed Width" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feste Breite"
+          }
+        }
+      }
+    },
     "Folder" : {
       "localizations" : {
         "de" : {
@@ -2771,12 +2901,42 @@
         }
       }
     },
+    "Font" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrift"
+          }
+        }
+      }
+    },
     "For all your devices. This iPhone can use another language." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für alle deine Geräte. Dieses iPhone kann eine andere Sprache nutzen."
+          }
+        }
+      }
+    },
+    "Format" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format"
+          }
+        }
+      }
+    },
+    "Formatting, pictures and links will be removed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatierung, Bilder und Links werden entfernt."
           }
         }
       }
@@ -3011,6 +3171,16 @@
         }
       }
     },
+    "Grey" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grau"
+          }
+        }
+      }
+    },
     "Has attachments" : {
       "localizations" : {
         "de" : {
@@ -3061,6 +3231,36 @@
         }
       }
     },
+    "Heading" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschrift"
+          }
+        }
+      }
+    },
+    "Hide Keyboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur ausblenden"
+          }
+        }
+      }
+    },
+    "Highlight" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hervorhebung"
+          }
+        }
+      }
+    },
     "How to Update" : {
       "localizations" : {
         "de" : {
@@ -3097,6 +3297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hub offline · Änderungen werden später synchronisiert"
+          }
+        }
+      }
+    },
+    "Huge" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riesig"
           }
         }
       }
@@ -3177,6 +3387,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitsenden"
+          }
+        }
+      }
+    },
+    "Increase Quote Level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitatebene erhöhen"
+          }
+        }
+      }
+    },
+    "Indent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrücken"
+          }
+        }
+      }
+    },
+    "Insert Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto einfügen"
           }
         }
       }
@@ -3301,12 +3541,32 @@
         }
       }
     },
+    "Italic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kursiv"
+          }
+        }
+      }
+    },
     "JMAP session URL" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "JMAP-Sitzungs-URL"
+          }
+        }
+      }
+    },
+    "Justify" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocksatz"
           }
         }
       }
@@ -3377,6 +3637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprache auf diesem iPhone"
+          }
+        }
+      }
+    },
+    "Large" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groß"
           }
         }
       }
@@ -3497,6 +3767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weglassen"
+          }
+        }
+      }
+    },
+    "Left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
           }
         }
       }
@@ -3721,6 +4001,36 @@
         }
       }
     },
+    "Make Plain Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In reinen Text umwandeln"
+          }
+        }
+      }
+    },
+    "Make Plain Text?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In reinen Text umwandeln?"
+          }
+        }
+      }
+    },
+    "Make Rich Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In formatierten Text umwandeln"
+          }
+        }
+      }
+    },
     "Manage account" : {
       "localizations" : {
         "de" : {
@@ -3817,6 +4127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vielleicht"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel"
           }
         }
       }
@@ -4301,6 +4621,16 @@
         }
       }
     },
+    "Normal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
+      }
+    },
     "Not Now" : {
       "localizations" : {
         "de" : {
@@ -4487,6 +4817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitteilen bei"
+          }
+        }
+      }
+    },
+    "Numbered List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummerierte Liste"
           }
         }
       }
@@ -4751,6 +5091,16 @@
         }
       }
     },
+    "Outdent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausrücken"
+          }
+        }
+      }
+    },
     "Outlook, Microsoft 365" : {
       "localizations" : {
         "de" : {
@@ -4941,6 +5291,16 @@
         }
       }
     },
+    "Picture Size" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildgröße"
+          }
+        }
+      }
+    },
     "Pictures aren’t loaded" : {
       "localizations" : {
         "de" : {
@@ -5007,6 +5367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Angeheftet"
+          }
+        }
+      }
+    },
+    "Plain text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiner Text"
           }
         }
       }
@@ -5131,6 +5501,16 @@
         }
       }
     },
+    "Purple" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lila"
+          }
+        }
+      }
+    },
     "Put a template into a message from the composer’s menu, or type ; and its shortcut, then tap it or press Tab." : {
       "localizations" : {
         "de" : {
@@ -5167,6 +5547,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruhezeiten"
+          }
+        }
+      }
+    },
+    "Quote" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitat"
           }
         }
       }
@@ -5401,12 +5791,32 @@
         }
       }
     },
+    "Remove Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link entfernen"
+          }
+        }
+      }
+    },
     "Remove Mailbox" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Postfach entfernen"
+          }
+        }
+      }
+    },
+    "Remove Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild entfernen"
           }
         }
       }
@@ -5541,6 +5951,16 @@
         }
       }
     },
+    "Right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechts"
+          }
+        }
+      }
+    },
     "Role" : {
       "localizations" : {
         "de" : {
@@ -5551,12 +5971,42 @@
         }
       }
     },
+    "Sans Serif" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serifenlos"
+          }
+        }
+      }
+    },
+    "Serif" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serifen"
+          }
+        }
+      }
+    },
     "Shortcut" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kürzel"
+          }
+        }
+      }
+    },
+    "Small" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klein"
           }
         }
       }
@@ -6471,6 +6921,26 @@
         }
       }
     },
+    "Strikethrough" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchgestrichen"
+          }
+        }
+      }
+    },
+    "Subheading" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterüberschrift"
+          }
+        }
+      }
+    },
     "Subject" : {
       "localizations" : {
         "de" : {
@@ -6681,6 +7151,16 @@
         }
       }
     },
+    "Text Color" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textfarbe"
+          }
+        }
+      }
+    },
     "That address isn't your Hub." : {
       "localizations" : {
         "de" : {
@@ -6777,6 +7257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das ist kein Postern-Code."
+          }
+        }
+      }
+    },
+    "That isn’t a web, email or phone address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist keine Web-, E-Mail- oder Telefonadresse."
           }
         }
       }
@@ -7481,6 +7971,16 @@
         }
       }
     },
+    "Title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel"
+          }
+        }
+      }
+    },
     "To" : {
       "localizations" : {
         "de" : {
@@ -7737,6 +8237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blockierung aufgehoben"
+          }
+        }
+      }
+    },
+    "Underline" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterstrichen"
           }
         }
       }
@@ -8517,6 +9027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schreiben"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelb"
           }
         }
       }
