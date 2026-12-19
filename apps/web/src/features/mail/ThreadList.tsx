@@ -240,6 +240,8 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
   const kStar = useShortcutKeys("thread.star");
   const kSpam = useShortcutKeys("thread.spam");
   const allUnread = ids.every((id) => (mc.store.get("thread", id)?.unreadCount ?? 0) > 0);
+  // The same rule as actions.star: all starred means the item takes the stars off.
+  const allStarred = ids.length > 0 && ids.every((id) => mc.store.get("thread", id)?.flagged);
   const inTrashOrSpam = view === "trash" || view === "spam";
   const all = ids.length >= loaded.length;
   return (
@@ -287,7 +289,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
         </MenuTrigger>
         <MenuContent align="end">
           <MenuItem icon={<Star />} right={kStar ? <ShortcutHint keys={kStar} /> : undefined} onSelect={() => actions.star(ids)}>
-            {t("Star")}
+            {allStarred ? t("Unstar") : t("Star")}
           </MenuItem>
           <MenuItem icon={<FolderInput />} right={kMove ? <ShortcutHint keys={kMove} /> : undefined} onSelect={() => ui.set({ picker: { kind: "move", threadIds: ids } })}>
             {t("Move to folder…")}

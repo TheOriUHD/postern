@@ -709,14 +709,16 @@ public sealed partial class MailPage : UserControl
         MsgTo.Text = string.Join("  ·  ", to);
         MsgDate.Text = Ui.LongDate(m.Date);
         PinTheme(WarningBar);
-        WarningBar.IsOpen = m.Warnings.Count > 0;
-        if (m.Warnings.Count > 0)
+        var warnings = m.DangerWarnings.ToList();
+        WarningBar.IsOpen = warnings.Count > 0;
+        if (warnings.Count > 0)
         {
             WarningBar.Title = Loc.Get("MailRead_WarningTitle");
-            WarningBar.Message = string.Join(" ", m.Warnings.Select(w => w.Message));
+            WarningBar.Message = string.Join(" ", warnings.Select(w => w.Message));
         }
         ShowAttachments(m);
         ShowInvite(m);
+        _ = LoadSenderVipAsync(m.From.Email);
         ImagesShown = false;
 
         var cts = _readerCts ?? new CancellationTokenSource();
@@ -865,11 +867,7 @@ public sealed partial class MailPage : UserControl
         BodyMessagePanel.Visibility = Visibility.Visible;
     }
 
-    private static void OpenExternal(string uri)
-    {
-        if (!MailDocument.IsExternalLink(uri)) return;
-        _ = Windows.System.Launcher.LaunchUriAsync(new Uri(uri));
-    }
+    private void OpenExternal(string uri) => MailLinks.Open(_s, uri);
 
     // ─────────────────────────────────────────────── account ──
 

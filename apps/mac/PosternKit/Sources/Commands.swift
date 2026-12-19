@@ -258,7 +258,15 @@ public enum Inverse {
         case .senderVIP(let e, let v): return [.senderVIP(email: e, vip: !v)]
         case .senderBlock(let e, let b): return [.senderBlock(email: e, blocked: !b)]
         case .senderAllowImages(let e, let a): return [.senderAllowImages(email: e, allow: !a)]
-        case .senderScreen(let e, let d): return d == "block" ? [.senderScreen(email: e, decision: "allow")] : nil
+        case .senderScreen(let e, let d):
+            guard d == "block" else { return nil }
+            // Screening out blocks the sender and moves their mail to Spam: undo lets them in,
+            // unblocks them and brings that mail back (as web and Windows do).
+            let theirs = before.filter { t in
+                (t.screened || t.inInbox) && t.participants.contains { $0.email.caseInsensitiveCompare(e) == .orderedSame }
+            }
+            return [.senderScreen(email: e, decision: "allow"), .senderBlock(email: e, blocked: false)]
+                + nonEmpty([.spam(threadIds: ids(theirs), spam: false)])
         case .messageMarkRead(let m, let read): return [.messageMarkRead(messageIds: m, read: !read)]
         case .messageFlag(let m, let f): return [.messageFlag(messageIds: m, flagged: !f)]
         case .delete, .messageTrash, .folderMarkAllRead, .unsubscribe, .inviteRespond:

@@ -216,7 +216,11 @@ struct ThreadListView: View {
                 Button("Done") { finishSelecting() }
             }
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("Archive", systemImage: "archivebox") { model.archive(picked); finishSelecting() }.disabled(picked.isEmpty)
+                if model.canArchiveHere {
+                    Button("Archive", systemImage: "archivebox") { model.archive(picked); finishSelecting() }.disabled(picked.isEmpty)
+                } else {
+                    Button("Move to Inbox", systemImage: "tray.and.arrow.down") { model.moveToInbox(picked); finishSelecting() }.disabled(picked.isEmpty)
+                }
                 Spacer()
                 Button("Trash", systemImage: "trash") { model.trash(picked); finishSelecting() }.disabled(picked.isEmpty)
                 Spacer()
@@ -389,7 +393,9 @@ struct ThreadMenu: View {
     var body: some View {
         let threads = ids.compactMap(model.thread)
         Section {
-            Button("Archive", systemImage: "archivebox") { model.archive(ids) }
+            if model.canArchiveHere {
+                Button("Archive", systemImage: "archivebox") { model.archive(ids) }
+            }
             if threads.contains(where: { !$0.inInbox }) {
                 Button("Move to Inbox", systemImage: "tray.and.arrow.down") { model.moveToInbox(ids) }
             }

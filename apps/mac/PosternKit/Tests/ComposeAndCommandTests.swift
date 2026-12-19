@@ -97,7 +97,18 @@ struct UndoTests {
         #expect(Inverse.of(.spam(threadIds: ["a"], spam: true), before: [a], folders: f) == [.moveToInbox(threadIds: ["a"])])
         #expect(Inverse.of(.spam(threadIds: ["a"], spam: false), before: [a], folders: f) == [.spam(threadIds: ["a"], spam: true)])
         #expect(Inverse.of(.delete(threadIds: ["a"]), before: [a], folders: f) == nil)
-        #expect(Inverse.of(.senderScreen(email: "x@y", decision: "block"), before: [], folders: f) == [.senderScreen(email: "x@y", decision: "allow")])
+        #expect(Inverse.of(.senderScreen(email: "x@y", decision: "block"), before: [], folders: f) == [
+            .senderScreen(email: "x@y", decision: "allow"), .senderBlock(email: "x@y", blocked: false),
+        ])
+        // Screening out moved the sender's held and Inbox mail to Spam: undo brings it back.
+        var held = try summary("h", inbox: false, folders: ["inb"])
+        held.screened = true
+        held.participants = [Address(email: "X@y")]
+        var other = try summary("o", inbox: true, folders: ["inb"])
+        other.participants = [Address(email: "someone@else")]
+        #expect(Inverse.of(.senderScreen(email: "x@y", decision: "block"), before: [held, other], folders: f) == [
+            .senderScreen(email: "x@y", decision: "allow"), .senderBlock(email: "x@y", blocked: false), .spam(threadIds: ["h"], spam: false),
+        ])
         #expect(Inverse.of(.senderScreen(email: "x@y", decision: "allow"), before: [], folders: f) == nil)
     }
 

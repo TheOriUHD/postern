@@ -8,6 +8,7 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/phish"
 	"postern/hub/internal/provider"
+	"postern/hub/internal/store"
 )
 
 func authHeader(v string) func(*provider.Message) {
@@ -87,6 +88,21 @@ func TestRemoteImagesForEstablishedSenders(t *testing.T) {
 	if resp, _ := e.do("POST", "/api/v1/senders", userA, map[string]any{"email": "@newshop.example", "vip": true}); resp.StatusCode != 400 {
 		t.Errorf("VIP for a domain: %d", resp.StatusCode)
 	}
+	if resp, _ := e.do("POST", "/api/v1/senders", userA, map[string]any{"email": "@gmx.at", "allowImages": true}); resp.StatusCode != 400 {
+		t.Errorf("allowing gmx.at: %d", resp.StatusCode)
+	}
+	// An entry for a public mail service saved before the Hub refused them is ignored.
+	err := e.d.Store.Tx(e.ctx, func(tx *store.Tx) error {
+		_, err := tx.Exec(`INSERT INTO mail_senders(user_id, email, id, allow_images, updated_at) VALUES (?, ?, ?, 1, ?)`,
+			userA, "@gmail.com", "snd_legacy_gmail", store.FormatTime(now))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allowed("g3@x") {
+		t.Error("an old @gmail.com entry loaded a stranger's images")
+	}
 }
 
 func TestAuthenticatedDomain(t *testing.T) {
@@ -126,5 +142,25 @@ func TestNewMailBetweenOwnMailboxes(t *testing.T) {
 	}
 	if notifyDecision(sent, &threadRow{}, "", prefs, contactFlags{}, mailapi.RuleOutcome{}, now) {
 		t.Error("sent copy must not notify")
+	}
+}
+
+func TestSiteIconOnlyForCompanySites(t *testing.T) {
+	for site, want := range map[string]bool{
+		"amazon.de": true, "amazon.co.uk": true, "github.com": true,
+		"gmail.com": false, "gmx.at": false, // public mail services
+		"news.amazon.de": false, // not the registrable domain
+		"localhost": false, "127.0.0.1": false, "a.b/c": false, "": false, "evil.com?x=1": false,
+	} {
+		if got := validIconSite(site); got != want {
+			t.Errorf("%q: %v, want %v", site, got, want)
+		}
+	}
+	e := newTestEnv(t, imapAccount("me@example.com"))
+	if resp, _ := e.do("GET", "/api/v1/proxy/site-icon?site=gmail.com", userA, nil); resp.StatusCode != 400 {
+		t.Errorf("gmail.com: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("GET", "/api/v1/proxy/site-icon?site=amazon.de", "", nil); resp.StatusCode != 401 {
+		t.Errorf("without a session: %d", resp.StatusCode)
 	}
 }

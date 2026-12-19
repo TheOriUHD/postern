@@ -100,8 +100,14 @@ struct MailWebView: NSViewRepresentable {
         }
 
         /// http, https and mailto only; everything else (file:, javascript:, custom schemes) is dropped.
+        /// mailto: opens Postern's own composer, not the Mac's default mail app.
+        @MainActor
         static func openExternally(_ url: URL) {
             guard let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) else { return }
+            if scheme == "mailto" {
+                SystemIntegration.shared.handle(url: url)
+                return
+            }
             NSWorkspace.shared.open(url)
         }
     }

@@ -289,6 +289,7 @@ paths start with `/api/v1`.
 | `GET /message-source` | user | Direct mode: the stored source of a message by `Message-ID`. |
 | `GET /attachments/{id}` | public with a signed link, else user | Download an attachment. |
 | `GET /proxy/image` | public with a signed link | Load a remote image through the Hub. |
+| `GET /proxy/site-icon?site=` | signed in | The icon of a company's site for sender pictures, fetched by the Hub. |
 | `GET /search/suggest` | user | Search suggestions. |
 | `POST /commands` | user | Mark read, flag, archive, move, tag, snooze, pin, mute, follow up and other actions, in batches. |
 | `GET /folders`, `POST /folders`, `PATCH /folders/{id}`, `GET /folder-prefs` | user | Folders and folder preferences. |

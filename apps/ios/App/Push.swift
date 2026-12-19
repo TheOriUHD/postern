@@ -128,10 +128,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         WatchLink.shared.activate()
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        // The actions change mail without opening the app, so they ask for Face ID, Touch ID or
+        // the passcode first, like App Lock would: a locked phone in someone else's hand can't
+        // archive or read-mark anything.
         center.setNotificationCategories([
             UNNotificationCategory(identifier: PushCenter.category, actions: [
-                UNNotificationAction(identifier: "archive", title: String(localized: "Archive")),
-                UNNotificationAction(identifier: "markRead", title: String(localized: "Mark as Read")),
+                UNNotificationAction(identifier: "archive", title: String(localized: "Archive"), options: [.authenticationRequired]),
+                UNNotificationAction(identifier: "markRead", title: String(localized: "Mark as Read"), options: [.authenticationRequired]),
             ], intentIdentifiers: []),
         ])
         return true

@@ -235,7 +235,29 @@ public sealed partial class MailPage : ICommandContext
         return RunAsync(Loc.Format(next ? "MailAct_Tagged" : "MailAct_TagRemoved", tag.Name), [MailCommand.Tag(ids, tag.Id, next)]);
     }
 
-    public Task Vip(string email, bool vip) => RunAsync(Loc.Format(vip ? "MailAct_VipOn" : "MailAct_VipOff", email), [MailCommand.Vip(email, vip)]);
+    private readonly Postern.Core.State.SenderVips _senderVips = new();
+
+    /// <summary>Looks the sender's VIP flag up once, for the per-message menu.</summary>
+    private async Task LoadSenderVipAsync(string email)
+    {
+        if (email.Length == 0 || _senderVips.Has(email) || _s.Api is not { } api) return;
+        try
+        {
+            _senderVips.NoteFromContacts(email, await api.GetJsonAsync("/api/v1/contacts?limit=5&q=" + Uri.EscapeDataString(email)));
+        }
+        catch (Exception e) when (e is PosternApiException or HttpRequestException or TaskCanceledException)
+        {
+            Log.Info("vip: " + e.Message); // asked again next time
+        }
+    }
+
+    public Task Vip(string email, bool vip)
+    {
+        _senderVips.Note(email, vip);
+        return VipCommand(email, vip);
+    }
+
+    private Task VipCommand(string email, bool vip) => RunAsync(Loc.Format(vip ? "MailAct_VipOn" : "MailAct_VipOff", email), [MailCommand.Vip(email, vip)]);
 
     public Task Block(string email) => RunAsync(Loc.Format("MailAct_Blocked", email), [MailCommand.Block(email, true)]);
 
@@ -1234,7 +1256,8 @@ public sealed partial class MailPage : ICommandContext
         var own = IsOwnAddress(m.From.Email);
         if (!own)
         {
-            var vip = _detail?.Thread.IsVip == true;
+            // The sender's own flag: the conversation's IsVip only says one of its people is a VIP.
+            var vip = _senderVips.Shown(m.From.Email, _detail?.Thread);
             f.Items.Add(Item(vip ? Loc.Get("MailMsg_RemoveVip") : Loc.Format("MailMsg_MarkVip", m.From.Email), Glyph.Vip, () => Vip(m.From.Email, !vip), auto: "MsgMenuVip"));
         }
         f.Items.Add(Item(Loc.Get("MailMsg_ViewSource"), Glyph.Code, () => ViewSourceAsync(m), auto: "MsgMenuSource"));

@@ -80,6 +80,8 @@ struct ModelDecodingTests {
         #expect(m.attachments.count == 2)
         #expect(m.fileAttachments.map(\.id) == ["att_1"])
         #expect(m.warnings.first?.kind == "first_time_sender")
+        // Only a hint: never shown as a danger banner.
+        #expect(m.dangerWarnings.isEmpty)
         #expect(m.bodyState == .available)
         #expect(d.newestBody?.remoteContent == .blocked)
         #expect(d.newestBody?.text == nil)

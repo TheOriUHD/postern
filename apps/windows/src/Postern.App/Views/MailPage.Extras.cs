@@ -35,12 +35,6 @@ public sealed partial class MailPage
 {
     // ─────────────────────────────────── remote images ──
 
-    private static readonly HashSet<string> FreeMail = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "icloud.com", "me.com", "mac.com",
-        "gmx.de", "gmx.net", "web.de", "t-online.de", "aol.com", "proton.me", "protonmail.com", "mail.com", "yandex.com", "zoho.com",
-    };
-
     private bool ImagesShown
     {
         get => ImagesBar.Visibility == Visibility.Visible;
@@ -77,8 +71,9 @@ public sealed partial class MailPage
         if (sender.Length > 0 && !IsOwnAddress(sender))
         {
             panel.Children.Add(Link(Loc.Format("MailImages_AlwaysFrom", sender), "ImagesAlwaysSender", () => AllowImages(sender)));
-            var domain = sender.Contains('@') ? sender[(sender.IndexOf('@') + 1)..] : "";
-            if (domain.Length > 0 && !FreeMail.Contains(domain))
+            // The sender's site ("news.amazon.de" → "amazon.de"), never a public mail service:
+            // the same rule as web and Mac (SenderDomain).
+            if (Postern.Core.Display.SenderDomain.Site(sender) is { } domain)
                 panel.Children.Add(Link(Loc.Format("MailImages_AlwaysFrom", domain), "ImagesAlwaysDomain", () => AllowImages("@" + domain)));
         }
         ImagesContent.Content = panel;

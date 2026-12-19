@@ -168,6 +168,9 @@ final class MailModel {
     }
 
     var view: String { query.view }
+    /// Archive is offered where it means something: not for mail already archived, sent, in
+    /// Trash or in Spam (there "Move to Inbox" brings it back), as on the Mac and the web.
+    var canArchiveHere: Bool { !["archive", "trash", "spam", "sent"].contains(view) }
 
     // MARK: Open conversation
 

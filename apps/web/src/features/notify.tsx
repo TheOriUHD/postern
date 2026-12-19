@@ -118,6 +118,13 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
     else toast(t("That message isn't on this device yet. Try again in a moment."));
   });
 
+  // The service worker shows pushes while no tab is open: it follows this device's Sound setting.
+  useEffect(() => {
+    if (!enabled || typeof navigator === "undefined" || !navigator.serviceWorker) return;
+    const sound = deviceSettings.sound;
+    void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: "prefs", sound })).catch(() => undefined);
+  }, [enabled, deviceSettings.sound]);
+
   // Mail notifications from the WebSocket.
   useEffect(() => {
     if (!enabled) return;

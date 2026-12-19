@@ -40,6 +40,10 @@ struct SessionBridges: ViewModifier {
             .onChange(of: store.deviceSettingsLoaded ? store.deviceSettings.appLock : nil, initial: true) { _, on in
                 if let on, !session.isDemo { AppLock.shared.follow(on) }
             }
+            // Sound on or off, also when changed on another device: the notification extension reads it.
+            .onChange(of: store.deviceSettingsLoaded ? store.deviceSettings.sound : nil, initial: true) { _, on in
+                if let on, !session.isDemo { NotificationSound.store(on) }
+            }
             .task {
                 guard !session.isDemo else { return }
                 store.onNotification = { announce($0) }
@@ -79,6 +83,7 @@ struct SessionBridges: ViewModifier {
             // Sender pictures: contact photos if allowed, company icons outside the demo.
             .task {
                 SenderPictures.shared.siteIcons = !session.isDemo
+                SenderPictures.shared.api = store.api
                 if !session.isDemo { await SenderPictures.shared.loadContacts() }
             }
             // The contacts question, once, well after the one about notifications.

@@ -308,7 +308,7 @@ struct MessageView: View {
             headerRow
             if expanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(message.warnings.filter { $0.kind != "first_time_sender" }, id: \.self) { w in
+                    ForEach(message.dangerWarnings, id: \.self) { w in
                         Banner(symbol: "exclamationmark.shield.fill", tint: .red, text: w.message)
                     }
                     if let invite = message.invite {
@@ -326,6 +326,7 @@ struct MessageView: View {
         }
         .onHover { hovering = $0 }
         .contextMenu { MessageMenu(message: message, detail: detail, model: model) }
+        .task(id: message.from.email) { await model.store.loadVIP(message.from.email) }
     }
 
     private var headerRow: some View {
@@ -575,13 +576,9 @@ private struct RemoteImagesBanner: View {
         .accessibilityIdentifier("remoteImagesBanner")
     }
 
-    /// A company's domain (not a free mail provider's, where "everyone" would be allowed).
-    private var siteDomain: String? {
-        guard let d = message.from.email.split(separator: "@").last.map({ String($0).lowercased() }) else { return nil }
-        let free: Set<String> = ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com", "mac.com",
-                                 "gmx.de", "gmx.net", "web.de", "aol.com", "proton.me", "protonmail.com", "t-online.de", "mail.com", "yandex.ru", "fastmail.com"]
-        return free.contains(d) ? nil : d
-    }
+    /// The sender's site ("news.amazon.de" → "amazon.de"), never a public mail service where
+    /// "everyone" would be allowed. The same rule as web and Windows (SenderDomain).
+    private var siteDomain: String? { SenderDomain.site(of: message.from.email) }
 }
 
 /// The per-message menu (hover ••• and right-click).
@@ -601,7 +598,8 @@ struct MessageMenu: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(sender, forType: .string)
         }
-        if detail.thread?.isVip == true {
+        // The sender's own flag: the conversation's isVip only says one of its people is a VIP.
+        if model.store.isVIP(sender) ?? (detail.thread.map { $0.isVip && $0.participants.count == 1 } ?? false) {
             Button("Remove \(sender) from VIPs", systemImage: "crown") { model.setVIP(sender, false) }
         } else {
             Button("Mark \(sender) as VIP", systemImage: "crown") { model.setVIP(sender, true) }

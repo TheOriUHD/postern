@@ -1032,6 +1032,8 @@ export interface HeaderLine {
  *  or 1024 (larger → 1024); the original for other types, images that already fit, or over
  *  25 MB / 16 megapixels. Non-numeric px → 400. Older servers ignore it (the original). */
 /** GET /api/v1/proxy/image?url=…&sig=… → proxied remote image (signed URLs come from MessageBody.html; no session needed) */
+/** GET /api/v1/proxy/site-icon?site=amazon.de → the site's icon for sender pictures, fetched by the Hub (the device never
+ *  contacts a third party). 400 for anything but a company's registrable domain (never a public mail service). */
 
 /** GET /api/v1/counts?space=&mailbox= → Counts */
 export interface Counts {
@@ -2209,6 +2211,7 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   // sandboxed iframes and native WebViews can load them without cookies); unsigned requests need a session.
   { method: "GET", path: "/api/v1/attachments/{id}", access: "public", owner: "mail" },
   { method: "GET", path: "/api/v1/proxy/image", access: "public", owner: "mail" },
+  { method: "GET", path: "/api/v1/proxy/site-icon", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/search/suggest", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/commands", access: "authed", owner: "mail" },
   // mail — compose

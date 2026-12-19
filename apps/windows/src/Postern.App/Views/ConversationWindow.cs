@@ -196,12 +196,12 @@ public sealed class ConversationWindow : Window
                     return;
                 }
                 e.Cancel = true;
-                if (MailDocument.IsExternalLink(e.Uri)) _ = Windows.System.Launcher.LaunchUriAsync(new Uri(e.Uri));
+                MailLinks.Open(_s, e.Uri);
             };
             core.NewWindowRequested += (sender, e) =>
             {
                 e.Handled = true;
-                if (MailDocument.IsExternalLink(e.Uri)) _ = Windows.System.Launcher.LaunchUriAsync(new Uri(e.Uri));
+                MailLinks.Open(_s, e.Uri);
             };
             core.DownloadStarting += (_, e) => e.Cancel = true;
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;

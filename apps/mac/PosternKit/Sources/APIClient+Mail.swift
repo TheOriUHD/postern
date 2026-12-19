@@ -108,6 +108,15 @@ extension APIClient {
         return try await perform(r)
     }
 
+    /// The icon of a company's site for sender pictures ("amazon.de"), fetched by the Hub so
+    /// the device never contacts a third party. Throws for public mail services and when the
+    /// site has no icon.
+    public func siteIcon(_ site: String) async throws -> Data {
+        var r = request("GET", "/api/v1/proxy/site-icon", query: [.init(name: "site", value: site)])
+        r.setValue("image/*", forHTTPHeaderField: "Accept")
+        return try await perform(r)
+    }
+
     /// The bytes of a file uploaded for a draft (to show it again).
     public func uploadData(_ id: ID) async throws -> Data {
         var r = request("GET", "/api/v1/uploads/\(Self.escape(id))")

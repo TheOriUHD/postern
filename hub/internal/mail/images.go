@@ -118,13 +118,15 @@ func (s *Service) imagesFromKnownSender(ctx context.Context, userID string, m *m
 	if f := c[from]; f.known || f.allowImages {
 		return true
 	}
+	if phish.Freemail(reg) {
+		// A whole public mail service is never trusted, even from an entry saved before the
+		// Hub refused them ("@gmx.at" would cover every stranger there).
+		return false
+	}
 	for _, k := range keys[1:] {
 		if c[k].allowImages {
 			return true
 		}
-	}
-	if phish.Freemail(reg) {
-		return false
 	}
 	if s.ownDomain(ctx, userID, reg) {
 		return true

@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 
 /// Pictures for senders, in this order: the photo of a contact on this device (photos and
-/// addresses never leave it), then the icon of a company's domain from DuckDuckGo (only the
-/// domain name is sent; the sender is never contacted), then initials.
+/// addresses never leave it), then the icon of a company's domain, fetched by the Hub through its
+/// image proxy (the phone contacts no one else; the sender is never contacted), then initials.
 @MainActor
 @Observable
 final class SenderPictures {
@@ -13,6 +13,8 @@ final class SenderPictures {
 
     /// Off in the demo: its made-up senders would get a stranger's logo.
     var siteIcons = true
+    /// The Hub (or this device's engine) that fetches site icons. None: initials only.
+    var api: APIClient?
     private(set) var photos: [String: UIImage] = [:]
     private(set) var icons: [String: UIImage] = [:]
     @ObservationIgnored private var asked: Set<String> = []
@@ -26,12 +28,12 @@ final class SenderPictures {
     }
 
     func loadIcon(_ site: String) async {
-        guard icons[site] == nil, !asked.contains(site), let url = URL(string: "https://icons.duckduckgo.com/ip3/\(site).ico") else { return }
+        guard icons[site] == nil, !asked.contains(site), let api else { return }
         asked.insert(site)
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            // "No icon" comes with a placeholder picture and a 404.
-            if (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) { icons[site] = image }
+            if let image = UIImage(data: try await api.siteIcon(site)) { icons[site] = image }
+        } catch APIError.server {
+            // No icon for this site (or a Hub without the icon proxy): initials.
         } catch {
             asked.remove(site) // offline: try again next time
         }

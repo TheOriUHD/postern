@@ -153,7 +153,13 @@ export function useThreadActions() {
       star: (ids: ID[], flagged?: boolean) => {
         if (!ids.length) return;
         const next = flagged ?? !ids.every((id) => mc.store.get("thread", id)?.flagged);
-        mc.commands.flag(ids, next);
+        const h = mc.commands.flag(ids, next);
+        done(
+          next
+            ? count(ids, N_("Added a star"), N_("Added a star to {n} conversations"))
+            : count(ids, N_("Removed the star"), N_("Removed the star from {n} conversations")),
+          [h],
+        );
       },
       pin: (ids: ID[], pinned?: boolean) => {
         if (!ids.length) return;
@@ -237,7 +243,9 @@ export function useThreadActions() {
           note(t("{email} can reach your Inbox", { email }));
           return;
         }
-        // Screening out has no command that takes it back; letting the sender in again does.
+        // Screening out has no inverse command. It blocks the sender and moves their mail to
+        // Spam, so undo lets them in, unblocks them and brings these conversations back (as on
+        // Mac, iPhone and Windows).
         const undoId = `screen:${email}:${Date.now()}`;
         let undone = false;
         const undo = () => {
@@ -246,6 +254,8 @@ export function useThreadActions() {
           dropUndo(undoId);
           toast.dismiss(ACTION_TOAST);
           mc.commands.screen(email, "allow");
+          mc.commands.block(email, false);
+          if (ids.length) mc.commands.spam(ids, false);
           reopen(left)();
         };
         pushUndo({ id: undoId, label: t("Screened out"), undo });
