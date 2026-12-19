@@ -264,6 +264,14 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
     return () => offs.forEach((off) => off());
   }, [enabled]);
 
+  // Web push is shown by the service worker, which can't read settings: it keeps this device's
+  // Sound choice (public/sw.js "device-sound").
+  const sound = deviceSettings?.sound;
+  useEffect(() => {
+    if (!enabled || sound === undefined || !navigator.serviceWorker) return;
+    void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: "device-sound", sound })).catch(() => undefined);
+  }, [enabled, sound]);
+
   // Service worker notification clicks (web push) post a message to the page.
   useEffect(() => {
     if (!enabled) return;

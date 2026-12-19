@@ -19,7 +19,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== PREFS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -60,6 +60,27 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+// This device's Settings → Notifications → Sound, sent by the page (features/notify.tsx). Kept in
+// its own cache so it outlives the worker; unknown means sound on (the setting's default).
+const PREFS = "mc-prefs";
+const SOUND_KEY = "/__prefs/sound";
+
+self.addEventListener("message", (event) => {
+  const d = event.data;
+  if (d && d.type === "device-sound" && typeof d.sound === "boolean") {
+    event.waitUntil(caches.open(PREFS).then((c) => c.put(SOUND_KEY, new Response(d.sound ? "1" : "0"))));
+  }
+});
+
+function soundOn() {
+  return caches
+    .open(PREFS)
+    .then((c) => c.match(SOUND_KEY))
+    .then((r) => (r ? r.text() : "1"))
+    .then((v) => v !== "0")
+    .catch(() => true);
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -69,11 +90,12 @@ self.addEventListener("push", (event) => {
   }
   const n = data.notification || {};
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    Promise.all([self.clients.matchAll({ type: "window", includeUncontrolled: true }), soundOn()]).then(([clients, sound]) => {
       // A visible tab already shows an in-app toast.
       if (clients.some((c) => c.visibilityState === "visible")) return undefined;
       return self.registration.showNotification(n.title || "New mail", {
         body: n.body || "",
+        silent: !sound,
         // Same tag as the page's own notification (features/notify.tsx), so the two replace
         // each other instead of showing the same mail twice.
         tag: n.messageIdHeader || n.threadId || n.id,

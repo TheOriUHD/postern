@@ -33,6 +33,13 @@ struct NotificationSettings: View {
             Section {
                 Toggle("Notifications on \(EngineHost.thisDevice)", isOn: Binding(get: { here && push.status != .denied }, set: turn))
                     .disabled(push.status == .denied)
+                if here {
+                    // This device's own choice (device setting "sound"), as on the Mac and the web.
+                    Toggle(isOn: Binding(get: { model.store.deviceSettings.sound }, set: sound)) {
+                        Text("Sound")
+                        Text("Play a sound with each notification.")
+                    }
+                }
             } footer: {
                 if push.status == .denied { Text("Notifications are turned off for Postern in the Settings app.") }
             }
@@ -121,6 +128,17 @@ struct NotificationSettings: View {
             do {
                 store.noteDeviceSettings(try await store.api.updateSettings(.device("notifications", .bool(on))).device)
                 if on { await push.enable(store, prompt: true) } else { await push.disable(store) }
+            } catch {
+                model.report(String(localized: "That couldn’t be saved. Try again."))
+            }
+        }
+    }
+
+    private func sound(_ on: Bool) {
+        let store = model.store
+        Task {
+            do {
+                store.noteDeviceSettings(try await store.api.updateSettings(.device("sound", .bool(on))).device)
             } catch {
                 model.report(String(localized: "That couldn’t be saved. Try again."))
             }
