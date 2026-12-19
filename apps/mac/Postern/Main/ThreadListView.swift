@@ -65,7 +65,6 @@ struct ThreadListView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 OutOfOfficeBanner(store: model.store)
-                if model.showsAccountMenu { AccountMenuBar(model: model) }
                 if model.showsSplitPicker { SplitPicker(model: model) }
                 if model.activeSearch != nil {
                     SearchScopeBar(model: model)
@@ -73,12 +72,18 @@ struct ThreadListView: View {
                 }
                 if model.selection.count > 1 && !model.isLocalList {
                     SelectionBar(model: model)
-                } else if model.hasListPower && !model.isLocalList {
+                } else if !model.isLocalList && (QuickFilter.caption(model.filters) != nil || model.canEmpty) {
                     ListHeader(model: model)
                 }
+                if showsNudges { NudgesBar(model: model, nudges: model.nudges) }
             }
         }
         .toolbar {
+            // The account and the order: one glass group in the title row, like the other pills.
+            ToolbarItemGroup(placement: .primaryAction) {
+                if model.showsAccountMenu { AccountMenu(model: model) }
+                if model.hasListPower && !model.isLocalList { SortMenu(model: model) }
+            }
             // Over the list's trailing edge: the select menu, and while several conversations are
             // selected, the X that clears them in the same spot (web: the list header's select button).
             ToolbarItem(placement: .primaryAction) {
@@ -96,7 +101,7 @@ struct ThreadListView: View {
         .onChange(of: model.query) { _, _ in model.syncList() }
         .navigationTitle(model.title)
         .navigationSubtitle(model.subtitle)
-        .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
+        .navigationSplitViewColumnWidth(min: 330, ideal: 380, max: 560)
     }
 
     @ViewBuilder
@@ -158,9 +163,6 @@ struct ThreadListView: View {
         let extras = model.searchExtras
         let top = extras?.top ?? []
         List(selection: $model.selection) {
-            if showsNudges {
-                NudgesSection(model: model, nudges: model.nudges)
-            }
             if !top.isEmpty {
                 let topIds = Set(top.map(\.id))
                 let rest = list.threads.filter { !topIds.contains($0.id) }
@@ -327,24 +329,13 @@ private struct HoverRow<Content: View>: View {
     }
 }
 
-/// Over the list: the order (View ▸ Sort By), what the quick filter shows with one click to clear
-/// it, and Empty Trash / Empty Junk.
+/// Over the list, only when there's something to say: what the quick filter shows with one click
+/// to clear it, and Empty Trash / Empty Junk.
 private struct ListHeader: View {
     let model: WindowModel
 
     var body: some View {
-        let sort = model.list.query.effectiveSort
-        let order = model.list.query.effectiveOrder
         HStack(spacing: 8) {
-            Menu {
-                SortMenuItems(model: model)
-            } label: {
-                Text(String(localized: "Sort: \(sort.label), \(sort.orderLabel(order))"))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Sort By")
-            .accessibilityLabel(Text("Sort By"))
             if let caption = QuickFilter.caption(model.filters) {
                 Text(caption)
                     .foregroundStyle(Color.accentColor)
@@ -368,6 +359,60 @@ private struct ListHeader: View {
         .padding(.vertical, 4)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
+    }
+}
+
+/// Narrows the current view to one connected mailbox. The icon takes the mailbox's colour.
+private struct AccountMenu: View {
+    @Bindable var model: WindowModel
+
+    var body: some View {
+        let selected = model.accountFilter.flatMap { model.store.mailbox($0) }
+        let title = selected?.title ?? String(localized: "All Accounts")
+        Menu {
+            Picker("Account", selection: $model.accountFilter) {
+                Text("All Accounts").tag(ID?.none)
+                ForEach(model.store.mailboxes) { mb in
+                    Label {
+                        Text(mb.title)
+                    } icon: {
+                        Image(systemName: "circle.fill").foregroundStyle(mb.swiftColor)
+                    }
+                    .tag(ID?.some(mb.id))
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: selected == nil ? "person.2" : "person.crop.circle.fill")
+                    .foregroundStyle(selected?.swiftColor ?? Color.primary)
+            }
+        }
+        .menuIndicator(.hidden)
+        .help(title)
+        .accessibilityLabel(Text("Account"))
+        .accessibilityValue(Text(title))
+    }
+}
+
+/// The order (also View ▸ Sort By).
+private struct SortMenu: View {
+    let model: WindowModel
+
+    var body: some View {
+        let sort = model.list.query.effectiveSort
+        let order = model.list.query.effectiveOrder
+        Menu {
+            SortMenuItems(model: model)
+        } label: {
+            Label("Sort By", systemImage: "arrow.up.arrow.down")
+        }
+        .menuIndicator(.hidden)
+        .help(Text("Sort: \(sort.label), \(sort.orderLabel(order))"))
+        .accessibilityValue(Text("\(sort.label), \(sort.orderLabel(order))"))
     }
 }
 
@@ -837,49 +882,6 @@ private struct EmptyListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-/// "All Accounts ▾" over the list: narrows the current view to one connected mailbox.
-private struct AccountMenuBar: View {
-    @Bindable var model: WindowModel
-
-    var body: some View {
-        let selected = model.accountFilter.flatMap { model.store.mailbox($0) }
-        HStack(spacing: 6) {
-            Menu {
-                Picker("Account", selection: $model.accountFilter) {
-                    Text("All Accounts").tag(ID?.none)
-                    ForEach(model.store.mailboxes) { mb in
-                        Label {
-                            Text(mb.title)
-                        } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(mb.swiftColor)
-                        }
-                        .tag(ID?.some(mb.id))
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } label: {
-                HStack(spacing: 4) {
-                    if let selected {
-                        Circle().fill(selected.swiftColor).frame(width: 8, height: 8)
-                    }
-                    Text(selected?.title ?? String(localized: "All Accounts"))
-                }
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Show one account or all accounts")
-            .accessibilityLabel(Text("Account"))
-            Spacer(minLength: 0)
-        }
-        .font(.callout)
-        .controlSize(.small)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(.bar)
     }
 }
 

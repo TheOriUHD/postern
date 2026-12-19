@@ -10,7 +10,7 @@ import SwiftUI
 final class NudgeStore {
     private(set) var nudges: [Nudge] = []
     /// The section is folded to its title.
-    var collapsed = UserDefaults.standard.bool(forKey: "nudgesCollapsed") {
+    var collapsed = UserDefaults.standard.object(forKey: "nudgesCollapsed") as? Bool ?? true {
         didSet { UserDefaults.standard.set(collapsed, forKey: "nudgesCollapsed") }
     }
     /// "Show all N": more than the first three rows.
@@ -176,46 +176,64 @@ extension WindowModel {
     }
 }
 
-/// "No reply yet (2)": a compact, foldable section at the top of the Inbox. Each row opens its
-/// conversation; × hides it until someone writes again.
-struct NudgesSection: View {
+/// "No reply yet (2)": one slim row over the Inbox that opens inline. Each row opens its
+/// conversation; × hides it until someone writes again. Outside the list, so there's no heading
+/// gap before the first date section.
+struct NudgesBar: View {
     let model: WindowModel
     @Bindable var nudges: NudgeStore
 
     var body: some View {
-        Section {
-            if !nudges.collapsed {
-                let all = nudges.nudges
-                ForEach(nudges.showAll ? all : Array(all.prefix(3))) { n in
-                    NudgeRow(nudge: n, open: { model.openThread(n.thread.id) }, dismiss: { nudges.dismiss(n) })
-                        .listRowSeparator(.hidden)
-                }
-                if all.count > 3 && !nudges.showAll {
-                    Button("Show All \(all.count)") { withAnimation(.snappy(duration: 0.2)) { nudges.showAll = true } }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                        .listRowSeparator(.hidden)
-                }
-            }
-        } header: {
+        VStack(spacing: 0) {
             Button {
                 withAnimation(.snappy(duration: 0.2)) { nudges.collapsed.toggle() }
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
-                        .rotationEffect(.degrees(nudges.collapsed ? 0 : 90))
+                HStack(spacing: 6) {
+                    Image(systemName: "arrowshape.turn.up.backward.badge.clock")
+                        .foregroundStyle(.orange)
                     Text("No reply yet")
                     Text(nudges.nudges.count.formatted()).foregroundStyle(.tertiary).monospacedDigit()
                     Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(nudges.collapsed ? 0 : 90))
                 }
+                .font(.callout)
+                .padding(.horizontal, 16)
+                .frame(height: 24)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("No reply yet, \(nudges.nudges.count)"))
             .accessibilityHint(nudges.collapsed ? Text("Shows the conversations") : Text("Hides the conversations"))
             .accessibilityIdentifier("nudges.header")
+            if !nudges.collapsed {
+                if nudges.showAll && nudges.nudges.count > 3 {
+                    ScrollView { rows(nudges.nudges) }.frame(height: 190)
+                } else {
+                    rows(Array(nudges.nudges.prefix(3)))
+                    if nudges.nudges.count > 3 {
+                        Button("Show All \(nudges.nudges.count)") { withAnimation(.snappy(duration: 0.2)) { nudges.showAll = true } }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                            .padding(.bottom, 4)
+                    }
+                }
+            }
+            Divider()
         }
+        .background(.bar)
+    }
+
+    private func rows(_ list: [Nudge]) -> some View {
+        VStack(spacing: 2) {
+            ForEach(list) { n in
+                NudgeRow(nudge: n, open: { model.openThread(n.thread.id) }, dismiss: { nudges.dismiss(n) })
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
     }
 }
 

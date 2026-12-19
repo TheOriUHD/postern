@@ -85,6 +85,7 @@ public sealed partial class MailPage
         var special = IsSpecialView;
         FilterButton.Visibility = power && !special ? Visibility.Visible : Visibility.Collapsed;
         SortButton.Visibility = special ? Visibility.Collapsed : Visibility.Visible;
+        UpdateListPill();
         var on = _quickFilters.Count > 0 && power;
         FilterButtonIcon.Foreground = on ? (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"] : (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
         var filterName = on ? QuickFilters.Caption(_quickFilters) : Loc.Get("ListFilter_Button");

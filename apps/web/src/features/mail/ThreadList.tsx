@@ -753,10 +753,15 @@ export function ThreadList() {
                 {sub}
               </span>
             )}
-            {route.view !== "search" && sortedMailboxes.length > 1 && <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
+            {route.view !== "search" && (sortedMailboxes.length > 1 || power) && (
+              // The account and the order, in one pill.
+              <div className="list-pill">
+                {sortedMailboxes.length > 1 && <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
+                {power && <SortMenu />}
+              </div>
+            )}
             <span className="grow" />
             {ids.length > 0 && <MarkAllReadButton />}
-            {power && route.view !== "search" && <SortMenu />}
             {route.view === "search" && <SaveSearchButton query={route.q ?? ""} />}
             <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
               <RefreshCw />

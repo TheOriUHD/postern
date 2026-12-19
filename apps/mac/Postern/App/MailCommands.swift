@@ -271,7 +271,6 @@ struct MailCommands: Commands {
 /// Compose window menus: Send, Attach, and the Format menu's lists, quotes and links.
 struct ComposeCommands: Commands {
     @FocusedValue(\.composeModel) private var compose
-    @AppStorage("composeShowsFormatBar") private var showFormatBar = false
 
     var body: some Commands {
         CommandGroup(after: .saveItem) {
@@ -294,9 +293,6 @@ struct ComposeCommands: Commands {
             Divider()
         }
         CommandMenu("Format") {
-            Button(showFormatBar ? "Hide Format Bar" : "Show Format Bar") { showFormatBar.toggle() }
-                .keyboardShortcut("t", modifiers: [.shift, .command])
-            Divider()
             Group {
             Menu("Style") {
                 ForEach(RichTextStyle.allCases, id: \.self) { st in

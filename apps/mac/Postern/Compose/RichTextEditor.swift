@@ -31,6 +31,9 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     ]
 
     @ObservationIgnored var onChange: (() -> Void)?
+    /// The selection bar's Link button.
+    @ObservationIgnored var onLink: (() -> Void)?
+    @ObservationIgnored private lazy var selectionBar = SelectionFormatBar(editor: self)
     @ObservationIgnored var onFiles: (([URL], Bool) -> Void)?
     @ObservationIgnored var onImageData: ((Data, String) -> Void)?
     /// A file that arrived as data (a document scanned with an iPhone): attached, not inline.
@@ -391,22 +394,28 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     func changeQuoteLevel(_ delta: Int) {
         guard let s = textView.textStorage else { return }
         let paras = (s.string as NSString).paragraphRange(for: textView.selectedRange())
-        guard textView.shouldChangeText(in: paras, replacementString: nil) else { return }
-        s.beginEditing()
-        var loc = paras.location
-        repeat {
-            let p = (s.string as NSString).paragraphRange(for: NSRange(location: loc, length: 0))
-            let level = max(0, min(4, ((p.length > 0 ? s.attribute(.posternQuote, at: p.location, effectiveRange: nil) : nil) as? Int ?? 0) + delta))
-            if level == 0 { s.removeAttribute(.posternQuote, range: p) } else { s.addAttribute(.posternQuote, value: level, range: p) }
-            loc = NSMaxRange(p)
-        } while loc < NSMaxRange(paras)
-        applyQuoteStyle(s, in: paras)
-        s.endEditing()
-        textView.didChangeText()
+        var level = max(0, min(4, (textView.typingAttributes[.posternQuote] as? Int ?? 0) + delta))
+        // An empty line at the end has no characters: only what is typed next changes.
+        if paras.length > 0 {
+            guard textView.shouldChangeText(in: paras, replacementString: nil) else { return }
+            s.beginEditing()
+            var loc = paras.location
+            repeat {
+                let p = (s.string as NSString).paragraphRange(for: NSRange(location: loc, length: 0))
+                let level = max(0, min(4, ((p.length > 0 ? s.attribute(.posternQuote, at: p.location, effectiveRange: nil) : nil) as? Int ?? 0) + delta))
+                if level == 0 { s.removeAttribute(.posternQuote, range: p) } else { s.addAttribute(.posternQuote, value: level, range: p) }
+                loc = NSMaxRange(p)
+            } while loc < NSMaxRange(paras)
+            applyQuoteStyle(s, in: paras)
+            s.endEditing()
+            textView.didChangeText()
+            level = quoteLevelAt(textView.selectedRange().location)
+        }
         var t = textView.typingAttributes
-        let level = quoteLevelAt(textView.selectedRange().location)
-        t[.posternQuote] = level > 0 ? level : nil
+        RichTextHTML.setTypingQuote(&t, level: level)
         textView.typingAttributes = t
+        textView.updateInsertionPointStateAndRestartTimer(true)
+        textView.needsDisplay = true
         updateState()
     }
 
@@ -600,6 +609,53 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         }
     }
 
+    // MARK: Tables and emoji
+
+    /// The table that is selected (a click on it selects it), to edit it in the table sheet.
+    var selectedTable: TableAttachment? {
+        let r = textView.selectedRange()
+        guard r.length == 1, let s = textView.textStorage, NSMaxRange(r) <= s.length else { return nil }
+        return s.attribute(.attachment, at: r.location, effectiveRange: nil) as? TableAttachment
+    }
+
+    /// A table alone in its paragraph (it replaces the selection).
+    func insertTable(_ table: TableAttachment) {
+        guard let s = textView.textStorage else { return }
+        let r = textView.selectedRange()
+        let ns = s.string as NSString
+        let text = NSMutableAttributedString()
+        if r.location > 0, ns.character(at: r.location - 1) != 0x0A { text.append(NSAttributedString(string: "\n", attributes: Self.typing)) }
+        let att = NSMutableAttributedString(attachment: table)
+        att.addAttributes(Self.typing, range: NSRange(location: 0, length: att.length))
+        text.append(att)
+        if NSMaxRange(r) >= ns.length || ns.character(at: NSMaxRange(r)) != 0x0A { text.append(NSAttributedString(string: "\n", attributes: Self.typing)) }
+        if textView.shouldChangeText(in: r, replacementString: text.string) {
+            s.replaceCharacters(in: r, with: text)
+            textView.didChangeText()
+            textView.setSelectedRange(NSRange(location: r.location + text.length, length: 0))
+            textView.typingAttributes = Self.typing
+        }
+        focus()
+        updateState()
+    }
+
+    /// The system's Emoji & Symbols picker, typing into the message.
+    func showEmojiPicker() {
+        focus()
+        NSApp.orderFrontCharacterPalette(nil)
+    }
+
+    // MARK: Selection bar
+
+    /// Shows the small format bar at a selection, hides it otherwise. Not while the mouse is
+    /// still dragging (the text view asks again after mouse up).
+    func updateSelectionBar() {
+        guard NSEvent.pressedMouseButtons == 0 else { return }
+        selectionBar.update(textView)
+    }
+
+    func hideSelectionBar() { selectionBar.hide() }
+
     // MARK: Delegate
 
     func textDidChange(_ notification: Notification) {
@@ -609,6 +665,13 @@ final class RichTextController: NSObject, NSTextViewDelegate {
 
     func textViewDidChangeSelection(_ notification: Notification) {
         updateState()
+        if textView.selectedRange().length == 0 { hideSelectionBar() } else { updateSelectionBar() }
+    }
+
+    func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
+        // Typing or deleting dismisses the bar; formatting (no new string) keeps it.
+        if replacementString != nil { hideSelectionBar() }
+        return true
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -641,6 +704,16 @@ final class RichTextController: NSObject, NSTextViewDelegate {
                 textView.insertText(NSAttributedString(string: "\n", attributes: body), replacementRange: textView.selectedRange())
                 textView.typingAttributes = body
                 updateState()
+                return true
+            }
+        }
+        // Backspace at the start of an empty quoted line takes the quote off.
+        if selector == #selector(NSResponder.deleteBackward(_:)), quoteLevel > 0, textView.selectedRange().length == 0 {
+            let ns = textView.string as NSString
+            let loc = textView.selectedRange().location
+            let p = ns.paragraphRange(for: NSRange(location: loc, length: 0))
+            if loc == p.location, ns.substring(with: p).trimmingCharacters(in: .newlines).isEmpty {
+                changeQuoteLevel(-quoteLevel)
                 return true
             }
         }
@@ -684,7 +757,10 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     }
 
     /// Called by the text view when it gains or loses keyboard focus.
-    func focusChanged() { updateState() }
+    func focusChanged() {
+        updateState()
+        if !isFocused { hideSelectionBar() }
+    }
 }
 
 func RichTextHTMLIsOrdered(_ l: NSTextList) -> Bool {
@@ -707,6 +783,18 @@ final class ComposeTextView: NSTextView {
     override func toggleGrammarChecking(_ sender: Any?) {
         super.toggleGrammarChecking(sender)
         Self.checksGrammar = isGrammarCheckingEnabled
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        controller?.hideSelectionBar()
+        // Returns after the drag has ended.
+        super.mouseDown(with: event)
+        controller?.updateSelectionBar()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        controller?.hideSelectionBar()
+        super.viewWillMove(toWindow: newWindow)
     }
 
     override func becomeFirstResponder() -> Bool {

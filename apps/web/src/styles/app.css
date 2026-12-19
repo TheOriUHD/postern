@@ -4540,13 +4540,28 @@ mark.hl {
   gap: 6px;
 }
 
+.list-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 1px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  backdrop-filter: blur(12px) saturate(1.5);
+}
+.list-pill .icon-btn {
+  border-radius: 999px;
+}
+
 .account-menu-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   max-width: 11rem;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
   border: 0;
   background: transparent;
   color: var(--text-muted, inherit);

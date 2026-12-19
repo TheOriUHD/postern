@@ -738,6 +738,23 @@ public enum RichTextHTML {
         return m
     }
 
+    /// Puts what is typed next at quote `level` (0 = not quoted): the attribute, the indent and
+    /// the colour together, so no trace of a quote stays behind on an empty line.
+    public static func setTypingQuote(_ t: inout [NSAttributedString.Key: Any], level: Int) {
+        t[.posternQuote] = level > 0 ? level : nil
+        if level == 0 { t[.posternQuotePlain] = nil }
+        let old = t[.paragraphStyle] as? NSParagraphStyle
+        t[.paragraphStyle] = paragraphStyle(quote: level, indent: t[.posternIndent] as? Int ?? 0, lists: old?.textLists ?? [],
+                                            alignment: old?.alignment ?? .natural)
+        if t[.posternColor] == nil {
+            #if os(macOS)
+            t[.foregroundColor] = level > 0 ? NSColor.secondaryLabelColor : defaultTextColor
+            #else
+            t[.foregroundColor] = level > 0 ? UIColor.secondaryLabel : defaultTextColor
+            #endif
+        }
+    }
+
     /// Re-applies `paragraphStyle` to every paragraph touching `range` from its attributes
     /// (keeps each paragraph's lists and alignment).
     public static func applyParagraphLayout(_ s: NSMutableAttributedString, range: NSRange? = nil, listMarkers: Bool = defaultListMarkers) {

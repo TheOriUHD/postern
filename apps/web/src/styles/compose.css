@@ -1221,12 +1221,6 @@
   font-weight: 600;
 }
 
-.format-plain-note {
-  margin: 0 8px 0 4px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
 /* Plain-text compose: a text area in the body font. */
 .plain-editor {
   flex: 1;
@@ -1360,4 +1354,22 @@
     width: var(--hit);
     padding: 0;
   }
+}
+
+/* The small bar over a text selection. */
+.editor {
+  position: relative;
+}
+.selection-bar {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
 }

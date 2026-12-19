@@ -21,7 +21,9 @@ namespace Postern.App.Views;
 public sealed partial class MailPage
 {
     private List<Nudge> _nudges = [];
-    private bool _nudgesOpen = true, _nudgesAll;
+    private bool _nudgesOpen = File.Exists(NudgesOpenFile), _nudgesAll;
+    /// <summary>"No reply yet" is one slim row until opened; this file remembers that it was.</summary>
+    private static string NudgesOpenFile => Path.Combine(AppPaths.Root, "nudges-open");
     private static bool _reactionHintShown;
 
     private IEnumerable<string> Caps() => AppCaps.Of(_s);
@@ -256,17 +258,26 @@ public sealed partial class MailPage
             return;
         }
         NudgesHost.Visibility = Visibility.Visible;
-        var head = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Ui.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(12, 6, 12, 6) };
+        var head = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Ui.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(12, 2, 12, 2), MinHeight = 26 };
         var headRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        headRow.Children.Add(new FontIcon { Glyph = _nudgesOpen ? "\uE70D" : "\uE76C", FontSize = 10, VerticalAlignment = VerticalAlignment.Center });
         headRow.Children.Add(new TextBlock { Text = Loc.Get("Nudge_Title"), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
         headRow.Children.Add(new TextBlock { Text = _nudges.Count.ToString(CultureInfo.CurrentCulture), Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
+        headRow.Children.Add(new FontIcon { Glyph = _nudgesOpen ? "\uE70D" : "\uE76C", FontSize = 10, VerticalAlignment = VerticalAlignment.Center });
         head.Content = headRow;
         AutomationProperties.SetAutomationId(head, "NudgesHeader");
         AutomationProperties.SetName(head, $"{Loc.Get("Nudge_Title")}, {_nudges.Count}");
         head.Click += (_, _) =>
         {
             _nudgesOpen = !_nudgesOpen;
+            try
+            {
+                if (_nudgesOpen) File.WriteAllText(NudgesOpenFile, "");
+                else File.Delete(NudgesOpenFile);
+            }
+            catch (IOException e)
+            {
+                Log.Info("nudges: " + e.Message);
+            }
             BuildNudges();
         };
         NudgesHost.Children.Add(head);

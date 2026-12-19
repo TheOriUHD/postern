@@ -162,8 +162,22 @@ public sealed partial class MailPage
     {
         var show = _query.View != "search" && _searchText is null && !IsSpecialView && SpaceMailboxes().Count > 1;
         ListAccountButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (show) ListAccountButton.Content = FilterMailbox?.Email ?? Loc.Get("MailList_AllAccounts");
+        if (show)
+        {
+            // An icon and a short label: "All", or the mailbox's name before the @.
+            var email = FilterMailbox?.Email;
+            var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+            label.Children.Add(new FontIcon { Glyph = email is null ? "\uE716" : "\uE77B", FontSize = 13 });
+            label.Children.Add(new TextBlock { Text = email?.Split('@')[0] ?? Loc.Get("MailList_All"), MaxWidth = 90, TextTrimming = TextTrimming.CharacterEllipsis });
+            ListAccountButton.Content = label;
+            var full = email ?? Loc.Get("MailList_AllAccounts");
+            ToolTipService.SetToolTip(ListAccountButton, full);
+            AutomationProperties.SetName(ListAccountButton, full);
+        }
+        UpdateListPill();
     }
+
+    private void UpdateListPill() => ListPill.Visibility = ListAccountButton.Visibility == Visibility.Visible || SortButton.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnAccountMenuOpening(object? sender, object e)
     {

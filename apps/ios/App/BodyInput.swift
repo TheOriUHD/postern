@@ -497,8 +497,7 @@ final class BodyEditor: NSObject, UITextViewDelegate {
             let level = max(0, min(4, (s.attribute(.posternQuote, at: p.location, effectiveRange: nil) as? Int ?? 0) + delta))
             if level == 0 { s.removeAttribute(.posternQuote, range: p) } else { s.addAttribute(.posternQuote, value: level, range: p) }
         } typing: { t in
-            let level = max(0, min(4, (t[.posternQuote] as? Int ?? 0) + delta))
-            t[.posternQuote] = level > 0 ? level : nil
+            RichTextHTML.setTypingQuote(&t, level: max(0, min(4, (t[.posternQuote] as? Int ?? 0) + delta)))
         }
     }
 
@@ -580,6 +579,9 @@ final class BodyEditor: NSObject, UITextViewDelegate {
             for k in [NSAttributedString.Key.paragraphStyle, .posternQuote, .posternHeading, .posternIndent, .posternCodeBlock] { t[k] = a[k] }
             if let f = a[.font] { t[.font] = f }
             t[.font] = runFont(t)
+            if t[.posternColor] == nil {
+                t[.foregroundColor] = (t[.posternQuote] as? Int ?? 0) > 0 ? UIColor.secondaryLabel : RichTextHTML.defaultTextColor
+            }
         }
         textView.typingAttributes = t
         refresh()
@@ -1052,8 +1054,15 @@ final class BodyEditor: NSObject, UITextViewDelegate {
     }
 
     func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let att = image(in: range) else { return nil }
-        return UIMenu(children: suggestedActions + [imageMenu(att)])
+        if let att = image(in: range) { return UIMenu(children: suggestedActions + [imageMenu(att)]) }
+        guard !isPlain, range.length > 0 else { return nil }
+        // Bold, Italic and Underline right in the selection's menu.
+        let format = UIMenu(options: .displayInline, children: [
+            UIAction(title: String(localized: "Bold"), image: UIImage(systemName: "bold"), state: isBold ? .on : .off) { [weak self] _ in self?.toggleBold() },
+            UIAction(title: String(localized: "Italic"), image: UIImage(systemName: "italic"), state: isItalic ? .on : .off) { [weak self] _ in self?.toggleItalic() },
+            UIAction(title: String(localized: "Underline"), image: UIImage(systemName: "underline"), state: isUnderline ? .on : .off) { [weak self] _ in self?.toggleUnderline() },
+        ])
+        return UIMenu(children: [format] + suggestedActions)
     }
 
     /// Picture Size, and Remove.

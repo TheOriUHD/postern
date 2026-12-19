@@ -23,6 +23,7 @@ public sealed partial class ComposeWindow
     private bool _syncingFormat;
     private FormatState _formatState = new(false, false, false, false, false, false, false, false);
     private TextBlock? _fontLabel, _sizeLabel;
+    private ScrollViewer? _formatScroll;
     private FontIcon? _alignIcon;
     /// <summary>The signature and quote lines added on switching to plain text: taken off again on switching back while they are unchanged.</summary>
     private string _plainSuffix = "";
@@ -123,6 +124,11 @@ public sealed partial class ComposeWindow
         Sep();
         Toggle("Quote", "\uE9B2", Loc.Get("Compose_FmtQuote"), "", _editor.ToggleQuoteBlock);
         Toggle("Link", "\uE71B", Loc.Get("Compose_FmtLink"), Ctrl("K"), () => _ = AddLinkAsync());
+        // Table and emoji, in view (the table also stays in More).
+        var table = Add(new Button { Content = Icon("\uE80A", 14), Padding = new Thickness(7, 5, 7, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0) }, "InsertTable", Loc.Get("Compose_TableTitle"), "");
+        table.Click += (_, _) => { if (!_formatState.InTable) _ = InsertTableAsync(); };
+        var emoji = Add(new Button { Content = Icon("\uE76E", 14), Padding = new Thickness(7, 5, 7, 5), Background = Ui.Transparent, BorderThickness = new Thickness(0) }, "Emoji", Loc.Get("Compose_FmtEmoji"), Loc.Format("Compose_WinKey", "."));
+        emoji.Click += (_, _) => _ = ShowEmojiPanelAsync();
         Plain("Clear", "\uE75C", Loc.Get("Compose_FmtClear"), Ctrl("\\"), _editor.ClearFormatting);
         var moreMenu = new MenuFlyout();
         moreMenu.Opening += (_, _) => BuildMoreMenu(moreMenu);
@@ -138,6 +144,7 @@ public sealed partial class ComposeWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollMode = ScrollMode.Disabled,
         };
+        _formatScroll = scroll;
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -318,6 +325,22 @@ public sealed partial class ComposeWindow
         return flyout;
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void keybd_event(byte vk, byte scan, uint flags, nuint extra);
+
+    /// <summary>Windows' emoji panel (Win+.), typing into the message.</summary>
+    private async Task ShowEmojiPanelAsync()
+    {
+        _editor.Refocus();
+        await Task.Delay(120); // the panel types where the focus is
+        const byte Win = 0x5B, Period = 0xBE;
+        const uint Up = 2;
+        keybd_event(Win, 0, 0, 0);
+        keybd_event(Period, 0, 0, 0);
+        keybd_event(Period, 0, Up, 0);
+        keybd_event(Win, 0, Up, 0);
+    }
+
     private async Task InsertTableAsync()
     {
         var rows = new NumberBox { Header = Loc.Get("Compose_TableRows"), Value = 2, Minimum = 1, Maximum = 50, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, SmallChange = 1 };
@@ -356,6 +379,8 @@ public sealed partial class ComposeWindow
     private void SetFormatEnabled(bool on)
     {
         foreach (var c in _formatControls) c.IsEnabled = on;
+        // Plain text has no formatting: the bar goes, More stays (it switches back).
+        if (_formatScroll is not null) _formatScroll.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The person's own text in the plain view: without the signature and quote added on switching, and without quoted lines.</summary>
