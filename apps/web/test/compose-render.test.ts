@@ -19,6 +19,7 @@ vi.mock("../src/app/hooks", () => ({
   useSettings: () => ({ undoSendSeconds: 10, sendShortcut: env.sendShortcut, aiEnabled: false }),
   useDateFormat: () => ({ future: () => "tomorrow at 08:00" }),
   useHasCapability: () => false,
+  useMyEmails: () => [],
 }));
 vi.mock("../src/lib/sanitize", () => ({ sanitizeHtml: (html: string) => html }));
 vi.mock("../src/features/compose/Editor", () => ({
