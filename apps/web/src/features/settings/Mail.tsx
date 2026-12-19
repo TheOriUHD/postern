@@ -1,4 +1,4 @@
-import { ApiError, isValidEmail } from "@postern/core";
+import { ApiError, COMPOSE_FONTS, COMPOSE_SIZES, composeFontStyle, isValidEmail } from "@postern/core";
 import type { ID, Identity, Mailbox, Rule, Split, Space, Tag, Template } from "@postern/protocol";
 import { ArrowDown, ArrowUp, CircleAlert, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -19,6 +19,7 @@ import { RuleEditor } from "./RuleEditor";
 import { ruleMatchText } from "./ruleModel";
 import { OpenAlerts, RuleLimits } from "./RulePages";
 import { mailboxStatusText } from "./mailboxStatus";
+import { fontLabel, sizeLabel } from "../compose/composeFontNames";
 
 const SignatureEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.SignatureEditor })));
 const TemplateEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.TemplateEditor })));
@@ -391,6 +392,38 @@ export function IdentitySettings() {
                       }}
                     />
                   </Row>
+                  <Row label={t("Font")} htmlFor={`cf-${i.id}`} description={t("New messages from this address are written and sent in it.")}>
+                    <div className="inline-controls compose-font-controls">
+                      <select
+                        id={`cf-${i.id}`}
+                        className="select select-sm"
+                        value={i.composeFont ?? ""}
+                        onChange={(e) => void patch(i, { composeFont: e.target.value }).then(() => savedToast()).catch((err: unknown) => toast.error(t("That wasn't saved. {reason}", { reason: errorText(err) })))}
+                      >
+                        <option value="">{t("Default font")}</option>
+                        {COMPOSE_FONTS.map((f) => (
+                          <option key={f.key} value={f.key}>
+                            {fontLabel(f.key, f.name)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        className="select select-sm"
+                        aria-label={t("Size")}
+                        value={i.composeFontSize ?? 0}
+                        onChange={(e) => void patch(i, { composeFontSize: Number(e.target.value) }).then(() => savedToast()).catch((err: unknown) => toast.error(t("That wasn't saved. {reason}", { reason: errorText(err) })))}
+                      >
+                        {COMPOSE_SIZES.map((s) => (
+                          <option key={s.px} value={s.px}>
+                            {sizeLabel(s.px)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </Row>
+                  <div className="compose-font-preview" style={styleOf(composeFontStyle(i.composeFont, i.composeFontSize))} aria-hidden>
+                    {t("The quick brown fox jumps over the lazy dog.")}
+                  </div>
                   <Row label={t("Signature")} stack>
                     <Suspense
                       fallback={
@@ -957,4 +990,14 @@ export function TemplateSettings() {
       {confirmDialog}
     </Page>
   );
+}
+
+/** "font-family:x;font-size:12px" as a React style object. */
+function styleOf(css: string): React.CSSProperties {
+  const out: Record<string, string> = {};
+  for (const decl of css.split(";")) {
+    const i = decl.indexOf(":");
+    if (i > 0) out[decl.slice(0, i).trim().replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase())] = decl.slice(i + 1).trim();
+  }
+  return out;
 }

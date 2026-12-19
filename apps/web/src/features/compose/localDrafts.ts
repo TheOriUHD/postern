@@ -38,8 +38,10 @@ export interface LocalDraftCopy {
   threadId?: ID;
   prefill?: ComposePrefillRequest;
   fields: DraftFields;
-  /** Editor HTML; inline pictures as cid: references. */
+  /** Editor HTML; inline pictures as cid: references. For a plain-text message: its text. */
   body: string;
+  /** A plain-text message (`quote` is plain text too). */
+  plainText?: boolean;
   signature: string | null;
   signatureRemoved: boolean;
   quote: string;

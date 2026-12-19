@@ -1,4 +1,4 @@
-import { domainOf, htmlToText } from "@postern/core";
+import { domainOf, htmlToText, plainSignature } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
 import { BellRing, ChevronDown, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
@@ -14,6 +14,8 @@ import { cancelQueuedSend, closeAndKeep, discardCompose, sendCompose, sendProble
 import { quoteInner } from "./draftHtml";
 import { forgotAttachment } from "./checks";
 import { FormatBar, MailEditor, type EditorHandle } from "./Editor";
+import { hasFormatting, toPlainText } from "./composeHtml";
+import { FORMAT_LINK_EVENT } from "./FormatBar";
 import { RecipientField, type RecipientHandle } from "./Recipients";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
 import { dropCompose, sessionFor, setComposeNotifier, updateCompose, type ComposeWindow } from "./store";
@@ -119,7 +121,9 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const bccRef = useRef<RecipientHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [confirm, setConfirm] = useState<null | { title: string; body: string; onOk: () => void }>(null);
+  const [confirm, setConfirm] = useState<null | { title: string; body: string; ok?: string; onOk: () => void }>(null);
+  /** Mod-K while the format bar was hidden: it opens in the link field. */
+  const [linkTick, setLinkTick] = useState(0);
   const [problem, setProblem] = useState<SendProblem | null>(null);
   const [closing, setClosing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -302,7 +306,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
 
   // ── signature, quote
   const signatureHtml = useMemo(() => (v.signature && !v.signatureRemoved ? sanitizeHtml(v.signature) : ""), [v.signature, v.signatureRemoved]);
-  const quoteText = useMemo(() => (v.showQuote && v.quote ? htmlToText(quoteInner(v.quote)) : ""), [v.showQuote, v.quote]);
+  const quoteText = useMemo(() => (v.showQuote && v.quote ? (v.plainText ? v.quote : htmlToText(quoteInner(v.quote))) : ""), [v.showQuote, v.quote, v.plainText]);
 
   const removeSignature = () => {
     session.removeSignature();
@@ -343,6 +347,31 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
       },
     });
   };
+
+  // ── plain text
+  const switchPlainText = (on: boolean) => {
+    if (!on) {
+      session.setPlainText(false);
+      return;
+    }
+    const doc = editor?.getJSON();
+    const go = () => session.setPlainText(true, doc ? toPlainText(doc) : htmlToText(session.body));
+    if (doc && hasFormatting(doc)) setConfirm({ title: t("Make this message plain text?"), body: t("Formatting, pictures and links will be removed."), ok: t("Make plain text"), onOk: go });
+    else go();
+  };
+
+  // Mod-K with the format bar hidden: show it, in the link field.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || formatOpen) return;
+    const on = () => {
+      writeFlag(FORMAT_BAR_KEY, true);
+      setFormatOpen(true);
+      setLinkTick((n) => n + 1);
+    };
+    root.addEventListener(FORMAT_LINK_EVENT, on);
+    return () => root.removeEventListener(FORMAT_LINK_EVENT, on);
+  }, [formatOpen]);
 
   // ── keyboard
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -559,8 +588,29 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
         </div>
 
         <div className="composer-body">
+          {v.plainText ? (
+            <textarea
+              className="plain-editor"
+              data-focus-key="editor"
+              defaultValue={session.plainBody}
+              key={`plain-${v.bodyEpoch}`}
+              onChange={(e) => session.setPlainBody(e.target.value)}
+              onKeyDown={(e) => {
+                if (settings.sendShortcut === "enter" && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+              placeholder={t("Write your message…")}
+              aria-label={t("Message body")}
+              autoFocus={!!start.focusEditor}
+              spellCheck
+            />
+          ) : (
           <MailEditor
             ref={bindEditor}
+            composeFont={identity?.composeFont}
+            composeFontSize={identity?.composeFontSize}
             initialHTML={start.html}
             initialSelection={start.selection}
             onSelection={(sel) => {
@@ -574,16 +624,19 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
             autoFocus={start.focusEditor}
             sendOnEnter={settings.sendShortcut === "enter"}
           />
+          )}
           {signatureHtml && (
             <div className="sig-preview" role="group" aria-label={t("Signature")}>
               <span className="sig-dash" aria-hidden>
                 —
               </span>
-              <div className="sig-html" dangerouslySetInnerHTML={{ __html: signatureHtml }} />
+              {v.plainText ? <pre className="sig-plain">{plainSignature(v.signature).replace(/^-- \n/, "")}</pre> : <div className="sig-html" dangerouslySetInnerHTML={{ __html: signatureHtml }} />}
               <span className="sig-actions">
-                <IconButton size="sm" label={t("Edit the signature for this message")} onClick={editSignature} tipSide="top">
-                  <Pencil />
-                </IconButton>
+                {!v.plainText && (
+                  <IconButton size="sm" label={t("Edit the signature for this message")} onClick={editSignature} tipSide="top">
+                    <Pencil />
+                  </IconButton>
+                )}
                 <IconButton size="sm" label={t("Leave the signature off this message")} onClick={removeSignature} tipSide="top">
                   <X />
                 </IconButton>
@@ -622,9 +675,11 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                 </button>
                 {v.showQuote && (
                   <span className="quote-actions">
-                    <button type="button" className="link-btn" onClick={editQuote}>
-                      {t("Edit quoted text")}
-                    </button>
+                    {!v.plainText && (
+                      <button type="button" className="link-btn" onClick={editQuote}>
+                        {t("Edit quoted text")}
+                      </button>
+                    )}
                     {!isForward && (
                       <button type="button" className="link-btn" onClick={removeQuote}>
                         {t("Remove")}
@@ -671,7 +726,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
 
         {formatOpen && (
           <div className="composer-format">
-            <FormatBar editor={editor} />
+            <FormatBar editor={editor} plainText={v.plainText} onPlainText={switchPlainText} linkTick={linkTick} />
           </div>
         )}
 
@@ -856,7 +911,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                   c?.onOk();
                 }}
               >
-                {t("Send anyway")}
+                {confirm?.ok ?? t("Send anyway")}
               </button>
             </>
           }
