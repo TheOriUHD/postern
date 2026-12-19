@@ -142,6 +142,14 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var customShortcuts: [String: String] = [:]
     /// "mod+enter" (⌘↩ sends) or "enter" (↩ sends, ⇧↩ starts a new line).
     public var sendShortcut: String = "mod+enter"
+    /// Replies and forwards show a "Send and archive" button.
+    public var sendAndArchive: Bool = false
+    /// "ask" or "never": how read-receipt requests are answered (never automatically).
+    public var readReceipts: String = "ask"
+    /// New messages start with "Request read receipt" on.
+    public var requestReadReceipts: Bool = false
+    /// "No reply yet" suggestions in the Inbox.
+    public var nudges: Bool = true
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -157,6 +165,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     enum CodingKeys: String, CodingKey {
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
         case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts, sendShortcut
+        case sendAndArchive, readReceipts, requestReadReceipts, nudges
     }
 
     public init(from decoder: Decoder) throws {
@@ -180,6 +189,10 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight
         customShortcuts = (try? c.decodeIfPresent([String: String].self, forKey: .customShortcuts)) ?? nil ?? [:]
         sendShortcut = (try? c.decodeIfPresent(String.self, forKey: .sendShortcut)) ?? nil ?? d.sendShortcut
+        sendAndArchive = (try? c.decodeIfPresent(Bool.self, forKey: .sendAndArchive)) ?? nil ?? d.sendAndArchive
+        readReceipts = (try? c.decodeIfPresent(String.self, forKey: .readReceipts)) ?? nil ?? d.readReceipts
+        requestReadReceipts = (try? c.decodeIfPresent(Bool.self, forKey: .requestReadReceipts)) ?? nil ?? d.requestReadReceipts
+        nudges = (try? c.decodeIfPresent(Bool.self, forKey: .nudges)) ?? nil ?? d.nudges
     }
 }
 
@@ -207,9 +220,13 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
     public var backfillDone: Bool
     public var backfillProgress: Double
     public var sortOrder: Int
+    /// Optional provider features (contacts, cloud files, shared mailboxes).
+    public var extras: MailboxExtras
+    /// A Microsoft shared or delegated mailbox: the mailbox whose sign-in opens it.
+    public var sharedVia: ID?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder
+        case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, sortOrder, extras, sharedVia
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -233,6 +250,8 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
             backfillProgress = 1
         }
         sortOrder = try c.int(.sortOrder)
+        extras = (try? c.decodeIfPresent(MailboxExtras.self, forKey: .extras)) ?? nil ?? MailboxExtras()
+        sharedVia = try c.decodeIfPresent(String.self, forKey: .sharedVia).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// The name shown in the sidebar: the account's address (display names repeat across accounts).
@@ -438,11 +457,15 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
     public var size: Int64
     public var listUnsubscribe: ListUnsubscribe?
     public var invite: CalendarInvite?
+    /// Emoji reactions to this message (capability "reactions").
+    public var reactions: [MessageReaction]
+    /// This message is itself a reaction to another one: show it as a chip there, not as a card.
+    public var isReaction: Bool
 
     enum CodingKeys: String, CodingKey {
         case id, threadId, mailboxId, folderIds, from, to, cc, bcc, replyTo, subject, date, snippet, seen, flagged, answered
         case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState
-        case inReplyTo, references, size, listUnsubscribe, invite
+        case inReplyTo, references, size, listUnsubscribe, invite, reactions, isReaction
     }
 
     public init(from decoder: Decoder) throws {
@@ -473,6 +496,8 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
         size = Int64(try c.int(.size))
         listUnsubscribe = try? c.decodeIfPresent(ListUnsubscribe.self, forKey: .listUnsubscribe)
         invite = try? c.decodeIfPresent(CalendarInvite.self, forKey: .invite)
+        reactions = (try? c.list(.reactions)) ?? []
+        isReaction = try c.bool(.isReaction)
     }
 
     /// Attachments a reader sees as files (inline images are part of the body).
@@ -489,8 +514,10 @@ public struct MessageBody: Decodable, Sendable, Hashable {
     public var text: String?
     public var remoteContent: RemoteContent
     public var trackersBlocked: Int
+    /// The sender asked for a read receipt (capability "readReceipts"); nil = no request to answer.
+    public var readReceipt: ReadReceiptRequestState?
 
-    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked }
+    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked, readReceipt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -501,6 +528,7 @@ public struct MessageBody: Decodable, Sendable, Hashable {
         text = (t?.isEmpty ?? true) ? nil : t
         remoteContent = try c.lenient(.remoteContent, fallback: RemoteContent.none)
         trackersBlocked = try c.int(.trackersBlocked)
+        readReceipt = try? c.decodeIfPresent(ReadReceiptRequestState.self, forKey: .readReceipt)
     }
 }
 

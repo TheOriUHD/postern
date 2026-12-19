@@ -182,9 +182,16 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
     public var imap: AccountsServerConfig?
     public var smtp: AccountsServerConfig?
     public var username: String?
+    /// Optional provider features: what's available and what the sign-in allows.
+    public var extras: MailboxExtras
+    /// Address-book state when "contacts" is granted.
+    public var contacts: MailboxContactsState?
+    /// A Microsoft shared or delegated mailbox: the mailbox whose sign-in opens it.
+    public var sharedVia: ID?
 
     enum CodingKeys: String, CodingKey {
         case id, email, displayName, provider, providerLabel, color, status, statusMessage, lastSyncAt, backfill, notify, sortOrder, createdAt, imap, smtp, username
+        case extras, contacts, sharedVia
     }
     enum BackfillKeys: String, CodingKey { case done, progress }
 
@@ -212,6 +219,9 @@ public struct AccountsMailbox: Decodable, Sendable, Hashable, Identifiable {
         imap = try c.decodeIfPresent(AccountsServerConfig.self, forKey: .imap)
         smtp = try c.decodeIfPresent(AccountsServerConfig.self, forKey: .smtp)
         username = try c.decodeIfPresent(String.self, forKey: .username)
+        extras = (try? c.decodeIfPresent(MailboxExtras.self, forKey: .extras)) ?? nil ?? MailboxExtras()
+        contacts = try? c.decodeIfPresent(MailboxContactsState.self, forKey: .contacts)
+        sharedVia = try c.decodeIfPresent(String.self, forKey: .sharedVia).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     public var isOAuth: Bool { provider == "gmail" || provider == "microsoft" }

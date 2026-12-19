@@ -59,6 +59,12 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public var timeFormat: TimeFormat
     public var aiEnabled: Bool
     public var hubMailCopy: HubMailCopy
+    public var sendAndArchive: Bool = false
+    public var readReceipts: ReadReceipts = .ask
+    public var requestReadReceipts: Bool = false
+    public var nudges: Bool = true
+
+    public enum ReadReceipts: String, Codable, Sendable, CaseIterable { case ask, never }
 
     /// protocol DEFAULT_ACCOUNT_SETTINGS
     public static let defaults = SettingsAccount(
@@ -104,6 +110,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy
+        case sendAndArchive, readReceipts, requestReadReceipts, nudges
     }
 
     public init(from decoder: Decoder) throws {
@@ -133,6 +140,10 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         timeFormat = try c.lenient(.timeFormat, fallback: d.timeFormat)
         aiEnabled = try c.decodeIfPresent(Bool.self, forKey: .aiEnabled) ?? d.aiEnabled
         hubMailCopy = try c.lenient(.hubMailCopy, fallback: d.hubMailCopy)
+        sendAndArchive = try c.decodeIfPresent(Bool.self, forKey: .sendAndArchive) ?? d.sendAndArchive
+        readReceipts = try c.lenient(.readReceipts, fallback: d.readReceipts)
+        requestReadReceipts = try c.decodeIfPresent(Bool.self, forKey: .requestReadReceipts) ?? d.requestReadReceipts
+        nudges = try c.decodeIfPresent(Bool.self, forKey: .nudges) ?? d.nudges
     }
 }
 
@@ -235,6 +246,7 @@ extension SettingsAccount {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy
+        case sendAndArchive, readReceipts, requestReadReceipts, nudges
     }
 }
 
@@ -319,8 +331,10 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
     public var replyTo: String?
     public var isDefault: Bool
     public var sortOrder: Int
+    /// "sendAs" / "onBehalf" (shared mailboxes); nil = an address of your own.
+    public var delegation: String?
 
-    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder }
+    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder, delegation }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -332,6 +346,7 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
         replyTo = try c.decodeIfPresent(String.self, forKey: .replyTo).flatMap { $0.isEmpty ? nil : $0 }
         isDefault = try c.bool(.isDefault)
         sortOrder = try c.int(.sortOrder)
+        delegation = try c.decodeIfPresent(String.self, forKey: .delegation).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 
@@ -363,8 +378,10 @@ public struct SettingsTemplate: Codable, Sendable, Hashable, Identifiable {
     public var subject: String?
     public var html: String
     public var sortOrder: Int
+    /// Files that come with the template (capability "templateAttachments").
+    public var attachments: [Upload] = []
 
-    enum CodingKeys: String, CodingKey { case id, name, shortcut, subject, html, sortOrder }
+    enum CodingKeys: String, CodingKey { case id, name, shortcut, subject, html, sortOrder, attachments }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -374,6 +391,7 @@ public struct SettingsTemplate: Codable, Sendable, Hashable, Identifiable {
         subject = try c.decodeIfPresent(String.self, forKey: .subject).flatMap { $0.isEmpty ? nil : $0 }
         html = try c.string(.html)
         sortOrder = try c.int(.sortOrder)
+        attachments = (try? c.list(.attachments)) ?? []
     }
 }
 

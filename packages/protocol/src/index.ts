@@ -2055,6 +2055,9 @@ export interface VaultMailbox {
     scopes: string[];
     imapScopes?: string[];
   };
+  /** Microsoft shared or delegated mailbox: the Graph user path to open (`/users/{graphUser}`)
+   *  with the parent mailbox's sign-in above. Absent = `/me`. */
+  graphUser?: string;
   updatedAt: ISODate;
 }
 
