@@ -42,6 +42,7 @@ struct ConversationView: View {
                         .padding(.bottom, 28)
                     }
                     .accessibilityIdentifier("conversation")
+                    .modifier(LinkHoverHost())
                     .onChange(of: model.inlineReply?.id) { _, id in
                         if id != nil { withAnimation { proxy.scrollTo("reply", anchor: .bottom) } }
                     }
@@ -289,6 +290,9 @@ struct MessageView: View {
     @State private var darkened: Bool?
     @AppStorage("darkenDesignedMail") private var darkenByDefault = false
     @Environment(\.colorScheme) private var scheme
+    /// The system translation over this message.
+    @State private var translating = false
+    @State private var translationDismissed = false
 
     private var expanded: Bool { detail.isExpanded(message.id) }
     private var store: MailStore { model.store }
@@ -320,7 +324,8 @@ struct MessageView: View {
             }
         }
         .onHover { hovering = $0 }
-        .contextMenu { MessageMenu(message: message, detail: detail, model: model) }
+        .contextMenu { MessageMenu(message: message, detail: detail, model: model, translate: translate) }
+        .translationPresentation(isPresented: $translating, text: translationText)
         .task(id: message.from.email) { await model.store.loadVIP(message.from.email) }
     }
 
@@ -330,6 +335,8 @@ struct MessageView: View {
                 SenderAvatar(message: message, api: store.api, size: 36)
             }
             .disabled(message.isDraft)
+            // Drag the message out (to Finder, another app) as an .eml file.
+            .onDrag { MessageFiles.dragProvider(for: message, api: store.api) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     // Open, the name opens the card too; folded, a click anywhere unfolds.
@@ -357,6 +364,9 @@ struct MessageView: View {
                         if message.flagged { Image(systemName: "star.fill").foregroundStyle(.orange).font(.caption) }
                         if !message.fileAttachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
                     }
+                    if expanded, let sig = signature {
+                        SignatureBadgeButton(signature: sig)
+                    }
                     Text(expanded ? MailDate.long(message.date) : MailDate.short(message.date))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -377,6 +387,7 @@ struct MessageView: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.snappy(duration: 0.2)) { detail.toggle(message.id) } }
+        .onDrag { MessageFiles.dragProvider(for: message, api: store.api) }
         .background(hovering && !expanded ? Color.primary.opacity(0.035) : .clear)
         // "contain", not "combine": the hover bar's buttons stay reachable on their own. VoiceOver
         // also gets them as actions, since the bar only shows under the pointer.
@@ -415,7 +426,7 @@ struct MessageView: View {
                 iconButton(isDarkened ? "sun.max" : "moon", isDarkened ? "Show Original Colors" : "Show in Dark") { darkened = !isDarkened }
             }
             Menu {
-                MessageMenu(message: message, detail: detail, model: model)
+                MessageMenu(message: message, detail: detail, model: model, translate: translate)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -476,22 +487,57 @@ struct MessageView: View {
 
     private var isDarkened: Bool { darkened ?? darkenByDefault }
 
+    private var signature: MessageSignature? {
+        if case .loaded(let b) = detail.bodies[message.id] { return b.signature }
+        return nil
+    }
+
+    private var plain: Bool { detail.isPlainText(message.id) }
+
+    /// The message's text without quoted history, for the translation.
+    private var translationText: String {
+        if case .loaded(let b) = detail.shownBody(message.id) ?? detail.bodies[message.id] { return EmailDocument.readableText(of: b) }
+        return message.snippet
+    }
+
+    private func translate() { translating = true }
+
+    /// A language other than the app's: offer the translation (computed once per body).
+    private var foreignLanguage: Locale.Language? {
+        guard !translationDismissed, case .loaded(let b) = detail.bodies[message.id] else { return nil }
+        return LanguageCache.shared.language(of: b)
+    }
+
     @ViewBuilder
     private var bodyView: some View {
-        switch detail.bodies[message.id] {
+        switch detail.shownBody(message.id) {
         case .loaded(let b):
-            if b.remoteContent == .blocked {
+            if plain {
+                HStack(spacing: 8) {
+                    Image(systemName: "doc.plaintext").foregroundStyle(.secondary)
+                    Text("Shown as plain text").font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("Show Formatted") { detail.setPlainText(message.id, false) }
+                        .controlSize(.small)
+                        .accessibilityIdentifier("plainText.formatted")
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+            } else if b.remoteContent == .blocked {
                 RemoteImagesBanner(message: message, model: model, detail: detail)
             }
-            if let html = b.html {
-                webBody(html)
-            } else if let text = b.text {
-                webBody(EmailDocument.textAsHTML(text), appearance: .themed)
+            if let source = foreignLanguage {
+                TranslationBanner(source: source, translate: translate) { translationDismissed = true }
+            }
+            if b.html != nil || b.text != nil {
+                let content = EmailDocument.content(for: b, plainText: plain)
+                webBody(content.html, appearance: content.appearance)
             } else {
                 Text("This message has no text.")
                     .foregroundStyle(.secondary)
             }
-            if let line = TrackerText.line(blocked: b.trackersBlocked, names: b.trackers, linksCleaned: b.linksCleaned) {
+            if !plain, let line = TrackerText.line(blocked: b.trackersBlocked, names: b.trackers, linksCleaned: b.linksCleaned) {
                 Label(line, systemImage: "shield.lefthalf.filled")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -500,7 +546,8 @@ struct MessageView: View {
             }
         case .failed(let error):
             Banner(symbol: "exclamationmark.triangle.fill", tint: .orange, text: error,
-                   action: (String(localized: "Try Again"), { Task { await detail.loadBody(message.id) } }))
+                   action: plain ? (String(localized: "Show Formatted"), { detail.setPlainText(message.id, false) })
+                       : (String(localized: "Try Again"), { Task { await detail.loadBody(message.id) } }))
         case .loading, nil:
             if message.bodyState == .unavailable {
                 Text("This message's text isn't available on this device.").foregroundStyle(.secondary)
@@ -583,6 +630,7 @@ struct MessageMenu: View {
     let message: Message
     let detail: ThreadDetailStore
     let model: WindowModel
+    var translate: (() -> Void)?
 
     var body: some View {
         let sender = message.from.email
@@ -602,8 +650,21 @@ struct MessageMenu: View {
             Button("Mark \(sender) as VIP", systemImage: "crown") { model.setVIP(sender, true) }
         }
         Divider()
+        Button("Open in New Window", systemImage: "macwindow.badge.plus") { MessageWindows.open(.thread(message.threadId)) }
+        if detail.isPlainText(message.id) {
+            Button("Show Formatted", systemImage: "doc.richtext") { detail.setPlainText(message.id, false) }
+        } else {
+            Button("Show as Plain Text", systemImage: "doc.plaintext") { detail.setPlainText(message.id, true) }
+        }
+        if let translate {
+            Button("Translate…", systemImage: "translate", action: translate)
+        }
         Button("View Source", systemImage: "chevron.left.forwardslash.chevron.right") { model.sourceMessage = message }
-        Button("Print Conversation…", systemImage: "printer") { Printing.printConversation(detail, model: model) }
+        Divider()
+        Button("Print…", systemImage: "printer") { Printing.printMessage(message, detail: detail, model: model) }
+        Button("Print Conversation…", systemImage: "printer.filled.and.paper") { Printing.printConversation(detail, model: model) }
+        Button("Save as PDF…", systemImage: "doc.richtext") { Printing.savePDF([message], detail: detail, model: model) }
+        Button("Save as .eml…", systemImage: "envelope.arrow.triangle.branch") { MessageFiles.saveEML(message, api: model.store.api) }
         Divider()
         Button("Move This Message to Trash", systemImage: "trash") { model.trashMessage(message) }
         Button("Block \(sender)…", systemImage: "hand.raised") { model.confirmation = .block(sender) }

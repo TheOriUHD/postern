@@ -4,7 +4,7 @@ import SwiftUI
 /// Every settings screen, grouped like the web app's settings (features/settings/sections.ts).
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case account, security, devices
-    case mailboxes, identities, spaces, tags, senders, splitInbox, templates
+    case mailboxes, identities, spaces, tags, senders, splitInbox, templates, importExport
     case rules, ruleActivity, captured, queue
     case notifications, appearance, reading, shortcuts, ai, thisMac
     case hub
@@ -28,7 +28,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     var group: Group {
         switch self {
         case .account, .security, .devices: .you
-        case .mailboxes, .identities, .spaces, .tags, .senders, .splitInbox, .templates: .mail
+        case .mailboxes, .identities, .spaces, .tags, .senders, .splitInbox, .templates, .importExport: .mail
         case .rules, .ruleActivity, .captured, .queue: .rules
         case .notifications, .appearance, .reading, .shortcuts, .ai, .thisMac: .app
         case .hub: .hub
@@ -47,6 +47,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .senders: String(localized: "Senders")
         case .splitInbox: String(localized: "Split Inbox")
         case .templates: String(localized: "Templates")
+        case .importExport: String(localized: "Import and Export")
         case .rules: String(localized: "Rules")
         case .ruleActivity: String(localized: "Rule Activity")
         case .captured: String(localized: "Captured Mail")
@@ -73,6 +74,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .senders: "person.2.fill"
         case .splitInbox: "rectangle.split.3x1.fill"
         case .templates: "doc.text.fill"
+        case .importExport: "square.and.arrow.down.on.square.fill"
         case .rules: "line.3.horizontal.decrease.circle.fill"
         case .ruleActivity: "clock.arrow.circlepath"
         case .captured: "archivebox.fill"
@@ -99,6 +101,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .senders: .green
         case .splitInbox: .cyan
         case .templates: .brown
+        case .importExport: .teal
         case .rules: .indigo
         case .ruleActivity: .gray
         case .captured: .orange
@@ -197,6 +200,7 @@ struct SettingsWindowContent: View {
             case .senders: SendersPane()
             case .splitInbox: SplitInboxPane()
             case .templates: TemplatesPane()
+            case .importExport: ImportExportPane()
             case .rules: RulesPane()
             case .ruleActivity: RuleActivityPane(ruleId: nil)
             case .captured: CapturedMailPane()

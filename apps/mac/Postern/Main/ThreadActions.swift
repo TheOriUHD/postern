@@ -19,6 +19,10 @@ struct ThreadActionsMenu: View {
             let pinned = !ts.isEmpty && ts.allSatisfy(\.pinned)
             let muted = !ts.isEmpty && ts.allSatisfy(\.muted)
             let view = model.query.view
+            if ids.count == 1, let id = ids.first, view != "drafts" {
+                Button("Open in New Window", systemImage: "macwindow.badge.plus") { MessageWindows.open(.thread(id)) }
+                Divider()
+            }
             if ids.count == 1, model.detail?.threadId == ids.first {
                 Button("Reply", systemImage: "arrowshape.turn.up.left") { model.reply(.reply) }
                 Button("Reply All", systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll) }

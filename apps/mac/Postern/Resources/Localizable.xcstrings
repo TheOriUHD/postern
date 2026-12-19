@@ -321,6 +321,26 @@
         }
       }
     },
+    "%@ of %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@"
+          }
+        }
+      }
+    },
+    "%@ of %@ messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Nachrichten"
+          }
+        }
+      }
+    },
     "%@ was removed." : {
       "localizations" : {
         "de" : {
@@ -387,6 +407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ — klicken für Übersicht, ziehen zum Sichern"
+          }
+        }
+      }
+    },
+    "%@ — click to open the message, drag to save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — klicken, um die Nachricht zu öffnen, ziehen zum Sichern"
           }
         }
       }
@@ -1151,6 +1181,16 @@
         }
       }
     },
+    "Actual Size" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalgröße"
+          }
+        }
+      }
+    },
     "Add Picture" : {
       "localizations" : {
         "de" : {
@@ -1311,6 +1351,26 @@
         }
       }
     },
+    "Bring in mail you kept elsewhere, or take a copy of a folder with you. Imported messages are stored in the folder you pick, in the mailbox itself, so they show up on every device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hol Mails herein, die du woanders aufbewahrt hast, oder nimm eine Kopie eines Ordners mit. Importierte Nachrichten landen im gewählten Ordner im Postfach selbst und erscheinen so auf jedem Gerät."
+          }
+        }
+      }
+    },
+    "cc %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie %@"
+          }
+        }
+      }
+    },
     "Blocked %lld trackers" : {
       "localizations" : {
         "en" : {
@@ -1431,6 +1491,16 @@
         }
       }
     },
+    "Choose .mbox or .eml files to import." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle .mbox- oder .eml-Dateien zum Importieren."
+          }
+        }
+      }
+    },
     "Choose a logo or photo for your signature." : {
       "localizations" : {
         "de" : {
@@ -1457,6 +1527,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Scan oder ein Foto deiner Unterschrift. Das Papier drumherum wird entfernt."
+          }
+        }
+      }
+    },
+    "Choose Files…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien auswählen…"
+          }
+        }
+      }
+    },
+    "Couldn't Open the Message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht konnte nicht geöffnet werden"
+          }
+        }
+      }
+    },
+    "Couldn't save the PDF." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das PDF konnte nicht gesichert werden."
           }
         }
       }
@@ -1541,6 +1641,16 @@
         }
       }
     },
+    "Don’t Translate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht übersetzen"
+          }
+        }
+      }
+    },
     "Draw Signature…" : {
       "localizations" : {
         "de" : {
@@ -1587,6 +1697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Abos konnten nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportieren"
           }
         }
       }
@@ -1667,6 +1787,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Handschriftliche Unterschrift"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        }
+      }
+    },
+    "Import and Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren und exportieren"
+          }
+        }
+      }
+    },
+    "Import stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import gestoppt."
+          }
+        }
+      }
+    },
+    "Imported %@ messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Nachrichten importiert"
+          }
+        }
+      }
+    },
+    "Imported %@ messages (%@ failed)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Nachrichten importiert (%@ fehlgeschlagen)"
+          }
+        }
+      }
+    },
+    "Importing…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird importiert…"
           }
         }
       }
@@ -1761,6 +1941,36 @@
         }
       }
     },
+    "Make Text Bigger" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text vergrößern"
+          }
+        }
+      }
+    },
+    "Make Text Smaller" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text verkleinern"
+          }
+        }
+      }
+    },
+    "Message Not Available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht nicht verfügbar"
+          }
+        }
+      }
+    },
     "Load images through my Hub" : {
       "localizations" : {
         "de" : {
@@ -1847,6 +2057,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch keine Signaturen. Füge eine mit + hinzu."
+          }
+        }
+      }
+    },
+    "Open as Message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Nachricht öffnen"
+          }
+        }
+      }
+    },
+    "Open in New Window" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In neuem Fenster öffnen"
+          }
+        }
+      }
+    },
+    "Pick .mbox or .eml files. You can choose several at once." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle .mbox- oder .eml-Dateien. Du kannst mehrere auf einmal auswählen."
           }
         }
       }
@@ -2161,12 +2401,42 @@
         }
       }
     },
+    "Save as PDF…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als PDF sichern…"
+          }
+        }
+      }
+    },
     "Save Signatures" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signaturen speichern"
+          }
+        }
+      }
+    },
+    "Saved %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gesichert"
+          }
+        }
+      }
+    },
+    "Saves every message of the folder in one .mbox file, which Apple Mail, Thunderbird and other apps can import." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichert alle Nachrichten des Ordners in einer .mbox-Datei, die Apple Mail, Thunderbird und andere Apps importieren können."
           }
         }
       }
@@ -2251,6 +2521,26 @@
         }
       }
     },
+    "Show as Plain Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als reiner Text anzeigen"
+          }
+        }
+      }
+    },
+    "Show Formatted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatiert anzeigen"
+          }
+        }
+      }
+    },
     "Send this message?" : {
       "localizations" : {
         "de" : {
@@ -2327,6 +2617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zitierten Text anzeigen"
+          }
+        }
+      }
+    },
+    "Shown as plain text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als reiner Text angezeigt"
           }
         }
       }
@@ -2503,6 +2803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch abonniert"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen"
           }
         }
       }
@@ -2767,6 +3077,16 @@
         }
       }
     },
+    "This message is in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht ist auf %@."
+          }
+        }
+      }
+    },
     "This message may not be what it seems. Be careful with links and attachments." : {
       "localizations" : {
         "de" : {
@@ -2783,6 +3103,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an %@"
+          }
+        }
+      }
+    },
+    "Translate to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ übersetzen"
+          }
+        }
+      }
+    },
+    "Translate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetzen…"
           }
         }
       }
@@ -18633,6 +18983,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Hub kennt noch keine Hinweise. Sie kommen mit einem Hub-Update."
+          }
+        }
+      }
+    },
+    "Your Hub doesn’t export folders yet. Update it to the latest version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub kann noch keine Ordner exportieren. Aktualisiere ihn auf die neueste Version."
+          }
+        }
+      }
+    },
+    "Your Hub doesn’t import mail yet. Update it to the latest version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub kann noch keine Mails importieren. Aktualisiere ihn auf die neueste Version."
           }
         }
       }
