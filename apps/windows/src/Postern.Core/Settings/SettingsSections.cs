@@ -37,7 +37,9 @@ public static class SettingsSections
         new("subscriptions", "SettingsNav_Subscriptions", "SettingsGroup_Mail", "\uE7BC", Keywords: "newsletters mailing lists unsubscribe archive block subscriptions"),
         new("splits", "SettingsNav_Splits", "SettingsGroup_Mail", "\uE8A9", Keywords: "tabs people notifications newsletters"),
         new("templates", "SettingsNav_Templates", "SettingsGroup_Mail", "\uE8A5", Keywords: "snippets canned replies"),
+        new("out-of-office", "SettingsNav_OutOfOffice", "SettingsGroup_Mail", "\uE709", Keywords: "vacation holiday away auto reply automatic replies responder"),
         new("rules", "SettingsNav_Rules", "SettingsGroup_Rules", "\uE71C", Keywords: "filters conditions limits", Capability: "rules"),
+        new("rule-import", "SettingsNav_RuleImport", "SettingsGroup_Rules", "\uE8B5", Keywords: "import switching gmail thunderbird sieve filters signatures", Capability: "rules"),
         new("rule-activity", "SettingsNav_RuleActivity", "SettingsGroup_Rules", "\uE81C", Keywords: "log undo history test simulated", Capability: "rules"),
         new("captured", "SettingsNav_Captured", "SettingsGroup_Rules", "\uE7B8", Keywords: "capture kept restore eml", Capability: "rules"),
         new("rule-queue", "SettingsNav_RuleQueue", "SettingsGroup_Rules", "\uE724", Keywords: "redirect forward outbound retry failed", Capability: "rules"),
@@ -61,6 +63,8 @@ public static class SettingsSections
         ["capture"] = "captured",
         ["signatures"] = "identities",
         ["theme"] = "appearance",
+        ["vacation"] = "out-of-office",
+        ["import"] = "rule-import",
     };
 
     public static IReadOnlyList<SettingsSection> Visible(bool isAdmin) => [.. All.Where(s => !s.AdminOnly || isAdmin)];

@@ -7369,4 +7369,268 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="MailDrop_TopLevel" xml:space="preserve">
     <value>Move to the top level</value>
   </data>
+  <data name="RuleEditor_NotPeriodic" xml:space="preserve">
+    <value>Doesn't run on mail that's already there</value>
+  </data>
+  <data name="RuleEditor_OnlyArriving" xml:space="preserve">
+    <value>Only for mail as it arrives</value>
+  </data>
+  <data name="RuleEditor_NotOnSent" xml:space="preserve">
+    <value>Doesn't run on mail you sent</value>
+  </data>
+  <data name="RuleTrigger_QuickStep" xml:space="preserve">
+    <value>Quick Step</value>
+  </data>
+  <data name="RuleTrigger_Manual" xml:space="preserve">
+    <value>Only when I run it</value>
+  </data>
+  <data name="RuleTrigger_Send" xml:space="preserve">
+    <value>After I send mail</value>
+  </data>
+  <data name="RuleTrigger_Periodic" xml:space="preserve">
+    <value>Every so often</value>
+  </data>
+  <data name="RuleTrigger_NewMail" xml:space="preserve">
+    <value>When mail arrives</value>
+  </data>
+  <data name="RuleInterval_Week" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="RuleInterval_Hour" xml:space="preserve">
+    <value>Every hour</value>
+  </data>
+  <data name="RuleInterval_Days_One" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="RuleInterval_Days_Other" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RuleInterval_Hours" xml:space="preserve">
+    <value>Every {0} h</value>
+  </data>
+  <data name="RuleInterval_Minutes" xml:space="preserve">
+    <value>Every {0} min</value>
+  </data>
+  <data name="Rule_IntervalRange" xml:space="preserve">
+    <value>Pick between 15 minutes and 1 week.</value>
+  </data>
+  <data name="Rule_TooManyFolders" xml:space="preserve">
+    <value>Pick 50 folders at most.</value>
+  </data>
+  <data name="Rule_OlderNeedsPeriodic" xml:space="preserve">
+    <value>Mail is never older than that when it arrives or is sent: let the rule run every so often or only when you run it.</value>
+  </data>
+  <data name="Rule_AgeRange" xml:space="preserve">
+    <value>Enter a number from 1 to 1,000.</value>
+  </data>
+  <data name="Rule_NeedDate" xml:space="preserve">
+    <value>Pick a first day, a last day, or both.</value>
+  </data>
+  <data name="Rule_DateOrder" xml:space="preserve">
+    <value>The last day can't be before the first.</value>
+  </data>
+  <data name="RuleCond_age" xml:space="preserve">
+    <value>Age</value>
+  </data>
+  <data name="RuleCond_date_range" xml:space="preserve">
+    <value>Date received</value>
+  </data>
+  <data name="RuleUnit_hours" xml:space="preserve">
+    <value>hours</value>
+  </data>
+  <data name="RuleUnit_days" xml:space="preserve">
+    <value>days</value>
+  </data>
+  <data name="RuleUnit_weeks" xml:space="preserve">
+    <value>weeks</value>
+  </data>
+  <data name="RuleUnit_months" xml:space="preserve">
+    <value>months</value>
+  </data>
+  <data name="RuleAgo_hours_One" xml:space="preserve">
+    <value>{0} hour</value>
+  </data>
+  <data name="RuleAgo_hours_Other" xml:space="preserve">
+    <value>{0} hours</value>
+  </data>
+  <data name="RuleAgo_days_One" xml:space="preserve">
+    <value>{0} day</value>
+  </data>
+  <data name="RuleAgo_days_Other" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="RuleAgo_weeks_One" xml:space="preserve">
+    <value>{0} week</value>
+  </data>
+  <data name="RuleAgo_weeks_Other" xml:space="preserve">
+    <value>{0} weeks</value>
+  </data>
+  <data name="RuleAgo_months_One" xml:space="preserve">
+    <value>{0} month</value>
+  </data>
+  <data name="RuleAgo_months_Other" xml:space="preserve">
+    <value>{0} months</value>
+  </data>
+  <data name="RuleText_Older" xml:space="preserve">
+    <value>Received more than {0} ago</value>
+  </data>
+  <data name="RuleText_Newer" xml:space="preserve">
+    <value>Received less than {0} ago</value>
+  </data>
+  <data name="RuleText_Between" xml:space="preserve">
+    <value>Received from {0} to {1}</value>
+  </data>
+  <data name="RuleText_OnOrAfter" xml:space="preserve">
+    <value>Received on or after {0}</value>
+  </data>
+  <data name="RuleText_OnOrBefore" xml:space="preserve">
+    <value>Received on or before {0}</value>
+  </data>
+  <data name="QuickStep_Simulated" xml:space="preserve">
+    <value>{0}: tried in Test mode, see Rule activity</value>
+  </data>
+  <data name="QuickStep_Nothing" xml:space="preserve">
+    <value>{0}: nothing to do</value>
+  </data>
+  <data name="QuickStep_Done" xml:space="preserve">
+    <value>{0}: done</value>
+  </data>
+  <data name="QuickStep_NotRun" xml:space="preserve">
+    <value>Didn't run: {0}.</value>
+  </data>
+  <data name="RuleRun_Ran_One" xml:space="preserve">
+    <value>Ran on {0} conversation</value>
+  </data>
+  <data name="RuleRun_Ran_Other" xml:space="preserve">
+    <value>Ran on {0} conversations</value>
+  </data>
+  <data name="RuleRun_Simulated_One" xml:space="preserve">
+    <value>Test mode: would run on {0} conversation (simulated)</value>
+  </data>
+  <data name="RuleRun_Simulated_Other" xml:space="preserve">
+    <value>Test mode: would run on {0} conversations (simulated)</value>
+  </data>
+  <data name="RuleRun_NotRun" xml:space="preserve">
+    <value>Didn't run: {0}.</value>
+  </data>
+  <data name="RuleRun_DeletePermanent" xml:space="preserve">
+    <value>Delete for good</value>
+  </data>
+  <data name="Invite_Repeats" xml:space="preserve">
+    <value>Repeats</value>
+  </data>
+  <data name="Invite_EveryDay_One" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="Invite_EveryDay_Other" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="Invite_EveryWeek_One" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="Invite_EveryWeek_Other" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="Invite_EveryMonth_One" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="Invite_EveryMonth_Other" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="Invite_EveryYear_One" xml:space="preserve">
+    <value>Every year</value>
+  </data>
+  <data name="Invite_EveryYear_Other" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="Invite_RepeatsOn" xml:space="preserve">
+    <value>{0} on {1}</value>
+  </data>
+  <data name="Invite_Busy" xml:space="preserve">
+    <value>Busy</value>
+  </data>
+  <data name="Invite_EventAllDay" xml:space="preserve">
+    <value>{0} (all day)</value>
+  </data>
+  <data name="Invite_EventTime" xml:space="preserve">
+    <value>{0} {1}–{2}</value>
+  </data>
+  <data name="Invite_NoConflicts" xml:space="preserve">
+    <value>No conflicts</value>
+  </data>
+  <data name="Invite_ConflictsWith" xml:space="preserve">
+    <value>Conflicts with: {0}</value>
+  </data>
+  <data name="Invite_AndMore" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Invite_Answered" xml:space="preserve">
+    <value>Answered: {0}</value>
+  </data>
+  <data name="Invite_Proposed" xml:space="preserve">
+    <value>Proposed a new time</value>
+  </data>
+  <data name="Invite_Removed" xml:space="preserve">
+    <value>Removed from your calendar</value>
+  </data>
+  <data name="Invite_RemoveNotFound" xml:space="preserve">
+    <value>It wasn't in your calendar</value>
+  </data>
+  <data name="Invite_RemoveNotConnected" xml:space="preserve">
+    <value>Connect the calendar to remove it there</value>
+  </data>
+  <data name="Invite_RemoveUnsupported" xml:space="preserve">
+    <value>This mailbox has no calendar Postern can change</value>
+  </data>
+  <data name="Invite_CalendarFailed" xml:space="preserve">
+    <value>The calendar wasn't updated: {0}</value>
+  </data>
+  <data name="Invite_CalendarUpdated" xml:space="preserve">
+    <value>Updated your calendar</value>
+  </data>
+  <data name="Ooo_ViaGmail" xml:space="preserve">
+    <value>Runs at Gmail</value>
+  </data>
+  <data name="Ooo_ViaOutlook" xml:space="preserve">
+    <value>Runs at Outlook</value>
+  </data>
+  <data name="Ooo_ViaProvider" xml:space="preserve">
+    <value>Runs at your mail provider (Sieve)</value>
+  </data>
+  <data name="Ooo_ViaHub" xml:space="preserve">
+    <value>Postern's Hub answers for this mailbox (it has no out-of-office of its own)</value>
+  </data>
+  <data name="Ooo_ContactsOnlyGmail" xml:space="preserve">
+    <value>Only people in my contacts</value>
+  </data>
+  <data name="Ooo_ContactsOnlyOutlook" xml:space="preserve">
+    <value>Only people in my organisation</value>
+  </data>
+  <data name="Ooo_BannerUntil" xml:space="preserve">
+    <value>Out of office is on for {0} until {1}</value>
+  </data>
+  <data name="Ooo_Banner" xml:space="preserve">
+    <value>Out of office is on for {0}</value>
+  </data>
+  <data name="Ooo_StatusOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Ooo_StatusOnUntil" xml:space="preserve">
+    <value>On until {0}</value>
+  </data>
+  <data name="Ooo_StatusOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Ooo_StatusScheduled" xml:space="preserve">
+    <value>Starts {0}</value>
+  </data>
+  <data name="Ooo_StatusEnded" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="SettingsNav_OutOfOffice" xml:space="preserve">
+    <value>Out of office</value>
+  </data>
+  <data name="SettingsNav_RuleImport" xml:space="preserve">
+    <value>Switching to Postern</value>
+  </data>
 </root>

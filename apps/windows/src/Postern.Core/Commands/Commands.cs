@@ -28,6 +28,13 @@ public sealed record MailCommand
     public string? Split { get; init; }
     public string? Space { get; init; }
     public string? Mailbox { get; init; }
+    /// <summary>invite.respond / invite.propose: a note to the organizer.</summary>
+    public string? Comment { get; init; }
+    /// <summary>invite.respond: false records the answer without telling the organizer.</summary>
+    public bool? SendResponse { get; init; }
+    /// <summary>invite.propose: the new time.</summary>
+    public DateTimeOffset? Start { get; init; }
+    public DateTimeOffset? End { get; init; }
 
     public static string NewId() => "cmd_" + Guid.NewGuid().ToString("N");
 
@@ -75,7 +82,13 @@ public sealed record MailCommand
     public static MailCommand Block(string email, bool blocked) => new() { Type = "sender.block", Email = email, Value = blocked };
     public static MailCommand AllowImages(string email, bool allow) => new() { Type = "sender.allowImages", Email = email, Value = allow };
     public static MailCommand Screen(string email, string decision) => new() { Type = "sender.screen", Email = email, Decision = decision };
-    public static MailCommand RespondToInvite(string messageId, string response) => new() { Type = "invite.respond", MessageId = messageId, Response = response };
+    public static MailCommand RespondToInvite(string messageId, string response, string? comment = null, bool sendResponse = true) =>
+        new() { Type = "invite.respond", MessageId = messageId, Response = response, Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(), SendResponse = sendResponse ? null : false };
+    /// <summary>Propose a new time; the answer is "tentative" unless <paramref name="response"/> says "declined".</summary>
+    public static MailCommand ProposeInviteTime(string messageId, DateTimeOffset start, DateTimeOffset end, string? comment = null, string? response = null) =>
+        new() { Type = "invite.propose", MessageId = messageId, Start = start, End = end, Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(), Response = response };
+    /// <summary>A canceled invite: take the event out of the mailbox's calendar.</summary>
+    public static MailCommand RemoveInviteEvent(string messageId) => new() { Type = "invite.removeEvent", MessageId = messageId };
 
     /// <summary>The wire form, field names as in packages/protocol.</summary>
     public JsonObject ToJson()
@@ -110,7 +123,20 @@ public sealed record MailCommand
             case "sender.block": o["email"] = Email; o["blocked"] = Value ?? true; break;
             case "sender.allowImages": o["email"] = Email; o["allow"] = Value ?? true; break;
             case "sender.screen": o["email"] = Email; o["decision"] = Decision; break;
-            case "invite.respond": o["messageId"] = MessageId; o["response"] = Response; break;
+            case "invite.respond":
+                o["messageId"] = MessageId;
+                o["response"] = Response;
+                if (Comment is not null) o["comment"] = Comment;
+                if (SendResponse is false) o["sendResponse"] = false;
+                break;
+            case "invite.propose":
+                o["messageId"] = MessageId;
+                o["start"] = Date(Start);
+                o["end"] = Date(End);
+                if (Comment is not null) o["comment"] = Comment;
+                if (Response is not null) o["response"] = Response;
+                break;
+            case "invite.removeEvent": o["messageId"] = MessageId; break;
             default: throw new ArgumentException("unknown command type " + Type);
         }
         return o;

@@ -152,6 +152,13 @@ public sealed record Mailbox
     /// the label goes, the conversations stay in All Mail). Missing means "trash".
     /// </summary>
     public string? FolderDelete { get; init; }
+    /// <summary>
+    /// Google / Outlook mailboxes: may Postern use the provider calendar? "connected", "available"
+    /// ("Connect calendar" asks for it with the "calendar" grant), or null (not possible: IMAP, JMAP).
+    /// </summary>
+    public string? Calendar { get; init; }
+    /// <summary>The same for the provider's mailbox settings (out-of-office, server filters): the "mailSettings" grant.</summary>
+    public string? MailSettings { get; init; }
 }
 
 public sealed record Space
@@ -289,6 +296,93 @@ public sealed record CalendarInvite
     public Address? Organizer { get; init; }
     public List<InviteAttendee> Attendees { get; init; } = [];
     public string? MyStatus { get; init; }
+    /// <summary>The invite is about one occurrence of a repeating event (its original start).</summary>
+    public DateTimeOffset? RecurrenceId { get; init; }
+    /// <summary>The event repeats (the invite carries an RRULE).</summary>
+    public bool Recurring { get; init; }
+    /// <summary>The RRULE as sent ("FREQ=WEEKLY;BYDAY=MO").</summary>
+    public string? Rrule { get; init; }
+    public string? Description { get; init; }
+    /// <summary>The organizer's IANA zone; Start/End are instants either way.</summary>
+    public string? TimeZone { get; init; }
+    /// <summary>A COUNTER: someone proposed a new time (Start/End are the proposal).</summary>
+    public bool Counter { get; init; }
+}
+
+/// <summary>GET /api/v1/messages/{id}/invite/conflicts: the mailbox calendar around the invite's time.</summary>
+public sealed record InviteConflicts
+{
+    /// <summary>"connected" | "not_connected" | "unsupported".</summary>
+    public string Calendar { get; init; } = "";
+    public List<CalendarBusy> Conflicts { get; init; } = [];
+    public List<CalendarBusy> DayEvents { get; init; } = [];
+    public string? Error { get; init; }
+}
+
+public sealed record CalendarBusy
+{
+    public DateTimeOffset Start { get; init; }
+    public DateTimeOffset End { get; init; }
+    public bool AllDay { get; init; }
+    public string? Summary { get; init; }
+    /// <summary>"busy" | "tentative" | "oof" (conflicts only).</summary>
+    public string? Status { get; init; }
+}
+
+/// <summary>The data of invite.respond / invite.propose / invite.removeEvent.</summary>
+public sealed record InviteActionResult
+{
+    public string? Status { get; init; }
+    /// <summary>A reply went to the organizer.</summary>
+    public bool Sent { get; init; }
+    /// <summary>"updated" | "not_connected" | "not_found" | "unsupported" | "failed".</summary>
+    public string Calendar { get; init; } = "";
+    public string? CalendarError { get; init; }
+}
+
+/// <summary>POST /api/v1/rules/{id}/run → what the rule did.</summary>
+public sealed record RuleRunResult
+{
+    public long Matched { get; init; }
+    public bool Simulated { get; init; }
+    public List<string> NotRun { get; init; } = [];
+}
+
+/// <summary>GET /api/v1/mailboxes/{id}/server-filters: the mailbox's own server rules (read-only).</summary>
+public sealed record ServerFilterList
+{
+    /// <summary>"gmail" | "graph" | "jmap" | "sieve" | "none".</summary>
+    public string Source { get; init; } = "none";
+    public List<ServerFilter> Filters { get; init; } = [];
+    public string? ManageUrl { get; init; }
+    public bool NeedsPermission { get; init; }
+    public string? Error { get; init; }
+}
+
+public sealed record ServerFilter
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Summary { get; init; } = "";
+    public bool Enabled { get; init; }
+}
+
+/// <summary>GET|PUT /api/v1/mailboxes/{id}/out-of-office.</summary>
+public sealed record OutOfOffice
+{
+    public bool Enabled { get; init; }
+    public DateTimeOffset? Start { get; init; }
+    public DateTimeOffset? End { get; init; }
+    public string Subject { get; init; } = "";
+    public string Message { get; init; } = "";
+    public string? ExternalMessage { get; init; }
+    public bool? ContactsOnly { get; init; }
+    /// <summary>"gmail" | "graph" | "jmap" | "sieve" | "hub".</summary>
+    public string Via { get; init; } = "hub";
+    /// <summary>Answering right now.</summary>
+    public bool Active { get; init; }
+    public bool NeedsPermission { get; init; }
+    public string? Error { get; init; }
 }
 
 public sealed record ListUnsubscribe
