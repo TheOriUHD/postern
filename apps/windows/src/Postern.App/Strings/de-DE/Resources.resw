@@ -7140,4 +7140,52 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="MailDrop_TopLevel" xml:space="preserve">
     <value>Auf die oberste Ebene verschieben</value>
   </data>
+  <data name="Trackers_Blocked_One" xml:space="preserve">
+    <value>{0} Tracker blockiert</value>
+  </data>
+  <data name="Trackers_Blocked_Other" xml:space="preserve">
+    <value>{0} Tracker blockiert</value>
+  </data>
+  <data name="Trackers_BlockedNamed_One" xml:space="preserve">
+    <value>{0} Tracker blockiert: {1}</value>
+  </data>
+  <data name="Trackers_BlockedNamed_Other" xml:space="preserve">
+    <value>{0} Tracker blockiert: {1}</value>
+  </data>
+  <data name="Trackers_LinksCleaned_One" xml:space="preserve">
+    <value>{0} Link bereinigt</value>
+  </data>
+  <data name="Trackers_LinksCleaned_Other" xml:space="preserve">
+    <value>{0} Links bereinigt</value>
+  </data>
+  <data name="Recip_WasBcc" xml:space="preserve">
+    <value>Du warst in Bcc. Wenn du allen antwortest, sehen alle, dass du die Nachricht bekommen hast.</value>
+  </data>
+  <data name="Recip_Outside_One" xml:space="preserve">
+    <value>{0} Empfänger ist außerhalb von {1}</value>
+  </data>
+  <data name="Recip_Outside_Other" xml:space="preserve">
+    <value>{0} Empfänger sind außerhalb von {1}</value>
+  </data>
+  <data name="Recip_ReplyingTo" xml:space="preserve">
+    <value>Du antwortest {0} Personen</value>
+  </data>
+  <data name="Recip_UseBcc" xml:space="preserve">
+    <value>Nutze Bcc, damit die Empfänger die Adressen der anderen nicht sehen</value>
+  </data>
+  <data name="Recip_ConfirmTo" xml:space="preserve">
+    <value>An: {0}</value>
+  </data>
+  <data name="Recip_ConfirmCc" xml:space="preserve">
+    <value>Cc: {0}</value>
+  </data>
+  <data name="Recip_ConfirmBcc" xml:space="preserve">
+    <value>Bcc: {0}</value>
+  </data>
+  <data name="Recip_ExternalTip" xml:space="preserve">
+    <value>Außerhalb von {0}</value>
+  </data>
+  <data name="Recip_ConfirmTitle" xml:space="preserve">
+    <value>Diese Nachricht senden?</value>
+  </data>
 </root>

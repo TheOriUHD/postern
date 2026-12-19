@@ -21,15 +21,19 @@ public static class SenderDomain
     public static bool IsFreemail(string domain) => Freemail.Contains(domain.ToLowerInvariant());
 
     /// <summary>"news.email.amazon.co.uk" → "amazon.co.uk". Null for public mail services and anything that is not a plain host name.</summary>
-    public static string? Site(string email)
+    public static string? Site(string email) => email.Contains('@') && Registrable(email) is { } site && !Freemail.Contains(site) ? site : null;
+
+    /// <summary>
+    /// The registrable domain (eTLD+1) of an address or host, public mail services included:
+    /// "ada@mail.example.co.uk" → "example.co.uk". Null for anything that is not a plain host name.
+    /// </summary>
+    public static string? Registrable(string emailOrDomain)
     {
-        var at = email.LastIndexOf('@');
-        if (at < 0) return null;
-        var labels = email[(at + 1)..].ToLowerInvariant().Split('.', StringSplitOptions.RemoveEmptyEntries);
+        var at = emailOrDomain.LastIndexOf('@');
+        var labels = emailOrDomain[(at + 1)..].Trim().TrimEnd('.').ToLowerInvariant().Split('.', StringSplitOptions.RemoveEmptyEntries);
         if (labels.Length < 2) return null;
         var three = labels.Length > 2 && SecondLevel.Contains(labels[^2]) && labels[^1].Length == 2;
         var site = string.Join('.', labels[^(three ? 3 : 2)..]);
-        if (!site.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '.' || c == '-'))) return null;
-        return Freemail.Contains(site) ? null : site;
+        return site.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '.' || c == '-')) ? site : null;
     }
 }

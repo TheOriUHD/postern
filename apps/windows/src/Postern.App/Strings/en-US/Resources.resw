@@ -7369,4 +7369,52 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="MailDrop_TopLevel" xml:space="preserve">
     <value>Move to the top level</value>
   </data>
+  <data name="Trackers_Blocked_One" xml:space="preserve">
+    <value>Blocked {0} tracker</value>
+  </data>
+  <data name="Trackers_Blocked_Other" xml:space="preserve">
+    <value>Blocked {0} trackers</value>
+  </data>
+  <data name="Trackers_BlockedNamed_One" xml:space="preserve">
+    <value>Blocked {0} tracker: {1}</value>
+  </data>
+  <data name="Trackers_BlockedNamed_Other" xml:space="preserve">
+    <value>Blocked {0} trackers: {1}</value>
+  </data>
+  <data name="Trackers_LinksCleaned_One" xml:space="preserve">
+    <value>{0} link cleaned</value>
+  </data>
+  <data name="Trackers_LinksCleaned_Other" xml:space="preserve">
+    <value>{0} links cleaned</value>
+  </data>
+  <data name="Recip_WasBcc" xml:space="preserve">
+    <value>You were Bcc'd on this message. Replying to all lets everyone know you got it.</value>
+  </data>
+  <data name="Recip_Outside_One" xml:space="preserve">
+    <value>{0} recipient is outside {1}</value>
+  </data>
+  <data name="Recip_Outside_Other" xml:space="preserve">
+    <value>{0} recipients are outside {1}</value>
+  </data>
+  <data name="Recip_ReplyingTo" xml:space="preserve">
+    <value>You're replying to {0} people</value>
+  </data>
+  <data name="Recip_UseBcc" xml:space="preserve">
+    <value>Consider Bcc so recipients don't see each other's addresses</value>
+  </data>
+  <data name="Recip_ConfirmTo" xml:space="preserve">
+    <value>To: {0}</value>
+  </data>
+  <data name="Recip_ConfirmCc" xml:space="preserve">
+    <value>Cc: {0}</value>
+  </data>
+  <data name="Recip_ConfirmBcc" xml:space="preserve">
+    <value>Bcc: {0}</value>
+  </data>
+  <data name="Recip_ExternalTip" xml:space="preserve">
+    <value>Outside {0}</value>
+  </data>
+  <data name="Recip_ConfirmTitle" xml:space="preserve">
+    <value>Send this message?</value>
+  </data>
 </root>

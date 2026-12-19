@@ -140,8 +140,10 @@ public sealed record Mailbox
     public string? StatusMessage { get; init; }
     public DateTimeOffset? LastSyncAt { get; init; }
     public BackfillState Backfill { get; init; } = new();
-    /// <summary>"default" | "all" | "vip" | "none".</summary>
+    /// <summary>"default" | "all" | "vip" | "people" | "none".</summary>
     public string Notify { get; init; } = "";
+    /// <summary>Notification sound for new mail: see <see cref="MailboxSounds"/>; absent on older Hubs ("default").</summary>
+    public string? Sound { get; init; }
     public int SortOrder { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public ServerConfig? Imap { get; init; }
@@ -152,6 +154,16 @@ public sealed record Mailbox
     /// the label goes, the conversations stay in All Mail). Missing means "trash".
     /// </summary>
     public string? FolderDelete { get; init; }
+}
+
+/// <summary>Mailbox.sound values (protocol MAILBOX_SOUNDS): chime, bell and ping ship with every app (apps/shared/sounds).</summary>
+public static class MailboxSounds
+{
+    public const string Default = "default", Chime = "chime", Bell = "bell", Ping = "ping", None = "none";
+    public static readonly string[] All = [Default, Chime, Bell, Ping, None];
+
+    /// <summary>The bundled sound file for a sound ("chime.wav"), or null for default/none/unknown.</summary>
+    public static string? FileName(string? sound) => sound is Chime or Bell or Ping ? sound + ".wav" : null;
 }
 
 public sealed record Space
@@ -193,6 +205,8 @@ public sealed record Folder
     public int SortOrder { get; init; }
     /// <summary>Hex colour chosen by the user; null or "" for none.</summary>
     public string? Color { get; init; }
+    /// <summary>New mail that lands in this folder (by a rule or a server filter) notifies like inbox mail.</summary>
+    public bool? Notify { get; init; }
 }
 
 /// <summary>A folder's synced preferences (change feed entity "folderPref", PATCH /api/v1/folders/{id}).</summary>
@@ -204,6 +218,7 @@ public sealed record FolderPref
     public bool Hidden { get; init; }
     public int SortOrder { get; init; }
     public string? Color { get; init; }
+    public bool? Notify { get; init; }
 }
 
 /// <summary>DELETE /api/v1/folders/{id} → the folder and its subfolders that went.</summary>
@@ -241,6 +256,8 @@ public sealed record ThreadSummary
     public bool InInbox { get; init; }
     public bool Pinned { get; init; }
     public bool Muted { get; init; }
+    /// <summary>"Notify me about replies": new mail here notifies even when the mode, mailbox or folder stays silent (not while muted).</summary>
+    public bool? NotifyReplies { get; init; }
     public DateTimeOffset? SnoozedUntil { get; init; }
     public DateTimeOffset? FollowUpAt { get; init; }
     /// <summary>"people" | "notifications" | "newsletters".</summary>
@@ -265,7 +282,11 @@ public sealed record Attachment
 public sealed record SecurityWarning
 {
     public const string FirstTimeSender = "first_time_sender";
-    /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender" | "reply_to_mismatch".</summary>
+    public const string Impersonation = "impersonation", ReplyToMismatch = "reply_to_mismatch";
+    /// <summary>
+    /// "display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender" |
+    /// "impersonation" | "reply_to_mismatch". Newer Hubs may add kinds: any kind but first_time_sender is shown as a warning.
+    /// </summary>
     public string Kind { get; init; } = "";
     public string Message { get; init; } = "";
 }
@@ -333,6 +354,15 @@ public sealed record Message
     public CalendarInvite? Invite { get; init; }
     /// <summary>"available" | "fetchable" | "unavailable".</summary>
     public string BodyState { get; init; } = "";
+    /// <summary>The sender's brand logo (BIMI): present only when the message passed DMARC for its From domain.</summary>
+    public MessageBrand? Brand { get; init; }
+}
+
+/// <summary>Message.brand: a signed Hub URL serving image/svg+xml (no session needed) and whether a Verified Mark Certificate backs it.</summary>
+public sealed record MessageBrand
+{
+    public string Logo { get; init; } = "";
+    public bool Verified { get; init; }
 }
 
 public sealed record MessageBody
@@ -344,6 +374,10 @@ public sealed record MessageBody
     /// <summary>"none" | "blocked" | "loaded".</summary>
     public string RemoteContent { get; init; } = "";
     public int TrackersBlocked { get; init; }
+    /// <summary>Companies behind the blocked trackers, unique, in order found; trackers recognised only by shape are counted, not named.</summary>
+    public List<string>? Trackers { get; init; }
+    /// <summary>Links whose tracking parameters the Hub removed (AccountSettings.stripLinkTracking).</summary>
+    public int? LinksCleaned { get; init; }
 }
 
 public sealed record ThreadDetail
@@ -435,6 +469,10 @@ public sealed record MailNotification
     public string Title { get; init; } = "";
     public string Body { get; init; } = "";
     public DateTimeOffset At { get; init; }
+    /// <summary>The mailbox's sound (<see cref="MailboxSounds"/>); absent = "default". "none" plays nothing.</summary>
+    public string? Sound { get; init; }
+    /// <summary>A summary of new mail that got no notification of its own: how many. ThreadId is then absent; open the inbox.</summary>
+    public int? Count { get; init; }
 }
 
 public sealed record ThreadLookup
