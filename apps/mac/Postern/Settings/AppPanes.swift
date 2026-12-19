@@ -289,6 +289,9 @@ private struct AlertChannelEditor: View {
 /// Theme, accent, density, reading pane, folding, time format (web AppearanceSettings).
 struct AppearancePane: View {
     @Environment(SettingsStore.self) private var store
+    @Environment(AppSession.self) private var session
+
+    private var listPower: Bool { session.store?.has("listPower") ?? false }
 
     var body: some View {
         Form {
@@ -323,8 +326,9 @@ struct AppearancePane: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle(isOn: store.binding(\.conversationView, .conversationView)) {
-                    Text("Fold messages you've read")
-                    Text("In a conversation, only the newest and unread messages open in full. Turn off to open every message.")
+                    Text("Group messages into conversations")
+                    Text(listPower ? "Turn off to list every message on its own. Opening one still shows the whole conversation."
+                                   : "Turn off to open every message of a conversation in full. Listing every message on its own needs a newer Hub.")
                 }
                 Picker("Time format", selection: store.binding(\.timeFormat, .timeFormat)) {
                     Text("System").tag(SettingsAccount.TimeFormat.system)
@@ -334,6 +338,26 @@ struct AppearancePane: View {
                 .pickerStyle(.segmented)
             } footer: {
                 Text("Synced to all your devices.").foregroundStyle(.secondary)
+            }
+            Section("Message list") {
+                Picker(selection: store.binding({ $0.previewLines }, .previewLines) { .number(Double($0)) }) {
+                    Text("None").tag(0)
+                    Text(verbatim: "1").tag(1)
+                    Text(verbatim: "2").tag(2)
+                    Text(verbatim: "3").tag(3)
+                } label: {
+                    Text("Preview lines")
+                    Text(store.account.density == .compact ? "Compact rows show at most one line." : "Lines of message text under the subject.")
+                }
+                .pickerStyle(.segmented)
+                Toggle(isOn: store.binding(\.showAvatars, .showAvatars)) {
+                    Text("Sender pictures")
+                    Text("A picture or initials next to each conversation. Not in compact rows.")
+                }
+                Toggle(isOn: store.binding(\.dateGroups, .dateGroups)) {
+                    Text("Group by date")
+                    Text("Headings such as Today, Yesterday and Last Week when the list is sorted by date.")
+                }
             }
         }
         .formStyle(.grouped)
@@ -387,11 +411,27 @@ struct ReadingPane: View {
                 Picker("Swipe right", selection: store.binding(\.swipeRight, .swipeRight)) {
                     ForEach(swipes, id: \.0) { Text($0.1).tag($0.0) }
                 }
+                Picker(selection: store.binding(\.swipeLeftLong, .swipeLeftLong)) {
+                    Text("Same as a short swipe").tag(SettingsAccount.LongSwipeAction.same)
+                    ForEach(swipes, id: \.0) { s in
+                        if let a = SettingsAccount.LongSwipeAction(rawValue: s.0.rawValue) { Text(s.1).tag(a) }
+                    }
+                } label: {
+                    Text("Long swipe left")
+                    Text("Swiping most of the way across.")
+                }
+                Picker("Long swipe right", selection: store.binding(\.swipeRightLong, .swipeRightLong)) {
+                    Text("Same as a short swipe").tag(SettingsAccount.LongSwipeAction.same)
+                    ForEach(swipes, id: \.0) { s in
+                        if let a = SettingsAccount.LongSwipeAction(rawValue: s.0.rawValue) { Text(s.1).tag(a) }
+                    }
+                }
             } header: {
                 Text("Swiping")
             } footer: {
                 Text("On trackpads and in the phone app.").foregroundStyle(.secondary)
             }
+            SnoozeTimesSection()
             Section("Sending") {
                 Picker(selection: store.binding({ $0.undoSendSeconds }, .undoSendSeconds) { .number(Double($0)) }) {
                     ForEach([0, 5, 10, 20, 30], id: \.self) { n in Text(n == 0 ? "Off" : "\(n) seconds").tag(n) }
@@ -427,6 +467,66 @@ struct ReadingPane: View {
     }
 }
 
+/// When snoozed mail comes back: Morning (Tomorrow, Next Week, Next Month), Evening (This
+/// Evening), the weekend's day and time (This Weekend).
+private struct SnoozeTimesSection: View {
+    @Environment(SettingsStore.self) private var store
+
+    private var times: SnoozeTimes { store.account.snoozeTimes }
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                clock(\.morning)
+            } label: {
+                Text("Morning")
+                Text("Tomorrow, Next Week and Next Month.")
+            }
+            LabeledContent {
+                clock(\.evening)
+            } label: {
+                Text("Evening")
+                Text("This Evening.")
+            }
+            Picker("Weekend starts on", selection: Binding(get: { times.weekend }, set: { v in save { $0.weekend = v } })) {
+                Text("Saturday").tag(SnoozeTimes.Weekend.sat)
+                Text("Sunday").tag(SnoozeTimes.Weekend.sun)
+            }
+            LabeledContent {
+                clock(\.weekendTime)
+            } label: {
+                Text("Weekend time")
+                Text("This Weekend.")
+            }
+        } header: {
+            Text("Snooze times")
+        } footer: {
+            Text("When snoozed mail comes back.").foregroundStyle(.secondary)
+        }
+    }
+
+    private func clock(_ key: WritableKeyPath<SnoozeTimes, String>) -> some View {
+        let binding = Binding<Date>(get: {
+            let c = SnoozeTimes.clock(times[keyPath: key], fallback: SnoozeTimes.defaults[keyPath: key])
+            return Calendar.current.date(bySettingHour: c.hour, minute: c.minute, second: 0, of: Date()) ?? Date()
+        }, set: { d in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+            save { $0[keyPath: key] = SnoozeTimes.format(hour: c.hour ?? 8, minute: c.minute ?? 0) }
+        })
+        return DatePicker("", selection: binding, displayedComponents: .hourAndMinute)
+            .labelsHidden()
+            .datePickerStyle(.field)
+            .fixedSize()
+    }
+
+    private func save(_ change: (inout SnoozeTimes) -> Void) {
+        var t = times
+        change(&t)
+        guard t != times else { return }
+        Task { await store.setAccount(.snoozeTimes, JSONValue.of(t)) }
+    }
+}
+
 // MARK: - Keyboard shortcuts
 
 /// Single-key shortcuts on or off, and rebinding each action (web ShortcutSettings).
@@ -437,26 +537,45 @@ struct ShortcutsPane: View {
     @State private var note: String?
 
     private var custom: [String: String] { store.account.customShortcuts }
+    private var set: SettingsShortcuts.KeySet { SettingsShortcuts.KeySet(setting: store.account.shortcuts.rawValue) }
 
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding(get: { store.account.shortcuts == .default }, set: { v in Task { await store.setAccount(.shortcuts, JSONValue.of(v ? SettingsAccount.ShortcutMode.default : .off)) } })) {
-                    Text("Single-key shortcuts")
-                    Text("Turn off if you use VoiceOver or keyboard tools that use the same keys. Shortcuts with ⌘ keep working.")
+                Picker(selection: store.binding(\.shortcuts, .shortcuts)) {
+                    Text("Gmail").tag(SettingsAccount.ShortcutMode.default)
+                    Text("Outlook").tag(SettingsAccount.ShortcutMode.outlook)
+                    Text("Off").tag(SettingsAccount.ShortcutMode.off)
+                } label: {
+                    Text("Keys")
+                    switch store.account.shortcuts {
+                    case .default: Text("Gmail's single keys: E archives, J and K move, R replies.")
+                    case .outlook: Text("Outlook's keys: ⌘ with a letter, Delete, F1, F3. E is the only single letter.")
+                    case .off: Text("Only shortcuts with ⌘. For VoiceOver and keyboard tools that use the same keys.")
+                    }
                 }
+                .pickerStyle(.segmented)
             } footer: {
-                Text("Press ? on any screen to see them all. ⌘K opens the command palette.").foregroundStyle(.secondary)
+                Text(set == .outlook ? "Press F1 on any screen to see them all. ⌘K opens the command palette."
+                                     : "Press ? on any screen to see them all. ⌘K opens the command palette.").foregroundStyle(.secondary)
             }
             ForEach(SettingsShortcuts.groups, id: \.self) { g in
                 Section(SettingsShortcuts.groupTitle(g)) {
-                    ForEach(SettingsShortcuts.all.filter { $0.group == g }) { def in row(def) }
-                    ForEach(SettingsShortcuts.fixed.filter { $0.group == g }) { def in
+                    ForEach(SettingsShortcuts.defs(in: set).filter { $0.group == g }) { def in row(def) }
+                    ForEach(SettingsShortcuts.fixed.filter { $0.group == g && ($0.id != "fixed.tags" || set != .off) }) { def in
                         LabeledContent {
-                            SettingsKeys(keys: def.keys)
+                            if def.id == "fixed.tags" {
+                                HStack(spacing: 4) {
+                                    SettingsKeys(keys: "1")
+                                    Text(verbatim: "–").foregroundStyle(.secondary)
+                                    SettingsKeys(keys: "9")
+                                }
+                            } else {
+                                SettingsKeys(keys: def.keys)
+                            }
                         } label: {
                             Text(def.label)
-                            Text("Always this key.")
+                            Text(def.id == "fixed.tags" ? "Tags in the order of the sidebar." : "Always this key.")
                         }
                     }
                 }
@@ -474,19 +593,19 @@ struct ShortcutsPane: View {
                 Button("Follows “Send with”. Change it in Reading & Sending.") { navigate(.reading) }.buttonStyle(.link)
             }
         } else {
-            let keys = SettingsShortcuts.bindings(custom)[def.id] ?? ""
+            let keys = SettingsShortcuts.bindings(custom, set: set)[def.id] ?? ""
             let isCustom = custom[def.id] != nil
-            let clash = recording == def.id ? nil : SettingsShortcuts.conflict(for: def.id, keys: keys, custom: custom)
+            let clash = recording == def.id ? nil : SettingsShortcuts.conflict(for: def.id, keys: keys, custom: custom, set: set)
             LabeledContent {
                 HStack(spacing: 8) {
                     if recording == def.id {
-                        ShortcutRecorder(id: def.id, custom: custom, onDone: { k in
+                        ShortcutRecorder(id: def.id, custom: custom, set: set, onDone: { k in
                             recording = nil
                             setKeys(def.id, k)
                         }, onCancel: { recording = nil })
                     } else {
                         if keys.isEmpty { Text("None").foregroundStyle(.tertiary) } else { SettingsKeys(keys: keys) }
-                        if !isCustom, let alt = def.alt.first {
+                        if !isCustom, let alt = def.keys(in: set).dropFirst().first {
                             Text("or").foregroundStyle(.secondary).font(.caption)
                             SettingsKeys(keys: alt)
                         }
@@ -494,7 +613,7 @@ struct ShortcutsPane: View {
                     Menu {
                         Button(recording == def.id ? "Stop Recording" : "Change…") { recording = recording == def.id ? nil : def.id }
                         if !keys.isEmpty { Button("Remove") { setKeys(def.id, "") } }
-                        if isCustom { Button("Reset to \(SettingsShortcuts.display(def.keys).joined(separator: " "))") { setKeys(def.id, nil) } }
+                        if isCustom { Button("Reset to \(SettingsShortcuts.display(def.keys(in: set).first ?? "").joined(separator: " "))") { setKeys(def.id, nil) } }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -547,6 +666,7 @@ struct SettingsKeys: View {
 private struct ShortcutRecorder: View {
     var id: String
     var custom: [String: String]
+    var set: SettingsShortcuts.KeySet
     var onDone: (String) -> Void
     var onCancel: () -> Void
     @State private var first: String?
@@ -599,6 +719,8 @@ private struct ShortcutRecorder: View {
         case 124: "arrowright"
         case 51: "backspace"
         case 117: "delete"
+        case 122: "f1"
+        case 99: "f3"
         default: nil
         }
         let f = e.modifierFlags
@@ -620,7 +742,7 @@ private struct ShortcutRecorder: View {
 
     private func finish(_ keys: String) {
         first = nil
-        if let other = SettingsShortcuts.conflict(for: id, keys: keys, custom: custom) {
+        if let other = SettingsShortcuts.conflict(for: id, keys: keys, custom: custom, set: set) {
             clash = (keys, other)
         } else {
             stop()

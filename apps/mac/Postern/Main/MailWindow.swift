@@ -54,6 +54,9 @@ struct MailWindowRoot: View {
         .onAppear { ComposeRouter.shared.openWindow = openWindow }
         .onChange(of: session.phase, initial: true) { _, phase in
             if case .signedOut = phase {
+                #if DEBUG
+                if DevDemo.requested { return }
+                #endif
                 openWindow(id: WindowID.welcome)
                 dismissWindow(id: WindowID.main)
             }
@@ -228,13 +231,22 @@ struct MailWindow: View {
         case .deleteForever(let ids): ids.count == 1 ? String(localized: "Delete this conversation forever?") : String(localized: "Delete \(ids.count) conversations forever?")
         case .unsubscribe: String(localized: "Unsubscribe from this mailing list?")
         case .block(let email): String(localized: "Block \(email)?")
+        case .empty(let view, let count):
+            switch (view == "trash", count) {
+            case (true, 1?): String(localized: "Permanently delete the conversation in Trash?")
+            case (true, let n?): String(localized: "Permanently delete all \(n) conversations in Trash?")
+            case (true, nil): String(localized: "Permanently delete everything in Trash?")
+            case (false, 1?): String(localized: "Permanently delete the conversation in Junk?")
+            case (false, let n?): String(localized: "Permanently delete all \(n) conversations in Junk?")
+            case (false, nil): String(localized: "Permanently delete everything in Junk?")
+            }
         case nil: ""
         }
     }
 
     private func confirmMessage(_ c: PendingConfirmation) -> String {
         switch c {
-        case .deleteForever: String(localized: "This can't be undone.")
+        case .deleteForever, .empty: String(localized: "This can't be undone.")
         case .unsubscribe(_, let m): String(localized: "Postern asks \(m.from.email) to stop sending to you, and archives this conversation.")
         case .block: String(localized: "Their mail goes straight to Junk from now on. You can unblock them in Settings.")
         }
@@ -249,6 +261,8 @@ struct MailWindow: View {
             Button("Unsubscribe and Archive") { model.unsubscribe(t) }
         case .block(let email):
             Button("Block", role: .destructive) { model.block(email) }
+        case .empty(let view, _):
+            Button(view == "trash" ? "Empty Trash" : "Empty Junk", role: .destructive) { model.empty(view) }
         }
         Button("Cancel", role: .cancel) {}
     }
@@ -451,7 +465,7 @@ struct MailToolbar: CustomizableToolbarContent {
 
         ToolbarItem(id: "snooze", placement: .primaryAction) {
             Menu {
-                ForEach(TimePresets.snooze(), id: \.label) { p in
+                ForEach(TimePresets.snooze(times: model.store.settings.snoozeTimes), id: \.label) { p in
                     Button { model.snooze(model.selection, until: p.date) } label: {
                         Text("\(p.label) – \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
                     }

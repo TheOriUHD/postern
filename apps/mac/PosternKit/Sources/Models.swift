@@ -133,11 +133,25 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var timeFormat: String = "system"
     /// "system", "en", "de" or another BCP 47 tag: the app language for all devices.
     public var language: String = "system"
-    /// "default" or "off": the single-key shortcuts.
+    /// "default" (Gmail's keys), "outlook" (Outlook's) or "off".
     public var shortcuts: String = "default"
     /// Swipe actions on list rows: archive, trash, read, flag, snooze, none.
     public var swipeLeft: String = "archive"
     public var swipeRight: String = "read"
+    /// Long (full) swipes: an action, or "same" (the short swipe's; `LongSwipe.resolve`).
+    public var swipeLeftLong: String = LongSwipe.same
+    public var swipeRightLong: String = LongSwipe.same
+    /// List order. Pinned conversations stay on top of the Inbox in every order.
+    public var sortBy: ListSort = .date
+    public var sortOrder: ListOrder = .desc
+    /// "Today / Yesterday / This Week…" headers in lists sorted by date.
+    public var dateGroups: Bool = true
+    /// Lines of preview text under the subject, 0–3 (compact density shows at most 1).
+    public var previewLines: Int = 2
+    /// Sender pictures (or initials) in lists.
+    public var showAvatars: Bool = true
+    /// The times the snooze presets use.
+    public var snoozeTimes: SnoozeTimes = .defaults
     /// The user's own keys for shortcut actions ("thread.archive" → "y"; "" = removed).
     public var customShortcuts: [String: String] = [:]
     /// "mod+enter" (⌘↩ sends) or "enter" (↩ sends, ⇧↩ starts a new line).
@@ -157,6 +171,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     enum CodingKeys: String, CodingKey {
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
         case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts, sendShortcut
+        case swipeLeftLong, swipeRightLong, sortBy, sortOrder, dateGroups, previewLines, showAvatars, snoozeTimes
     }
 
     public init(from decoder: Decoder) throws {
@@ -180,6 +195,22 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight
         customShortcuts = (try? c.decodeIfPresent([String: String].self, forKey: .customShortcuts)) ?? nil ?? [:]
         sendShortcut = (try? c.decodeIfPresent(String.self, forKey: .sendShortcut)) ?? nil ?? d.sendShortcut
+        swipeLeftLong = (try? c.decodeIfPresent(String.self, forKey: .swipeLeftLong)) ?? nil ?? d.swipeLeftLong
+        swipeRightLong = (try? c.decodeIfPresent(String.self, forKey: .swipeRightLong)) ?? nil ?? d.swipeRightLong
+        sortBy = (try? c.lenient(.sortBy, fallback: d.sortBy)) ?? d.sortBy
+        sortOrder = (try? c.lenient(.sortOrder, fallback: d.sortOrder)) ?? d.sortOrder
+        dateGroups = (try? c.decodeIfPresent(Bool.self, forKey: .dateGroups)) ?? nil ?? d.dateGroups
+        previewLines = min(3, max(0, (try? c.decodeIfPresent(Int.self, forKey: .previewLines)) ?? nil ?? d.previewLines))
+        showAvatars = (try? c.decodeIfPresent(Bool.self, forKey: .showAvatars)) ?? nil ?? d.showAvatars
+        snoozeTimes = (try? c.decodeIfPresent(SnoozeTimes.self, forKey: .snoozeTimes)) ?? nil ?? d.snoozeTimes
+    }
+
+    /// The action a swipe performs: `right` = a swipe to the right (the row's leading edge);
+    /// `long` for a full swipe ("same" falls back to the short one).
+    public func swipeAction(right: Bool, long: Bool) -> String {
+        let short = right ? swipeRight : swipeLeft
+        guard long else { return short }
+        return LongSwipe.resolve(long: right ? swipeRightLong : swipeLeftLong, short: short)
     }
 }
 
@@ -339,12 +370,31 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     public var screened: Bool
     /// The server's ordering key (absent on older engines: lastMessageAt).
     public var sortKey: Date
+    /// Flag colour 0–6 (FlagColors) while flagged, from Hubs with "listPower"; nil = red.
+    public var flagColor: Int?
+    /// Due date of the flag, if one was set.
+    public var flagDueAt: Date?
+    /// Bytes of all messages (of this message in message lists); nil from older Hubs.
+    public var size: Int64?
+    /// Message lists (conversations off, `unit=message`): the message this row stands for.
+    /// `id` is still the conversation; counts are of this message only.
+    public var messageId: ID?
 
     public var isUnread: Bool { unreadCount > 0 }
+
+    /// The key a list row goes by: the message in message lists, else the conversation.
+    public var rowKey: ID { messageId ?? id }
+
+    /// True for a row of a message list (conversations off).
+    public var isMessageRow: Bool { messageId != nil }
+
+    /// The flag colour to show (red when the Hub didn't say).
+    public var shownFlagColor: Int { FlagColors.clamp(flagColor) }
 
     enum CodingKeys: String, CodingKey {
         case id, subject, snippet, participants, lastFrom, messageCount, unreadCount, lastMessageAt, mailboxIds, folderIds, tagIds
         case flagged, hasAttachments, draftCount, inInbox, pinned, muted, snoozedUntil, followUpAt, category, isVip, screened, sortKey
+        case flagColor, flagDueAt, size, messageId
     }
 
     public init(from decoder: Decoder) throws {
@@ -372,12 +422,17 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
         isVip = try c.bool(.isVip)
         screened = try c.bool(.screened)
         sortKey = try c.date(.sortKey) ?? lastMessageAt
+        flagColor = (try? c.decodeIfPresent(Int.self, forKey: .flagColor)) ?? nil
+        flagDueAt = (try? c.date(.flagDueAt)) ?? nil
+        size = (try? c.decodeIfPresent(Int64.self, forKey: .size)) ?? nil
+        let mid = try c.decodeIfPresent(String.self, forKey: .messageId)
+        messageId = (mid?.isEmpty ?? true) ? nil : mid
     }
 
     /// Newest first, then id: the order the server lists threads in.
     public static func listOrder(_ a: ThreadSummary, _ b: ThreadSummary) -> Bool {
         if a.sortKey != b.sortKey { return a.sortKey > b.sortKey }
-        return a.id > b.id
+        return a.rowKey > b.rowKey
     }
 }
 

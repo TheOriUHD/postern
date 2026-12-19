@@ -223,6 +223,13 @@ public struct ThreadQuery: Hashable, Sendable {
     public var mailbox: ID?
     public var split: String?
     public var search: String?
+    /// Capability "listPower" only (see `withListPower`): the order (nil = date, newest first),
+    /// quick filters and message rows. Every distinct combination is a different list.
+    public var sort: ListSort?
+    public var order: ListOrder?
+    public var filters: Set<QuickFilter> = []
+    /// One row per message (conversations off).
+    public var messageRows = false
 
     public init(view: String, space: ID? = nil, mailbox: ID? = nil, split: String? = nil, search: String? = nil) {
         self.view = view
@@ -232,12 +239,41 @@ public struct ThreadQuery: Hashable, Sendable {
         self.search = search
     }
 
+    /// The query with the list's order, quick filters and unit from the settings. Nothing is
+    /// added unless the Hub has "listPower" (an older Hub would ignore or refuse it). Snoozed
+    /// and Follow-ups always list conversations.
+    public func withListPower(sort: ListSort, order: ListOrder, filters: Set<QuickFilter>, conversations: Bool, hasCapability: Bool) -> ThreadQuery {
+        var q = self
+        guard hasCapability else {
+            q.sort = nil
+            q.order = nil
+            q.filters = []
+            q.messageRows = false
+            return q
+        }
+        q.sort = sort == .date ? nil : sort
+        q.order = order == .desc ? nil : order
+        q.filters = filters
+        q.messageRows = !conversations && view != "snoozed" && view != "followups"
+        return q
+    }
+
+    /// The sort in effect (date when none was asked for).
+    public var effectiveSort: ListSort { sort ?? .date }
+    public var effectiveOrder: ListOrder { order ?? .desc }
+    /// Date, newest first: the order rows arriving from the change feed can be placed in.
+    public var isDefaultOrder: Bool { effectiveSort == .date && effectiveOrder == .desc }
+
     var queryItems: [URLQueryItem] {
         var q = [URLQueryItem(name: "view", value: view)]
         if let space { q.append(.init(name: "space", value: space)) }
         if let mailbox { q.append(.init(name: "mailbox", value: mailbox)) }
         if let split, view == "inbox" { q.append(.init(name: "split", value: split)) }
         if let search, view == "search" { q.append(.init(name: "q", value: search)) }
+        if let sort, sort != .date { q.append(.init(name: "sort", value: sort.rawValue)) }
+        if let order, order != .desc { q.append(.init(name: "order", value: order.rawValue)) }
+        if let f = QuickFilter.param(filters) { q.append(.init(name: "filter", value: f)) }
+        if messageRows { q.append(.init(name: "unit", value: "message")) }
         return q
     }
 
@@ -245,7 +281,7 @@ public struct ThreadQuery: Hashable, Sendable {
     /// list at once after an action; the server's answer remains the authority. Views that
     /// depend on folder roles are only judged when `folders` is given.
     public func mayContain(_ t: ThreadSummary, folders: FolderIndex? = nil) -> Bool {
-        if let mailbox, !t.mailboxIds.contains(mailbox) { return false }
+        if let mailbox, !mailbox.split(separator: ",").contains(where: { t.mailboxIds.contains(String($0)) }) { return false }
         let snoozed = t.snoozedUntil.map { $0 > Date() } == true
         func inRole(_ r: FolderRole) -> Bool? { folders.map { $0.isIn(t, r) } }
         switch view {

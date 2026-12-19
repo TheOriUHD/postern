@@ -3,8 +3,16 @@ import Foundation
 /// POST /api/v1/commands: every command type the engine accepts
 /// (hub/internal/mail/commands.go `applyCommand`, protocol Command union).
 public enum MailCommand: Sendable, Hashable {
+    /// What a coloured flag does to the due date: leave it, take it away, or set it.
+    public enum Due: Sendable, Hashable {
+        case keep, clear
+        case at(Date)
+    }
+
     case markRead(threadIds: [ID], read: Bool)
     case flag(threadIds: [ID], flagged: Bool)
+    /// thread.flag with flagged=true and a colour (nil = keep) and/or a due date (capability "listPower").
+    case flagWith(threadIds: [ID], color: Int?, due: Due)
     case archive(threadIds: [ID])
     case moveToInbox(threadIds: [ID])
     case trash(threadIds: [ID])
@@ -22,6 +30,13 @@ public enum MailCommand: Sendable, Hashable {
     case messageMarkRead(messageIds: [ID], read: Bool)
     case messageFlag(messageIds: [ID], flagged: Bool)
     case messageTrash(messageIds: [ID])
+    case messageArchive(messageIds: [ID])
+    case messageMoveToInbox(messageIds: [ID])
+    case messageMove(messageIds: [ID], folderId: ID)
+    case messageSpam(messageIds: [ID], spam: Bool)
+    /// Permanently deletes everything in Trash or Spam ("trash" / "spam"), of one mailbox (or
+    /// several, comma separated) or of all. Not undoable; data = {count}.
+    case viewEmpty(view: String, mailbox: ID?)
     case folderMarkAllRead(folderId: ID)
     case senderVIP(email: String, vip: Bool)
     case senderBlock(email: String, blocked: Bool)
@@ -35,7 +50,7 @@ public enum MailCommand: Sendable, Hashable {
 
     public var threadIds: [ID] {
         switch self {
-        case .markRead(let t, _), .flag(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t), .spam(let t, _), .delete(let t),
+        case .markRead(let t, _), .flag(let t, _), .flagWith(let t, _, _), .archive(let t), .moveToInbox(let t), .trash(let t), .spam(let t, _), .delete(let t),
              .move(let t, _), .tag(let t, _, _), .snooze(let t, _), .pin(let t, _), .mute(let t, _), .followUp(let t, _):
             return t
         case .unsubscribe(let t): return [t]
@@ -46,7 +61,7 @@ public enum MailCommand: Sendable, Hashable {
     public var type: String {
         switch self {
         case .markRead: "thread.markRead"
-        case .flag: "thread.flag"
+        case .flag, .flagWith: "thread.flag"
         case .archive: "thread.archive"
         case .moveToInbox: "thread.moveToInbox"
         case .trash: "thread.trash"
@@ -61,6 +76,11 @@ public enum MailCommand: Sendable, Hashable {
         case .messageMarkRead: "message.markRead"
         case .messageFlag: "message.flag"
         case .messageTrash: "message.trash"
+        case .messageArchive: "message.archive"
+        case .messageMoveToInbox: "message.moveToInbox"
+        case .messageMove: "message.move"
+        case .messageSpam: "message.spam"
+        case .viewEmpty: "view.empty"
         case .folderMarkAllRead: "folder.markAllRead"
         case .senderVIP: "sender.vip"
         case .senderBlock: "sender.block"
@@ -79,6 +99,15 @@ public enum MailCommand: Sendable, Hashable {
         switch self {
         case .markRead(let t, let read): ids("threadIds", t); o["read"] = .bool(read)
         case .flag(let t, let flagged): ids("threadIds", t); o["flagged"] = .bool(flagged)
+        case .flagWith(let t, let color, let due):
+            ids("threadIds", t)
+            o["flagged"] = .bool(true)
+            if let color { o["color"] = .number(Double(FlagColors.clamp(color))) }
+            switch due {
+            case .keep: break
+            case .clear: o["dueAt"] = .null
+            case .at(let d): o["dueAt"] = .string(APIJSON.formatDate(d))
+            }
         case .archive(let t), .moveToInbox(let t), .trash(let t), .delete(let t): ids("threadIds", t)
         case .spam(let t, let spam): ids("threadIds", t); o["spam"] = .bool(spam)
         case .move(let t, let f): ids("threadIds", t); o["folderId"] = .string(f)
@@ -89,7 +118,12 @@ public enum MailCommand: Sendable, Hashable {
         case .followUp(let t, let at): ids("threadIds", t); date("at", at)
         case .messageMarkRead(let m, let read): ids("messageIds", m); o["read"] = .bool(read)
         case .messageFlag(let m, let flagged): ids("messageIds", m); o["flagged"] = .bool(flagged)
-        case .messageTrash(let m): ids("messageIds", m)
+        case .messageTrash(let m), .messageArchive(let m), .messageMoveToInbox(let m): ids("messageIds", m)
+        case .messageMove(let m, let f): ids("messageIds", m); o["folderId"] = .string(f)
+        case .messageSpam(let m, let spam): ids("messageIds", m); o["spam"] = .bool(spam)
+        case .viewEmpty(let view, let mailbox):
+            o["view"] = .string(view)
+            if let mailbox { o["mailbox"] = .string(mailbox) }
         case .folderMarkAllRead(let f): o["folderId"] = .string(f)
         case .senderVIP(let e, let vip): o["email"] = .string(e); o["vip"] = .bool(vip)
         case .senderBlock(let e, let blocked): o["email"] = .string(e); o["blocked"] = .bool(blocked)
@@ -104,7 +138,8 @@ public enum MailCommand: Sendable, Hashable {
     /// Commands whose effect on the list is shown before the engine answers.
     public var removesFromInbox: Bool {
         switch self {
-        case .archive, .trash, .spam(_, true), .delete, .move, .snooze(_, .some), .mute(_, true): true
+        case .archive, .trash, .spam(_, true), .delete, .move, .snooze(_, .some), .mute(_, true),
+             .messageArchive, .messageTrash, .messageMove, .messageSpam(_, true): true
         default: false
         }
     }
@@ -143,7 +178,21 @@ public enum Optimistic {
         func uniq(_ a: [ID]) -> [ID] { var seen = Set<ID>(); return a.filter { seen.insert($0).inserted } }
         switch cmd {
         case .markRead(_, let read): t.unreadCount = read ? 0 : max(1, t.unreadCount)
-        case .flag(_, let f): t.flagged = f
+        case .flag(_, let f):
+            t.flagged = f
+            // Unflagging takes the colour and the due date with it.
+            if !f {
+                t.flagColor = nil
+                t.flagDueAt = nil
+            }
+        case .flagWith(_, let color, let due):
+            t.flagged = true
+            if let color { t.flagColor = FlagColors.clamp(color) }
+            switch due {
+            case .keep: break
+            case .clear: t.flagDueAt = nil
+            case .at(let d): t.flagDueAt = d
+            }
         case .archive:
             t.inInbox = false
             t.folderIds = uniq(folders.without(t.folderIds, roles: [.inbox]) + folders.folders(t.mailboxIds, role: .archive))
@@ -218,6 +267,20 @@ public enum Inverse {
             }
             return out
         }
+        func restoreFlags(_ ts: [ThreadSummary]) -> [MailCommand] {
+            var out: [MailCommand] = []
+            var groups: [(key: String, threads: [ThreadSummary])] = []
+            for t in ts {
+                let key = t.flagged ? "1|\(t.flagColor ?? 0)|\(t.flagDueAt?.timeIntervalSince1970 ?? -1)" : "0"
+                if let i = groups.firstIndex(where: { $0.key == key }) { groups[i].threads.append(t) } else { groups.append((key, [t])) }
+            }
+            for g in groups {
+                let t = g.threads[0]
+                if !t.flagged { out.append(.flag(threadIds: ids(g.threads), flagged: false)) }
+                else { out.append(.flagWith(threadIds: ids(g.threads), color: t.flagColor ?? 0, due: t.flagDueAt.map { .at($0) } ?? .clear)) }
+            }
+            return out
+        }
         func grouped<K: Hashable>(_ key: (ThreadSummary) -> K) -> [(K, [ThreadSummary])] {
             var out: [(K, [ThreadSummary])] = []
             for t in threads {
@@ -231,7 +294,13 @@ public enum Inverse {
         case .markRead(_, let read):
             return nonEmpty([.markRead(threadIds: ids(threads.filter { ($0.unreadCount == 0) != read }), read: !read)])
         case .flag(_, let f):
-            return nonEmpty([.flag(threadIds: ids(threads.filter { $0.flagged != f }), flagged: !f)])
+            // Unflagging a coloured flag or one with a due date: put back exactly what it was.
+            let rich = f ? [] : threads.filter { $0.flagged && ($0.flagColor != nil || $0.flagDueAt != nil) }
+            let plain = threads.filter { $0.flagged != f && !rich.contains($0) }
+            return nonEmpty([.flag(threadIds: ids(plain), flagged: !f)]) + restoreFlags(rich)
+        case .flagWith:
+            // Each conversation gets back exactly what it had.
+            return restoreFlags(threads)
         case .archive:
             return nonEmpty([.moveToInbox(threadIds: ids(threads.filter(\.inInbox)))])
         case .moveToInbox:
@@ -269,16 +338,18 @@ public enum Inverse {
                 + nonEmpty([.spam(threadIds: ids(theirs), spam: false)])
         case .messageMarkRead(let m, let read): return [.messageMarkRead(messageIds: m, read: !read)]
         case .messageFlag(let m, let f): return [.messageFlag(messageIds: m, flagged: !f)]
-        case .delete, .messageTrash, .folderMarkAllRead, .unsubscribe, .inviteRespond:
+        case .messageArchive(let m): return [.messageMoveToInbox(messageIds: m)]
+        case .messageSpam(let m, let spam): return [.messageSpam(messageIds: m, spam: !spam)]
+        case .delete, .messageTrash, .messageMoveToInbox, .messageMove, .viewEmpty, .folderMarkAllRead, .unsubscribe, .inviteRespond:
             return nil
         }
     }
 }
 
 extension MailCommand {
-    var isThreadCommand: Bool {
+    public var isThreadCommand: Bool {
         switch self {
-        case .markRead, .flag, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp: true
+        case .markRead, .flag, .flagWith, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp: true
         default: false
         }
     }

@@ -19,6 +19,16 @@ public final class ThreadDetailStore {
     public private(set) var expanded: Set<ID> = []
     public private(set) var error: String?
     public private(set) var isLoading = false
+    /// Opened from a message row (conversations off): this message starts expanded, and the
+    /// conversation view scrolls to it.
+    public var focusMessageId: ID? {
+        didSet {
+            if let id = focusMessageId, messages.contains(where: { $0.id == id }), !expanded.contains(id) {
+                expanded.insert(id)
+                Task { await loadBody(id) }
+            }
+        }
+    }
 
     @ObservationIgnored private let store: MailStore
     @ObservationIgnored private var observer: UUID?
@@ -52,6 +62,7 @@ public final class ThreadDetailStore {
                 // Unread messages and the newest one start open; read history stays folded.
                 var open = Set(d.messages.filter { !$0.seen }.map(\.id))
                 if let last = d.messages.last(where: { !$0.isDraft }) ?? d.messages.last { open.insert(last.id) }
+                if let focus = focusMessageId, d.messages.contains(where: { $0.id == focus }) { open.insert(focus) }
                 expanded = open
             } else {
                 for m in d.messages where !m.seen { expanded.insert(m.id) }

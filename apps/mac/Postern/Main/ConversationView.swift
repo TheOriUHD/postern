@@ -44,6 +44,11 @@ struct ConversationView: View {
                     .onChange(of: model.inlineReply?.id) { _, id in
                         if id != nil { withAnimation { proxy.scrollTo("reply", anchor: .bottom) } }
                     }
+                    // Opened from a message row (conversations off): that message, not the top.
+                    .onChange(of: detail.focusMessageId, initial: true) { _, id in
+                        guard let id else { return }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { withAnimation { proxy.scrollTo(id, anchor: .top) } }
+                    }
                 }
             }
         }
