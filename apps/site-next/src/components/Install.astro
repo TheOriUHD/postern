@@ -1,0 +1,83 @@
+---
+import Icon from './Icon.astro';
+import { getLang, type Lang } from '../i18n';
+const { id = 'install', lang = 'en' } = Astro.props as { id?: string; lang?: Lang };
+const t = getLang(lang).home.install;
+const docs = getLang(lang).docs;
+const installers = [
+  { os:'Linux', icon: 'brand-linux', command:'curl -fsSL https://updates.posternmail.app/install | sudo sh', note: t.linux, guide: 'setup' },
+  { os:'Windows', icon: 'brand-windows', command:'irm https://updates.posternmail.app/install.ps1 | iex', note: t.windows, guide: 'setup-windows' },
+  { os:'Docker', icon: 'brand-docker', command:'mkdir postern && cd postern\ncurl -fsSLO https://raw.githubusercontent.com/TheOriUHD/postern/main/deploy/docker/compose.yaml\ndocker compose up -d', note: t.docker, guide: 'setup' },
+];
+---
+<section class="install wrap section" id={id} aria-labelledby="install-title">
+  <div class="center">
+    <h2 id="install-title">{t.title}</h2>
+    <p class="lead">{t.lead}</p>
+  </div>
+  <div class="installer">
+    <div role="group" aria-label={t.method}>
+      {installers.map(({os,icon},i) => <button data-installer={i} aria-pressed={i===0}><Icon name={icon} size={19}/>{os}</button>)}
+    </div>
+    {installers.map(({os,command,note,guide},i) => <div data-command hidden={i!==0}>
+      <div class="snippet"><pre><code>{command}</code></pre><button aria-label={`${t.copy}: ${os}`} title={t.copyTitle}><Icon name="copy"/><Icon name="check" /></button></div>
+      <span role="status"></span>
+      <p>{note}</p>
+      <a class="link" href={`${docs}${guide}/`}>{t.guide} <Icon name="arrow-up-right" size={17} /></a>
+    </div>)}
+  </div>
+  <div class="center"><a href={docs+'setup-with-ai/'} class="link">{t.ai} <Icon name="arrow-up-right" size={17}/></a></div>
+</section>
+<script>
+  const methods = document.querySelectorAll<HTMLButtonElement>('[data-installer]');
+  const commands = document.querySelectorAll<HTMLElement>('[data-command]');
+  methods.forEach((method, i) => {
+    method.onclick = () => methods.forEach((btn, j) => {
+      btn.setAttribute('aria-pressed',String(i===j));
+      commands[j].hidden = i !== j;
+    });
+    const panel = commands[i];
+    const status = panel.querySelector<HTMLElement>('[role=status]')!;
+    const copy = panel.querySelector('button')!;
+    const code = panel.querySelector('code')!;
+    let timer: number;
+    copy.onclick = async () => {
+      window.clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText(code.textContent!);
+        copy.classList.add('copied');
+        status.textContent = (document.documentElement.lang === 'de' ? 'Kopiert' : 'Copied');
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+        status.textContent = document.documentElement.lang === 'de' ? 'Zwischenablage nicht verfügbar. Kopiere den markierten Befehl von Hand.' : 'Clipboard unavailable. Copy the selected command manually.';
+      }
+      timer = window.setTimeout(() => { copy.classList.remove('copied'); status.textContent = ''; }, 3000);
+    };
+  });
+</script>
+<style>
+  .installer { max-width: 760px; margin: 36px auto 18px; border: 1px solid var(--line); background: var(--raised); border-radius: var(--panel); box-shadow: var(--shadow); padding: 18px 26px 26px; }
+  [role=group] { display: flex; gap: 6px; }
+  button { display: flex; gap: 7px; align-items: center; justify-content: center; min-height: 42px; padding-inline: 16px; border-radius: var(--pill); font-size: .94rem; font-weight: 530; }
+  button:hover { background: var(--soft); }
+  button[aria-pressed=true] { background: var(--wash); color: var(--brand); }
+  .snippet { display: flex; align-items: start; gap: 12px; padding: 14px 14px 14px 20px; border-radius: var(--small); font-size: .93rem; background: var(--soft); margin: 18px 0; }
+  pre { margin-block: auto; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+  .snippet button { margin-left: auto; padding: 0; width: 42px; flex-shrink: 0; border-radius: var(--small); border: 1px solid var(--line); background: var(--raised); }
+  .snippet button:hover { color: var(--brand); }
+  .snippet button:not(.copied) :global(svg:last-child), .snippet .copied :global(svg:first-child) { display: none; }
+  [role=status] { color: var(--brand); font-size: .9rem; }
+  [role=status]:not(:empty) { display: block; margin-bottom: 12px; }
+  [data-command] p { margin-bottom: 12px; }
+  .link { font-size: .94rem; }
+  @media(max-width: 540px) {
+    .installer { padding: 14px; }
+    [role=group] { justify-content: space-around; gap: 0; }
+    button { font-size: .83rem; gap: 4px; padding-inline: 7px; }
+    .snippet { padding: 12px; font-size: .82rem; gap: 6px; }
+  }
+  @media(max-width: 365px) { [role=group] :global(svg) { display: none; } }
+</style>

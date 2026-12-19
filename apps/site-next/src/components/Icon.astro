@@ -1,0 +1,13 @@
+---
+import { icons } from '@iconify-json/tabler';
+
+interface Props {
+  name: string;
+  size?: number;
+  class?: string;
+}
+const { name, size = 20, class: className } = Astro.props;
+const icon = icons.icons[name];
+if (!icon) throw new Error(`Unknown Tabler icon: ${name}`);
+---
+<svg class:list={['icon', className]} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={icon.body} />
