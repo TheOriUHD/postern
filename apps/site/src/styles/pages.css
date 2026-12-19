@@ -55,3 +55,5 @@
   .plus .compare th, .plus .compare td { padding: 4px 0; }
   .plus .compare td::before { content: attr(data-label) ': '; font-weight: 600; color: var(--ink); }
 }
+/* The invite section is centred as a whole: heading, text and buttons. */
+.plus #access .section-head { margin-inline: auto; text-align: center; }
