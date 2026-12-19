@@ -5,6 +5,8 @@ import SwiftUI
 struct RuleWindowTarget: Codable, Hashable {
     var ruleId: ID?
     var nonce = UUID()
+    /// A new rule that starts as a Quick Step ("New Quick Step…").
+    var quickStep: Bool?
 }
 
 enum SettingsWindowID {
@@ -18,12 +20,13 @@ struct RuleEditorWindow: View {
     var target: RuleWindowTarget
 
     var body: some View {
-        WithSettingsStore { _ in RuleEditorLoader(ruleId: target.ruleId) }
+        WithSettingsStore { _ in RuleEditorLoader(ruleId: target.ruleId, quickStep: target.quickStep == true) }
     }
 }
 
 private struct RuleEditorLoader: View {
     var ruleId: ID?
+    var quickStep = false
     @Environment(SettingsStore.self) private var store
     @State private var state: SettingsLoad<(Rule?, RuleSettings?)> = .loading
 
@@ -32,7 +35,7 @@ private struct RuleEditorLoader: View {
             switch state {
             case .loading: SettingsPaneLoading().frame(minWidth: 900, minHeight: 640)
             case .failed(let m): SettingsLoadFailed(message: m) { await load() }.frame(minWidth: 600, minHeight: 400)
-            case .loaded(let (rule, settings)): RuleEditorView(rule: rule, settings: settings)
+            case .loaded(let (rule, settings)): RuleEditorView(rule: rule, settings: settings, quickStep: quickStep)
             }
         }
         .task { await load() }
@@ -56,6 +59,7 @@ private struct RuleEditorLoader: View {
 struct RuleEditorView: View {
     var rule: Rule?
     var settings: RuleSettings?
+    var quickStep = false
 
     @Environment(SettingsStore.self) private var store
     @Environment(AppSession.self) private var session
@@ -107,7 +111,7 @@ struct RuleEditorView: View {
         .onAppear {
             guard !started else { return }
             started = true
-            if let rule { d = RuleDraft(rule: rule); advanced = !rule.query.trimmingCharacters(in: .whitespaces).isEmpty }
+            if let rule { d = RuleDraft(rule: rule); advanced = !rule.query.trimmingCharacters(in: .whitespaces).isEmpty } else if quickStep { d = .newQuickStep() }
         }
     }
 
@@ -124,7 +128,7 @@ struct RuleEditorView: View {
                         Text("Test").tag(RuleMode.test)
                     }
                     .pickerStyle(.segmented)
-                    Text(d.mode == .live ? "Steps run on new mail." : "Nothing is changed or sent. Each step is written to the activity log as simulated.")
+                    Text(d.mode == .live ? (d.trigger == .newMail ? "Steps run on new mail." : "Steps run when the rule runs.") : "Nothing is changed or sent. Each step is written to the activity log as simulated.")
                         .font(.callout).foregroundStyle(.secondary)
                     if d.hasSendingStep && d.mode == .test {
                         callout(String(localized: "This rule sends mail, so it starts in Test. Check the activity log for a few days, then switch it to Live."), warn: false)
@@ -136,15 +140,20 @@ struct RuleEditorView: View {
                         mailboxChips
                     }
                 } footer: {
-                    Text("Rules run on your Hub for every new message, even when all your devices are off.").foregroundStyle(.secondary)
+                    Text("Rules run on your Hub, even when all your devices are off.").foregroundStyle(.secondary)
                 }
+
+                RuleTriggerSection(d: $d, errors: errors, folders: periodicFolders, onEdit: { serverErrors = [:]; saveError = nil })
 
                 Section {
                     conditionList(\.conditions, path: "conditions", rowLabel: String(localized: "Condition"), addLabel: String(localized: "Add a Condition"))
                     SettingsFieldError(message: errors["conditions"])
+                    if d.trigger == .manual && d.conditions.isEmpty && d.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text("No conditions: a Quick Step runs on whatever you pick.").font(.caption).foregroundStyle(.secondary)
+                    }
                 } header: {
                     HStack {
-                        Text("When")
+                        Text("If")
                         Spacer()
                         if d.conditions.count > 1 {
                             Picker("Which conditions must match", selection: bind(\.match)) {
@@ -182,6 +191,7 @@ struct RuleEditorView: View {
                     ForEach(Array(d.then.enumerated()), id: \.element.key) { i, item in
                         RuleStepRow(item: item, index: i, count: d.then.count, errors: errors,
                                     retentionDays: settings?.custodyRetentionDays ?? 30,
+                                    skippedPeriodically: d.skippedPeriodically(item.value),
                                     onChange: { v in update { $0.then[i].value = v } },
                                     onRemove: { update { $0.then.remove(at: i) } },
                                     onMove: { by in update { $0.then.swapAt(i, i + by) } })
@@ -213,7 +223,9 @@ struct RuleEditorView: View {
                 Spacer()
                 if saving { ProgressView().controlSize(.small) }
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-                Button("Save and Apply to Mail I Already Have") { Task { await save(apply: true) } }.disabled(saving)
+                if d.trigger == .newMail {
+                    Button("Save and Apply to Mail I Already Have") { Task { await save(apply: true) } }.disabled(saving)
+                }
                 Button("Save") { Task { await save(apply: false) } }.keyboardShortcut("s", modifiers: .command).buttonStyle(.borderedProminent).disabled(saving)
             }
             .padding(.horizontal, 16)
@@ -229,6 +241,18 @@ struct RuleEditorView: View {
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background((warn ? Color.orange : Color.brand).opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// Folders a periodic rule can look in (the rule's mailboxes, or all).
+    private var periodicFolders: [(Folder, String)] {
+        let all = session.store?.folders ?? []
+        return all.filter { d.mailboxIds.isEmpty || d.mailboxIds.contains($0.mailboxId) }
+            .filter { ![.drafts, .all, .starred, .important].contains($0.role) }
+            .map { f in
+                let mb = store.mailboxes.first { $0.id == f.mailboxId }?.email ?? ""
+                return (f, store.mailboxes.count > 1 ? "\(f.path) (\(mb))" : f.path)
+            }
+            .sorted { $0.1.localizedStandardCompare($1.1) == .orderedAscending }
     }
 
     private var mailboxChips: some View {
@@ -486,8 +510,36 @@ private struct RuleConditionRow: View {
             SettingsTimeField(value: from) { onChange(.receivedTime(days: days, from: $0, to: to)) }
             Text("to").foregroundStyle(.secondary)
             SettingsTimeField(value: to) { onChange(.receivedTime(days: days, from: from, to: $0)) }
+        case let .age(op, count, unit):
+            Picker("Older or newer", selection: Binding(get: { op }, set: { onChange(.age(op: $0, count: count, unit: unit)) })) {
+                ForEach(RuleAgeOp.allCases, id: \.self) { Text(RuleWords.ageOp($0)).tag($0) }
+            }
+            .labelsHidden().fixedSize()
+            TextField("How many", value: Binding(get: { count }, set: { onChange(.age(op: op, count: $0, unit: unit)) }), format: .number)
+                .labelsHidden().frame(width: 60)
+            Picker("Unit", selection: Binding(get: { unit }, set: { onChange(.age(op: op, count: count, unit: $0)) })) {
+                ForEach(RuleAgeUnit.allCases, id: \.self) { Text(RuleWords.ageUnit($0)).tag($0) }
+            }
+            .labelsHidden().fixedSize()
+        case let .dateRange(from, to):
+            dayField(String(localized: "From"), from) { onChange(.dateRange(from: $0, to: to)) }
+            dayField(String(localized: "To"), to) { onChange(.dateRange(from: from, to: $0)) }
         case .unknown:
             Text("A condition this app doesn't know yet. It is kept as it is.").foregroundStyle(.secondary)
+        }
+    }
+
+    /// An optional day: a checkbox and a date picker.
+    private func dayField(_ label: String, _ value: String?, _ set: @escaping (String?) -> Void) -> some View {
+        HStack(spacing: 4) {
+            Toggle(label, isOn: Binding(get: { value != nil }, set: { set($0 ? RuleDay.string(.now) : nil) }))
+                .toggleStyle(.checkbox)
+            if let value {
+                DatePicker(label, selection: Binding(get: { RuleDay.date(value) ?? .now }, set: { set(RuleDay.string($0)) }), displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.field)
+                    .fixedSize()
+            }
         }
     }
 
@@ -533,6 +585,7 @@ private struct RuleStepRow: View {
     var count: Int
     var errors: RuleDraft.FieldErrors
     var retentionDays: Int
+    var skippedPeriodically = false
     var onChange: (RuleThen) -> Void
     var onRemove: () -> Void
     var onMove: (Int) -> Void
@@ -562,6 +615,10 @@ private struct RuleStepRow: View {
                     .help("Remove \(item.value.type.label)")
             }
             extra
+            if skippedPeriodically {
+                Label("Doesn't run periodically: it runs only on new mail and when you run the rule on a selection.", systemImage: "clock.badge.xmark")
+                    .font(.caption).foregroundStyle(.orange)
+            }
             SettingsFieldError(message: RuleDraft.error(errors, at: p))
         }
         .padding(.vertical, 2)

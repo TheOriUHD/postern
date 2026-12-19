@@ -41,6 +41,16 @@
         }
       }
     },
+    " (simulated, the rule is in Test mode)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (simuliert, die Regel ist im Testmodus)"
+          }
+        }
+      }
+    },
     " Trying again %@." : {
       "localizations" : {
         "de" : {
@@ -101,6 +111,16 @@
         }
       }
     },
+    "%@ (⌃⌘%lld)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (⌃⌘%2$lld)"
+          }
+        }
+      }
+    },
     "%@ by %@" : {
       "localizations" : {
         "de" : {
@@ -147,6 +167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ kann nicht mehr zum Anmelden verwendet werden."
+          }
+        }
+      }
+    },
+    "%@ didn't run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wurde nicht ausgeführt: %2$@"
           }
         }
       }
@@ -391,12 +421,42 @@
         }
       }
     },
+    "%@, all day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, ganztägig"
+          }
+        }
+      }
+    },
     "%@: %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@: done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: erledigt"
+          }
+        }
+      }
+    },
+    "%@: simulated (Test mode)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: simuliert (Testmodus)"
           }
         }
       }
@@ -521,6 +581,26 @@
         }
       }
     },
+    "%lld folders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Ordner"
+          }
+        }
+      }
+    },
+    "%lld h" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Std."
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "localizations" : {
         "en" : {
@@ -611,6 +691,16 @@
         }
       }
     },
+    "%lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Min."
+          }
+        }
+      }
+    },
     "%lld minutes" : {
       "localizations" : {
         "en" : {
@@ -661,6 +751,16 @@
         }
       }
     },
+    "%lld rules" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Regeln"
+          }
+        }
+      }
+    },
     "%lld seconds" : {
       "localizations" : {
         "de" : {
@@ -677,6 +777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ausgewählt"
+          }
+        }
+      }
+    },
+    "%lld times" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-mal"
           }
         }
       }
@@ -831,6 +941,16 @@
         }
       }
     },
+    "1 day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Tag"
+          }
+        }
+      }
+    },
     "1 draft" : {
       "localizations" : {
         "de" : {
@@ -881,6 +1001,16 @@
         }
       }
     },
+    "1 rule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Regel"
+          }
+        }
+      }
+    },
     "1 tracker blocked" : {
       "localizations" : {
         "de" : {
@@ -897,6 +1027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 Versuch"
+          }
+        }
+      }
+    },
+    "1 week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Woche"
           }
         }
       }
@@ -971,6 +1111,16 @@
         }
       }
     },
+    "A note for the organizer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Notiz für die Organisation"
+          }
+        }
+      }
+    },
     "Above the quoted text" : {
       "localizations" : {
         "de" : {
@@ -1001,6 +1151,16 @@
         }
       }
     },
+    "Add a Note" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz hinzufügen"
+          }
+        }
+      }
+    },
     "Add a logo, a photo or your handwritten signature" : {
       "localizations" : {
         "de" : {
@@ -1011,12 +1171,122 @@
         }
       }
     },
+    "Add a note" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz hinzufügen"
+          }
+        }
+      }
+    },
     "Add a signature" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signatur hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Kalender hinzufügen"
+          }
+        }
+      }
+    },
+    "Added to your calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu deinem Kalender hinzugefügt"
+          }
+        }
+      }
+    },
+    "After I send mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachdem ich eine Mail sende"
+          }
+        }
+      }
+    },
+    "Age" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alter"
+          }
+        }
+      }
+    },
+    "Allow Postern to Change Mailbox Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern erlauben, Postfacheinstellungen zu ändern"
+          }
+        }
+      }
+    },
+    "Allow Postern to Read Them" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern erlauben, sie zu lesen"
+          }
+        }
+      }
+    },
+    "Also set %lld signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch %lld Signaturen setzen"
+          }
+        }
+      }
+    },
+    "Also set 1 signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch 1 Signatur setzen"
+          }
+        }
+      }
+    },
+    "An automatic reply while you're away. It runs at your mail provider where it can, so it answers even when Postern is closed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine automatische Antwort, während du weg bist. Sie läuft wo möglich bei deinem Mail-Anbieter und antwortet so auch, wenn Postern geschlossen ist."
+          }
+        }
+      }
+    },
+    "Answered: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geantwortet: %@"
           }
         }
       }
@@ -1071,6 +1341,56 @@
         }
       }
     },
+    "Bring your filters from Gmail, Thunderbird or a Sieve script, and your Thunderbird signatures. Imported rules start in Test mode, so you can check what they would do first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimm deine Filter aus Gmail, Thunderbird oder einem Sieve-Skript und deine Thunderbird-Signaturen. Importierte Regeln starten im Testmodus, damit du erst prüfen kannst, was sie tun würden."
+          }
+        }
+      }
+    },
+    "Bring your filters from Gmail, Thunderbird or a Sieve script." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimm deine Filter aus Gmail, Thunderbird oder einem Sieve-Skript."
+          }
+        }
+      }
+    },
+    "Busy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschäftigt"
+          }
+        }
+      }
+    },
+    "Can't go" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absagen"
+          }
+        }
+      }
+    },
+    "Choose File…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei auswählen …"
+          }
+        }
+      }
+    },
     "Choose a logo or photo for your signature." : {
       "localizations" : {
         "de" : {
@@ -1091,12 +1411,102 @@
         }
       }
     },
+    "Choose mailFilters.xml, a Sieve script, msgFilterRules.dat or prefs.js" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle mailFilters.xml, ein Sieve-Skript, msgFilterRules.dat oder prefs.js"
+          }
+        }
+      }
+    },
+    "Conflicts with: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschneidet sich mit: %@"
+          }
+        }
+      }
+    },
+    "Connect Calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalender verbinden"
+          }
+        }
+      }
+    },
+    "Couldn't connect the calendar: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Kalender konnte nicht verbunden werden: %@"
+          }
+        }
+      }
+    },
+    "Date received" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfangsdatum"
+          }
+        }
+      }
+    },
+    "Delete for good" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endgültig löschen"
+          }
+        }
+      }
+    },
     "Delete this signature" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Signatur löschen"
+          }
+        }
+      }
+    },
+    "Didn't run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht ausgeführt: %@"
+          }
+        }
+      }
+    },
+    "Doesn't run periodically: it runs only on new mail and when you run the rule on a selection." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft nicht regelmäßig: nur bei neuen Mails und wenn du die Regel auf eine Auswahl anwendest."
+          }
+        }
+      }
+    },
+    "Don't Send a Response" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Antwort senden"
           }
         }
       }
@@ -1151,12 +1561,192 @@
         }
       }
     },
+    "Each new message is checked as it arrives." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede neue Nachricht wird beim Eintreffen geprüft."
+          }
+        }
+      }
+    },
+    "End" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ende"
+          }
+        }
+      }
+    },
+    "End at" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet am"
+          }
+        }
+      }
+    },
+    "Ends" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet"
+          }
+        }
+      }
+    },
+    "Enter a number between 1 and 1,000." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine Zahl zwischen 1 und 1.000 ein."
+          }
+        }
+      }
+    },
+    "Every" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
+          }
+        }
+      }
+    },
+    "Every %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %@"
+          }
+        }
+      }
+    },
+    "Every %lld days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Tage"
+          }
+        }
+      }
+    },
+    "Every %lld months" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Monate"
+          }
+        }
+      }
+    },
+    "Every %lld weeks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Wochen"
+          }
+        }
+      }
+    },
+    "Every %lld years" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Jahre"
+          }
+        }
+      }
+    },
+    "Every day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Tag"
+          }
+        }
+      }
+    },
+    "Every month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Monat"
+          }
+        }
+      }
+    },
+    "Every so often" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regelmäßig"
+          }
+        }
+      }
+    },
+    "Every week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Woche"
+          }
+        }
+      }
+    },
+    "Every year" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Jahr"
+          }
+        }
+      }
+    },
+    "File" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei"
+          }
+        }
+      }
+    },
     "For all your devices. This computer can use another language below." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für alle deine Geräte. Dieser Computer kann unten eine andere Sprache nutzen."
+          }
+        }
+      }
+    },
+    "For mailbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Postfach"
           }
         }
       }
@@ -1181,6 +1771,36 @@
         }
       }
     },
+    "Gmail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail"
+          }
+        }
+      }
+    },
+    "Gmail filters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail-Filter"
+          }
+        }
+      }
+    },
+    "Good to know" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gut zu wissen"
+          }
+        }
+      }
+    },
     "Handwritten signature" : {
       "localizations" : {
         "de" : {
@@ -1191,12 +1811,142 @@
         }
       }
     },
+    "Hide Note" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz ausblenden"
+          }
+        }
+      }
+    },
+    "How many" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viele"
+          }
+        }
+      }
+    },
+    "Icon" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol"
+          }
+        }
+      }
+    },
+    "If" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn"
+          }
+        }
+      }
+    },
+    "Import %lld Rules" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Regeln importieren"
+          }
+        }
+      }
+    },
+    "Import 1 Rule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Regel importieren"
+          }
+        }
+      }
+    },
+    "Import Rules…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regeln importieren …"
+          }
+        }
+      }
+    },
+    "Imported %lld rules." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Regeln importiert."
+          }
+        }
+      }
+    },
+    "Imported 1 rule." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Regel importiert."
+          }
+        }
+      }
+    },
+    "Imported rules start in Test mode. Check Rule Activity, then switch them to Live." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importierte Regeln starten im Testmodus. Prüfe die Regelaktivität und schalte sie dann auf Live."
+          }
+        }
+      }
+    },
+    "In folders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Ordnern"
+          }
+        }
+      }
+    },
     "In replies, put the signature" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In Antworten steht die Signatur"
+          }
+        }
+      }
+    },
+    "In your calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deinem Kalender"
+          }
+        }
+      }
+    },
+    "Include subfolders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterordner einbeziehen"
           }
         }
       }
@@ -1221,6 +1971,36 @@
         }
       }
     },
+    "It wasn't in your calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es war nicht in deinem Kalender"
+          }
+        }
+      }
+    },
+    "It wasn't removed: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nicht entfernt: %@"
+          }
+        }
+      }
+    },
+    "It's already in your calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist schon in deinem Kalender"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "de" : {
@@ -1241,12 +2021,352 @@
         }
       }
     },
+    "Let Postern answer in your %@ calendar and show conflicts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern in deinem %@-Kalender antworten und Überschneidungen zeigen lassen"
+          }
+        }
+      }
+    },
+    "Looks at the mail already in these folders each time, like applying the rule by hand. Steps that send mail, call a web address or delete for good don't run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieht sich jedes Mal die Mails an, die schon in diesen Ordnern liegen, als würdest du die Regel von Hand anwenden. Schritte, die Mails senden, eine Webadresse aufrufen oder endgültig löschen, laufen nicht."
+          }
+        }
+      }
+    },
+    "Manage at %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei %@ verwalten"
+          }
+        }
+      }
+    },
+    "Message for people outside my organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht für Personen außerhalb meiner Organisation"
+          }
+        }
+      }
+    },
+    "More ways to answer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Antwortmöglichkeiten"
+          }
+        }
+      }
+    },
+    "New Quick Step…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Schnellaktion …"
+          }
+        }
+      }
+    },
+    "New time proposed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Zeit vorgeschlagen"
+          }
+        }
+      }
+    },
+    "Newer than %lld %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer als %1$lld %2$@"
+          }
+        }
+      }
+    },
+    "No Quick Steps yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Schnellaktionen"
+          }
+        }
+      }
+    },
+    "No conditions: a Quick Step runs on whatever you pick." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Bedingungen: Eine Schnellaktion läuft auf allem, was du auswählst."
+          }
+        }
+      }
+    },
+    "No conflicts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Überschneidungen"
+          }
+        }
+      }
+    },
+    "No reply was sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Antwort gesendet"
+          }
+        }
+      }
+    },
+    "No rules in this file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Regeln in dieser Datei."
+          }
+        }
+      }
+    },
     "No signatures yet. Add one with +." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch keine Signaturen. Füge eine mit + hinzu."
+          }
+        }
+      }
+    },
+    "None chosen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine ausgewählt"
+          }
+        }
+      }
+    },
+    "Not imported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht importiert"
+          }
+        }
+      }
+    },
+    "Not sent: you chose not to send a response." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Du hast gewählt, keine Antwort zu senden."
+          }
+        }
+      }
+    },
+    "Older or newer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älter oder neuer"
+          }
+        }
+      }
+    },
+    "Older than %lld %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älter als %1$lld %2$@"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An"
+          }
+        }
+      }
+    },
+    "One occurrence" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Termin der Serie"
+          }
+        }
+      }
+    },
+    "Only addresses that don't have a signature yet get one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Adressen, die noch keine Signatur haben, bekommen eine."
+          }
+        }
+      }
+    },
+    "Only people in my contacts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Personen in meinen Kontakten"
+          }
+        }
+      }
+    },
+    "Only people in my organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Personen in meiner Organisation"
+          }
+        }
+      }
+    },
+    "Only when I run it (Quick Step)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wenn ich sie ausführe (Schnellaktion)"
+          }
+        }
+      }
+    },
+    "Open Rule Activity" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regelaktivität öffnen"
+          }
+        }
+      }
+    },
+    "Open Rules" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regeln öffnen"
+          }
+        }
+      }
+    },
+    "Out of Office" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abwesenheitsnotiz"
+          }
+        }
+      }
+    },
+    "Out of office" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abwesend"
+          }
+        }
+      }
+    },
+    "Out of office is off for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abwesenheitsnotiz für %@ ist aus"
+          }
+        }
+      }
+    },
+    "Out of office is on for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abwesenheitsnotiz für %@ ist an"
+          }
+        }
+      }
+    },
+    "Out of office is on for %@ until %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abwesenheitsnotiz für %1$@ ist an bis %2$@"
+          }
+        }
+      }
+    },
+    "Out of office wasn't turned off: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Abwesenheitsnotiz wurde nicht ausgeschaltet: %@"
+          }
+        }
+      }
+    },
+    "Pick a mailbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Postfach"
+          }
+        }
+      }
+    },
+    "Pick a start or an end date." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Start- oder Enddatum."
           }
         }
       }
@@ -1261,12 +2381,182 @@
         }
       }
     },
+    "Postern can't use your calendar. Allow it in System Settings → Privacy & Security → Calendars." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern kann deinen Kalender nicht nutzen. Erlaube es in den Systemeinstellungen → Datenschutz & Sicherheit → Kalender."
+          }
+        }
+      }
+    },
+    "Postern needs your permission to change this mailbox's settings at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern braucht deine Erlaubnis, die Einstellungen dieses Postfachs bei %@ zu ändern."
+          }
+        }
+      }
+    },
+    "Postern needs your permission to read them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postern braucht deine Erlaubnis, sie zu lesen."
+          }
+        }
+      }
+    },
+    "Postern's Hub answers for this mailbox (it has no out-of-office of its own)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hub von Postern antwortet für dieses Postfach (es hat keine eigene Abwesenheitsnotiz)"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau"
+          }
+        }
+      }
+    },
+    "Propose" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlagen"
+          }
+        }
+      }
+    },
+    "Propose New Time…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Zeit vorschlagen …"
+          }
+        }
+      }
+    },
+    "Propose new time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Zeit vorschlagen"
+          }
+        }
+      }
+    },
+    "Quick Step" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellaktion"
+          }
+        }
+      }
+    },
+    "Quick Step: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellaktion: %@"
+          }
+        }
+      }
+    },
+    "Quick Steps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellaktionen"
+          }
+        }
+      }
+    },
+    "Ran on %lld conversations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %lld Konversationen ausgeführt"
+          }
+        }
+      }
+    },
+    "Ran on 1 conversation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 Konversation ausgeführt"
+          }
+        }
+      }
+    },
+    "Received %@ to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfangen %1$@ bis %2$@"
+          }
+        }
+      }
+    },
+    "Received on or after %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfangen am oder nach dem %@"
+          }
+        }
+      }
+    },
+    "Received on or before %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfangen am oder vor dem %@"
+          }
+        }
+      }
+    },
     "Remove Picture" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bild entfernen"
+          }
+        }
+      }
+    },
+    "Remove from Calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Kalender entfernen"
           }
         }
       }
@@ -1341,6 +2631,126 @@
         }
       }
     },
+    "Removed from your calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem Kalender entfernt"
+          }
+        }
+      }
+    },
+    "Repeats" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederholt sich"
+          }
+        }
+      }
+    },
+    "Rules run on your Hub, even when all your devices are off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regeln laufen auf deinem Hub, auch wenn alle deine Geräte aus sind."
+          }
+        }
+      }
+    },
+    "Run" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausführen"
+          }
+        }
+      }
+    },
+    "Run on Folder…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Ordner anwenden …"
+          }
+        }
+      }
+    },
+    "Run “%@” on a folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ auf einen Ordner anwenden"
+          }
+        }
+      }
+    },
+    "Runs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft"
+          }
+        }
+      }
+    },
+    "Runs at Gmail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft bei Gmail"
+          }
+        }
+      }
+    },
+    "Runs at Outlook" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft bei Outlook"
+          }
+        }
+      }
+    },
+    "Runs at your mail provider (Sieve)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft bei deinem Mail-Anbieter (Sieve)"
+          }
+        }
+      }
+    },
+    "Runs on your own mail after you send it (its copy in Sent). Rules that send, redirect or delete for good don't run here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf deinen eigenen Mails, nachdem du sie gesendet hast (ihre Kopie in „Gesendet“). Schritte, die senden, umleiten oder endgültig löschen, laufen hier nicht."
+          }
+        }
+      }
+    },
+    "Runs only when you start it: on the conversations you picked, from the toolbar, the Message menu or its shortcut, or on a whole folder with Run on Folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft nur, wenn du sie startest: auf den ausgewählten Konversationen über die Symbolleiste, das Menü „Nachricht“ oder den Kurzbefehl, oder auf einem ganzen Ordner mit „Auf Ordner anwenden“."
+          }
+        }
+      }
+    },
     "Same as your account" : {
       "localizations" : {
         "de" : {
@@ -1387,6 +2797,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Sent with your answer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird mit deiner Antwort gesendet."
+          }
+        }
+      }
+    },
+    "Server filters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverfilter"
+          }
+        }
+      }
+    },
+    "Settings → Filters and Blocked Addresses → Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen → Filter und blockierte Adressen → Exportieren"
+          }
+        }
+      }
+    },
+    "Show as a Quick Step" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Schnellaktion zeigen"
+          }
+        }
+      }
+    },
+    "Show in the toolbar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Symbolleiste zeigen"
+          }
+        }
+      }
+    },
+    "Sieve" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieve"
+          }
+        }
+      }
+    },
+    "Sieve script" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieve-Skript"
           }
         }
       }
@@ -1471,6 +2951,46 @@
         }
       }
     },
+    "Start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      }
+    },
+    "Start at" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnt am"
+          }
+        }
+      }
+    },
+    "Starts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnt"
+          }
+        }
+      }
+    },
+    "Steps run when the rule runs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schritte laufen, wenn die Regel läuft."
+          }
+        }
+      }
+    },
     "Still Subscribed" : {
       "localizations" : {
         "de" : {
@@ -1501,12 +3021,102 @@
         }
       }
     },
+    "Switching to Postern" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umstieg auf Postern"
+          }
+        }
+      }
+    },
+    "Switching to Postern: Import Rules…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umstieg auf Postern: Regeln importieren …"
+          }
+        }
+      }
+    },
     "Takes effect when you restart Postern." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gilt nach einem Neustart von Postern."
+          }
+        }
+      }
+    },
+    "The Hub sent an address that can't be opened." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hub hat eine Adresse gesendet, die sich nicht öffnen lässt."
+          }
+        }
+      }
+    },
+    "The automatic reply wasn't saved. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die automatische Antwort wurde nicht gespeichert. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The end has to be after the start." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ende muss nach dem Beginn liegen."
+          }
+        }
+      }
+    },
+    "The end is before the start." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ende liegt vor dem Beginn."
+          }
+        }
+      }
+    },
+    "The file is too big: 2 MB at most" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ist zu groß: höchstens 2 MB"
+          }
+        }
+      }
+    },
+    "The file wasn't imported. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei wurde nicht importiert. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The new time wasn't proposed: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neue Zeit wurde nicht vorgeschlagen: %@"
           }
         }
       }
@@ -1531,6 +3141,36 @@
         }
       }
     },
+    "The rule checks the mail already in the folder (the newest 10,000 messages) and does its steps where it matches. Steps that send mail, call a web address or delete for good don't run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Regel prüft die Mails, die schon im Ordner liegen (die neuesten 10.000 Nachrichten), und führt ihre Schritte aus, wo sie passt. Schritte, die Mails senden, eine Webadresse aufrufen oder endgültig löschen, laufen nicht."
+          }
+        }
+      }
+    },
+    "The rule didn't run. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Regel wurde nicht ausgeführt. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The rule is in Test: nothing is changed, the activity log shows what it would do." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Regel ist im Testmodus: Es wird nichts geändert, das Aktivitätsprotokoll zeigt, was sie tun würde."
+          }
+        }
+      }
+    },
     "The signatures weren't saved. Try again." : {
       "localizations" : {
         "de" : {
@@ -1547,6 +3187,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Text der Vorlage"
+          }
+        }
+      }
+    },
+    "There's no calendar to add the event to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keinen Kalender, in den der Termin eingetragen werden kann."
+          }
+        }
+      }
+    },
+    "There's nothing to undo. See Rule Activity in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt nichts zu widerrufen. Sieh dir die Regelaktivität in den Einstellungen an."
+          }
+        }
+      }
+    },
+    "This file can't be read as text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei kann nicht als Text gelesen werden."
           }
         }
       }
@@ -1591,12 +3261,82 @@
         }
       }
     },
+    "This mailbox also has %lld server filters (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Postfach hat außerdem %1$lld Serverfilter (%2$@)"
+          }
+        }
+      }
+    },
+    "This mailbox also has 1 server filter (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Postfach hat außerdem 1 Serverfilter (%@)"
+          }
+        }
+      }
+    },
     "This sender offers no way to unsubscribe. Block it instead." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "Thunderbird" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderbird"
+          }
+        }
+      }
+    },
+    "Thunderbird filters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderbird-Filter"
+          }
+        }
+      }
+    },
+    "Thunderbird signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderbird-Signaturen"
+          }
+        }
+      }
+    },
+    "Unit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheit"
+          }
+        }
+      }
+    },
+    "Unnamed filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter ohne Namen"
           }
         }
       }
@@ -1841,6 +3581,16 @@
         }
       }
     },
+    "Updated your calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kalender wurde aktualisiert"
+          }
+        }
+      }
+    },
     "Upload a Scan of Your Signature…" : {
       "localizations" : {
         "de" : {
@@ -1857,6 +3607,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stattdessen ein Bild hochladen …"
+          }
+        }
+      }
+    },
+    "Use at most 20,000 characters for the message." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende höchstens 20.000 Zeichen für die Nachricht."
+          }
+        }
+      }
+    },
+    "Use at most 300 characters for the subject." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende höchstens 300 Zeichen für den Betreff."
+          }
+        }
+      }
+    },
+    "When mail arrives" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Mails eintreffen"
+          }
+        }
+      }
+    },
+    "Where to find the file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo du die Datei findest"
+          }
+        }
+      }
+    },
+    "Write the message people get." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreib die Nachricht, die andere bekommen."
           }
         }
       }
@@ -17481,6 +19281,56 @@
         }
       }
     },
+    "Your answer wasn't sent: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Antwort wurde nicht gesendet: %@"
+          }
+        }
+      }
+    },
+    "Your calendar wasn't updated" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kalender wurde nicht aktualisiert"
+          }
+        }
+      }
+    },
+    "Your mail provider runs these before Postern sees the mail. Change them at the provider." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Mail-Anbieter führt sie aus, bevor Postern die Mail sieht. Ändere sie beim Anbieter."
+          }
+        }
+      }
+    },
+    "Your profile folder → ImapMail/<server>/msgFilterRules.dat, and prefs.js for signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Profilordner → ImapMail/<Server>/msgFilterRules.dat, und prefs.js für Signaturen"
+          }
+        }
+      }
+    },
+    "Your provider's filter page → Download or Export (.sieve, .siv, .txt)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Filterseite deines Anbieters → Herunterladen oder Exportieren (.sieve, .siv, .txt)"
+          }
+        }
+      }
+    },
     "Your time zone (from your apps)" : {
       "localizations" : {
         "de" : {
@@ -17891,6 +19741,16 @@
         }
       }
     },
+    "hours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stunden"
+          }
+        }
+      }
+    },
     "http://ollama.local:11434/v1" : {
       "localizations" : {
         "de" : {
@@ -18141,6 +20001,16 @@
         }
       }
     },
+    "months" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monate"
+          }
+        }
+      }
+    },
     "my-mail-alerts" : {
       "localizations" : {
         "de" : {
@@ -18181,12 +20051,42 @@
         }
       }
     },
+    "newer than" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neuer als"
+          }
+        }
+      }
+    },
     "of your last %lld messages match. Nothing was changed." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "deiner letzten %lld Nachrichten passen. Es wurde nichts geändert."
+          }
+        }
+      }
+    },
+    "older than" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "älter als"
+          }
+        }
+      }
+    },
+    "on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "am %@"
           }
         }
       }
@@ -18392,12 +20292,42 @@
         }
       }
     },
+    "until %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bis %@"
+          }
+        }
+      }
+    },
+    "weeks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochen"
+          }
+        }
+      }
+    },
     "you@example.com" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "du@example.com"
+          }
+        }
+      }
+    },
+    "your mail provider" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deinem Mail-Anbieter"
           }
         }
       }
@@ -18492,6 +20422,16 @@
         }
       }
     },
+    "“Older than” never matches mail as it arrives. Run the rule every so often, or only when you run it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Älter als“ passt nie auf Mails, die gerade eintreffen. Lass die Regel regelmäßig laufen oder nur, wenn du sie ausführst."
+          }
+        }
+      }
+    },
     "“Star” and “Remove star” can't be used together." : {
       "localizations" : {
         "de" : {
@@ -18518,6 +20458,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "↩"
+          }
+        }
+      }
+    },
+    "⌃⌘%lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃⌘%lld"
           }
         }
       }

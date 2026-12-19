@@ -4,8 +4,8 @@ import SwiftUI
 /// Every settings screen, grouped like the web app's settings (features/settings/sections.ts).
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case account, security, devices
-    case mailboxes, identities, spaces, tags, senders, splitInbox, templates
-    case rules, ruleActivity, captured, queue
+    case mailboxes, outOfOffice, identities, spaces, tags, senders, splitInbox, templates
+    case rules, ruleActivity, captured, queue, importRules
     case notifications, appearance, reading, shortcuts, ai, thisMac
     case hub
 
@@ -28,8 +28,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     var group: Group {
         switch self {
         case .account, .security, .devices: .you
-        case .mailboxes, .identities, .spaces, .tags, .senders, .splitInbox, .templates: .mail
-        case .rules, .ruleActivity, .captured, .queue: .rules
+        case .mailboxes, .outOfOffice, .identities, .spaces, .tags, .senders, .splitInbox, .templates: .mail
+        case .rules, .ruleActivity, .captured, .queue, .importRules: .rules
         case .notifications, .appearance, .reading, .shortcuts, .ai, .thisMac: .app
         case .hub: .hub
         }
@@ -41,6 +41,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .security: String(localized: "Security")
         case .devices: String(localized: "Devices")
         case .mailboxes: String(localized: "Mailboxes")
+        case .outOfOffice: String(localized: "Out of Office")
+        case .importRules: String(localized: "Switching to Postern")
         case .identities: String(localized: "Identities & Signatures")
         case .spaces: String(localized: "Spaces")
         case .tags: String(localized: "Tags")
@@ -67,6 +69,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .security: "lock.fill"
         case .devices: "laptopcomputer.and.iphone"
         case .mailboxes: "tray.2.fill"
+        case .outOfOffice: "airplane"
+        case .importRules: "square.and.arrow.down.fill"
         case .identities: "signature"
         case .spaces: "square.stack.3d.up.fill"
         case .tags: "tag.fill"
@@ -93,6 +97,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .security: .gray
         case .devices: .teal
         case .mailboxes: .brand
+        case .outOfOffice: .teal
+        case .importRules: .green
         case .identities: .indigo
         case .spaces: .purple
         case .tags: .orange
@@ -191,6 +197,8 @@ struct SettingsWindowContent: View {
             case .security: SecurityPane()
             case .devices: DevicesPane()
             case .mailboxes: MailboxesPane()
+            case .outOfOffice: OutOfOfficePane()
+            case .importRules: RuleImportPane()
             case .identities: IdentitiesPane()
             case .spaces: SpacesPane()
             case .tags: TagsPane()
