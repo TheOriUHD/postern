@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Settings;
 
@@ -58,10 +59,10 @@ public static class RuleModel
     /// <summary>The "Add a step" menu, grouped as in the web app.</summary>
     public static readonly (string Label, string[] Types)[] AddGroups =
     [
-        ("Move or remove", ["archive", "move", "copy", "spam", "delete", "capture"]),
-        ("Mark", ["markRead", "markUnread", "flag", "unflag", "addTag", "category"]),
-        ("Tell me or another service", ["notify", "notifyMessage", "webhook"]),
-        ("Send mail", ["redirect", "forward", "reply"]),
+        (Loc.Get("RuleGroup_AddMove"), ["archive", "move", "copy", "spam", "delete", "capture"]),
+        (Loc.Get("RuleGroup_AddMark"), ["markRead", "markUnread", "flag", "unflag", "addTag", "category"]),
+        (Loc.Get("RuleGroup_AddTell"), ["notify", "notifyMessage", "webhook"]),
+        (Loc.Get("RuleGroup_AddSend"), ["redirect", "forward", "reply"]),
     ];
 
     /// <summary>Hub-only steps: devices never run them while the Hub is away.</summary>
@@ -313,21 +314,21 @@ public static class RuleModel
     public static Dictionary<string, string> Problems(RuleDraft d)
     {
         var o = new Dictionary<string, string>();
-        if (d.Name.Trim().Length == 0) o["name"] = "Give the rule a name.";
-        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0) o["conditions"] = "Add a condition, or a search under Advanced.";
-        if (d.Conditions.Count > 20) o["conditions"] = "Use at most 20 conditions.";
-        if (d.Exceptions.Count > 20) o["exceptions"] = "Use at most 20 exceptions.";
+        if (d.Name.Trim().Length == 0) o["name"] = Loc.Get("Rule_NeedName");
+        if (d.Query.Trim().Length == 0 && d.Conditions.Count == 0) o["conditions"] = Loc.Get("Rule_NeedCondition");
+        if (d.Conditions.Count > 20) o["conditions"] = Loc.Get("Rule_TooManyConditions");
+        if (d.Exceptions.Count > 20) o["exceptions"] = Loc.Get("Rule_TooManyExceptions");
         foreach (var c in d.Conditions) ConditionProblems("conditions", c, o);
         foreach (var c in d.Exceptions) ConditionProblems("exceptions", c, o);
-        if (d.Then.Count == 0) o["then"] = "Add at least one step.";
-        else if (StepsFromDraft(d).Count > 10) o["then"] = "Use at most 10 of the newer steps.";
+        if (d.Then.Count == 0) o["then"] = Loc.Get("Rule_NeedStep");
+        else if (StepsFromDraft(d).Count > 10) o["then"] = Loc.Get("Rule_TooManySteps");
         foreach (var i in d.Then) ActionProblems(i, o);
         var terminals = d.Then.Where(i => IsTerminal(i.A)).ToList();
         var counted = terminals.Count(i => IsStep(i.A)) + (terminals.Any(i => IsLegacy(i.A)) ? 1 : 0);
-        if (counted > 1) o["then"] = $"Only one step can take the message out of its folder. Keep one of: {string.Join(", ", terminals.Select(i => ThenLabel(i.Type)))}.";
+        if (counted > 1) o["then"] = Loc.Format("Rule_OnlyOneTerminal", string.Join(", ", terminals.Select(i => ThenLabel(i.Type))));
         var types = d.Then.Select(i => i.Type).ToList();
-        if (types.Contains("markRead") && types.Contains("markUnread")) o["then"] = "“Mark as read” and “Mark as unread” can't be used together.";
-        if (types.Contains("flag") && types.Contains("unflag")) o["then"] = "“Star” and “Remove star” can't be used together.";
+        if (types.Contains("markRead") && types.Contains("markUnread")) o["then"] = Loc.Get("Rule_ReadConflict");
+        if (types.Contains("flag") && types.Contains("unflag")) o["then"] = Loc.Get("Rule_StarConflict");
         return o;
     }
 
@@ -357,33 +358,33 @@ public static class RuleModel
             case "text":
             {
                 var v = Str(c, "value");
-                if (v.Trim().Length == 0) o[p + ".value"] = "Enter something to look for.";
-                else if (v.Length > 500) o[p + ".value"] = "Use at most 500 characters.";
-                else if (Str(c, "op") == "regex" && !RegexOk(v)) o[p + ".value"] = "This pattern isn't valid.";
+                if (v.Trim().Length == 0) o[p + ".value"] = Loc.Get("Rule_NeedValue");
+                else if (v.Length > 500) o[p + ".value"] = Loc.Get("Rule_ValueTooLong");
+                else if (Str(c, "op") == "regex" && !RegexOk(v)) o[p + ".value"] = Loc.Get("Rule_BadPattern");
                 break;
             }
             case "header":
             {
-                if (Str(c, "name").Trim().Length == 0) o[p + ".name"] = "Enter a header name.";
+                if (Str(c, "name").Trim().Length == 0) o[p + ".name"] = Loc.Get("Rule_NeedHeaderName");
                 var op = Str(c, "op");
                 if (op is not ("exists" or "not_exists"))
                 {
                     var v = Str(c, "value");
-                    if (v.Trim().Length == 0) o[p + ".value"] = "Enter something to look for.";
-                    else if (op == "regex" && !RegexOk(v)) o[p + ".value"] = "This pattern isn't valid.";
+                    if (v.Trim().Length == 0) o[p + ".value"] = Loc.Get("Rule_NeedValue");
+                    else if (op == "regex" && !RegexOk(v)) o[p + ".value"] = Loc.Get("Rule_BadPattern");
                 }
                 break;
             }
             case "size":
             {
                 var kb = Num(c["kb"]) ?? double.NaN;
-                if (!(kb >= 1 && kb <= 1_000_000)) o[p + ".kb"] = "Enter a size between 1 and 1,000,000 KB.";
+                if (!(kb >= 1 && kb <= 1_000_000)) o[p + ".kb"] = Loc.Get("Rule_SizeRange");
                 break;
             }
             case "received_time":
-                if (IntList(c["days"]).Count == 0) o[p + ".days"] = "Pick at least one day.";
-                if (!TimeRe.IsMatch(Str(c, "from"))) o[p + ".from"] = "Enter a time.";
-                if (!TimeRe.IsMatch(Str(c, "to"))) o[p + ".to"] = "Enter a time.";
+                if (IntList(c["days"]).Count == 0) o[p + ".days"] = Loc.Get("Rule_NeedDay");
+                if (!TimeRe.IsMatch(Str(c, "from"))) o[p + ".from"] = Loc.Get("Rule_NeedTime");
+                if (!TimeRe.IsMatch(Str(c, "to"))) o[p + ".to"] = Loc.Get("Rule_NeedTime");
                 break;
         }
     }
@@ -398,27 +399,27 @@ public static class RuleModel
             case "forward":
             {
                 var to = StrList(a["to"]).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
-                if (to.Count == 0) o[p + ".to"] = "Add at least one address.";
-                else if (to.Count > 5) o[p + ".to"] = "Use at most 5 addresses.";
-                else if (to.FirstOrDefault(x => !SettingsValidation.IsValidEmail(x)) is { } bad) o[p + ".to"] = $"“{bad}” isn't an email address.";
+                if (to.Count == 0) o[p + ".to"] = Loc.Get("Rule_NeedAddress");
+                else if (to.Count > 5) o[p + ".to"] = Loc.Get("Rule_TooManyAddresses");
+                else if (to.FirstOrDefault(x => !SettingsValidation.IsValidEmail(x)) is { } bad) o[p + ".to"] = Loc.Format("Rule_BadEmail", bad);
                 break;
             }
             case "reply":
             {
                 var t = Str(a, "text");
-                if (t.Trim().Length == 0) o[p + ".text"] = "Write the reply.";
-                else if (t.Length > 10_000) o[p + ".text"] = "Use at most 10,000 characters.";
+                if (t.Trim().Length == 0) o[p + ".text"] = Loc.Get("Rule_NeedReplyText");
+                else if (t.Length > 10_000) o[p + ".text"] = Loc.Get("Rule_ReplyTooLong");
                 break;
             }
             case "webhook":
-                if (!UrlRe.IsMatch(Str(a, "url").Trim())) o[p + ".url"] = "Enter a web address that starts with https://";
+                if (!UrlRe.IsMatch(Str(a, "url").Trim())) o[p + ".url"] = Loc.Get("Rule_NeedUrl");
                 break;
             case "copy":
             case "move":
-                if (Str(a, "folderId").Length == 0) o[p + ".folderId"] = "Pick a folder.";
+                if (Str(a, "folderId").Length == 0) o[p + ".folderId"] = Loc.Get("Rule_NeedFolder");
                 break;
             case "addTag":
-                if (Str(a, "tagId").Length == 0) o[p + ".tagId"] = "Pick a tag.";
+                if (Str(a, "tagId").Length == 0) o[p + ".tagId"] = Loc.Get("Rule_NeedTag");
                 break;
         }
     }
@@ -465,70 +466,70 @@ public static class RuleModel
 
     // ───────────────────────────── words ──
 
-    public static readonly (string Value, string Label)[] AddressParts = [("from", "From"), ("to", "To"), ("cc", "Cc"), ("reply_to", "Reply-To"), ("any_recipient", "To or Cc")];
-    public static readonly (string Value, string Label)[] AddressOps = [("contains", "contains"), ("not_contains", "doesn't contain"), ("equals", "is"), ("domain", "is at domain"), ("regex", "matches pattern")];
-    public static readonly (string Value, string Label)[] TextParts = [("subject", "Subject"), ("body", "Message text"), ("attachment_name", "Attachment name")];
-    public static readonly (string Value, string Label)[] TextOps = [("contains", "contains"), ("not_contains", "doesn't contain"), ("equals", "is"), ("starts_with", "starts with"), ("ends_with", "ends with"), ("regex", "matches pattern")];
-    public static readonly (string Value, string Label)[] HeaderOps = [("exists", "is present"), ("not_exists", "is missing"), ("contains", "contains"), ("equals", "is"), ("regex", "matches pattern")];
-    public static readonly string[] Weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    public static readonly (string Value, string Label)[] AddressParts = [("from", Loc.Get("RulePart_From")), ("to", Loc.Get("RulePart_To")), ("cc", Loc.Get("RulePart_Cc")), ("reply_to", Loc.Get("RulePart_ReplyTo")), ("any_recipient", Loc.Get("RulePart_AnyRecipient"))];
+    public static readonly (string Value, string Label)[] AddressOps = [("contains", Loc.Get("RuleOp_Contains")), ("not_contains", Loc.Get("RuleOp_NotContains")), ("equals", Loc.Get("RuleOp_Equals")), ("domain", Loc.Get("RuleOp_Domain")), ("regex", Loc.Get("RuleOp_Regex"))];
+    public static readonly (string Value, string Label)[] TextParts = [("subject", Loc.Get("RulePart_Subject")), ("body", Loc.Get("RulePart_Body")), ("attachment_name", Loc.Get("RulePart_AttachmentName"))];
+    public static readonly (string Value, string Label)[] TextOps = [("contains", Loc.Get("RuleOp_Contains")), ("not_contains", Loc.Get("RuleOp_NotContains")), ("equals", Loc.Get("RuleOp_Equals")), ("starts_with", Loc.Get("RuleOp_StartsWith")), ("ends_with", Loc.Get("RuleOp_EndsWith")), ("regex", Loc.Get("RuleOp_Regex"))];
+    public static readonly (string Value, string Label)[] HeaderOps = [("exists", Loc.Get("RuleOp_Exists")), ("not_exists", Loc.Get("RuleOp_NotExists")), ("contains", Loc.Get("RuleOp_Contains")), ("equals", Loc.Get("RuleOp_Equals")), ("regex", Loc.Get("RuleOp_Regex"))];
+    public static readonly string[] Weekdays = [Loc.Get("Weekday_Sun"), Loc.Get("Weekday_Mon"), Loc.Get("Weekday_Tue"), Loc.Get("Weekday_Wed"), Loc.Get("Weekday_Thu"), Loc.Get("Weekday_Fri"), Loc.Get("Weekday_Sat")];
 
     public static string ConditionLabel(string kind) => kind switch
     {
-        "address" => "Address",
-        "text" => "Text",
-        "header" => "Header",
-        "has_attachments" => "Attachments",
-        "size" => "Size",
-        "received_time" => "Time received",
-        "is_reply" => "Is a reply",
-        "is_automated" => "Sent automatically",
+        "address" => Loc.Get("RuleCond_address"),
+        "text" => Loc.Get("RuleCond_text"),
+        "header" => Loc.Get("RuleCond_header"),
+        "has_attachments" => Loc.Get("RuleCond_has_attachments"),
+        "size" => Loc.Get("RuleCond_size"),
+        "received_time" => Loc.Get("RuleCond_received_time"),
+        "is_reply" => Loc.Get("RuleCond_is_reply"),
+        "is_automated" => Loc.Get("RuleCond_is_automated"),
         _ => kind,
     };
 
     /// <summary>The yes/no wording of a boolean condition.</summary>
     public static (string Yes, string No) YesNoWords(string kind) => kind switch
     {
-        "has_attachments" => ("Has attachments", "Has no attachments"),
-        "is_reply" => ("Is a reply", "Is not a reply"),
-        _ => ("Sent automatically (newsletters, notifications)", "Sent by a person"),
+        "has_attachments" => (Loc.Get("RuleYes_HasAttachments"), Loc.Get("RuleNo_HasAttachments")),
+        "is_reply" => (Loc.Get("RuleYes_IsReply"), Loc.Get("RuleNo_IsReply")),
+        _ => (Loc.Get("RuleYes_IsAutomated"), Loc.Get("RuleNo_IsAutomated")),
     };
 
     public static string ThenLabel(string type) => type switch
     {
-        "archive" => "Archive",
-        "move" => "Move to folder",
-        "copy" => "Copy to folder",
-        "trash" => "Move to Trash",
-        "spam" => "Move to Spam",
-        "delete" => "Delete",
-        "capture" => "Capture",
-        "markRead" => "Mark as read",
-        "markUnread" => "Mark as unread",
-        "flag" => "Star",
-        "unflag" => "Remove star",
-        "addTag" => "Tag",
-        "category" => "Inbox tab",
-        "notify" => "Notify me",
-        "notifyMessage" => "Send a notification",
-        "redirect" => "Redirect",
-        "forward" => "Forward",
-        "reply" => "Reply automatically",
-        "webhook" => "Call a web address",
+        "archive" => Loc.Get("RuleThen_archive"),
+        "move" => Loc.Get("RuleThen_move"),
+        "copy" => Loc.Get("RuleThen_copy"),
+        "trash" => Loc.Get("RuleThen_trash"),
+        "spam" => Loc.Get("RuleThen_spam"),
+        "delete" => Loc.Get("RuleThen_delete"),
+        "capture" => Loc.Get("RuleThen_capture"),
+        "markRead" => Loc.Get("RuleThen_markRead"),
+        "markUnread" => Loc.Get("RuleThen_markUnread"),
+        "flag" => Loc.Get("RuleThen_flag"),
+        "unflag" => Loc.Get("RuleThen_unflag"),
+        "addTag" => Loc.Get("RuleThen_addTag"),
+        "category" => Loc.Get("RuleThen_category"),
+        "notify" => Loc.Get("RuleThen_notify"),
+        "notifyMessage" => Loc.Get("RuleThen_notifyMessage"),
+        "redirect" => Loc.Get("RuleThen_redirect"),
+        "forward" => Loc.Get("RuleThen_forward"),
+        "reply" => Loc.Get("RuleThen_reply"),
+        "webhook" => Loc.Get("RuleThen_webhook"),
         _ => type,
     };
 
     public static string? ThenHint(string type) => type switch
     {
-        "archive" => "Skip the Inbox.",
-        "capture" => "Keep a copy on your Hub and take it out of the mailbox.",
-        "delete" => "Move to Trash, or delete for good.",
-        "redirect" => "Send it on unchanged, then take it out of the mailbox.",
-        "forward" => "Send a copy to someone else.",
-        "reply" => "Answer the sender with a fixed text.",
-        "webhook" => "Tell another service that mail arrived.",
-        "notifyMessage" => "A notification with your own text.",
-        "notify" => "Always or never notify for this mail.",
-        "category" => "Put it in an Inbox tab.",
+        "archive" => Loc.Get("RuleHint_archive"),
+        "capture" => Loc.Get("RuleHint_capture"),
+        "delete" => Loc.Get("RuleHint_delete"),
+        "redirect" => Loc.Get("RuleHint_redirect"),
+        "forward" => Loc.Get("RuleHint_forward"),
+        "reply" => Loc.Get("RuleHint_reply"),
+        "webhook" => Loc.Get("RuleHint_webhook"),
+        "notifyMessage" => Loc.Get("RuleHint_notifyMessage"),
+        "notify" => Loc.Get("RuleHint_notify"),
+        "category" => Loc.Get("RuleHint_category"),
         _ => null,
     };
 
@@ -537,7 +538,7 @@ public static class RuleModel
     /// <summary>One condition as a short phrase: "From is at domain “acme.com”".</summary>
     public static string ConditionText(JsonObject c)
     {
-        static string Q(string v) => $"“{v}”";
+        static string Q(string v) => Loc.Format("Rule_Quoted", v);
         switch (Str(c, "kind"))
         {
             case "address": return $"{Label(AddressParts, Str(c, "part"))} {Label(AddressOps, Str(c, "op"))} {Q(Str(c, "value"))}";
@@ -547,20 +548,20 @@ public static class RuleModel
                 var op = Str(c, "op");
                 return op is "exists" or "not_exists" ? $"{Str(c, "name")} {Label(HeaderOps, op)}" : $"{Str(c, "name")} {Label(HeaderOps, op)} {Q(Str(c, "value"))}";
             }
-            case "has_attachments": return Bool(c, "value", true) ? "Has attachments" : "Has no attachments";
+            case "has_attachments": return Bool(c, "value", true) ? Loc.Get("RuleYes_HasAttachments") : Loc.Get("RuleNo_HasAttachments");
             case "size":
             {
                 var kb = c["kb"]?.ToString() ?? "";
-                return Str(c, "op") == "gt" ? $"Larger than {kb} KB" : $"Smaller than {kb} KB";
+                return Loc.Format(Str(c, "op") == "gt" ? "RuleText_Larger" : "RuleText_Smaller", kb);
             }
             case "received_time":
             {
                 var days = IntList(c["days"]);
-                var dayText = days.Count == 7 ? "any day" : string.Join(", ", days.Where(x => x is >= 0 and <= 6).Select(x => Weekdays[x]));
-                return $"Received {dayText}, {Str(c, "from")} to {Str(c, "to")}";
+                var dayText = days.Count == 7 ? Loc.Get("RuleText_AnyDay") : string.Join(", ", days.Where(x => x is >= 0 and <= 6).Select(x => Weekdays[x]));
+                return Loc.Format("RuleText_Received", dayText, Str(c, "from"), Str(c, "to"));
             }
-            case "is_reply": return Bool(c, "value", true) ? "Is a reply" : "Is not a reply";
-            case "is_automated": return Bool(c, "value", true) ? "Sent automatically" : "Not sent automatically";
+            case "is_reply": return Bool(c, "value", true) ? Loc.Get("RuleYes_IsReply") : Loc.Get("RuleNo_IsReply");
+            case "is_automated": return Bool(c, "value", true) ? Loc.Get("RuleCond_is_automated") : Loc.Get("RuleCondText_NotAutomated");
             default: return Str(c, "kind");
         }
     }
@@ -568,7 +569,8 @@ public static class RuleModel
     private static string InPhrase(JsonObject c)
     {
         var s = ConditionText(c);
-        return Str(c, "kind") == "header" || s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+        // English phrases continue a sentence in lower case; German nouns keep their capital.
+        return Str(c, "kind") == "header" || s.Length == 0 || Loc.Culture.TwoLetterISOLanguageName != "en" ? s : char.ToLowerInvariant(s[0]) + s[1..];
     }
 
     /// <summary>The line under a rule in the list: what it matches.</summary>
@@ -577,20 +579,20 @@ public static class RuleModel
         var conds = ObjList(rule["conditions"]);
         var query = Str(rule, "query").Trim();
         var parts = new List<string>();
-        if (conds.Count > 0) parts.Add(string.Join(Str(rule, "match") == "any" ? " or " : " and ", conds.Select((c, i) => i == 0 ? ConditionText(c) : InPhrase(c))));
-        if (query.Length > 0) parts.Add(conds.Count > 0 ? $"search {query}" : query);
-        var s = string.Join(" and ", parts);
+        if (conds.Count > 0) parts.Add(string.Join(" " + Loc.Get(Str(rule, "match") == "any" ? "RuleText_Or" : "RuleText_And") + " ", conds.Select((c, i) => i == 0 ? ConditionText(c) : InPhrase(c))));
+        if (query.Length > 0) parts.Add(conds.Count > 0 ? Loc.Format("RuleText_Search", query) : query);
+        var s = string.Join(" " + Loc.Get("RuleText_And") + " ", parts);
         var ex = ObjList(rule["exceptions"]);
-        if (ex.Count > 0) s += ", except " + string.Join(" or ", ex.Select(InPhrase));
+        if (ex.Count > 0) s = Loc.Format("RuleText_Except", s, string.Join(" " + Loc.Get("RuleText_Or") + " ", ex.Select(InPhrase)));
         return s;
     }
 
     public static string OutcomeLabel(string outcome) => outcome switch
     {
-        "done" => "Done",
-        "simulated" => "Simulated",
-        "skipped" => "Skipped",
-        "failed" => "Failed",
+        "done" => Loc.Get("RuleOutcome_done"),
+        "simulated" => Loc.Get("RuleOutcome_simulated"),
+        "skipped" => Loc.Get("RuleOutcome_skipped"),
+        "failed" => Loc.Get("RuleOutcome_failed"),
         _ => outcome,
     };
 

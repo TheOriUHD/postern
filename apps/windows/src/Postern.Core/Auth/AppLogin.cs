@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Postern.Core.Json;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Auth;
 
@@ -60,7 +61,7 @@ public static partial class AppLogin
 
     /// <summary>"Postern on DESKTOP-1234".</summary>
     public static string DeviceName(string machineName) =>
-        "Postern on " + (string.IsNullOrWhiteSpace(machineName) ? "Windows" : machineName.Trim());
+        Loc.Format("Device_Name", string.IsNullOrWhiteSpace(machineName) ? "Windows" : machineName.Trim());
 
     /// <summary>postern://auth… (or the legacy mailclient://auth…), any casing of the scheme.</summary>
     public static bool IsAuthRedirect(string url) => AuthRedirectRegex().IsMatch(url);

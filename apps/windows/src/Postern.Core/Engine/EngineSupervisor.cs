@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Engine;
 
@@ -26,7 +27,7 @@ public sealed class EngineStartException(EngineFailureKind kind, string message,
 }
 
 /// <summary>The Hub revoked this computer (or its token is invalid); the engine has wiped its data.</summary>
-public sealed class EngineSignedOutException() : Exception("The Hub signed this computer out.");
+public sealed class EngineSignedOutException() : Exception(Loc.Get("Engine_SignedOut"));
 
 public sealed record EngineOptions
 {

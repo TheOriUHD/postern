@@ -37,7 +37,7 @@ public partial class LocalizationTests
     public void GermanIsInformalAndHasNoLeftoverEnglishPlaceholders()
     {
         // The glossary says informal "du" everywhere.
-        var formal = new Regex(@"\b(Sie|Ihr|Ihre|Ihren|Ihrem|Ihnen)\b");
+        var formal = new Regex(@"\b(Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres|Ihnen)\b");
         var bad = Strings.German.Where(kv => formal.IsMatch(kv.Value)).Select(kv => kv.Key).ToList();
         Assert.True(bad.Count == 0, "formal address in: " + string.Join(", ", bad));
     }

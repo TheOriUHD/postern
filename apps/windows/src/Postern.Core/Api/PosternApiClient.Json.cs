@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Postern.Core.Commands;
 using Postern.Core.Json;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Api;
 
@@ -28,7 +29,7 @@ public sealed partial class PosternApiClient
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "invalid_response", "Unexpected answer from the mail service.", e);
+            throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("Api_UnexpectedAnswer"), e);
         }
     }
 

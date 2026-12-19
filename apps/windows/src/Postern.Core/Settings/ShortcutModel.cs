@@ -1,3 +1,5 @@
+using Postern.Core.Localization;
+
 namespace Postern.Core.Settings;
 
 /// <summary>A keyboard shortcut action (web: lib/shortcuts.ts SHORTCUTS).</summary>
@@ -17,49 +19,49 @@ public static class ShortcutModel
 
     public static readonly IReadOnlyList<ShortcutDef> All =
     [
-        new("nav.next", "Next conversation", "Navigation", "j"),
-        new("nav.prev", "Previous conversation", "Navigation", "k"),
-        new("nav.open", "Open conversation", "Navigation", "o"),
-        new("nav.back", "Back to list", "Navigation", "u"),
-        new("nav.search", "Search", "Navigation", "/"),
-        new("select.toggle", "Select conversation", "Navigation", "x"),
-        new("select.all", "Select all", "Navigation", "mod+a"),
-        new("thread.archive", "Archive", "Conversation", "e"),
-        new("thread.trash", "Move to Trash", "Conversation", "#"),
-        new("thread.spam", "Report spam", "Conversation", "!"),
-        new("thread.star", "Star or unstar", "Conversation", "s"),
-        new("thread.snooze", "Snooze", "Conversation", "h"),
-        new("thread.followUp", "Set a follow-up", "Conversation", "shift+h"),
-        new("thread.pin", "Pin or unpin", "Conversation", "p"),
-        new("thread.mute", "Mute", "Conversation", "m"),
-        new("thread.move", "Move to folder", "Conversation", "v"),
-        new("thread.tag", "Tag", "Conversation", "l"),
-        new("thread.read", "Mark as read", "Conversation", "shift+i"),
-        new("thread.unread", "Mark as unread", "Conversation", "shift+u"),
-        new("app.undo", "Undo the last action", "Conversation", "z", Alt: ["mod+z"]),
-        new("thread.reply", "Reply", "Compose", "r"),
-        new("thread.replyAll", "Reply all", "Compose", "a"),
-        new("thread.forward", "Forward", "Compose", "f"),
-        new("compose.new", "New message", "Compose", "c"),
-        new("compose.send", "Send", "Compose", "mod+enter", Global: true, Rebindable: false),
-        new("go.inbox", "Go to Inbox", "Go to", "g i"),
-        new("go.starred", "Go to Starred", "Go to", "g s"),
-        new("go.snoozed", "Go to Snoozed", "Go to", "g z"),
-        new("go.sent", "Go to Sent", "Go to", "g t"),
-        new("go.drafts", "Go to Drafts", "Go to", "g d"),
-        new("go.archive", "Go to Archive", "Go to", "g e"),
-        new("go.all", "Go to All mail", "Go to", "g a"),
-        new("go.settings", "Open settings", "Go to", "g ,"),
-        new("app.palette", "Command palette", "App", "mod+k", Global: true),
-        new("app.help", "Keyboard shortcuts", "App", "?"),
-        new("app.sidebar", "Show or hide the sidebar", "App", "mod+.", Alt: ["mod+\\"]),
+        new("nav.next", Loc.Get("Shortcut_NavNext"), "Navigation", "j"),
+        new("nav.prev", Loc.Get("Shortcut_NavPrev"), "Navigation", "k"),
+        new("nav.open", Loc.Get("Shortcut_NavOpen"), "Navigation", "o"),
+        new("nav.back", Loc.Get("Shortcut_NavBack"), "Navigation", "u"),
+        new("nav.search", Loc.Get("Shortcut_NavSearch"), "Navigation", "/"),
+        new("select.toggle", Loc.Get("Shortcut_SelectToggle"), "Navigation", "x"),
+        new("select.all", Loc.Get("Shortcut_SelectAll"), "Navigation", "mod+a"),
+        new("thread.archive", Loc.Get("Shortcut_Archive"), "Conversation", "e"),
+        new("thread.trash", Loc.Get("Shortcut_Trash"), "Conversation", "#"),
+        new("thread.spam", Loc.Get("Shortcut_Spam"), "Conversation", "!"),
+        new("thread.star", Loc.Get("Shortcut_Star"), "Conversation", "s"),
+        new("thread.snooze", Loc.Get("Shortcut_Snooze"), "Conversation", "h"),
+        new("thread.followUp", Loc.Get("Shortcut_FollowUp"), "Conversation", "shift+h"),
+        new("thread.pin", Loc.Get("Shortcut_Pin"), "Conversation", "p"),
+        new("thread.mute", Loc.Get("Shortcut_Mute"), "Conversation", "m"),
+        new("thread.move", Loc.Get("Shortcut_Move"), "Conversation", "v"),
+        new("thread.tag", Loc.Get("Shortcut_Tag"), "Conversation", "l"),
+        new("thread.read", Loc.Get("Shortcut_MarkRead"), "Conversation", "shift+i"),
+        new("thread.unread", Loc.Get("Shortcut_MarkUnread"), "Conversation", "shift+u"),
+        new("app.undo", Loc.Get("Shortcut_Undo"), "Conversation", "z", Alt: ["mod+z"]),
+        new("thread.reply", Loc.Get("Shortcut_Reply"), "Compose", "r"),
+        new("thread.replyAll", Loc.Get("Shortcut_ReplyAll"), "Compose", "a"),
+        new("thread.forward", Loc.Get("Shortcut_Forward"), "Compose", "f"),
+        new("compose.new", Loc.Get("Shortcut_New"), "Compose", "c"),
+        new("compose.send", Loc.Get("Shortcut_Send"), "Compose", "mod+enter", Global: true, Rebindable: false),
+        new("go.inbox", Loc.Get("Shortcut_GoInbox"), "Go to", "g i"),
+        new("go.starred", Loc.Get("Shortcut_GoStarred"), "Go to", "g s"),
+        new("go.snoozed", Loc.Get("Shortcut_GoSnoozed"), "Go to", "g z"),
+        new("go.sent", Loc.Get("Shortcut_GoSent"), "Go to", "g t"),
+        new("go.drafts", Loc.Get("Shortcut_GoDrafts"), "Go to", "g d"),
+        new("go.archive", Loc.Get("Shortcut_GoArchive"), "Go to", "g e"),
+        new("go.all", Loc.Get("Shortcut_GoAll"), "Go to", "g a"),
+        new("go.settings", Loc.Get("Shortcut_GoSettings"), "Go to", "g ,"),
+        new("app.palette", Loc.Get("Shortcut_Palette"), "App", "mod+k", Global: true),
+        new("app.help", Loc.Get("Shortcut_Help"), "App", "?"),
+        new("app.sidebar", Loc.Get("Shortcut_Sidebar"), "App", "mod+.", Alt: ["mod+\\"]),
     ];
 
     /// <summary>Keys that always do the same thing and can't be changed.</summary>
     public static readonly IReadOnlyList<(string Id, string Label, string Group, string Keys)> Fixed =
     [
-        ("fixed.enter", "Open the highlighted conversation", "Navigation", "enter"),
-        ("fixed.esc", "Clear the selection, then close the conversation", "Navigation", "esc"),
+        ("fixed.enter", Loc.Get("Shortcut_FixedEnter"), "Navigation", "enter"),
+        ("fixed.esc", Loc.Get("Shortcut_FixedEsc"), "Navigation", "esc"),
     ];
 
     public static string[] Steps(string keys) => keys.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -108,6 +110,17 @@ public static class ShortcutModel
         return null;
     }
 
+    /// <summary>A group id ("Navigation", "Conversation", "Compose", "Go to", "App") as shown to people.</summary>
+    public static string GroupLabel(string group) => group switch
+    {
+        "Navigation" => Loc.Get("ShortcutGroup_Navigation"),
+        "Conversation" => Loc.Get("ShortcutGroup_Conversation"),
+        "Compose" => Loc.Get("ShortcutGroup_Compose"),
+        "Go to" => Loc.Get("ShortcutGroup_GoTo"),
+        "App" => Loc.Get("ShortcutGroup_App"),
+        _ => group,
+    };
+
     public static string Label(string id) =>
         All.FirstOrDefault(s => s.Id == id)?.Label ?? Fixed.FirstOrDefault(f => f.Id == id).Label ?? id;
 
@@ -146,9 +159,9 @@ public static class ShortcutModel
 
     private static readonly Dictionary<string, string> KeyLabels = new()
     {
-        ["mod"] = "Ctrl", ["shift"] = "Shift", ["alt"] = "Alt", ["enter"] = "Enter", ["esc"] = "Esc",
+        ["mod"] = Loc.Get("Key_Ctrl"), ["shift"] = Loc.Get("Key_Shift"), ["alt"] = Loc.Get("Key_Alt"), ["enter"] = Loc.Get("Key_Enter"), ["esc"] = Loc.Get("Key_Esc"),
         ["arrowup"] = "↑", ["arrowdown"] = "↓", ["arrowleft"] = "←", ["arrowright"] = "→",
-        ["backspace"] = "Backspace", ["delete"] = "Del", ["space"] = "Space",
+        ["backspace"] = Loc.Get("Key_Backspace"), ["delete"] = Loc.Get("Key_Del"), ["space"] = Loc.Get("Key_Space"),
     };
 
     /// <summary>Display tokens for a combo: "mod+k" → [["Ctrl","K"]]; "g i" → [["G"],["I"]].</summary>
@@ -160,5 +173,5 @@ public static class ShortcutModel
         })];
 
     /// <summary>"Ctrl+K", "G then I".</summary>
-    public static string Display(string keys) => string.Join(" then ", Format(keys).Select(s => string.Join('+', s)));
+    public static string Display(string keys) => string.Join(" " + Loc.Get("Shortcut_Then") + " ", Format(keys).Select(s => string.Join('+', s)));
 }

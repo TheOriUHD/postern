@@ -4,6 +4,7 @@ using System.Text.Json;
 using Postern.Core.Auth;
 using Postern.Core.Json;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Api;
 
@@ -33,7 +34,7 @@ public sealed class HubClient(HttpClient http)
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "not_a_hub", "This address answers, but it is not a Postern Hub.", e);
+            throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Get("HubApi_NotAHub"), e);
         }
     }
 
@@ -58,10 +59,10 @@ public sealed class HubClient(HttpClient http)
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "invalid_response", "Your Hub answered, but not with a sign-in.", e);
+            throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("HubApi_NoSignIn"), e);
         }
         if (auth is null || string.IsNullOrEmpty(auth.Token))
-            throw new PosternApiException(res.StatusCode, "invalid_response", "Your Hub answered, but without a sign-in for this computer. Update your Hub and try again.");
+            throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("HubApi_NoDeviceSignIn"));
         // The headers in the answer win; the ones from the redirect were needed to get here at all.
         return auth with { EdgeHeaders = EdgeHeaders.Usable(auth.EdgeHeaders) ?? EdgeHeaders.Usable(redirectEdgeHeaders) };
     }
@@ -74,11 +75,11 @@ public sealed class HubClient(HttpClient http)
         }
         catch (HttpRequestException e)
         {
-            throw new PosternApiException(null, "network", "Your Hub could not be reached. Check the address and your connection.", e);
+            throw new PosternApiException(null, "network", Loc.Get("HubApi_Unreachable"), e);
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new PosternApiException(null, "network", "Your Hub did not answer in time.", e);
+            throw new PosternApiException(null, "network", Loc.Get("HubApi_NoAnswerInTime"), e);
         }
     }
 
@@ -106,9 +107,9 @@ public sealed class HubClient(HttpClient http)
     {
         if (IsGatewayRedirect(request, res.StatusCode, res.Headers.Location))
             throw new PosternApiException(res.StatusCode, "gateway",
-                "Your Hub is protected by an access gateway (Cloudflare Access) that turned this computer away. Whoever runs your Hub needs to check its service token.");
+                Loc.Get("HubApi_Gateway"));
         var code = (int)res.StatusCode;
         if (code is >= 300 and <= 399)
-            throw new PosternApiException(res.StatusCode, "redirect", "Your Hub's address redirects somewhere else. Enter the address you use in the browser.");
+            throw new PosternApiException(res.StatusCode, "redirect", Loc.Get("HubApi_Redirect"));
     }
 }

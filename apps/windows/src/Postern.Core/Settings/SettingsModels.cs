@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Settings;
 
@@ -19,9 +20,9 @@ public static partial class SettingsValidation
     /// <summary>The error for a recipient list (rule queue "Change recipient"), or null when it is fine.</summary>
     public static string? RecipientsProblem(IReadOnlyList<string> to)
     {
-        if (to.Count == 0) return "Add at least one address.";
+        if (to.Count == 0) return Loc.Get("Rule_NeedAddress");
         var bad = to.FirstOrDefault(x => !IsValidEmail(x));
-        return bad is null ? null : $"“{bad}” isn't an email address.";
+        return bad is null ? null : Loc.Format("Rule_BadEmail", bad);
     }
 
     /// <summary>"HH:MM" with valid hours and minutes.</summary>
@@ -151,13 +152,13 @@ public static class SenderModel
     /// <summary>A change on the Senders page: kind vip|blocked|images with On, or screen with Decision allow|block.</summary>
     public sealed record Change(string Kind, bool On = false, string? Decision = null);
 
-    public static string Message(Change c, string email) => (c.Kind switch
+    public static string Message(Change c, string email) => Loc.Format(c.Kind switch
     {
-        "vip" => c.On ? "{email} is now a VIP" : "{email} is no longer a VIP",
-        "blocked" => c.On ? "Blocked {email}. Their mail goes to Spam from now on." : "Unblocked {email}. Their mail comes to your Inbox again.",
-        "images" => c.On ? "Images from {email} are always shown" : "Images from {email} are no longer shown by themselves",
-        _ => c.Decision == "allow" ? "{email} can reach your Inbox" : "{email} is screened out",
-    }).Replace("{email}", email, StringComparison.Ordinal);
+        "vip" => c.On ? "Sender_VipOn" : "Sender_VipOff",
+        "blocked" => c.On ? "Sender_BlockedOn" : "Sender_BlockedOff",
+        "images" => c.On ? "Sender_ImagesOn" : "Sender_ImagesOff",
+        _ => c.Decision == "allow" ? "Sender_Allowed" : "Sender_Screened",
+    }, email);
 
     /// <summary>The change that takes `c` back, for the sender as it was before.</summary>
     public static Change? Inverse(Change c, JsonObject before)

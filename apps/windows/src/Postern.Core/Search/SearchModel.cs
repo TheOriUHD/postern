@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Search;
 
@@ -21,31 +22,31 @@ public static partial class SearchModel
 {
     public static readonly IReadOnlyList<(string Op, string Example, string Description)> Operators =
     [
-        ("from:", "from:alice", "Sender name or address"),
-        ("to:", "to:me@example.com", "Recipient"),
-        ("cc:", "cc:bob", "Copied recipient"),
-        ("subject:", "subject:invoice", "Words in the subject"),
-        ("has:attachment", "has:attachment", "Has attachments"),
-        ("has:invite", "has:invite", "Calendar invitations"),
-        ("has:link", "has:link", "Contains links"),
-        ("filename:", "filename:pdf", "Attachment name or type"),
-        ("is:unread", "is:unread", "Unread conversations"),
-        ("is:starred", "is:starred", "Starred conversations"),
-        ("is:vip", "is:vip", "From VIPs"),
-        ("is:snoozed", "is:snoozed", "Snoozed conversations"),
-        ("is:pinned", "is:pinned", "Pinned conversations"),
+        ("from:", "from:alice", Loc.Get("SearchOp_From")),
+        ("to:", "to:me@example.com", Loc.Get("SearchOp_To")),
+        ("cc:", "cc:bob", Loc.Get("SearchOp_Cc")),
+        ("subject:", "subject:invoice", Loc.Get("SearchOp_Subject")),
+        ("has:attachment", "has:attachment", Loc.Get("SearchOp_HasAttachment")),
+        ("has:invite", "has:invite", Loc.Get("SearchOp_HasInvite")),
+        ("has:link", "has:link", Loc.Get("SearchOp_HasLink")),
+        ("filename:", "filename:pdf", Loc.Get("SearchOp_Filename")),
+        ("is:unread", "is:unread", Loc.Get("SearchOp_IsUnread")),
+        ("is:starred", "is:starred", Loc.Get("SearchOp_IsStarred")),
+        ("is:vip", "is:vip", Loc.Get("SearchOp_IsVip")),
+        ("is:snoozed", "is:snoozed", Loc.Get("SearchOp_IsSnoozed")),
+        ("is:pinned", "is:pinned", Loc.Get("SearchOp_IsPinned")),
         ("in:", "in:archive", "inbox, sent, archive, trash, spam, drafts, all or a folder"),
-        ("mailbox:", "mailbox:me@work.com", "One mailbox"),
-        ("space:", "space:Work", "One space"),
-        ("tag:", "tag:Clients", "Tagged conversations"),
+        ("mailbox:", "mailbox:me@work.com", Loc.Get("SearchOp_Mailbox")),
+        ("space:", "space:Work", Loc.Get("SearchOp_Space")),
+        ("tag:", "tag:Clients", Loc.Get("SearchOp_Tag")),
         ("category:", "category:newsletters", "people, notifications or newsletters"),
-        ("after:", "after:2026-01-01", "Sent after a date"),
-        ("before:", "before:2026-01-31", "Sent before a date"),
+        ("after:", "after:2026-01-01", Loc.Get("SearchOp_After")),
+        ("before:", "before:2026-01-31", Loc.Get("SearchOp_Before")),
         ("newer_than:", "newer_than:7d", "Within a period (d, w, m, y)"),
-        ("older_than:", "older_than:1y", "Older than a period"),
-        ("larger:", "larger:5M", "Bigger than a size"),
-        ("smaller:", "smaller:100K", "Smaller than a size"),
-        ("list:", "list:news.example.com", "Mailing list"),
+        ("older_than:", "older_than:1y", Loc.Get("SearchOp_OlderThan")),
+        ("larger:", "larger:5M", Loc.Get("SearchOp_Larger")),
+        ("smaller:", "smaller:100K", Loc.Get("SearchOp_Smaller")),
+        ("list:", "list:news.example.com", Loc.Get("SearchOp_List")),
     ];
 
     /// <summary>The word being typed at the end (quotes keep spaces inside a word).</summary>

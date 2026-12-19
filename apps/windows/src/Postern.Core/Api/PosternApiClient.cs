@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Postern.Core.Json;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Api;
 
@@ -178,11 +179,11 @@ public sealed partial class PosternApiClient
         }
         catch (HttpRequestException e)
         {
-            throw new PosternApiException(null, "network", "The mail service on this computer did not answer.", e);
+            throw new PosternApiException(null, "network", Loc.Get("Api_NoAnswer"), e);
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new PosternApiException(null, "network", "The mail service on this computer did not answer in time.", e);
+            throw new PosternApiException(null, "network", Loc.Get("Api_NoAnswerInTime"), e);
         }
     }
 
@@ -195,11 +196,11 @@ public sealed partial class PosternApiClient
         try
         {
             return JsonSerializer.Deserialize(bytes, type)
-                ?? throw new PosternApiException(res.StatusCode, "invalid_response", "Empty answer from the mail service.");
+                ?? throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("Api_EmptyAnswer"));
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "invalid_response", "Unexpected answer from the mail service.", e);
+            throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("Api_UnexpectedAnswer"), e);
         }
     }
 

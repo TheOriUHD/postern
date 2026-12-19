@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Postern.Core.Models;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Compose;
 
@@ -50,13 +51,13 @@ public static partial class ComposeRules
     /// <summary>The first thing that stops this message from being sent, or null (web sendProblem).</summary>
     public static SendProblem? Check(IReadOnlyList<Address> to, IReadOnlyList<Address> cc, IReadOnlyList<Address> bcc, string? replyMode = null, bool quoteFailed = false)
     {
-        if (to.Count == 0 && cc.Count == 0 && bcc.Count == 0) return new SendProblem("to", "Add at least one recipient.");
+        if (to.Count == 0 && cc.Count == 0 && bcc.Count == 0) return new SendProblem("to", Loc.Get("Compose_NeedRecipient"));
         foreach (var (field, list) in new[] { ("to", to), ("cc", cc), ("bcc", bcc) })
         {
             var bad = list.FirstOrDefault(a => !Addresses.IsValidEmail(a.Email));
-            if (bad is not null) return new SendProblem(field, $"“{bad.Email}” is not an email address. Fix or remove it.");
+            if (bad is not null) return new SendProblem(field, Loc.Format("Compose_BadAddress", bad.Email));
         }
-        if (replyMode == "forward" && quoteFailed) return new SendProblem("quote", "The message you are forwarding has not loaded. Load it first.");
+        if (replyMode == "forward" && quoteFailed) return new SendProblem("quote", Loc.Get("Compose_QuoteNotLoaded"));
         return null;
     }
 
@@ -78,7 +79,7 @@ public static partial class ComposeRules
 
     /// <summary>The window title: the subject, else what kind of message it is (web titleOf).</summary>
     public static string Title(string subject, string? replyMode, bool isReply) =>
-        subject.Trim().Length > 0 ? subject.Trim() : replyMode == "forward" ? "Forward" : isReply ? "Reply" : "New message";
+        subject.Trim().Length > 0 ? subject.Trim() : replyMode == "forward" ? Loc.Get("Compose_TitleForward") : isReply ? Loc.Get("Compose_TitleReply") : Loc.Get("Compose_TitleNew");
 
     /// <summary>
     /// "Draft a reply with AI" is offered (web Composer.tsx: <c>useHasCapability("ai") &amp;&amp;
