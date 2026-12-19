@@ -133,6 +133,10 @@ type Hosted struct {
 	// redirect to <base>/oauth/google/callback and
 	// <base>/oauth/microsoft/callback, which forward to this Hub (default PlusURL).
 	OAuthRedirectBase string
+	// AllowPrivateMail (POSTERN_HOSTED_ALLOW_PRIVATE_MAIL): let mailboxes use
+	// servers on loopback and private addresses. Only for development (a
+	// local test mail server); hosted Hubs refuse them otherwise.
+	AllowPrivateMail bool
 }
 
 // DefaultRelayURL is the official push relay hosted Hubs use.
@@ -181,6 +185,7 @@ func Load(args []string) (*Config, []string, error) {
 	c.Hosted.PlusURL = strings.TrimRight(env("POSTERN_PLUS_URL", ""), "/")
 	c.Hosted.InternalURL = strings.TrimRight(env("POSTERN_PLUS_INTERNAL_URL", ""), "/")
 	c.Hosted.OAuthRedirectBase = strings.TrimRight(env("POSTERN_OAUTH_REDIRECT_BASE", ""), "/")
+	c.Hosted.AllowPrivateMail = envBool("POSTERN_HOSTED_ALLOW_PRIVATE_MAIL")
 	if c.Hosted.Enabled {
 		// Hosted defaults: encryption passwords on, the mail index locked
 		// with them, the official relay. Each can still be set explicitly.

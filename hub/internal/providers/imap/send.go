@@ -43,7 +43,7 @@ func (a *Adapter) dialSMTP(ctx context.Context) (*smtpConn, error) {
 	}
 	addr, sec := serverAddr(sc, 465, 587)
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
-	raw, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(dctx, "tcp", addr)
+	raw, err := provider.Dialer(dialTimeout, 0).DialContext(dctx, "tcp", addr)
 	cancel()
 	if err != nil {
 		return nil, fmt.Errorf("smtp: connect %s: %w", addr, err)

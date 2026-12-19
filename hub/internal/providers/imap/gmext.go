@@ -123,7 +123,7 @@ func (g *gmSide) connect(ctx context.Context, a *Adapter) error {
 	addr, sec := serverAddr(sc, 993, 143)
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
-	raw, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(dctx, "tcp", addr)
+	raw, err := provider.Dialer(dialTimeout, 0).DialContext(dctx, "tcp", addr)
 	if err != nil {
 		return err
 	}

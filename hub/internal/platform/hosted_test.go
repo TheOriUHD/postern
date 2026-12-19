@@ -15,6 +15,7 @@ import (
 
 	"postern/hub/internal/config"
 	"postern/hub/internal/hostedauth"
+	"postern/hub/internal/provider"
 	"postern/hub/internal/zakeys"
 )
 
@@ -56,6 +57,7 @@ func (f *fakePlus) got(path string) []string {
 }
 
 func newHostedHub(t *testing.T, idp *fakeIdP, plus *fakePlus) *testHub {
+	t.Cleanup(func() { provider.DialControl = nil })
 	return newTestHub(t, func(c *config.Config) {
 		c.Hosted = config.Hosted{Enabled: true, ID: "abcdefgh23", Secret: hostedSecret, PlusURL: "https://plus.example",
 			InternalURL: plus.srv.URL, OAuthRedirectBase: "https://plus.example"}
@@ -294,5 +296,24 @@ func TestSelfHostedHasNoPlus(t *testing.T) {
 	}
 	if r := admin.raw("GET", "/hosted/v1/status", nil, map[string]string{"Authorization": "Bearer " + hostedSecret}); r.StatusCode == 200 && strings.Contains(string(r.body), "plan") {
 		t.Fatalf("/hosted/v1 on a self-hosted Hub: %s", r.body)
+	}
+}
+
+func TestHostedMailDialGuard(t *testing.T) {
+	idp := newFakeIdP(t)
+	plus := newFakePlus(t)
+	newHostedHub(t, idp, plus)
+	if provider.DialControl == nil {
+		t.Fatal("a hosted Hub has no dial guard")
+	}
+	for addr, blocked := range map[string]bool{
+		"127.0.0.1:993": true, "[::1]:993": true, "10.0.0.5:993": true, "192.168.1.2:587": true,
+		"169.254.169.254:80": true, "100.100.1.1:993": true, "0.0.0.0:25": true,
+		"142.250.0.1:993": false, "[2a00:1450::1]:993": false,
+	} {
+		err := provider.DialControl("tcp", addr, nil)
+		if (err != nil) != blocked {
+			t.Errorf("%s: %v, want blocked=%v", addr, err, blocked)
+		}
 	}
 }

@@ -11,14 +11,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"postern/hub/internal/core"
 	"postern/hub/internal/hostedauth"
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
 	"postern/hub/internal/vault"
 	"postern/hub/internal/version"
@@ -76,6 +80,26 @@ func (p *Platform) initHosted() {
 	}
 	p.hosted = &hostedState{unlockKey: zakeys.NewDeviceKey(), client: &http.Client{Timeout: 20 * time.Second}}
 	p.d.Hosted = hostedPolicy{p}
+	// Mailbox settings come from customers: never let them reach this
+	// machine's own services or the provider's network.
+	allowPrivate := p.cfg.Hosted.AllowPrivateMail
+	provider.DialControl = func(network, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return err
+		}
+		ip, err := netip.ParseAddr(host)
+		if err != nil {
+			return errBlockedAddress
+		}
+		if allowPrivate && (ip.Unmap().IsLoopback() || ip.Unmap().IsPrivate()) {
+			return nil
+		}
+		if blockedIP(ip, false) {
+			return errBlockedAddress
+		}
+		return nil
+	}
 }
 
 // hostedPlan returns the stored plan (cached).

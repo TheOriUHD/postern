@@ -77,6 +77,10 @@ func hubEnv(cfg *Config, h *hubRow, secret, publicURL, listen, dataDir, keyFile 
 	if cfg.HubWebDir != "" {
 		e["POSTERN_WEB_DIR"] = cfg.HubWebDir
 	}
+	if cfg.Dev() {
+		// Local development uses the test mail server on 127.0.0.1.
+		e["POSTERN_HOSTED_ALLOW_PRIVATE_MAIL"] = "1"
+	}
 	return e
 }
 
