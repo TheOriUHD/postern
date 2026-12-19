@@ -54,12 +54,6 @@ targets:
           UIApplicationSupportsMultipleScenes: true
         # The send countdown (undo send, send later) on the Lock Screen.
         NSSupportsLiveActivities: true
-        # Conversations dragged inside Postern (onto a folder in Mailboxes).
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: app.postern.threads
-            UTTypeDescription: Postern conversations
-            UTTypeConformsTo: [public.data]
-            UTTypeTagSpecification: {}
         # Widgets, controls, intents and the share extension share this group (PosternShared).
         PosternAppGroup: group.app.postern
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
