@@ -104,7 +104,7 @@ struct AccountScreen: View {
                 LabeledContent("Email", value: user?.email ?? model.store.user?.email ?? "")
                 if let user {
                     LabeledContent("Role", value: user.isAdmin ? String(localized: "Administrator") : String(localized: "Member"))
-                    LabeledContent("Two-step sign-in", value: user.totpEnabled ? "On" : String(localized: "Off"))
+                    LabeledContent("Two-step sign-in", value: user.totpEnabled ? String(localized: "On") : String(localized: "Off"))
                     LabeledContent("Passkeys", value: String(user.passkeyCount))
                 }
                 if let hubURL {

@@ -149,7 +149,7 @@ public static partial class MailDocument
     {
         var escaped = WebUtility.HtmlEncode(text);
         var linked = UrlInText().Replace(escaped, m => $"<a href=\"{m.Value}\">{m.Value}</a>");
-        return "<pre class=\"mc-text\">" + linked + "</pre>";
+        return "<pre class=\"mc-text\" dir=\"auto\">" + linked + "</pre>";
     }
 
     /// <summary>

@@ -16,7 +16,7 @@ and keeps working when your Hub is down.
 ## Get the app
 
 Install Postern [from the App Store](https://apps.apple.com/app/id6843372124). It is free and
-needs iOS or iPadOS 16.4 or later. The [Apple Watch app](#apple-watch) comes with it and needs
+needs iOS or iPadOS 26 or later. The [Apple Watch app](#apple-watch) comes with it and needs
 watchOS 11 or later. The App Store keeps the apps up to date.
 
 For notifications while the app is closed, your Hub needs a push relay. The App Store app works
@@ -198,9 +198,10 @@ Postern. It is a per-device setting and off by default.
 
 - The lock covers the app before any mail is shown, and covers it in the app switcher.
 - It locks again after the app has been in the background for more than a minute.
-- After a cancelled prompt, tap **Unlock**. Too many failed tries say "Too many tries. Unlock
-  with your passcode."
-- If you remove the device passcode, App Lock turns itself off and says so.
+- After a cancelled prompt, tap **Unlock**. If Face ID or Touch ID doesn't recognise you, iOS
+  offers your passcode; a failed unlock says "That didn't work. Try again."
+- If you remove the device passcode, App Lock turns itself off: without a passcode it could never
+  unlock again.
 - A request to connect a new device waits until you unlock the app.
 
 ## Swipe actions

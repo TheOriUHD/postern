@@ -148,7 +148,8 @@ function eachTopNode(html: string, visit: (n: TopNode) => boolean | void): void 
 const SIGNATURE_ATTR = /\sdata-(?:mc-)?signature(?=[\s=>/])/i;
 const QUOTE_ATTR = /\sdata-(?:quote|mc-tail)(?=[\s=>/])/i;
 const QUOTE_CLASS = /\sclass\s*=\s*(["'])(?:(?!\1).)*\b(?:mc-quote|mc-forward|gmail_quote)\b/i;
-const ATTRIBUTION = /wrote:|forwarded message/i;
+/** "On … wrote:" / "Am … schrieb …:" or a forward header (the Hub writes English or German). */
+const ATTRIBUTION = /wrote:|\bschrieb\b[^]*:\s*$|forwarded message|weitergeleitete nachricht/i;
 
 const isSignatureTag = (open: string) => SIGNATURE_ATTR.test(open);
 const isQuoteTag = (open: string) => QUOTE_ATTR.test(open) || QUOTE_CLASS.test(open);

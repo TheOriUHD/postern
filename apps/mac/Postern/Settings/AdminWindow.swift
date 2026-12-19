@@ -71,7 +71,7 @@ struct AdminStatusSections: View {
             LabeledContent("Mail storage", value: SettingsBytes.of(status.blobSizeBytes))
             LabeledContent("Free disk space", value: SettingsBytes.of(status.freeDiskBytes))
             LabeledContent("Web address") { Text(status.publicUrl ?? String(localized: "Not set")).font(.body.monospaced()).textSelection(.enabled) }
-            LabeledContent("Secure connection (https)", value: status.tls ? String(localized: "Yes") : "No")
+            LabeledContent("Secure connection (https)", value: status.tls ? String(localized: "Yes") : String(localized: "No"))
             LabeledContent("Phone notifications", value: status.relay.configured ? (status.relay.ok ? String(localized: "Working") : String(localized: "Can't be reached")) : String(localized: "Not set up"))
             LabeledContent("Last backup", value: status.lastBackupAt.map { SettingsDate.short($0) } ?? String(localized: "Never"))
         }

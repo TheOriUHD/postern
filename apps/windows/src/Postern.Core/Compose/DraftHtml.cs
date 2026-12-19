@@ -129,7 +129,7 @@ public static partial class DraftHtml
     [GeneratedRegex(@"\sdata-(?:mc-)?signature(?=[\s=>/])", RegexOptions.IgnoreCase)] private static partial Regex SignatureAttr();
     [GeneratedRegex(@"\sdata-(?:quote|mc-tail)(?=[\s=>/])", RegexOptions.IgnoreCase)] private static partial Regex QuoteAttr();
     [GeneratedRegex(@"\sclass\s*=\s*([""'])(?:(?!\1).)*\b(?:mc-quote|mc-forward|gmail_quote)\b", RegexOptions.IgnoreCase)] private static partial Regex QuoteClass();
-    [GeneratedRegex("wrote:|forwarded message", RegexOptions.IgnoreCase)] private static partial Regex Attribution();
+    [GeneratedRegex(@"wrote:|\bschrieb\b.*:\s*$|forwarded message|weitergeleitete nachricht", RegexOptions.IgnoreCase)] private static partial Regex Attribution();
     [GeneratedRegex("data-(?:mc-)?signature|data-quote|data-mc-tail|mc-quote|mc-forward|gmail_quote|<blockquote", RegexOptions.IgnoreCase)] private static partial Regex AnyMarker();
     [GeneratedRegex(@"^<p>\s*<br\s*/?>\s*</p>$", RegexOptions.IgnoreCase)] private static partial Regex EmptyParagraph();
     [GeneratedRegex("<[^>]*>")] private static partial Regex Tags();

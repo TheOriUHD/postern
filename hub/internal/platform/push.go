@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"postern/hub/internal/core"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/store"
 	"postern/hub/internal/zakeys"
@@ -208,12 +209,17 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 	}
 	rows.Close()
 
+	lang := p.userLocale(ctx, n.UserID).Lang
+	n = localizeNotification(lang, n)
 	mn := toMailNotification(n)
+	mn.Title = i18n.T(lang, mn.Title)
 	preview := false
 	if _, err := p.AccountSetting(ctx, n.UserID, "notifyPreviewOnMobile", &preview); err != nil {
 		preview = false
 	}
 	mobile := mobilePayload(n, mn, preview)
+	mobile.Title, mobile.Subtitle = i18n.T(lang, mobile.Title), i18n.T(lang, mobile.Subtitle)
+	generic := i18n.T(lang, genericTitle(n.Kind))
 	wsMsg := wsNotification{Type: "notification", Notification: mn}
 
 	var relayMsgs []relayMessage
@@ -240,7 +246,7 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 		case "webpush":
 			p.sendWebPush(ctx, t, mn)
 		case "unifiedpush":
-			p.sendUnifiedPush(ctx, t, sealFor(mobile, genericTitle(n.Kind), t.PublicKey))
+			p.sendUnifiedPush(ctx, t, sealFor(mobile, generic, t.PublicKey))
 		case "relay":
 			if p.cfg.RelayURL == "" {
 				continue
@@ -249,7 +255,7 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			if collapse == "" {
 				collapse = string(mn.Kind)
 			}
-			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: sealFor(mobile, genericTitle(n.Kind), t.PublicKey), CollapseKey: collapse, Priority: "high"})
+			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: sealFor(mobile, generic, t.PublicKey), CollapseKey: collapse, Priority: "high"})
 			relayDevice[t.Endpoint] = t.DeviceID
 		}
 	}

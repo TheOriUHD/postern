@@ -316,7 +316,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 	if !m.Outgoing {
 		for _, wn := range phish.Check(phish.Input{From: m.from(), Links: links}) {
 			if wn.Kind == "link_mismatch" {
-				warnings = append(warnings, wn)
+				warnings = append(warnings, localWarnings(s.userLang(ctx, userID), []mailapi.SecurityWarning{wn})...)
 			}
 		}
 	}

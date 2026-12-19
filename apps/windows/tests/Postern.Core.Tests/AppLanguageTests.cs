@@ -37,4 +37,21 @@ public class AppLanguageTests
     [InlineData("klingon", "account")]
     public void NormalizeLocal(string? saved, string expected) =>
         Assert.Equal(expected, AppLanguage.NormalizeLocal(saved));
+
+    // FEATURE-DEPTH bug 55: English must not force US dates on UK and EU users.
+    [Theory]
+    [InlineData("en", "en-GB", "en-GB")]
+    [InlineData("en", "en-AU", "en-AU")]
+    [InlineData("en", "en-US", "en-US")]
+    [InlineData("en", "en", "en-US")]
+    [InlineData("en", "de-DE", "en-GB")]   // English text on a German Windows: day-first, 24-hour
+    [InlineData("en", "fr-FR", "en-GB")]
+    [InlineData("en", "es-US", "en-US")]
+    [InlineData("en", "", "en-GB")]
+    [InlineData("de", "de-AT", "de-AT")]
+    [InlineData("de", "de-CH", "de-CH")]
+    [InlineData("de", "en-US", "de-DE")]
+    [InlineData("de", "de", "de-DE")]
+    public void FormatCulture(string lang, string system, string expected) =>
+        Assert.Equal(expected, AppLanguage.FormatCulture(lang, system));
 }

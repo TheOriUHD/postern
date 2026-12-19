@@ -2,6 +2,7 @@ package compose
 
 import (
 	"context"
+	"net/http"
 	"net/textproto"
 	"strings"
 	"testing"
@@ -199,6 +200,59 @@ func TestPrefillForward(t *testing.T) {
 		if !strings.Contains(in.HTML, want) {
 			t.Errorf("forward html missing %q:\n%s", want, in.HTML)
 		}
+	}
+}
+
+// The attribution line and the forward header follow the user's language and
+// time zone, not the sender's (FEATURE-DEPTH bug 41).
+func TestPrefillLocalised(t *testing.T) {
+	h := newHarness(t)
+	hdr := textproto.MIMEHeader{}
+	hdr.Set("Date", "Mon, 2 Nov 2026 11:04:00 +0100") // 10:04 UTC
+	h.addMsg("msg_de", mailapi.Message{
+		MailboxID: "mbx_work",
+		From:      mailapi.Address{Name: "Carol Client", Email: "carol@client.test"},
+		To:        []mailapi.Address{{Email: "alice@acme.test"}},
+		Cc:        []mailapi.Address{{Email: "dan@client.test"}},
+		Subject:   "Angebot",
+	}, "<p>Hallo</p>", hdr)
+
+	// "system": the browser's language and the device's zone.
+	h.header = http.Header{"Accept-Language": {"de-DE,de;q=0.9,en;q=0.8"}, "X-Mc-Time-Zone": {"America/New_York"}}
+	in := h.prefill("reply", "msg_de")
+	if want := `Am Mo., 2. Nov. 2026 um 05:04 schrieb Carol Client &lt;carol@client.test&gt;:`; !strings.Contains(in.HTML, want) {
+		t.Errorf("German reply missing %q:\n%s", want, in.HTML)
+	}
+	in = h.prefill("forward", "msg_de")
+	for _, want := range []string{"---------- Weitergeleitete Nachricht ---------", "Von: Carol Client &lt;carol@client.test&gt;",
+		"Datum: Mo., 2. Nov. 2026 um 05:04", "Betreff: Angebot", "An: alice@acme.test", "Cc: dan@client.test"} {
+		if !strings.Contains(in.HTML, want) {
+			t.Errorf("German forward missing %q:\n%s", want, in.HTML)
+		}
+	}
+
+	// A US English device: US date style, 12-hour clock.
+	h.header = http.Header{"Accept-Language": {"en-US"}, "X-Mc-Time-Zone": {"America/Los_Angeles"}}
+	if in := h.prefill("reply", "msg_de"); !strings.Contains(in.HTML, "On Mon, Nov 2, 2026 at 2:04 AM, Carol Client") {
+		t.Errorf("US reply:\n%s", in.HTML)
+	}
+
+	// The account's language wins over the device's; the 24-hour setting over the region.
+	h.env.Settings.Set(user1, "language", "en")
+	h.env.Settings.Set(user1, "timeFormat", "24h")
+	h.header = http.Header{"Accept-Language": {"de-DE"}, "X-Mc-Time-Zone": {"Europe/Berlin"}}
+	if in := h.prefill("reply", "msg_de"); !strings.Contains(in.HTML, "On Mon, 2 Nov 2026 at 11:04, Carol Client &lt;carol@client.test&gt; wrote:") {
+		t.Errorf("English account:\n%s", in.HTML)
+	}
+	h.env.Settings.Set(user1, "language", "de")
+	h.header = http.Header{"X-Mc-Time-Zone": {"Asia/Tokyo"}}
+	if in := h.prefill("reply", "msg_de"); !strings.Contains(in.HTML, "Am Mo., 2. Nov. 2026 um 19:04 schrieb") {
+		t.Errorf("German account, Tokyo:\n%s", in.HTML)
+	}
+	// A zone the Hub doesn't know is ignored: the date keeps its own zone.
+	h.header = http.Header{"X-Mc-Time-Zone": {"Mars/Olympus"}}
+	if in := h.prefill("reply", "msg_de"); !strings.Contains(in.HTML, "um 11:04 schrieb") {
+		t.Errorf("unknown zone:\n%s", in.HTML)
 	}
 }
 

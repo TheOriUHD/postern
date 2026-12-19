@@ -45,6 +45,7 @@ type Platform struct {
 
 	touchMu sync.Mutex
 	touched map[string]time.Time // session id → last persisted last-seen
+	locales deviceLocales
 
 	activityMu   sync.Mutex
 	webSeen      map[string]time.Time // user id → last browser-session request (activity.go)

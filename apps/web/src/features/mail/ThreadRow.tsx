@@ -328,10 +328,10 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
             {th.draftCount > 0 && <span className="row-draft">{t("Draft")}</span>}
             {compact && (
               <span className="row-compact-subject">
-                <span className="row-subject-text">
+                <span className="row-subject-text" dir="auto">
                   <Marked text={subject} terms={terms} />
                 </span>
-                <span className="row-snippet">
+                <span className="row-snippet" dir="auto">
                   {" "}
                   — <Marked text={th.snippet} terms={terms} />
                 </span>
@@ -356,11 +356,11 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
           </div>
           {!compact && (
             <>
-              <div className="row-subject">
+              <div className="row-subject" dir="auto">
                 <Marked text={subject} terms={terms} />
               </div>
               <div className="row-line3">
-                <span className="row-snippet" id={`row-snippet-${id}`}>
+                <span className="row-snippet" id={`row-snippet-${id}`} dir="auto">
                   <Marked text={th.snippet} terms={terms} />
                 </span>
                 {tags.length > 0 && (

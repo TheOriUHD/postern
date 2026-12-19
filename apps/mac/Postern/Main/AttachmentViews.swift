@@ -264,7 +264,7 @@ enum Printing {
         for m in detail.messages where !m.isDraft {
             html += "<div class='m'><div class='h'><b>\(RichTextHTML.escapeText(m.from.displayName))</b> &lt;\(RichTextHTML.escapeText(m.from.email))&gt;<br>"
             html += "\(RichTextHTML.escapeText(m.date.formatted(date: .complete, time: .shortened)))<br>"
-            html += "To: \(RichTextHTML.escapeText(m.to.map(\.displayName).joined(separator: ", ")))</div>"
+            html += "\(RichTextHTML.escapeText(String(localized: "To:"))) \(RichTextHTML.escapeText(m.to.map(\.displayName).joined(separator: ", ")))</div>"
             if case .loaded(let b) = detail.bodies[m.id] {
                 if let h = b.html { html += "<div style='white-space:pre-wrap'>\(textOnly(h))</div>" } else if let t = b.text { html += "<pre style='white-space:pre-wrap;font:inherit'>\(RichTextHTML.escapeText(t))</pre>" }
             } else {

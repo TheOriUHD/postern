@@ -167,6 +167,10 @@ public sealed partial class PosternApiClient
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         req.Headers.TryAddWithoutValidation("X-MC-Client", ClientKind);
+        // The Hub writes its own text (notifications, reply and forward headers) in this language
+        // and its dates in this time zone.
+        req.Headers.TryAddWithoutValidation("Accept-Language", DeviceLocale.AcceptLanguage);
+        if (DeviceLocale.TimeZone is { Length: > 0 } zone) req.Headers.TryAddWithoutValidation("X-MC-Time-Zone", zone);
         if (jsonBody is not null) req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
         return req;
     }

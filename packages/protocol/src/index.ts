@@ -68,6 +68,12 @@ export type ClientKind = "web" | "desktop" | "ios" | "android" | "watchos";
 
 /** Request header every client sends on non-GET requests (CSRF protection). */
 export const CLIENT_HEADER = "X-MC-Client";
+/**
+ * The device's IANA time zone ("Europe/Berlin"), sent on every request. The Hub writes the dates
+ * of reply and forward headers in it, and keeps it (with Accept-Language) for the text it writes
+ * on its own, such as notifications.
+ */
+export const TIME_ZONE_HEADER = "X-MC-Time-Zone";
 /** Cookie used by browser sessions (HttpOnly; not readable from JS). */
 export const SESSION_COOKIE = "mc_session";
 export const API_BASE = "/api/v1";

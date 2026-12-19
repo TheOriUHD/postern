@@ -78,12 +78,13 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-  # New mail looks like a message from its sender (the same source as the React Native app's).
+  # New mail looks like a message from its sender. The legacy React Native app (apps/mobile)
+  # copies the same source from here.
   PosternNotificationService:
     type: app-extension
     platform: iOS
     sources:
-      - path: ../mobile/plugins/notification-service/NotificationService.swift
+      - path: NotificationService/NotificationService.swift
     info:
       path: NotificationService/Info.plist
       properties:

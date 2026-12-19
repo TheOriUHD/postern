@@ -1051,6 +1051,16 @@
         }
       }
     },
+    "No" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nein"
+          }
+        }
+      }
+    },
     "No mailing lists or newsletters in the last year." : {
       "localizations" : {
         "de" : {

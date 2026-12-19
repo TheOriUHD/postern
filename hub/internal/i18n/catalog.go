@@ -1,0 +1,59 @@
+package i18n
+
+// catalogs maps the English text (the key) to its translation. %s marks an
+// argument; a translation keeps the same number of them, in the same order.
+// Tone: like the apps — short, "du", no exclamation marks.
+var catalogs = map[Lang]map[string]string{
+	DE: {
+		// ── notifications (platform/push.go, mail/scheduler.go, compose/scheduler.go,
+		//    mail/worker.go, mail/ops.go, automation/alerts.go) ──
+		"New mail":                                      "Neue E-Mail",
+		"Follow-up reminder":                            "Erinnerung zum Nachfassen",
+		"A snoozed conversation is back":                "Eine zurückgestellte Konversation ist wieder da",
+		"A message could not be sent":                   "Eine Nachricht konnte nicht gesendet werden",
+		"Your mail needs attention":                     "Dein Postfach braucht deine Aufmerksamkeit",
+		"(no subject)":                                  "(kein Betreff)",
+		"Snoozed: %s":                                   "Zurückgestellt: %s",
+		"Snoozed conversation":                          "Zurückgestellte Konversation",
+		"A snoozed conversation is back in your inbox.": "Eine zurückgestellte Konversation ist wieder in deinem Posteingang.",
+		"No reply yet: %s":                              "Noch keine Antwort: %s",
+		"No reply yet":                                  "Noch keine Antwort",
+		"Nobody replied to your message yet.":           "Auf deine Nachricht hat noch niemand geantwortet.",
+		"Message not sent":                              "Nachricht nicht gesendet",
+		"Reconnect %s":                                  "%s erneut verbinden",
+		"Mail for %s can't sync because the provider rejected the sign-in.": "E-Mails für %s werden nicht synchronisiert, weil der Anbieter die Anmeldung abgelehnt hat.",
+		"Change undone for %s":           "Änderung für %s rückgängig gemacht",
+		"The provider rejected %s: %s":   "Der Anbieter hat %s abgelehnt: %s",
+		"marking messages read/unread":   "das Markieren als gelesen/ungelesen",
+		"starring messages":              "das Markieren mit Stern",
+		"archiving":                      "das Archivieren",
+		"moving to trash":                "das Verschieben in den Papierkorb",
+		"changing spam status":           "das Ändern des Spam-Status",
+		"moving messages":                "das Verschieben",
+		"deleting messages":              "das Löschen",
+		"changing tags":                  "das Ändern der Tags",
+		"a change":                       "eine Änderung",
+		"Rule mail is paused":            "E-Mails aus Regeln sind pausiert",
+		"Rule mail needs your attention": "E-Mails aus Regeln brauchen deine Aufmerksamkeit",
+
+		// ── security warnings (mail/phish) ──
+		"This is the first message from %s. Be careful with links and attachments.":           "Das ist die erste Nachricht von %s. Sei vorsichtig mit Links und Anhängen.",
+		"The sender name shows %s, but the message was sent from %s.":                         "Der Absendername zeigt %s, aber die Nachricht kommt von %s.",
+		"The sender name mentions %s, but the message was sent from %s.":                      "Der Absendername nennt %s, aber die Nachricht kommt von %s.",
+		"The sender's domain %s looks similar to %s.":                                         "Die Domain des Absenders, %s, sieht aus wie %s.",
+		"This message failed sender authentication (DMARC). The sender may be forged.":        "Diese Nachricht hat die Absenderprüfung (DMARC) nicht bestanden. Der Absender ist vielleicht gefälscht.",
+		"This message failed sender authentication (SPF and DKIM). The sender may be forged.": "Diese Nachricht hat die Absenderprüfung (SPF und DKIM) nicht bestanden. Der Absender ist vielleicht gefälscht.",
+		"A link shows %s but leads to %s.":                                                    "Ein Link zeigt %s, führt aber zu %s.",
+
+		// ── replies and forwards (mail/compose/prefill.go, automation/rulemail_build.go) ──
+		"On %s, %s wrote:":                       "Am %s schrieb %s:",
+		"%s wrote:":                              "%s schrieb:",
+		"---------- Forwarded message ---------": "---------- Weitergeleitete Nachricht ---------",
+		"From:":                                  "Von:",
+		"Date:":                                  "Datum:",
+		"Subject:":                               "Betreff:",
+		"To:":                                    "An:",
+		"Cc:":                                    "Cc:",
+		"Forwarded message attached.":            "Weitergeleitete Nachricht im Anhang.",
+	},
+}

@@ -1,6 +1,7 @@
 // iOS: a notification service extension that shows new mail as a message from its sender, with
 // the sender's picture as the main image and the app icon as the badge (communication
-// notifications). The extension's source is plugins/notification-service/NotificationService.swift.
+// notifications). The extension's source is the native iOS app's,
+// apps/ios/NotificationService/NotificationService.swift; its Info.plist is in plugins/notification-service.
 //
 // The plugin
 //   - copies the extension's files into ios/PosternNotificationService,
@@ -19,9 +20,10 @@ const withFiles = (config) =>
     "ios",
     (cfg) => {
       const from = path.join(__dirname, "notification-service");
+      const swift = path.join(__dirname, "..", "..", "ios", "NotificationService");
       const to = path.join(cfg.modRequest.platformProjectRoot, NAME);
       fs.mkdirSync(to, { recursive: true });
-      for (const f of FILES) fs.copyFileSync(path.join(from, f), path.join(to, f));
+      for (const f of FILES) fs.copyFileSync(path.join(SOURCES.includes(f) ? swift : from, f), path.join(to, f));
       return cfg;
     },
   ]);

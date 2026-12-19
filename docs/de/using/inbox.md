@@ -215,7 +215,8 @@ oder **Zurück zur Liste**.
 
 Die meisten Aktionen zeigen eine kurze Meldung mit **Rückgängig**. Du kannst auch `Z` (oder
 `⌘Z` / `Ctrl+Z`) drücken, um die letzte Aktion rückgängig zu machen, bis zu 60 Sekunden danach
-und bis zu 20 Schritte zurück.
+und bis zu 20 Schritte zurück. Auf iPhone und iPad macht **Rückgängig** in der Meldung genau
+diese eine Aktion rückgängig; frühere Schritte gibt es dort nicht.
 
 ### Anheften, Stummschalten und VIP
 
@@ -239,9 +240,13 @@ synchronisiert, nicht beim Anbieter gespeichert, andere Mailprogramme sehen sie 
 |---|---|
 | Klicke auf das Kästchen links in einer Zeile (es erscheint beim Darüberfahren) oder drücke `X` | Wählt diese Unterhaltung aus. |
 | Shift-Klick auf ein Kästchen | Wählt den Bereich ab dem zuletzt angeklickten aus. |
-| Das Kästchen über der Liste oder `⌘A` / `Ctrl+A` | Wählt jede geladene Unterhaltung aus. |
-| **Alle 50 geladenen auswählen** in der Auswahlleiste | Wählt jede bisher geladene Unterhaltung aus (**Alle 120 auswählen**, sobald die ganze Liste geladen ist). |
-| **Auswahl aufheben** oder `Esc` | Hebt sie auf. |
+| Das Auswahlmenü über der Liste (das Kästchen mit Pfeil) | **Auswählen**: die ersten **10**, **25**, **50** oder **100**, **Sichtbare auswählen** (die Zeilen auf dem Bildschirm) oder **Alle auswählen**, das vorher den Rest der Liste lädt. |
+| `⌘A` / `Ctrl+A` | Wählt jede geladene Unterhaltung aus. |
+| **Alle 50** in der Auswahlleiste | Wählt jede bisher geladene Unterhaltung aus. |
+| Das **X** rechts in der Auswahlleiste oder `Esc` | Hebt die Auswahl auf. |
+
+Solange Unterhaltungen ausgewählt sind, steht die Auswahlleiste an der Stelle des Listentitels:
+links die Aktionen, rechts die Anzahl und das **X**.
 
 Die Auswahlleiste bietet **Archivieren** (oder **In den Posteingang verschieben** in Papierkorb
 und Spam), **In den Papierkorb legen** (oder **Endgültig löschen**), **Als gelesen markieren** /

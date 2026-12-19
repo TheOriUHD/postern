@@ -830,7 +830,7 @@ function ThreadView({ threadId }: { threadId: ID }) {
       <div className="reading-scroll" tabIndex={-1} data-focus-home>
         <div className="reading-inner">
           <header className="thread-head">
-            <h1 className="thread-subject display">{thread ? thread.subject || t("(no subject)") : list[0]?.subject || " "}</h1>
+            <h1 className="thread-subject display" dir="auto">{thread ? thread.subject || t("(no subject)") : list[0]?.subject || " "}</h1>
             <div className="thread-chips">
               {thread?.mailboxIds.map((id) => {
                 const mb = mailboxes.get(id);

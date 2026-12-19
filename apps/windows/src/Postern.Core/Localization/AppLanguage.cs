@@ -41,6 +41,23 @@ public static class AppLanguage
         return System;
     }
 
+    /// <summary>
+    /// The culture dates and numbers use for a language ("en" or "de") on a system whose own culture
+    /// is <paramref name="system"/> ("en-GB", "de-AT", "fr-FR"): the system's culture when it speaks
+    /// that language, so a UK user keeps day-first dates and a 24-hour clock. Otherwise English is
+    /// en-US only for US systems and en-GB everywhere else; German is de-DE.
+    /// Mirrors the web app's englishLocaleFor.
+    /// </summary>
+    public static string FormatCulture(string lang, string? system)
+    {
+        var parts = (system ?? "").Replace('_', '-').Split('-', StringSplitOptions.RemoveEmptyEntries);
+        var sysLang = parts.Length > 0 ? parts[0].ToLowerInvariant() : "";
+        var region = parts.Skip(1).FirstOrDefault(p => p.Length == 2 && p.All(char.IsLetter))?.ToUpperInvariant();
+        if (lang == "de") return sysLang == "de" && region is not null ? "de-" + region : "de-DE";
+        if (sysLang == "en") return region is not null ? "en-" + region : "en-US";
+        return region == "US" ? "en-US" : "en-GB";
+    }
+
     /// <summary>A saved local choice: one of <see cref="LocalChoices"/>; anything else follows the account.</summary>
     public static string NormalizeLocal(string? v) => v is System or "en" or "de" ? v : FollowAccount;
 

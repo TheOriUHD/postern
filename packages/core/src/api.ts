@@ -1,6 +1,7 @@
 import {
   API_BASE,
   CLIENT_HEADER,
+  TIME_ZONE_HEADER,
   type AdminStatus,
   type HubUpdateStatus,
   type AdminUser,
@@ -521,6 +522,8 @@ export class ApiClient {
     if (this.gate) await this.waitForRelease(opts.signal);
     const target = this.target;
     const headers: Record<string, string> = { ...this.edgeHeaders, [CLIENT_HEADER]: this.client, Accept: "application/json" };
+    const zone = deviceTimeZone();
+    if (zone) headers[TIME_ZONE_HEADER] = zone;
     if (this.authMode.kind === "bearer" && this.authMode.token) headers.Authorization = `Bearer ${this.authMode.token}`;
     if (opts.passwordProofApplied) headers[PASSWORD_PROOF_HEADER] = "1";
     let body: string | FormData | Blob | undefined;
@@ -958,4 +961,18 @@ export class ApiClient {
     summarize: (threadId: ID) => this.post<{ summary: string }>("/ai/summarize", { threadId }, { timeoutMs: 120_000 }),
     draft: (threadId: ID, instructions?: string) => this.post<{ html: string }>("/ai/draft", { threadId, instructions }, { timeoutMs: 120_000 }),
   };
+}
+
+let zoneCache: string | null | undefined;
+
+/** The device's IANA time zone, "" when the runtime can't tell. */
+function deviceTimeZone(): string {
+  if (zoneCache === undefined) {
+    try {
+      zoneCache = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch {
+      zoneCache = null;
+    }
+  }
+  return zoneCache ?? "";
 }

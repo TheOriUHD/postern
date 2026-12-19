@@ -209,10 +209,10 @@ struct ConversationView: View {
                 HStack(spacing: 8) {
                     let primary: ReplyMode = store.settings.defaultReply == .replyAll ? .replyAll : .reply
                     Button { model.reply(primary) } label: {
-                        Label(primary == .reply ? "Reply" : String(localized: "Reply All"), systemImage: primary == .reply ? "arrowshape.turn.up.left" : "arrowshape.turn.up.left.2")
+                        Label(primary == .reply ? String(localized: "Reply") : String(localized: "Reply All"), systemImage: primary == .reply ? "arrowshape.turn.up.left" : "arrowshape.turn.up.left.2")
                     }
                     Button { model.reply(primary == .reply ? .replyAll : .reply) } label: {
-                        Label(primary == .reply ? String(localized: "Reply All") : "Reply", systemImage: primary == .reply ? "arrowshape.turn.up.left.2" : "arrowshape.turn.up.left")
+                        Label(primary == .reply ? String(localized: "Reply All") : String(localized: "Reply"), systemImage: primary == .reply ? "arrowshape.turn.up.left.2" : "arrowshape.turn.up.left")
                     }
                     Button { model.reply(.forward) } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
                 }

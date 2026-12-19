@@ -193,7 +193,8 @@ this in **Settings → Reading & sending → After archiving or deleting**: **Op
 conversation**, **Open the previous (newer) conversation**, or **Go back to the list**.
 
 Most actions show a short notice with **Undo**. You can also press `Z` (or `⌘Z` / `Ctrl+Z`) to
-undo the last action, up to 60 seconds after it, and up to 20 steps back.
+undo the last action, up to 60 seconds after it, and up to 20 steps back. On iPhone and iPad,
+**Undo** in the notice undoes that one action; there is no list of earlier steps.
 
 ### Pin, mute and VIP
 
@@ -214,9 +215,13 @@ the provider, so other mail programs do not see them.
 |---|---|
 | Click the checkbox at the left of a row (it appears on hover), or press `X` | Selects that conversation. |
 | Shift-click a checkbox | Selects the range from the last one you clicked. |
-| The checkbox above the list, or `⌘A` / `Ctrl+A` | Selects every loaded conversation. |
-| **Select all 50 loaded** in the selection bar | Selects every conversation loaded so far (**Select all 120** once the whole list is loaded). |
-| **Clear selection** or `Esc` | Clears it. |
+| The select menu above the list (the box with an arrow) | **Select** the first **10**, **25**, **50** or **100**, **Select visible** (the rows on screen) or **Select all**, which loads the rest of the list first. |
+| `⌘A` / `Ctrl+A` | Selects every loaded conversation. |
+| **All 50** in the selection bar | Selects every conversation loaded so far. |
+| The **X** at the right of the selection bar, or `Esc` | Clears the selection. |
+
+While conversations are selected, the selection bar takes the place of the list's title: the
+actions on the left, the count and the **X** on the right.
 
 The selection bar offers **Archive** (or **Move to Inbox** in Trash and Spam), **Move to Trash**
 (or **Delete forever**), **Mark as read** / **Mark as unread**, **Snooze**, and under **More

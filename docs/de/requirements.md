@@ -61,7 +61,7 @@ Details pro Anbieter: [Postfächer verbinden](providers.md).
 | Mac | macOS 15 oder neuer, Apple Silicon oder Intel. |
 | Windows | Windows 10 (Version 1809 oder neuer) oder 11, x64 oder ARM64. |
 | Linux | Ein `.deb` für Debian und Ubuntu oder ein AppImage für jede Distribution, x86-64 oder ARM64. |
-| iPhone, iPad | iOS oder iPadOS 16.4 oder neuer. [Im App Store](https://apps.apple.com/app/id6843372124). |
+| iPhone, iPad | iOS oder iPadOS 26 oder neuer. [Im App Store](https://apps.apple.com/app/id6843372124). |
 | Apple Watch | watchOS 11 oder neuer. Kommt mit der iPhone-App. |
 | Android | Aus dem Quellcode gebaut; es gibt keinen Store-Eintrag. |
 
