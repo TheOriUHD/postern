@@ -527,12 +527,17 @@ func (s *Service) emitThreadsOf(ctx context.Context, tx *store.Tx, userID string
 		if err != nil {
 			return err
 		}
+		var msgs []mailapi.Message
 		for _, r := range reps {
-			row := res.repRows[r]
-			if row == nil {
-				continue
+			if row := res.repRows[r]; row != nil {
+				msgs = append(msgs, row.api(atts[r]))
 			}
-			if err := s.d.Changes.Upsert(tx, userID, entMessage, r, row.api(atts[r])); err != nil {
+		}
+		if err := s.addOutlookReactions(ctx, tx, msgs); err != nil {
+			return err
+		}
+		for _, m := range msgs {
+			if err := s.d.Changes.Upsert(tx, userID, entMessage, m.ID, m); err != nil {
 				return err
 			}
 		}

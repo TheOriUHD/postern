@@ -27,6 +27,8 @@ type Identity struct {
 	ReplyTo       string `json:"replyTo,omitempty"`
 	IsDefault     bool   `json:"isDefault"`
 	SortOrder     int    `json:"sortOrder"`
+	// Delegation: "sendAs" | "onBehalf" (Microsoft shared mailboxes); "" = own address.
+	Delegation string `json:"delegation,omitempty"`
 }
 
 // Attachment is protocol Attachment.
@@ -103,6 +105,18 @@ type Message struct {
 	Warnings        []SecurityWarning `json:"warnings"`
 	Invite          *CalendarInvite   `json:"invite,omitempty"`
 	BodyState       string            `json:"bodyState"` // available | fetchable | unavailable
+	// Reactions: emoji reactions (capability "reactions"); IsReaction: this
+	// message is itself a reaction to another one.
+	Reactions  []MessageReaction `json:"reactions,omitempty"`
+	IsReaction bool              `json:"isReaction,omitempty"`
+}
+
+// MessageReaction is protocol MessageReaction.
+type MessageReaction struct {
+	Emoji string    `json:"emoji"`
+	From  []Address `json:"from"`
+	Count int       `json:"count"`
+	Mine  bool      `json:"mine"`
 }
 
 // ThreadSummary is protocol ThreadSummary.
