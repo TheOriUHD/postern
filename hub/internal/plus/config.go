@@ -6,6 +6,7 @@ package plus
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -39,7 +40,7 @@ type Config struct {
 	WebmailURL string
 	SiteURL    string // POSTERN_PLUS_SITE_URL: the public website
 
-	Beta      bool     // POSTERN_PLUS_BETA: sign-up needs a beta code; coupon BETA applies
+	Beta      bool     // POSTERN_PLUS_BETA: coupon BETA applies at checkout (sign-up always needs an access code)
 	BetaCodes []string // POSTERN_PLUS_BETA_CODES: comma-separated codes (also in the ops console)
 
 	Provisioner string // POSTERN_PLUS_PROVISIONER: local | systemd
@@ -63,7 +64,8 @@ type Config struct {
 	CFAccountID  string // POSTERN_PLUS_CF_ACCOUNT_ID (Cloudflare Email Service)
 	CFToken      string // POSTERN_PLUS_CF_EMAIL_TOKEN
 
-	Billing        string // POSTERN_PLUS_BILLING: fake (the only provider so far)
+	Billing        string // POSTERN_PLUS_BILLING: off (default, everything free) | fake (test provider, never in production)
+	billingIgnored bool   // fake was asked for in production
 	WebhookSecret  string // POSTERN_PLUS_WEBHOOK_SECRET (generated and stored when empty)
 	WebhookURL     string // POSTERN_PLUS_WEBHOOK_URL: where the fake provider delivers (default the service itself)
 	GoogleClientID string // POSTERN_GOOGLE_CLIENT_ID: passed to every Hub
@@ -112,7 +114,7 @@ func LoadConfig() (*Config, error) {
 		SMTPPassword:     env("POSTERN_PLUS_SMTP_PASSWORD", ""),
 		CFAccountID:      env("POSTERN_PLUS_CF_ACCOUNT_ID", ""),
 		CFToken:          env("POSTERN_PLUS_CF_EMAIL_TOKEN", ""),
-		Billing:          env("POSTERN_PLUS_BILLING", "fake"),
+		Billing:          env("POSTERN_PLUS_BILLING", "off"),
 		WebhookSecret:    env("POSTERN_PLUS_WEBHOOK_SECRET", ""),
 		WebhookURL:       env("POSTERN_PLUS_WEBHOOK_URL", ""),
 		GoogleClientID:   env("POSTERN_GOOGLE_CLIENT_ID", ""),
@@ -174,6 +176,9 @@ func (c *Config) finalize() error {
 	if !c.Dev() && u.Scheme != "https" {
 		return fmt.Errorf("POSTERN_PLUS_URL must use https outside development")
 	}
+	if c.Dev() && !localHost(u.Hostname()) {
+		return fmt.Errorf("POSTERN_PLUS_ENV=development is only for a local address; set staging or production for %s", u.Hostname())
+	}
 	if c.WebmailURL != "" {
 		w, err := url.Parse(c.WebmailURL)
 		if err != nil || (w.Scheme != "http" && w.Scheme != "https") || w.Host == "" || (w.Path != "" && w.Path != "/") {
@@ -221,13 +226,32 @@ func (c *Config) finalize() error {
 	default:
 		return fmt.Errorf("POSTERN_PLUS_MAILER must be log, smtp or cloudflare")
 	}
-	if c.Billing != "fake" {
-		return fmt.Errorf("POSTERN_PLUS_BILLING: only the fake provider exists so far")
+	switch c.Billing {
+	case "", "off":
+		c.Billing = "off"
+	case "fake":
+		// The test provider "charges" anyone who types a test card: never in production.
+		if c.Env == "production" {
+			c.Billing, c.billingIgnored = "off", true
+		}
+	default:
+		return fmt.Errorf("POSTERN_PLUS_BILLING must be off or fake (no real provider exists yet)")
 	}
 	if (c.TurnstileSiteKey == "") != (c.TurnstileSecret == "") {
 		return fmt.Errorf("POSTERN_PLUS_TURNSTILE_SITE_KEY and _SECRET must be set together")
 	}
 	return nil
+}
+
+// Free reports that nothing is sold: no checkout, trial or invoice, and no
+// account is ever limited or deleted for not paying.
+func (c *Config) Free() bool { return c.Billing != "fake" }
+
+func localHost(h string) bool {
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".test")
 }
 
 // Secure reports whether cookies should be Secure.

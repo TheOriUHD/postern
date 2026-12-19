@@ -5,7 +5,7 @@
 #
 #   sudo postern-plus-admin doctor
 #   sudo postern-plus-admin operator add you@example.com
-#   sudo postern-plus-admin beta-code add --note friends --uses 10
+#   sudo postern-plus-admin access-code add --note friends --uses 10
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo $0 $*" >&2; exit 1; }
 props=(-p User=postern-plus -p Group=postern-plus -p EnvironmentFile=/etc/postern-plus/plus.env)

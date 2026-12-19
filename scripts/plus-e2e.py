@@ -117,7 +117,8 @@ def main():
     data = tempfile.mkdtemp(prefix="plus-e2e-")
     log_path = os.path.join(data, "service.log")
     env = dict(os.environ, PLUS_DEV_PORT=str(PORT), PLUS_DEV_DATA=os.path.join(data, "plus"),
-               POSTERN_PLUS_LOCAL_PORTS=HUB_PORTS, POSTERN_PLUS_LOG_LEVEL="info")
+               POSTERN_PLUS_LOCAL_PORTS=HUB_PORTS, POSTERN_PLUS_LOG_LEVEL="info",
+               POSTERN_PLUS_BILLING="fake", POSTERN_PLUS_BETA_CODES="E2E-ACCESS")
     step(f"starting the stack on {BASE} (data {data})")
     log = open(log_path, "w")
     proc = subprocess.Popen(["bash", os.path.join(ROOT, "scripts", "plus-dev.sh")], cwd=ROOT, env=env,
@@ -151,7 +152,7 @@ def main():
 
         email = f"e2e-{secrets.token_hex(4)}@example.com"
         step(f"sign-up as {email}")
-        start = c.want(200, "POST", "/api/signup/start", {"email": email, "lang": "en"})
+        start = c.want(200, "POST", "/api/signup/start", {"email": email, "lang": "en", "betaCode": "E2E-ACCESS"})
         code = mail_code(log_path, email, "signup_code")
         tok = c.want(200, "POST", "/api/signup/verify", {"signupId": start["signupId"], "code": code})
         sess = c.want(200, "POST", "/api/signup/complete",
@@ -201,7 +202,7 @@ def main():
             fail(f"after checkout: {sub}")
 
         step("operator flag through the CLI; renewal through the dev clock")
-        cli_env = dict(os.environ, POSTERN_PLUS_ENV="development", POSTERN_PLUS_DATA_DIR=os.path.join(data, "plus"))
+        cli_env = dict(os.environ, POSTERN_PLUS_ENV="development", POSTERN_PLUS_BILLING="fake", POSTERN_PLUS_DATA_DIR=os.path.join(data, "plus"))
         out = subprocess.run([os.path.join(ROOT, "hub", "bin", "postern-plus"), "operator", "add", email],
                              env=cli_env, capture_output=True, text=True)
         if out.returncode != 0:

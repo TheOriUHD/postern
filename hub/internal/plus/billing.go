@@ -144,6 +144,9 @@ func (s *Service) subscriptionJSON(ctx context.Context, sub *subscription, viewe
 		_, _, total := price(sub.Plan, sub.Period, sub.Coupon.String)
 		j.NextCharge = &NextCharge{At: sub.PeriodEndsAt.String, Amount: total, Currency: pl.Currency}
 	}
+	if s.cfg.Free() {
+		j.PaymentMethod, j.Coupon, j.NextCharge = nil, nil, nil
+	}
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM accounts WHERE hub_id = ? AND closed_at IS NULL`, sub.HubID).Scan(&j.Members); err != nil {
 		return nil, err
 	}

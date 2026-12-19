@@ -41,11 +41,11 @@ export function auditLabel(action: string): string {
     case "family_invited":
       return t("Family invite sent");
     case "family_joined":
-      return t("Joined a family plan");
+      return t("Joined a shared Hub");
     case "family_left":
-      return t("Left a family plan");
+      return t("Left a shared Hub");
     case "family_removed":
-      return t("Removed from a family plan");
+      return t("Removed from a shared Hub");
     case "export_requested":
       return t("Data export requested");
     case "deletion_requested":

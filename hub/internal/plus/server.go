@@ -105,8 +105,19 @@ func New(ctx context.Context, cfg *Config, o Options) (*Service, error) {
 		}
 	}
 	s.billing = newFakeBilling(s)
+	if cfg.Free() {
+		s.billing = noBilling{}
+		if cfg.billingIgnored {
+			log.Warn("POSTERN_PLUS_BILLING=fake is ignored in production: billing is off")
+		}
+		if err := s.liftBilling(ctx); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	for _, c := range cfg.BetaCodes {
-		_, _ = db.ExecContext(ctx, `INSERT OR IGNORE INTO beta_codes(code, note, max_uses, created_at) VALUES (?, 'from POSTERN_PLUS_BETA_CODES', 1000000, ?)`, c, ts(s.now()))
+		_, _ = db.ExecContext(ctx, `INSERT OR IGNORE INTO beta_codes(code, note, max_uses, created_at) SELECT ?, 'from POSTERN_PLUS_BETA_CODES', 1000000, ?
+			WHERE NOT EXISTS (SELECT 1 FROM kv WHERE key = ?)`, c, ts(s.now()), "revoked-code:"+c)
 	}
 	s.routes()
 	return s, nil
@@ -193,7 +204,7 @@ func apiErr(status int, code, msg string) *httpx.Error { return httpx.E(status, 
 var (
 	errUnauthorized = apiErr(401, "unauthorized", "Sign in to continue.")
 	errNotOwner     = apiErr(403, "forbidden", "Only the owner of this Postern+ account can do that.")
-	errNoHub        = apiErr(409, "conflict", "This account has no Hub yet. Choose a plan first.")
+	errNoHub        = apiErr(409, "conflict", "This account has no Hub yet. Finish setting up in your Postern+ account.")
 )
 
 type handler func(w http.ResponseWriter, r *http.Request) error

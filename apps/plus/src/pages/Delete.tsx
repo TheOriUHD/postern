@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useSession, useSignedIn } from "../app/session";
+import { useFree, useSession, useSignedIn } from "../app/session";
 import { AuthLayout } from "../components/layout";
 import { Alert, Button, Field, PageHeader, PasswordInput, Section } from "../components/ui";
 import { api, ApiError } from "../lib/api";
@@ -13,6 +13,7 @@ export function DeletePage() {
   const { account, hub, subscription: sub } = useSignedIn();
   const { setSession } = useSession();
   const navigate = useNavigate();
+  const free = useFree();
   const [confirm, setConfirm] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export function DeletePage() {
         <div className="prose">
           {member ? (
             <>
-              <p>{t("This deletes your account on the family Hub and your Postern+ account. The family plan and everyone else's data stay as they are.")}</p>
+              <p>{free ? t("This deletes your user on the shared Hub and your Postern+ account. Everyone else's data stays as it is.") : t("This deletes your account on the family Hub and your Postern+ account. The family plan and everyone else's data stay as they are.")}</p>
               <ul>
                 <li>{t("Your mailbox connections, settings, rules and search index on the Hub are deleted.")}</li>
                 <li>{t("Your apps are signed out.")}</li>
@@ -60,11 +61,11 @@ export function DeletePage() {
             <>
               <p>{t("This closes your account and deletes your Hub. It can't be undone.")}</p>
               <ul>
-                <li>{t("Your plan ends now, without a refund for the rest of the period.")}</li>
+                {!free && <li>{t("Your plan ends now, without a refund for the rest of the period.")}</li>}
                 <li>{t("Your Hub stops at once and its data is deleted within a minute. Backups are gone within 30 days.")}</li>
-                {familyOwner && <li>{t("Everyone in your family plan loses access to the Hub. They get an email and keep their Postern+ accounts.")}</li>}
+                {familyOwner && <li>{free ? t("Everyone who shares your Hub loses access to it. They get an email and keep their Postern+ accounts.") : t("Everyone in your family plan loses access to the Hub. They get an email and keep their Postern+ accounts.")}</li>}
                 <li>{t("Your mail itself stays in your mailboxes at your mail providers.")}</li>
-                <li>{t("We keep invoices with your billing address only, as tax law requires.")}</li>
+                {!free && <li>{t("We keep invoices with your billing address only, as tax law requires.")}</li>}
               </ul>
             </>
           )}

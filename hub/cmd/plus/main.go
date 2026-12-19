@@ -23,8 +23,10 @@ Usage:
   postern-plus serve                       Run the service (default)
   postern-plus operator add EMAIL          Let an account use the operator console
   postern-plus operator remove EMAIL       Take it away again
-  postern-plus beta-code add [--code C] [--note N] [--uses N] [--expires 2027-01-31]
-                                           Create a sign-up code for the beta
+  postern-plus access-code add [--code C] [--note N] [--uses N] [--expires 2027-01-31]
+                                           Create a sign-up code (single-use unless --uses)
+  postern-plus access-code list            All codes with their uses
+  postern-plus access-code revoke CODE     Stop a code working (accounts stay)
   postern-plus doctor                      Check the configuration and the server
   postern-plus version                     Print the version
 
@@ -49,7 +51,7 @@ func main() {
 		serve()
 	case "operator":
 		operator(args)
-	case "beta-code":
+	case "access-code", "beta-code":
 		betaCode(args)
 	case "doctor":
 		os.Exit(plus.Doctor(os.Stdout))
@@ -110,11 +112,35 @@ func operator(args []string) {
 }
 
 func betaCode(args []string) {
-	if len(args) == 0 || args[0] != "add" {
-		fmt.Fprint(os.Stderr, "usage: postern-plus beta-code add [--code C] [--note N] [--uses N] [--expires YYYY-MM-DD]\n")
+	switch {
+	case len(args) == 1 && args[0] == "list":
+		s, ctx := open()
+		defer s.Close()
+		codes, err := s.BetaCodes(ctx)
+		if err != nil {
+			fail(err)
+		}
+		for _, b := range codes {
+			exp := "never expires"
+			if b.ExpiresAt != nil {
+				exp = "expires " + *b.ExpiresAt
+			}
+			fmt.Printf("%s\t%d/%d used\t%s\t%s\n", b.Code, b.Uses, b.MaxUses, exp, b.Note)
+		}
+		return
+	case len(args) == 2 && args[0] == "revoke":
+		s, ctx := open()
+		defer s.Close()
+		if err := s.RevokeBetaCode(ctx, args[1]); err != nil {
+			fail(err)
+		}
+		fmt.Println("revoked")
+		return
+	case len(args) == 0 || args[0] != "add":
+		fmt.Fprint(os.Stderr, "usage: postern-plus access-code add [--code C] [--note N] [--uses N] [--expires YYYY-MM-DD] | list | revoke CODE\n")
 		os.Exit(2)
 	}
-	fs := flag.NewFlagSet("beta-code add", flag.ExitOnError)
+	fs := flag.NewFlagSet("access-code add", flag.ExitOnError)
 	code := fs.String("code", "", "the code (random when empty)")
 	note := fs.String("note", "", "who it's for")
 	uses := fs.Int("uses", 1, "how many sign-ups it allows")

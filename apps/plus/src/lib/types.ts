@@ -18,6 +18,8 @@ export interface Plan {
 export interface Config {
   env: "development" | "staging" | "production";
   beta: boolean;
+  /** false: Postern+ is free and invite-only; no plans, prices or billing anywhere. */
+  billing?: boolean;
   turnstileSiteKey?: string;
   passkeys: boolean;
   plans: Plan[];

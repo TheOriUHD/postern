@@ -79,7 +79,7 @@ func testConfig(t *testing.T, port int) *Config {
 		DataDir: filepath.Join(dir, "plus"), LogLevel: "warn", HubDomain: "hub.example.test", SiteURL: "https://posternmail.app",
 		Provisioner: "local", HubBin: hubBin, HubsDir: filepath.Join(dir, "hubs"), LocalPorts: [2]int{port + 1, port + 40},
 		LocalHost: "127.0.0.1", HubRelayURL: "", Mailer: "log", FromNoReply: "no-reply@posternmail.app", FromBilling: "billing@posternmail.app",
-		ReplyTo: "plus@posternmail.app", Billing: "fake", Downloads: map[string]string{}, Legal: map[string]string{},
+		ReplyTo: "plus@posternmail.app", Billing: "fake", BetaCodes: []string{"TEST-CODE"}, Downloads: map[string]string{}, Legal: map[string]string{},
 		GoogleClientID: "test-google-client", GoogleSecret: "test-google-secret",
 	}
 	if err := cfg.finalize(); err != nil {
@@ -224,6 +224,8 @@ func (e *tenv) signup(b *browser, email, name, invite string) SessionJSON {
 	body := map[string]any{"email": email, "lang": "en"}
 	if invite != "" {
 		body["inviteToken"] = invite
+	} else {
+		body["betaCode"] = "TEST-CODE"
 	}
 	r := e.api(b, "POST", "/api/signup/start", body)
 	e.want(r, 200, "signup start")
@@ -356,7 +358,7 @@ func TestPlusFlow(t *testing.T) {
 	e.waitMail("olive@example.com", "welcome")
 	// The same address again: the "you have an account" mail, the same answer.
 	other := newBrowser(t)
-	e.want(e.api(other, "POST", "/api/signup/start", map[string]string{"email": "olive@example.com"}), 200, "signup again")
+	e.want(e.api(other, "POST", "/api/signup/start", map[string]string{"email": "olive@example.com", "betaCode": "test-code"}), 200, "signup again")
 	e.waitMail("olive@example.com", "account_exists")
 
 	// A plan starts the trial and the Hub.

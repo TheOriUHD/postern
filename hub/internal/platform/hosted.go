@@ -52,8 +52,9 @@ type HostedLimits struct {
 
 // HostedPlan is what the service tells the Hub about the subscription.
 type HostedPlan struct {
-	Plan         string       `json:"plan"`   // plus | family
-	Status       string       `json:"status"` // trial | active | past_due | canceled | read_only
+	Plan         string       `json:"plan"`           // plus | family
+	Free         bool         `json:"free,omitempty"` // nothing is sold: apps show no plan
+	Status       string       `json:"status"`         // trial | active | past_due | canceled | read_only
 	TrialEndsAt  string       `json:"trialEndsAt,omitempty"`
 	PeriodEndsAt string       `json:"periodEndsAt,omitempty"`
 	Limits       HostedLimits `json:"limits"`
@@ -155,10 +156,10 @@ func (hp hostedPolicy) AllowMailbox(ctx context.Context, total int) error {
 	}
 	if pl.Limits.Mailboxes > 0 && total >= pl.Limits.Mailboxes {
 		return httpx.E(http.StatusForbidden, CodePlanLimit,
-			fmt.Sprintf("Your plan includes %d mailboxes, and they're all in use. Remove one, or change your plan in your Postern+ account.", pl.Limits.Mailboxes))
+			fmt.Sprintf("Your Hub has room for %d mailboxes, and they're all in use. Remove one first.", pl.Limits.Mailboxes))
 	}
 	if pl.Limits.StorageBytes > 0 && hp.p.hostedUsage() >= pl.Limits.StorageBytes {
-		return httpx.E(http.StatusForbidden, CodePlanLimit, "Your Hub has used the storage your plan includes. Remove a mailbox, or change your plan in your Postern+ account.")
+		return httpx.E(http.StatusForbidden, CodePlanLimit, "Your Hub's storage is full. Remove a mailbox to make room.")
 	}
 	return nil
 }
@@ -166,7 +167,7 @@ func (hp hostedPolicy) AllowMailbox(ctx context.Context, total int) error {
 var _ core.HostedPolicy = hostedPolicy{}
 
 var errHostedReadOnly = httpx.E(http.StatusForbidden, CodeReadOnly,
-	"Your Postern+ plan has ended, so your Hub is read-only: you can read and export your mail, but not sync or send. Renew it in your Postern+ account.")
+	"Your Hub is read-only: you can read and export your mail, but not sync or send. See your Postern+ account.")
 
 func errManagedInPortal(what string) error {
 	return httpx.E(http.StatusForbidden, httpx.CodeForbidden, what+" is managed in your Postern+ account.")
@@ -256,6 +257,7 @@ type PlusInfo struct {
 	Hosted       bool   `json:"hosted"`
 	PortalURL    string `json:"portalUrl"`
 	Plan         string `json:"plan"`
+	Free         bool   `json:"free,omitempty"`
 	Status       string `json:"status"`
 	TrialEndsAt  string `json:"trialEndsAt,omitempty"`
 	PeriodEndsAt string `json:"periodEndsAt,omitempty"`
@@ -273,7 +275,7 @@ func (p *Platform) handlePlusInfo(w http.ResponseWriter, r *http.Request) error 
 	if plan == "" {
 		plan = "plus"
 	}
-	return httpx.OK(w, PlusInfo{Hosted: true, PortalURL: p.cfg.Hosted.PlusURL, Plan: plan, Status: pl.Status,
+	return httpx.OK(w, PlusInfo{Hosted: true, PortalURL: p.cfg.Hosted.PlusURL, Free: pl.Free, Plan: plan, Status: pl.Status,
 		TrialEndsAt: pl.TrialEndsAt, PeriodEndsAt: pl.PeriodEndsAt, Role: role})
 }
 

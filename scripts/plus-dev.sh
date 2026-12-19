@@ -55,6 +55,8 @@ export POSTERN_PLUS_LOCAL_HOST=localhost
 export POSTERN_PLUS_HUB_RELAY_URL=
 export POSTERN_PLUS_HUB_WEB_DIR="$ROOT/apps/web/dist"
 export POSTERN_PLUS_MAILER=log
-export POSTERN_PLUS_BILLING=fake
+# Free and invite-only, like production; POSTERN_PLUS_BILLING=fake tries the paid flows.
+export POSTERN_PLUS_BILLING="${POSTERN_PLUS_BILLING:-off}"
+export POSTERN_PLUS_BETA_CODES="${POSTERN_PLUS_BETA_CODES:-DEV-ACCESS}"
 export POSTERN_PLUS_LOG_LEVEL="${POSTERN_PLUS_LOG_LEVEL:-info}"
 exec "$ROOT/hub/bin/postern-plus" serve

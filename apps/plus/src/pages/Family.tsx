@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLoad } from "../app/hooks";
-import { useSession, useSignedIn } from "../app/session";
+import { useFree, useSession, useSignedIn } from "../app/session";
 import { actionError, useStepUp } from "../app/stepup";
 import { AuthLayout, BootScreen, LoadError } from "../components/layout";
 import { Alert, Badge, Button, Dialog, Field, Loading, PageHeader, Section, Spinner } from "../components/ui";
@@ -25,7 +25,9 @@ export function FamilyPage() {
   const [removing, setRemoving] = useState<FamilyMember | null>(null);
   const [leaving, setLeaving] = useState(false);
   const { refresh } = useSession();
+  const free = useFree();
 
+  if (free && sub?.plan !== "family" && hub?.role !== "member") return <Navigate to="/" replace />;
   if (sub?.plan !== "family" && hub?.role !== "member") {
     return (
       <>
@@ -70,7 +72,7 @@ export function FamilyPage() {
 
   return (
     <>
-      <PageHeader title={t("Family")} description={owner ? t("Everyone you invite gets their own private account on your Hub. You can't see their mail, and they can't see yours.") : t("You're a member of a Postern+ Family plan. Your mail and settings are private to you.")} />
+      <PageHeader title={t("Family")} description={owner ? t("Everyone you invite gets their own private account on your Hub. You can't see their mail, and they can't see yours.") : free ? t("You share this Hub. Your mail and settings are private to you.") : t("You're a member of a Postern+ Family plan. Your mail and settings are private to you.")} />
       {error && !removing && !leaving && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
 
@@ -131,7 +133,7 @@ export function FamilyPage() {
                 </ul>
               )}
               {full ? (
-                <p className="muted">{t("Your family plan is full. Remove a member or cancel an invite to invite someone else.")}</p>
+                <p className="muted">{free ? t("Your Hub is full. Remove someone or cancel an invite to invite someone else.") : t("Your family plan is full. Remove a member or cancel an invite to invite someone else.")}</p>
               ) : (
                 <form className="inline-form" onSubmit={invite}>
                   <Field label={t("Invite by email")}>
@@ -146,9 +148,9 @@ export function FamilyPage() {
           )}
 
           {!owner && (
-            <Section title={t("Leave this family plan")} description={t("Your account on the family Hub and its data are deleted. You keep your Postern+ account and can start your own plan.")}>
+            <Section title={free ? t("Leave this shared Hub") : t("Leave this family plan")} description={free ? t("Your user on the shared Hub and its data are deleted. You keep your Postern+ account.") : t("Your account on the family Hub and its data are deleted. You keep your Postern+ account and can start your own plan.")}>
               <Button variant="danger" onClick={() => (setError(null), setLeaving(true))}>
-                {t("Leave family plan")}
+                {free ? t("Leave shared Hub") : t("Leave family plan")}
               </Button>
             </Section>
           )}
@@ -181,10 +183,10 @@ export function FamilyPage() {
         </div>
       </Dialog>
 
-      <Dialog open={leaving} onClose={() => setLeaving(false)} title={t("Leave the family plan?")}>
+      <Dialog open={leaving} onClose={() => setLeaving(false)} title={free ? t("Leave the shared Hub?") : t("Leave the family plan?")}>
         <div className="stack">
           {error && <Alert kind="error">{error}</Alert>}
-          <p>{t("Your account on the family Hub, your mailbox connections and settings there are deleted. Export your data first if you want to keep it.")}</p>
+          <p>{free ? t("Your user on the shared Hub, your mailbox connections and settings there are deleted. Export your data first if you want to keep it.") : t("Your account on the family Hub, your mailbox connections and settings there are deleted. Export your data first if you want to keep it.")}</p>
           <div className="dialog-actions">
             <Button onClick={() => setLeaving(false)}>{t("Cancel")}</Button>
             <Button
@@ -214,6 +216,7 @@ export function FamilyPage() {
 /** /family/join?token=…: accept an invite with the signed-in account, or sign up / sign in first. */
 export function FamilyJoinPage() {
   const { session, setSession, signOut } = useSession();
+  const free = useFree();
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const navigate = useNavigate();
@@ -243,7 +246,7 @@ export function FamilyJoinPage() {
   }
   if (!info) {
     return (
-      <AuthLayout title={t("Join Postern+ Family")}>
+      <AuthLayout title={free ? t("Join Postern+") : t("Join Postern+ Family")}>
         <Spinner label={t("Loading the invite")} />
       </AuthLayout>
     );
@@ -269,7 +272,7 @@ export function FamilyJoinPage() {
   }
   if (session.hub) {
     return (
-      <AuthLayout title={t("You already have a Hub")} subtitle={t("To join {owner}'s family plan, first delete your own Postern+ plan or leave your current family plan.", { owner: info.ownerName })}>
+      <AuthLayout title={t("You already have a Hub")} subtitle={free ? t("To join {owner}'s Hub, first delete your own Hub or leave the one you share.", { owner: info.ownerName }) : t("To join {owner}'s family plan, first delete your own Postern+ plan or leave your current family plan.", { owner: info.ownerName })}>
         <Link className="btn btn-block" to="/">
           {t("Go to your account")}
         </Link>
@@ -277,7 +280,7 @@ export function FamilyJoinPage() {
     );
   }
   return (
-    <AuthLayout title={t("Join {owner}'s family plan", { owner: info.ownerName })} subtitle={t("You get your own private account on their Hub. They can't read your mail, and you can't read theirs.")}>
+    <AuthLayout title={free ? t("Join {owner}'s Hub", { owner: info.ownerName }) : t("Join {owner}'s family plan", { owner: info.ownerName })} subtitle={t("You get your own private account on their Hub. They can't read your mail, and you can't read theirs.")}>
       {error && <Alert kind="error">{error}</Alert>}
       <Button
         variant="primary"

@@ -20,6 +20,11 @@ interface SessionContext {
 
 const Ctx = createContext<SessionContext | null>(null);
 
+/** Billing is off: nothing about plans, trials or payment is shown. */
+export function useFree(): boolean {
+  return useSession().config?.billing === false;
+}
+
 export function useLang(): Lang {
   return useSyncExternalStore(onLangChange, getLang, getLang);
 }

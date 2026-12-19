@@ -134,6 +134,38 @@ var mailTexts = map[string]map[string]mailText{
 	},
 }
 
+// freeMailTexts replace the texts above while billing is off.
+var freeMailTexts = map[string]map[string]mailText{
+	"welcome": {
+		"en": {"Welcome to Postern+", "Hi {{.Name}},\n\nyour Postern+ account is ready. Next, set your encryption password and add your mailboxes in the app.\n{{.Link}}\n\nTip: turn on two-factor authentication under Security."},
+		"de": {"Willkommen bei Postern+", "Hallo {{.Name}},\n\ndein Postern+-Konto ist bereit. Lege als Nächstes dein Verschlüsselungspasswort fest und füge deine Postfächer in der App hinzu.\n{{.Link}}\n\nTipp: Schalte unter Sicherheit die Zwei-Faktor-Authentifizierung ein."},
+	},
+	"account_deleted": {
+		"en": {"Your Postern+ account was deleted", "Hi {{.Name}},\n\nyour Postern+ account was deleted. Your Hub stopped and its data was removed; backups are gone by {{.Date}} at the latest.\n\nThanks for using Postern+."},
+		"de": {"Dein Postern+-Konto wurde gelöscht", "Hallo {{.Name}},\n\ndein Postern+-Konto wurde gelöscht. Dein Hub wurde gestoppt und seine Daten entfernt; Sicherungen sind spätestens am {{.Date}} weg.\n\nDanke, dass du Postern+ genutzt hast."},
+	},
+	"family_invite": {
+		"en": {"{{.Name}} invited you to Postern+", "{{.Name}} invited you to share their Postern+ Hub. You get your own private account on it; nobody else can read your mail.\n\nAccept the invitation:\n{{.Link}}\n\nThe invitation works for 7 days."},
+		"de": {"{{.Name}} hat dich zu Postern+ eingeladen", "{{.Name}} hat dich auf den eigenen Postern+-Hub eingeladen. Du bekommst dort ein eigenes, privates Konto; niemand sonst kann deine Mails lesen.\n\nEinladung annehmen:\n{{.Link}}\n\nDie Einladung gilt 7 Tage."},
+	},
+	"family_joined": {
+		"en": {"{{.Name}} joined your Hub", "{{.Name}} ({{.Email}}) accepted your invitation and now uses your Postern+ Hub."},
+		"de": {"{{.Name}} nutzt jetzt deinen Hub", "{{.Name}} ({{.Email}}) hat deine Einladung angenommen und nutzt jetzt deinen Postern+-Hub."},
+	},
+	"family_left": {
+		"en": {"{{.Name}} left your Hub", "{{.Name}} ({{.Email}}) left your Postern+ Hub. Their data on it was deleted, and their place is free again."},
+		"de": {"{{.Name}} hat deinen Hub verlassen", "{{.Name}} ({{.Email}}) hat deinen Postern+-Hub verlassen. Die Daten darauf wurden gelöscht, und der Platz ist wieder frei."},
+	},
+	"family_removed": {
+		"en": {"You were removed from a Postern+ Hub", "{{.Name}} removed you from their Postern+ Hub. Your user on it and its data were deleted. Your Postern+ account stays."},
+		"de": {"Du wurdest von einem Postern+-Hub entfernt", "{{.Name}} hat dich vom eigenen Postern+-Hub entfernt. Dein Nutzer darauf und seine Daten wurden gelöscht. Dein Postern+-Konto bleibt."},
+	},
+	"family_owner_deleted": {
+		"en": {"Your shared Postern+ Hub is gone", "{{.Name}} deleted their Postern+ account, so the shared Hub ended. Your data on it was deleted. Your Postern+ account stays."},
+		"de": {"Dein gemeinsamer Postern+-Hub ist weg", "{{.Name}} hat das Postern+-Konto gelöscht, damit endet der gemeinsame Hub. Deine Daten darauf wurden gelöscht. Dein Postern+-Konto bleibt."},
+	},
+}
+
 var periodNames = map[string]map[string]string{
 	"en": {"month": "monthly", "year": "yearly"},
 	"de": {"month": "monatlich", "year": "jährlich"},
@@ -148,6 +180,9 @@ func (s *Service) render(to, lang, kind string, data map[string]string) (*Messag
 	t, found := mailTexts[kind][lang]
 	if !found {
 		return nil, fmt.Errorf("no email template %q", kind)
+	}
+	if free, ok := freeMailTexts[kind][lang]; ok && s.cfg.Free() {
+		t = free
 	}
 	d := map[string]string{}
 	for k, v := range data {

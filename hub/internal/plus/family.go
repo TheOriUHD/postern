@@ -33,7 +33,7 @@ func (s *Service) familyOwner(ctx context.Context, p *principal) (*subscription,
 		return nil, err
 	}
 	if sub.Plan != "family" {
-		return nil, apiErr(409, "conflict", "Family members need the Family plan.")
+		return nil, apiErr(409, "conflict", "This Hub has room for one person only.")
 	}
 	return sub, nil
 }
@@ -124,13 +124,13 @@ func (s *Service) hFamilyInvite(w http.ResponseWriter, r *http.Request, p *princ
 		return err
 	}
 	if email == p.acct.Email {
-		return apiErr(400, "invalid_request", "You're already on this plan.")
+		return apiErr(400, "invalid_request", "You're already on this Hub.")
 	}
 	if other, err := getAccountByEmail(ctx, s.db, email); err == nil && other.HubID.Valid {
 		if other.HubID.String == sub.HubID {
 			return apiErr(409, "conflict", "This person is already in your family.")
 		}
-		return apiErr(409, "conflict", "This person already has a Postern+ plan. They need to delete their own Hub before they can join yours.")
+		return apiErr(409, "conflict", "This person already has a Postern+ Hub. They need to delete it before they can join yours.")
 	}
 	members, invites, err := s.seatsUsed(ctx, sub.HubID)
 	if err != nil {
@@ -220,14 +220,14 @@ func (s *Service) joinFamily(ctx context.Context, a *account, tok, ip string) er
 	}
 	sub, err := s.subscriptionForHub(ctx, i.HubID)
 	if err != nil || sub.Plan != "family" || sub.Status == "read_only" || sub.Status == "deleted" {
-		return apiErr(409, "conflict", "This family plan isn't active any more.")
+		return apiErr(409, "conflict", "This invite can't be used any more.")
 	}
 	members, _, err := s.seatsUsed(ctx, i.HubID)
 	if err != nil {
 		return err
 	}
 	if members >= familyMaxSeat {
-		return apiErr(409, "no_seats_left", "This family plan is full.")
+		return apiErr(409, "no_seats_left", "There is no free place on this Hub.")
 	}
 	h, err := s.getHub(ctx, i.HubID)
 	if err != nil || h.Status != "running" {

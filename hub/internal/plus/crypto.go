@@ -216,6 +216,11 @@ func recoveryCode() string {
 	return b.String()
 }
 
+// accessCode is a random sign-up code, XXXX-XXXX-XXXX (about 59 bits).
+func accessCode() string {
+	return strings.ToUpper(recoveryCode() + "-" + recoveryCode()[:4])
+}
+
 func normalizeRecoveryCode(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, " ", "")

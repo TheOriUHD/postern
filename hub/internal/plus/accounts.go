@@ -481,10 +481,10 @@ func (s *Service) hSignupStart(w http.ResponseWriter, r *http.Request) error {
 			return apiErr(403, "forbidden", "This invite is for another email address, or it has expired.")
 		}
 		f.InviteToken = req.InviteToken
-	} else if s.cfg.Beta {
+	} else {
 		code := normalizeCode(req.BetaCode)
 		if !s.betaCodeUsable(ctx, code) {
-			return apiErr(403, "beta_code_invalid", "That beta code isn't valid.")
+			return apiErr(403, "beta_code_invalid", "That access code isn't valid.")
 		}
 		f.BetaCode = code
 	}
@@ -576,6 +576,10 @@ func (s *Service) hSignupComplete(w http.ResponseWriter, r *http.Request) error 
 	if _, err := s.getFlow(ctx, "signup_ok", req.SignupToken, &f); err != nil {
 		return err
 	}
+	// No account without an access code or an invite for this very address.
+	if f.BetaCode == "" && f.InviteToken == "" {
+		return errFlowGone
+	}
 	name, err := checkName(req.Name)
 	if err != nil {
 		return err
@@ -603,13 +607,23 @@ func (s *Service) hSignupComplete(w http.ResponseWriter, r *http.Request) error 
 			}
 			return err
 		}
-		if f.BetaCode != "" {
-			res, err := tx.ExecContext(ctx, `UPDATE beta_codes SET uses = uses + 1 WHERE code = ? AND uses < max_uses`, f.BetaCode)
+		// Checked again here: the code may have been used up or revoked, the invite withdrawn.
+		if f.InviteToken != "" {
+			res, err := tx.ExecContext(ctx, `UPDATE accounts SET via_invite = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM family_invites
+				WHERE token_hash = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?)`, id, hashToken(f.InviteToken), f.Email, now)
 			if err != nil {
 				return err
 			}
 			if rowsAffected(res) == 0 {
-				return apiErr(403, "beta_code_invalid", "That beta code has been used up.")
+				return apiErr(403, "forbidden", "This invite has expired or was withdrawn. Ask for a new one.")
+			}
+		} else {
+			res, err := tx.ExecContext(ctx, `UPDATE beta_codes SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND (expires_at IS NULL OR expires_at > ?)`, f.BetaCode, now)
+			if err != nil {
+				return err
+			}
+			if rowsAffected(res) == 0 {
+				return apiErr(403, "beta_code_invalid", "That access code can't be used any more.")
 			}
 		}
 		return nil
