@@ -144,6 +144,7 @@ struct MailWindow: View {
         .sheet(item: $model.picker) { kind in PickerSheet(model: model, kind: kind) }
         .sheet(isPresented: $model.paletteShown) { CommandPalette(model: model) }
         .sheet(isPresented: $model.helpShown) { ShortcutsHelp(model: model) }
+        .sheet(isPresented: $model.subscriptionsShown) { SubscriptionsSheet(model: model) }
         .sheet(item: $model.sourceMessage) { m in SourceView(message: m, api: store.api) }
         .sheet(isPresented: Binding(get: { store.locked && !store.unlockPromptHidden }, set: { if !$0 { store.unlockPromptHidden = true } })) {
             UnlockSheet(store: store)

@@ -100,7 +100,12 @@ public final class DemoHub: @unchecked Sendable {
             let commands = body["commands"] as? [Object] ?? []
             for c in commands { run(c) }
             cursor += 1
-            return ok(["results": commands.map { ["id": $0["id"] ?? "", "ok": true] }, "cursor": cursor])
+            return ok(["results": commands.map { c -> Object in
+                // Like the Hub after a one-click unsubscribe; nothing is sent from the demo.
+                if c["type"] as? String == "thread.unsubscribe" { return ["id": c["id"] ?? "", "ok": true, "data": ["method": "oneclick"]] }
+                return ["id": c["id"] ?? "", "ok": true]
+            }, "cursor": cursor])
+        case ("GET", "subscriptions", 1): return ok(["subscriptions": subscriptions(days: Int(query["days"] ?? "") ?? 30), "days": Int(query["days"] ?? "") ?? 30])
         case ("GET", "settings", 1): return ok(settings)
         case ("PATCH", "settings", 1):
             for key in ["account", "device"] {
@@ -256,6 +261,47 @@ public final class DemoHub: @unchecked Sendable {
             tags[id] = pair(mine.filter { contains($0, view: "tag:\(id)", roles: roles) })
         }
         return ["views": views, "splits": splits, "mailboxes": perMailbox, "tags": tags]
+    }
+
+    /// Like the Hub's aggregation (hub/internal/mail/subscriptions.go), by sender: the demo has no List-Id.
+    private func subscriptions(days: Int) -> [Object] {
+        let roles = folderRoles
+        let recentSince = Date().addingTimeInterval(-Double(days) * 86_400)
+        let blocked = Set(((contacts as? Object)?["contacts"] as? [Object] ?? []).filter { $0["blocked"] as? Bool == true }
+            .flatMap { $0["emails"] as? [String] ?? [] }.map { $0.lowercased() })
+        var byKey: [String: Object] = [:]
+        var order: [String] = []
+        let rows = threads.flatMap { t in (messages[t["id"] as? String ?? ""] ?? []).map { (t, $0) } }
+            .filter { _, m in m["listUnsubscribe"] is Object }
+            .sorted { ($0.1["date"] as? String ?? "") > ($1.1["date"] as? String ?? "") }
+        for (t, m) in rows {
+            let folders = t["folderIds"] as? [String] ?? []
+            if folders.contains(where: { roles[$0] == "trash" || roles[$0] == "spam" }) { continue }
+            let from = m["from"] as? Object ?? [:]
+            let email = (from["email"] as? String ?? "").lowercased()
+            let key = "from:" + email
+            let threadId = t["id"] as? String ?? ""
+            var s = byKey[key] ?? {
+                order.append(key)
+                let lu = m["listUnsubscribe"] as? Object ?? [:]
+                let method = lu["oneClick"] as? Bool == true ? "oneclick" : lu["url"] is String ? "url" : "mailto"
+                return ["id": key, "name": from["name"] as? String ?? "", "email": email, "mailboxIds": [String](), "recentCount": 0,
+                        "lastDate": m["date"] ?? "", "threadId": threadId, "unsubscribe": method, "inboxThreadIds": [String](),
+                        "blocked": blocked.contains(email)]
+            }()
+            if let d = (m["date"] as? String).flatMap(APIJSON.parseDate), d >= recentSince { s["recentCount"] = (s["recentCount"] as? Int ?? 0) + 1 }
+            var boxes = s["mailboxIds"] as? [String] ?? []
+            if let mb = m["mailboxId"] as? String, !boxes.contains(mb) { boxes.append(mb) }
+            s["mailboxIds"] = boxes
+            var inbox = s["inboxThreadIds"] as? [String] ?? []
+            if contains(t, view: "inbox", roles: roles), !inbox.contains(threadId) { inbox.append(threadId) }
+            s["inboxThreadIds"] = inbox
+            byKey[key] = s
+        }
+        return order.compactMap { byKey[$0] }.sorted { a, b in
+            let ra = a["recentCount"] as? Int ?? 0, rb = b["recentCount"] as? Int ?? 0
+            return ra != rb ? ra > rb : (a["lastDate"] as? String ?? "") > (b["lastDate"] as? String ?? "")
+        }
     }
 
     private func run(_ command: Object) {

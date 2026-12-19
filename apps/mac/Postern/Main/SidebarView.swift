@@ -31,6 +31,14 @@ struct SidebarView: View {
                         }
                     }
                 }
+                // Not a list of its own: opens the Subscriptions sheet (every mailing list and newsletter).
+                Button {
+                    model.subscriptionsShown = true
+                } label: {
+                    Label("Subscriptions", systemImage: "newspaper")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sidebar.subscriptions")
             }
 
             if !store.spaces.isEmpty {

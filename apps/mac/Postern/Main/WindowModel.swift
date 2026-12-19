@@ -121,6 +121,8 @@ final class WindowModel {
     var confirmation: PendingConfirmation?
     var paletteShown = false
     var helpShown = false
+    /// Mailbox ▸ Subscriptions: every mailing list and newsletter.
+    var subscriptionsShown = false
     var sourceMessage: Message?
     /// The reply being written under the open conversation.
     private(set) var inlineReply: ComposeModel?
@@ -668,16 +670,83 @@ final class WindowModel {
         Task {
             do {
                 let r = try await store.run([.unsubscribe(threadId: t.id)])
-                if case .object(let o)? = r.results.first?.data, case .string("url")? = o["method"], case .string(let u)? = o["url"], let url = URL(string: u),
-                   ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                    NSWorkspace.shared.open(url)
-                }
+                let outcome = UnsubscribeOutcome(data: r.results.first?.data)
+                if case .openPage(let url) = outcome { NSWorkspace.shared.open(url) }
                 archive([t.id])
-                ToastCenter.shared.show(String(localized: "Unsubscribed and archived"))
+                ToastCenter.shared.show(Self.unsubscribeText(outcome, archived: true))
             } catch {
                 ToastCenter.shared.show(String(localized: "Couldn't unsubscribe: \(error.localizedDescription)"))
             }
         }
+    }
+
+    /// What an unsubscribe did, honestly: only a web page leaves something to do.
+    static func unsubscribeText(_ outcome: UnsubscribeOutcome, archived: Bool) -> String {
+        switch outcome {
+        case .done:
+            archived ? String(localized: "Unsubscribed and archived") : String(localized: "Unsubscribed. You shouldn't get more mail from this list.")
+        case .emailed(let to?):
+            archived ? String(localized: "Unsubscribe email sent to \(to). Archived.") : String(localized: "Unsubscribe email sent to \(to). You shouldn't get more mail from this list.")
+        case .emailed(nil):
+            archived ? String(localized: "Unsubscribe email sent. Archived.") : String(localized: "Unsubscribe email sent. You shouldn't get more mail from this list.")
+        case .openPage:
+            String(localized: "The sender's unsubscribe page is open in your browser. Finish there.")
+        }
+    }
+
+    // MARK: Subscriptions
+
+    /// Archives everything from these lists that is still in the Inbox (undoable).
+    func archiveAll(from subs: [Subscription]) {
+        let ids = SubscriptionPlan(subs, .archive).archive
+        guard !ids.isEmpty else {
+            ToastCenter.shared.show(String(localized: "Nothing from here is in your Inbox."))
+            return
+        }
+        act([.archive(threadIds: ids)], label: String(localized: "Archive"),
+            note: ids.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(ids.count) conversations"))
+    }
+
+    /// Blocks the senders of these lists: their mail goes to Junk from now on (undoable).
+    func block(_ subs: [Subscription]) {
+        let emails = SubscriptionPlan(subs, .block).block
+        guard !emails.isEmpty else { return }
+        act(emails.map { .senderBlock(email: $0, blocked: true) }, label: String(localized: "Block Sender"),
+            note: emails.count == 1 ? String(localized: "Blocked \(emails[0]). Their mail goes to Junk from now on.")
+                : String(localized: "Blocked \(emails.count) senders. Their mail goes to Junk from now on."))
+    }
+
+    /// Unsubscribes from each list that offers a way, one after another, and says how it went.
+    /// Returns the ids of the lists that are unsubscribed now.
+    func unsubscribe(_ subs: [Subscription], andArchive: Bool) async -> Set<String> {
+        let targets = SubscriptionPlan(subs, .unsubscribe).unsubscribe
+        var done = Set<String>()
+        var failed: [String] = []
+        var failedIds = Set<String>()
+        var last: UnsubscribeOutcome?
+        for s in targets {
+            guard let thread = s.threadId else { continue }
+            do {
+                let r = try await store.run([.unsubscribe(threadId: thread)])
+                let outcome = UnsubscribeOutcome(data: r.results.first?.data)
+                if case .openPage(let url) = outcome { NSWorkspace.shared.open(url) } else { done.insert(s.id) }
+                last = outcome
+            } catch {
+                failed.append("\(s.displayName): \(error.localizedDescription)")
+                failedIds.insert(s.id)
+            }
+        }
+        // Archived only once the unsubscribe worked: a failure leaves its mail where it is.
+        if andArchive {
+            let keep = subs.filter { !failedIds.contains($0.id) }
+            if !keep.isEmpty { archiveAll(from: keep) }
+        }
+        if !failed.isEmpty {
+            ToastCenter.shared.show(String(localized: "Couldn't unsubscribe: \(failed.joined(separator: " · "))"))
+        } else if let last, !andArchive {
+            ToastCenter.shared.show(targets.count == 1 ? Self.unsubscribeText(last, archived: false) : String(localized: "Unsubscribed from \(targets.count) lists."))
+        }
+        return done
     }
 
     func respond(_ m: Message, _ response: String) {

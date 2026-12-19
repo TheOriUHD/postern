@@ -73,6 +73,8 @@ struct MailCommands: Commands {
             Button("Get New Mail") { Task { await model?.refresh() } }
                 .keyboardShortcut("n", modifiers: [.shift, .command])
                 .disabled(model == nil)
+            Button("Subscriptions…") { model?.subscriptionsShown = true }
+                .disabled(model == nil)
             Divider()
             ForEach(Array(Self.places.enumerated()), id: \.offset) { i, place in
                 Button(place.title) { model?.go(to: place.item) }
