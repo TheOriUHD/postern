@@ -200,3 +200,35 @@ func TestMailPlain(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+// A database split by a build that didn't have a later hub.db migration yet.
+func TestMigrationOfMovedTable(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "hub.db")
+	s, err := Open(ctx, path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.OpenMail(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`ALTER TABLE mail.automation_rules DROP COLUMN age_swept_at`,
+		`DELETE FROM main.schema_migrations WHERE name = '3405_rules_age_sweep.sql'`,
+	} {
+		if _, err := s.W.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	if s, err = Open(ctx, path, ""); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.OpenMail(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.W.ExecContext(ctx, `SELECT age_swept_at FROM mail.automation_rules`); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -201,6 +201,9 @@ func (s *Store) OpenMail(ctx context.Context, key []byte) error {
 			return fail(fmt.Errorf("create mail.db: %w", err))
 		}
 	}
+	if err := s.migrateMoved(ctx, conn); err != nil {
+		return fail(err)
+	}
 	if err := s.migrateMail(ctx, conn); err != nil {
 		return fail(err)
 	}
@@ -462,6 +465,39 @@ func (s *Store) baselineMail(ctx context.Context, conn *sql.Conn) error {
 	}
 	defer conn.ExecContext(context.WithoutCancel(ctx), `DETACH DATABASE scratch`)
 	return inTx(ctx, conn, func() error { return copySchema(ctx, conn, "scratch", false) })
+}
+
+// migrateMoved runs the hub.db migrations that found their table already
+// moved: unqualified names now resolve to the attached mail.db.
+func (s *Store) migrateMoved(ctx context.Context, conn *sql.Conn) error {
+	names, err := migrationNames("migrations")
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		var n int
+		if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM main.schema_migrations WHERE name = ?`, name).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			continue
+		}
+		body, err := migrationsFS.ReadFile("migrations/" + name)
+		if err != nil {
+			return err
+		}
+		err = inTx(ctx, conn, func() error {
+			if _, err := conn.ExecContext(ctx, string(body)); err != nil {
+				return err
+			}
+			_, err := conn.ExecContext(ctx, `INSERT INTO main.schema_migrations(name, applied_at) VALUES (?, ?)`, name, Now())
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("migration %s: %w", name, err)
+		}
+	}
+	return nil
 }
 
 // migrateMail applies migrations/mail/*.sql to mail.db.

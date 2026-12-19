@@ -403,6 +403,10 @@ func applyMigrations(ctx context.Context, db *sql.DB, dir string, beforeFirst fu
 		}
 		if _, err := tx.ExecContext(ctx, string(body)); err != nil {
 			tx.Rollback()
+			// Its table already lives in mail.db: OpenMail runs it once that is attached.
+			if applied[splitMarker] && strings.Contains(err.Error(), "no such table") {
+				continue
+			}
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(name, applied_at) VALUES (?, ?)`, name, Now()); err != nil {
