@@ -174,6 +174,13 @@ public enum Optimistic {
         case .delete: return nil
         case .move(_, let folderId):
             guard let target = folders.byId[folderId] else { return t }
+            if !t.mailboxIds.contains(target.mailboxId) {
+                // To another mailbox: copied there, the original goes to its trash.
+                t.inInbox = false
+                t.pinned = false
+                t.folderIds = folders.folders(t.mailboxIds, role: .trash)
+                return t
+            }
             let kept = t.folderIds.filter { folders.byId[$0].map { $0.mailboxId != target.mailboxId } ?? false }
             t.folderIds = uniq(kept + [folderId])
             t.inInbox = target.role == .inbox

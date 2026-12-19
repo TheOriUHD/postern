@@ -132,6 +132,10 @@ final class WindowModel {
     var markingCursor: ID? { marking ? cursor : nil }
     private(set) var detail: ThreadDetailStore?
     var picker: PickerKind?
+    /// New folder, rename or move a folder (FolderManagement.swift).
+    var folderDialog: FolderDialog?
+    /// The folder whose Delete Folder… question is showing.
+    var folderToDelete: Folder?
     var confirmation: PendingConfirmation?
     var paletteShown = false
     var helpShown = false
@@ -640,22 +644,30 @@ final class WindowModel {
     }
 
     func move(_ ids: Set<ID>, to folder: Folder) {
-        // A folder takes only conversations of its own mailbox; the others would fail.
-        let known = threads(ids)
-        let ids = known.isEmpty ? ids : Set(known.filter { $0.mailboxIds.contains(folder.mailboxId) }.map(\.id))
-        guard !ids.isEmpty else {
-            ToastCenter.shared.show(String(localized: "Conversations can only move to folders of their own mailbox."))
-            return
+        guard !ids.isEmpty else { return }
+        FolderModel.rememberMoveTarget(folder.id)
+        let known = ids.compactMap { id in list.threads.first { $0.id == id } ?? store.cachedThread(id) }
+        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: known)
+        if across {
+            // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
+            act([cmd], label: nil, undoable: false)
+            let mailbox = store.mailbox(folder.mailboxId)?.title ?? ""
+            ToastCenter.shared.show(String(localized: "Moving to \(folder.name) in \(mailbox). The originals go to the trash."))
+        } else {
+            act([cmd], label: String(localized: "Move"), note: String(localized: "Moved to \(folder.name)"))
         }
-        let cmd: MailCommand
-        switch folder.role {
-        case .inbox: cmd = .moveToInbox(threadIds: Array(ids))
-        case .archive: cmd = .archive(threadIds: Array(ids))
-        case .trash: cmd = .trash(threadIds: Array(ids))
-        case .spam: cmd = .spam(threadIds: Array(ids), spam: true)
-        default: cmd = .move(threadIds: Array(ids), folderId: folder.id)
+    }
+
+    /// Dropped on a mailbox row: that mailbox's inbox (not the conversations' own inbox).
+    func moveToInbox(_ ids: Set<ID>, of mailbox: Mailbox) {
+        guard !ids.isEmpty else { return }
+        let known = ids.compactMap { id in list.threads.first { $0.id == id } ?? store.cachedThread(id) }
+        let elsewhere = known.contains { !$0.mailboxIds.contains(mailbox.id) }
+        if elsewhere, let inbox = store.folders.first(where: { $0.mailboxId == mailbox.id && $0.role == .inbox }) {
+            move(ids, to: inbox)
+        } else {
+            moveToInbox(ids)
         }
-        act([cmd], label: String(localized: "Move"), note: String(localized: "Moved to \(folder.name)"))
     }
 
     func setTag(_ ids: Set<ID>, tag: Tag, add: Bool) {

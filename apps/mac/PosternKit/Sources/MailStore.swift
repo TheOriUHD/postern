@@ -258,8 +258,7 @@ public final class MailStore {
                 folderIndex = FolderIndex(folders)
                 touchedMail = true
             case ("folder", _) where ch.isDelete:
-                folders.removeAll { $0.id == ch.id }
-                folderIndex = FolderIndex(folders)
+                forgetFolders([ch.id])
             case ("identity", .identity(let i)):
                 upsert(&identities, i)
                 identities.sort { $0.sortOrder < $1.sortOrder }
@@ -502,6 +501,32 @@ public final class MailStore {
         upsert(&tags, tag)
         tags.sort { $0.sortOrder < $1.sortOrder }
     }
+
+    // MARK: Folders
+
+    /// Folders that went away (deleted, or renamed on IMAP where the id follows the name), so a
+    /// window showing one can find where it went (FolderModel.follow).
+    public private(set) var goneFolders: [ID: Folder] = [:]
+    /// The last rename or move made from this device: the folder on screen follows it.
+    public private(set) var lastFolderRename: FolderRename?
+
+    /// A folder the Hub just returned (created, renamed, moved, prefs).
+    public func noteFolder(_ f: Folder) {
+        goneFolders[f.id] = nil
+        upsert(&folders, f)
+        folderIndex = FolderIndex(folders)
+    }
+
+    /// Folders that no longer exist.
+    public func forgetFolders(_ ids: some Sequence<ID>) {
+        let gone = Set(ids)
+        guard !gone.isEmpty else { return }
+        for f in folders where gone.contains(f.id) { goneFolders[f.id] = f }
+        folders.removeAll { gone.contains($0.id) }
+        folderIndex = FolderIndex(folders)
+    }
+
+    public func noteFolderRename(_ r: FolderRename) { lastFolderRename = r }
 
     // MARK: Lookups
 

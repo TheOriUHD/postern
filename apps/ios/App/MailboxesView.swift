@@ -6,6 +6,11 @@ struct MailboxesView: View {
     /// A side column next to the list, which has its own New Message button.
     var wide = false
     @State private var space: ID?
+    /// Edit: hidden folders show (with Show/Hide), favorites can be starred, and each mailbox
+    /// offers New Folder.
+    @State private var editing = false
+    @State private var collapsed: Set<ID> = []
+    @AppStorage(FolderPrefs.showHiddenKey) private var showHidden = false
 
     private var store: MailStore { model.store }
 
@@ -34,6 +39,7 @@ struct MailboxesView: View {
                 ForEach(SmartView.all) { v in
                     if v.id != "screener" || store.settings.screener {
                         row(.view(v.id), v.title, v.symbol, count: ["inbox", "starred", "snoozed", "followups", "screener"].contains(v.id) ? store.counts.unread(view: v.id) : 0)
+                            .mailDrop(threads: wide ? model.dropAction(view: v.id) : nil)
                     }
                     if v.id == "sent" {
                         row(.drafts, String(localized: "Drafts"), "doc.text", count: store.drafts.count)
@@ -47,6 +53,15 @@ struct MailboxesView: View {
                     Label("Subscriptions", systemImage: "newspaper")
                 }
                 .foregroundStyle(.primary)
+            }
+
+            let favorites = FolderModel.favorites(store.folders, mailboxes: visibleMailboxes, showHidden: showHidden || editing)
+            if !favorites.isEmpty {
+                Section("Favorites") {
+                    ForEach(favorites) { f in
+                        folderRow(f, depth: 0, hasChildren: false, mailboxName: store.mailboxes.count > 1)
+                    }
+                }
             }
 
             ForEach(visibleMailboxes) { mailbox in
@@ -63,19 +78,19 @@ struct MailboxesView: View {
                             }
                         }
                     }
-                    .contextMenu {
-                        if let inbox = store.folders.first(where: { $0.mailboxId == mailbox.id && $0.role == .inbox }) {
-                            markAllReadButton(inbox.id, unread: store.counts.mailboxes[mailbox.id] ?? 0)
-                        }
+                    .contextMenu { MailboxFolderMenu(model: model, mailbox: mailbox) }
+                    .mailDrop(threads: wide ? { model.moveToInbox($0, of: mailbox) } : nil,
+                              folder: wide ? { model.nest(folder: $0, into: nil) } : nil)
+                    let rows = folderRows(mailbox.id)
+                    ForEach(Array(rows.enumerated()), id: \.element.folder.id) { i, entry in
+                        let hasChildren = rows.indices.contains(i + 1) && rows[i + 1].depth > entry.depth
+                        folderRow(entry.folder, depth: entry.depth, hasChildren: hasChildren, mailboxName: false)
                     }
-                    ForEach(store.folderTree(mailbox: mailbox.id), id: \.folder.id) { entry in
-                        let f = entry.folder
-                        if f.role == .custom && !f.hidden && f.selectable {
-                            link(.folder(f.id), count: f.role.showsUnreadCount ? f.unreadCount : 0) {
-                                Label(f.name, systemImage: "folder")
-                                    .padding(.leading, CGFloat(entry.depth) * 14)
-                            }
-                            .contextMenu { markAllReadButton(f.id, unread: f.unreadCount) }
+                    if editing {
+                        Button {
+                            model.folderDialog = .create(mailboxId: mailbox.id, parentId: nil)
+                        } label: {
+                            Label("New Folder", systemImage: "folder.badge.plus")
                         }
                     }
                 }
@@ -91,6 +106,7 @@ struct MailboxesView: View {
                                 Image(systemName: "tag.fill").foregroundStyle(Color(hex: tag.color))
                             }
                         }
+                        .mailDrop(threads: wide ? { ids in model.act([.tag(threadIds: Array(ids), tagId: tag.id, add: true)], note: String(localized: "Tagged “\(tag.name)”")) } : nil)
                     }
                 }
             }
@@ -102,6 +118,10 @@ struct MailboxesView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { model.showingSettings = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } }
+                    .fontWeight(editing ? .semibold : .regular)
             }
             if !wide {
                 ToolbarItem(placement: .primaryAction) {
@@ -131,11 +151,108 @@ struct MailboxesView: View {
         }
     }
 
-    private func markAllReadButton(_ folder: ID, unread: Int) -> some View {
-        Button("Mark All as Read", systemImage: "envelope.open") {
-            model.act([.folderMarkAllRead(folderId: folder)], note: String(localized: "Marked all as read"))
+    /// One mailbox's folders under its row (the row is the inbox): Sent, Archive, Trash… then the
+    /// user's own as a tree; a collapsed folder hides what is below it.
+    private func folderRows(_ mailbox: ID) -> [(folder: Folder, depth: Int)] {
+        var out: [(folder: Folder, depth: Int)] = []
+        var hideBelow: Int?
+        for entry in FolderModel.sidebarFolders(store.folders, mailbox: mailbox, showHidden: showHidden || editing) {
+            if let d = hideBelow, entry.depth > d { continue }
+            hideBelow = collapsed.contains(entry.folder.id) ? entry.depth : nil
+            out.append(entry)
         }
-        .disabled(unread == 0)
+        return out
+    }
+
+    @ViewBuilder
+    private func folderRow(_ f: Folder, depth: Int, hasChildren: Bool, mailboxName: Bool) -> some View {
+        let label = HStack(spacing: 6) {
+            if depth > 0 { Color.clear.frame(width: CGFloat(depth) * 14, height: 1) }
+            if hasChildren {
+                Button {
+                    withAnimation { if collapsed.contains(f.id) { collapsed.remove(f.id) } else { collapsed.insert(f.id) } }
+                } label: {
+                    Image(systemName: collapsed.contains(f.id) ? "chevron.right" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(collapsed.contains(f.id) ? Text("Expand") : Text("Collapse"))
+            }
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(f.name).lineLimit(1)
+                    if mailboxName, let mb = store.mailbox(f.mailboxId) {
+                        Text(mb.title).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+            } icon: {
+                Image(systemName: FolderSymbol.of(f.role))
+                    .foregroundStyle(f.color.map { Color(hex: $0) } ?? .accentColor)
+            }
+        }
+        .opacity(f.hidden ? 0.5 : 1)
+        let count = [.sent, .drafts, .trash, .spam, .all, .archive].contains(f.role) ? 0 : f.unreadCount
+        let takesThreads = f.selectable && ![.drafts, .sent, .all, .starred, .important].contains(f.role)
+        Group {
+            if editing {
+                HStack {
+                    label
+                    Spacer(minLength: 8)
+                    Button {
+                        model.setFolderPrefs(f, favorite: !f.favorite)
+                    } label: {
+                        Image(systemName: f.favorite ? "star.fill" : "star").foregroundStyle(f.favorite ? Color.star : .secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(f.favorite ? Text("Remove from Favorites") : Text("Add to Favorites"))
+                    Button {
+                        model.setFolderPrefs(f, hidden: !f.hidden)
+                    } label: {
+                        Image(systemName: f.hidden ? "eye.slash" : "eye").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(f.hidden ? Text("Show Folder") : Text("Hide Folder"))
+                }
+            } else {
+                link(.folder(f.id), count: count) { label }
+            }
+        }
+        .contextMenu { FolderMenu(model: model, folder: f) }
+        .swipeActions(edge: .leading) {
+            Button {
+                model.setFolderPrefs(f, favorite: !f.favorite)
+            } label: {
+                Label(f.favorite ? "Unfavorite" : "Favorite", systemImage: f.favorite ? "star.slash" : "star")
+            }
+            .tint(.yellow)
+        }
+        .swipeActions(edge: .trailing) {
+            if FolderModel.isCustom(f) {
+                Button {
+                    model.folderToDelete = f
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .tint(.red)
+                Button {
+                    model.folderDialog = .rename(f)
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+            } else {
+                Button {
+                    model.setFolderPrefs(f, hidden: !f.hidden)
+                } label: {
+                    Label(f.hidden ? "Show" : "Hide", systemImage: f.hidden ? "eye" : "eye.slash")
+                }
+            }
+        }
+        .mailDrop(threads: wide && takesThreads ? { model.move($0, to: f) } : nil,
+                  folder: wide && FolderModel.canHoldFolders(f, mailbox: store.mailbox(f.mailboxId)) ? { model.nest(folder: $0, into: f) } : nil)
+        .mailDrag(.folder(f.id), enabled: wide && FolderModel.isCustom(f) && !editing)
     }
 
     private func row(_ place: Place, _ title: String, _ symbol: String, count: Int) -> some View {
@@ -157,6 +274,23 @@ struct MailboxesView: View {
             // The list says nothing when the current place is tapped again. Only that row
             // listens, and only as a side column: elsewhere a gesture swallows the tap.
             .simultaneousGesture(TapGesture().onEnded { model.pickAgain() }, isEnabled: wide && model.place == place)
+        }
+    }
+}
+
+enum FolderSymbol {
+    static func of(_ role: FolderRole) -> String {
+        switch role {
+        case .inbox: "tray"
+        case .sent: "paperplane"
+        case .drafts: "doc.text"
+        case .archive: "archivebox"
+        case .trash: "trash"
+        case .spam: "xmark.bin"
+        case .all: "tray.full"
+        case .important: "exclamationmark.circle"
+        case .starred: "star"
+        case .custom: "folder"
         }
     }
 }
