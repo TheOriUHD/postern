@@ -630,6 +630,11 @@ internal sealed class ComposeEditor : Grid
           #qstatus{font-size:12px;color:#8a8a8a;margin-top:18px;display:none} #qstatus.on{display:block}
           body.drop #wrap{outline:2px dashed #2f5fe8;outline-offset:-8px;border-radius:8px}
           button:focus-visible{outline:2px solid #2f5fe8;outline-offset:1px}
+          #selbar{display:none;position:fixed;z-index:10;gap:2px;padding:3px;border-radius:8px;border:1px solid #d6d6d6;background:rgba(249,249,249,.96);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+          #selbar.on{display:flex}
+          #selbar button{width:30px;height:28px;border:0;border-radius:5px;background:transparent;color:inherit;font:14px "Segoe Fluent Icons","Segoe MDL2 Assets";cursor:default}
+          #selbar button:hover{background:rgba(128,128,128,.18)} #selbar button[aria-pressed="true"]{background:#2f5fe8;color:#fff}
+          body.dark #selbar{background:rgba(44,44,44,.97);border-color:#484848;color:#fff}
           #tplhint{display:none;position:fixed;right:12px;bottom:10px;align-items:center;gap:8px;padding:5px 6px 5px 10px;border-radius:6px;
             background:#1b1b1b;color:#fff;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
           body.dark #tplhint{background:#f0f0f0;color:#1b1b1b}
@@ -644,6 +649,9 @@ internal sealed class ComposeEditor : Grid
           <div id="qstatus" role="status"></div>
           <div id="quote"><button id="qtoggle" class="pill" aria-expanded="false">··· {{H("Compose_QuoteShow")}}</button><span id="qacts"><button id="qedit" class="link">{{H("Compose_QuoteEdit")}}</button><button id="qremove" class="link">{{H("Compose_QuoteRemoveLink")}}</button></span>
             <div id="qtext" tabindex="0" role="group" aria-label="{{H("Compose_QuoteGroup")}}"></div></div>
+        </div>
+        <div id="selbar" role="toolbar" aria-label="{{H("Compose_Formatting")}}">
+          <button data-c="bold" title="{{H("Compose_FmtBold")}}" aria-label="{{H("Compose_FmtBold")}}">&#xE8DD;</button><button data-c="italic" title="{{H("Compose_FmtItalic")}}" aria-label="{{H("Compose_FmtItalic")}}">&#xE8DB;</button><button data-c="underline" title="{{H("Compose_FmtUnderline")}}" aria-label="{{H("Compose_FmtUnderline")}}">&#xE8DC;</button><button data-c="strikeThrough" title="{{H("Compose_FmtStrike")}}" aria-label="{{H("Compose_FmtStrike")}}">&#xEDE0;</button><button data-c="quote" title="{{H("Compose_FmtQuote")}}" aria-label="{{H("Compose_FmtQuote")}}">&#xE9B2;</button><button data-c="link" title="{{H("Compose_FmtLink")}}" aria-label="{{H("Compose_FmtLink")}}">&#xE71B;</button>
         </div>
         <div id="tplhint" role="status"><span>{{H("Compose_InsertTemplatePrefix")}} <strong id="tplname"></strong></span><kbd>Tab</kbd></div>
         <script>{{Linkify.Value}}</script>
@@ -668,7 +676,41 @@ internal sealed class ComposeEditor : Grid
           function closest(tag){ const s = getSelection(); if (!s.rangeCount) return null; let n = s.anchorNode; if (n && n.nodeType === 3) n = n.parentNode; const el = n && n.closest ? n.closest(tag) : null; return el && ed.contains(el) ? el : null; }
           function exec(cmd, val){ restoreSel(); document.execCommand(cmd, false, val ?? null); saveSel(); notify(); queueState(); }
           function unwrap(el){ const p = el.parentNode; while (el.firstChild) p.insertBefore(el.firstChild, el); p.removeChild(el); }
-          function toggleQuote(){ restoreSel(); const q = closest('blockquote'); if (q) unwrap(q); else document.execCommand('formatBlock', false, 'blockquote'); saveSel(); notify(); queueState(); }
+          function toggleQuote(){ restoreSel(); const q = closest('blockquote'); if (q) unquote(q); else document.execCommand('formatBlock', false, 'blockquote'); saveSel(); notify(); queueState(); }
+          function blank(el){ return el.textContent.replace(/\u200B/g, '').trim() === '' && !el.querySelector('img,li,hr,table'); }
+          // An emptied quote becomes a plain empty line, caret in it: nothing of the quote (or its copied colour) stays.
+          function unquote(q){
+            if (!blank(q)) { unwrap(q); return; }
+            const p = document.createElement('p'); p.appendChild(document.createElement('br'));
+            const outer = q.parentNode.closest && q.parentNode.closest('#ed blockquote'); q.replaceWith(p); if (outer && blank(outer) && !outer.firstElementChild) outer.appendChild(p);
+            const r = document.createRange(); r.setStart(p, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          }
+
+          // ── the small bar over a text selection
+          const selbar = document.getElementById('selbar'); let selDown = false;
+          function hideSelBar(){ selbar.classList.remove('on'); }
+          function showSelBar(){
+            const s = getSelection();
+            if (selDown || !s.rangeCount || s.isCollapsed || !ed.contains(s.anchorNode) || !ed.contains(s.focusNode) || !s.toString().length) { hideSelBar(); return; }
+            const r = s.getRangeAt(0).getBoundingClientRect(); selbar.classList.add('on');
+            const q = c => { try { return document.queryCommandState(c); } catch { return false; } };
+            for (const b of selbar.children) { const c = b.dataset.c; b.setAttribute('aria-pressed', String(c === 'quote' ? !!closest('blockquote') : c === 'link' ? !!closest('a') : q(c))); }
+            const w = selbar.offsetWidth, h = selbar.offsetHeight;
+            selbar.style.left = Math.max(4, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 4)) + 'px';
+            selbar.style.top = (r.top - h - 6 >= 4 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 4)) + 'px';
+          }
+          selbar.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+          selbar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c;
+            saveSel();
+            if (c === 'link') { hideSelBar(); post({t:'cmd', c}); return; }
+            if (c === 'quote') toggleQuote(); else exec(c);
+            showSelBar(); });
+          document.addEventListener('mousedown', e => { if (!selbar.contains(e.target)) { selDown = true; hideSelBar(); } }, true);
+          document.addEventListener('mouseup', () => { if (selDown) { selDown = false; setTimeout(showSelBar, 0); } }, true);
+          document.addEventListener('selectionchange', () => { if (!selDown) requestAnimationFrame(showSelBar); });
+          document.addEventListener('scroll', hideSelBar, true);
+          addEventListener('resize', hideSelBar); addEventListener('blur', hideSelBar);
+          ed.addEventListener('input', e => { if (!e.inputType || !e.inputType.startsWith('format')) hideSelBar(); });
           function toggleHeading(level){ restoreSel(); const h = closest('h' + level); document.execCommand('formatBlock', false, h ? 'p' : 'h' + level); saveSel(); notify(); queueState(); }
           function clearFormat(){ restoreSel(); document.execCommand('removeFormat'); document.execCommand('unlink'); const h = closest('h1,h2,h3,h4,h5,h6,pre'); if (h) document.execCommand('formatBlock', false, 'p');
             leafBlocks(LEAF).forEach(b => { b.style.textAlign = ''; b.style.marginLeft = ''; tidy(b); });
@@ -1097,6 +1139,11 @@ internal sealed class ComposeEditor : Grid
             const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
             const cmd = c => { e.preventDefault(); e.stopPropagation(); post({t:'cmd', c}); };
             if (mod && k === 'enter') return cmd(e.shiftKey ? 'sendArchive' : 'send');
+            // Backspace on an empty quoted line takes the quote off.
+            if (k === 'backspace' && !mod && !e.altKey && e.target === ed && caretRange()) {
+              const q = closest('blockquote'), line = closest('blockquote p,blockquote div') || q;
+              if (q && blank(line) && blank(q)) { e.preventDefault(); toggleQuote(); return; }
+            }
             if (sendOnEnter && k === 'enter' && !mod && !e.shiftKey && !e.altKey && e.target === ed) return cmd('send');
             if (hit && e.target === ed && (k === 'tab' || k === 'enter') && !mod && !e.altKey) { e.preventDefault(); e.stopPropagation(); applyHit(); return; }
             if (k === 'escape') { if (hit) { clearHit(); } return cmd('escape'); }

@@ -1414,6 +1414,12 @@
   <data name="Compose_FmtAlign" xml:space="preserve">
     <value>Ausrichtung</value>
   </data>
+  <data name="Compose_WinKey" xml:space="preserve">
+    <value>Windows+{0}</value>
+  </data>
+  <data name="Compose_FmtEmoji" xml:space="preserve">
+    <value>Emoji</value>
+  </data>
   <data name="Compose_FmtBold" xml:space="preserve">
     <value>Fett</value>
   </data>
@@ -9978,6 +9984,9 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Rules_ServerFiltersNote" xml:space="preserve">
     <value>Serverfilter laufen bei deinem Mailanbieter, bevor Postern die Mail sieht. Sie stehen hier, damit du weißt, dass es sie gibt.</value>
+  </data>
+  <data name="MailList_All" xml:space="preserve">
+    <value>Alle</value>
   </data>
   <data name="MailList_AllAccounts" xml:space="preserve">
     <value>Alle Konten</value>
