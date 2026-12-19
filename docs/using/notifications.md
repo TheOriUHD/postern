@@ -28,7 +28,13 @@ true:
 A [rule](../rules/steps.md) can override all of this for the mail it matches, with a notify step
 that always or never notifies.
 
-At most 10 notifications go out for one batch of new mail.
+Each new message gets its own notification; a second message in a conversation doesn't replace
+the first. When a lot of mail arrives at once, the first 9 messages notify one by one and one
+more notification sums up the rest ("14 more new messages").
+
+On iPhone and iPad the app icon shows the number of unread conversations in your Inbox, also
+when the app is closed: each new-mail notification carries it. While the Hub keeps only recent
+mail (you haven't used the web app for a while), the number is updated when you open the app.
 
 Besides new mail, the Hub notifies you when a snoozed conversation comes back, when a follow-up
 reminder is due, and when a message could not be sent. These go to every device with

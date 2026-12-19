@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"fmt"
 	"net/textproto"
 	"testing"
 	"time"
@@ -349,5 +350,39 @@ func TestFollowUpSurvivesAutoReplies(t *testing.T) {
 	e.sync(f.mbx.ID)
 	if got := e.threads(userA, "followups"); len(got) != 0 {
 		t.Fatalf("a real reply should cancel the follow-up: %s", jsonOf(got))
+	}
+}
+
+// A burst notifies the first messages and sums up the rest; every new-mail
+// notification carries the inbox's unread count for the app badge.
+func TestNewMailBurstAndBadge(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	mbx := e.addMailbox(userA, acct)
+	e.sync(mbx.ID)
+	e.notes.take()
+	for i := 0; i < 14; i++ {
+		id := fmt.Sprintf("burst%d@x", i)
+		acct.Deliver("INBOX", msg(id, fmt.Sprintf("Hello %d", i), addr("Ann", "ann@x.com"), e.clock.now().Add(time.Duration(i)*time.Second)))
+	}
+	e.sync(mbx.ID)
+	notes := e.notes.take()
+	if len(notes) != maxNotificationsPerBatch {
+		t.Fatalf("notifications: %d", len(notes))
+	}
+	last := notes[len(notes)-1]
+	if last.Subject != "5 more new messages" || last.ThreadID != "" {
+		t.Fatalf("summary: %+v", last)
+	}
+	unread := 0
+	for _, th := range e.threads(userA, "inbox") {
+		if th.UnreadCount > 0 {
+			unread++
+		}
+	}
+	for _, n := range notes {
+		if n.Badge == nil || *n.Badge != unread {
+			t.Fatalf("badge %v, want %d", n.Badge, unread)
+		}
 	}
 }
