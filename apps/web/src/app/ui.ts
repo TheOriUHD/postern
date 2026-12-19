@@ -93,6 +93,8 @@ export function clearLocalTraces(): void {
 
 /** sessionStorage: set by "Update sign-in" before leaving for the provider, so the return can say "connected again". */
 export const RECONNECT_KEY = "mc-reconnect";
+/** Set while the browser is away at Google / Microsoft asking for more access (Mailbox.extras). */
+export const EXTRAS_KEY = "mc-extras";
 
 /** Views that aren't Hub thread lists. */
 export type LocalView = "drafts" | "scheduled";

@@ -1,5 +1,5 @@
 import { ApiError, canSendWithDraft, conflictDraft, htmlToText, newId, type MailClient } from "@postern/core";
-import type { ComposePrefillRequest, Draft, DraftInput, ID, Identity, OutboxItem, SendRequest, Upload } from "@postern/protocol";
+import type { CloudLink, ComposePrefillRequest, Draft, DraftInput, ID, Identity, OutboxItem, SendRequest, Upload } from "@postern/protocol";
 import { errorText } from "../../lib/errors";
 import { t } from "../../lib/i18n";
 import { joinDraftHtml, mapImageSources, quoteForEditing, splitDraftHtml } from "./draftHtml";
@@ -26,6 +26,8 @@ export interface PendingUpload {
   name: string;
   /** Becomes a picture in the text, not a file of its own. */
   inline?: boolean;
+  /** Being put in cloud storage, to be sent as a link. */
+  link?: boolean;
 }
 
 export interface SessionView {
@@ -71,6 +73,8 @@ export interface SessionSeed {
 export interface EditorPort {
   insertImage(src: string, alt?: string): void;
   replaceImageSrc(from: string, to: string): void;
+  /** Add HTML at the end of the text (before the signature, which is kept apart). */
+  appendHTML?(html: string): void;
 }
 
 export type SessionNotice = { kind: "uploadFailed"; name: string; message: string };
@@ -295,6 +299,12 @@ export class ComposeSession {
   }
 
 
+  /** "Request read receipts for new messages" (Settings), where the Hub can do it. */
+  private defaultReadReceipt(): boolean | undefined {
+    if (!this.mc.store.getSingleton("hub")?.capabilities.includes("readReceipts")) return undefined;
+    return this.mc.store.getSingleton("settings")?.requestReadReceipts ? true : undefined;
+  }
+
   private identities(): Identity[] {
     return this.mc.store.list("identity").sort((a, b) => a.sortOrder - b.sortOrder);
   }
@@ -338,6 +348,7 @@ export class ComposeSession {
             includeOriginalAttachments: pre.includeOriginalAttachments,
             inReplyToHeader: pre.inReplyToHeader,
             referencesHeader: pre.referencesHeader,
+            requestReadReceipt: this.defaultReadReceipt(),
           },
           signature: identity?.signatureHtml || null,
           showCc: pre.cc.length > 0,
@@ -373,6 +384,7 @@ export class ComposeSession {
         includeOriginalAttachments: input.includeOriginalAttachments,
         inReplyToHeader: input.inReplyToHeader,
         referencesHeader: input.referencesHeader,
+        requestReadReceipt: input.requestReadReceipt ?? this.defaultReadReceipt(),
       },
       // A new message gets the sender's signature.
       signature: parts.signature ?? (parts.signatureRemoved ? null : identity?.signatureHtml || null),
@@ -424,6 +436,7 @@ export class ComposeSession {
       includeOriginalAttachments: draft.includeOriginalAttachments,
       inReplyToHeader: draft.inReplyToHeader,
       referencesHeader: draft.referencesHeader,
+      requestReadReceipt: draft.requestReadReceipt,
     };
   }
 
@@ -598,6 +611,61 @@ export class ComposeSession {
     this.touched.add("subject");
     this.patch({ fields: { ...this.v.fields, subject } });
     this.bump();
+  }
+
+  setRequestReadReceipt(on: boolean): void {
+    if (!!this.v.fields.requestReadReceipt === on) return;
+    this.touched.add("options");
+    this.patch({ fields: { ...this.v.fields, requestReadReceipt: on } });
+    this.bump();
+  }
+
+  /** Files that come from elsewhere (a template's files), already uploaded. */
+  addAttachments(uploads: Upload[]): void {
+    if (!uploads.length) return;
+    const known = new Set(this.v.fields.attachments.map((a) => a.id));
+    this.touched.add("attachments");
+    this.patch({ fields: { ...this.v.fields, attachments: [...this.v.fields.attachments, ...uploads.filter((u) => !known.has(u.id))] } });
+    this.bump();
+  }
+
+  /**
+   * Share a file as a OneDrive / Google Drive link instead of attaching it (capability
+   * "cloudLinks"): a file of its own, or an attachment already uploaded (which is then removed).
+   * It counts as uploading meanwhile, so a send waits for the link. `linkHtml` writes the paragraph.
+   */
+  async shareAsLink(mailboxId: ID, source: { file: File } | { upload: Upload }, linkHtml: (link: CloudLink) => string): Promise<boolean> {
+    const pid = `u${++uploadSeq}`;
+    const name = "file" in source ? source.file.name : source.upload.filename;
+    this.patch({ uploads: [...this.v.uploads, { id: pid, name, link: true }] });
+    try {
+      const link = await this.mc.api.cloudLinks.create(mailboxId, "file" in source ? { file: source.file, filename: source.file.name } : { uploadId: source.upload.id });
+      if (this.disposed) return false;
+      if ("upload" in source) this.removeAttachment(source.upload.id);
+      const html = linkHtml(link);
+      if (this.editor?.appendHTML) this.editor.appendHTML(html);
+      else {
+        this._body = `${this._body}${html}`;
+        this.mappedBody = mapImageSources(this._body, this.inlineMap);
+        this.touched.add("body");
+        this.patch({ bodyEpoch: this.v.bodyEpoch + 1 });
+        this.bump();
+      }
+      return true;
+    } catch (e) {
+      this.uploadFailures++;
+      if (!this.disposed) this.deps.notify?.({ kind: "uploadFailed", name, message: errorText(e) });
+      return false;
+    } finally {
+      if (!this.disposed) {
+        this.patch({ uploads: this.v.uploads.filter((x) => x.id !== pid) });
+        if (!this.v.uploads.length) {
+          const waiting = this.settleWaiters;
+          this.settleWaiters = [];
+          for (const w of waiting) w();
+        }
+      }
+    }
   }
 
   removeAttachment(id: ID): void {
@@ -820,6 +888,7 @@ export class ComposeSession {
       includeOriginalAttachments: f.includeOriginalAttachments,
       inReplyToHeader: f.inReplyToHeader,
       referencesHeader: f.referencesHeader,
+      requestReadReceipt: f.requestReadReceipt,
     };
   }
 
@@ -1129,12 +1198,12 @@ export class ComposeSession {
    * After `beginSend`: store the final text, then hand the draft to the outbox. Rejects when it
    * could not be sent; the session is then back in "editing" with everything in place.
    */
-  async send(opts: { sendAt?: string; undoSeconds?: number }): Promise<OutboxItem> {
+  async send(opts: { sendAt?: string; undoSeconds?: number; archive?: boolean }): Promise<OutboxItem> {
     try {
       // The quoted original is part of the message: wait for it if it is still on its way.
       if (this.prefillRun) await this.prefillRun;
       if (this.v.quoteState === "failed" && this.v.fields.replyMode === "forward") throw new Error(t("The message you are forwarding could not be loaded, so there is nothing to forward yet. Try again."));
-      const req: SendRequest = { sendAt: opts.sendAt, undoSeconds: opts.undoSeconds, followUpAt: this.v.followUp?.at };
+      const req: SendRequest = { sendAt: opts.sendAt, undoSeconds: opts.undoSeconds, followUpAt: this.v.followUp?.at, ...(opts.archive ? { archive: true } : {}) };
       const item = (await this.sendInOne(req)) ?? (await this.saveThenSend(req));
       this.mc.store.upsert("outbox", item);
       this.local.remove(this._id);

@@ -45,6 +45,10 @@ export interface SendContext {
   sendAt?: Date;
   /** How the scheduled time is written in the toast. */
   formatWhen: (d: Date) => string;
+  /** Send and archive: archive the conversation once it has gone out. */
+  archive?: boolean;
+  /** The outbox has the message (not called when it failed or was taken back right away). */
+  onSent?: (item: OutboxItem) => void;
 }
 
 /**
@@ -115,7 +119,7 @@ export async function sendCompose(s: ComposeSession, ctx: SendContext): Promise<
   }
 
   try {
-    item = await s.send({ sendAt: ctx.sendAt?.toISOString(), undoSeconds: scheduled ? undefined : ctx.undoSeconds });
+    item = await s.send({ sendAt: ctx.sendAt?.toISOString(), undoSeconds: scheduled ? undefined : ctx.undoSeconds, archive: ctx.archive });
   } catch (e) {
     forget();
     toast.dismiss(toastId);
@@ -134,6 +138,7 @@ export async function sendCompose(s: ComposeSession, ctx: SendContext): Promise<
     await takeBack(false);
     return;
   }
+  ctx.onSent?.(item);
   // The desktop app holds a scheduled message itself until its Hub can be reached.
   if (scheduled && item.owner === "device") toast(t("Scheduled for {when}", { when: ctx.formatWhen(ctx.sendAt!) }), { id: toastId, description: t("Will be handed to your Hub when it's reachable"), duration: windowMs, action: undoAction });
 }

@@ -19,6 +19,7 @@ import { RuleEditor } from "./RuleEditor";
 import { ruleMatchText } from "./ruleModel";
 import { OpenAlerts, RuleLimits } from "./RulePages";
 import { mailboxStatusText } from "./mailboxStatus";
+import { FindAddresses, MoreAccess, SharedVia } from "../mailboxes/extras";
 
 const SignatureEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.SignatureEditor })));
 const TemplateEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.TemplateEditor })));
@@ -196,6 +197,7 @@ export function MailboxSettings() {
                     {st.tone === "error" && <CircleAlert size={13} />} {mb.providerLabel} · {st.text}
                     {mb.lastSyncAt && mb.status === "live" ? ` · ${t("checked {when}", { when: inSentence(fmt.list(mb.lastSyncAt)) })}` : ""}
                   </div>
+                  <SharedVia mb={mb} />
                   {st.details && (
                     <details className="tech-details">
                       <summary>{t("Technical details")}</summary>
@@ -228,6 +230,7 @@ export function MailboxSettings() {
                   <option value="none">{t("None")}</option>
                 </select>
               </Row>
+              <MoreAccess mb={mb} />
               <div className="set-row set-row-end">
                 <button
                   type="button"
@@ -256,9 +259,12 @@ export function MailboxSettings() {
                 >
                   <RefreshCw /> {t("Download again…")}
                 </button>
+{/* A shared mailbox opens with the sign-in of the mailbox it was added through. */}
+                {!mb.sharedVia && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setReconnect(mb)}>
                   {t("Update sign-in")}
                 </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -294,6 +300,10 @@ export function IdentitySettings() {
   const mc = useMC();
   const identities = useSorted("identity");
   const mailboxes = useSorted("mailbox");
+  const hub = useSingleton("hub");
+  const canFind = !!hub?.capabilities.includes("aliasDiscovery");
+  const canDelegate = !!hub?.capabilities.includes("sharedMailboxes");
+  const [finding, setFinding] = useState<Mailbox | null>(null);
   const [adding, setAdding] = useState<ID | null>(null);
   const [newEmail, setNewEmail] = useState("");
   const [newName, setNewName] = useState("");
@@ -380,6 +390,21 @@ export function IdentitySettings() {
                   <Row label={t("Name")} htmlFor={`in-${i.id}`}>
                     <SavedInput id={`in-${i.id}`} value={i.name} onSave={(v) => patch(i, { name: v })} />
                   </Row>
+                  {canDelegate && mb.provider === "microsoft" && (!!mb.sharedVia || i.email.toLowerCase() !== mb.email.toLowerCase() || !!i.delegation) && (
+                    <Row label={t("Sending for someone else")} htmlFor={`dg-${i.id}`} description={i.delegation === "onBehalf" ? t("People see “{you} on behalf of {name}”.", { you: mailboxes.find((x) => x.id === mb.sharedVia)?.displayName ?? mb.displayName, name: i.name || i.email }) : t("The mail comes from {email} alone.", { email: i.email })}>
+                      <select
+                        id={`dg-${i.id}`}
+                        className="select select-sm"
+                        value={i.delegation ?? "sendAs"}
+                        onChange={(e) =>
+                          void patch(i, { delegation: e.target.value as NonNullable<Identity["delegation"]> }).catch((err: unknown) => toast.error(t("That wasn't saved. {reason}", { reason: errorText(err) })))
+                        }
+                      >
+                        <option value="sendAs">{t("Send as")}</option>
+                        <option value="onBehalf">{t("Send on behalf of")}</option>
+                      </select>
+                    </Row>
+                  )}
                   <Row label={t("Reply-to")} htmlFor={`rt-${i.id}`} description={t("Optional. Replies go to this address instead.")}>
                     <SavedInput
                       id={`rt-${i.id}`}
@@ -440,11 +465,17 @@ export function IdentitySettings() {
                 >
                   <Plus /> {t("Add an address")}
                 </button>
+                {canFind && (
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setFinding(mb)}>
+                    {t("Find addresses…")}
+                  </button>
+                )}
               </div>
             )}
           </Section>
         ))}
       </StoreList>
+      {finding && <FindAddresses mb={finding} onClose={() => setFinding(null)} />}
       {confirmDialog}
     </Page>
   );
