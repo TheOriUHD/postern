@@ -28,6 +28,7 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/mailmime"
 	"postern/hub/internal/mail/phish"
+	"postern/hub/internal/mail/proxy"
 	"postern/hub/internal/mail/sanitize"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
@@ -1445,3 +1446,17 @@ func contentHeaders(c *storedContent, m *msgRow) textproto.MIMEHeader {
 	}
 	return h
 }
+
+// hProxyRemote serves GET /api/v1/proxy/remote?url=… for device engines
+// with "Load images through my Hub" (DeviceSettings.imagesThroughHub).
+func (s *Service) hProxyRemote(w http.ResponseWriter, r *http.Request) {
+	if httpx.PrincipalFrom(r.Context()) == nil {
+		httpx.WriteError(w, r, s.log, httpx.Unauthorized("Sign in required"))
+		return
+	}
+	s.proxy.ServeRemote(w, r)
+}
+
+// SetImageUpstream lets a device engine fetch remote images elsewhere (its
+// Hub) instead of from the device's own address.
+func (s *Service) SetImageUpstream(u proxy.Upstream) { s.proxy.SetUpstream(u) }
