@@ -11,7 +11,6 @@ struct RuleWindowTarget: Codable, Hashable {
 
 enum SettingsWindowID {
     static let rule = "rule-editor"
-    static let admin = "hub-admin"
 }
 
 /// A rule in its own window (web RuleEditor): name, mode, mailboxes, conditions, exceptions,

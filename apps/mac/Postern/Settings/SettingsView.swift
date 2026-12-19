@@ -7,7 +7,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case mailboxes, outOfOffice, identities, spaces, tags, senders, splitInbox, templates, importExport
     case rules, ruleActivity, captured, queue, importRules
     case notifications, appearance, reading, shortcuts, ai, thisMac
-    case hub
+    case hubStatus, hubUpdates, hubSettings, hubPeople, hubInvites, hubSignIn, hubMailboxes
 
     var id: String { rawValue }
 
@@ -31,7 +31,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .mailboxes, .outOfOffice, .identities, .spaces, .tags, .senders, .splitInbox, .templates, .importExport: .mail
         case .rules, .ruleActivity, .captured, .queue, .importRules: .rules
         case .notifications, .appearance, .reading, .shortcuts, .ai, .thisMac: .app
-        case .hub: .hub
+        case .hubStatus, .hubUpdates, .hubSettings, .hubPeople, .hubInvites, .hubSignIn, .hubMailboxes: .hub
         }
     }
 
@@ -60,7 +60,13 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .shortcuts: String(localized: "Keyboard Shortcuts")
         case .ai: String(localized: "AI Assist")
         case .thisMac: String(localized: "This Mac")
-        case .hub: String(localized: "Hub Administration")
+        case .hubStatus: String(localized: "Status")
+        case .hubUpdates: String(localized: "Updates")
+        case .hubSettings: String(localized: "Your Hub")
+        case .hubPeople: String(localized: "People")
+        case .hubInvites: String(localized: "Invites")
+        case .hubSignIn: String(localized: "Google & Microsoft")
+        case .hubMailboxes: String(localized: "Hub Mailboxes")
         }
     }
 
@@ -89,37 +95,72 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .shortcuts: "keyboard.fill"
         case .ai: "sparkles"
         case .thisMac: "desktopcomputer"
-        case .hub: "server.rack"
+        case .hubStatus: "gauge.with.dots.needle.67percent"
+        case .hubUpdates: "arrow.down.circle.fill"
+        case .hubSettings: "server.rack"
+        case .hubPeople: "person.2.fill"
+        case .hubInvites: "envelope.badge.person.crop"
+        case .hubSignIn: "key.fill"
+        case .hubMailboxes: "tray.2.fill"
         }
     }
 
+    /// Calm, System-Settings-like tile colours: deeper hues, white glyphs with good contrast.
     var tint: Color {
         switch self {
-        case .account: .blue
-        case .security: .gray
-        case .devices: .teal
+        case .account: Color(red: 0.2, green: 0.45, blue: 0.85)
+        case .security: Color(red: 0.42, green: 0.44, blue: 0.48)
+        case .devices: Color(red: 0.16, green: 0.55, blue: 0.4)
         case .mailboxes: .brand
-        case .outOfOffice: .teal
-        case .importRules: .green
-        case .identities: .indigo
-        case .spaces: .purple
-        case .tags: .orange
-        case .senders: .green
-        case .splitInbox: .cyan
-        case .templates: .brown
-        case .importExport: .teal
-        case .rules: .indigo
-        case .ruleActivity: .gray
-        case .captured: .orange
-        case .queue: .blue
-        case .notifications: .red
-        case .appearance: .pink
+        case .outOfOffice: Color(red: 0.8, green: 0.32, blue: 0.52)
+        case .importRules: Color(red: 0.14, green: 0.46, blue: 0.62)
+        case .identities: Color(red: 0.36, green: 0.36, blue: 0.78)
+        case .spaces: Color(red: 0.58, green: 0.33, blue: 0.75)
+        case .tags: Color(red: 0.88, green: 0.5, blue: 0.14)
+        case .senders: Color(red: 0.25, green: 0.6, blue: 0.32)
+        case .splitInbox: Color(red: 0.14, green: 0.46, blue: 0.62)
+        case .templates: Color(red: 0.55, green: 0.4, blue: 0.28)
+        case .importExport: Color(red: 0.3, green: 0.34, blue: 0.62)
+        case .rules: Color(red: 0.3, green: 0.34, blue: 0.62)
+        case .ruleActivity: Color(red: 0.42, green: 0.44, blue: 0.48)
+        case .captured: Color(red: 0.8, green: 0.42, blue: 0.2)
+        case .queue: Color(red: 0.2, green: 0.45, blue: 0.85)
+        case .notifications: Color(red: 0.84, green: 0.27, blue: 0.27)
+        case .appearance: Color(red: 0.8, green: 0.32, blue: 0.52)
         case .reading: .brand
-        case .shortcuts: .gray
-        case .ai: .purple
-        case .thisMac: .gray
-        case .hub: .black
+        case .shortcuts: Color(red: 0.42, green: 0.44, blue: 0.48)
+        case .ai: Color(red: 0.58, green: 0.33, blue: 0.75)
+        case .thisMac: Color(red: 0.36, green: 0.4, blue: 0.46)
+        case .hubStatus: Color(red: 0.16, green: 0.55, blue: 0.4)
+        case .hubUpdates: Color(red: 0.2, green: 0.45, blue: 0.85)
+        case .hubSettings: Color(red: 0.25, green: 0.28, blue: 0.34)
+        case .hubPeople: Color(red: 0.88, green: 0.5, blue: 0.14)
+        case .hubInvites: Color(red: 0.58, green: 0.33, blue: 0.75)
+        case .hubSignIn: Color(red: 0.42, green: 0.44, blue: 0.48)
+        case .hubMailboxes: Color(red: 0.84, green: 0.27, blue: 0.27)
         }
+    }
+}
+
+/// A System-Settings-style tile: the glyph is fitted into a fixed inner box (about 60% of the
+/// tile), so wide symbols shrink to keep comfortable padding on every side.
+struct SettingsIconTile: View {
+    var symbol: String
+    var tint: Color
+    var size: CGFloat = 22
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+            .fill(tint.gradient)
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .frame(width: size * 0.6, height: size * 0.6)
+            }
     }
 }
 
@@ -155,7 +196,7 @@ struct SettingsWindowContent: View {
 
     private var visiblePanes: [SettingsPane] {
         SettingsPane.allCases.filter { p in
-            (p != .hub || store.isAdmin) && (search.isEmpty || p.title.localizedCaseInsensitiveContains(search) || p.group.rawValue.localizedCaseInsensitiveContains(search))
+            (p.group != .hub || store.isAdmin) && (search.isEmpty || p.title.localizedCaseInsensitiveContains(search) || p.group.title.localizedCaseInsensitiveContains(search))
         }
     }
 
@@ -170,11 +211,7 @@ struct SettingsWindowContent: View {
                                 Label {
                                     Text(p.title)
                                 } icon: {
-                                    Image(systemName: p.symbol)
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 22, height: 22)
-                                        .background(p.tint.gradient, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    SettingsIconTile(symbol: p.symbol, tint: p.tint)
                                 }
                                 .tag(p)
                             }
@@ -241,7 +278,13 @@ struct SettingsWindowContent: View {
             case .shortcuts: ShortcutsPane()
             case .ai: AIPane()
             case .thisMac: ThisMacPane()
-            case .hub: HubSummaryPane()
+            case .hubStatus: AdminStatusPane()
+            case .hubUpdates: AdminUpdatesPane()
+            case .hubSettings: AdminHubPane()
+            case .hubPeople: AdminPeoplePane()
+            case .hubInvites: AdminInvitesPane()
+            case .hubSignIn: AdminProvidersPane()
+            case .hubMailboxes: AdminHealthPane()
             } }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }

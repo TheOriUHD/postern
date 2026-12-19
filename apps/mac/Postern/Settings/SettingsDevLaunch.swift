@@ -4,10 +4,10 @@ import PosternKit
 import SwiftUI
 
 /// Development only (Debug builds): open the Settings window on launch, at a given pane, and
-/// optionally the rule editor or the admin window, so scripts can screenshot every screen of
+/// optionally the rule editor, so scripts can screenshot every screen of
 /// a development build without driving the UI.
 ///   POSTERN_DEV_SETTINGS_PANE=<SettingsPane raw value>
-///   POSTERN_DEV_SETTINGS_OPEN=admin | rule:new | rule:<rule id> | rule:<rule id>:activity
+///   POSTERN_DEV_SETTINGS_OPEN=rule:new | rule:<rule id> | rule:<rule id>:activity
 enum SettingsDevLaunch {
     static var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -69,9 +69,7 @@ struct SettingsDevLaunchModifier: ViewModifier {
             if let p = SettingsDevLaunch.env["POSTERN_DEV_SETTINGS_PANE"], SettingsPane(rawValue: p) != nil { paneRaw = p }
             guard let open = SettingsDevLaunch.env["POSTERN_DEV_SETTINGS_OPEN"] else { return }
             try? await Task.sleep(for: .seconds(1))
-            if open == "admin" {
-                openWindow(id: SettingsWindowID.admin)
-            } else if open.hasPrefix("rule:") {
+            if open.hasPrefix("rule:") {
                 let id = String(open.dropFirst(5).split(separator: ":").first ?? "")
                 openWindow(id: SettingsWindowID.rule, value: RuleWindowTarget(ruleId: id == "new" ? nil : id))
             }
