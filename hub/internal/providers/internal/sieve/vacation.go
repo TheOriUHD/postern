@@ -197,12 +197,14 @@ func Insert(script, block string) string {
 	return head + block + tail
 }
 
-// afterRequires is the offset after the leading comments, whitespace and
-// require commands, at the start of a line when the next command is on a
-// line of its own.
+// afterRequires is the offset after the leading require commands, at the
+// start of a line when the next command is on a line of its own. Comments
+// before the first require (a header) stay above the block; comments after
+// the last one belong to what follows and stay below it.
 func afterRequires(s string) int {
 	i := 0
-	lastEnd := 0 // offset after the last require (or leading comment line)
+	lastEnd := 0 // offset after the last require (or header comment)
+	required := false
 	for i < len(s) {
 		switch c := s[i]; {
 		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
@@ -214,14 +216,18 @@ func afterRequires(s string) int {
 			if i < len(s) {
 				i++
 			}
-			lastEnd = i
+			if !required {
+				lastEnd = i
+			}
 		case c == '/' && i+1 < len(s) && s[i+1] == '*':
 			end := strings.Index(s[i+2:], "*/")
 			if end < 0 {
 				return lastEnd
 			}
 			i += end + 4
-			lastEnd = i
+			if !required {
+				lastEnd = i
+			}
 		case len(s)-i >= 7 && strings.EqualFold(s[i:i+7], "require") && (len(s) == i+7 || !isIdentStart(s[i+7])):
 			j := skipCommand(s, i+7)
 			if j < 0 {
@@ -235,7 +241,7 @@ func afterRequires(s string) int {
 			if i < len(s) && s[i] == '\n' {
 				i++
 			}
-			lastEnd = i
+			lastEnd, required = i, true
 		default:
 			return lastEnd
 		}

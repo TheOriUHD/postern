@@ -85,6 +85,8 @@ type Adapter struct {
 	gm       *gmSide                // Gmail X-GM-THRID side channel
 	noIdle   bool                   // set by Watch when IDLE is unsupported
 	noIdleMu sync.Mutex
+
+	vacAddrs []string // own addresses for the Sieve vacation (managesieve_vacation.go)
 }
 
 var _ provider.Adapter = (*Adapter)(nil)
