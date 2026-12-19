@@ -682,7 +682,7 @@ func assemble(root *node) *Parsed {
 				if strings.TrimSpace(s.text) == "" {
 					continue
 				}
-				hs = `<div style="white-space:pre-wrap">` + html.EscapeString(s.text) + `</div>`
+				hs = `<div dir="auto" style="white-space:pre-wrap">` + html.EscapeString(s.text) + `</div>`
 			}
 			htmlB.WriteString(hs)
 		}
@@ -923,7 +923,7 @@ func (a *assembler) walkAlternative(n *node) {
 				seg.html += s.html
 				seg.hasHTML = true
 			} else if s.hasText && strings.TrimSpace(s.text) != "" {
-				seg.html += `<div style="white-space:pre-wrap">` + html.EscapeString(s.text) + `</div>`
+				seg.html += `<div dir="auto" style="white-space:pre-wrap">` + html.EscapeString(s.text) + `</div>`
 			}
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/store"
 )
@@ -28,7 +29,7 @@ func (s *Service) handlePrefill(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
-	in, err := s.prefill(r.Context(), p.UserID, req.Mode, req.MessageID)
+	in, err := s.prefill(r.Context(), p.UserID, req.Mode, req.MessageID, i18n.FromRequest(r))
 	if err != nil {
 		return err
 	}
@@ -66,7 +67,10 @@ func ForwardSubject(subject string) string {
 	return strings.TrimSpace("Fwd: " + stripPrefixes(subject, forwardPrefixRe))
 }
 
-func (s *Service) prefill(ctx context.Context, userID, mode, messageID string) (*mailapi.DraftInput, error) {
+// prefill builds a reply or forward. dev is the asking device: the
+// attribution line and forward header are written in the user's language and
+// the date in the device's time zone.
+func (s *Service) prefill(ctx context.Context, userID, mode, messageID string, dev i18n.Device) (*mailapi.DraftInput, error) {
 	switch mode {
 	case "reply", "replyAll", "forward":
 	default:
@@ -139,6 +143,17 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string) (
 
 	quoted := originalHTML(content)
 	date := originalDate(content)
+	loc, zone := i18n.ForUser(ctx, s.d.Settings, s.d.Store.R, userID, dev)
+	in.HTML = quoteBlock(mode, loc, zone, sig, &msg, date, quoted)
+	return in, nil
+}
+
+// quoteBlock is the body a reply or forward starts with: an empty line, the
+// signature, then the quoted original ("On …, … wrote:") or the forwarded
+// message with its header, in the user's language; dates in zone (nil keeps
+// the original's own zone).
+func quoteBlock(mode string, loc i18n.Locale, zone *time.Location, sig string, msg *mailapi.Message, date time.Time, quoted string) string {
+	tr := func(s string) string { return i18n.T(loc.Lang, s) }
 	var b strings.Builder
 	b.WriteString("<p><br></p>\n")
 	if sig != "" {
@@ -146,25 +161,25 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string) (
 		b.WriteString("\n")
 	}
 	if mode == "forward" {
-		b.WriteString(`<div class="mc-forward">---------- Forwarded message ---------<br>` + "\n")
-		b.WriteString("From: " + html.EscapeString(formatPerson(msg.From)) + "<br>\n")
+		b.WriteString(`<div class="mc-forward">` + html.EscapeString(tr("---------- Forwarded message ---------")) + "<br>\n")
+		b.WriteString(tr("From:") + " " + html.EscapeString(formatPerson(msg.From)) + "<br>\n")
 		if !date.IsZero() {
-			b.WriteString("Date: " + html.EscapeString(formatQuoteDate(date)) + "<br>\n")
+			b.WriteString(tr("Date:") + " " + html.EscapeString(loc.DateTime(date, zone)) + "<br>\n")
 		}
-		b.WriteString("Subject: " + html.EscapeString(msg.Subject) + "<br>\n")
+		b.WriteString(tr("Subject:") + " " + html.EscapeString(msg.Subject) + "<br>\n")
 		if len(msg.To) > 0 {
-			b.WriteString("To: " + html.EscapeString(formatPeople(msg.To)) + "<br>\n")
+			b.WriteString(tr("To:") + " " + html.EscapeString(formatPeople(msg.To)) + "<br>\n")
 		}
 		if len(msg.Cc) > 0 {
-			b.WriteString("Cc: " + html.EscapeString(formatPeople(msg.Cc)) + "<br>\n")
+			b.WriteString(tr("Cc:") + " " + html.EscapeString(formatPeople(msg.Cc)) + "<br>\n")
 		}
 		b.WriteString("<br>\n")
 		b.WriteString(quoted)
 		b.WriteString("\n</div>")
 	} else {
-		attribution := "On " + formatQuoteDate(date) + ", " + formatPerson(msg.From) + " wrote:"
+		attribution := i18n.T(loc.Lang, "On %s, %s wrote:", loc.DateTime(date, zone), formatPerson(msg.From))
 		if date.IsZero() {
-			attribution = formatPerson(msg.From) + " wrote:"
+			attribution = i18n.T(loc.Lang, "%s wrote:", formatPerson(msg.From))
 		}
 		b.WriteString(`<div class="mc-quote">` + "\n")
 		b.WriteString(`<div class="mc-attribution">` + html.EscapeString(attribution) + "</div>\n")
@@ -172,8 +187,7 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string) (
 		b.WriteString(quoted)
 		b.WriteString("\n</blockquote>\n</div>")
 	}
-	in.HTML = b.String()
-	return in, nil
+	return b.String()
 }
 
 // copyAttachmentsToHub uploads the original's (non-inline) attachments to
@@ -289,11 +303,8 @@ func formatPeople(l []mailapi.Address) string {
 	return strings.Join(parts, ", ")
 }
 
-func formatQuoteDate(t time.Time) string {
-	return t.Format("Mon, 2 Jan 2006 at 15:04")
-}
-
-// originalDate prefers the original Date header (keeps the sender's zone).
+// originalDate prefers the original Date header (the exact instant; the
+// quote shows it in the user's zone).
 func originalDate(c *mailapi.Content) time.Time {
 	if c.Headers != nil {
 		if v := c.Headers.Get("Date"); v != "" {
@@ -321,7 +332,7 @@ func textToHTML(t string) string {
 	if t == "" {
 		return ""
 	}
-	return `<div style="white-space:pre-wrap">` + strings.ReplaceAll(html.EscapeString(t), "\n", "<br>\n") + `</div>`
+	return `<div dir="auto" style="white-space:pre-wrap">` + strings.ReplaceAll(html.EscapeString(t), "\n", "<br>\n") + `</div>`
 }
 
 // bodyInner extracts the contents of <body> from a full HTML document.

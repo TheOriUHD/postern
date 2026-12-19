@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/classify"
 	"postern/hub/internal/mail/mailapi"
@@ -35,6 +36,8 @@ type mbxEnv struct {
 	// Loaded on first use (only storing new mail needs them).
 	known       []string
 	knownLoaded bool
+	lang        i18n.Lang // language of security warnings (warnLang)
+	langLoaded  bool
 	// hasStale: the mailbox has messages whose ref is awaiting reconciliation
 	// (worker.env sets it; without any, new mail skips that lookup).
 	hasStale bool
@@ -882,8 +885,8 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 		if err != nil {
 			return nil, err
 		}
-		row.Warnings = phish.Check(phish.Input{From: from, ReplyTo: row.ReplyTo, Headers: hdr, KnownDomains: known,
-			MyDomains: env.myDomains, FirstTime: firstTime})
+		row.Warnings = localWarnings(s.warnLang(ctx, env), phish.Check(phish.Input{From: from, ReplyTo: row.ReplyTo, Headers: hdr, KnownDomains: known,
+			MyDomains: env.myDomains, FirstTime: firstTime}))
 	}
 	tid, merged, err := s.assignThread(ctx, tx, w.userID, w.id, row)
 	if err != nil {

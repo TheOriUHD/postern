@@ -32,6 +32,8 @@ type harness struct {
 	clock *composetest.Clock
 	svc   *Service
 	srv   *httptest.Server
+	// header is sent with every request (Accept-Language, X-MC-Time-Zone…).
+	header http.Header
 }
 
 func newHarness(t *testing.T) *harness {
@@ -90,6 +92,9 @@ func (h *harness) do(user, method, path string, body any, out any) int {
 	req.Header.Set("Content-Type", "application/json")
 	if user != "" {
 		req.Header.Set("X-Test-User", user)
+	}
+	for k, v := range h.header {
+		req.Header[k] = v
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

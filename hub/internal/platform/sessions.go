@@ -91,6 +91,7 @@ func (p *Platform) Authenticate(r *http.Request) (*core.Principal, error) {
 		}
 		return nil, err
 	}
+	p.noteLocale(pr.DeviceID, r)
 	// The web app and the watch app both read mail from the Hub, so both need its full copy.
 	if pr.ReadsThroughHub() && isWebAppUse(r.URL.Path) {
 		p.noteWebActivity(pr.UserID)

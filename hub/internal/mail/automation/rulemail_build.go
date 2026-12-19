@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/mail/compose/mimebuild"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/mailmime"
@@ -187,8 +188,9 @@ func buildRedirect(raw []byte, from mailapi.Address, r *obRow, posternID string)
 
 // buildForward builds a new message from the mailbox: the comment, then the
 // original inline (text, HTML and its attachments) or as a message/rfc822
-// attachment.
-func buildForward(raw []byte, from mailapi.Address, r *obRow, posternID, userAgent string, now time.Time) ([]byte, error) {
+// attachment. The header above the original is in the user's language.
+func buildForward(raw []byte, from mailapi.Address, r *obRow, posternID, userAgent string, now time.Time, lang i18n.Lang) ([]byte, error) {
+	tr := func(s string) string { return i18n.T(lang, s) }
 	to := make([]mailapi.Address, 0, len(r.Recipients))
 	for _, a := range r.Recipients {
 		to = append(to, mailapi.Address{Email: a})
@@ -211,7 +213,7 @@ func buildForward(raw []byte, from mailapi.Address, r *obRow, posternID, userAge
 	if r.Step.AsAttachment {
 		m.Text = comment
 		if m.Text == "" {
-			m.Text = "Forwarded message attached."
+			m.Text = tr("Forwarded message attached.")
 		}
 		m.Attachments = []mimebuild.Part{{Filename: emlFilename(r.Source.Subject), ContentType: "message/rfc822", Data: toCRLF(raw)}}
 		return mimebuild.Build(m)
@@ -221,9 +223,10 @@ func buildForward(raw []byte, from mailapi.Address, r *obRow, posternID, userAge
 		return nil, err
 	}
 	hdr := func(k string) string { return strings.TrimSpace(p.Headers.Get(k)) }
-	lines := []string{"---------- Forwarded message ---------", "From: " + hdr("From"), "Date: " + hdr("Date"), "Subject: " + hdr("Subject"), "To: " + hdr("To")}
+	lines := []string{tr("---------- Forwarded message ---------"), tr("From:") + " " + hdr("From"), tr("Date:") + " " + hdr("Date"),
+		tr("Subject:") + " " + hdr("Subject"), tr("To:") + " " + hdr("To")}
 	if cc := hdr("Cc"); cc != "" {
-		lines = append(lines, "Cc: "+cc)
+		lines = append(lines, tr("Cc:")+" "+cc)
 	}
 	text := p.Text
 	if text == "" && p.HTML != "" {
@@ -312,7 +315,8 @@ func (s *Service) buildOutgoing(ctx context.Context, r *obRow) ([]byte, mailapi.
 	if r.Kind == kindRedirect {
 		return buildRedirect(raw, from, r, pid), from, nil
 	}
-	out, err := buildForward(raw, from, r, pid, s.userAgent, s.rowDate(r))
+	loc, _ := i18n.ForUser(ctx, s.d.Settings, s.d.Store.R, r.UserID, i18n.Device{})
+	out, err := buildForward(raw, from, r, pid, s.userAgent, s.rowDate(r), loc.Lang)
 	return out, from, err
 }
 
