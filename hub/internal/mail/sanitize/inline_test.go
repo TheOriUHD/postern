@@ -24,7 +24,7 @@ var webAllowedTags = buildSet(`a abbr acronym address article aside b bdi bdo bi
 // webAllowedAttrs mirrors ALLOWED_ATTRS in mailHtml.ts.
 var webAllowedAttrs = buildSet(`align valign bgcolor color border cellpadding cellspacing dir lang title alt colspan rowspan face size nowrap scope abbr summary start
 	reversed span frame rules clear hspace vspace noshade char charoff headers axis compact open width height type class style href src
-	background target rel role aria-label data-quote data-signature`)
+	background target rel role aria-label data-quote data-signature data-host data-mismatch`)
 
 var shadowEscapeRe = regexp.MustCompile(`(?i):host|::?part|::?slotted|/deep/|>>>`)
 

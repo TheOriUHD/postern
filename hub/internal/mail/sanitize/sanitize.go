@@ -90,6 +90,10 @@ var droppedAttrs = map[string]bool{
 	"loading": true, "decoding": true, "fetchpriority": true, "itemprop": true, "itemscope": true,
 }
 
+// ourAttrs are set by the sanitizer only (quote and link marks): the same
+// attributes in the mail are dropped.
+var ourAttrs = map[string]bool{"data-quote": true, "data-host": true, "data-mismatch": true}
+
 // HTML sanitizes untrusted HTML.
 func HTML(input string, opt Options) Result {
 	st := &state{opt: opt}
@@ -103,7 +107,9 @@ func HTML(input string, opt Options) Result {
 	body := findBody(doc)
 	var buf bytes.Buffer
 	if body != nil {
+		quotes := findQuoteCands(body)
 		st.walk(body)
+		markQuote(body, quotes)
 		body.Data, body.DataAtom = "div", atom.Div
 		body.Attr = st.cleanAttrs(body, body.Attr)
 		_ = html.Render(&buf, body)
@@ -205,7 +211,7 @@ func (st *state) cleanAttrs(n *html.Node, attrs []html.Attribute) []html.Attribu
 	out := attrs[:0:0]
 	for _, a := range attrs {
 		key := strings.ToLower(a.Key)
-		if a.Namespace != "" || strings.HasPrefix(key, "on") || droppedAttrs[key] || strings.ContainsAny(key, ":") {
+		if a.Namespace != "" || strings.HasPrefix(key, "on") || droppedAttrs[key] || strings.ContainsAny(key, ":") || ourAttrs[key] {
 			continue
 		}
 		switch key {
@@ -289,7 +295,16 @@ func (st *state) anchor(n *html.Node) {
 		html.Attribute{Key: "href", Val: norm},
 		html.Attribute{Key: "target", Val: "_blank"},
 		html.Attribute{Key: "rel", Val: "noopener noreferrer"})
-	st.links = append(st.links, Link{Text: collapseSpace(textContent(n)), Href: norm})
+	text := collapseSpace(textContent(n))
+	if u.Scheme == "http" || u.Scheme == "https" {
+		if host := linkHost(u); host != "" {
+			n.Attr = append(n.Attr, html.Attribute{Key: "data-host", Val: host})
+			if shown := shownDomain(text); shown != "" && registrable(shown) != registrable(u.Hostname()) {
+				n.Attr = append(n.Attr, html.Attribute{Key: "data-mismatch", Val: shown})
+			}
+		}
+	}
+	st.links = append(st.links, Link{Text: text, Href: norm})
 }
 
 // resourceURL rewrites a resource reference (img src, background
@@ -562,6 +577,9 @@ func buildPolicy() *bluemonday.Policy {
 	p.AllowAttrs("target").Matching(regexp.MustCompile(`^_blank$`)).OnElements("a")
 	p.AllowAttrs("rel").Matching(regexp.MustCompile(`^noopener noreferrer$`)).OnElements("a")
 	p.AllowAttrs("src").OnElements("img")
+	// Set by the sanitizer only (cleanAttrs drops the mail's own).
+	p.AllowAttrs("data-quote").Matching(regexp.MustCompile(`^$`)).Globally()
+	p.AllowAttrs("data-host", "data-mismatch").OnElements("a")
 	p.AllowURLSchemes("http", "https", "mailto", "tel")
 	p.AllowRelativeURLs(true)
 	p.AllowDataURIImages()
