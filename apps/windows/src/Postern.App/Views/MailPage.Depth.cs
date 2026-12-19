@@ -269,6 +269,33 @@ public sealed partial class MailPage
         }
     }
 
+    /// <summary>
+    /// Ctrl+plus / Ctrl+minus / Ctrl+0 and Ctrl+wheel while the focus is inside the message: the
+    /// page has scripts off and XAML shortcuts don't reach into the WebView, so a listener put in
+    /// from here (injected scripts still run) reports the key through the document title.
+    /// </summary>
+    private static async Task ListenForZoomKeysAsync(CoreWebView2 core)
+    {
+        const string script = """
+            (()=>{if(window.__pz)return;window.__pz=1;let n=0;const go=d=>{document.title='postern-zoom:'+d+':'+(++n);};
+            addEventListener('keydown',e=>{if(!e.ctrlKey||e.altKey)return;const k=e.key;
+              const d=(k==='+'||k==='='||k==='Add')?1:(k==='-'||k==='_'||k==='Subtract')?-1:k==='0'?0:null;
+              if(d===null)return;e.preventDefault();go(d);},true);
+            addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();go(e.deltaY<0?1:-1);},{capture:true,passive:false});})()
+            """;
+        try { await core.ExecuteScriptAsync(script); }
+        catch (Exception e) { Log.Info("reading pane: zoom keys: " + e.Message); }
+    }
+
+    private void OnZoomTitle(string title)
+    {
+        const string prefix = "postern-zoom:";
+        if (!title.StartsWith(prefix, StringComparison.Ordinal)) return;
+        var parts = title[prefix.Length..].Split(':');
+        if (parts.Length == 2 && int.TryParse(parts[0], out var dir) && dir is >= -1 and <= 1)
+            DispatcherQueue.TryEnqueue(async () => await SetZoomAsync(dir));
+    }
+
     private MenuFlyoutSubItem ZoomMenu()
     {
         var sub = new MenuFlyoutSubItem { Text = Loc.Format("MailZoom_Menu", TextZoom.Percent(_zoom)), Icon = new FontIcon { Glyph = "\uE8D2" } };

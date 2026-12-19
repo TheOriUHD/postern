@@ -866,7 +866,8 @@ public sealed partial class MailPage : UserControl
             st.IsPasswordAutosaveEnabled = false;
             st.AreBrowserAcceleratorKeysEnabled = false;
             st.IsSwipeNavigationEnabled = false;
-            st.IsZoomControlEnabled = true;
+            // The text size is the app's own (Depth.cs): the browser's page zoom would fight it.
+            st.IsZoomControlEnabled = false;
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (_, e) =>
             {
@@ -899,7 +900,9 @@ public sealed partial class MailPage : UserControl
             {
                 _lastBodyResult = e.IsSuccess ? "ok" : e.WebErrorStatus.ToString();
                 if (e.IsSuccess) _ = FitBodyAsync();
+                if (e.IsSuccess) _ = ListenForZoomKeysAsync(core);
             };
+            core.DocumentTitleChanged += (_, _) => OnZoomTitle(core.DocumentTitle);
             core.DownloadStarting += (_, e) => e.Cancel = true;
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.ContextMenuRequested += (_, e) =>

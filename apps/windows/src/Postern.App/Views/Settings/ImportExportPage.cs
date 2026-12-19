@@ -12,8 +12,8 @@ using Postern.Core.Models;
 namespace Postern.App.Views.Settings;
 
 /// <summary>
-/// Settings → Import and export (contract 2D §8): mail files (.mbox, .eml, .pst when the Hub reads
-/// them) into a folder of a mailbox, uploaded in chunks with progress and Cancel, the Hub stores them
+/// Settings → Import and export (contract 2D §8): mail files (.mbox and .eml; the Hub cannot read PST
+/// files) into a folder of a mailbox, uploaded in chunks with progress and Cancel, the Hub stores them
 /// through the provider; and a folder out as one .mbox file, streamed into the file you pick.
 /// </summary>
 public sealed class ImportExportPage : SettingsPage
@@ -125,7 +125,7 @@ public sealed class ImportExportPage : SettingsPage
     {
         try
         {
-            _files = await Pickers.OpenAsync(Hwnd, multiple: true, [".mbox", ".mbx", ".eml", ".pst", "*"]);
+            _files = await Pickers.OpenAsync(Hwnd, multiple: true, [".mbox", ".mbx", ".eml", "*"]);
         }
         catch (Exception e)
         {

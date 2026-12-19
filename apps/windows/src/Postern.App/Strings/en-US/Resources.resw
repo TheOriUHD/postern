@@ -2203,10 +2203,10 @@
     <value>Choose files…</value>
   </data>
   <data name="ImportExport_NoFiles" xml:space="preserve">
-    <value>No files chosen. .mbox, .eml or .pst</value>
+    <value>No files chosen. .mbox or .eml</value>
   </data>
   <data name="ImportExport_MixedFiles" xml:space="preserve">
-    <value>Choose either .mbox, .eml or .pst files, not a mix.</value>
+    <value>Choose either .mbox or .eml files, not a mix.</value>
   </data>
   <data name="ImportExport_FilesChosen_One" xml:space="preserve">
     <value>{0} file, {1}: {2}</value>

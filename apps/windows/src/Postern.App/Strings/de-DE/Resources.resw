@@ -2116,10 +2116,10 @@
     <value>Dateien auswählen…</value>
   </data>
   <data name="ImportExport_NoFiles" xml:space="preserve">
-    <value>Keine Dateien ausgewählt. .mbox, .eml oder .pst</value>
+    <value>Keine Dateien ausgewählt. .mbox oder .eml</value>
   </data>
   <data name="ImportExport_MixedFiles" xml:space="preserve">
-    <value>Wähle entweder .mbox-, .eml- oder .pst-Dateien aus, nicht gemischt.</value>
+    <value>Wähle entweder .mbox- oder .eml-Dateien aus, nicht gemischt.</value>
   </data>
   <data name="ImportExport_FilesChosen_One" xml:space="preserve">
     <value>{0} Datei, {1}: {2}</value>
