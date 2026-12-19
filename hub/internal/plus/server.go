@@ -85,11 +85,13 @@ func New(ctx context.Context, cfg *Config, o Options) (*Service, error) {
 		db.Close()
 		return nil, err
 	}
-	u, _ := url.Parse(cfg.URL)
-	s.wa, err = webauthn.New(&webauthn.Config{RPDisplayName: "Postern+", RPID: u.Hostname(), RPOrigins: append([]string{cfg.URL}, cfg.ExtraOrigins...)})
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("webauthn: %w", err)
+	// Passkeys need a domain name (not an IP address) as the relying party.
+	if u, _ := url.Parse(cfg.URL); net.ParseIP(u.Hostname()) == nil {
+		s.wa, err = webauthn.New(&webauthn.Config{RPDisplayName: "Postern+", RPID: u.Hostname(), RPOrigins: append([]string{cfg.URL}, cfg.ExtraOrigins...)})
+		if err != nil {
+			db.Close()
+			return nil, fmt.Errorf("webauthn: %w", err)
+		}
 	}
 	s.mailer = o.Mailer
 	if s.mailer == nil {

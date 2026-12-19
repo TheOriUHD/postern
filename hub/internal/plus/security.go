@@ -219,6 +219,8 @@ func (u *waUser) rowID(credID []byte) string {
 	return ""
 }
 
+var errNoPasskeys = apiErr(404, "not_found", "Passkeys aren't available on this address.")
+
 func (s *Service) loadWAUser(ctx context.Context, a *account) (*waUser, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, credential FROM passkeys WHERE account_id = ? ORDER BY created_at`, a.ID)
 	if err != nil {
@@ -270,6 +272,9 @@ func (s *Service) hPasskeys(w http.ResponseWriter, r *http.Request, p *principal
 }
 
 func (s *Service) hPasskeyRegisterBegin(w http.ResponseWriter, r *http.Request, p *principal) error {
+	if s.wa == nil {
+		return errNoPasskeys
+	}
 	ctx := r.Context()
 	u, err := s.loadWAUser(ctx, p.acct)
 	if err != nil {
@@ -291,6 +296,9 @@ func (s *Service) hPasskeyRegisterBegin(w http.ResponseWriter, r *http.Request, 
 var errPasskey = apiErr(400, "invalid_request", "The passkey couldn't be verified. Try again.")
 
 func (s *Service) hPasskeyRegisterFinish(w http.ResponseWriter, r *http.Request, p *principal) error {
+	if s.wa == nil {
+		return errNoPasskeys
+	}
 	ctx := r.Context()
 	var req struct {
 		Token      string          `json:"token"`
@@ -374,6 +382,9 @@ func (s *Service) hPasskeyDelete(w http.ResponseWriter, r *http.Request, p *prin
 
 // Passkey sign-in without a password (discoverable credentials).
 func (s *Service) hPasskeySigninBegin(w http.ResponseWriter, r *http.Request) error {
+	if s.wa == nil {
+		return errNoPasskeys
+	}
 	ctx := r.Context()
 	if err := s.limit(s.limits.signin, "ip:"+s.clientIP(r)); err != nil {
 		return err
@@ -390,6 +401,9 @@ func (s *Service) hPasskeySigninBegin(w http.ResponseWriter, r *http.Request) er
 }
 
 func (s *Service) hPasskeySigninFinish(w http.ResponseWriter, r *http.Request) error {
+	if s.wa == nil {
+		return errNoPasskeys
+	}
 	ctx := r.Context()
 	var req struct {
 		Token      string          `json:"token"`
@@ -444,6 +458,9 @@ func (s *Service) finishPasskey(ctx context.Context, w http.ResponseWriter, r *h
 
 // Passkey as the second factor after the password.
 func (s *Service) hMFAPasskeyBegin(w http.ResponseWriter, r *http.Request) error {
+	if s.wa == nil {
+		return errNoPasskeys
+	}
 	ctx := r.Context()
 	var req struct{ Token string }
 	if err := decode(r, &req); err != nil {
@@ -478,6 +495,9 @@ func (s *Service) hMFAPasskeyBegin(w http.ResponseWriter, r *http.Request) error
 }
 
 func (s *Service) hMFAPasskeyFinish(w http.ResponseWriter, r *http.Request) error {
+	if s.wa == nil {
+		return errNoPasskeys
+	}
 	ctx := r.Context()
 	var req struct {
 		Token      string          `json:"token"`

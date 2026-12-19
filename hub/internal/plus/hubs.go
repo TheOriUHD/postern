@@ -67,7 +67,7 @@ func checkPlan(plan, period string) (Plan, error) {
 
 func (s *Service) hConfig(w http.ResponseWriter, r *http.Request) error {
 	out := map[string]any{
-		"env": s.cfg.Env, "beta": s.cfg.Beta, "passkeys": true, "plans": plans, "trialDays": trialDays,
+		"env": s.cfg.Env, "beta": s.cfg.Beta, "passkeys": s.wa != nil, "plans": plans, "trialDays": trialDays,
 		"webAppHint": "Your Hub's web app", "downloads": s.cfg.Downloads, "siteUrl": s.cfg.SiteURL,
 		"legal": s.cfg.Legal, "fakeBilling": s.cfg.Billing == "fake",
 	}

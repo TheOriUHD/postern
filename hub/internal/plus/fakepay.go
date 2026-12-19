@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -341,7 +342,7 @@ func (f *fakeBilling) invoice(x *fakeSub, start, end time.Time, status string) *
 	if x.Period == "year" {
 		per = "yearly"
 	}
-	return &EventInvoice{ID: "fin_" + x.ID + "_" + start.UTC().Format("20060102"), Subscription: x.ID, Reference: x.Reference,
+	return &EventInvoice{ID: "fin_" + x.ID + "_" + strconv.FormatInt(start.UnixMilli(), 36), Subscription: x.ID, Reference: x.Reference,
 		Description: pl.Name + " (" + per + ")", PeriodStart: ts(start), PeriodEnd: ts(end), Subtotal: sub, Discount: disc,
 		Tax: total - (total*100+59)/119, Total: total, Currency: pl.Currency, Status: status}
 }
