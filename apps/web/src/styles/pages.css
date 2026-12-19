@@ -2313,4 +2313,51 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+
+/* ─────────────────────────── settings: subscriptions ── */
+
+.sub-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sub-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sub-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.sub-bulk-actions svg,
+.sub-row .sender-controls svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sub-row {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sub-row > .checkbox {
+  margin-top: 3px;
+  flex: none;
+}
+
+.sub-state {
+  margin-left: 8px;
+  vertical-align: 1px;
 }

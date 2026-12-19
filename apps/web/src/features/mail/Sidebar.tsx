@@ -15,6 +15,7 @@ import {
   Inbox,
   Layers,
   Lock,
+  MailMinus,
   Mails,
   Plus,
   RefreshCw,
@@ -358,6 +359,8 @@ export function Sidebar() {
           {ordered.map((v) => (
             <NavItem key={v.id} to={viewPath(v.id)} icon={VIEW_ICONS[v.id]} label={v.label} count={v.count} active={route.view === v.id && !route.mailbox} onClick={closeDrawer} />
           ))}
+          {/* Manage subscriptions: every list and newsletter, unsubscribe and clear out in one place. */}
+          <NavItem to="/settings/subscriptions" icon={<MailMinus />} label={t("Subscriptions")} active={false} onClick={closeDrawer} />
         </div>
 
         {favorites.length > 0 && (

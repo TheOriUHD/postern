@@ -9,6 +9,7 @@ import { errorText } from "../../lib/errors";
 import { N_, plural, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 import { refocusMail } from "./focus";
+import { unsubscribeOutcome } from "../settings/subscriptionModel";
 import { afterRemoval } from "./listModel";
 
 /**
@@ -206,11 +207,9 @@ export function useThreadActions() {
           toast.error(t("Couldn't unsubscribe. {reason}", { reason: errorText(res.error?.message) }));
           return;
         }
-        const data = (res.data ?? {}) as { method?: string; url?: string };
-        if (data.method === "url" && data.url) {
-          window.open(data.url, "_blank", "noopener,noreferrer");
-          toast(t("The sender's unsubscribe page is open in a new tab. Finish there."));
-        } else toast(t("Unsubscribed. You shouldn't get more mail from this list."));
+        const out = unsubscribeOutcome(res.data);
+        if (out.openUrl) window.open(out.openUrl, "_blank", "noopener,noreferrer");
+        toast(out.text);
       },
       vip: (email: string, vip: boolean) => {
         const h = mc.commands.vip(email, vip);

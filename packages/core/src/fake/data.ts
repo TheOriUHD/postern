@@ -875,7 +875,12 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
         messageIdHeader,
         inReplyTo: prevMsgId,
         references: [...refs],
-        listUnsubscribe: extra.listUnsubscribe ? { url: `https://${from.email.split("@")[1]}/unsubscribe?u=8812`, oneClick: true } : undefined,
+        // Most lists offer one-click; some (an odd-length domain) only an address to write to.
+        listUnsubscribe: !extra.listUnsubscribe
+          ? undefined
+          : from.email.split("@")[1]!.length % 2
+            ? { mailto: `mailto:leave@${from.email.split("@")[1]}?subject=unsubscribe`, oneClick: false }
+            : { url: `https://${from.email.split("@")[1]}/unsubscribe?u=8812`, oneClick: true },
         warnings: isLast ? (tpl.warnings ?? []) : [],
         bodyState: "available",
       };

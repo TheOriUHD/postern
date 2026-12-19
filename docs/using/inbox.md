@@ -1,5 +1,5 @@
 ---
-description: The unified inbox and folders, Spaces, the split inbox, conversations, Smart From, everyday actions, bulk actions, one-click unsubscribe and how remote images load.
+description: The unified inbox and folders, Spaces, the split inbox, conversations, Smart From, everyday actions, bulk actions, unsubscribing, the Subscriptions view and how remote images load.
 sidebar: Inbox and conversations
 ---
 
@@ -223,7 +223,7 @@ The selection bar offers **Archive** (or **Move to Inbox** in Trash and Spam), *
 actions**: **Star**, **Move to folder…**, **Tag…** and **Report spam** (or **Not spam**).
 Keyboard shortcuts act on the whole selection.
 
-## One-click unsubscribe
+## Unsubscribe
 
 When a message carries a `List-Unsubscribe` header, the conversation header shows an
 **Unsubscribe** button. It asks **Unsubscribe from Sender?** (**The sender is asked to stop.
@@ -233,16 +233,38 @@ archives the conversation and then:
 | What the sender offers | What Postern does | What you see |
 |---|---|---|
 | One-click unsubscribe (RFC 8058) over HTTPS | The Hub sends the unsubscribe request itself. | **Unsubscribed. You shouldn't get more mail from this list.** |
+| An email address | The Hub sends the unsubscribe email itself, from the mailbox the list mail arrived at, with the subject and text the list asks for (subject **unsubscribe** when it names none). | **Unsubscribe email sent to …** with the address |
 | Only a web link | Opens the sender's page in a new tab. | **The sender's unsubscribe page is open in a new tab. Finish there.** |
-| Only an email address | Nothing is sent for you yet. | The same "Unsubscribed" notice. |
 
-> [!WARNING]
-> For lists that offer only an email address for unsubscribing, Postern does not send that email
-> yet, even though it says **Unsubscribed**. If mail keeps arriving, unsubscribe on the sender's
-> website or block the sender.
+When a list offers several, Postern tries them in this order: one-click first, then the email,
+then the web page. The unsubscribe email is a normal message sent through your mailbox, so your
+provider may keep a copy in Sent.
 
-The Hub only contacts public internet addresses for this. If the one-click request fails and
-the list offers nothing else, you see **Couldn't unsubscribe.** with the reason.
+The Hub only contacts public internet addresses for one-click requests. If nothing works, for
+example the one-click request fails and the email can't be sent, you see **Couldn't
+unsubscribe.** with the reason, and nothing claims you were unsubscribed.
+
+## Subscriptions
+
+**Subscriptions** lists every mailing list and newsletter that wrote to you in the last year:
+open it from the sidebar (web), from **Mail → Subscriptions** in the menu bar or the sidebar
+(Mac), from the mailbox list (iPhone and iPad) or from the navigation (Windows). It is also in
+**Settings → Subscriptions** on the web. Each row shows the list's name and address, how many
+mails it sent in the last 30 days, when the last one came and which mailboxes it writes to.
+The busiest lists come first.
+
+For one list or a selection of several:
+
+- **Unsubscribe** asks the sender to stop, as described above.
+- **Unsubscribe and archive** also moves everything from it out of your Inbox.
+- **Archive all** moves its conversations out of the Inbox and keeps you subscribed. You can
+  undo it.
+- **Block** sends its future mail to Spam. You can undo it, or unblock the sender later in
+  **Settings → Senders**.
+
+Lists you unsubscribed from show **Unsubscribed**. Postern groups a list by its `List-Id`
+header, or by the sender's address when it has none, so a shop with two newsletters shows two
+rows. A list that offers no way to unsubscribe can still be archived or blocked.
 
 ## Remote images
 

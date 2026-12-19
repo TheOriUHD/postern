@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Bell, BookOpen, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
+import { Archive, ArrowLeft, Bell, BookOpen, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
 import { openExternal } from "../../app/client";
@@ -17,6 +17,7 @@ import { SETTINGS_SECTIONS } from "./sections";
 import { CapturedSettings, QueueSettings, RuleActivitySettings } from "./RulePages";
 import { useQueueAttention } from "./ruleQueueCount";
 import { SenderSettings } from "./Senders";
+import { SubscriptionSettings } from "./Subscriptions";
 
 /** What each section shows; names and order live in sections.ts (shared with the command palette). */
 const VIEW: Record<string, { icon: ReactNode; el: ReactNode }> = {
@@ -32,6 +33,7 @@ const VIEW: Record<string, { icon: ReactNode; el: ReactNode }> = {
   captured: { icon: <Archive />, el: <CapturedSettings /> },
   "rule-queue": { icon: <Send />, el: <QueueSettings /> },
   senders: { icon: <UserCheck />, el: <SenderSettings /> },
+  subscriptions: { icon: <MailMinus />, el: <SubscriptionSettings /> },
   splits: { icon: <Columns3 />, el: <SplitSettings /> },
   templates: { icon: <FileText />, el: <TemplateSettings /> },
   notifications: { icon: <Bell />, el: <NotificationSettings /> },

@@ -46,6 +46,8 @@ import {
   type SearchSuggestion,
   type SecurityEvent,
   type Sender,
+  type Subscription,
+  type UnsubscribeResult,
   type SenderUpdate,
   type ServerWsMessage,
   type Space,
@@ -102,6 +104,9 @@ const HUB_ONLY = [/^\/account(\/|$)/, /^\/devices(\/|$)/, /^\/admin\//, /^\/pair
 /** Control-plane writes a device engine applies locally and queues for the Hub while it's away. */
 const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
 /** Commands whose state the Hub owns (written through as marks / senders). */
+/** The demo has no List-Id: a subscription is its sender, as on the Hub for lists without one. */
+const subscriptionKey = (m: Message) => "from:" + m.from.email.toLowerCase();
+
 const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
 
 class HttpError extends Error {
@@ -189,6 +194,8 @@ export class FakeHub {
   /** Direct-mode control plane (keyed by id). */
   marks = new Map<ID, Mark>();
   senders = new Map<ID, Sender>();
+  /** Subscription key → when the demo "unsubscribed" (GET /subscriptions). */
+  unsubscribed = new Map<string, string>();
   /** Rule activity, captured mail, the outbound queue and alerts (see ./rules). */
   readonly ruleData: FakeRules;
 
@@ -691,6 +698,43 @@ export class FakeHub {
     return s;
   }
 
+  /** Like the Hub's aggregation (hub/internal/mail/subscriptions.go). */
+  subscriptions(days: number): Subscription[] {
+    const now = this.now();
+    const recentSince = new Date(now - days * 86_400_000).toISOString();
+    const since = new Date(now - 365 * 86_400_000).toISOString();
+    const me = this.myEmails();
+    const roleOf = (m: Message) => m.folderIds.map((f) => this.folders.get(f)?.role);
+    const msgs = [...this.messages.values()]
+      .filter((m) => !m.isDraft && m.date >= since && !me.has(m.from.email.toLowerCase()) && m.listUnsubscribe)
+      .filter((m) => !roleOf(m).some((r) => r === "trash" || r === "spam"))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const byKey = new Map<string, Subscription>();
+    for (const m of msgs) {
+      const key = subscriptionKey(m);
+      let s = byKey.get(key);
+      if (!s) {
+        s = { id: key, name: m.from.name ?? "", email: m.from.email.toLowerCase(), mailboxIds: [], recentCount: 0, lastDate: m.date, inboxThreadIds: [], blocked: false };
+        byKey.set(key, s);
+      }
+      if (m.date >= recentSince) s.recentCount++;
+      if (!s.mailboxIds.includes(m.mailboxId)) s.mailboxIds.push(m.mailboxId);
+      const lu = m.listUnsubscribe;
+      if (!s.threadId && lu) {
+        s.threadId = m.threadId;
+        s.unsubscribe = lu.oneClick && lu.url ? "oneclick" : lu.mailto ? "mailto" : "url";
+      }
+      if (roleOf(m).includes("inbox") && !s.inboxThreadIds.includes(m.threadId)) s.inboxThreadIds.push(m.threadId);
+    }
+    const out = [...byKey.values()];
+    for (const s of out) {
+      s.blocked = !!this.contactFor(s.email)?.blocked;
+      const at = this.unsubscribed.get(s.id);
+      if (at) s.unsubscribedAt = at;
+    }
+    return out.sort((a, b) => b.recentCount - a.recentCount || b.lastDate.localeCompare(a.lastDate));
+  }
+
   allSummaries(): ThreadSummary[] {
     const out: ThreadSummary[] = [];
     for (const tid of this.meta.keys()) {
@@ -1087,7 +1131,15 @@ export class FakeHub {
       case "thread.unsubscribe": {
         const last = this.threadMessages(cmd.threadId).at(-1);
         if (!last?.listUnsubscribe) return { id: cmd.id, ok: false, error: { code: "invalid_request", message: "This sender doesn't support unsubscribing" } };
-        return { id: cmd.id, ok: true, data: { method: last.listUnsubscribe.oneClick ? "oneclick" : last.listUnsubscribe.mailto ? "mailto" : "url", url: last.listUnsubscribe.url } };
+        const lu = last.listUnsubscribe;
+        const data: UnsubscribeResult =
+          lu.oneClick && lu.url
+            ? { method: "oneclick" }
+            : lu.mailto
+              ? { method: "mailto", to: lu.mailto.replace(/^mailto:/i, "").split("?")[0] }
+              : { method: "url", url: lu.url };
+        if (data.method !== "url") this.unsubscribed.set(subscriptionKey(last), iso(this.now()));
+        return { id: cmd.id, ok: true, data };
       }
       case "message.markRead":
       case "message.flag":
@@ -2154,6 +2206,11 @@ export class FakeHub {
       // Like the Hub: the newest message's body rides along when it is stored already.
       const newestBody = !this.older && newest && this.bodies.has(newest.id) ? this.renderBody(newest, undefined) : undefined;
       return ok({ thread: s, messages, ...(newestBody ? { newestBody } : {}) });
+    }
+    if (path === "/subscriptions" && method === "GET") {
+      const days = Number(q.get("days") ?? 30);
+      if (!Number.isInteger(days) || days < 1 || days > 365) throw new HttpError(400, "invalid_request", "days must be between 1 and 365");
+      return ok({ subscriptions: this.subscriptions(days), days });
     }
     if (path === "/counts" && method === "GET") return ok(this.counts({ space: q.get("space") ?? undefined, mailbox: q.get("mailbox") ?? undefined }));
     if (seg[0] === "messages" && seg[1]) {

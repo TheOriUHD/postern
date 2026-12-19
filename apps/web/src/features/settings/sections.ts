@@ -25,6 +25,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "spaces", label: N_("Spaces"), group: "Mail" },
   { id: "tags", label: N_("Tags"), group: "Mail", keywords: "labels" },
   { id: "senders", label: N_("Senders"), group: "Mail", keywords: "vip blocked block unblock images always show screener screened let in contacts" },
+  { id: "subscriptions", label: N_("Subscriptions"), group: "Mail", keywords: "newsletters mailing lists unsubscribe manage archive block abos abbestellen" },
   { id: "splits", label: N_("Split inbox"), group: "Mail", keywords: "tabs" },
   { id: "templates", label: N_("Templates"), group: "Mail", keywords: "snippets canned replies" },
   { id: "rules", label: N_("Rules"), group: "Rules", keywords: "filters conditions limits" },

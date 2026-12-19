@@ -1076,7 +1076,7 @@ export type Command =
   | { id: string; type: "thread.pin"; threadIds: ID[]; pinned: boolean }
   | { id: string; type: "thread.mute"; threadIds: ID[]; muted: boolean }
   | { id: string; type: "thread.followUp"; threadIds: ID[]; at: ISODate | null }
-  | { id: string; type: "thread.unsubscribe"; threadId: ID } // data: {method:"oneclick"|"mailto"|"url", url?}
+  | { id: string; type: "thread.unsubscribe"; threadId: ID } // data: UnsubscribeResult
   | { id: string; type: "message.markRead"; messageIds: ID[]; read: boolean }
   | { id: string; type: "message.flag"; messageIds: ID[]; flagged: boolean }
   | { id: string; type: "message.trash"; messageIds: ID[] }
@@ -1196,6 +1196,46 @@ export interface OutboxItem {
 /** GET /api/v1/outbox → {items: OutboxItem[]} (scheduled + failed + sent in the last 24 h) */
 /** POST /api/v1/outbox/{id}/cancel → Draft (back to drafts) */
 /** POST /api/v1/outbox/{id}/send-now → OutboxItem */
+
+// ────────────────────────────────────────────────────── Subscriptions ──
+
+/**
+ * Data of a successful "thread.unsubscribe":
+ * - oneclick: the engine posted the RFC 8058 request.
+ * - mailto: the engine sent the unsubscribe email (to `to`) from the mailbox the list mail arrived at.
+ * - url: nothing was sent; the client opens `url`, the sender's page, where the user finishes.
+ */
+export interface UnsubscribeResult {
+  method: "oneclick" | "mailto" | "url";
+  url?: string;
+  to?: string;
+}
+
+/**
+ * GET /api/v1/subscriptions?days=30 → { subscriptions: Subscription[]; days: number }
+ * Every mailing list and newsletter in the index (List-Id or List-Unsubscribe, mail of the last year,
+ * not sent by the user, not in Trash or Spam), most mail in the last `days` first. Actions use ordinary
+ * commands: thread.unsubscribe on `threadId`, thread.archive on `inboxThreadIds`, sender.block on `email`.
+ */
+export interface Subscription {
+  /** "list:<List-Id>" or "from:<address>" for senders without a List-Id. */
+  id: string;
+  name: string;
+  email: string;
+  listId?: string;
+  mailboxIds: ID[];
+  /** Messages in the last `days` days. */
+  recentCount: number;
+  lastDate: ISODate;
+  /** The newest conversation with unsubscribe information; absent when the list offers none. */
+  threadId?: ID;
+  unsubscribe?: "oneclick" | "mailto" | "url";
+  /** Conversations from it still in the Inbox (at most 500). */
+  inboxThreadIds: ID[];
+  blocked: boolean;
+  /** When this engine unsubscribed (one-click or email); absent otherwise. */
+  unsubscribedAt?: ISODate;
+}
 
 // ─────────────────────────────────────────────────────────── Contacts ──
 

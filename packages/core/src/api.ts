@@ -30,6 +30,7 @@ import {
   type CheckMailResult,
   type ClientKind,
   type Command,
+  type Subscription,
   type CommandBatchResult,
   type ComposePrefillRequest,
   type Contact,
@@ -882,6 +883,10 @@ export class ApiClient {
   };
 
   // ───────────────────────────── mail: people & automation ──
+
+  readonly subscriptions = {
+    list: (days = 30) => this.get<{ subscriptions: Subscription[]; days: number }>("/subscriptions", { days }),
+  };
 
   readonly contacts = {
     list: (q: { q?: string; limit?: number } = {}, signal?: AbortSignal) => this.get<{ contacts: Contact[] }>("/contacts", q, { signal, retries: 0 }),
