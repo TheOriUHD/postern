@@ -35,11 +35,11 @@ public sealed class App : IDisposable
     /// <param name="keepLocalDrafts">Keep the copies of unsaved compose text an earlier run left behind
     /// (they would open again at start); by default every test starts without them.</param>
     /// <param name="env">Extra environment variables for the app (POSTERN_UPDATE_FEED for the updater tests).</param>
-    public App(string theme = "light", string? open = null, bool signedIn = true, IEnumerable<string>? extra = null, bool keepLocalDrafts = false, IDictionary<string, string>? env = null)
+    public App(string theme = "light", string? open = null, bool signedIn = true, IEnumerable<string>? extra = null, bool keepLocalDrafts = false, IDictionary<string, string>? env = null, string? lang = null)
     {
         Theme = theme;
         if (!keepLocalDrafts && Directory.Exists(LocalDraftsFolder)) Directory.Delete(LocalDraftsFolder, true);
-        var args = new List<string> { "--theme", theme, "--lang", Environment.GetEnvironmentVariable("POSTERN_UITEST_LANG") ?? "en" };
+        var args = new List<string> { "--theme", theme, "--lang", lang ?? Environment.GetEnvironmentVariable("POSTERN_UITEST_LANG") ?? "en" };
         if (signedIn)
         {
             args.AddRange(["--dev-hub", Environment.GetEnvironmentVariable("POSTERN_UI_HUB")!, "--dev-token-file", Environment.GetEnvironmentVariable("POSTERN_UI_TOKEN_FILE")!]);
