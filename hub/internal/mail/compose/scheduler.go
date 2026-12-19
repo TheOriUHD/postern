@@ -400,8 +400,10 @@ func (s *Service) finishSuccess(ctx context.Context, item *outboxRow, job *sendJ
 		if _, err := tx.Exec(`DELETE FROM compose_drafts WHERE id = ? AND user_id = ?`, item.DraftID, item.UserID); err != nil {
 			return err
 		}
-		if err := recordSentHistory(tx, item.UserID, item.IdentityID, job.recipients, now); err != nil {
-			return err
+		if !job.generated {
+			if err := recordSentHistory(tx, item.UserID, item.IdentityID, job.recipients, now); err != nil {
+				return err
+			}
 		}
 		item.Status, item.Error, item.SentAt = statusSent, "", store.FormatTime(now)
 		return s.d.Changes.Upsert(tx, item.UserID, "outbox", item.ID, item.toAPI())
@@ -416,7 +418,41 @@ func (s *Service) finishSuccess(ctx context.Context, item *outboxRow, job *sendJ
 	if err := s.core.OnSent(ctx, item.UserID, info); err != nil {
 		s.log.Warn("core OnSent failed", "id", item.ID, "err", err)
 	}
+	if item.Archive {
+		s.archiveAfterSend(ctx, item, job.info)
+	}
 	s.localSent(ctx, item)
+}
+
+// archiveAfterSend archives the conversation a sent reply or forward belongs
+// to (send and archive), exactly like the command thread.archive.
+func (s *Service) archiveAfterSend(ctx context.Context, item *outboxRow, info mailapi.SentInfo) {
+	threadID := ""
+	for _, id := range []string{info.InReplyToMessageID, info.ForwardOfMessageID} {
+		if id == "" {
+			continue
+		}
+		if m, err := s.core.Message(ctx, item.UserID, id); err == nil && m.ThreadID != "" {
+			threadID = m.ThreadID
+			break
+		}
+	}
+	if threadID == "" {
+		threadID = info.ThreadID
+	}
+	if threadID == "" {
+		return // the conversation isn't known here (direct mode)
+	}
+	res, err := s.core.Exec(ctx, item.UserID, "", []mailapi.Command{{ID: "archive-" + item.ID, Type: "thread.archive", ThreadIDs: []string{threadID}}})
+	if err != nil {
+		s.log.Warn("archive after send", "id", item.ID, "err", err)
+		return
+	}
+	for _, r := range res {
+		if !r.OK && r.Error != nil {
+			s.log.Warn("archive after send", "id", item.ID, "err", r.Error.Message)
+		}
+	}
 }
 
 // classify decides whether a failure is worth retrying and after how long.

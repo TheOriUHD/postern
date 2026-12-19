@@ -44,6 +44,9 @@ type sendRequest struct {
 	// answers 409 with it, like a save, and nothing is sent. Without it the
 	// stored draft is sent, as before. With Draft, Draft.BaseUpdatedAt applies.
 	BaseUpdatedAt string `json:"baseUpdatedAt,omitempty"`
+	// Archive: once sent, archive the conversation the draft replies to or
+	// forwards (send and archive). Ignored for new mail.
+	Archive bool `json:"archive,omitempty"`
 
 	// messageIDHeader fixes the Message-ID (adopted sends); "" = new one.
 	messageIDHeader string
@@ -70,6 +73,7 @@ type outboxRow struct {
 	CreatedAt       string
 	UpdatedAt       string
 	Owner           string // "hub" | "device"
+	Archive         bool   // archive the replied-to / forwarded conversation once sent
 }
 
 func (r *outboxRow) toAPI() mailapi.OutboxItem {
@@ -94,11 +98,12 @@ func (r *outboxRow) toAPI() mailapi.OutboxItem {
 		Error:         r.Error,
 		SentMessageID: r.SentMessageID,
 		CreatedAt:     r.CreatedAt,
+		Archive:       r.Archive,
 	}
 }
 
 const outboxCols = `id, user_id, draft_id, identity_id, mailbox_id, subject, to_json, status, send_at, is_undo_window,
-	error, attempts, message_id_header, follow_up_at, submit_started_at, sent_at, sent_message_id, created_at, updated_at, owner`
+	error, attempts, message_id_header, follow_up_at, submit_started_at, sent_at, sent_message_id, created_at, updated_at, owner, archive`
 
 // Outbox owners (DIRECT-MODE.md §11.2).
 const (
@@ -117,22 +122,22 @@ func (s *Service) owner() string {
 // insertOutbox stores a new outbox item.
 func insertOutbox(tx *store.Tx, item *outboxRow) error {
 	toJSON, _ := json.Marshal(nonNilAddrs(item.To))
-	_, err := tx.Exec(`INSERT INTO compose_outbox(`+outboxCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NULL, NULL, NULL, ?, ?, ?)`,
+	_, err := tx.Exec(`INSERT INTO compose_outbox(`+outboxCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?)`,
 		item.ID, item.UserID, item.DraftID, item.IdentityID, item.MailboxID, item.Subject, string(toJSON), item.Status, item.SendAt,
-		boolInt(item.IsUndoWindow), item.MessageIDHeader, nullString(item.FollowUpAt), item.CreatedAt, item.UpdatedAt, item.Owner)
+		boolInt(item.IsUndoWindow), item.MessageIDHeader, nullString(item.FollowUpAt), item.CreatedAt, item.UpdatedAt, item.Owner, boolInt(item.Archive))
 	return err
 }
 
 func scanOutbox(sc interface{ Scan(...any) error }) (*outboxRow, error) {
 	var r outboxRow
 	var toJSON string
-	var undo int
+	var undo, archive int
 	var errText, follow, submit, sentAt, sentID sql.NullString
 	if err := sc.Scan(&r.ID, &r.UserID, &r.DraftID, &r.IdentityID, &r.MailboxID, &r.Subject, &toJSON, &r.Status, &r.SendAt, &undo,
-		&errText, &r.Attempts, &r.MessageIDHeader, &follow, &submit, &sentAt, &sentID, &r.CreatedAt, &r.UpdatedAt, &r.Owner); err != nil {
+		&errText, &r.Attempts, &r.MessageIDHeader, &follow, &submit, &sentAt, &sentID, &r.CreatedAt, &r.UpdatedAt, &r.Owner, &archive); err != nil {
 		return nil, err
 	}
-	r.IsUndoWindow = undo != 0
+	r.IsUndoWindow, r.Archive = undo != 0, archive != 0
 	r.Error, r.FollowUpAt, r.SubmitStartedAt, r.SentAt, r.SentMessageID = errText.String, follow.String, submit.String, sentAt.String, sentID.String
 	_ = json.Unmarshal([]byte(toJSON), &r.To)
 	return &r, nil
@@ -334,6 +339,8 @@ func (s *Service) planSend(ctx context.Context, userID string, row *draftRow, re
 		CreatedAt:       store.FormatTime(now),
 		UpdatedAt:       store.FormatTime(now),
 		Owner:           s.owner(),
+		// Only a reply or forward has a conversation to archive.
+		Archive: req.Archive && (row.Data.InReplyToMessageID != "" || row.Data.ForwardOfMessageID != ""),
 	}, nil
 }
 
@@ -373,6 +380,12 @@ func (s *Service) cancelSend(ctx context.Context, userID, deviceID, id string) (
 		d, err := s.loadDraft(ctx, tx, userID, item.DraftID)
 		if err != nil {
 			return err
+		}
+		if d.Data.Kind != "" {
+			// A reaction or read receipt the Hub wrote: canceling drops it
+			// (it never becomes a draft).
+			out = d.toAPI()
+			return deleteLocalDraft(tx, userID, d.ID)
 		}
 		updated := store.FormatTime(nextUpdatedAt(s.clock.Now(), d.UpdatedAt))
 		if _, err := tx.Exec(`UPDATE compose_drafts SET state = 'draft', updated_at = ?, last_device_id = COALESCE(?, last_device_id)

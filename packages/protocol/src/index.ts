@@ -2077,6 +2077,8 @@ export interface OutboxAdoptRequest {
   messageIdHeader: string;
   sendAt: ISODate;
   followUpAt?: ISODate;
+  /** SendRequest.archive of the original send (capability "sendAndArchive"). */
+  archive?: boolean;
 }
 
 /** GET /api/v1/threads/lookup?messageIdHeader=… → ThreadLookup (404 if not synced on this engine). */

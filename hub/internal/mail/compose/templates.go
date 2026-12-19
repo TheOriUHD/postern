@@ -23,6 +23,8 @@ type templatePatch struct {
 	Subject   *string `json:"subject"`
 	HTML      *string `json:"html"`
 	SortOrder *int    `json:"sortOrder"`
+	// AttachmentIDs are upload ids of the template's files; nil = unchanged.
+	AttachmentIDs *[]string `json:"attachmentIds"`
 }
 
 func scanTemplate(sc interface{ Scan(...any) error }) (*mailapi.Template, error) {
@@ -51,7 +53,97 @@ func (s *Service) listTemplates(ctx context.Context, userID string) ([]mailapi.T
 		}
 		out = append(out, *t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	files, err := templateUploads(ctx, s.d.Store.R, userID, "")
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Attachments = files[out[i].ID]
+	}
+	return out, nil
+}
+
+// templateUploads loads the files of the user's templates (of one template
+// when templateID is set), by template id.
+func templateUploads(ctx context.Context, q querier, userID, templateID string) (map[string][]mailapi.Upload, error) {
+	query := `SELECT tu.template_id, u.id, u.filename, u.content_type, u.size, u.content_id
+		FROM compose_template_uploads tu JOIN compose_uploads u ON u.id = tu.upload_id
+		WHERE u.user_id = ?`
+	args := []any{userID}
+	if templateID != "" {
+		query += ` AND tu.template_id = ?`
+		args = append(args, templateID)
+	}
+	rows, err := q.QueryContext(ctx, query+` ORDER BY tu.template_id, tu.position`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]mailapi.Upload{}
+	for rows.Next() {
+		var tid string
+		var u mailapi.Upload
+		var cid sql.NullString
+		if err := rows.Scan(&tid, &u.ID, &u.Filename, &u.ContentType, &u.Size, &cid); err != nil {
+			return nil, err
+		}
+		u.ContentID = cid.String
+		out[tid] = append(out[tid], u)
+	}
 	return out, rows.Err()
+}
+
+// setTemplateUploads replaces a template's files with uploadIDs (owned by
+// the user; unknown ids are refused).
+func (s *Service) setTemplateUploads(ctx context.Context, tx *store.Tx, userID, templateID string, uploadIDs []string) error {
+	var list []string
+	seen := map[string]bool{}
+	for _, id := range uploadIDs {
+		if !seen[id] {
+			seen[id] = true
+			list = append(list, id)
+		}
+	}
+	if len(list) > maxAttachments {
+		return httpx.BadRequest("Too many files (at most %d)", maxAttachments)
+	}
+	if len(list) > 0 {
+		args := []any{userID}
+		for _, id := range list {
+			args = append(args, id)
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM compose_uploads WHERE user_id = ? AND id IN (`+placeholders(len(list))+`)`,
+			args...).Scan(&n); err != nil {
+			return err
+		}
+		if n != len(list) {
+			return httpx.BadRequest("Unknown attachment upload")
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM compose_template_uploads WHERE template_id = ?`, templateID); err != nil {
+		return err
+	}
+	for i, id := range list {
+		if _, err := tx.Exec(`INSERT INTO compose_template_uploads(template_id, upload_id, position) VALUES (?, ?, ?)`, templateID, id, i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// withTemplateFiles fills t.Attachments.
+func withTemplateFiles(ctx context.Context, q querier, userID string, t *mailapi.Template) error {
+	files, err := templateUploads(ctx, q, userID, t.ID)
+	if err != nil {
+		return err
+	}
+	t.Attachments = files[t.ID]
+	return nil
 }
 
 func (s *Service) loadTemplate(ctx context.Context, q querier, userID, id string) (*mailapi.Template, error) {
@@ -131,6 +223,9 @@ func (s *Service) handleCreateTemplate(w http.ResponseWriter, r *http.Request) e
 			if err != nil {
 				return err
 			}
+			if err := withTemplateFiles(r.Context(), s.d.Store.R, p.UserID, t); err != nil {
+				return httpx.Internal(err)
+			}
 			return httpx.OK(w, t)
 		}
 	} else {
@@ -166,6 +261,14 @@ func (s *Service) handleCreateTemplate(w http.ResponseWriter, r *http.Request) e
 		if _, err := tx.Exec(`INSERT INTO compose_templates(id, user_id, name, shortcut, subject, html, sort_order, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, t.ID, p.UserID, t.Name, nullString(t.Shortcut), nullString(t.Subject), t.HTML, t.SortOrder, now, now); err != nil {
 			return err
+		}
+		if in.AttachmentIDs != nil {
+			if err := s.setTemplateUploads(r.Context(), tx, p.UserID, t.ID, *in.AttachmentIDs); err != nil {
+				return err
+			}
+			if err := withTemplateFiles(r.Context(), tx, p.UserID, &t); err != nil {
+				return err
+			}
 		}
 		return s.d.Changes.Upsert(tx, p.UserID, "template", t.ID, t)
 	})
@@ -213,6 +316,14 @@ func (s *Service) handleUpdateTemplate(w http.ResponseWriter, r *http.Request) e
 			store.FormatTime(s.clock.Now()), t.ID, p.UserID); err != nil {
 			return err
 		}
+		if in.AttachmentIDs != nil {
+			if err := s.setTemplateUploads(r.Context(), tx, p.UserID, t.ID, *in.AttachmentIDs); err != nil {
+				return err
+			}
+		}
+		if err := withTemplateFiles(r.Context(), tx, p.UserID, t); err != nil {
+			return err
+		}
 		out = *t
 		return s.d.Changes.Upsert(tx, p.UserID, "template", t.ID, out)
 	})
@@ -233,10 +344,50 @@ func (s *Service) handleDeleteTemplate(w http.ResponseWriter, r *http.Request) e
 		if n, _ := res.RowsAffected(); n == 0 {
 			return nil // already gone: deletes are idempotent
 		}
+		// Its files are left to upload housekeeping (unreferenced now).
+		if _, err := tx.Exec(`DELETE FROM compose_template_uploads WHERE template_id = ?`, id); err != nil {
+			return err
+		}
 		return s.d.Changes.Delete(tx, p.UserID, "template", id)
 	})
 	if err != nil {
 		return txErr(err)
 	}
 	return httpx.NoContent(w)
+}
+
+// handleUseTemplate answers POST /templates/{id}/use: fresh copies of the
+// template's files, to add to a draft (a draft owns its uploads; the
+// template keeps its own).
+func (s *Service) handleUseTemplate(w http.ResponseWriter, r *http.Request) error {
+	p := httpx.MustPrincipal(r)
+	ctx := r.Context()
+	t, err := s.loadTemplate(ctx, s.d.Store.R, p.UserID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if err := withTemplateFiles(ctx, s.d.Store.R, p.UserID, t); err != nil {
+		return httpx.Internal(err)
+	}
+	out := make([]mailapi.Upload, 0, len(t.Attachments))
+	for _, u := range t.Attachments {
+		data, err := s.readUpload(ctx, p.UserID, u.ID)
+		if err != nil {
+			var he *httpx.Error
+			if errors.As(err, &he) && he.Status == http.StatusNotFound {
+				continue // a file whose bytes are gone is left out
+			}
+			return httpx.Internal(err)
+		}
+		cp := u
+		cp.ID = s.newID(ids.Upload)
+		if cp.ContentID != "" {
+			cp.ContentID = cp.ID + "@postern"
+		}
+		if err := s.storeUploadAs(ctx, p.UserID, cp, data); err != nil {
+			return err
+		}
+		out = append(out, cp)
+	}
+	return httpx.OK(w, map[string]any{"attachments": out})
 }

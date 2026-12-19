@@ -26,6 +26,8 @@ type sendJob struct {
 	out                provider.OutgoingMessage
 	info               mailapi.SentInfo
 	recipients         []mailapi.Address
+	// generated: a reaction or read receipt (not remembered for Smart From).
+	generated bool
 }
 
 // prepareSend loads everything for an outbox item and builds the MIME
@@ -53,6 +55,18 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 		UserAgent: s.userAgent,
 		Text:      d.Text,
 		Boundary:  s.boundary,
+	}
+	if d.RequestReadReceipt && d.Kind == "" {
+		m.DispositionNotificationTo = &mailapi.Address{Name: ident.Name, Email: ident.Email}
+	}
+	switch d.Kind {
+	case kindReaction:
+		m.Reaction = &mimebuild.Reaction{Emoji: d.Emoji}
+	case kindReceipt:
+		if d.Receipt == nil {
+			return nil, permanentf("The read receipt is incomplete.")
+		}
+		m.Report = &mimebuild.Report{Fields: d.Receipt.Fields}
 	}
 	if ident.ReplyTo != "" && validEmail(ident.ReplyTo) && !strings.EqualFold(ident.ReplyTo, ident.Email) {
 		m.ReplyTo = []mailapi.Address{{Email: ident.ReplyTo}}
@@ -86,7 +100,7 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 	}
 
 	htmlBody := d.HTML
-	if d.ReplyMode == "" && strings.TrimSpace(ident.SignatureHTML) != "" && !hasSignatureMarker(htmlBody) {
+	if d.ReplyMode == "" && d.Kind == "" && strings.TrimSpace(ident.SignatureHTML) != "" && !hasSignatureMarker(htmlBody) {
 		if strings.TrimSpace(htmlBody) != "" {
 			htmlBody = strings.TrimRight(htmlBody, "\n") + "\n" + signatureBlock(ident.ID, ident.SignatureHTML)
 		}
@@ -165,6 +179,7 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 			Raw:        raw,
 		},
 		recipients: recips,
+		generated:  d.Kind != "",
 		info: mailapi.SentInfo{
 			MailboxID:          ident.MailboxID,
 			IdentityID:         ident.ID,

@@ -37,6 +37,7 @@ type sendReq struct {
 	SendAt      string `json:"sendAt,omitempty"`
 	UndoSeconds *int   `json:"undoSeconds,omitempty"`
 	FollowUpAt  string `json:"followUpAt,omitempty"`
+	Archive     bool   `json:"archive,omitempty"`
 }
 
 func (e *Engine) handleSend(w http.ResponseWriter, r *http.Request, rt ctlRoute, body []byte) error {
@@ -93,7 +94,7 @@ func (e *Engine) handleSend(w http.ResponseWriter, r *http.Request, rt ctlRoute,
 		}
 		e.setHubOnline(false) // the device owns it until the Hub is back
 	}
-	item, err := e.mail.Compose().QueueLocal(ctx, p.UserID, p.DeviceID, d, compose.LocalSend{SendAt: req.SendAt, UndoSeconds: req.UndoSeconds, FollowUpAt: req.FollowUpAt})
+	item, err := e.mail.Compose().QueueLocal(ctx, p.UserID, p.DeviceID, d, compose.LocalSend{SendAt: req.SendAt, UndoSeconds: req.UndoSeconds, FollowUpAt: req.FollowUpAt, Archive: req.Archive})
 	if err != nil {
 		return err
 	}
@@ -145,7 +146,10 @@ func (e *Engine) handleLocalOutboxAction(w http.ResponseWriter, r *http.Request,
 	}
 	raw, ok := e.mirrorGet(ctx, entQueuedDraft, draftID)
 	if !ok {
-		return httpx.NotFound("Draft")
+		// A reaction or read receipt the engine wrote itself: it never was
+		// a draft, so canceling just drops it.
+		return httpx.OK(w, mailapi.Draft{ID: draftID, To: []mailapi.Address{}, Cc: []mailapi.Address{}, Bcc: []mailapi.Address{},
+			Attachments: []mailapi.Upload{}})
 	}
 	err = e.st.Tx(ctx, func(tx *store.Tx) error {
 		if err := e.mirrorDelete(tx, p.UserID, entQueuedDraft, draftID, false); err != nil {
@@ -191,7 +195,7 @@ func (e *Engine) handoffScheduled(ctx context.Context) {
 			continue
 		}
 		body, _ := json.Marshal(map[string]any{"draft": h.Draft, "messageIdHeader": h.MessageIDHeader, "sendAt": h.SendAt,
-			"followUpAt": nonEmpty(h.FollowUpAt)})
+			"followUpAt": nonEmpty(h.FollowUpAt), "archive": h.Archive})
 		status, rb, err := e.sendRaw(ctx, http.MethodPost, "/api/v1/outbox/adopt", body)
 		switch {
 		case err != nil:
