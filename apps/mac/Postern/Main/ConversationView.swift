@@ -575,13 +575,9 @@ private struct RemoteImagesBanner: View {
         .accessibilityIdentifier("remoteImagesBanner")
     }
 
-    /// A company's domain (not a free mail provider's, where "everyone" would be allowed).
-    private var siteDomain: String? {
-        guard let d = message.from.email.split(separator: "@").last.map({ String($0).lowercased() }) else { return nil }
-        let free: Set<String> = ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com", "mac.com",
-                                 "gmx.de", "gmx.net", "web.de", "aol.com", "proton.me", "protonmail.com", "t-online.de", "mail.com", "yandex.ru", "fastmail.com"]
-        return free.contains(d) ? nil : d
-    }
+    /// The sender's site ("news.amazon.de" → "amazon.de"), never a public mail service where
+    /// "everyone" would be allowed. The same rule as web and Windows (SenderDomain).
+    private var siteDomain: String? { SenderDomain.site(of: message.from.email) }
 }
 
 /// The per-message menu (hover ••• and right-click).

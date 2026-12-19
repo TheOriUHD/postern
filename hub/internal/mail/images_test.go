@@ -8,6 +8,7 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/phish"
 	"postern/hub/internal/provider"
+	"postern/hub/internal/store"
 )
 
 func authHeader(v string) func(*provider.Message) {
@@ -86,6 +87,21 @@ func TestRemoteImagesForEstablishedSenders(t *testing.T) {
 	}
 	if resp, _ := e.do("POST", "/api/v1/senders", userA, map[string]any{"email": "@newshop.example", "vip": true}); resp.StatusCode != 400 {
 		t.Errorf("VIP for a domain: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("POST", "/api/v1/senders", userA, map[string]any{"email": "@gmx.at", "allowImages": true}); resp.StatusCode != 400 {
+		t.Errorf("allowing gmx.at: %d", resp.StatusCode)
+	}
+	// An entry for a public mail service saved before the Hub refused them is ignored.
+	err := e.d.Store.Tx(e.ctx, func(tx *store.Tx) error {
+		_, err := tx.Exec(`INSERT INTO mail_senders(user_id, email, id, allow_images, updated_at) VALUES (?, ?, ?, 1, ?)`,
+			userA, "@gmail.com", "snd_legacy_gmail", store.FormatTime(now))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allowed("g3@x") {
+		t.Error("an old @gmail.com entry loaded a stranger's images")
 	}
 }
 
