@@ -53,6 +53,9 @@ struct ConversationView: View {
             guard let email = thread?.lastFrom.email, let senders = try? await store.api.senders() else { return }
             blocked = senders.contains { $0.blocked && $0.email.caseInsensitiveCompare(email) == .orderedSame }
         }
+        .task(id: thread?.lastFrom.email) {
+            if let email = thread?.lastFrom.email { await store.loadVIP(email) }
+        }
         .alert("Block \(blocking?.email ?? "")?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), presenting: blocking) { sender in
             Button("Block Sender", role: .destructive) { setBlocked(sender, true) }
             Button("Cancel", role: .cancel) {}
@@ -121,10 +124,12 @@ struct ConversationView: View {
                 ThreadMenu(model: model, ids: ids)
                 if let thread, !thread.lastFrom.email.isEmpty, store.identities.allSatisfy({ $0.email.caseInsensitiveCompare(thread.lastFrom.email) != .orderedSame }) {
                     let sender = thread.lastFrom
+                    // The sender's own flag: the conversation's isVip only says one of its people is a VIP.
+                    let vip = store.isVIP(sender.email) ?? (thread.isVip && thread.participants.count == 1)
                     Section {
-                        Button(thread.isVip ? "Remove from VIPs" : "Add to VIPs", systemImage: thread.isVip ? "crown.fill" : "crown") {
-                            model.act([.senderVIP(email: sender.email, vip: !thread.isVip)],
-                                      note: thread.isVip ? String(localized: "\(sender.displayName) is no longer a VIP") : String(localized: "\(sender.displayName) is a VIP now"))
+                        Button(vip ? "Remove from VIPs" : "Add to VIPs", systemImage: vip ? "crown.fill" : "crown") {
+                            model.act([.senderVIP(email: sender.email, vip: !vip)],
+                                      note: vip ? String(localized: "\(sender.displayName) is no longer a VIP") : String(localized: "\(sender.displayName) is a VIP now"))
                         }
                         if blocked {
                             Button("Unblock \(sender.displayName)", systemImage: "hand.raised.slash") { setBlocked(sender, false) }

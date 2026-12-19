@@ -67,3 +67,29 @@ public class WarningBarTests
         Assert.Equal(["lookalike_domain"], m.DangerWarnings.Select(w => w.Kind));
     }
 }
+
+public class SenderVipTests
+{
+    [Fact]
+    public void PerMessageVip_IsTheSendersOwnFlag()
+    {
+        var vips = new Postern.Core.State.SenderVips();
+        var thread = new Postern.Core.Models.ThreadSummary
+        {
+            IsVip = true, // Anna is a VIP; Ben is not
+            Participants = [new() { Email = "anna@x.test" }, new() { Email = "ben@x.test" }],
+        };
+        Assert.False(vips.Shown("ben@x.test", thread)); // unknown, several people: not assumed
+        var answer = System.Text.Json.Nodes.JsonNode.Parse("""{"contacts":[{"emails":["Anna@x.test"],"vip":true},{"emails":["ben@x.test"],"vip":false}]}""");
+        vips.NoteFromContacts("anna@x.test", answer);
+        vips.NoteFromContacts("ben@x.test", answer);
+        vips.NoteFromContacts("carl@x.test", answer);
+        Assert.True(vips.Shown("anna@x.test", thread));
+        Assert.False(vips.Shown("ben@x.test", thread));
+        Assert.False(vips.Get("carl@x.test"));
+        vips.Note("ben@x.test", true);
+        Assert.True(vips.Shown("BEN@x.test", thread));
+        // Only one person and the conversation is VIP: that person is.
+        Assert.True(vips.Shown("dora@x.test", new Postern.Core.Models.ThreadSummary { IsVip = true, Participants = [new() { Email = "dora@x.test" }] }));
+    }
+}

@@ -718,6 +718,7 @@ public sealed partial class MailPage : UserControl
         }
         ShowAttachments(m);
         ShowInvite(m);
+        _ = LoadSenderVipAsync(m.From.Email);
         ImagesShown = false;
 
         var cts = _readerCts ?? new CancellationTokenSource();

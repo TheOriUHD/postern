@@ -326,6 +326,7 @@ struct MessageView: View {
         }
         .onHover { hovering = $0 }
         .contextMenu { MessageMenu(message: message, detail: detail, model: model) }
+        .task(id: message.from.email) { await model.store.loadVIP(message.from.email) }
     }
 
     private var headerRow: some View {
@@ -597,7 +598,8 @@ struct MessageMenu: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(sender, forType: .string)
         }
-        if detail.thread?.isVip == true {
+        // The sender's own flag: the conversation's isVip only says one of its people is a VIP.
+        if model.store.isVIP(sender) ?? (detail.thread.map { $0.isVip && $0.participants.count == 1 } ?? false) {
             Button("Remove \(sender) from VIPs", systemImage: "crown") { model.setVIP(sender, false) }
         } else {
             Button("Mark \(sender) as VIP", systemImage: "crown") { model.setVIP(sender, true) }

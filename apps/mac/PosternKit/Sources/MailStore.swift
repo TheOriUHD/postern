@@ -393,9 +393,29 @@ public final class MailStore {
         return out.reversed().flatMap { $0 }
     }
 
+    // MARK: VIP senders
+
+    /// Whether an address is a VIP, as far as this device has asked (lowercased address). A
+    /// conversation's isVip says only that one of its people is a VIP; the per-message menus
+    /// need the sender's own flag.
+    public private(set) var senderVIP: [String: Bool] = [:]
+
+    /// The sender's own VIP flag; nil until it was looked up.
+    public func isVIP(_ email: String) -> Bool? { senderVIP[email.lowercased()] }
+
+    /// Looks the sender up once (GET /contacts). No contact: not a VIP. Offline: asked again
+    /// next time.
+    public func loadVIP(_ email: String) async {
+        let key = email.lowercased()
+        guard !key.isEmpty, senderVIP[key] == nil else { return }
+        guard let found = try? await api.contacts(matching: email, limit: 5) else { return }
+        senderVIP[key] = found.first { $0.emails.contains { $0.caseInsensitiveCompare(email) == .orderedSame } }?.vip ?? false
+    }
+
     /// Shows what the commands will do in every list and conversation, before sending them.
     public func applyOptimistic(_ commands: [MailCommand]) {
         for c in commands {
+            if case .senderVIP(let email, let vip) = c { senderVIP[email.lowercased()] = vip }
             for id in c.threadIds {
                 guard let t = threadCache[id] else { continue }
                 if let next = Optimistic.apply(c, to: t, folders: folderIndex) {
