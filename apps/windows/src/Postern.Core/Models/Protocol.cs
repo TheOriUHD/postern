@@ -403,6 +403,46 @@ public sealed record ThreadLookup
     public string MessageId { get; init; } = "";
 }
 
+/// <summary>An address you send from (GET /api/v1/identities), with its signatures.</summary>
+public sealed record Identity
+{
+    public string Id { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public string Email { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>The signature for new mail (the one <see cref="SignatureNewId"/> names; "" for none).</summary>
+    public string SignatureHtml { get; init; } = "";
+    public string? ReplyTo { get; init; }
+    public bool IsDefault { get; init; }
+    public int SortOrder { get; init; }
+    /// <summary>All of this address's signatures; null from an older Hub (one signature for everything).</summary>
+    public List<Signature>? Signatures { get; init; }
+    /// <summary>The signature for new mail and the one for replies and forwards ("" = none).</summary>
+    public string? SignatureNewId { get; init; }
+    public string? SignatureReplyId { get; init; }
+    /// <summary>The reply/forward signature's HTML (derived from <see cref="SignatureReplyId"/>).</summary>
+    public string? SignatureReplyHtml { get; init; }
+    /// <summary>"above" (default) or "below" the quoted text in replies and forwards.</summary>
+    public string? SignaturePlacement { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Label => string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>";
+}
+
+/// <summary>One named signature of an identity. Ids are [a-z0-9_]{1,40}, made on the client.</summary>
+public sealed record Signature
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Html { get; init; } = "";
+}
+
+/// <summary>{"identities":[…]} (GET /api/v1/identities).</summary>
+public sealed record IdentityList
+{
+    public List<Identity> Identities { get; init; } = [];
+}
+
 /// <summary>An upload (POST /api/v1/uploads). Width and height: the display size in CSS px of a signature picture.</summary>
 public sealed record UploadResult
 {
