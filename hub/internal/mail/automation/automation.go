@@ -170,6 +170,7 @@ func (s *Service) Routes(srv *api.Server) {
 	srv.Handle("DELETE /api/v1/rules/{id}", api.Authed, s.handleDeleteRule)
 	srv.Handle("POST /api/v1/rules/{id}/apply", api.Authed, s.handleApplyRule)
 	srv.Handle("POST /api/v1/rules/{id}/run", api.Authed, s.handleRunRule)
+	srv.Handle("POST /api/v1/rules/import", api.Authed, s.handleImportRules)
 	srv.Handle("GET /api/v1/rules/activity", api.Authed, s.handleListActivity)
 	srv.Handle("POST /api/v1/rules/activity/{id}/undo", api.Authed, s.handleUndoActivity)
 	srv.Handle("GET /api/v1/rules/settings", api.Authed, s.handleGetRuleSettings)
