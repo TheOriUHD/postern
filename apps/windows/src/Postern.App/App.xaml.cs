@@ -18,6 +18,7 @@ public partial class App : Application
     public App()
     {
         _current = this;
+        Localizer.Initialize();
         if (AppTheme.Startup(Environment.GetCommandLineArgs()) is { } theme) RequestedTheme = theme;
         InitializeComponent();
         UnhandledException += (_, e) => Log.Info("unhandled: " + e.Exception);

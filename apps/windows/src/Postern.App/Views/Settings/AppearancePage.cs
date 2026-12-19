@@ -5,6 +5,9 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Postern.App.Services;
+using Postern.App.Services.Desktop;
+using Postern.Core.Localization;
 using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
@@ -69,6 +72,33 @@ public sealed class AppearancePage : SettingsPage
         s.Children.Add(SettingsUi.Card("Time format", null,
             _live.Choice([("system", "System"), ("12h", "12-hour"), ("24h", "24-hour")], () => Ctx.A("timeFormat", "system"), v => Set("timeFormat", v), "Time format", "appearance-time-format"),
             Glyphs.Clock, "appearance-time-format-card"));
+
+        s.Children.Add(SettingsUi.Card(Loc.Get("Language_Title"), Loc.Get("Language_Description"), LanguagePicker(), Glyphs.Of(0xE774), "appearance-language-card"));
+    }
+
+    /// <summary>
+    /// System / English / Deutsch for this computer (kept in desktop.json, not synced). The language
+    /// is applied at start, so a change shows a notice to restart Postern.
+    /// </summary>
+    private StackPanel LanguagePicker()
+    {
+        var box = new ComboBox { MinWidth = 200 };
+        foreach (var c in Localizer.Choices) box.Items.Add(Localizer.Label(c));
+        box.SelectedIndex = Array.IndexOf(Localizer.Choices, Localizer.Chosen);
+        AutomationProperties.SetName(box, Loc.Get("Language_Title"));
+        AutomationProperties.SetAutomationId(box, "appearance-language");
+        var note = SettingsUi.Caption(Loc.Get("Language_RestartNotice"));
+        note.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(note, "appearance-language-restart");
+        box.SelectionChanged += (s, e) =>
+        {
+            if (box.SelectedIndex < 0) return;
+            var choice = Localizer.Choices[box.SelectedIndex];
+            if (choice == Localizer.Chosen) return;
+            DesktopSettings.Language = choice;
+            note.Visibility = Visibility.Visible;
+        };
+        return SettingsUi.VStack(6, box, note);
     }
 
     /// <summary>The accent swatches plus "Custom color" (the system colour picker; saved when it rests), like the web's ColorPicker with ACCENTS.</summary>
