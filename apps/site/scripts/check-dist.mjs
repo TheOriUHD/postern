@@ -55,7 +55,7 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
   // Links between pages, and their #anchors.
   for (const m of text.matchAll(/<a[^>]*?\shref="([^"]*)"/g)) {
     const href = m[1];
-    if (/^(https?:|mailto:)/.test(href)) continue;
+    if (/^(https?:|mailto:|tel:)/.test(href)) continue;
     const page = "/" + name.replace(/(^|\/)index\.html$/, "$1");
     const url = new URL(href, "http://site" + page);
     const path = url.pathname;
