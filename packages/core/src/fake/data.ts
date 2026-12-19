@@ -684,6 +684,8 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     notify: "default",
     sortOrder: i,
     createdAt: iso(new Date(created.getTime() + i * 86400_000)),
+    // Gmail deletes only the label; the other providers move a deleted folder's mail to the trash.
+    folderDelete: mbDefs[k].provider === "gmail" ? "keep" : "trash",
   }));
 
   const folders: Folder[] = [];

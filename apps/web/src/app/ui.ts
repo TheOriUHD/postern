@@ -81,7 +81,7 @@ export function clearLocalTraces(): void {
     const drop: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k === "mc-recent-searches" || k === "mc-space" || k === "mc-zero-day" || k === "mc-last-mail" || k.startsWith("mc-mb-open-"))) drop.push(k);
+      if (k && (k === "mc-recent-searches" || k === "mc-space" || k === "mc-zero-day" || k === "mc-last-mail" || k === "mc-move-recent" || k === "mc-show-hidden-folders" || k.startsWith("mc-mb-open-"))) drop.push(k);
     }
     for (const k of drop) localStorage.removeItem(k);
   } catch {

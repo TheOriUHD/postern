@@ -7,6 +7,7 @@ import { ui } from "../../app/ui";
 import { cx, IconButton } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import type { ThreadActions } from "./actions";
+import { canDrag, endDrag, startDrag } from "./dnd";
 import { highlightParts } from "./searchModel";
 
 /**
@@ -295,6 +296,17 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
         }}
         onPointerEnter={enter}
         onPointerLeave={leave}
+        // Drag onto a folder, view or tag in the sidebar: the selection when this row is part of it.
+        draggable={canDrag || undefined}
+        onDragStart={
+          canDrag
+            ? (e) => {
+                const sel = ui.get().selection;
+                startDrag(e, { kind: "threads", ids: sel.has(id) ? [...sel] : [id] });
+              }
+            : undefined
+        }
+        onDragEnd={canDrag ? endDrag : undefined}
         style={dx ? ({ transform: `translateX(${dx}px)`, transition: "none" } as CSSProperties) : undefined}
         {...handlers}
       >

@@ -9,6 +9,7 @@ import {
   type AccountSettings,
   type AddMailboxRequest,
   type ApiErrorBody,
+  type DeleteFolderResult,
   type AuthResult,
   type HubUpdateStatus,
   type Bootstrap,
@@ -1090,12 +1091,14 @@ export class FakeHub {
       case "thread.move": {
         const target = this.folders.get(cmd.folderId);
         if (!target) return { id: cmd.id, ok: false, error: { code: "not_found", message: "Folder not found" } };
+        this.crossMoved.clear();
         forThreads(cmd.threadIds, (m) => {
-          if (m.mailboxId !== target.mailboxId) return m;
+          if (m.mailboxId !== target.mailboxId) return this.moveAcross(m, target);
           const kept = m.folderIds.filter((f) => this.roleIs(f, "all", "sent"));
           return { ...m, folderIds: [...new Set([...kept, target.id])] };
         });
-        touched = cmd.threadIds;
+        touched = [...cmd.threadIds, ...this.crossMoved];
+        this.crossMoved.clear();
         break;
       }
       case "thread.tag":
@@ -1534,6 +1537,7 @@ export class FakeHub {
       notify: "default",
       sortOrder: this.mailboxes.size,
       createdAt: iso(this.now()),
+      folderDelete: provider === "gmail" ? "keep" : "trash",
       ...extra,
     };
     this.mailboxes.set(mb.id, mb);
@@ -1606,6 +1610,173 @@ export class FakeHub {
     const id = (body as { id?: unknown } | null)?.id;
     return typeof id === "string" && id.startsWith(`${prefix}_`) && id.length > prefix.length + 1 ? id : undefined;
   }
+
+  // ───────────────────────────── folder management ──
+
+  /** Like the Hub: a single name, no separators. */
+  private folderName(raw: unknown): string {
+    const name = typeof raw === "string" ? raw.trim() : "";
+    if (!name) throw new HttpError(400, "invalid_request", "Enter a folder name");
+    if (name.length > 200) throw new HttpError(400, "invalid_request", "That folder name is too long");
+    if (/[\r\n\t/\\]/.test(name)) throw new HttpError(400, "invalid_request", "A folder name can't contain / or \\");
+    return name;
+  }
+
+  /** Folders go at the top, under custom folders and (not on Gmail) under the inbox. */
+  private folderParent(mailboxId: ID, parentId: unknown): Folder | undefined {
+    if (parentId === undefined || parentId === null || parentId === "") return undefined;
+    const parent = this.folders.get(String(parentId));
+    if (!parent || parent.mailboxId !== mailboxId) throw new HttpError(400, "invalid_request", "That parent folder isn't in this mailbox");
+    const labels = this.mailboxes.get(mailboxId)?.provider === "gmail";
+    if (!(parent.role === "custom" || (parent.role === "inbox" && !labels))) throw new HttpError(400, "invalid_request", "Folders can't go inside that folder");
+    return parent;
+  }
+
+  private folderClash(mailboxId: ID, parentId: ID | undefined, name: string, except?: ID): void {
+    for (const f of this.folders.values()) {
+      if (f.id !== except && f.mailboxId === mailboxId && (f.parentId ?? undefined) === parentId && f.name.toLowerCase() === name.toLowerCase())
+        throw new HttpError(409, "conflict", "There's already a folder with that name here");
+    }
+  }
+
+  /** The folder and every folder below it. */
+  private folderSubtree(root: Folder): Folder[] {
+    const out = [root];
+    const ids = new Set([root.id]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const f of this.folders.values()) {
+        if (!ids.has(f.id) && f.parentId && ids.has(f.parentId)) {
+          ids.add(f.id);
+          out.push(f);
+          grew = true;
+        }
+      }
+    }
+    return out;
+  }
+
+  private customFolder(id: ID, verb: string): Folder {
+    const f = this.folders.get(id);
+    if (!f) throw new HttpError(404, "not_found", "Folder not found");
+    if (f.role !== "custom") throw new HttpError(400, "invalid_request", `System folders can't be ${verb}`);
+    return f;
+  }
+
+  private createFolder(B: Record<string, unknown>): Folder {
+    const mailboxId = String(B.mailboxId ?? "");
+    if (!this.mailboxes.has(mailboxId)) throw new HttpError(404, "not_found", "Mailbox not found");
+    const name = this.folderName(B.name);
+    const parent = this.folderParent(mailboxId, B.parentId);
+    this.folderClash(mailboxId, parent?.id, name);
+    const f: Folder = {
+      id: this.nid("fld"),
+      mailboxId,
+      name,
+      path: parent ? `${parent.path}/${name}` : name,
+      parentId: parent?.id,
+      role: "custom",
+      selectable: true,
+      unreadCount: 0,
+      totalCount: 0,
+      favorite: false,
+      hidden: false,
+      sortOrder: this.folders.size,
+    };
+    this.folders.set(f.id, f);
+    this.emit("folder", "upsert", f.id, f);
+    return f;
+  }
+
+  /**
+   * PUT /folders/{id}: rename and/or move with the subfolders. Gmail labels and Outlook folders
+   * keep their ids; the other demo mailboxes behave like IMAP, where the id follows the path: the
+   * folder and its subfolders come back with new ids (old ones deleted in the feed).
+   */
+  private renameFolder(id: ID, B: Record<string, unknown>): Folder {
+    const f = this.customFolder(id, "renamed or moved");
+    const name = "name" in B && B.name !== undefined ? this.folderName(B.name) : f.name;
+    const parent = "parentId" in B ? this.folderParent(f.mailboxId, B.parentId) : f.parentId ? this.folders.get(f.parentId) : undefined;
+    const subtree = this.folderSubtree(f);
+    if (parent && subtree.some((x) => x.id === parent.id)) throw new HttpError(400, "invalid_request", "A folder can't go inside itself");
+    this.folderClash(f.mailboxId, parent?.id, name, f.id);
+    const provider = this.mailboxes.get(f.mailboxId)?.provider;
+    const stable = provider === "gmail" || provider === "microsoft";
+    const newId = new Map<ID, ID>(subtree.map((x) => [x.id, stable ? x.id : this.nid("fld")]));
+    const newPath = new Map<ID, string>();
+    newPath.set(f.id, parent ? `${parent.path}/${name}` : name);
+    // Subtree order is parents before children.
+    for (const x of subtree.slice(1)) newPath.set(x.id, `${newPath.get(x.parentId!)}/${x.name}`);
+    const out: Folder[] = [];
+    for (const x of subtree) {
+      const next: Folder = { ...x, id: newId.get(x.id)!, path: newPath.get(x.id)!, ...(x.id === f.id ? { name, parentId: parent?.id } : { parentId: newId.get(x.parentId!) }) };
+      if (next.parentId === undefined) delete next.parentId;
+      if (!stable) {
+        this.folders.delete(x.id);
+        this.emit("folder", "delete", x.id);
+      }
+      out.push(next);
+    }
+    for (const next of out) {
+      this.folders.set(next.id, next);
+      this.emit("folder", "upsert", next.id, next);
+    }
+    if (!stable) {
+      const touched = new Set<ID>();
+      for (const m of this.messages.values()) {
+        if (!m.folderIds.some((x) => newId.has(x))) continue;
+        this.messages.set(m.id, { ...m, folderIds: m.folderIds.map((x) => newId.get(x) ?? x) });
+        touched.add(m.threadId);
+      }
+      for (const tid of touched) this.emitThread(tid);
+    }
+    return out[0]!;
+  }
+
+  /** DELETE /folders/{id}: the folder and its subfolders; the mail goes as Mailbox.folderDelete says. */
+  private deleteFolder(id: ID): DeleteFolderResult {
+    const f = this.customFolder(id, "deleted");
+    const subtree = this.folderSubtree(f);
+    const gone = new Set(subtree.map((x) => x.id));
+    const keep = this.mailboxes.get(f.mailboxId)?.folderDelete === "keep";
+    const trash = this.folderByRole(f.mailboxId, "trash");
+    const touched = new Set<ID>();
+    for (const m of this.messages.values()) {
+      if (!m.folderIds.some((x) => gone.has(x))) continue;
+      const rest = m.folderIds.filter((x) => !gone.has(x));
+      // Gmail: only the label goes. Elsewhere the mail of the folder moves to the trash.
+      const folderIds = keep ? rest : [...rest.filter((x) => this.roleIs(x, "all")), ...(trash ? [trash.id] : [])];
+      this.messages.set(m.id, { ...m, folderIds: [...new Set(folderIds)] });
+      touched.add(m.threadId);
+    }
+    for (const x of subtree) {
+      this.folders.delete(x.id);
+      this.emit("folder", "delete", x.id);
+    }
+    this.recountFolders();
+    for (const tid of touched) this.emitThread(tid);
+    return { deletedIds: [...gone] };
+  }
+
+  /** thread.move to a folder of another mailbox: each message is copied there, the original goes to its trash. */
+  private moveAcross(m: Message, target: Folder): Message {
+    const all = this.folderByRole(target.mailboxId, "all");
+    const tid = `${m.threadId}_${target.mailboxId}`;
+    if (!this.meta.has(tid)) {
+      const meta = this.meta.get(m.threadId);
+      this.meta.set(tid, { id: tid, pinned: false, muted: false, category: meta?.category ?? "people", screened: false });
+    }
+    const copy: Message = { ...m, id: this.nid("msg"), threadId: tid, mailboxId: target.mailboxId, folderIds: [target.id, ...(all ? [all.id] : [])], tagIds: [] };
+    this.messages.set(copy.id, copy);
+    const body = this.bodies.get(m.id);
+    if (body) this.bodies.set(copy.id, body);
+    this.crossMoved.add(tid);
+    const trash = this.folderByRole(m.mailboxId, "trash");
+    return { ...m, folderIds: trash ? [trash.id] : [] };
+  }
+
+  /** Threads that received cross-mailbox copies during the current command. */
+  private crossMoved = new Set<ID>();
 
   // ───────────────────────────── direct mode (control plane) ──
 
@@ -2072,27 +2243,10 @@ export class FakeHub {
     if (seg[0] === "templates") return this.crud(this.templates, "template", method, seg[1], B, "tpl", "templates");
     if (seg[0] === "splits") return this.crud(this.splits, "split", method, seg[1], { builtin: false, enabled: true, ...B }, "spl", "splits");
     if (seg[0] === "folders") {
-      if (method === "GET") return ok({ folders: [...this.folders.values()] });
-      if (method === "POST" && !seg[1]) {
-        const parent = B.parentId ? this.folders.get(String(B.parentId)) : undefined;
-        const f: Folder = {
-          id: this.nid("fld"),
-          mailboxId: String(B.mailboxId),
-          name: String(B.name),
-          path: parent ? `${parent.path}/${B.name}` : String(B.name),
-          parentId: parent?.id,
-          role: "custom",
-          selectable: true,
-          unreadCount: 0,
-          totalCount: 0,
-          favorite: false,
-          hidden: false,
-          sortOrder: this.folders.size,
-        };
-        this.folders.set(f.id, f);
-        this.emit("folder", "upsert", f.id, f);
-        return ok(f);
-      }
+      if (method === "GET" && !seg[1]) return ok({ folders: [...this.folders.values()] });
+      if (method === "POST" && !seg[1]) return ok(this.createFolder(B));
+      if (method === "PUT" && seg[1]) return ok(this.renameFolder(seg[1], B));
+      if (method === "DELETE" && seg[1]) return ok(this.deleteFolder(seg[1]));
       const res = this.crud(this.folders, "folder", method, seg[1], B, "fld", "folders");
       if (method === "PATCH" && res.body) {
         const pref = this.folderPref(res.body as Folder);
