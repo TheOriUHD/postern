@@ -461,6 +461,36 @@
         }
       }
     },
+    "A shortcut is up to 32 letters, digits, - or _, without spaces." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kürzel hat bis zu 32 Buchstaben, Ziffern, - oder _, ohne Leerzeichen."
+          }
+        }
+      }
+    },
+    "Add Template" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage hinzufügen"
+          }
+        }
+      }
+    },
+    "Another template uses this shortcut." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere Vorlage verwendet dieses Kürzel."
+          }
+        }
+      }
+    },
     "API token" : {
       "localizations" : {
         "de" : {
@@ -1821,6 +1851,16 @@
         }
       }
     },
+    "Couldn’t load your templates: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Vorlagen konnten nicht geladen werden: %@"
+          }
+        }
+      }
+    },
     "Couldn’t open the attachment: %@" : {
       "localizations" : {
         "de" : {
@@ -2061,12 +2101,32 @@
         }
       }
     },
+    "Delete this template?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Vorlage löschen?"
+          }
+        }
+      }
+    },
     "Delete your Postern+ account?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Postern+-Konto löschen?"
+          }
+        }
+      }
+    },
+    "Delete “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ löschen"
           }
         }
       }
@@ -2317,6 +2377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signatur bearbeiten oder entfernen"
+          }
+        }
+      }
+    },
+    "Edit Template" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage bearbeiten"
           }
         }
       }
@@ -4071,6 +4141,16 @@
         }
       }
     },
+    "New Template" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Vorlage"
+          }
+        }
+      }
+    },
     "New versions install when nobody is sending mail. Apps show that the Hub is updating. Beta gets new versions first; they can have rough edges." : {
       "localizations" : {
         "de" : {
@@ -5041,6 +5121,16 @@
         }
       }
     },
+    "Put a template into a message from the composer’s menu, or type ; and its shortcut, then tap it or press Tab." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge eine Vorlage über das Menü beim Schreiben ein, oder tippe ; und ihr Kürzel und dann darauf oder auf die Tabulatortaste."
+          }
+        }
+      }
+    },
     "Put back" : {
       "localizations" : {
         "de" : {
@@ -5447,6 +5537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rolle"
+          }
+        }
+      }
+    },
+    "Shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kürzel"
           }
         }
       }
@@ -6371,6 +6471,16 @@
         }
       }
     },
+    "Subject (optional)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreff (optional)"
+          }
+        }
+      }
+    },
     "Subscriptions" : {
       "localizations" : {
         "de" : {
@@ -6541,6 +6651,16 @@
         }
       }
     },
+    "Templates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlagen"
+          }
+        }
+      }
+    },
     "Text" : {
       "localizations" : {
         "de" : {
@@ -6577,6 +6697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Auswahl konnte nicht gesichert werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "That couldn’t be deleted: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das konnte nicht gelöscht werden: %@"
           }
         }
       }
@@ -7027,6 +7157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Anmeldung verweist auf einen unbekannten Hub. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The subject is used when the message has none yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Betreff wird übernommen, wenn die Nachricht noch keinen hat."
           }
         }
       }

@@ -16,6 +16,8 @@ public final class DemoHub: @unchecked Sendable {
     private let bodies: [String: Object]
     private let contacts: Any
     private var drafts: [Object] = []
+    /// Files added to drafts in the demo: kept in memory only.
+    private var uploads: [String: (meta: Object, data: Data)] = [:]
     private var cursor: Int64
 
     /// `snapshot`: the bundled demo.json. Its dates move so that it was captured just now.
@@ -71,7 +73,8 @@ public final class DemoHub: @unchecked Sendable {
         let path = parts.path.split(separator: "/").dropFirst(2).map(String.init) // without api/v1
         let query = Dictionary((parts.queryItems ?? []).compactMap { q in q.value.map { (q.name, $0) } }, uniquingKeysWith: { a, _ in a })
         let method = request.httpMethod ?? "GET"
-        let body = Self.object(request)
+        let raw = Self.rawBody(request)
+        let body = (try? JSONSerialization.jsonObject(with: raw) as? Object) ?? [:]
 
         switch (method, path.first ?? "", path.count) {
         case ("GET", "info", 1): return ok(bootstrap["hub"] ?? [:])
@@ -135,13 +138,33 @@ public final class DemoHub: @unchecked Sendable {
             let now = APIJSON.formatDate(Date())
             return ok(["id": "out_demo", "draftId": path[1], "identityId": d["identityId"] ?? "", "subject": d["subject"] ?? "", "to": d["to"] ?? [], "status": "sent", "sendAt": now, "isUndoWindow": false, "createdAt": now])
         case ("GET", "outbox", 1): return ok(["outbox": []])
+        case ("POST", "compose", 2) where path[1] == "identity": return ok(["identityId": smartFrom(body).map { $0 as Any } ?? NSNull()])
         case ("POST", "compose", 2): return ok(prefill(body))
+        case ("POST", "uploads", 1): return ok(upload(raw))
+        case ("GET", "uploads", 2):
+            guard let u = uploads[path[1]] else { return fail(404, "not_found", "This file is gone.") }
+            return (200, u.data)
+        case ("GET", "templates", 1): return ok(["templates": bootstrap["templates"] ?? []])
+        case ("POST", "templates", 1), ("PATCH", "templates", 2):
+            return ok(save(template: body, id: path.count > 1 ? path[1] : body["id"] as? String))
+        case ("DELETE", "templates", 2):
+            bootstrap["templates"] = (bootstrap["templates"] as? [Object] ?? []).filter { $0["id"] as? String != path[1] }
+            cursor += 1
+            return (204, Data())
+        case ("GET", "identities", 1): return ok(["identities": bootstrap["identities"] ?? []])
+        case ("PATCH", "identities", 2):
+            var list = bootstrap["identities"] as? [Object] ?? []
+            guard let i = list.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "This address is gone.") }
+            list[i].merge(body) { _, new in new }
+            bootstrap["identities"] = list
+            cursor += 1
+            return ok(list[i])
         default:
             return fail(409, "demo", "This isn’t part of the demo. Connect your own Hub to use it.")
         }
     }
 
-    private static func object(_ request: URLRequest) -> Object {
+    private static func rawBody(_ request: URLRequest) -> Data {
         var data = request.httpBody
         if data == nil, let stream = request.httpBodyStream {
             // URLSession hands a protocol the body as a stream.
@@ -156,7 +179,7 @@ public final class DemoHub: @unchecked Sendable {
             }
             data = all
         }
-        return data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? Object } ?? [:]
+        return data ?? Data()
     }
 
     private func ok(_ value: Any) -> (Int, Data) { (200, (try? JSONSerialization.data(withJSONObject: value)) ?? Data()) }
@@ -370,12 +393,57 @@ public final class DemoHub: @unchecked Sendable {
         let old = drafts.first { $0["id"] as? String == id }
         var d = input
         d["id"] = id
-        d["attachments"] = [Object]()
+        d["attachments"] = (input["attachmentIds"] as? [String] ?? []).compactMap { uploads[$0]?.meta }
         d["createdAt"] = old?["createdAt"] ?? now
         d["updatedAt"] = now
         drafts.removeAll { $0["id"] as? String == id }
         drafts.insert(d, at: 0)
         return d
+    }
+
+    /// Smart From, roughly as the Hub does it: the address of the mailbox where you last wrote
+    /// with the first of these people.
+    private func smartFrom(_ input: Object) -> String? {
+        let wanted = Set((input["to"] as? [Object] ?? []).compactMap { ($0["email"] as? String)?.lowercased() })
+        let identities = bootstrap["identities"] as? [Object] ?? []
+        for m in messages.values.joined() {
+            let people = ([m["from"]] + (m["to"] as? [Any] ?? []) + (m["cc"] as? [Any] ?? [])).compactMap { ($0 as? Object)?["email"] as? String }
+            guard people.contains(where: { wanted.contains($0.lowercased()) }), let mailbox = m["mailboxId"] as? String else { continue }
+            let mine = identities.filter { $0["mailboxId"] as? String == mailbox }
+            return (mine.first { $0["isDefault"] as? Bool == true } ?? mine.first)?["id"] as? String
+        }
+        return nil
+    }
+
+    private func save(template input: Object, id: String?) -> Object {
+        var list = bootstrap["templates"] as? [Object] ?? []
+        let id = id ?? "tpl_demo\(list.count + 1)"
+        var t = list.first { $0["id"] as? String == id } ?? ["sortOrder": list.count]
+        t.merge(input) { _, new in new }
+        t["id"] = id
+        for key in ["shortcut", "subject"] where (t[key] as? String)?.isEmpty == true { t.removeValue(forKey: key) }
+        if let i = list.firstIndex(where: { $0["id"] as? String == id }) { list[i] = t } else { list.append(t) }
+        bootstrap["templates"] = list
+        cursor += 1
+        return t
+    }
+
+    /// A multipart upload (APIClient.upload): the file is kept for this session.
+    private func upload(_ raw: Data) -> Object {
+        let text = String(decoding: raw.prefix(2048), as: UTF8.self)
+        let filename = text.firstMatch(of: /filename="([^"]*)"/).map { String($0.output.1) } ?? "file"
+        let type = text.firstMatch(of: /Content-Type: ([^\r\n]+)/).map { String($0.output.1) } ?? "application/octet-stream"
+        // The file's bytes: between the blank line after its headers and the closing boundary.
+        var data = Data()
+        if let start = raw.range(of: Data("filename=".utf8)).flatMap({ raw.range(of: Data("\r\n\r\n".utf8), in: $0.upperBound..<raw.endIndex) }),
+           let end = raw.range(of: Data("\r\n--postern-".utf8), options: .backwards, in: start.upperBound..<raw.endIndex) {
+            data = raw.subdata(in: start.upperBound..<end.lowerBound)
+        }
+        let id = "upl_demo\(uploads.count + 1)"
+        var meta: Object = ["id": id, "filename": filename, "contentType": type, "size": data.count]
+        if text.contains("name=\"inline\"") { meta["contentId"] = "\(id)@demo.postern.invalid" }
+        uploads[id] = (meta, data)
+        return meta
     }
 
     private func prefill(_ input: Object) -> Object {
