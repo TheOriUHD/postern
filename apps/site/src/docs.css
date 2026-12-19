@@ -636,7 +636,7 @@ html:has(.os-picker:not([hidden])) {
 .docs-pager a:hover {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.docs-pager span {
+.docs-pager span:not(.pager-title) {
   display: block;
   font-size: 0.75rem;
   font-weight: 500;

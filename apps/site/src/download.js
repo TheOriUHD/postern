@@ -40,13 +40,22 @@ const LEAD = {
   windows: (a) => `windows-${a}-setup`,
   linux: (a) => `linux-${a}-deb`,
 };
-const LABEL = {
-  macos: () => "Download for Mac",
-  windows: (a) => `Download for Windows (${a === "arm64" ? "ARM64" : "x64"})`,
-  linux: (a) => `Download the ${a === "arm64" ? "ARM64" : "x86-64"} .deb`,
-};
+const de = document.documentElement.lang === "de";
+const LABEL = de
+  ? {
+      macos: () => "Für Mac laden",
+      windows: (a) => `Für Windows laden (${a === "arm64" ? "ARM64" : "x64"})`,
+      linux: (a) => `${a === "arm64" ? "ARM64" : "x86-64"}-.deb laden`,
+    }
+  : {
+      macos: () => "Download for Mac",
+      windows: (a) => `Download for Windows (${a === "arm64" ? "ARM64" : "x64"})`,
+      linux: (a) => `Download the ${a === "arm64" ? "ARM64" : "x86-64"} .deb`,
+    };
+const WORDS = de ? { version: "Version", released: "veröffentlicht am", locale: "de-DE" } : { version: "Version", released: "released", locale: "en-GB" };
 
-const size = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+const size = (bytes) =>
+  bytes >= 1e9 ? `${(bytes / 1e9).toLocaleString(WORDS.locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 const entry = (target) => release?.files?.[target];
 const fileName = (target) => entry(target)?.file?.split("/").pop();
 
@@ -69,7 +78,7 @@ function fill() {
     const meta = $("[data-primary-meta]", panel);
     const found = entry(lead);
     const facts = [];
-    if (release && found) facts.push(`Version ${release.version}`);
+    if (release && found) facts.push(`${WORDS.version} ${release.version}`);
     if (found?.size) facts.push(size(found.size));
     facts.push(meta.dataset.requires);
     meta.textContent = facts.join(" · ");
@@ -82,8 +91,8 @@ function fill() {
   const line = $("[data-version-line]");
   if (line && release?.version) {
     const date = release.date ? new Date(release.date) : null;
-    const when = date && !Number.isNaN(date.getTime()) ? `, released ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : "";
-    line.textContent = `Version ${release.version}${when}.`;
+    const when = date && !Number.isNaN(date.getTime()) ? `, ${WORDS.released} ${date.toLocaleDateString(WORDS.locale, { day: "numeric", month: "long", year: "numeric" })}` : "";
+    line.textContent = `${WORDS.version} ${release.version}${when}.`;
   }
 }
 
