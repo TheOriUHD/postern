@@ -58,9 +58,11 @@ public struct HubInfo: Decodable, Sendable, Hashable {
     public var engineVersion: String?
     public var hubOnline: Bool?
     public var pendingChanges: Int?
+    /// Largest file, and the most all files of one message may add up to (nil: an older Hub, 25 MB).
+    public var maxUploadBytes: Int64?
 
     enum CodingKeys: String, CodingKey {
-        case name, version, apiVersion, capabilities, setupRequired, publicUrl, mode, hubUrl, engineVersion, hubOnline, pendingChanges
+        case name, version, apiVersion, capabilities, setupRequired, publicUrl, mode, hubUrl, engineVersion, hubOnline, pendingChanges, maxUploadBytes
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,9 +78,13 @@ public struct HubInfo: Decodable, Sendable, Hashable {
         engineVersion = try c.decodeIfPresent(String.self, forKey: .engineVersion)
         hubOnline = try c.decodeIfPresent(Bool.self, forKey: .hubOnline)
         pendingChanges = try c.decodeIfPresent(Int.self, forKey: .pendingChanges)
+        maxUploadBytes = (try? c.decodeIfPresent(Int64.self, forKey: .maxUploadBytes)) ?? nil
     }
 
     public func has(_ capability: String) -> Bool { capabilities.contains(capability) }
+
+    /// The upload limit, with the protocol's default for Hubs that don't say.
+    public var uploadLimit: Int64 { maxUploadBytes.flatMap { $0 > 0 ? $0 : nil } ?? 25 * 1024 * 1024 }
 }
 
 public struct User: Decodable, Sendable, Hashable {
