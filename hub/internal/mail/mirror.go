@@ -380,11 +380,11 @@ func (s *Service) mirrorDelete(tx *store.Tx, userID, query, entity, id string) e
 }
 
 func (s *Service) mirrorIdentity(tx *store.Tx, userID string, in mailapi.Identity) error {
-	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mailbox_id = excluded.mailbox_id, email = excluded.email,
+	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at, delegation)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mailbox_id = excluded.mailbox_id, email = excluded.email,
 		name = excluded.name, signature_html = excluded.signature_html, reply_to = excluded.reply_to, is_default = excluded.is_default,
-		sort_order = excluded.sort_order WHERE user_id = excluded.user_id`,
-		in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo, b2i(in.IsDefault), in.SortOrder, store.Now()); err != nil {
+		sort_order = excluded.sort_order, delegation = excluded.delegation WHERE user_id = excluded.user_id`,
+		in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo, b2i(in.IsDefault), in.SortOrder, store.Now(), in.Delegation); err != nil {
 		return err
 	}
 	return s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)

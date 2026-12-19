@@ -27,6 +27,8 @@ type Identity struct {
 	ReplyTo       string `json:"replyTo,omitempty"`
 	IsDefault     bool   `json:"isDefault"`
 	SortOrder     int    `json:"sortOrder"`
+	// Delegation: "sendAs" | "onBehalf" (Microsoft shared mailboxes); "" = own address.
+	Delegation string `json:"delegation,omitempty"`
 }
 
 // Attachment is protocol Attachment.

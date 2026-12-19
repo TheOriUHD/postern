@@ -44,7 +44,19 @@ func (a *Adapter) resolve(p string) (string, error) {
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p
 	}
-	return a.base + p, nil
+	return a.base + a.userPath(p), nil
+}
+
+// userPath points "/me..." paths at the adapter's mailbox (Config.GraphUser);
+// "/~me..." always means the signed-in user's own mailbox.
+func (a *Adapter) userPath(p string) string {
+	switch {
+	case strings.HasPrefix(p, "/~me"):
+		return "/" + p[2:]
+	case a.root != "" && a.root != "/me" && (p == "/me" || strings.HasPrefix(p, "/me/") || strings.HasPrefix(p, "/me?")):
+		return a.root + p[3:]
+	}
+	return p
 }
 
 // request performs one API call and returns the (size-limited) response
@@ -304,6 +316,7 @@ func (a *Adapter) batch(ctx context.Context, reqs []batchRequest) ([]batchResult
 			for j, idx := range chunk {
 				items[j] = reqs[idx]
 				items[j].ID = strconv.Itoa(idx)
+				items[j].URL = a.userPath(items[j].URL)
 			}
 			body, err := json.Marshal(map[string]any{"requests": items})
 			if err != nil {

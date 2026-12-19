@@ -536,6 +536,9 @@ func (s *Service) emitThreadsOf(ctx context.Context, tx *store.Tx, userID string
 		if err := s.decorateReactions(ctx, tx, userID, list); err != nil {
 			return err
 		}
+		if err := s.addOutlookReactions(ctx, tx, list); err != nil {
+			return err
+		}
 		for _, m := range list {
 			if err := s.d.Changes.Upsert(tx, userID, entMessage, m.ID, m); err != nil {
 				return err

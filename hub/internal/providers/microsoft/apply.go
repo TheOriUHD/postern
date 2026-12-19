@@ -255,13 +255,36 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 	raw := addBcc(msg.Raw, msg.Recipients)
 	enc := make([]byte, base64.StdEncoding.EncodedLen(len(raw)))
 	base64.StdEncoding.Encode(enc, raw)
+	root := a.sendRoot(msg)
+	var err error
 	if len(enc) > maxSendBase64 {
-		return a.sendLarge(ctx, raw)
+		_, err = a.sendLarge(ctx, root, raw)
+	} else {
+		_, _, err = a.request(ctx, http.MethodPost, root+"/sendMail", enc, "text/plain", 0)
 	}
-	if _, _, err := a.request(ctx, http.MethodPost, "/me/sendMail", enc, "text/plain", 0); err != nil {
-		return provider.SendResult{}, err
+	if err != nil && root != "/me" && provider.IsAuthError(err) {
+		// Not allowed to send for that address: a problem of this message, not of the sign-in.
+		if st, _ := errCode(err); st == http.StatusForbidden {
+			return provider.SendResult{}, &provider.PermanentError{Err: fmt.Errorf("microsoft: you may not send as %s: %v", msg.From.Email, err)}
+		}
 	}
-	return provider.SendResult{}, nil
+	return provider.SendResult{}, err
+}
+
+// sendRoot is the mailbox a message is sent from (OutgoingMessage.Delegation):
+// "on behalf of" goes through the signed-in user's own mailbox (Graph then
+// keeps From and sets Sender), "send as" through the other address's mailbox.
+func (a *Adapter) sendRoot(msg provider.OutgoingMessage) string {
+	switch msg.Delegation {
+	case "onBehalf":
+		return "/~me"
+	case "sendAs":
+		from := strings.TrimSpace(msg.From.Email)
+		if from != "" && !strings.EqualFold(from, a.cfg.Email) {
+			return "/users/" + url.PathEscape(from)
+		}
+	}
+	return "/me"
 }
 
 // addBcc adds a Bcc header for envelope recipients that are not listed in

@@ -161,6 +161,13 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 		}
 	}
 
+	if ident.Delegation == "onBehalf" {
+		// "Ana on behalf of Sales": the signed-in mailbox sends (Microsoft also
+		// stamps Sender itself for a shared mailbox's own address).
+		if own, err := s.core.MailboxEmail(ctx, item.UserID, ident.MailboxID); err == nil && !strings.EqualFold(own, ident.Email) {
+			m.Sender = &mimebuild.Address{Email: own}
+		}
+	}
 	raw, err := mimebuild.Build(m)
 	if err != nil {
 		return nil, permanentf("Could not build the message: %v", err)
@@ -177,6 +184,7 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 			From:       mailapi.Address{Name: ident.Name, Email: ident.Email},
 			Recipients: envelope,
 			Raw:        raw,
+			Delegation: ident.Delegation,
 		},
 		recipients: recips,
 		generated:  d.Kind != "",

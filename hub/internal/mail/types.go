@@ -13,22 +13,38 @@ type ServerConfig = provider.ServerConfig
 
 // Mailbox is protocol Mailbox.
 type Mailbox struct {
-	ID            string        `json:"id"`
-	Email         string        `json:"email"`
-	DisplayName   string        `json:"displayName"`
-	Provider      string        `json:"provider"`
-	ProviderLabel string        `json:"providerLabel"`
-	Color         string        `json:"color"`
-	Status        string        `json:"status"`
-	StatusMessage string        `json:"statusMessage,omitempty"`
-	LastSyncAt    string        `json:"lastSyncAt,omitempty"`
-	Backfill      Backfill      `json:"backfill"`
-	Notify        string        `json:"notify"`
-	SortOrder     int           `json:"sortOrder"`
-	CreatedAt     string        `json:"createdAt"`
-	IMAP          *ServerConfig `json:"imap,omitempty"`
-	SMTP          *ServerConfig `json:"smtp,omitempty"`
-	Username      string        `json:"username,omitempty"`
+	ID            string           `json:"id"`
+	Email         string           `json:"email"`
+	DisplayName   string           `json:"displayName"`
+	Provider      string           `json:"provider"`
+	ProviderLabel string           `json:"providerLabel"`
+	Color         string           `json:"color"`
+	Status        string           `json:"status"`
+	StatusMessage string           `json:"statusMessage,omitempty"`
+	LastSyncAt    string           `json:"lastSyncAt,omitempty"`
+	Backfill      Backfill         `json:"backfill"`
+	Notify        string           `json:"notify"`
+	SortOrder     int              `json:"sortOrder"`
+	CreatedAt     string           `json:"createdAt"`
+	IMAP          *ServerConfig    `json:"imap,omitempty"`
+	SMTP          *ServerConfig    `json:"smtp,omitempty"`
+	Username      string           `json:"username,omitempty"`
+	Extras        *MailboxExtras   `json:"extras,omitempty"`
+	Contacts      *MailboxContacts `json:"contacts,omitempty"`
+	SharedVia     string           `json:"sharedVia,omitempty"`
+}
+
+// MailboxExtras is protocol Mailbox.extras.
+type MailboxExtras struct {
+	Available []string `json:"available"`
+	Granted   []string `json:"granted"`
+}
+
+// MailboxContacts is protocol Mailbox.contacts.
+type MailboxContacts struct {
+	Count    int    `json:"count"`
+	SyncedAt string `json:"syncedAt,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 // Backfill is protocol Mailbox.backfill.
@@ -97,6 +113,8 @@ type OAuthStartRequest struct {
 	LoginHint string `json:"loginHint"`
 	ReturnTo  string `json:"returnTo"`
 	MailboxID string `json:"mailboxId"`
+	// Extras asks for more access as well (extras.go).
+	Extras []string `json:"extras,omitempty"`
 }
 
 // DeviceFlowStartRequest is protocol DeviceFlowStartRequest.
@@ -178,6 +196,26 @@ type Contact struct {
 	LastContactedAt string   `json:"lastContactedAt,omitempty"`
 	MessageCount    int      `json:"messageCount"`
 	SentCount       int      `json:"sentCount"`
+	// Provider address books (pcontacts.go).
+	Sources   []string       `json:"sources,omitempty"`
+	Phones    []ContactPhone `json:"phones,omitempty"`
+	Company   string         `json:"company,omitempty"`
+	JobTitle  string         `json:"jobTitle,omitempty"`
+	Addresses []ContactAddr  `json:"addresses,omitempty"`
+	Birthday  string         `json:"birthday,omitempty"`
+	WebURL    string         `json:"webUrl,omitempty"`
+}
+
+// ContactPhone is protocol Contact.phones[].
+type ContactPhone struct {
+	Label  string `json:"label,omitempty"`
+	Number string `json:"number"`
+}
+
+// ContactAddr is protocol Contact.addresses[].
+type ContactAddr struct {
+	Label string `json:"label,omitempty"`
+	Text  string `json:"text"`
 }
 
 // MessageBody is protocol MessageBody.

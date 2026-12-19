@@ -84,6 +84,8 @@ var mailCapabilities = []string{
 	"search", "rules", "splits", "screener", "sendLater", "undoSend", "snooze", "followUp",
 	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets", "ai",
 	"sendAndArchive", "readReceipts", "templateAttachments", "nudges", "threadCleanup", "reactions",
+	// Provider extras (mail/extras.go, provcontacts.go, shared.go, cloudlinks.go).
+	"providerContacts", "sharedMailboxes", "aliasDiscovery", "cloudLinks",
 }
 
 // isLocalHost reports whether host (no port) is a loopback name, which

@@ -90,6 +90,8 @@ type Service struct {
 	// (sendextras.go, SetReactionsHook).
 	hookMu        sync.Mutex
 	reactionsHook ReactionsHook
+	// contactKick asks the address-book loop to read a mailbox now (provcontacts.go).
+	contactKick chan string
 }
 
 var _ mailapi.Core = (*Service)(nil)
@@ -127,6 +129,7 @@ func NewWithOptions(d *deps.Deps, registry provider.Registry, opts mailapi.Optio
 		modes:        map[string]modeEntry{},
 		flights:      map[string]*bodyFlight{},
 		bodyCache:    newBodyCache(),
+		contactKick:  make(chan string, 16),
 	}
 	s.bgCtx, s.bgCancel = context.WithCancel(context.Background())
 	s.sched = newScheduler(s.nowUTC)
@@ -228,6 +231,11 @@ func (s *Service) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			s.modeLoop(ctx)
+		}()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.contactsLoop(ctx)
 		}()
 	}
 	wg.Add(1)

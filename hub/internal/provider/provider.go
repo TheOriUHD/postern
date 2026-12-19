@@ -89,6 +89,10 @@ type Config struct {
 	// phone, desktop) syncing the same account with the same API project.
 	// 0 means the adapter's default. Only quota-metered APIs (Gmail) use it.
 	QuotaShare float64
+	// GraphUser (Microsoft): open the shared or delegated mailbox of this
+	// address (/users/{GraphUser}) with the signed-in user's token instead of
+	// their own (/me). Email is then that address too.
+	GraphUser string
 }
 
 type backgroundKey struct{}
@@ -381,6 +385,11 @@ type OutgoingMessage struct {
 	Raw        []byte   // RFC 5322 bytes built by the engine (no Bcc header)
 	// SentFolderRemoteID is where to APPEND a copy when !Caps.ServerSavesSent.
 	SentFolderRemoteID string
+	// Delegation (Microsoft): "sendAs" sends from the mailbox of From (it may
+	// be a shared mailbox the user may send as); "onBehalf" sends from the
+	// signed-in user's own mailbox with From = the other address and Sender =
+	// the user (the raw message carries both headers). "" = an own address.
+	Delegation string
 }
 
 // SendResult describes the sent copy if known.

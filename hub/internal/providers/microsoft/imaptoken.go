@@ -132,6 +132,9 @@ func (r *imapRefresher) Token() (*oauth2.Token, error) {
 	if secs := parseExpiresIn(tr.ExpiresIn); secs > 0 {
 		tok.Expiry = time.Now().Add(time.Duration(secs) * time.Second)
 	}
+	if tr.Scope != "" {
+		tok = tok.WithExtra(map[string]any{"scope": tr.Scope}) // the scopes the token has (Mailbox.extras)
+	}
 	return tok, nil
 }
 

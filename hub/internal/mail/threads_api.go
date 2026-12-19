@@ -471,6 +471,9 @@ func (s *Service) ThreadDetail(ctx context.Context, userID, threadID string) (ma
 	if err := s.decorateReactions(ctx, s.d.Store.R, userID, out.Messages); err != nil {
 		return out, err
 	}
+	if err := s.addOutlookReactions(ctx, s.d.Store.R, out.Messages); err != nil {
+		return out, err
+	}
 	s.noteBare(userID, out.Messages)
 	return out, nil
 }
@@ -530,6 +533,9 @@ func (s *Service) Message(ctx context.Context, userID, messageID string) (mailap
 	}
 	list := []mailapi.Message{m.api(atts[m.ID])}
 	if err := s.decorateReactions(ctx, s.d.Store.R, userID, list); err != nil {
+		return mailapi.Message{}, err
+	}
+	if err := s.addOutlookReactions(ctx, s.d.Store.R, list); err != nil {
 		return mailapi.Message{}, err
 	}
 	s.noteBare(userID, list)
