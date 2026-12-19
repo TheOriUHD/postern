@@ -722,7 +722,7 @@ export class FakeHub {
       const lu = m.listUnsubscribe;
       if (!s.threadId && lu) {
         s.threadId = m.threadId;
-        s.unsubscribe = lu.oneClick && lu.url ? "oneclick" : lu.mailto ? "mailto" : "url";
+        s.unsubscribe = lu.oneClick && lu.url ? "oneclick" : lu.url ? "url" : "mailto";
       }
       if (roleOf(m).includes("inbox") && !s.inboxThreadIds.includes(m.threadId)) s.inboxThreadIds.push(m.threadId);
     }
@@ -1132,12 +1132,13 @@ export class FakeHub {
         const last = this.threadMessages(cmd.threadId).at(-1);
         if (!last?.listUnsubscribe) return { id: cmd.id, ok: false, error: { code: "invalid_request", message: "This sender doesn't support unsubscribing" } };
         const lu = last.listUnsubscribe;
+        // Like the Hub: one-click, then the sender's page, then the email.
         const data: UnsubscribeResult =
           lu.oneClick && lu.url
             ? { method: "oneclick" }
-            : lu.mailto
-              ? { method: "mailto", to: lu.mailto.replace(/^mailto:/i, "").split("?")[0] }
-              : { method: "url", url: lu.url };
+            : lu.url
+              ? { method: "url", url: lu.url }
+              : { method: "mailto_sent", to: lu.mailto?.replace(/^mailto:/i, "").split("?")[0] };
         if (data.method !== "url") this.unsubscribed.set(subscriptionKey(last), iso(this.now()));
         return { id: cmd.id, ok: true, data };
       }

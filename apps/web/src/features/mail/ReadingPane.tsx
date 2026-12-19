@@ -992,8 +992,8 @@ function UnsubscribeButton({ threadId, sender }: { threadId: ID; sender?: Addres
               className="btn btn-primary"
               onClick={() => {
                 setOpen(false);
-                void actions.unsubscribe(threadId);
-                actions.archive([threadId]);
+                // Archived only once the unsubscribe worked: a failure leaves the conversation where it is.
+                void actions.unsubscribe(threadId).then((ok) => ok && actions.archive([threadId]));
               }}
             >
               {t("Unsubscribe and archive")}

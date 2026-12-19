@@ -233,12 +233,13 @@ archives the conversation and then:
 | What the sender offers | What Postern does | What you see |
 |---|---|---|
 | One-click unsubscribe (RFC 8058) over HTTPS | The Hub sends the unsubscribe request itself. | **Unsubscribed. You shouldn't get more mail from this list.** |
-| An email address | The Hub sends the unsubscribe email itself, from the mailbox the list mail arrived at, with the subject and text the list asks for (subject **unsubscribe** when it names none). | **Unsubscribe email sent to …** with the address |
-| Only a web link | Opens the sender's page in a new tab. | **The sender's unsubscribe page is open in a new tab. Finish there.** |
+| A web page (HTTPS) | Opens the sender's page, where you finish. Nothing is sent for you. | **The sender's unsubscribe page is open in a new tab. Finish there.** |
+| Only an email address | The Hub sends the unsubscribe email itself, from the mailbox the list mail arrived at, with the subject and text the list asks for (subject **unsubscribe** when it names none). | **Unsubscribe email sent to …** with the address |
 
-When a list offers several, Postern tries them in this order: one-click first, then the email,
-then the web page. The unsubscribe email is a normal message sent through your mailbox, so your
-provider may keep a copy in Sent.
+When a list offers several, Postern uses them in this order: one-click first, then the web
+page, then the email. Web pages must use HTTPS. The unsubscribe email is a normal message sent
+through your mailbox, so your provider may keep a copy in Sent. The conversation is archived
+only once the unsubscribe worked.
 
 The Hub only contacts public internet addresses for one-click requests. If nothing works, for
 example the one-click request fails and the email can't be sent, you see **Couldn't

@@ -98,11 +98,13 @@ export function SubscriptionSettings() {
     setBusy(true);
     let ok = 0;
     const failed: string[] = [];
+    const failedSubs: string[] = [];
     let lastText = "";
     for (const s of targets) {
       const res = await mc.commands.unsubscribe(s.threadId!).done;
       if (!res.ok) {
         failed.push(t("{name}: {reason}", { name: subscriptionName(s), reason: errorText(res.error?.message) }));
+        failedSubs.push(s.id);
         continue;
       }
       ok++;
@@ -113,7 +115,12 @@ export function SubscriptionSettings() {
     }
     setBusy(false);
     setAsk(null);
-    if (andArchive) archiveAll(list);
+    // Archive only what was unsubscribed (or handed over to the sender's page); a failure leaves its mail where it is.
+    if (andArchive) {
+      const failedIds = new Set(failedSubs);
+      const keep = list.filter((s) => !failedIds.has(s.id));
+      if (keep.length) archiveAll(keep);
+    }
     if (failed.length) toast.error(t("Couldn't unsubscribe. {reason}", { reason: failed.join(" · ") }), { duration: 10_000 });
     if (!andArchive && ok) toast(targets.length === 1 ? lastText : t("Unsubscribed from {n} lists.", { n: formatCount(ok) }), { id: TOAST_ID });
     if (targets.length < list.length) toast(t("{n} of them offer no way to unsubscribe. Block them instead.", { n: formatCount(list.length - targets.length) }));

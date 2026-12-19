@@ -200,16 +200,18 @@ export function useThreadActions() {
         const h = mc.commands.tag(ids, tagId, next);
         done(next ? t("Tagged {tag}", { tag: tag?.name ?? "" }) : t("Removed the tag {tag}", { tag: tag?.name ?? "" }), [h]);
       },
-      unsubscribe: async (threadId: ID) => {
+      /** Resolves true once the engine did it (or handed over the sender's page to finish on). */
+      unsubscribe: async (threadId: ID): Promise<boolean> => {
         const h = mc.commands.unsubscribe(threadId);
         const res = await h.done;
         if (!res.ok) {
           toast.error(t("Couldn't unsubscribe. {reason}", { reason: errorText(res.error?.message) }));
-          return;
+          return false;
         }
         const out = unsubscribeOutcome(res.data);
         if (out.openUrl) window.open(out.openUrl, "_blank", "noopener,noreferrer");
         toast(out.text);
+        return true;
       },
       vip: (email: string, vip: boolean) => {
         const h = mc.commands.vip(email, vip);

@@ -40,7 +40,7 @@ describe("Settings → Subscriptions", () => {
 
   it("says honestly what an unsubscribe did", () => {
     expect(unsubscribeOutcome({ method: "oneclick" }).text).toBe("Unsubscribed. You shouldn't get more mail from this list.");
-    expect(unsubscribeOutcome({ method: "mailto", to: "leave@x.example" }).text).toBe("Unsubscribe email sent to leave@x.example. You shouldn't get more mail from this list.");
+    expect(unsubscribeOutcome({ method: "mailto_sent", to: "leave@x.example" }).text).toBe("Unsubscribe email sent to leave@x.example. You shouldn't get more mail from this list.");
     const page = unsubscribeOutcome({ method: "url", url: "https://x.example/u" });
     expect(page.openUrl).toBe("https://x.example/u");
     expect(page.text).toContain("Finish there");

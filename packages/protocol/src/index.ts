@@ -1200,13 +1200,13 @@ export interface OutboxItem {
 // ────────────────────────────────────────────────────── Subscriptions ──
 
 /**
- * Data of a successful "thread.unsubscribe":
- * - oneclick: the engine posted the RFC 8058 request.
- * - mailto: the engine sent the unsubscribe email (to `to`) from the mailbox the list mail arrived at.
- * - url: nothing was sent; the client opens `url`, the sender's page, where the user finishes.
+ * Data of a successful "thread.unsubscribe". The engine tries, in this order:
+ * - oneclick: it posted the RFC 8058 request.
+ * - url: nothing was sent; the client opens `url` (https), the sender's page, where the user finishes.
+ * - mailto_sent: it sent the unsubscribe email (to `to`) from the mailbox the list mail arrived at.
  */
 export interface UnsubscribeResult {
-  method: "oneclick" | "mailto" | "url";
+  method: "oneclick" | "url" | "mailto_sent";
   url?: string;
   to?: string;
 }
@@ -1229,7 +1229,8 @@ export interface Subscription {
   lastDate: ISODate;
   /** The newest conversation with unsubscribe information; absent when the list offers none. */
   threadId?: ID;
-  unsubscribe?: "oneclick" | "mailto" | "url";
+  /** What the list offers, in the order the engine uses: one-click, then a page, then an address. */
+  unsubscribe?: "oneclick" | "url" | "mailto";
   /** Conversations from it still in the Inbox (at most 500). */
   inboxThreadIds: ID[];
   blocked: boolean;

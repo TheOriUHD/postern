@@ -26,7 +26,7 @@ export function visibleSubscriptions(subs: readonly Subscription[], query: strin
 export function unsubscribeOutcome(data: unknown): { text: string; openUrl?: string } {
   const r = (data ?? {}) as Partial<UnsubscribeResult>;
   if (r.method === "url" && r.url) return { text: t("The sender's unsubscribe page is open in a new tab. Finish there."), openUrl: r.url };
-  if (r.method === "mailto") {
+  if (r.method === "mailto_sent") {
     return {
       text: r.to
         ? t("Unsubscribe email sent to {to}. You shouldn't get more mail from this list.", { to: r.to })
