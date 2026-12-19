@@ -58,6 +58,7 @@ struct PosternApp: App {
                     }
                 }
         }
+        .commands { QuickStepCommands() }
     }
 }
 
