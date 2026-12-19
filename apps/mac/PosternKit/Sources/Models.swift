@@ -411,8 +411,21 @@ public struct Attachment: Decodable, Sendable, Hashable, Identifiable {
     public var size: Int64
     public var inline: Bool
     public var contentId: String?
+    /// A forwarded message (message/rfc822 part or .eml file): the Hub can open it as a
+    /// message (GET /attachments/{id}/message). False from older Hubs.
+    public var message: Bool
 
-    enum CodingKeys: String, CodingKey { case id, filename, contentType, size, inline, contentId }
+    enum CodingKeys: String, CodingKey { case id, filename, contentType, size, inline, contentId, message }
+
+    public init(id: ID, filename: String, contentType: String, size: Int64, inline: Bool = false, contentId: String? = nil, message: Bool = false) {
+        self.id = id
+        self.filename = filename
+        self.contentType = contentType
+        self.size = size
+        self.inline = inline
+        self.contentId = contentId
+        self.message = message
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -422,6 +435,7 @@ public struct Attachment: Decodable, Sendable, Hashable, Identifiable {
         size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0
         inline = try c.bool(.inline)
         contentId = try c.decodeIfPresent(String.self, forKey: .contentId)
+        message = try c.bool(.message)
     }
 }
 
@@ -512,8 +526,23 @@ public struct MessageBody: Decodable, Sendable, Hashable {
     public var text: String?
     public var remoteContent: RemoteContent
     public var trackersBlocked: Int
+    /// Text bodies: 0-based index of the first line (split on "\n") of the trailing quoted
+    /// history. nil when there is none, or from older Hubs (the client then looks itself).
+    public var quoteLine: Int?
+    /// PGP or S/MIME signature check; nil when the message is not signed (or the Hub is older).
+    public var signature: MessageSignature?
 
-    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked }
+    enum CodingKeys: String, CodingKey { case messageId, html, text, remoteContent, trackersBlocked, quoteLine, signature }
+
+    public init(messageId: ID, html: String?, text: String?, remoteContent: RemoteContent = .none, trackersBlocked: Int = 0, quoteLine: Int? = nil, signature: MessageSignature? = nil) {
+        self.messageId = messageId
+        self.html = html
+        self.text = text
+        self.remoteContent = remoteContent
+        self.trackersBlocked = trackersBlocked
+        self.quoteLine = quoteLine
+        self.signature = signature
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -524,6 +553,8 @@ public struct MessageBody: Decodable, Sendable, Hashable {
         text = (t?.isEmpty ?? true) ? nil : t
         remoteContent = try c.lenient(.remoteContent, fallback: RemoteContent.none)
         trackersBlocked = try c.int(.trackersBlocked)
+        quoteLine = try c.decodeIfPresent(Int.self, forKey: .quoteLine)
+        signature = try? c.decodeIfPresent(MessageSignature.self, forKey: .signature)
     }
 }
 

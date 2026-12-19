@@ -211,6 +211,16 @@
         }
       }
     },
+    "%@ is larger than 50 MB." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist größer als 50 MB."
+          }
+        }
+      }
+    },
     "%@ is no longer a VIP" : {
       "localizations" : {
         "de" : {
@@ -277,6 +287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ wird von einer anderen App verwendet. Wähle ein anderes Kürzel."
+          }
+        }
+      }
+    },
+    "%@ isn’t an .mbox or .eml file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist keine .mbox- oder .eml-Datei."
           }
         }
       }
@@ -1071,6 +1091,26 @@
         }
       }
     },
+    "Certificate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat"
+          }
+        }
+      }
+    },
+    "Check this link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link prüfen"
+          }
+        }
+      }
+    },
     "Choose a logo or photo for your signature." : {
       "localizations" : {
         "de" : {
@@ -1091,12 +1131,32 @@
         }
       }
     },
+    "Date:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum:"
+          }
+        }
+      }
+    },
     "Delete this signature" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Signatur löschen"
+          }
+        }
+      }
+    },
+    "Details" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
           }
         }
       }
@@ -1147,6 +1207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Abos konnten nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Fingerprint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerabdruck"
           }
         }
       }
@@ -1391,6 +1461,16 @@
         }
       }
     },
+    "Show quoted text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitierten Text anzeigen"
+          }
+        }
+      }
+    },
     "Sign here" : {
       "localizations" : {
         "de" : {
@@ -1431,12 +1511,32 @@
         }
       }
     },
+    "Signature invalid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur ungültig"
+          }
+        }
+      }
+    },
     "Signature name" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name der Signatur"
+          }
+        }
+      }
+    },
+    "Signature not trusted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur nicht vertrauenswürdig"
           }
         }
       }
@@ -1457,6 +1557,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signaturen gespeichert"
+          }
+        }
+      }
+    },
+    "Signed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signiert"
+          }
+        }
+      }
+    },
+    "Signed, key unknown" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signiert, Schlüssel unbekannt"
           }
         }
       }
@@ -1511,6 +1631,36 @@
         }
       }
     },
+    "The link text shows %@ but it opens %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link zeigt %@ an, öffnet aber %@."
+          }
+        }
+      }
+    },
+    "The message is signed, but the Hub has no public key for the signer to check it with." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht ist signiert, aber dem Hub fehlt der öffentliche Schlüssel, um sie zu prüfen."
+          }
+        }
+      }
+    },
+    "The message was changed after it was signed, or the signature is damaged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht wurde nach dem Signieren verändert oder die Signatur ist beschädigt."
+          }
+        }
+      }
+    },
     "The original sender" : {
       "localizations" : {
         "de" : {
@@ -1531,6 +1681,26 @@
         }
       }
     },
+    "The signature matches the message, and the signer’s key is trusted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signatur passt zur Nachricht und der Schlüssel ist vertrauenswürdig."
+          }
+        }
+      }
+    },
+    "The signature matches, but the certificate isn’t trusted, has expired, or belongs to another address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signatur passt, aber das Zertifikat ist nicht vertrauenswürdig, abgelaufen oder gehört zu einer anderen Adresse."
+          }
+        }
+      }
+    },
     "The signatures weren't saved. Try again." : {
       "localizations" : {
         "de" : {
@@ -1547,6 +1717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Text der Vorlage"
+          }
+        }
+      }
+    },
+    "The upload got out of step with the Hub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Upload passt nicht mehr zum Stand des Hubs."
           }
         }
       }
@@ -1597,6 +1777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Absender lässt sich nicht abbestellen. Blockiere ihn stattdessen."
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art"
           }
         }
       }

@@ -6,14 +6,16 @@ import os
 public final class DemoHub: @unchecked Sendable {
     public static let address = URL(string: "https://demo.postern.invalid")!
     private static let current = OSAllocatedUnfairLock<DemoHub?>(initialState: nil)
-    private typealias Object = [String: Any]
+    typealias Object = [String: Any]
 
     private let lock = NSLock()
     private var bootstrap: Object
     private var settings: Object
-    private var threads: [Object]
-    private var messages: [String: [Object]]
-    private let bodies: [String: Object]
+    var threads: [Object]
+    var messages: [String: [Object]]
+    var bodies: [String: Object]
+    /// Imports started in the demo (DemoHub+Reading).
+    var importJobs: [String: Object] = [:]
     private let contacts: Any
     private var drafts: [Object] = []
     private var cursor: Int64
@@ -38,6 +40,10 @@ public final class DemoHub: @unchecked Sendable {
         bodies = root["bodies"] as? [String: Object] ?? [:]
         contacts = root["contacts"] ?? ["contacts": []]
         cursor = (boot["cursor"] as? NSNumber)?.int64Value ?? 1
+        let reading = Self.readingDemo(now: now)
+        threads += reading.threads
+        messages.merge(reading.messages) { a, _ in a }
+        bodies.merge(reading.bodies) { a, _ in a }
     }
 
     /// An API client that talks to this demo and nothing else.
@@ -71,6 +77,7 @@ public final class DemoHub: @unchecked Sendable {
         let path = parts.path.split(separator: "/").dropFirst(2).map(String.init) // without api/v1
         let query = Dictionary((parts.queryItems ?? []).compactMap { q in q.value.map { (q.name, $0) } }, uniquingKeysWith: { a, _ in a })
         let method = request.httpMethod ?? "GET"
+        if let r = answerReading(method: method, path: path, query: query, request: request) { return r }
         let body = Self.object(request)
 
         switch (method, path.first ?? "", path.count) {

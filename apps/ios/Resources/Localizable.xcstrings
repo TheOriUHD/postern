@@ -91,12 +91,32 @@
         }
       }
     },
+    "%@ is larger than 50 MB." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist größer als 50 MB."
+          }
+        }
+      }
+    },
     "%@ is no longer a VIP" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ist kein VIP mehr"
+          }
+        }
+      }
+    },
+    "%@ isn’t an .mbox or .eml file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist keine .mbox- oder .eml-Datei."
           }
         }
       }
@@ -1441,12 +1461,42 @@
         }
       }
     },
+    "Cc" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc"
+          }
+        }
+      }
+    },
     "Cc/Bcc" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cc/Bcc"
+          }
+        }
+      }
+    },
+    "Cc:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc:"
+          }
+        }
+      }
+    },
+    "Certificate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat"
           }
         }
       }
@@ -1487,6 +1537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prüfe dieses Feld."
+          }
+        }
+      }
+    },
+    "Check this link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link prüfen"
           }
         }
       }
@@ -2331,6 +2391,16 @@
         }
       }
     },
+    "Date:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum:"
+          }
+        }
+      }
+    },
     "Decline" : {
       "localizations" : {
         "de" : {
@@ -3081,6 +3151,16 @@
         }
       }
     },
+    "Fingerprint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerabdruck"
+          }
+        }
+      }
+    },
     "Finish deleting your account in your browser." : {
       "localizations" : {
         "de" : {
@@ -3287,6 +3367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Von dir"
+          }
+        }
+      }
+    },
+    "From:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von:"
           }
         }
       }
@@ -5251,6 +5341,16 @@
         }
       }
     },
+    "Open %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ öffnen"
+          }
+        }
+      }
+    },
     "Open %@ in your browser" : {
       "localizations" : {
         "de" : {
@@ -6371,6 +6471,56 @@
         }
       }
     },
+    "Show quoted text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitierten Text anzeigen"
+          }
+        }
+      }
+    },
+    "Signature invalid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur ungültig"
+          }
+        }
+      }
+    },
+    "Signature not trusted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur nicht vertrauenswürdig"
+          }
+        }
+      }
+    },
+    "Signed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signiert"
+          }
+        }
+      }
+    },
+    "Signed, key unknown" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signiert, Schlüssel unbekannt"
+          }
+        }
+      }
+    },
     "SSL/TLS" : {
       "localizations" : {
         "de" : {
@@ -7411,6 +7561,16 @@
         }
       }
     },
+    "Subject:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreff:"
+          }
+        }
+      }
+    },
     "Subscriptions" : {
       "localizations" : {
         "de" : {
@@ -7921,6 +8081,16 @@
         }
       }
     },
+    "The link text shows %@ but it opens %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link zeigt %@ an, öffnet aber %@."
+          }
+        }
+      }
+    },
     "The log couldn’t be loaded" : {
       "localizations" : {
         "de" : {
@@ -8007,6 +8177,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Postfach braucht eine erneute Anmeldung."
+          }
+        }
+      }
+    },
+    "The message is signed, but the Hub has no public key for the signer to check it with." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht ist signiert, aber dem Hub fehlt der öffentliche Schlüssel, um sie zu prüfen."
+          }
+        }
+      }
+    },
+    "The message was changed after it was signed, or the signature is damaged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht wurde nach dem Signieren verändert oder die Signatur ist beschädigt."
           }
         }
       }
@@ -8121,12 +8311,42 @@
         }
       }
     },
+    "The signature matches the message, and the signer’s key is trusted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signatur passt zur Nachricht und der Schlüssel ist vertrauenswürdig."
+          }
+        }
+      }
+    },
+    "The signature matches, but the certificate isn’t trusted, has expired, or belongs to another address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signatur passt, aber das Zertifikat ist nicht vertrauenswürdig, abgelaufen oder gehört zu einer anderen Adresse."
+          }
+        }
+      }
+    },
     "The update didn’t start" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Update wurde nicht gestartet"
+          }
+        }
+      }
+    },
+    "The upload got out of step with the Hub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Upload passt nicht mehr zum Stand des Hubs."
           }
         }
       }
@@ -8451,6 +8671,16 @@
         }
       }
     },
+    "To:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An:"
+          }
+        }
+      }
+    },
     "To: %@" : {
       "localizations" : {
         "de" : {
@@ -8657,6 +8887,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zwei-Faktor-Authentifizierung aktiviert"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art"
           }
         }
       }
