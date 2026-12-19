@@ -319,8 +319,29 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
     public var replyTo: String?
     public var isDefault: Bool
     public var sortOrder: Int
+    /// All signatures, which one is for new mail and which for replies, and the placement.
+    public var signatureSet: SignatureSet
 
-    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder }
+    enum CodingKeys: String, CodingKey {
+        case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder
+        case signatures, signatureNewId, signatureReplyId, signaturePlacement
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(mailboxId, forKey: .mailboxId)
+        try c.encode(email, forKey: .email)
+        try c.encode(name, forKey: .name)
+        try c.encode(signatureHtml, forKey: .signatureHtml)
+        try c.encodeIfPresent(replyTo, forKey: .replyTo)
+        try c.encode(isDefault, forKey: .isDefault)
+        try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(signatureSet.signatures, forKey: .signatures)
+        try c.encode(signatureSet.newId, forKey: .signatureNewId)
+        try c.encode(signatureSet.replyId, forKey: .signatureReplyId)
+        try c.encode(signatureSet.placement, forKey: .signaturePlacement)
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -332,6 +353,9 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
         replyTo = try c.decodeIfPresent(String.self, forKey: .replyTo).flatMap { $0.isEmpty ? nil : $0 }
         isDefault = try c.bool(.isDefault)
         sortOrder = try c.int(.sortOrder)
+        signatureSet = SignatureSet(decoding: try c.decodeIfPresent([Signature].self, forKey: .signatures),
+                                    newId: try c.string(.signatureNewId), replyId: try c.string(.signatureReplyId),
+                                    placement: try c.string(.signaturePlacement), legacyHTML: signatureHtml)
     }
 }
 

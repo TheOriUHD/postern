@@ -73,6 +73,15 @@ extension APIClient {
         return try await send("PATCH", "/api/v1/identities/\(Self.escape(id))", json: body)
     }
 
+    /// Saves an address's signatures: the whole list, the one for new mail, the one for replies
+    /// and forwards ("" for none) and the placement in replies.
+    public func updateSignatures(_ id: ID, _ set: SignatureSet) async throws -> SettingsIdentity {
+        let list: [JSONValue] = set.signatures.map { .object(["id": .string($0.id), "name": .string($0.name), "html": .string($0.html)]) }
+        let body: [String: JSONValue] = ["signatures": .array(list), "signatureNewId": .string(set.newId),
+                                         "signatureReplyId": .string(set.replyId), "signaturePlacement": .string(set.placement.rawValue)]
+        return try await send("PATCH", "/api/v1/identities/\(Self.escape(id))", json: body)
+    }
+
     public func deleteIdentity(_ id: ID) async throws {
         try await sendNoContent("DELETE", "/api/v1/identities/\(Self.escape(id))")
     }

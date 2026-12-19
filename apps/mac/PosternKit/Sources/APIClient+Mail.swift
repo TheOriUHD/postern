@@ -67,10 +67,17 @@ extension APIClient {
     // MARK: Uploads and attachments
 
     /// POST /uploads (multipart, field "file", "inline=1" for pictures in the text).
-    public func upload(data: Data, filename: String, contentType: String?, inline: Bool = false) async throws -> Upload {
+    public func upload(data: Data, filename: String, contentType: String?, inline: Bool = false, signature: SignaturePictureKind? = nil) async throws -> Upload {
         let boundary = "postern-\(UUID().uuidString)"
         var body = Data()
         func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
+        if let signature {
+            // A signature picture: the Hub re-encodes it and keeps it for signatures.
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"signature\"")
+            line("")
+            line(signature.rawValue)
+        }
         if inline {
             line("--\(boundary)")
             line("Content-Disposition: form-data; name=\"inline\"")
