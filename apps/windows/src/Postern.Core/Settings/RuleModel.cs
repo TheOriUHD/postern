@@ -297,6 +297,10 @@ public static class RuleModel
         var input = InputFromDraft(copy);
         input.Remove("name");
         input.Remove("enabled");
+        // The test only needs the trigger (it decides whether "older than" may be tried).
+        input.Remove("intervalMinutes");
+        input.Remove("folderIds");
+        input.Remove("quickStep");
         return input;
     }
 

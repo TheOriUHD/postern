@@ -334,11 +334,18 @@ public sealed partial class RuleEditorPage
         if (extra.Children.Count > 0) body.Children.Add(extra);
         Control focusFor = fields.Count > 0 ? fields[0].Box : remove;
         var err = ErrLabel(focusFor, $"{idp}-error");
+        // Steps that don't run with this trigger (every so often, after sending) say so.
+        var notRun = Caption("");
+        notRun.Foreground = Res("SystemFillColorCautionBrush");
+        body.Children.Add(notRun);
         body.Children.Add(err);
         var row = RowCard(body);
         WithId(row, idp, label);
         _rowRefreshers["then"].Add(() =>
         {
+            var note = RuleModel.NotRunNote(_d.Trigger, item.A);
+            notRun.Text = note ?? "";
+            notRun.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
             var rowErr = RuleModel.ErrorAt(_errors, p);
             SetError(err, rowErr);
             var f = fields.FirstOrDefault(x => _errors.ContainsKey($"{p}.{x.Field}")).Box ?? focusFor;

@@ -24,7 +24,7 @@ public sealed partial class RuleEditorPage
         cards.Children.Add(list);
         var add = Button(addLabel, () =>
         {
-            var item = new ConditionItem(RuleModel.NewKey(), RuleModel.DefaultCondition("address"));
+            var item = new ConditionItem(RuleModel.NewKey(), RuleModel.DefaultCondition("address", _d.Trigger));
             ListOf(path).Add(item);
             RebuildConditions(path, rowLabel, item.Key);
             Changed();
@@ -68,7 +68,7 @@ public sealed partial class RuleEditorPage
 
         var kind = Choice([.. RuleModel.ConditionKinds.Select(k => (k, RuleModel.ConditionLabel(k)))], kindName, k =>
         {
-            item.C = RuleModel.DefaultCondition(k);
+            item.C = RuleModel.DefaultCondition(k, _d.Trigger);
             RebuildConditions(path, rowLabel, item.Key);
             Changed();
         }, rowLabel, $"{idp}-kind", 150);
@@ -238,6 +238,52 @@ public sealed partial class RuleEditorPage
                 fieldErrorKeys.Add(("kb", kb));
                 break;
             }
+            case "age":
+            {
+                choices.Children.Add(Choice([("older", Loc.Get("RuleEditor_OlderThan")), ("newer", Loc.Get("RuleEditor_NewerThan"))], S(c, "op"), v =>
+                {
+                    item.C["op"] = v;
+                    Changed();
+                }, Loc.Get("RuleEditor_OlderOrNewer"), $"{idp}-op", 150));
+                var count = new NumberBox
+                {
+                    Minimum = 1,
+                    Maximum = 1000,
+                    Value = RuleModel.Num(c["count"]) ?? double.NaN,
+                    Width = 110,
+                    SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+                    SmallChange = 1,
+                };
+                WithId(count, $"{idp}-count", Loc.Get("RuleEditor_AgeCount"));
+                count.ValueChanged += (s, e) =>
+                {
+                    var v = e.NewValue;
+                    item.C["count"] = double.IsFinite(v) ? JsonValue.Create((long)Math.Round(v)) : null;
+                    Changed();
+                };
+                choices.Children.Add(count);
+                choices.Children.Add(Choice([.. RuleModel.AgeUnits.Select(u => (u, RuleModel.AgeUnitLabel(u)))], S(c, "unit") is { Length: > 0 } un ? un : "days", v =>
+                {
+                    item.C["unit"] = v;
+                    Changed();
+                }, Loc.Get("RuleEditor_AgeUnit"), $"{idp}-unit", 120));
+                fieldErrorKeys.Add(("count", count));
+                fieldErrorKeys.Add(("op", count));
+                break;
+            }
+            case "date_range":
+            {
+                var from = DateBox(item, "from", $"{idp}-from", Loc.Get("RuleEditor_DateFrom"));
+                var to = DateBox(item, "to", $"{idp}-to", Loc.Get("RuleEditor_DateTo"));
+                var fromWord = Caption(Loc.Get("RuleEditor_DateFromWord"));
+                fromWord.VerticalAlignment = VerticalAlignment.Center;
+                var toWord = Caption(Loc.Get("RuleEditor_DateToWord"));
+                toWord.VerticalAlignment = VerticalAlignment.Center;
+                body.Children.Add(HStack(8, fromWord, from, toWord, to));
+                fieldErrorKeys.Add(("from", from));
+                fieldErrorKeys.Add(("to", to));
+                break;
+            }
             case "received_time":
             {
                 var days = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -294,6 +340,22 @@ public sealed partial class RuleEditorPage
             midnight.Visibility = rowErr is null && S(item.C, "kind") == "received_time" && string.CompareOrdinal(S(item.C, "to"), S(item.C, "from")) < 0 ? Visibility.Visible : Visibility.Collapsed;
         });
         return (row, kind);
+    }
+
+    /// <summary>A day ("2026-05-01") as the rule stores it; cleared, the key goes.</summary>
+    private CalendarDatePicker DateBox(ConditionItem item, string key, string id, string name)
+    {
+        var dp = new CalendarDatePicker { PlaceholderText = Loc.Get("RuleEditor_AnyDay"), MinWidth = 140, IsTodayHighlighted = true };
+        if (DateOnly.TryParseExact(S(item.C, key), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d))
+            dp.Date = new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue));
+        WithId(dp, id, name);
+        dp.DateChanged += (s, e) =>
+        {
+            if (e.NewDate is { } v) item.C[key] = v.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            else item.C.Remove(key);
+            Changed();
+        };
+        return dp;
     }
 
     /// <summary>A 24-hour time ("18:00") as the rule stores it.</summary>
