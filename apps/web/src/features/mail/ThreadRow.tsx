@@ -436,7 +436,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
               <span className="row-meta">
                 {th.pinned && <Pin className="row-icon" aria-hidden />}
                 {th.muted && <BellOff className="row-icon" aria-hidden />}
-                {th.notifyReplies && !th.muted && <Bell className="row-icon" aria-hidden />}
+                {th.notifyReplies && !th.muted && <Bell className="row-icon" role="img" aria-label={t("Notifies about replies")} />}
                 {th.followUpAt && <BellRing className="row-icon" aria-hidden />}
                 {th.hasAttachments && <Paperclip className="row-icon" aria-hidden />}
                 {due && <span className={cx("row-due", due.overdue && "is-overdue")}>{due.text}</span>}

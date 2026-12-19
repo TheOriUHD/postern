@@ -150,7 +150,7 @@ func TestSiteIconOnlyForCompanySites(t *testing.T) {
 		"amazon.de": true, "amazon.co.uk": true, "github.com": true,
 		"gmail.com": false, "gmx.at": false, // public mail services
 		"news.amazon.de": false, // not the registrable domain
-		"localhost": false, "127.0.0.1": false, "a.b/c": false, "": false, "evil.com?x=1": false,
+		"localhost":      false, "127.0.0.1": false, "a.b/c": false, "": false, "evil.com?x=1": false,
 	} {
 		if got := validIconSite(site); got != want {
 			t.Errorf("%q: %v, want %v", site, got, want)

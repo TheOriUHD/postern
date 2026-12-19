@@ -35,15 +35,7 @@ struct ThreadListView: View {
         .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
         .searchToolbarBehavior(wide ? .automatic : .minimize)
         .searchSuggestions { SearchSuggestionList(model: model) }
-        .searchScopes($model.searchAllMail, activation: .onSearchPresentation) {
-            if let place = model.searchPlace {
-                Text(place).tag(false)
-                Text("All Mail").tag(true)
-            }
-        }
-        .searchFocused($searchFocused)
-        .onChange(of: model.searchRequests) { searchFocused = true }
-        .onChange(of: searchFocused) { model.searchActive = searchFocused }
+        .modifier(SearchScopeAndFocus(model: model, focus: $searchFocused))
         .onSubmit(of: .search) { model.submitSearch() }
         .refreshable { await model.refresh() }
         .toolbar { toolbar }
@@ -722,5 +714,20 @@ struct FlagMenu: View {
         let color = UIColor(Color(hex: FlagColors.hex(c)))
         let image = UIImage(systemName: "flag.fill")?.withTintColor(color, renderingMode: .alwaysOriginal)
         return image.map { Image(uiImage: $0) } ?? Image(systemName: "flag.fill")
+    }
+}
+
+
+/// Where a search looks (this list or all mail) and who has the focus in the search field.
+private struct SearchScopeAndFocus: ViewModifier {
+    @Bindable var model: MailModel
+    var focus: FocusState<Bool>.Binding
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(SearchScopes(model: model))
+            .searchFocused(focus)
+            .onChange(of: model.searchRequests) { focus.wrappedValue = true }
+            .onChange(of: focus.wrappedValue) { model.searchActive = focus.wrappedValue }
     }
 }

@@ -95,8 +95,8 @@ describe("the fake Hub's search depth endpoints", () => {
     const pdf = await api.threads.list({ view: "search", q: "has:pdf" });
     expect(pdf.threads.length).toBeGreaterThan(3);
     const sheets = await api.threads.list({ view: "search", q: "has:spreadsheet" });
-    expect(sheets.threads.length).toBe(1);
-    expect(sheets.threads[0]!.subject).toMatch(/Q4/);
+    expect(sheets.threads.length).toBe(2);
+    expect(sheets.threads.some((t) => /Q4/.test(t.subject))).toBe(true);
     const body = await api.threads.list({ view: "search", q: "body:NX7Q2L" });
     expect(body.threads.length).toBe(1);
     // body: only searches the text: a word that is only in subjects matches nothing.
@@ -159,7 +159,7 @@ describe("the fake Hub's search depth endpoints", () => {
     const images = await api.attachments.list({ kind: "image" });
     expect(images.attachments.every((a) => a.contentType.startsWith("image/"))).toBe(true);
     const named = await api.attachments.list({ q: "budget" });
-    expect(named.attachments.map((a) => a.filename)).toEqual(["Q4-budget-draft.xlsx"]);
+    expect(named.attachments.map((a) => a.filename)).toEqual(["Q4-budget-draft.xlsx", "Budget 2027.xlsx"]);
     const from = await api.attachments.list({ from: "ledgerly-nobody" });
     expect(from.attachments).toEqual([]);
     const p1 = await api.attachments.list({ limit: 3 });

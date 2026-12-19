@@ -147,6 +147,7 @@ struct ThreadListView: View {
         return out
     }
 
+    @ViewBuilder
     private func threadList(_ list: ThreadListStore) -> some View {
         let extras = model.searchExtras
         let top = extras?.top ?? []
@@ -214,8 +215,7 @@ struct ThreadListView: View {
             .swipeActions(edge: .leading, allowsFullSwipe: settings.swipeAction(right: true, long: true) != "none") { swipes(right: true, t) }
             .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeAction(right: false, long: true) != "none") { swipes(right: false, t) }
             .itemProvider {
-                let ids = model.selection.contains(key) ? model.threadIds(model.selection) : [t.id]
-                let provider = NSItemProvider(object: ThreadDrag.encode(Set(ids)) as NSString)
+                let provider = NSItemProvider(object: ThreadDrag.encode(key) as NSString)
                 // Dropped on Finder or another app: the newest message as an .eml file.
                 let api = model.store.api
                 let threadId = t.id

@@ -26,9 +26,9 @@ enum FocusMailboxes {
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
 }
 
-struct MailboxEntity: AppEntity {
+struct FocusMailboxEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Mailbox")
-    static let defaultQuery = MailboxQuery()
+    static let defaultQuery = FocusMailboxQuery()
 
     let id: String
     let title: String
@@ -36,14 +36,14 @@ struct MailboxEntity: AppEntity {
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
 }
 
-struct MailboxQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [MailboxEntity] {
+struct FocusMailboxQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [FocusMailboxEntity] {
         let known = FocusMailboxes.known
-        return identifiers.map { id in MailboxEntity(id: id, title: known.first { $0.id == id }?.title ?? id) }
+        return identifiers.map { id in FocusMailboxEntity(id: id, title: known.first { $0.id == id }?.title ?? id) }
     }
 
-    func suggestedEntities() async throws -> [MailboxEntity] {
-        FocusMailboxes.known.map { MailboxEntity(id: $0.id, title: $0.title) }
+    func suggestedEntities() async throws -> [FocusMailboxEntity] {
+        FocusMailboxes.known.map { FocusMailboxEntity(id: $0.id, title: $0.title) }
     }
 }
 
@@ -54,7 +54,7 @@ struct MailboxFocusFilter: SetFocusFilterIntent {
     static let description: IntentDescription? = IntentDescription("Only mail from these mailboxes notifies you during this Focus.")
 
     @Parameter(title: "Mailboxes")
-    var mailboxes: [MailboxEntity]?
+    var mailboxes: [FocusMailboxEntity]?
 
     var displayRepresentation: DisplayRepresentation {
         let names = (mailboxes ?? []).map(\.title)

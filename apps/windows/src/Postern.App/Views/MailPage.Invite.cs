@@ -28,7 +28,7 @@ public sealed partial class MailPage
     private static Style Res(string key) => (Style)Application.Current.Resources[key];
     private static Brush ThemeBrush(string key) => (Brush)Application.Current.Resources[key];
 
-    private static TextBlock Caption(string text, string? auto = null)
+    private static TextBlock InviteCaption(string text, string? auto = null)
     {
         var t = new TextBlock { Text = text, Style = Res("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap };
         if (auto is not null) AutomationProperties.SetAutomationId(t, auto);
@@ -69,13 +69,13 @@ public sealed partial class MailPage
         title.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(inv.Summary) ? Loc.Get("MailInvite_Title") : inv.Summary, Style = Res("BodyStrongTextBlockStyle"), TextWrapping = TextWrapping.Wrap });
         if (canceled) title.Children.Add(new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 1, 6, 2), Background = Ui.Brush("#c42b1c"), Child = new TextBlock { Text = Loc.Get("MailInvite_Canceled"), FontSize = 11, Foreground = Ui.Brush("#ffffff") } });
         info.Children.Add(title);
-        info.Children.Add(Caption(when));
-        if (!string.IsNullOrEmpty(inv.Location)) info.Children.Add(Caption(inv.Location));
+        info.Children.Add(InviteCaption(when));
+        if (!string.IsNullOrEmpty(inv.Location)) info.Children.Add(InviteCaption(inv.Location));
         // How it repeats: the whole series, or one occurrence of it.
-        if (inv.RecurrenceId is not null) info.Children.Add(Caption(Loc.Get("Invite_OneOccurrence"), "InviteRepeat"));
-        else if (inv.Recurring) info.Children.Add(Caption(InviteText.RepeatSummary(inv.Rrule), "InviteRepeat"));
+        if (inv.RecurrenceId is not null) info.Children.Add(InviteCaption(Loc.Get("Invite_OneOccurrence"), "InviteRepeat"));
+        else if (inv.Recurring) info.Children.Add(InviteCaption(InviteText.RepeatSummary(inv.Rrule), "InviteRepeat"));
         if (inv.Counter)
-            info.Children.Add(Caption(Loc.Format("Invite_CounterFrom", m.From.Name is { Length: > 0 } n ? n : m.From.Email), "InviteCounter"));
+            info.Children.Add(InviteCaption(Loc.Format("Invite_CounterFrom", m.From.Name is { Length: > 0 } n ? n : m.From.Email), "InviteCounter"));
         var going = inv.Attendees.Count(a => a.Status == "accepted");
         var parts = new List<string>();
         if (inv.Attendees.Count > 0) parts.Add(Loc.Plural("MailInvite_Invited", inv.Attendees.Count));
@@ -83,7 +83,7 @@ public sealed partial class MailPage
         if (inv.Organizer is { } org) parts.Add(Loc.Format("MailInvite_OrganizedBy", string.IsNullOrEmpty(org.Name) ? org.Email : org.Name));
         if (parts.Count > 0)
         {
-            var who = Caption(string.Join(" · ", parts));
+            var who = InviteCaption(string.Join(" · ", parts));
             who.Foreground = ThemeBrush("TextFillColorSecondaryBrush");
             info.Children.Add(who);
         }
@@ -320,7 +320,7 @@ public sealed partial class MailPage
             var clash = c.Conflicts.Count > 0;
             var brush = ThemeBrush(clash ? "SystemFillColorCautionBrush" : "SystemFillColorSuccessBrush");
             row.Children.Add(new FontIcon { Glyph = clash ? "\uE7BA" : "\uE73E", FontSize = 12, Foreground = brush, VerticalAlignment = VerticalAlignment.Center });
-            var t = Caption(line, "InviteConflictText");
+            var t = InviteCaption(line, "InviteConflictText");
             t.Foreground = brush;
             row.Children.Add(t);
         }
@@ -329,7 +329,7 @@ public sealed partial class MailPage
             var link = new HyperlinkButton { Content = Loc.Get("Invite_ConnectCalendar"), Padding = new Thickness(0), FontSize = 12 };
             AutomationProperties.SetAutomationId(link, "InviteConnectCalendar");
             link.Click += async (_, _) => await ConnectCalendarAsync(mb);
-            row.Children.Add(Caption(Loc.Get("Invite_ConflictsUnknown")));
+            row.Children.Add(InviteCaption(Loc.Get("Invite_ConflictsUnknown")));
             row.Children.Add(link);
         }
         row.Visibility = row.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

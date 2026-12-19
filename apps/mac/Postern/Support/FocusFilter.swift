@@ -21,9 +21,9 @@ enum FocusMailboxes {
     }
 }
 
-struct MailboxEntity: AppEntity {
+struct FocusMailboxEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = TypeDisplayRepresentation(name: "Mailbox")
-    static let defaultQuery = MailboxEntityQuery()
+    static let defaultQuery = FocusMailboxQuery()
 
     var id: String
     var email: String
@@ -31,14 +31,14 @@ struct MailboxEntity: AppEntity {
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(email)") }
 }
 
-struct MailboxEntityQuery: EntityQuery {
-    func entities(for identifiers: [MailboxEntity.ID]) async throws -> [MailboxEntity] {
+struct FocusMailboxQuery: EntityQuery {
+    func entities(for identifiers: [FocusMailboxEntity.ID]) async throws -> [FocusMailboxEntity] {
         let all = FocusMailboxes.known
-        return identifiers.map { id in MailboxEntity(id: id, email: all.first { $0.id == id }?.email ?? id) }
+        return identifiers.map { id in FocusMailboxEntity(id: id, email: all.first { $0.id == id }?.email ?? id) }
     }
 
-    func suggestedEntities() async throws -> [MailboxEntity] {
-        FocusMailboxes.known.map { MailboxEntity(id: $0.id, email: $0.email) }
+    func suggestedEntities() async throws -> [FocusMailboxEntity] {
+        FocusMailboxes.known.map { FocusMailboxEntity(id: $0.id, email: $0.email) }
     }
 }
 
@@ -49,7 +49,7 @@ struct MailboxFocusFilter: SetFocusFilterIntent {
     static let description: IntentDescription? = IntentDescription("Choose which mailboxes can notify you during this Focus.")
 
     @Parameter(title: "Mailboxes")
-    var mailboxes: [MailboxEntity]?
+    var mailboxes: [FocusMailboxEntity]?
 
     var displayRepresentation: DisplayRepresentation {
         let names = (mailboxes ?? []).map(\.email)

@@ -34,6 +34,11 @@ struct SessionBridges: ViewModifier {
     private var unread: Int { store.counts.unread(view: "inbox") }
 
     func body(content: Content) -> some View {
+        later(early(content))
+    }
+
+    @ViewBuilder
+    private func early(_ content: Content) -> some View {
         content
             .modifier(MailBannerOverlay(banners: banners))
             // Only what the Hub said: the built-in default must never open the lock.
@@ -80,6 +85,11 @@ struct SessionBridges: ViewModifier {
             } message: { r in
                 Text("Your Hub asks for your password before it lets “\(r.deviceName)” in.")
             }
+    }
+
+    @ViewBuilder
+    private func later(_ content: some View) -> some View {
+        content
             // Sender pictures: contact photos if allowed, company icons outside the demo.
             .task {
                 SenderPictures.shared.siteIcons = !session.isDemo

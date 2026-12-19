@@ -936,7 +936,7 @@ final class WindowModel {
             return
         }
         let ids = threadIds(keys)
-        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: threads(ids))
+        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: threads(Set(ids)))
         if across {
             // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
             act([cmd], label: nil, undoable: false)

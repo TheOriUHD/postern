@@ -666,16 +666,9 @@ public sealed partial class MailPage
             state.AllFolders.Where(f => f.Role == FolderRoles.Inbox), space?.ToList());
     }
 
-    /// <summary>Right-click (or Shift+F10) on a sidebar row: "Mark all as read" for that view, folder, mailbox or space.</summary>
-    private void OnNavContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
+    /// <summary>"Mark all as read" for a sidebar row's view, folder, mailbox or space (added to its right-click menu).</summary>
+    private MenuFlyoutItem NavMarkAllReadItem(ThreadListQuery q, IReadOnlyList<MailCommand> commands, string key)
     {
-        NavItem? row = null;
-        for (var el = e.OriginalSource as DependencyObject; el is not null && row is null; el = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(el))
-            if (el is FrameworkElement { DataContext: NavItem n }) row = n;
-        if (row?.Query is not { } q || row.Kind == NavKind.Section) return;
-        if (MarkAllReadCommands(q) is not { } commands) return;
-        e.Handled = true;
-        var menu = new MenuFlyout();
         var read = new MenuFlyoutItem { Text = Loc.Get("MailList_MarkAllRead"), Icon = new FontIcon { Glyph = "\uE8C3" } };
         AutomationProperties.SetAutomationId(read, "NavMarkAllRead");
         read.Click += async (_, _) =>
@@ -683,13 +676,10 @@ public sealed partial class MailPage
             // The rows of that list already on screen show it at once.
             var shown = q.Equals(_query) ? _threads?.Where(t => !t.IsHeader && t.Summary.UnreadCount > 0).Select(t => t.Summary.Id).ToList() ?? [] : [];
             var withRows = commands.Select((c, i) => i == 0 ? c with { ThreadIds = shown } : c).ToList();
-            Log.Info($"nav: mark all as read in {row.Key}");
+            Log.Info($"nav: mark all as read in {key}");
             await RunAsync(Loc.Get("MailList_MarkedAllRead"), withRows, undoable: false);
         };
-        menu.Items.Add(read);
-        var target = sender as FrameworkElement ?? NavList;
-        if (e.TryGetPosition(target, out var p)) menu.ShowAt(target, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = p });
-        else menu.ShowAt(target);
+        return read;
     }
 
     /// <summary>Reads every unread conversation of the list, not only the loaded rows (those show it at once).</summary>

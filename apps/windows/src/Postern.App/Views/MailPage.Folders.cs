@@ -49,6 +49,12 @@ public sealed partial class MailPage
             { Kind: NavKind.Mailbox, MailboxId: { } mid } when _s.State.Mailbox(mid) is { } mb => MailboxMenu(mb),
             _ => null,
         };
+        if (item is { Query: { } q } && item.Kind != NavKind.Section && MarkAllReadCommands(q) is { } markCommands)
+        {
+            menu ??= new MenuFlyout();
+            if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(NavMarkAllReadItem(q, markCommands, item.Key));
+        }
         if (menu is null) return;
         e.Handled = true;
         if (e.TryGetPosition(NavList, out var p)) menu.ShowAt(NavList, new FlyoutShowOptions { Position = p });

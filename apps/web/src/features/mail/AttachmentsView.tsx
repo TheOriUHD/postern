@@ -259,7 +259,7 @@ export function AttachmentsView() {
           </div>
         )}
       </div>
-      <AttachmentPreview a={preview} onClose={() => setPreview(null)} />
+      <AttachmentPreview list={preview ? [preview] : []} id={preview?.id ?? null} onId={(id) => { if (id === null) setPreview(null); }} />
     </section>
   );
 }
