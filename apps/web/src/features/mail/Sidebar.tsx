@@ -14,6 +14,7 @@ import {
   Folder as FolderIcon,
   Inbox,
   Layers,
+  Lock,
   Mails,
   Plus,
   RefreshCw,
@@ -232,7 +233,8 @@ function SpaceSwitcher() {
 function FooterStatusLine() {
   const conn = useConnection();
   const mailboxes = useCollection("mailbox");
-  const s = useMemo(() => footerStatus(conn, [...mailboxes.values()]), [conn, mailboxes]);
+  const locked = ui.useStore((u) => u.locked);
+  const s = useMemo(() => footerStatus(conn, [...mailboxes.values()], locked), [conn, mailboxes, locked]);
   let text: ReactNode;
   switch (s.kind) {
     case "offline":
@@ -262,6 +264,13 @@ function FooterStatusLine() {
     case "connecting":
       text = t("Connecting…");
       break;
+    case "locked":
+      text = (
+        <>
+          <Lock aria-hidden /> {t("Mail is locked")}
+        </>
+      );
+      break;
     case "none":
       text = t("No mailboxes yet");
       break;
@@ -282,7 +291,10 @@ export function Sidebar() {
   const route = useMailRoute();
   const { hub, fake } = useSession();
   const counts = useSingleton("counts");
-  const user = useSingleton("user");
+  const syncedUser = useSingleton("user");
+  // While the data is locked the synced profile can't load; the session still says who this is.
+  const sessionUser = ui.useStore((u) => u.sessionUser);
+  const user = syncedUser ?? sessionUser;
   const mailboxes = useSorted("mailbox");
   const folders = useCollection("folder");
   const tags = useSorted("tag");

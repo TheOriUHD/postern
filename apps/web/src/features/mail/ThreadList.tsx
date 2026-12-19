@@ -1,7 +1,7 @@
 import { shallowEqual, type ListState } from "@postern/core";
 import type { Counts, ID, Mailbox, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlarmClock, Archive, CircleAlert, FolderInput, Inbox, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ShieldAlert, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { AlarmClock, Archive, CircleAlert, FolderInput, Inbox, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ShieldAlert, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { useCollection, useConnection, useDateFormat, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
@@ -600,6 +600,9 @@ export function ThreadList() {
   const kind = emptyKind({ view: route.view, split: route.split, ready, mailboxes: feeding, filtered: !!filterMailbox });
 
   const showSkeleton = !meta.loaded && !meta.error;
+  // Zero-access, Hub restarted: no rows can load until the password unlocks the data.
+  const lockedUi = ui.useStore((u) => u.locked);
+  const locked = lockedUi || meta.error?.code === "locked";
   const vItems = virtualizer.getVirtualItems();
   const activeDescendant = cursor && itemIndexOf(items, cursor) >= 0 ? `row-${cursor}` : undefined;
 
@@ -668,8 +671,9 @@ export function ThreadList() {
           if (first) ui.set({ focusedId: first });
         }}
       >
-        {showSkeleton && <ListSkeleton compact={compact} />}
-        {meta.error && (
+        {showSkeleton && !locked && <ListSkeleton compact={compact} />}
+        {locked && !ids.length && <LockedList />}
+        {meta.error && !locked && (
           <div className="list-error" role="alert">
             <p>{meta.error.isNetwork ? t("You're offline and nothing from this list is saved on this device yet.") : t("Couldn't load these conversations. {reason}", { reason: errorText(meta.error) })}</p>
             <button type="button" className="btn btn-sm" onClick={() => void mc.cache.load(query, { force: true })}>
@@ -725,6 +729,23 @@ function ListSkeleton({ compact }: { compact: boolean }) {
           {!compact && <div className="skeleton skeleton-faint" style={{ width: `${70 + ((i * 13) % 25)}%`, height: 9 }} />}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The list while the data is locked: what's going on, and (with the dialog put away) a way back to it. */
+function LockedList() {
+  const open = ui.useStore((u) => u.unlockOpen);
+  return (
+    <div className="list-locked" role="status">
+      <Lock aria-hidden />
+      <p className="list-locked-title">{t("Your mail is locked")}</p>
+      <p>{open ? t("Enter your encryption password to unlock it.") : t("Unlock it with your encryption password to see your mail.")}</p>
+      {!open && (
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => ui.set({ unlockOpen: true, locked: true })}>
+          <Lock aria-hidden /> {t("Unlock")}
+        </button>
+      )}
     </div>
   );
 }

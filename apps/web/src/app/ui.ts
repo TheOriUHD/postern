@@ -42,6 +42,12 @@ export const ui = createStore({
   pairOpen: false,
   /** "Sign out?" confirmation (signing out removes the mail saved on this device). */
   signOutOpen: false,
+  /** Zero-access: the Hub keeps this user's data locked (it restarted) until the password unlocks it. */
+  locked: false,
+  /** The "Unlock your data" dialog is open. */
+  unlockOpen: false,
+  /** Who is signed in, from the session, for while the data (and so the synced profile) is locked. */
+  sessionUser: null as { name: string; email: string } | null,
   picker: null as { kind: PickerKind; threadIds: ID[] } | null,
   searchFocusTick: 0,
   spaceId: readLS("mc-space") as ID | null,

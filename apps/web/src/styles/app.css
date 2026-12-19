@@ -881,6 +881,33 @@
   color: var(--muted);
 }
 
+.list-locked {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.list-locked > svg {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 4px;
+  color: var(--ink);
+  opacity: 0.8;
+}
+.list-locked p {
+  margin: 0;
+  max-width: 30ch;
+}
+.list-locked .list-locked-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+.list-locked .btn {
+  margin-top: 6px;
+}
+
 .list-skeleton {
   padding: 4px 0;
 }

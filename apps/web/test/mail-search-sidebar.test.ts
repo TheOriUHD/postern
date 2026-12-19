@@ -69,6 +69,9 @@ describe("sidebar", () => {
   it("W-035: the footer reflects mailboxes, not only the connection", () => {
     expect(footerStatus({ status: "online" }, [{ status: "live", backfill: { progress: 1 } } as never]).kind).toBe("ok");
     expect(footerStatus({ status: "online" }, [{ status: "auth_error" } as never]).kind).toBe("reconnect");
+    // Locked data (Hub restarted): not "No mailboxes yet", which the empty store would say.
+    expect(footerStatus({ status: "online" }, [], true).kind).toBe("locked");
+    expect(footerStatus({ status: "offline" }, [], true).kind).toBe("offline");
     expect(footerStatus({ status: "online" }, [{ status: "backfilling", backfill: { progress: 0.5 } } as never])).toEqual({ kind: "downloading", tone: "muted", n: 50 });
     expect(footerStatus({ status: "offline" }, [{ status: "auth_error" } as never]).kind).toBe("offline");
   });

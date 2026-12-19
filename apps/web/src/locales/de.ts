@@ -1876,4 +1876,8 @@ export const de: Record<string, string> = {
   "Couldn't delete your account": "Konto konnte nicht gelöscht werden",
   "Your Hub is hosted by Postern+. Sign in with your Postern+ account.": "Dein Hub wird von Postern+ gehostet. Melde dich mit deinem Postern+-Konto an.",
   "Your Hub restarted, and your data is locked with your encryption password. Enter it once to unlock it on the Hub.": "Dein Hub wurde neu gestartet, und deine Daten sind mit deinem Verschlüsselungspasswort gesperrt. Gib es einmal ein, um sie auf dem Hub zu entsperren.",
+  "Your mail is locked": "Deine Mails sind gesperrt",
+  "Enter your encryption password to unlock it.": "Gib dein Verschlüsselungspasswort ein, um sie zu entsperren.",
+  "Unlock it with your encryption password to see your mail.": "Entsperre sie mit deinem Verschlüsselungspasswort, um deine Mails zu sehen.",
+  "Mail is locked": "Mails gesperrt",
 };

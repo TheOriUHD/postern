@@ -56,7 +56,7 @@ export function outboxRows<T extends Pick<OutboxItem, "status" | "isUndoWindow" 
 export type FooterTone = "ok" | "muted" | "warn" | "error";
 
 export interface FooterStatus {
-  kind: "offline" | "reconnect" | "trouble" | "downloading" | "connecting" | "none" | "ok";
+  kind: "offline" | "reconnect" | "trouble" | "downloading" | "connecting" | "locked" | "none" | "ok";
   tone: FooterTone;
   /** Mailboxes concerned (reconnect, trouble) or percent done (downloading). */
   n: number;
@@ -66,8 +66,10 @@ export interface FooterStatus {
  * The line under the user's name. It reflects mail, not just the connection: a mailbox that
  * cannot sign in or is still downloading must not read "Up to date".
  */
-export function footerStatus(conn: { status: string }, mailboxes: ReadonlyArray<Pick<Mailbox, "status" | "backfill">>): FooterStatus {
+export function footerStatus(conn: { status: string }, mailboxes: ReadonlyArray<Pick<Mailbox, "status" | "backfill">>, locked = false): FooterStatus {
   if (conn.status === "offline") return { kind: "offline", tone: "warn", n: 0 };
+  // Zero-access: nothing (mailboxes included) loads until the data is unlocked.
+  if (locked) return { kind: "locked", tone: "warn", n: 0 };
   const reconnect = mailboxes.filter((m) => m.status === "auth_error").length;
   if (reconnect) return { kind: "reconnect", tone: "error", n: reconnect };
   const trouble = mailboxes.filter((m) => m.status === "degraded").length;

@@ -3,6 +3,7 @@ import { Lock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktop } from "../../app/client";
 import { useMC, useSession } from "../../app/session";
+import { ui } from "../../app/ui";
 import { Dialog, Spinner } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -19,7 +20,8 @@ export function UnlockGate() {
   const mc = useMC();
   const { status, engine, hub } = useSession();
   const viaEngine = engine !== null;
-  const [ask, setAsk] = useState(false);
+  const ask = ui.useStore((u) => u.unlockOpen);
+  const setAsk = (open: boolean) => ui.set(open ? { unlockOpen: true, locked: true } : { unlockOpen: false });
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,8 +33,14 @@ export function UnlockGate() {
     try {
       const s = await mc.api.auth.session();
       mc.zeroAccess.setUser(s.user);
-      if (!s.locked) return;
+      ui.set({ sessionUser: { name: s.user.name, email: s.user.email } });
+      if (!s.locked) {
+        if (ui.get().locked) ui.set({ locked: false, unlockOpen: false });
+        return;
+      }
+      ui.set({ locked: true });
       if (await mc.zeroAccess.unlockWithAccountKey().catch(() => false)) {
+        ui.set({ locked: false });
         mc.sync.markUnlocked();
         return;
       }
@@ -49,7 +57,7 @@ export function UnlockGate() {
     if (viaEngine) {
       const a = mc.sync.events.on("locked", () => setAsk(true));
       const b = mc.sync.events.on("unlocked", () => {
-        setAsk(false);
+        ui.set({ locked: false, unlockOpen: false });
         setPw("");
       });
       return () => {
@@ -81,7 +89,7 @@ export function UnlockGate() {
     try {
       if (viaEngine) await unlockViaEngine();
       else await mc.zeroAccess.unlockWithPassword(pw);
-      setAsk(false);
+      ui.set({ locked: false, unlockOpen: false });
       setPw("");
       mc.sync.markUnlocked();
     } catch (e) {
