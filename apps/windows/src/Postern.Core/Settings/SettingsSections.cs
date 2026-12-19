@@ -37,6 +37,7 @@ public static class SettingsSections
         new("subscriptions", "SettingsNav_Subscriptions", "SettingsGroup_Mail", "\uE7BC", Keywords: "newsletters mailing lists unsubscribe archive block subscriptions"),
         new("splits", "SettingsNav_Splits", "SettingsGroup_Mail", "\uE8A9", Keywords: "tabs people notifications newsletters"),
         new("templates", "SettingsNav_Templates", "SettingsGroup_Mail", "\uE8A5", Keywords: "snippets canned replies"),
+        new("import-export", "SettingsNav_ImportExport", "SettingsGroup_Mail", "\uE8B5", Keywords: "import export mbox eml pst thunderbird outlook apple mail backup move migrate"),
         new("rules", "SettingsNav_Rules", "SettingsGroup_Rules", "\uE71C", Keywords: "filters conditions limits", Capability: "rules"),
         new("rule-activity", "SettingsNav_RuleActivity", "SettingsGroup_Rules", "\uE81C", Keywords: "log undo history test simulated", Capability: "rules"),
         new("captured", "SettingsNav_Captured", "SettingsGroup_Rules", "\uE7B8", Keywords: "capture kept restore eml", Capability: "rules"),

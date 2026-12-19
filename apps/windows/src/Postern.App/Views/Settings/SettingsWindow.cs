@@ -376,6 +376,7 @@ public sealed class SettingsWindow : Window
         "subscriptions" => new SubscriptionsPage(ctx),
         "splits" => new SplitsPage(ctx),
         "templates" => new TemplatesPage(ctx),
+        "import-export" => new ImportExportPage(ctx),
         "rules" => new RulesPage(ctx),
         "rule-activity" => new RuleActivityPage(ctx),
         "captured" => new CapturedPage(ctx),
