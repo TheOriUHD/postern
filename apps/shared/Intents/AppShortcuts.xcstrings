@@ -1,0 +1,114 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "How many unread emails in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Wie viele ungelesene E-Mails in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "New message in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Neue Nachricht in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open ${list} in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Öffne ${list} in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Search ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Durchsuche ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Search mail in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Durchsuche E-Mails in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Send an email with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Sende eine E-Mail mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Show my ${applicationName} ${list}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeig mein ${applicationName} ${list}"
+            ]
+          }
+        }
+      }
+    },
+    "Unread mail in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Ungelesene E-Mails in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Write an email with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Schreib eine E-Mail mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

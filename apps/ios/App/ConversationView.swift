@@ -1,4 +1,5 @@
 import PosternKit
+import PosternShared
 import QuickLook
 import SwiftUI
 
@@ -12,6 +13,8 @@ struct ConversationView: View {
     @State private var blocking: Address?
     @State private var unsubscribing: Address?
     @State private var showFolded = false
+    @State private var summarizing = false
+    @Environment(AppSession.self) private var session
 
     private var store: MailStore { model.store }
     private var thread: ThreadSummary? { detail.thread }
@@ -92,6 +95,26 @@ struct ConversationView: View {
         .onChange(of: detail.messages.isEmpty && !detail.isLoading) { _, gone in
             if gone, detail.error == nil { model.openThread = nil }
         }
+        // Handoff: the Mac or another iPhone or iPad opens the same conversation. Thread ids are
+        // per device, so the newest message's Message-ID finds it there.
+        .userActivity(PosternActivity.conversation, isActive: handoffHeader != nil) { activity in
+            activity.title = thread?.subject
+            activity.isEligibleForHandoff = true
+            activity.isEligibleForSearch = false
+            activity.isEligibleForPublicIndexing = false
+            activity.userInfo = ["messageIdHeader": handoffHeader ?? "", "hubUrl": session.saved?.hubURL ?? ""]
+            activity.requiredUserInfoKeys = ["messageIdHeader"]
+        }
+        .onChange(of: thread?.lastMessageAt, initial: true) {
+            if let thread, !session.isDemo { SpotlightIndex.shared.add([thread]) }
+        }
+        .sheet(isPresented: $summarizing) { SummaryView(detail: detail) }
+    }
+
+    private var handoffHeader: String? {
+        guard !session.isDemo else { return nil }
+        let h = detail.messages.last(where: { !$0.isDraft })?.messageIdHeader
+        return h?.isEmpty == false ? h : nil
     }
 
     private var header: some View {
@@ -156,6 +179,12 @@ struct ConversationView: View {
                 }
                 if detail.messages.count > 1 {
                     Button("Expand All", systemImage: "arrow.up.and.down") { detail.expandAll() }
+                }
+                Section {
+                    if MailSummary.isAvailable {
+                        Button("Summarize", systemImage: "apple.intelligence") { summarizing = true }
+                    }
+                    Button("Print…", systemImage: "printer") { Printing.print(detail, model: model) }
                 }
             }
         }
@@ -230,6 +259,20 @@ private struct MessageView: View {
                     head
                 }
                 .buttonStyle(.plain)
+                .contextMenu { if !message.isDraft { MessageMenu(model: model, detail: detail, message: message) } }
+                if !message.isDraft {
+                    Menu {
+                        MessageMenu(model: model, detail: detail, message: message)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .hoverEffect(.highlight)
+                    .accessibilityLabel(Text("Actions for this message"))
+                }
             }
 
             if expanded && !message.isDraft {
@@ -334,8 +377,65 @@ private struct MessageView: View {
                         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
+                    .hoverEffect(.lift)
+                    // Dragged out (to Files, another app or window): downloaded when dropped.
+                    .onDrag { AttachmentDrag.provider(a, store: model.store) }
                 }
             }
+        }
+    }
+}
+
+/// What can be done with one message of a conversation (its ••• button and long press).
+private struct MessageMenu: View {
+    let model: MailModel
+    let detail: ThreadDetailStore
+    let message: Message
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Section {
+            Button("Reply", systemImage: "arrowshape.turn.up.left") { model.reply(.reply, to: message) }
+            if message.to.count + message.cc.count > 1 {
+                Button("Reply All", systemImage: "arrowshape.turn.up.left.2") { model.reply(.replyAll, to: message) }
+            }
+            Button("Forward", systemImage: "arrowshape.turn.up.right") { model.reply(.forward, to: message) }
+            if Windows.available {
+                Button("Reply in New Window", systemImage: "macwindow.badge.plus") {
+                    openWindow(value: ComposeWindowValue(kind: .reply(mode: .reply, messageId: message.id, threadId: message.threadId)))
+                }
+            }
+        }
+        Section {
+            Button(message.seen ? "Mark as Unread" : "Mark as Read", systemImage: "envelope.badge") {
+                model.act([.messageMarkRead(messageIds: [message.id], read: !message.seen)],
+                          note: message.seen ? String(localized: "Marked as unread") : String(localized: "Marked as read"))
+            }
+            Button(message.flagged ? "Unstar" : "Star", systemImage: "star") {
+                model.act([.messageFlag(messageIds: [message.id], flagged: !message.flagged)],
+                          note: message.flagged ? String(localized: "Unstarred") : String(localized: "Starred"))
+            }
+            Button("Print…", systemImage: "printer") { Printing.print(detail, model: model, only: message.id) }
+            Button("Copy Text", systemImage: "doc.on.doc") { copyText() }
+        }
+        if detail.messages.filter({ !$0.isDraft }).count > 1 {
+            Section {
+                Button("Delete Message", systemImage: "trash", role: .destructive) {
+                    model.act([.messageTrash(messageIds: [message.id])], note: String(localized: "Message moved to Trash"))
+                }
+            }
+        }
+    }
+
+    private func copyText() {
+        Task {
+            if case .loaded = detail.bodies[message.id] {} else { await detail.loadBody(message.id) }
+            var text = message.snippet
+            if case .loaded(let b) = detail.bodies[message.id] {
+                if let t = b.text, !t.isEmpty { text = t } else if let h = b.html { text = ComposeModel.plainText(h) }
+            }
+            UIPasteboard.general.string = text
+            model.toasts.show(String(localized: "Copied"))
         }
     }
 }

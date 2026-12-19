@@ -2,3 +2,6 @@ Postern.xcodeproj/
 build/
 Resources/Info.plist
 NotificationService/Info.plist
+Widgets/
+ShareExtension/Info.plist
+ShareExtension/PosternShare.entitlements
