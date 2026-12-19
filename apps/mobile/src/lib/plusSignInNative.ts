@@ -10,7 +10,7 @@ import { CLIENT_KIND, deviceName } from "@/lib/device";
 import { devicePublicKey, toBase64Url } from "@/lib/deviceKeys";
 import { haptic } from "@/lib/haptics";
 import { createPkce } from "@/lib/pkce";
-import { plusT, uiLanguage } from "@/lib/plusCopy";
+import { getLanguage, t } from "@/lib/i18n";
 import {
   deliverPlusCallback,
   resumePlusSignIn,
@@ -61,19 +61,19 @@ async function openBrowser(url: string) {
 export function plusFailureText(f: PlusSignInFailure): { title: string; detail: string } {
   switch (f.kind) {
     case "denied":
-      return { title: plusT("deniedTitle"), detail: plusT("deniedDetail") };
+      return { title: t("Anmeldung abgebrochen"), detail: t("Du hast Postern auf diesem Gerät nicht zugelassen. Du kannst dich jederzeit erneut anmelden.") };
     case "stateMismatch":
-      return { title: plusT("notFinishedTitle"), detail: plusT("stateMismatchDetail") };
+      return { title: t("Anmeldung nicht abgeschlossen"), detail: t("Die Antwort aus dem Browser passt nicht zu dieser Anfrage. Versuch es noch einmal.") };
     case "badHub":
-      return { title: plusT("notFinishedTitle"), detail: plusT("unknownHubDetail") };
+      return { title: t("Anmeldung nicht abgeschlossen"), detail: t("Die Anmeldung verweist auf einen unbekannten Hub. Versuch es noch einmal.") };
     case "expired":
-      return { title: plusT("notFinishedTitle"), detail: plusT("expiredDetail") };
+      return { title: t("Anmeldung nicht abgeschlossen"), detail: t("Diese Anmeldung ist abgelaufen. Starte sie noch einmal in der App.") };
     case "offline":
-      return { title: plusT("offlineTitle"), detail: plusT("offlineDetail") };
+      return { title: t("Postern+ ist nicht erreichbar"), detail: t("Prüf deine Internetverbindung und versuch es noch einmal.") };
     case "timeout":
-      return { title: plusT("notFinishedTitle"), detail: plusT("timeoutDetail") };
+      return { title: t("Anmeldung nicht abgeschlossen"), detail: t("Der Browser hat nicht rechtzeitig geantwortet. Versuch es noch einmal.") };
     case "other":
-      return { title: plusT("notFinishedTitle"), detail: f.message?.trim() || plusT("otherDetail") };
+      return { title: t("Anmeldung nicht abgeschlossen"), detail: f.message?.trim() || t("Versuch es noch einmal.") };
   }
 }
 
@@ -142,7 +142,7 @@ export function usePlusSignIn() {
           portal: plusPortal(),
           client: CLIENT_KIND as PlusClient,
           deviceName: deviceName(),
-          lang: uiLanguage(),
+          lang: getLanguage(),
           createPkce,
           devicePublicKey: async () => {
             const key = await devicePublicKey();

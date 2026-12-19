@@ -6,7 +6,8 @@ import { Alert, Modal, ScrollView, StyleSheet, View } from "react-native";
 
 import { usePlusDeleteAccount, usePlusStatus } from "@/data/plus";
 import { haptic } from "@/lib/haptics";
-import { formatPlusDate, plusT } from "@/lib/plusCopy";
+import { t } from "@/lib/i18n";
+import { formatPlusDate } from "@/lib/plusDates";
 import { usePalette } from "@/theme/ThemeProvider";
 import { radius, space } from "@/theme/tokens";
 
@@ -18,15 +19,15 @@ import { Button, Field, Row, Section, Text } from "./ui";
 export function plusStatusText(s: PlusStatus): string {
   switch (s.status) {
     case "trial":
-      return s.trialEndsAt ? plusT("statusTrial", [formatPlusDate(s.trialEndsAt)]) : plusT("statusActive");
+      return s.trialEndsAt ? t("Kostenloser Testzeitraum bis {date}", { date: formatPlusDate(s.trialEndsAt) }) : t("Aktiv");
     case "active":
-      return s.periodEndsAt ? plusT("statusActiveRenews", [formatPlusDate(s.periodEndsAt)]) : plusT("statusActive");
+      return s.periodEndsAt ? t("Aktiv, verlängert sich am {date}", { date: formatPlusDate(s.periodEndsAt) }) : t("Aktiv");
     case "past_due":
-      return plusT("statusPastDue");
+      return t("Zahlung ausstehend");
     case "canceled":
-      return s.periodEndsAt ? plusT("statusCanceledOn", [formatPlusDate(s.periodEndsAt)]) : plusT("statusCanceled");
+      return s.periodEndsAt ? t("Endet am {date}", { date: formatPlusDate(s.periodEndsAt) }) : t("Gekündigt");
     case "read_only":
-      return plusT("statusReadOnly");
+      return t("Nur lesen");
   }
 }
 
@@ -53,9 +54,9 @@ export function PlusAccountSection({ onSignOut }: { onSignOut: () => void }) {
     setStepUp(null);
     const date = formatPlusDate(res.deletesAt);
     Alert.alert(
-      plusT(member ? "deletedMemberTitle" : "deletedOwnerTitle"),
-      plusT(member ? "deletedMemberBody" : "deletedOwnerBody", [date]),
-      [{ text: plusT("ok") }],
+      (member ? t("Du hast den Familientarif verlassen") : t("Konto gelöscht")),
+      (member ? t("Dein Benutzer wird bis zum {date} gelöscht. Du bist jetzt abgemeldet.", { date: date }) : t("Dein Hub ist gestoppt, und bis zum {date} wird alles gelöscht. Wir haben dir eine Bestätigung per E-Mail geschickt. Du bist jetzt abgemeldet.", { date: date })),
+      [{ text: t("OK") }],
     );
     onSignOut();
   };
@@ -80,8 +81,8 @@ export function PlusAccountSection({ onSignOut }: { onSignOut: () => void }) {
         return null;
       }
       haptic.error();
-      if (stepUp) return userMessage(err, plusT("otherDetail"));
-      Alert.alert(plusT("deleteErrorTitle"), userMessage(err, plusT("otherDetail")));
+      if (stepUp) return userMessage(err, t("Versuch es noch einmal."));
+      Alert.alert(t("Konto konnte nicht gelöscht werden"), userMessage(err, t("Versuch es noch einmal.")));
       return null;
     } finally {
       setBusy(false);
@@ -90,11 +91,11 @@ export function PlusAccountSection({ onSignOut }: { onSignOut: () => void }) {
 
   const confirmDelete = () => {
     Alert.alert(
-      plusT(member ? "deleteMemberTitle" : "deleteOwnerTitle"),
-      plusT(member ? "deleteMemberBody" : "deleteOwnerBody"),
+      (member ? t("Familientarif verlassen?") : t("Dein Postern+-Konto löschen?")),
+      (member ? t("Dein Benutzer auf diesem Hub wird mit seinen Postfächern und Einstellungen gelöscht. Der Rest der Familie nutzt Postern+ weiter. Deine E-Mails bei deinen Anbietern bleiben unberührt.") : t("Dein Hub wird sofort gestoppt. Deine Postfächer, Einstellungen und die dort gespeicherten E-Mails werden gelöscht, Backups innerhalb von 30 Tagen. Auch Familienmitglieder verlieren den Zugang. Deine E-Mails bei deinen Anbietern, etwa Gmail, bleiben unberührt.")),
       [
-        { text: plusT("cancel"), style: "cancel" },
-        { text: plusT(member ? "deleteMemberButton" : "deleteOwnerButton"), style: "destructive", onPress: () => void attempt({}) },
+        { text: t("Abbrechen"), style: "cancel" },
+        { text: (member ? t("Verlassen") : t("Konto löschen")), style: "destructive", onPress: () => void attempt({}) },
       ],
     );
   };
@@ -108,16 +109,16 @@ export function PlusAccountSection({ onSignOut }: { onSignOut: () => void }) {
       </View>
       <Section
         style={styles.section}
-        footer={status.status === "read_only" ? `${plusT("readOnlyNote")} ${plusT("manageAccountFootnote")}` : plusT("manageAccountFootnote")}
+        footer={status.status === "read_only" ? `${t("Die Synchronisierung ist pausiert. Verwalte dein Konto, um weiterzumachen.")} ${t("Öffnet dein Postern+-Konto im Browser.")}` : t("Öffnet dein Postern+-Konto im Browser.")}
       >
-        <Row title={plusT("plan")} value={plusPlanName(status.plan)} />
-        <Row title={plusT("status")} subtitle={plusStatusText(status)} />
-        {member ? <Row title={plusT("memberRow")} icon="person" iconColor={p.tileGray} /> : null}
-        <Row title={plusT("manageAccount")} icon="openExternal" iconColor={p.tileGray} chevron last onPress={() => openPortal()} />
+        <Row title={t("Tarif")} value={plusPlanName(status.plan)} />
+        <Row title={t("Status")} subtitle={plusStatusText(status)} />
+        {member ? <Row title={t("Mitglied eines Familientarifs")} icon="person" iconColor={p.tileGray} /> : null}
+        <Row title={t("Konto verwalten")} icon="openExternal" iconColor={p.tileGray} chevron last onPress={() => openPortal()} />
       </Section>
       <Section>
         <Row
-          title={plusT(member ? "leaveFamilyPlan" : "deleteAccount")}
+          title={(member ? t("Familientarif verlassen") : t("Konto löschen"))}
           icon="trash"
           iconColor={p.danger}
           destructive
@@ -170,7 +171,7 @@ function StepUpSheet({
     }
   };
 
-  const message = need === "password" ? plusT("stepUpPassword") : need === "code" ? plusT("stepUpCode") : plusT("stepUpBrowser");
+  const message = need === "password" ? t("Gib dein Passwort ein, um fortzufahren.") : need === "code" ? t("Gib einen Code aus deiner Authenticator-App ein oder schließ den Vorgang im Browser ab.") : t("Schließ das Löschen deines Kontos im Browser ab.");
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onCancel}>
       <ScrollView
@@ -184,7 +185,7 @@ function StepUpSheet({
             <Icon name="shield" size={28} color={p.danger} />
           </View>
           <Text variant="title2" style={styles.center} accessibilityRole="header">
-            {plusT("stepUpTitle")}
+            {t("Bestätige, dass du es bist")}
           </Text>
           <Text variant="body" tone="secondary" style={styles.center}>
             {message}
@@ -195,7 +196,7 @@ function StepUpSheet({
             <>
               <Field
                 key={need}
-                label={need === "password" ? plusT("passwordField") : plusT("codeField")}
+                label={need === "password" ? t("Passwort") : t("2FA-Code")}
                 value={value}
                 onChangeText={(t) => {
                   setValue(t);
@@ -212,13 +213,13 @@ function StepUpSheet({
                 autoFocus
                 error={error}
               />
-              <Button title={plusT("confirm")} destructive loading={busy} disabled={!value.trim()} onPress={() => void submit()} />
+              <Button title={t("Bestätigen")} destructive loading={busy} disabled={!value.trim()} onPress={() => void submit()} />
             </>
           )}
           {need === "password" ? null : (
-            <Button title={plusT("continueInBrowser")} icon="openExternal" kind={need === "browser" ? "filled" : "tinted"} disabled={busy} onPress={onBrowser} />
+            <Button title={t("Im Browser fortfahren")} icon="openExternal" kind={need === "browser" ? "filled" : "tinted"} disabled={busy} onPress={onBrowser} />
           )}
-          <Button title={plusT("cancel")} kind="plain" disabled={busy} onPress={onCancel} />
+          <Button title={t("Abbrechen")} kind="plain" disabled={busy} onPress={onCancel} />
         </View>
       </ScrollView>
     </Modal>

@@ -12,7 +12,6 @@ import { useSession } from "@/data/ClientProvider";
 import { CONNECT_DEVICE_PATH } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
 import { t } from "@/lib/i18n";
-import { plusT } from "@/lib/plusCopy";
 import { usePlusSignIn } from "@/lib/plusSignInNative";
 import { usePalette } from "@/theme/ThemeProvider";
 import { motion, radius, space } from "@/theme/tokens";
@@ -90,32 +89,32 @@ export default function Welcome() {
             accessible
             accessibilityRole="progressbar"
             accessibilityLiveRegion="polite"
-            accessibilityLabel={plus.phase === "waiting" ? plusT("waitingForBrowser") : plusT("settingUpMail")}
+            accessibilityLabel={plus.phase === "waiting" ? t("Warte auf deine Anmeldung im Browser …") : t("Deine E-Mails werden eingerichtet …")}
           >
             <ActivityIndicator color={p.textSecondary} />
             <Text variant="body" tone="secondary" style={styles.center}>
-              {plus.phase === "waiting" ? plusT("waitingForBrowser") : plusT("settingUpMail")}
+              {plus.phase === "waiting" ? t("Warte auf deine Anmeldung im Browser …") : t("Deine E-Mails werden eingerichtet …")}
             </Text>
           </View>
-          {plus.phase === "waiting" ? <Button title={plusT("cancel")} kind="plain" onPress={plus.cancel} /> : null}
+          {plus.phase === "waiting" ? <Button title={t("Abbrechen")} kind="plain" onPress={plus.cancel} /> : null}
         </View>
       ) : (
         <View style={styles.actions}>
           <Animated.View entering={reduced ? undefined : enter(0)} style={styles.plus}>
             <PlusButton onPress={() => void plus.start()} />
             <Text variant="footnote" tone="secondary" style={styles.center}>
-              {plusT("plusSubtitle")}
+              {t("Wir hosten deinen Hub. Melde dich im Browser an.")}
             </Text>
           </Animated.View>
           <Animated.View entering={reduced ? undefined : enter(1)} style={styles.separator} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
             <View style={[styles.rule, { backgroundColor: p.separator }]} />
             <Text variant="footnote" tone="secondary">
-              {plusT("or")}
+              {t("oder")}
             </Text>
             <View style={[styles.rule, { backgroundColor: p.separator }]} />
           </Animated.View>
           <Animated.View entering={reduced ? undefined : enter(2)}>
-            <Button title={plusT("useOwnHub")} icon="server" kind="tinted" onPress={() => router.push("/connect/hub")} />
+            <Button title={t("Eigenen Hub verwenden")} icon="server" kind="tinted" onPress={() => router.push("/connect/hub")} />
           </Animated.View>
           <Animated.View entering={reduced ? undefined : enter(3)}>
             <Button
@@ -156,11 +155,11 @@ function PlusButton({ onPress }: { onPress: () => void }) {
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={plusT("continueWithPlus")}
+      accessibilityLabel={t("Weiter mit Postern+")}
       contentStyle={[styles.plusButton, { backgroundColor: p.text }]}
     >
       <Text variant="headline" style={{ color: p.groupedBackground }} maxFontSizeMultiplier={CHROME_MAX_SCALE} numberOfLines={1}>
-        {plusT("continueWith")}{" "}
+        {t("Weiter mit")}{" "}
         <PlusWordmark variant="headline" color={p.groupedBackground} on={inverse} maxFontSizeMultiplier={CHROME_MAX_SCALE} />
       </Text>
     </PressableScale>
