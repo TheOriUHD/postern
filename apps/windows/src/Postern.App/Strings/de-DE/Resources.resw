@@ -1060,6 +1060,30 @@
   <data name="Captured_Title" xml:space="preserve">
     <value>Aufgefangene Mails</value>
   </data>
+  <data name="Cleanup_Button" xml:space="preserve">
+    <value>In den Papierkorb</value>
+  </data>
+  <data name="Cleanup_Confirm_One" xml:space="preserve">
+    <value>{0} Nachricht in den Papierkorb legen? Ihr Text ist in einer späteren Nachricht zitiert.</value>
+  </data>
+  <data name="Cleanup_Confirm_Other" xml:space="preserve">
+    <value>{0} Nachrichten in den Papierkorb legen? Ihr Text ist in späteren Nachrichten zitiert.</value>
+  </data>
+  <data name="Cleanup_Done_One" xml:space="preserve">
+    <value>{0} Nachricht in den Papierkorb gelegt.</value>
+  </data>
+  <data name="Cleanup_Done_Other" xml:space="preserve">
+    <value>{0} Nachrichten in den Papierkorb gelegt.</value>
+  </data>
+  <data name="Cleanup_Menu" xml:space="preserve">
+    <value>Unterhaltung aufräumen</value>
+  </data>
+  <data name="Cleanup_Nothing" xml:space="preserve">
+    <value>Nichts aufzuräumen – jede Nachricht enthält Text, der später nicht zitiert wird.</value>
+  </data>
+  <data name="Cleanup_Title" xml:space="preserve">
+    <value>Unterhaltung aufräumen</value>
+  </data>
   <data name="Cloud_AllowDrive" xml:space="preserve">
     <value>Google-Drive-Links erlauben…</value>
   </data>
@@ -3672,6 +3696,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Notif_Title" xml:space="preserve">
     <value>Benachrichtigungen</value>
   </data>
+  <data name="Nudge_Dismiss" xml:space="preserve">
+    <value>Ausblenden</value>
+  </data>
+  <data name="Nudge_Remind" xml:space="preserve">
+    <value>Erinnere mich…</value>
+  </data>
   <data name="Nudge_SentDaysAgo_One" xml:space="preserve">
     <value>Vor {0} Tag gesendet</value>
   </data>
@@ -3683,6 +3713,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Nudge_SentYesterday" xml:space="preserve">
     <value>Gestern gesendet</value>
+  </data>
+  <data name="Nudge_ShowAll" xml:space="preserve">
+    <value>Alle {0} anzeigen</value>
+  </data>
+  <data name="Nudge_Title" xml:space="preserve">
+    <value>Noch keine Antwort</value>
   </data>
   <data name="Onboarding_BadAddressDetail" xml:space="preserve">
     <value>Gib die Adresse deines Hubs so ein, wie du ihn im Browser öffnest, zum Beispiel mail.example.com.</value>
@@ -3831,6 +3867,57 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="PairApprove_WrongPassword" xml:space="preserve">
     <value>Dieses Passwort ist falsch.</value>
   </data>
+  <data name="Person_Addresses" xml:space="preserve">
+    <value>E-Mail-Adressen</value>
+  </data>
+  <data name="Person_Birthday" xml:space="preserve">
+    <value>Geburtstag</value>
+  </data>
+  <data name="Person_Block" xml:space="preserve">
+    <value>Blockieren</value>
+  </data>
+  <data name="Person_Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="Person_Copy" xml:space="preserve">
+    <value>{0} kopieren</value>
+  </data>
+  <data name="Person_FileFromThem" xml:space="preserve">
+    <value>Von dieser Person gesendet</value>
+  </data>
+  <data name="Person_FileFromYou" xml:space="preserve">
+    <value>Von dir gesendet</value>
+  </data>
+  <data name="Person_Files" xml:space="preserve">
+    <value>Letzte Dateien</value>
+  </data>
+  <data name="Person_IsVip" xml:space="preserve">
+    <value>VIP</value>
+  </data>
+  <data name="Person_LoadFailed" xml:space="preserve">
+    <value>Nicht alles zu dieser Person konnte geladen werden: {0}</value>
+  </data>
+  <data name="Person_NewMessage" xml:space="preserve">
+    <value>Neue Nachricht</value>
+  </data>
+  <data name="Person_OpenGoogle" xml:space="preserve">
+    <value>In Google Kontakte öffnen</value>
+  </data>
+  <data name="Person_OpenOutlook" xml:space="preserve">
+    <value>In Outlook öffnen</value>
+  </data>
+  <data name="Person_Phones" xml:space="preserve">
+    <value>Telefon</value>
+  </data>
+  <data name="Person_Postal" xml:space="preserve">
+    <value>Adresse</value>
+  </data>
+  <data name="Person_Recent" xml:space="preserve">
+    <value>Letzte Unterhaltungen</value>
+  </data>
+  <data name="Person_ShowCardTip" xml:space="preserve">
+    <value>Klicken für die Kontaktkarte</value>
+  </data>
   <data name="Person_SourceCardDav" xml:space="preserve">
     <value>Aus CardDAV</value>
   </data>
@@ -3842,6 +3929,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Person_SourceMicrosoft" xml:space="preserve">
     <value>Aus deinen Microsoft-Kontakten</value>
+  </data>
+  <data name="Person_Vip" xml:space="preserve">
+    <value>VIP</value>
+  </data>
+  <data name="Person_WriteTo" xml:space="preserve">
+    <value>An {0} schreiben</value>
   </data>
   <data name="Plus_ContinueButton" xml:space="preserve">
     <value>Weiter mit Postern+</value>
@@ -4062,11 +4155,26 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Provider_OtherExamples" xml:space="preserve">
     <value>Fastmail, Yahoo, jedes IMAP-Postfach</value>
   </data>
+  <data name="Reaction_Hint" xml:space="preserve">
+    <value>Gmail zeigt das als Reaktion, andere Apps als kurze E-Mail.</value>
+  </data>
   <data name="Reaction_Others_One" xml:space="preserve">
     <value>{0} weitere Person</value>
   </data>
   <data name="Reaction_Others_Other" xml:space="preserve">
     <value>{0} weitere Personen</value>
+  </data>
+  <data name="Reaction_React" xml:space="preserve">
+    <value>Reagieren</value>
+  </data>
+  <data name="Reaction_ReactWith" xml:space="preserve">
+    <value>Mit {0} reagieren</value>
+  </data>
+  <data name="Reaction_Sent" xml:space="preserve">
+    <value>Reaktion {0} gesendet.</value>
+  </data>
+  <data name="Reaction_TakenBack" xml:space="preserve">
+    <value>Reaktion nicht gesendet.</value>
   </data>
   <data name="Reaction_You" xml:space="preserve">
     <value>du</value>
@@ -4211,6 +4319,21 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="Reading_UndoDesc" xml:space="preserve">
     <value>Wie lange du Zeit hast, eine E-Mail zurückzuholen.</value>
+  </data>
+  <data name="Receipt_Asked" xml:space="preserve">
+    <value>{0} bittet um eine Lesebestätigung.</value>
+  </data>
+  <data name="Receipt_Declined" xml:space="preserve">
+    <value>Keine Lesebestätigung gesendet.</value>
+  </data>
+  <data name="Receipt_DontSend" xml:space="preserve">
+    <value>Nicht senden</value>
+  </data>
+  <data name="Receipt_Send" xml:space="preserve">
+    <value>Bestätigung senden</value>
+  </data>
+  <data name="Receipt_Sent" xml:space="preserve">
+    <value>Lesebestätigung gesendet.</value>
   </data>
   <data name="Reconnect_ApiToken" xml:space="preserve">
     <value>API-Token</value>

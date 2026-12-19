@@ -1080,6 +1080,30 @@
   <data name="Captured_Title" xml:space="preserve">
     <value>Captured mail</value>
   </data>
+  <data name="Cleanup_Button" xml:space="preserve">
+    <value>Move to Trash</value>
+  </data>
+  <data name="Cleanup_Confirm_One" xml:space="preserve">
+    <value>Move {0} message to Trash? Its text is quoted in a later message.</value>
+  </data>
+  <data name="Cleanup_Confirm_Other" xml:space="preserve">
+    <value>Move {0} messages to Trash? Their text is quoted in later messages.</value>
+  </data>
+  <data name="Cleanup_Done_One" xml:space="preserve">
+    <value>{0} message moved to Trash.</value>
+  </data>
+  <data name="Cleanup_Done_Other" xml:space="preserve">
+    <value>{0} messages moved to Trash.</value>
+  </data>
+  <data name="Cleanup_Menu" xml:space="preserve">
+    <value>Clean up conversation</value>
+  </data>
+  <data name="Cleanup_Nothing" xml:space="preserve">
+    <value>Nothing to clean up — every message has text that isn't quoted later.</value>
+  </data>
+  <data name="Cleanup_Title" xml:space="preserve">
+    <value>Clean up conversation</value>
+  </data>
   <data name="Cloud_AllowDrive" xml:space="preserve">
     <value>Allow Google Drive links…</value>
   </data>
@@ -3773,6 +3797,12 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Notif_Title" xml:space="preserve">
     <value>Notifications</value>
   </data>
+  <data name="Nudge_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Nudge_Remind" xml:space="preserve">
+    <value>Remind me…</value>
+  </data>
   <data name="Nudge_SentDaysAgo_One" xml:space="preserve">
     <value>Sent {0} day ago</value>
   </data>
@@ -3784,6 +3814,12 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Nudge_SentYesterday" xml:space="preserve">
     <value>Sent yesterday</value>
+  </data>
+  <data name="Nudge_ShowAll" xml:space="preserve">
+    <value>Show all {0}</value>
+  </data>
+  <data name="Nudge_Title" xml:space="preserve">
+    <value>No reply yet</value>
   </data>
   <data name="Onboarding_BadAddressDetail" xml:space="preserve">
     <value>Enter your Hub's address as you open it in the browser, for example mail.example.com.</value>
@@ -3934,6 +3970,57 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="PairApprove_WrongPassword" xml:space="preserve">
     <value>That password isn't right.</value>
   </data>
+  <data name="Person_Addresses" xml:space="preserve">
+    <value>Email addresses</value>
+  </data>
+  <data name="Person_Birthday" xml:space="preserve">
+    <value>Birthday</value>
+  </data>
+  <data name="Person_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="Person_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Person_Copy" xml:space="preserve">
+    <value>Copy {0}</value>
+  </data>
+  <data name="Person_FileFromThem" xml:space="preserve">
+    <value>They sent this</value>
+  </data>
+  <data name="Person_FileFromYou" xml:space="preserve">
+    <value>You sent this</value>
+  </data>
+  <data name="Person_Files" xml:space="preserve">
+    <value>Recent files</value>
+  </data>
+  <data name="Person_IsVip" xml:space="preserve">
+    <value>VIP</value>
+  </data>
+  <data name="Person_LoadFailed" xml:space="preserve">
+    <value>Couldn't load everything about this person: {0}</value>
+  </data>
+  <data name="Person_NewMessage" xml:space="preserve">
+    <value>New message</value>
+  </data>
+  <data name="Person_OpenGoogle" xml:space="preserve">
+    <value>Open in Google Contacts</value>
+  </data>
+  <data name="Person_OpenOutlook" xml:space="preserve">
+    <value>Open in Outlook</value>
+  </data>
+  <data name="Person_Phones" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="Person_Postal" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Person_Recent" xml:space="preserve">
+    <value>Recent conversations</value>
+  </data>
+  <data name="Person_ShowCardTip" xml:space="preserve">
+    <value>Click for the contact card</value>
+  </data>
   <data name="Person_SourceCardDav" xml:space="preserve">
     <value>From CardDAV</value>
   </data>
@@ -3945,6 +4032,12 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Person_SourceMicrosoft" xml:space="preserve">
     <value>From your Microsoft contacts</value>
+  </data>
+  <data name="Person_Vip" xml:space="preserve">
+    <value>VIP</value>
+  </data>
+  <data name="Person_WriteTo" xml:space="preserve">
+    <value>Write to {0}</value>
   </data>
   <data name="Plus_ContinueButton" xml:space="preserve">
     <value>Continue with Postern+</value>
@@ -4165,11 +4258,26 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="Provider_OtherExamples" xml:space="preserve">
     <value>Fastmail, Yahoo, any IMAP</value>
   </data>
+  <data name="Reaction_Hint" xml:space="preserve">
+    <value>Gmail shows this as a reaction; other apps show a short email.</value>
+  </data>
   <data name="Reaction_Others_One" xml:space="preserve">
     <value>{0} other</value>
   </data>
   <data name="Reaction_Others_Other" xml:space="preserve">
     <value>{0} others</value>
+  </data>
+  <data name="Reaction_React" xml:space="preserve">
+    <value>React</value>
+  </data>
+  <data name="Reaction_ReactWith" xml:space="preserve">
+    <value>React with {0}</value>
+  </data>
+  <data name="Reaction_Sent" xml:space="preserve">
+    <value>Reaction {0} sent.</value>
+  </data>
+  <data name="Reaction_TakenBack" xml:space="preserve">
+    <value>Reaction not sent.</value>
   </data>
   <data name="Reaction_You" xml:space="preserve">
     <value>you</value>
@@ -4314,6 +4422,21 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Reading_UndoDesc" xml:space="preserve">
     <value>How long you have to take a message back.</value>
+  </data>
+  <data name="Receipt_Asked" xml:space="preserve">
+    <value>{0} asked for a read receipt.</value>
+  </data>
+  <data name="Receipt_Declined" xml:space="preserve">
+    <value>No read receipt sent.</value>
+  </data>
+  <data name="Receipt_DontSend" xml:space="preserve">
+    <value>Don't send</value>
+  </data>
+  <data name="Receipt_Send" xml:space="preserve">
+    <value>Send receipt</value>
+  </data>
+  <data name="Receipt_Sent" xml:space="preserve">
+    <value>Read receipt sent.</value>
   </data>
   <data name="Reconnect_ApiToken" xml:space="preserve">
     <value>API token</value>

@@ -577,7 +577,7 @@ public sealed partial class MailPage
             if (ComposeWindow.BringForward(_s, draft)) return;
             r = new ComposeRequest("draft", DraftId: draft, ThreadId: d.Thread.Id);
         }
-        else if (d.Messages.LastOrDefault(m => !m.IsDraft) is { } last) r = new ComposeRequest(mode, MessageId: last.Id, ThreadId: d.Thread.Id);
+        else if (d.Messages.LastOrDefault(m => !m.IsDraft && m.IsReaction != true) is { } last) r = new ComposeRequest(mode, MessageId: last.Id, ThreadId: d.Thread.Id);
         else return;
         ReplyBar.Visibility = Visibility.Collapsed;
         InlineHost.Visibility = Visibility.Visible;
