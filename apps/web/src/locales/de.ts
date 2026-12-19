@@ -1880,4 +1880,8 @@ export const de: Record<string, string> = {
   "Enter your encryption password to unlock it.": "Gib dein Verschlüsselungspasswort ein, um sie zu entsperren.",
   "Unlock it with your encryption password to see your mail.": "Entsperre sie mit deinem Verschlüsselungspasswort, um deine Mails zu sehen.",
   "Mail is locked": "Mails gesperrt",
+  "That isn't your encryption password. It's the one you chose when your Hub was set up, not the password you sign in to Postern+ with.": "Das ist nicht dein Verschlüsselungspasswort. Gemeint ist das Passwort, das du beim Einrichten deines Hubs gewählt hast, nicht das Passwort für die Anmeldung bei Postern+.",
+  "Forgot it?": "Vergessen?",
+  "Reset it with your recovery key": "Mit deinem Wiederherstellungsschlüssel zurücksetzen",
+  "Couldn't reach your Hub. Check your connection and try again.": "Dein Hub ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.",
 };

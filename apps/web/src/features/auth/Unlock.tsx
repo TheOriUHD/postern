@@ -1,9 +1,12 @@
-import { ApiError } from "@postern/core";
+import { ApiError, WrongKeyError } from "@postern/core";
 import { Lock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktop } from "../../app/client";
 import { useMC, useSession } from "../../app/session";
 import { ui } from "../../app/ui";
+import { openExternal } from "../../app/client";
+import { usePlusStatus } from "../plus/PlusAccount";
+import { plusEncryptionPageUrl } from "../plus/model";
 import { Dialog, Spinner } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -83,6 +86,14 @@ export function UnlockGate() {
     await mc.api.request("POST", "/engine/unlock", { body: { password: pw } });
   };
 
+  const hosted = !!hub?.hosted;
+  const plus = usePlusStatus();
+  // A password that doesn't open the key: say so in words, never the crypto library's message.
+  const wrongPassword = () =>
+    hosted
+      ? t("That isn't your encryption password. It's the one you chose when your Hub was set up, not the password you sign in to Postern+ with.")
+      : t("That password doesn't unlock your data.");
+
   const unlock = async () => {
     setBusy(true);
     setError(null);
@@ -93,7 +104,9 @@ export function UnlockGate() {
       setPw("");
       mc.sync.markUnlocked();
     } catch (e) {
-      setError(e instanceof ApiError ? (e.status === 403 ? t("That password doesn't unlock your data.") : e.message) : e instanceof Error && e.message ? e.message : t("That password doesn't unlock your data."));
+      if (e instanceof WrongKeyError || (e instanceof ApiError && e.status === 403)) setError(wrongPassword());
+      else if (e instanceof ApiError) setError(e.isNetwork ? t("Couldn't reach your Hub. Check your connection and try again.") : e.message);
+      else setError(e instanceof Error && e.message && !/key|decrypt|cipher/i.test(e.message) ? e.message : wrongPassword());
     } finally {
       setBusy(false);
     }
@@ -118,14 +131,35 @@ export function UnlockGate() {
         </>
       }
     >
-      {error && (
-        <p className="error-text" role="alert">
-          {error}
-        </p>
-      )}
       <div className="field">
         <label htmlFor="unlock-pw">{hub?.hosted ? t("Encryption password") : t("Password")}</label>
-        <input id="unlock-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
+        <input
+          id="unlock-pw"
+          className="input"
+          type="password"
+          value={pw}
+          onChange={(e) => {
+            setPw(e.target.value);
+            if (error) setError(null);
+          }}
+          autoComplete="current-password"
+          autoFocus
+          aria-invalid={!!error}
+          aria-describedby={error ? "unlock-error" : undefined}
+        />
+        {error && (
+          <p className="error-text" id="unlock-error" role="alert">
+            {error}
+          </p>
+        )}
+        {hosted && plus?.portalUrl && (
+          <p className="hint">
+            {t("Forgot it?")}{" "}
+            <button type="button" className="link-btn" onClick={() => openExternal(plusEncryptionPageUrl(plus))}>
+              {t("Reset it with your recovery key")}
+            </button>
+          </p>
+        )}
       </div>
     </Dialog>
   );

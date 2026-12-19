@@ -77,6 +77,11 @@ export function plusRows(s: PlusStatus): { label: string; value: string; note?: 
   return rows;
 }
 
+/** The portal page where a forgotten encryption password is reset with the recovery key. */
+export function plusEncryptionPageUrl(s: Pick<PlusStatus, "portalUrl">): string {
+  return new URL("/encryption", plusPortalUrl(s.portalUrl)).toString();
+}
+
 /** The portal page where an account deletion can be finished in the browser. */
 export function plusDeletePageUrl(s: Pick<PlusStatus, "portalUrl">): string {
   return new URL("/delete", plusPortalUrl(s.portalUrl)).toString();
