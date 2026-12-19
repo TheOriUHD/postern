@@ -278,6 +278,9 @@ public sealed class ThreadCollection : ObservableCollection<ThreadItem>, ISuppor
     /// <summary>Every conversation of the view is loaded.</summary>
     public bool Complete => Loaded && _next is null && LoadMoreError is null;
 
+    /// <summary>Another page can be asked for (now or once the one on its way has come).</summary>
+    public bool CanLoadMore => Loaded && _next is not null && LoadMoreError is null;
+
     public bool HasMoreItems => Loaded && _next is not null && !_loading && LoadMoreError is null;
 
     /// <summary>The conversations, without the section headers.</summary>

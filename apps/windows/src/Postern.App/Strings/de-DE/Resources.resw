@@ -2290,6 +2290,18 @@
   <data name="MailBulk_SelectConversations" xml:space="preserve">
     <value>Unterhaltungen auswählen</value>
   </data>
+  <data name="MailBulk_AllN" xml:space="preserve">
+    <value>Alle {0}</value>
+  </data>
+  <data name="MailSelect_First" xml:space="preserve">
+    <value>Die ersten auswählen</value>
+  </data>
+  <data name="MailSelect_Visible" xml:space="preserve">
+    <value>Sichtbare auswählen</value>
+  </data>
+  <data name="MailSelect_All" xml:space="preserve">
+    <value>Alle auswählen</value>
+  </data>
   <data name="MailBulk_Selected" xml:space="preserve">
     <value>{0} ausgewählt</value>
   </data>
@@ -3023,7 +3035,7 @@
     <value>Alle Anhänge in einem Ordner speichern</value>
   </data>
   <data name="MailPage_SelectButton.AutomationProperties.Name" xml:space="preserve">
-    <value>Unterhaltungen auswählen</value>
+    <value>Auswählen</value>
   </data>
   <data name="MailPage_SelectButton.ToolTipService.ToolTip" xml:space="preserve">
     <value>Unterhaltungen auswählen</value>

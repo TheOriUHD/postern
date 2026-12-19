@@ -2391,6 +2391,18 @@
   <data name="MailBulk_SelectConversations" xml:space="preserve">
     <value>Select conversations</value>
   </data>
+  <data name="MailBulk_AllN" xml:space="preserve">
+    <value>All {0}</value>
+  </data>
+  <data name="MailSelect_First" xml:space="preserve">
+    <value>Select the first</value>
+  </data>
+  <data name="MailSelect_Visible" xml:space="preserve">
+    <value>Select visible</value>
+  </data>
+  <data name="MailSelect_All" xml:space="preserve">
+    <value>Select all</value>
+  </data>
   <data name="MailBulk_Selected" xml:space="preserve">
     <value>{0} selected</value>
   </data>
@@ -2986,10 +2998,10 @@
     <value>Loading the message</value>
   </data>
   <data name="MailPage_ClearSelection.AutomationProperties.Name" xml:space="preserve">
-    <value>Clear the selection</value>
+    <value>Clear selection</value>
   </data>
   <data name="MailPage_ClearSelection.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Clear the selection (Esc)</value>
+    <value>Clear selection (Esc)</value>
   </data>
   <data name="MailPage_DraftText.Text" xml:space="preserve">
     <value>Draft</value>
@@ -3124,7 +3136,7 @@
     <value>Save every attachment into a folder</value>
   </data>
   <data name="MailPage_SelectButton.AutomationProperties.Name" xml:space="preserve">
-    <value>Select conversations</value>
+    <value>Select</value>
   </data>
   <data name="MailPage_SelectButton.ToolTipService.ToolTip" xml:space="preserve">
     <value>Select conversations</value>

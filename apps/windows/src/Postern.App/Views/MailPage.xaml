@@ -473,37 +473,51 @@
                     <TextBlock x:Name="ListTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ListTitle" />
                     <TextBlock x:Name="ListSubtitle" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <Button Grid.Column="1" x:Name="SelectButton" Click="OnSelectMode" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
-                        x:Uid="MailPage_SelectButton" AutomationProperties.AutomationId="SelectButton">
-                    <FontIcon Glyph="&#xE762;" FontSize="14" />
-                </Button>
-                <Button Grid.Column="2" x:Name="RefreshButton" Click="OnRefresh" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                <Button Grid.Column="1" x:Name="RefreshButton" Click="OnRefresh" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
                         x:Uid="MailPage_RefreshButton" AutomationProperties.AutomationId="RefreshButton">
                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                </Button>
+                <!-- Select the first 10/25/50/100, the visible ones, or all (web ThreadList select-all, Mac SelectMenu).
+                     While several are selected the bulk header's X sits right here. -->
+                <Button Grid.Column="2" x:Name="SelectButton" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,5,6,6"
+                        x:Uid="MailPage_SelectButton" AutomationProperties.AutomationId="SelectButton">
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="SelectMenu" Placement="BottomEdgeAlignedRight" Opening="OnSelectMenuOpening" Closed="OnSelectMenuClosed" />
+                    </Button.Flyout>
+                    <Grid>
+                        <StackPanel x:Name="SelectButtonIcon" Orientation="Horizontal" Spacing="3">
+                            <FontIcon Glyph="&#xE762;" FontSize="14" />
+                            <FontIcon Glyph="&#xE70D;" FontSize="8" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ProgressRing x:Name="SelectButtonRing" Width="14" Height="14" IsActive="False" Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="SelectAllBusy" />
+                    </Grid>
                 </Button>
             </Grid>
             <InfoBar x:Name="FailedBanner" Grid.Row="1" VerticalAlignment="Top" Margin="8,0,8,0" IsOpen="False" IsClosable="True" Severity="Error"
                      AutomationProperties.AutomationId="FailedBanner" Canvas.ZIndex="2">
                 <InfoBar.ActionButton><Button x:Uid="MailPage_ReviewButton" Click="OnReviewFailed" /></InfoBar.ActionButton>
             </InfoBar>
-            <Grid x:Name="BulkHeader" Padding="8,6,4,6" ColumnSpacing="4" Visibility="Collapsed" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+            <!-- While several are selected (web BulkBar, Mac SelectionBar): the actions on the left; "All N", the count
+                 and the X on the right, the X where the select button was. -->
+            <Grid x:Name="BulkHeader" Padding="4,4,8,4" ColumnSpacing="6" Visibility="Collapsed" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                  AutomationProperties.AutomationId="BulkHeader">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <Button Click="OnClearSelection" Background="Transparent" BorderThickness="0" x:Uid="MailPage_ClearSelection" AutomationProperties.AutomationId="ClearSelection">
-                        <FontIcon Glyph="&#xE711;" FontSize="12" />
-                    </Button>
-                    <!-- The count with "Select all N" under it, so the actions keep their room in a narrow list. -->
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="BulkCount" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.AutomationId="BulkCount" />
-                        <HyperlinkButton x:Name="BulkSelectAll" Visibility="Collapsed" Padding="0" Margin="0,-1,0,0" FontSize="12" Click="OnBulkSelectAll"
-                                         AutomationProperties.AutomationId="BulkSelectAll" />
-                    </StackPanel>
-                </StackPanel>
-                <CommandBar x:Name="BulkBar" Grid.Column="1" DefaultLabelPosition="Collapsed" HorizontalAlignment="Right" OverflowButtonVisibility="Auto"
-                            AutomationProperties.AutomationId="BulkBar" />
+                <CommandBar x:Name="BulkBar" DefaultLabelPosition="Collapsed" HorizontalAlignment="Left" OverflowButtonVisibility="Auto"
+                            Background="Transparent" AutomationProperties.AutomationId="BulkBar" />
+                <HyperlinkButton x:Name="BulkSelectAll" Grid.Column="1" Visibility="Collapsed" Padding="4,2" VerticalAlignment="Center" Click="OnBulkSelectAll"
+                                 AutomationProperties.AutomationId="BulkSelectAll" />
+                <TextBlock x:Name="BulkCount" Grid.Column="2" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"
+                           AutomationProperties.AutomationId="BulkCount" />
+                <Button Grid.Column="3" Click="OnClearSelection" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="8,5,8,6"
+                        x:Uid="MailPage_ClearSelection" AutomationProperties.AutomationId="ClearSelection">
+                    <FontIcon Glyph="&#xE711;" FontSize="14" />
+                </Button>
             </Grid>
             <ListView x:Name="ThreadList" Grid.Row="1" SelectionMode="Extended"
                       SelectionChanged="OnThreadSelectionChanged" IncrementalLoadingTrigger="Edge" DataFetchSize="2"

@@ -22,9 +22,9 @@ Notes that apply to every item:
 
 | Section | [x] | [~] | [ ] | [-] |
 |---|---|---|---|---|
-| 1. Mail list and navigation | 45 | 48 | 0 | 0 |
+| 1. Mail list and navigation | 46 | 47 | 0 | 0 |
 | 2. Thread and message actions | 61 | 33 | 1 | 0 |
-| 3. Selection, bulk, undo | 17 | 17 | 0 | 0 |
+| 3. Selection, bulk, undo | 18 | 16 | 0 | 0 |
 | 4. Compose | 29 | 58 | 0 | 0 |
 | 5. Search | 7 | 33 | 0 | 0 |
 | 6. Palette and shortcuts | 8 | 57 | 0 | 0 |
@@ -89,7 +89,7 @@ How the markers were checked:
 
 - [x] List title and subtitle ("n unread", "n conversations", "n results", "n+ results" for search) — features/mail/ThreadList.tsx — GET /counts, GET /threads — "Inbox · 11 unread", "Drafts · 18 drafts" (screenshots); search counts by code
 - [x] Refresh button: checks for new mail (spinner after 300 ms, error "Couldn't check for new mail.") — features/mail/ThreadList.tsx, core:client.ts (`checkMail`, `refresh`) — POST /mailboxes/check {mailboxId?} — clicked by every test that waits for new mail
-- [~] Select-all checkbox in the header — features/mail/ThreadList.tsx — client-side — Select mode button (checkboxes) plus Ctrl+A instead of a header checkbox; verified in MultiSelect
+- [x] Select menu in the header (Select the first 10/25/50/100, Select visible, Select all) — features/mail/ThreadList.tsx — client-side, GET /threads pages — the select button (far right of the list header) opens a MenuFlyout; "the first n" and "all" load more pages first (up to 20 / 100 pages, spinner in the button meanwhile); paging and row ranges in Core ListModel (LoadUntil, IndexRanges, FullyVisible tests); verified in MultiSelect and List_ShiftXExtendsTheSelectionAndSelectAll (select-menu, select-menu-first, select-first-10)
 - [~] Failed-sends banner "n message couldn't be sent. Review" linking to Scheduled — features/mail/ThreadList.tsx — GET /outbox — "Review" banner; no failed send in the tests
 - [x] Mailbox filter chip "Only {email}" with clear — features/mail/ThreadList.tsx — client-side, `mailbox` query parameter — "Only {email}" chip from the spectrum or a sidebar mailbox, clears with one click (List_MailboxFilterChipAndUnreadSpectrum, list-filter-chip-*)
 - [x] Unread spectrum by mailbox (inbox, no split, more than one mailbox) — features/mail/ThreadList.tsx — GET /counts — bands weighted by unread (min 4 %), legend names from ListModel.SpectrumNames, click filters (List_MailboxFilterChipAndUnreadSpectrum, list-spectrum-*; Core ListAndHighlightTests)
@@ -299,7 +299,7 @@ How the markers were checked:
 - [~] Shift+click extends the selection from the anchor (`extendSelection`) — features/mail/ThreadList.tsx, lib/ui.ts — client-side — ListView extended selection
 - [x] Shift+X extends the selection by key — lib/shortcuts.ts — client-side — Shift + the select key extends from the anchor (List_ShiftXExtendsTheSelectionAndSelectAll; Core ExtendSelection test)
 - [~] Gutter checkbox per row — features/mail/ThreadRow.tsx — client-side — Select mode shows a checkbox on every row (verified)
-- [~] Select-all checkbox in the header: selects loaded rows — features/mail/ThreadList.tsx — client-side — Ctrl+A in Select mode (verified)
+- [x] Select menu: the first n, visible, all — features/mail/ThreadList.tsx — client-side — header select menu, plus Ctrl+A for the loaded rows (List_ShiftXExtendsTheSelectionAndSelectAll, MultiSelect)
 - [x] x toggles selection of the focused row; mod+a selects all — lib/shortcuts.ts — client-side — MailActionTests.KeyboardShortcuts, MultiSelect
 - [x] Esc clears the selection first, then closes the open thread — lib/shortcuts.ts — client-side — MailActionTests.KeyboardShortcuts
 - [x] Enter opens the focused row — lib/shortcuts.ts — client-side — MailActionTests.KeyboardShortcuts
@@ -307,8 +307,8 @@ How the markers were checked:
 
 ### 3.2 Bulk bar
 
-- [x] "{n} selected" label and Clear button — features/mail/BulkBar.tsx — client-side — bulk-selection-*
-- [x] "Select all {n}" or "Select all {n} loaded" — features/mail/BulkBar.tsx — GET /counts, client-side — link in the bulk header, "loaded" while more pages exist (List_ShiftXExtendsTheSelectionAndSelectAll, bulk-select-all-link-light)
+- [x] Flipped header while several are selected: actions on the left; "All N", "{n} selected" and the X (Esc) on the right, the X where the select button was — features/mail/BulkBar.tsx — client-side — bulk-selection-*, select-first-10
+- [x] "All {n}" selects every loaded conversation, shown while not all are selected — features/mail/BulkBar.tsx — client-side — link before the count, tooltip "Select all {n} (loaded)" (List_ShiftXExtendsTheSelectionAndSelectAll, bulk-select-all-link-light)
 - [x] Bulk Archive, or Move to Inbox when in Trash or Spam — features/mail/BulkBar.tsx — commands thread.archive, thread.moveToInbox; toast "Archived {n} conversations" — "Archived 2 conversations" with Undo (MultiSelect)
 - [~] Bulk Move to Trash, or Delete forever in Trash and Spam with confirm "Delete {n} conversation(s) forever?" — features/mail/BulkBar.tsx — commands thread.trash, thread.delete
 - [~] Bulk Mark read / unread; toast "Marked {n} as read/unread" — features/mail/BulkBar.tsx — command thread.markRead

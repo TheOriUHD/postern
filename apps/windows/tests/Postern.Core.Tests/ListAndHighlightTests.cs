@@ -173,4 +173,67 @@ public class ListAndHighlightTests
         // The light avatar fill for hue 210: hsl(210 55% 88%).
         Assert.Equal(new Rgb(208, 224, 241), Avatar.Hsl(210, 0.55, 0.88));
     }
+
+    // ─────────────────────────────── select menu ──
+
+    [Fact]
+    public void IndexRanges_GroupsRunsAroundHeaders()
+    {
+        Assert.Equal([(1, 3), (5, 2)], ListModel.IndexRanges([6, 1, 2, 3, 5, 2]));
+        Assert.Empty(ListModel.IndexRanges([]));
+        Assert.Equal([(0, 1)], ListModel.IndexRanges([0]));
+    }
+
+    [Theory]
+    [InlineData(0, 60, 300, true)]
+    [InlineData(240, 60, 300, true)]
+    [InlineData(250, 60, 300, false)]
+    [InlineData(-10, 60, 300, false)]
+    [InlineData(10, 0, 300, false)]
+    public void FullyVisible_OnlyWholeRows(double top, double height, double viewport, bool want) =>
+        Assert.Equal(want, ListModel.FullyVisible(top, height, viewport));
+
+    [Fact]
+    public async Task LoadUntil_StopsOnceEnoughAreLoaded()
+    {
+        var loaded = 50;
+        var pages = await ListModel.LoadUntilAsync(() => loaded >= 100, () => true, () => false, () => { loaded += 20; return Task.FromResult(20); }, 20);
+        Assert.Equal(3, pages);
+        Assert.Equal(110, loaded);
+    }
+
+    [Fact]
+    public async Task LoadUntil_StopsAtTheEndOfTheListOrTheCap()
+    {
+        var left = 3;
+        var pages = await ListModel.LoadUntilAsync(() => false, () => left > 0, () => false, () => { left--; return Task.FromResult(50); }, ListModel.SelectAllMaxPages);
+        Assert.Equal(3, pages);
+        pages = await ListModel.LoadUntilAsync(() => false, () => true, () => false, () => Task.FromResult(50), 5);
+        Assert.Equal(5, pages);
+    }
+
+    [Fact]
+    public async Task LoadUntil_StopsWhenAPageAddsNothing()
+    {
+        var calls = 0;
+        var pages = await ListModel.LoadUntilAsync(() => false, () => true, () => false, () => Task.FromResult(++calls < 2 ? 50 : 0), 100);
+        Assert.Equal(2, pages);
+    }
+
+    [Fact]
+    public async Task LoadUntil_WaitsForAPageAlreadyOnItsWay()
+    {
+        var busy = 2;
+        var waited = 0;
+        var loaded = 0;
+        var pages = await ListModel.LoadUntilAsync(() => loaded >= 1, () => true, () => busy > 0,
+            () => { loaded++; return Task.FromResult(50); }, 10, () => { busy--; waited++; return Task.CompletedTask; });
+        Assert.Equal((1, 2), (pages, waited));
+        // A page that never finishes: give up after the waits run out.
+        pages = await ListModel.LoadUntilAsync(() => false, () => true, () => true, () => Task.FromResult(50), 10, () => Task.CompletedTask, maxWaits: 3);
+        Assert.Equal(0, pages);
+    }
+
+    [Fact]
+    public void SelectFirstCounts_MatchTheWebAndMac() => Assert.Equal([10, 25, 50, 100], ListModel.SelectFirstCounts);
 }

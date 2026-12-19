@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Commands;
@@ -881,13 +882,6 @@ public sealed partial class MailPage : ICommandContext
     }
 #endif
 
-    private void OnSelectMode(object sender, RoutedEventArgs e)
-    {
-        // Multi-select with checkboxes on every row (touch and mouse), like the web's gutter checkboxes.
-        ThreadList.SelectionMode = ThreadList.SelectionMode == ListViewSelectionMode.Multiple ? ListViewSelectionMode.Extended : ListViewSelectionMode.Multiple;
-        UpdateSelectionUi();
-    }
-
     private void OnClearSelection(object sender, RoutedEventArgs e) => ClearSelection();
 
     private void ClearSelection()
@@ -908,17 +902,32 @@ public sealed partial class MailPage : ICommandContext
     {
         var n = SelectedThreads.Count;
         var bulk = n > 1 || ThreadList.SelectionMode == ListViewSelectionMode.Multiple;
+        var focused = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
         BulkHeader.Visibility = bulk ? Visibility.Visible : Visibility.Collapsed;
         ListHeader.Visibility = bulk ? Visibility.Collapsed : Visibility.Visible;
         BulkCount.Text = n == 0 ? Loc.Get("MailBulk_SelectConversations") : Loc.Format("MailBulk_Selected", n);
         // "Select all 50 loaded" while more can be loaded, "Select all 12" once the list is complete (web BulkBar).
+        // "All 50" (every loaded conversation) while not all of them are selected (web BulkBar, Mac SelectionBar).
         var loaded = _threads?.RowCount ?? 0;
+        var count = loaded.ToString("N0", CultureInfo.CurrentCulture);
         BulkSelectAll.Visibility = bulk && n < loaded ? Visibility.Visible : Visibility.Collapsed;
-        BulkSelectAll.Content = _threads?.Complete == true
-            ? Loc.Format("MailBulk_SelectAll", loaded.ToString("N0", CultureInfo.CurrentCulture))
-            : Loc.Format("MailBulk_SelectAllLoaded", loaded.ToString("N0", CultureInfo.CurrentCulture));
+        BulkSelectAll.Content = Loc.Format("MailBulk_AllN", count);
+        var allTip = _threads?.Complete == true ? Loc.Format("MailBulk_SelectAll", count) : Loc.Format("MailBulk_SelectAllLoaded", count);
+        ToolTipService.SetToolTip(BulkSelectAll, allTip);
+        AutomationProperties.SetHelpText(BulkSelectAll, allTip);
+        SelectButton.IsEnabled = !_selectingAll && loaded > 0;
+        // The header flipped (or "All N" went) under the focused button: the list keeps the focus, so Esc,
+        // Ctrl+A and the single keys still work, instead of Windows moving it on to the search box.
+        if (focused is not null && !ShownNow(focused)) ThreadList.Focus(FocusState.Programmatic);
         foreach (var c in BulkBar.PrimaryCommands.OfType<AppBarButton>()) c.IsEnabled = n > 0;
         if (n > 1) ShowReaderSelection(n);
+    }
+
+    private static bool ShownNow(DependencyObject d)
+    {
+        for (var e = d; e is not null; e = VisualTreeHelper.GetParent(e))
+            if (e is UIElement { Visibility: Visibility.Collapsed } || e is Control { IsEnabled: false }) return false;
+        return true;
     }
 
     private void ShowReaderSelection(int n)
@@ -980,6 +989,8 @@ public sealed partial class MailPage : ICommandContext
             more.Items.Add(_query.View == "spam" ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false)) : Item(Loc.Get("MailMenu_ReportSpam"), Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
         };
         BulkBar.PrimaryCommands.Add(Bar(Loc.Get("MailBulk_More"), Glyph.More, null, "BulkMore", flyout: more));
+        // Narrow icon buttons, so the actions keep their room beside the count in a narrow list.
+        foreach (var b in BulkBar.PrimaryCommands.OfType<AppBarButton>()) b.Width = 44;
     }
 
     // ──────────────────────────────────────── reading pane ──

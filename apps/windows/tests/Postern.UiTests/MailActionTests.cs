@@ -761,10 +761,13 @@ public partial class MailActionTests
             WaitRow(app, $"Bulk two {st}", true);
             WaitUntil(() => (bool?)ThreadNow($"Bulk one {st}")["inInbox"] == true && (bool?)ThreadNow($"Bulk two {st}")["inInbox"] == true, 20, "both back in the Inbox on the Hub");
 
-            // Select mode (checkboxes), then Ctrl+A selects every loaded conversation; Esc ends it.
+            // The select menu's "Select visible" (checkboxes), then Ctrl+A selects every loaded conversation; Esc ends it.
             app.Click("SelectButton");
-            WaitUntil(() => Shown(app.TryFind("BulkCount", seconds: 0.5)), 10, "the bulk bar");
-            Row(app, $"Bulk one {st}")!.Click();
+            WaitUntil(() => Shown(app.TryFind("SelectVisible", seconds: 0.5)), 10, "the select menu");
+            App.Wait(400);
+            app.Shot("select-menu");
+            app.Click("SelectVisible");
+            WaitUntil(() => int.TryParse(Name(app.Find("BulkCount")).Split(' ')[0], out var v) && v >= 2, 10, "Select visible (" + Name(app.Find("BulkCount")) + ")");
             Key(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
             WaitUntil(() => int.TryParse(Name(app.Find("BulkCount")).Split(' ')[0], out var n) && n >= 2, 10, "Ctrl+A to select all (" + Name(app.Find("BulkCount")) + ")");
             App.Wait(500);

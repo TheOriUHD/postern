@@ -83,6 +83,64 @@ public static class ListModel
         return next;
     }
 
+    /// <summary>The select menu's "Select the first" counts (web, Mac SelectMenu).</summary>
+    public static readonly int[] SelectFirstCounts = [10, 25, 50, 100];
+
+    /// <summary>"Select all" loads at most this many more pages first (web, Mac selectEverything).</summary>
+    public const int SelectAllMaxPages = 100;
+
+    /// <summary>"Select the first n" loads at most this many more pages first (Mac selectFirst).</summary>
+    public const int SelectFirstMaxPages = 20;
+
+    /// <summary>Contiguous runs of the given indices as (start, length), for selecting rows in ranges around section headers.</summary>
+    public static List<(int Start, int Length)> IndexRanges(IEnumerable<int> indices)
+    {
+        var ranges = new List<(int, int)>();
+        int start = -1, prev = -2;
+        foreach (var i in indices.Distinct().Order())
+        {
+            if (i == prev + 1)
+            {
+                prev = i;
+                continue;
+            }
+            if (start >= 0) ranges.Add((start, prev - start + 1));
+            start = prev = i;
+        }
+        if (start >= 0) ranges.Add((start, prev - start + 1));
+        return ranges;
+    }
+
+    /// <summary>A row is "visible" for Select visible only when it is wholly inside the list's viewport.</summary>
+    public static bool FullyVisible(double top, double height, double viewportHeight) =>
+        height > 0 && top >= -0.5 && top + height <= viewportHeight + 0.5;
+
+    /// <summary>
+    /// Loads pages until <paramref name="done"/> or the list has no more, at most <paramref name="maxPages"/>;
+    /// stops when a page adds nothing (it failed or held only duplicates). Waits while a page is already
+    /// on its way (the list's own scrolling), up to <paramref name="maxWaits"/> times. Returns the pages loaded
+    /// (Mac WindowModel.loadMore(until:maxPages:)).
+    /// </summary>
+    public static async Task<int> LoadUntilAsync(Func<bool> done, Func<bool> canLoadMore, Func<bool> busy, Func<Task<int>> loadPage,
+        int maxPages, Func<Task>? wait = null, int maxWaits = 300)
+    {
+        var pages = 0;
+        var waits = 0;
+        while (!done() && canLoadMore() && pages < maxPages)
+        {
+            if (busy())
+            {
+                if (++waits > maxWaits) break;
+                await (wait?.Invoke() ?? Task.Delay(100));
+                continue;
+            }
+            var added = await loadPage();
+            pages++;
+            if (added == 0) break;
+        }
+        return pages;
+    }
+
     private static int IndexOf(IReadOnlyList<string> list, string id)
     {
         for (var i = 0; i < list.Count; i++) if (list[i] == id) return i;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -563,15 +564,41 @@ public partial class MailActionTests
         Key(VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_X);
         WaitUntil(() => Name(app.Find("BulkCount")) == "4 selected", 10, $"Shift+X to select four ({Name(app.Find("BulkCount"))})");
 
-        // "Select all 50 loaded" while All mail has more pages.
+        // "All 50" (every loaded one) while not all are selected.
         var all = app.Find("BulkSelectAll");
         var text = Name(all);
-        Assert.Matches(@"^Select all [\d.,]+ loaded$", text);
+        Assert.Matches(@"^All [\d.,]+$", text);
         App.Wait(500);
         app.Shot("bulk-select-all-link");
         all.Click();
-        var n = text.Split(' ')[2];
+        var n = text.Split(' ')[1];
         WaitUntil(() => Name(app.Find("BulkCount")) == $"{n} selected", 10, $"all {n} loaded selected");
+        Assert.False(Shown(app.TryFind("BulkSelectAll", seconds: 0.5)));
+        Key(VirtualKeyShort.ESCAPE);
+        WaitUntil(() => !Shown(app.TryFind("BulkCount", seconds: 0.3)), 10, "the selection to end");
+
+        // The select menu: the first 10, then all (loads the rest of All mail first).
+        app.Click("SelectButton");
+        WaitUntil(() => Shown(app.TryFind("SelectFirst", seconds: 0.5)), 10, "the select menu");
+        App.Wait(400);
+        app.Click("SelectFirst");
+        WaitUntil(() => Shown(app.TryFind("SelectFirst10", seconds: 0.5)), 10, "the Select the first submenu");
+        App.Wait(400);
+        app.Shot("select-menu-first");
+        app.Click("SelectFirst10");
+        WaitUntil(() => Name(app.Find("BulkCount")) == "10 selected", 10, "the first 10 selected");
+        Assert.True(Shown(app.TryFind("ClearSelection", seconds: 0.5)));
+        App.Wait(400);
+        app.Shot("select-first-10");
+        app.Click("ClearSelection");
+        WaitUntil(() => Shown(app.TryFind("SelectButton", seconds: 0.5)), 10, "the select button back");
+        app.Click("SelectButton");
+        WaitUntil(() => Shown(app.TryFind("SelectEverything", seconds: 0.5)), 10, "the select menu");
+        App.Wait(400);
+        // Invoked, not clicked: the pointer's way down crosses "Select the first", whose submenu would take the click.
+        app.Find("SelectEverything").Patterns.Invoke.Pattern.Invoke();
+        WaitUntil(() => Shown(app.TryFind("SelectAllBusy", seconds: 0.2)) || Shown(app.TryFind("BulkCount", seconds: 0.2)), 10, "select all to start");
+        WaitUntil(() => int.TryParse(Name(app.Find("BulkCount")).Split(' ')[0], NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var c) && c > int.Parse(n, NumberStyles.AllowThousands, CultureInfo.InvariantCulture), 60, $"select all past the {n} loaded ({Name(app.Find("BulkCount"))})");
         Assert.False(Shown(app.TryFind("BulkSelectAll", seconds: 0.5)));
         Key(VirtualKeyShort.ESCAPE);
         WaitUntil(() => !Shown(app.TryFind("BulkCount", seconds: 0.3)), 10, "the selection to end");

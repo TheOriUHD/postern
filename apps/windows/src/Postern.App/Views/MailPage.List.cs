@@ -595,17 +595,136 @@ public sealed partial class MailPage
             ThreadList.SelectAll();
             return;
         }
-        var start = -1;
-        for (var i = 0; i <= _threads.Count; i++)
+        SelectRanges(_threads.Select((t, i) => (t, i)).Where(x => !x.t.IsHeader).Select(x => x.i));
+    }
+
+    private void SelectRanges(IEnumerable<int> indices)
+    {
+        foreach (var (start, length) in ListModel.IndexRanges(indices))
+            ThreadList.SelectRange(new Microsoft.UI.Xaml.Data.ItemIndexRange(start, (uint)length));
+    }
+
+    // ──────────────────────────────────────── select menu ──
+
+    private bool _selectingAll;
+
+    /// <summary>The select button's menu (web ThreadList select-all, Mac SelectMenu): the first 10/25/50/100, the visible ones, all.</summary>
+    private void OnSelectMenuOpening(object? sender, object e)
+    {
+        SelectMenu.Items.Clear();
+        var first = new MenuFlyoutSubItem { Text = Loc.Get("MailSelect_First"), Icon = new FontIcon { Glyph = "\uE762" } };
+        AutomationProperties.SetAutomationId(first, "SelectFirst");
+        foreach (var n in ListModel.SelectFirstCounts)
         {
-            var row = i < _threads.Count && !_threads[i].IsHeader;
-            if (row && start < 0) start = i;
-            if (!row && start >= 0)
-            {
-                ThreadList.SelectRange(new Microsoft.UI.Xaml.Data.ItemIndexRange(start, (uint)(i - start)));
-                start = -1;
-            }
+            var item = new MenuFlyoutItem { Text = n.ToString(CultureInfo.CurrentCulture) };
+            AutomationProperties.SetAutomationId(item, "SelectFirst" + n);
+            item.Click += async (_, _) => await SelectFirstAsync(n);
+            first.Items.Add(item);
         }
+        SelectMenu.Items.Add(first);
+        var visible = new MenuFlyoutItem { Text = Loc.Get("MailSelect_Visible"), Icon = new FontIcon { Glyph = "\uE7B3" } };
+        AutomationProperties.SetAutomationId(visible, "SelectVisible");
+        visible.Click += (_, _) => SelectVisible();
+        SelectMenu.Items.Add(visible);
+        var all = new MenuFlyoutItem { Text = Loc.Get("MailSelect_All"), Icon = new FontIcon { Glyph = "\uE8B3" } };
+        AutomationProperties.SetAutomationId(all, "SelectEverything");
+        all.Click += async (_, _) => await SelectEverythingAsync();
+        var hint = KeyHint("select.all");
+        if (hint.Length > 0) all.KeyboardAcceleratorTextOverride = hint;
+        SelectMenu.Items.Add(all);
+    }
+
+    /// <summary>The menu gives the focus back to the select button, which the bulk header may just have hidden: the list takes it.</summary>
+    private void OnSelectMenuClosed(object? sender, object e) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ListHeader.Visibility != Visibility.Visible) ThreadList.Focus(FocusState.Programmatic);
+        });
+
+    /// <summary>Loads pages of the current list until <paramref name="done"/>; false when the list was replaced meanwhile.</summary>
+    private async Task<bool> LoadPagesAsync(ThreadCollection t, Func<bool> done, int maxPages)
+    {
+        await ListModel.LoadUntilAsync(
+            () => _threads != t || done(),
+            () => t.CanLoadMore,
+            () => t.LoadingMore,
+            async () => (int)(await t.LoadMoreItemsAsync(50).AsTask()).Count,
+            maxPages);
+        return _threads == t;
+    }
+
+    /// <summary>The first <paramref name="n"/> conversations, loading more pages when fewer are loaded (Mac selectFirst).</summary>
+    private async Task SelectFirstAsync(int n)
+    {
+        if (_threads is not { } t) return;
+        if (!await LoadPagesAsync(t, () => t.RowCount >= n, ListModel.SelectFirstMaxPages)) return;
+        var rows = t.Select((x, i) => (x, i)).Where(r => !r.x.IsHeader).Take(n).Select(r => r.i).ToList();
+        SelectRows(rows);
+        Log.Info($"list: select the first {n}, {rows.Count} selected");
+    }
+
+    /// <summary>The conversations wholly on screen now (web, Mac selectVisible).</summary>
+    private void SelectVisible()
+    {
+        if (_threads is null) return;
+        var rows = new List<int>();
+        var height = ThreadList.ActualHeight;
+        for (var i = 0; i < _threads.Count; i++)
+        {
+            if (_threads[i].IsHeader || ThreadList.ContainerFromIndex(i) is not ListViewItem c || c.Visibility != Visibility.Visible) continue;
+            var top = c.TransformToVisual(ThreadList).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            if (ListModel.FullyVisible(top, c.ActualHeight, height)) rows.Add(i);
+        }
+        SelectRows(rows);
+        Log.Info($"list: select visible, {rows.Count} selected");
+    }
+
+    /// <summary>Every conversation here: loads the rest of the list first, up to 100 pages, with a spinner meanwhile (Mac selectEverything).</summary>
+    private async Task SelectEverythingAsync()
+    {
+        if (_selectingAll || _threads is not { } t) return;
+        _selectingAll = true;
+        SelectButtonIcon.Visibility = Visibility.Collapsed;
+        SelectButtonRing.Visibility = Visibility.Visible;
+        SelectButtonRing.IsActive = true;
+        UpdateSelectionUi();
+        try
+        {
+            if (!await LoadPagesAsync(t, () => false, ListModel.SelectAllMaxPages)) return;
+            ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
+            SelectAllRows();
+            // The select button was disabled meanwhile, so the focus may have gone anywhere: back to the list (Esc, keys).
+            ThreadList.Focus(FocusState.Programmatic);
+            Log.Info($"list: select all, {SelectedThreads.Count} selected");
+        }
+        finally
+        {
+            _selectingAll = false;
+            SelectButtonRing.IsActive = false;
+            SelectButtonRing.Visibility = Visibility.Collapsed;
+            SelectButtonIcon.Visibility = Visibility.Visible;
+            UpdateSelectionUi();
+        }
+    }
+
+    /// <summary>Exactly these rows, checked (the selection mode with checkboxes, so a click adds or removes one).</summary>
+    private void SelectRows(IReadOnlyList<int> rows)
+    {
+        if (rows.Count == 0) return;
+        _suppressThread = true;
+        try
+        {
+            ThreadList.SelectionMode = ListViewSelectionMode.Multiple;
+            ThreadList.SelectedItems.Clear();
+            SelectRanges(rows);
+            _anchorId = _threads?[rows[0]].Id;
+        }
+        finally
+        {
+            _suppressThread = false;
+        }
+        UpdateSelectionUi();
+        ThreadList.Focus(FocusState.Programmatic);
     }
 
     /// <summary>Shift+X: the selection grows from the anchor to the focused row (web listModel extendSelection).</summary>
