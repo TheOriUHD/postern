@@ -17,6 +17,11 @@ import {
   type AppCodeResponse,
   type AppTokenRequest,
   type AuthResult,
+  type AttachmentKind,
+  type AttachmentPage,
+  type ServerSearchRequest,
+  type ServerSearchResult,
+  type TopResults,
   type PlusDeleteAccountRequest,
   type PlusDeleteAccountResponse,
   type PlusStatus,
@@ -836,10 +841,21 @@ export class ApiClient {
     thumbUrl: (id: ID, px: number) => this.url(`/attachments/${enc(id)}`, { thumb: Math.max(1, Math.round(px)) }),
     blob: async (id: ID, opts: { thumb?: number } = {}) =>
       (await this.raw("GET", `/attachments/${enc(id)}`, { query: { thumb: opts.thumb ? Math.max(1, Math.round(opts.thumb)) : undefined } })).blob(),
+    /** Every attachment across the user's mail, newest first, paged (capability "attachmentList"). */
+    list: (q: { kind?: AttachmentKind; from?: string; q?: string; space?: ID; mailbox?: string; cursor?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
+      this.get<AttachmentPage>(
+        "/attachments",
+        { kind: q.kind && q.kind !== "all" ? q.kind : undefined, from: q.from || undefined, q: q.q || undefined, space: q.space, mailbox: q.mailbox, cursor: q.cursor ?? undefined, limit: q.limit },
+        { signal },
+      ),
   };
 
   readonly search = {
     suggest: (q: string, signal?: AbortSignal) => this.get<{ suggestions: SearchSuggestion[] }>("/search/suggest", { q }, { signal, retries: 0 }),
+    /** The best matches by relevance, for "Top results" above the newest-first list (capability "searchTop"). */
+    top: (q: { q: string; space?: ID; mailbox?: string; limit?: number }, signal?: AbortSignal) => this.get<TopResults>("/search/top", { ...q }, { signal, retries: 0 }),
+    /** Ask the mail providers themselves; takes seconds (capability "searchServer"). */
+    server: (req: ServerSearchRequest, signal?: AbortSignal) => this.post<ServerSearchResult>("/search/server", req, { signal, timeoutMs: 120_000 }),
   };
 
   commands = (commands: Command[]) => this.post<CommandBatchResult>("/commands", { commands });
