@@ -94,6 +94,7 @@ public sealed partial class MailPage : UserControl
 
         InitActions();
         InitReading();
+        InitFolderNotify();
         InitList();
         InitThread();
 #if DEBUG
@@ -716,6 +717,7 @@ public sealed partial class MailPage : UserControl
         _shownMessage = m;
         MsgFrom.Text = string.IsNullOrEmpty(m.From.Name) ? m.From.Email : $"{m.From.Name} <{m.From.Email}>";
         MsgAvatar.Address = m.From;
+        ShowBrand(m);
         var to = new List<string>();
         if (m.To.Count > 0) to.Add(Loc.Format("MailRead_To", Ui.People(m.To)));
         if (m.Cc.Count > 0) to.Add(Loc.Format("MailRead_Cc", Ui.People(m.Cc)));
@@ -729,6 +731,9 @@ public sealed partial class MailPage : UserControl
             WarningBar.Title = Loc.Get("MailRead_WarningTitle");
             WarningBar.Message = string.Join(" ", warnings.Select(w => w.Message));
         }
+        // Report phishing from the warning itself (not in Spam, where it already is).
+        WarningReport.Visibility = _query.View == "spam" ? Visibility.Collapsed : Visibility.Visible;
+        ShowTrackers(null);
         ShowAttachments(m);
         ShowInvite(m);
         _ = LoadSenderVipAsync(m.From.Email);
@@ -745,6 +750,7 @@ public sealed partial class MailPage : UserControl
             if (cts.IsCancellationRequested || _shownMessage?.Id != m.Id) return;
             ImagesShown = body.RemoteContent == "blocked";
             if (ImagesShown) BuildImagesBar(m);
+            ShowTrackers(body);
             if (ShowsWholeConversation) await RenderConversationAsync(remote, cts.Token);
             else await RenderAsync(body);
         }

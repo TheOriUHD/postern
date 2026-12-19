@@ -103,6 +103,7 @@
                             </Border>
                             <FontIcon Glyph="&#xE840;" FontSize="12" Visibility="{x:Bind PinIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconPinned" />
                             <FontIcon Glyph="&#xE74F;" FontSize="12" Visibility="{x:Bind MuteIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconMuted" />
+                            <FontIcon Glyph="&#xE91C;" FontSize="12" Visibility="{x:Bind NotifyIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconNotifyReplies" />
                             <FontIcon Glyph="&#xEA8F;" FontSize="12" Visibility="{x:Bind FollowUpIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconFollowUp" />
                             <FontIcon Glyph="&#xE723;" FontSize="12" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconAttachments" />
                             <FontIcon Glyph="&#xE735;" FontSize="12" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" x:Uid="MailPage_IconStarred" />
@@ -168,6 +169,7 @@
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <TextBlock x:Uid="MailPage_VipText" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="{x:Bind VipChip}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <FontIcon Glyph="&#xE840;" FontSize="11" Visibility="{x:Bind PinIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <FontIcon Glyph="&#xE91C;" FontSize="11" Visibility="{x:Bind NotifyIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <FontIcon Glyph="&#xE723;" FontSize="11" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <FontIcon Glyph="&#xE735;" FontSize="11" Visibility="{x:Bind FlagIcon}" Foreground="#E8A317" />
                 </StackPanel>
@@ -691,7 +693,19 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <local:AvatarView x:Name="MsgAvatar" Size="34" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <!-- The sender's picture: initials, or the brand logo (BIMI) with a check mark when a certificate backs it. -->
+                        <Grid VerticalAlignment="Top" Margin="0,2,0,0">
+                            <local:AvatarView x:Name="MsgAvatar" Size="34" />
+                            <Border x:Name="MsgBrand" Visibility="Collapsed" Width="34" Height="34" CornerRadius="17" Background="White"
+                                    BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" AutomationProperties.AutomationId="MsgBrandLogo">
+                                <Image x:Name="MsgBrandImage" Stretch="UniformToFill" />
+                            </Border>
+                            <Border x:Name="MsgBrandVerified" Visibility="Collapsed" Width="16" Height="16" CornerRadius="8" Margin="0,0,-4,-4"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                    BorderThickness="1.5" BorderBrush="{ThemeResource SolidBackgroundFillColorBaseBrush}" AutomationProperties.AutomationId="MsgBrandVerified">
+                                <FontIcon Glyph="&#xE73E;" FontSize="8" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                            </Border>
+                        </Grid>
                         <StackPanel Grid.Column="1">
                             <TextBlock x:Name="MsgFrom" Style="{StaticResource BodyStrongTextBlockStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="MsgTo" Style="{StaticResource CaptionTextBlockStyle}" IsTextSelectionEnabled="True" TextWrapping="Wrap"
@@ -709,7 +723,11 @@
                             </Button>
                         </StackPanel>
                     </Grid>
-                    <InfoBar x:Name="WarningBar" Severity="Warning" IsClosable="False" IsOpen="False" />
+                    <InfoBar x:Name="WarningBar" Severity="Warning" IsClosable="False" IsOpen="False" AutomationProperties.AutomationId="WarningBar">
+                        <InfoBar.ActionButton>
+                            <HyperlinkButton x:Name="WarningReport" x:Uid="MailPage_ReportPhishing" Click="OnReportPhishingFromBar" AutomationProperties.AutomationId="WarningReportPhishing" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
                     <!-- One quiet line, like Outlook's "some content has been blocked" (an InfoBar here was two rows tall
                          and, inside the reading pane, picked up light-theme brushes in dark mode). -->
                     <Border x:Name="ImagesBar" Visibility="Collapsed" CornerRadius="6" Padding="12,4,4,4" BorderThickness="1"
@@ -729,6 +747,12 @@
                             </Button>
                         </Grid>
                     </Border>
+                    <!-- "Blocked 3 trackers: Mailchimp, HubSpot · 2 links cleaned": also after pictures were loaded. -->
+                    <StackPanel x:Name="TrackersLine" Visibility="Collapsed" Orientation="Horizontal" Spacing="6" AutomationProperties.AutomationId="TrackersLine">
+                        <FontIcon Glyph="&#xEA18;" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="TrackersText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="TrackersText" />
+                    </StackPanel>
                     <Grid x:Name="AttachmentsArea" Visibility="Collapsed" RowSpacing="4" AutomationProperties.AutomationId="AttachmentsArea">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />

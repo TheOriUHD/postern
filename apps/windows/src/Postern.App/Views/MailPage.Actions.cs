@@ -121,6 +121,8 @@ public sealed partial class MailPage : ICommandContext
         "thread.tag" => "MailFail_Tag",
         "thread.pin" => "MailFail_Pin",
         "thread.mute" => "MailFail_Mute",
+        "thread.notifyReplies" => "MailFail_NotifyReplies",
+        "thread.reportPhishing" => "MailFail_ReportPhishing",
         "thread.delete" => "MailFail_Delete",
         _ => "MailFail_Other",
     };
@@ -770,12 +772,14 @@ public sealed partial class MailPage : ICommandContext
         f.Items.Add(Item(Loc.Get(pinned ? "MailMenu_Unpin" : "MailMenu_Pin"), Glyph.Pin, () => Pin(ids, !pinned), "thread.pin", "MenuPin"));
         var muted = all.Count > 0 && all.All(t => t.Muted);
         f.Items.Add(Item(Loc.Get(muted ? "MailMenu_Unmute" : "MailMenu_Mute"), Glyph.Mute, () => Mute(ids, !muted), "thread.mute", "MenuMute"));
+        if (NotifyRepliesItem(ids, all) is { } notify) f.Items.Add(notify);
         f.Items.Add(FollowUpMenu(ids));
         if (!includeQuick) f.Items.Add(TagMenu(ids));
         var inSpam = _query.View == "spam";
         f.Items.Add(inSpam
             ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false), auto: "MenuNotSpam")
             : Item(Loc.Get("MailMenu_ReportSpam"), Glyph.Spam, () => Spam(ids, true), "thread.spam", "MenuSpam"));
+        if (!inSpam) f.Items.Add(Item(Loc.Get("MailMenu_ReportPhishing"), Glyph.Phishing, () => ReportPhishing(ids), auto: "MenuReportPhishing"));
         if (InTrashOrSpam && !includeQuick) f.Items.Add(Item(Loc.Get("MailMenu_DeleteForever"), Glyph.Delete, () => DeleteForever(ids), auto: "MenuDeleteForever"));
         if (single is not null)
         {
@@ -1029,7 +1033,7 @@ public sealed partial class MailPage : ICommandContext
         var t = _detail.Thread;
         var reply = _s.Setting("defaultReply", "reply");
         var blockable = _detail.Messages.LastOrDefault(m => !m.IsDraft && m.From.Email.Length > 0 && !IsOwnAddress(m.From.Email))?.From.Email;
-        var key = string.Join("|", id, t.Flagged, t.Pinned, t.Muted, t.FollowUpAt, t.SnoozedUntil, string.Join(",", t.TagIds), string.Join(",", _s.State.Tags.Select(x => x.Id + x.Name)),
+        var key = string.Join("|", id, t.Flagged, t.Pinned, t.Muted, t.NotifyReplies, t.FollowUpAt, t.SnoozedUntil, string.Join(",", t.TagIds), string.Join(",", _s.State.Tags.Select(x => x.Id + x.Name)),
             InTrashOrSpam, _query.View, reply, blockable, _keys.SingleKeysOff);
         if (key == _readerBarKey) return;
         _readerBarKey = key;
@@ -1159,6 +1163,7 @@ public sealed partial class MailPage : ICommandContext
         if (t.FollowUpAt is { } fu)
             ReaderChips.Items.Add(Chip(Loc.Format("MailChip_FollowUp", Presets.Describe(fu.LocalDateTime, now)), Glyph.Bell, "ChipFollowUp", Loc.Get("MailChip_RemoveFollowUp"), () => FollowUp(ids, null)));
         if (t.Muted) ReaderChips.Items.Add(Chip(Loc.Get("MailChip_Muted"), Glyph.Mute, "ChipMuted", Loc.Get("MailMenu_Unmute"), () => Mute(ids, false)));
+        else if (t.NotifyReplies == true) ReaderChips.Items.Add(Chip(Loc.Get("MailChip_NotifyReplies"), Glyph.NotifyReplies, "ChipNotifyReplies", Loc.Get("MailMenu_StopNotifyReplies"), () => NotifyReplies(ids, false)));
         foreach (var tagId in t.TagIds)
         {
             if (_s.State.Tag(tagId) is not { } tag) continue;
@@ -1263,6 +1268,7 @@ public sealed partial class MailPage : ICommandContext
         f.Items.Add(new MenuFlyoutSeparator());
         f.Items.Add(Item(Loc.Get("MailMsg_TrashMessage"), Glyph.Delete, () => TrashMessage(m), auto: "MsgMenuTrash"));
         if (!own) f.Items.Add(Item(Loc.Format("MailReader_Block", m.From.Email), Glyph.Block, () => Block(m.From.Email), auto: "MsgMenuBlock"));
+        if (!own && _query.View != "spam") f.Items.Add(Item(Loc.Get("MailMenu_ReportPhishing"), Glyph.Phishing, () => ReportPhishing([m.ThreadId]), auto: "MsgMenuReportPhishing"));
         return f;
     }
 
@@ -1572,5 +1578,6 @@ internal static class Glyph
         Read = "", Unread = "", Star = "", StarFilled = "", Snooze = "", Clock = "", Calendar = "",
         Bell = "", Move = "", Tag = "", Add = "", Pin = "", Mute = "", Spam = "", Cancel = "",
         Print = "", NewWindow = "", More = "", Block = "", Copy = "", Vip = "", Code = "",
-        Dot = "", SelectAll = "", Unsubscribe = "", Compose = "", Save = "";
+        Dot = "", SelectAll = "", Unsubscribe = "", Compose = "", Save = "",
+        BellOff = "", Phishing = "", NotifyReplies = "";
 }
