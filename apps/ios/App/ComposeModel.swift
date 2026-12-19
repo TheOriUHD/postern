@@ -328,9 +328,9 @@ final class ComposeModel {
         removeSignature()
     }
 
-    func insert(_ template: MailTemplate) {
-        append(Self.plainText(template.html))
-        if let s = template.subject, !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty { subject = s }
+    /// A template went into the text: its subject is used when the message has none yet.
+    func templateInserted(_ template: MailTemplate) {
+        if let s = template.subject?.trimmingCharacters(in: .whitespaces), !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty { subject = s }
     }
 
     private func append(_ more: String) {

@@ -82,13 +82,21 @@ struct ComposeSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let trigger = editor.trigger { TemplateSuggestions(trigger: trigger) { editor.insertTemplate($0) } }
+            }
             .disabled(model.phase == .loading || model.phase == .sending)
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }
         .interactiveDismissDisabled()
-        .onAppear { model.appeared() }
+        .onAppear {
+            model.appeared()
+            let store = mail.store
+            editor.templates = { store.templates }
+            editor.onTemplate = { [model] in model.templateInserted($0) }
+        }
         .onDisappear { model.disappeared() }
         .onChange(of: scenePhase) { if scenePhase != .active { model.keepCopy() } }
         .onChange(of: [model.typedTo, model.typedCc, model.typedBcc]) { model.changed() }
@@ -191,7 +199,7 @@ struct ComposeSheet: View {
                 Text("From").foregroundStyle(.secondary)
                 Menu {
                     ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
-                        Section(group.mailbox.map { $0.displayName.isEmpty ? $0.email : $0.displayName } ?? "") {
+                        Section(group.mailbox?.title ?? "") {
                             ForEach(group.identities) { i in
                                 Button {
                                     model.chooseIdentity(i.id)
@@ -354,7 +362,7 @@ struct ComposeSheet: View {
                 if !mail.store.templates.isEmpty {
                     Menu("Insert Template", systemImage: "text.badge.plus") {
                         ForEach(mail.store.templates) { t in
-                            Button(t.name) { model.insert(t) }
+                            Button(t.name) { editor.insertTemplate(t) }
                         }
                     }
                 }
@@ -641,5 +649,42 @@ private struct AddressInput: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: Field, context: Context) -> CGSize? {
         CGSize(width: proposal.width ?? 160, height: uiView.intrinsicContentSize.height)
+    }
+}
+
+/// Above the keyboard while a `;shortcut` is typed: the templates it could mean. Tap one, or
+/// press Tab or Return once the whole shortcut is typed.
+private struct TemplateSuggestions: View {
+    let trigger: TemplateTrigger
+    let insert: (MailTemplate) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(trigger.suggestions) { t in
+                    Button { insert(t) } label: {
+                        HStack(spacing: 6) {
+                            Text(t.name).lineLimit(1)
+                            if let s = t.shortcut {
+                                Text(verbatim: ";\(s)").font(.footnote.monospaced()).foregroundStyle(.secondary)
+                            }
+                            if t.id == trigger.exact?.id {
+                                Image(systemName: "arrow.right.to.line").font(.caption).foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel(String(localized: "Insert template \(t.name)"))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Templates")
     }
 }

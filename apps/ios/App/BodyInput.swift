@@ -5,8 +5,41 @@ import UIKit
 /// The message text. UIKit's own view: continuing a bulleted list has to move the cursor in the
 /// same keystroke, which `TextEditor` doesn't do reliably.
 @MainActor
+@Observable
 final class BodyEditor {
-    fileprivate weak var view: UITextView?
+    @ObservationIgnored fileprivate weak var view: UITextView?
+    /// A `;shortcut` being typed: the templates it could mean.
+    private(set) var trigger: TemplateTrigger?
+    @ObservationIgnored var templates: () -> [MailTemplate] = { [] }
+    /// A template went in (the message takes its subject when it has none).
+    @ObservationIgnored var onTemplate: (MailTemplate) -> Void = { _ in }
+
+    /// Puts a template in at the caret; while a `;shortcut` is typed, in its place.
+    func insertTemplate(_ t: MailTemplate) {
+        guard let view else { return }
+        var range = view.selectedRange
+        if let trigger, range.length == 0, range.location >= trigger.length {
+            range = NSRange(location: range.location - trigger.length, length: trigger.length)
+        }
+        let text = ComposeModel.plainText(t.html)
+        let ns = view.text as NSString
+        let next = ns.replacingCharacters(in: range, with: text)
+        view.text = next
+        view.selectedRange = NSRange(location: range.location + (text as NSString).length, length: 0)
+        trigger = nil
+        view.delegate?.textViewDidChange?(view)
+        onTemplate(t)
+    }
+
+    /// Reads the text before the caret for a `;shortcut`.
+    fileprivate func updateTrigger() {
+        guard let view, view.isFirstResponder, view.selectedRange.length == 0, view.markedTextRange == nil else { trigger = nil; return }
+        let loc = view.selectedRange.location
+        let start = max(0, loc - 40)
+        let before = (view.text as NSString).substring(with: NSRange(location: start, length: loc - start))
+        let found = TemplateTrigger.find(before: before, templates: templates())
+        if found != trigger { trigger = found }
+    }
 
     func toggleBullet() {
         guard let view else { return }
@@ -36,9 +69,17 @@ struct BodyInput: UIViewRepresentable {
         func textViewDidChange(_ view: UITextView) {
             parent.text = view.text
             view.invalidateIntrinsicContentSize()
+            parent.editor.updateTrigger()
         }
 
+        func textViewDidChangeSelection(_ view: UITextView) { parent.editor.updateTrigger() }
+
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
+            // ;shortcut then Tab or Return puts the template in.
+            if replacement == "\t" || replacement == "\n", range.length == 0, let t = parent.editor.trigger?.exact {
+                parent.editor.insertTemplate(t)
+                return false
+            }
             guard replacement == "\n", range.length == 0 else { return true }
             let next = (view.text as NSString).replacingCharacters(in: range, with: replacement)
             guard let edit = PlainBullets.afterReturn(previous: view.text, next: next) else { return true }
@@ -47,7 +88,10 @@ struct BodyInput: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ view: UITextView) { parent.editing(true) }
-        func textViewDidEndEditing(_ view: UITextView) { parent.editing(false) }
+        func textViewDidEndEditing(_ view: UITextView) {
+            parent.editing(false)
+            parent.editor.updateTrigger()
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
