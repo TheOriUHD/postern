@@ -906,11 +906,13 @@ export class ThreadListCache {
   /**
    * Mark lists stale (all, or those that may include a mailbox) and refresh the subscribed ones
    * soon. Lists keep their rows; `replace` makes the next refresh start over from the first
-   * page (after a re-bootstrap, when the local rows can no longer be trusted).
+   * page (after a re-bootstrap, when the local rows can no longer be trusted). `match` narrows it
+   * to the lists it accepts.
    */
-  invalidate(filter?: { mailboxId?: ID; replace?: boolean }): void {
+  invalidate(filter?: { mailboxId?: ID; replace?: boolean; match?: (q: ThreadListQuery) => boolean }): void {
     for (const e of this.entries.values()) {
       if (filter?.mailboxId && e.query.mailbox && !queryMailboxIds(e.query.mailbox).includes(filter.mailboxId)) continue;
+      if (filter?.match && !filter.match(e.query)) continue;
       e.epoch++;
       if (filter?.replace && e.state.loaded) e.replace = true;
       if (e.refresh) e.refresh.rerun = true;

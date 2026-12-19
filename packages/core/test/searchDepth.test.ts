@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FakeHub } from "../src/fake";
 import { queryHighlightTerms, SEARCH_OPERATORS } from "../src/util/query";
 import { attachmentKind, chipActive, chipValue, clearChip, dateChip, setAttachmentChip, setChip, setChipValue, setDateChip, setUnreadChip } from "../src/util/queryEdit";
-import { apiFor } from "./helpers";
+import { apiFor, loadRows, setup, until } from "./helpers";
 
 describe("filter chips edit the query", () => {
   it("add a token at the end and show as active", () => {
@@ -159,5 +159,23 @@ describe("the fake Hub's search depth endpoints", () => {
     expect(p1.nextCursor).toBeTruthy();
     const p2 = await api.attachments.list({ limit: 3, cursor: p1.nextCursor });
     expect(p2.attachments[0]!.id).toBe(all.attachments[3]!.id);
+  });
+});
+
+describe("a saved search on a client", () => {
+  it("shows other conversations and a new count once its query changes (here or on another device)", async () => {
+    const ctx = setup();
+    await ctx.client.start();
+    await until(() => ctx.client.sync.connection.get().live && !!ctx.store.get("split", "spl_saved_receipts"));
+    const query = { view: "saved:spl_saved_receipts" as const };
+    const unsub = await loadRows(ctx.client, query, 1);
+    const before = ctx.client.cache.getState(query).ids.length;
+    expect(before).toBeGreaterThan(1);
+    // Another device narrows it down.
+    await apiFor(ctx.hub).splits.update("spl_saved_receipts", { query: "subject:receipt from:bookshop-nobody" });
+    await until(() => ctx.client.cache.getState(query).ids.length === 0 && ctx.store.getSingleton("counts")?.splits.spl_saved_receipts?.total === 0);
+    unsub();
+    ctx.client.stop();
+    ctx.hub.dispose();
   });
 });
