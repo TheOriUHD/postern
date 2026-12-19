@@ -17,7 +17,7 @@ export interface SettingsSection {
 export const SETTINGS_GROUP_NAMES = [N_("You"), N_("Mail"), N_("Rules"), N_("App"), N_("Hub")] as const;
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
-  { id: "account", label: N_("Account"), group: "You", keywords: "profile password export sign out" },
+  { id: "account", label: N_("Account"), group: "You", keywords: "profile password export sign out language sprache deutsch english" },
   { id: "security", label: N_("Security"), group: "You", keywords: "two-step verification passkeys 2fa" },
   { id: "devices", label: N_("Devices"), group: "You", keywords: "phone computer sessions" },
   { id: "mailboxes", label: N_("Mailboxes"), group: "Mail", keywords: "accounts gmail outlook imap" },

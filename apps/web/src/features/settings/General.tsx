@@ -15,6 +15,24 @@ import { ColorPicker, errorMessage, Loaded, Page, Row, savedToast, Section, useL
 /** Accent colours are picked to work as button and selection colours in both themes. */
 const ACCENTS = ["#3b6cf6", "#4b63e6", "#7a5af8", "#d9467a", "#e0623f", "#169873", "#0e7490", "#17181c"];
 
+/** The account's language (Settings → Account): every device follows it unless a Mac or PC picks its own. */
+export function LanguageSection() {
+  const s = useSettings();
+  const update = useUpdateSettings();
+  return (
+    <Section title={t("Language")} description={t("For all your devices. The Mac and Windows apps can use another language on that computer.")}>
+      <Row label={t("Language")} description={t("System follows your browser or device.")}>
+        <Segmented
+          label={t("Language")}
+          value={languageChoice(s.language)}
+          onChange={(v) => void update({ account: { language: v } })}
+          options={[{ value: "system", label: t("System") }, ...LANGUAGES.map((l) => ({ value: l.value, label: l.label }))]}
+        />
+      </Row>
+    </Section>
+  );
+}
+
 export function AppearanceSettings() {
   const s = useSettings();
   const update = useUpdateSettings();
@@ -22,14 +40,6 @@ export function AppearanceSettings() {
   return (
     <Page title={t("Appearance")} description={t("Synced to all your devices.")}>
       <Section>
-        <Row label={t("Language")} description={t("System follows your browser or device.")}>
-          <Segmented
-            label={t("Language")}
-            value={languageChoice(s.language)}
-            onChange={(v) => set({ language: v })}
-            options={[{ value: "system", label: t("System") }, ...LANGUAGES.map((l) => ({ value: l.value, label: l.label }))]}
-          />
-        </Row>
         <Row label={t("Theme")}>
           <Segmented
             label={t("Theme")}

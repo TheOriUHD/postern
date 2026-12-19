@@ -13,6 +13,7 @@ import { withCompanionsBelow } from "../../lib/devices";
 import { inSentence, N_, t } from "../../lib/i18n";
 import { QrCode } from "../mailboxes/PairDevice";
 import { EncryptionSection } from "./Encryption";
+import { LanguageSection } from "./General";
 import { PlusAccountSection, usePlusStatus } from "../plus/PlusAccount";
 import { deviceName } from "../auth/AuthPages";
 import { Empty, errorMessage, HubOffline, Loaded, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack } from "./common";
@@ -118,6 +119,7 @@ export function AccountSettings() {
         <Section>
           <HubOffline what={t("Your profile, password and account data are kept on your Hub")} />
         </Section>
+        <LanguageSection />
         <Section>{signOutRow}</Section>
       </Page>
     );
@@ -150,6 +152,7 @@ export function AccountSettings() {
           </div>
         </form>
       </Section>
+      <LanguageSection />
       {user?.zeroAccess ? (
         <Section title={t("Password")}>
           <Row label={t("Your password is also your encryption password")} description={t("Change it under Security → Encryption password, so your data stays unlocked with it.")} />

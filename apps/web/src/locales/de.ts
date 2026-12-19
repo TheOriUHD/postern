@@ -1112,6 +1112,7 @@ export const de: Record<string, string> = {
   "Appearance": "Darstellung",
   "Synced to all your devices.": "Wird mit allen deinen Geräten synchronisiert.",
   "Language": "Sprache",
+  "For all your devices. The Mac and Windows apps can use another language on that computer.": "Für alle deine Geräte. Die Apps für Mac und Windows können auf dem jeweiligen Computer eine andere Sprache nutzen.",
   "System follows your browser or device.": "„System“ folgt deinem Browser oder Gerät.",
   "System": "System",
   "Theme": "Design",
