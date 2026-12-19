@@ -522,7 +522,7 @@ function fromBase64Url(s: string): string {
 }
 
 export function AppLoginPage() {
-  const { mc, status, signOut } = useSession();
+  const { mc, hub, status, signOut } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -574,7 +574,13 @@ export function AppLoginPage() {
       if (ApiError.is(err, "reauth_required")) {
         const viaPassword = (err.details as { password?: boolean } | undefined)?.password === true;
         // The first answer only asks for the password; after that it says what was wrong.
-        setError(reauth === "password" ? errMsg(err) : null);
+        setError(
+          reauth !== "password"
+            ? null
+            : hub?.hosted
+              ? t("That isn't your encryption password. It's the one you chose when your Hub was set up, not the password you sign in to Postern+ with.")
+              : errMsg(err),
+        );
         setReauth(viaPassword ? "password" : "signin");
       } else {
         setError(errMsg(err));
@@ -613,10 +619,12 @@ export function AppLoginPage() {
         <form className="stack" onSubmit={(e) => void approve(e)}>
           {reauth === "password" && (
             <div className="field">
-              <label htmlFor="al-pass">{t("Your password")}</label>
+              <label htmlFor="al-pass">{hub?.hosted ? t("Encryption password") : t("Your password")}</label>
               <input id="al-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus autoComplete="current-password" />
               <span className="hint">
-                {user?.zeroAccess && req.publicKey
+                {hub?.hosted
+                  ? t("The password you chose when your Hub was set up, not the one you sign in to Postern+ with. It unlocks your mail on {device}.", { device: req.deviceName })
+                  : user?.zeroAccess && req.publicKey
                   ? t("Your password also unlocks your mail in the app on {device}.", { device: req.deviceName })
                   : t("For your security, confirm it's you before allowing a new device.")}
               </span>

@@ -48,6 +48,7 @@ struct PosternApp: App {
 
         WindowGroup("New Message", id: WindowID.compose, for: ComposeRequest.self) { $request in
             ComposeWindowRoot(request: request)
+                .closesOnSignOut()
                 .environment(session)
                 .appLockCover()
         }
@@ -58,6 +59,7 @@ struct PosternApp: App {
         // A conversation (double-click, Open in New Window) or an attached message on its own.
         WindowGroup("Message", id: WindowID.message, for: MessageWindowTarget.self) { $target in
             MessageWindowRoot(target: target)
+                .closesOnSignOut()
                 .environment(session)
         }
         .defaultSize(width: 820, height: 760)
@@ -75,12 +77,14 @@ struct PosternApp: App {
 
         Settings {
             SettingsView()
+                .closesOnSignOut()
                 .environment(session)
                 .appLockCover()
         }
 
         WindowGroup("Rule", id: SettingsWindowID.rule, for: RuleWindowTarget.self) { $target in
             RuleEditorWindow(target: target ?? RuleWindowTarget())
+                .closesOnSignOut()
                 .environment(session)
                 .appLockCover()
         }
@@ -90,6 +94,7 @@ struct PosternApp: App {
         // A device asks to sign in with a "Connect a Device" code: shown over everything.
         Window("Sign-In Request", id: PairingCenter.windowID) {
             PairingApprovalWindow()
+                .closesOnSignOut()
                 .environment(session)
                 .appLockCover()
         }
@@ -229,3 +234,23 @@ enum DevDemo {
     }
 }
 #endif
+
+/// Every window but the welcome window belongs to the signed-in account: signing out closes it.
+private struct CloseOnSignOut: ViewModifier {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onChange(of: session.phase) { _, phase in
+            guard case .signedOut = phase else { return }
+            // Settings or a message may be the only window left, so make sure there is a way back in.
+            openWindow(id: WindowID.welcome)
+            dismiss()
+        }
+    }
+}
+
+extension View {
+    fileprivate func closesOnSignOut() -> some View { modifier(CloseOnSignOut()) }
+}

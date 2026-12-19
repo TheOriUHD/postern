@@ -60,6 +60,12 @@ public sealed partial class ComposeWindow
 
     internal static void Notify(AppSession s, ComposeNotice n) => Notice?.Invoke(s, n);
 
+    /// <summary>Signing out: no compose window of the old account stays open.</summary>
+    public static void CloseAll()
+    {
+        foreach (var w in OpenWindows.ToList()) w._window?.Close();
+    }
+
     /// <summary>Opens a compose window (a draft that is already open is brought forward instead).</summary>
     public static void Open(AppSession s, ComposeRequest r)
     {

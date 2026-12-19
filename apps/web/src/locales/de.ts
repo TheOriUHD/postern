@@ -143,6 +143,7 @@ export const de: Record<string, string> = {
   "Desktop app": "Desktop-App",
   "For your security, sign in again before allowing a new device.": "Melde dich zu deiner Sicherheit noch einmal an, bevor du ein neues Gerät zulässt.",
   "Your password": "Dein Passwort",
+  "The password you chose when your Hub was set up, not the one you sign in to Postern+ with. It unlocks your mail on {device}.": "Das Passwort, das du beim Einrichten deines Hubs gewählt hast, nicht das für die Anmeldung bei Postern+. Es entsperrt deine Mails auf {device}.",
   "Your password also unlocks your mail in the app on {device}.": "Dein Passwort entsperrt deine Mails auch in der App auf {device}.",
   "For your security, confirm it's you before allowing a new device.": "Bestätige zu deiner Sicherheit, dass du es bist, bevor du ein neues Gerät zulässt.",
   "Allow and open the app": "Zulassen und App öffnen",

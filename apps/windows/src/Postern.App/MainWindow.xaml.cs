@@ -266,6 +266,9 @@ public sealed partial class MainWindow : Window
             case SessionStatus.SignedOut:
                 var problem = s.Problem;
                 _session = null;
+                Views.ComposeWindow.CloseAll();
+                Views.ConversationWindow.CloseAll();
+                Views.Settings.SettingsWindow.CloseOpen();
                 _place = "";
                 Taskbar.SetUnread(Hwnd, 0, AppAccent.Current);
                 // Nothing of the old account stays: no recent conversations, no lock.

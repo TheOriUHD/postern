@@ -81,8 +81,18 @@ public sealed class ConversationWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
 
+    private static readonly List<ConversationWindow> OpenWindows = [];
+
+    /// <summary>Signing out: no conversation of the old account stays on screen.</summary>
+    public static void CloseAll()
+    {
+        foreach (var w in OpenWindows.ToList()) w.Close();
+    }
+
     private ConversationWindow(AppSession s, string name, Func<string?, Task<Loaded>> load, bool print, string? pdfPath, bool thread)
     {
+        OpenWindows.Add(this);
+        Closed += (_, _) => OpenWindows.Remove(this);
         _s = s;
         _load = load;
         _thread = thread;

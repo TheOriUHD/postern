@@ -32,6 +32,9 @@ public sealed class SettingsWindow : Window
 {
     private static SettingsWindow? _open;
 
+    /// <summary>Signing out closes the settings of the old account.</summary>
+    public static void CloseOpen() => _open?.Close();
+
     /// <summary>Opens (or brings forward) the settings window, at <paramref name="section"/> when given.</summary>
     public static void Open(AppSession session, string? section = null)
     {
