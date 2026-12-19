@@ -168,7 +168,7 @@ public class ConversationDocumentTests
         var huge = new MessageBody { Html = "<p>" + new string('x', MailDocument.MaxDocumentChars) + "</p>", Text = "short" };
         var doc = MailDocument.BuildConversation("s", [new("a", null, null, "d", huge, [])], null);
         Assert.NotNull(doc);
-        Assert.Contains("<pre class=\"mc-text\">short</pre>", doc);
+        Assert.Contains("<pre class=\"mc-text\" dir=\"auto\">short</pre>", doc);
     }
 }
 

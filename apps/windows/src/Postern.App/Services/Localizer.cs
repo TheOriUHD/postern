@@ -60,13 +60,22 @@ public static class Localizer
             "de" => "de-DE",
             _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? "de-DE" : "en-US",
         };
+        // Dates and numbers follow the language the text is in, in the Windows region's style when
+        // it speaks that language: English on a UK Windows keeps 31/12/2026 and 14:30; English on a
+        // French Windows gets en-GB, not French dates next to English words (and not US dates).
+        var lang = Active.StartsWith("de", StringComparison.Ordinal) ? "de" : "en";
+        var system = CultureInfo.CurrentCulture;
+        if (!string.Equals(system.TwoLetterISOLanguageName, lang, StringComparison.OrdinalIgnoreCase))
+        {
+            var culture = CultureInfo.GetCultureInfo(AppLanguage.FormatCulture(lang, system.Name));
+            CultureInfo.DefaultThreadCurrentCulture = culture;
+            CultureInfo.CurrentCulture = culture;
+        }
         if (chosen != "system")
         {
-            // Dates and numbers follow the chosen language, not the Windows region.
+            // The UI culture is the chosen language's (resources); formats stay as set above.
             var culture = CultureInfo.GetCultureInfo(Active);
-            CultureInfo.DefaultThreadCurrentCulture = culture;
             CultureInfo.DefaultThreadCurrentUICulture = culture;
-            CultureInfo.CurrentCulture = culture;
             CultureInfo.CurrentUICulture = culture;
         }
         Loc.Culture = CultureInfo.CurrentCulture;
