@@ -111,6 +111,16 @@
         }
       }
     },
+    "%@ · Suggested" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Vorgeschlagen"
+          }
+        }
+      }
+    },
     "%@%@" : {
       "localizations" : {
         "de" : {
@@ -3091,6 +3101,16 @@
         }
       }
     },
+    "Include Them" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitsenden"
+          }
+        }
+      }
+    },
     "Insert Template" : {
       "localizations" : {
         "de" : {
@@ -3387,6 +3407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Familientarif verlassen?"
+          }
+        }
+      }
+    },
+    "Leave Them Out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weglassen"
           }
         }
       }
@@ -6381,6 +6411,16 @@
         }
       }
     },
+    "Switch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechseln"
+          }
+        }
+      }
+    },
     "Syncing is paused. Manage your account to continue." : {
       "localizations" : {
         "de" : {
@@ -6877,6 +6917,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Postfach braucht eine erneute Anmeldung."
+          }
+        }
+      }
+    },
+    "The original attachments are left out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ursprünglichen Anhänge werden weggelassen."
+          }
+        }
+      }
+    },
+    "The original attachments will be included." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ursprünglichen Anhänge werden mitgesendet."
           }
         }
       }
@@ -8357,6 +8417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du erwähnst einen Anhang, hast aber keinen hinzugefügt."
+          }
+        }
+      }
+    },
+    "You usually write to these people from %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Personen schreibst du meist von %@."
           }
         }
       }

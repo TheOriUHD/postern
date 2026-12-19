@@ -48,7 +48,12 @@ final class ComposeModel {
     private var baseUpdatedAt: String?
 
     var identityId: PosternKit.ID? { didSet { if identityId != oldValue { identityChanged(from: oldValue) } } }
-    var to: [Address] = [] { didSet { changed() } }
+    /// The user picked the sender: Smart From only suggests from then on.
+    private(set) var identityTouched = false
+    /// Smart From's sender for these recipients, when the user picked another one.
+    private(set) var smartFromHint: Identity?
+    private var smartFromTask: Task<Void, Never>?
+    var to: [Address] = [] { didSet { changed(); if to != oldValue { scheduleSmartFrom() } } }
     var cc: [Address] = [] { didSet { changed() } }
     var bcc: [Address] = [] { didSet { changed() } }
     /// Typed in To, Cc or Bcc and not yet made into an address.
@@ -67,7 +72,10 @@ final class ComposeModel {
     private(set) var replyMode: ReplyMode?
     private var inReplyToMessageId: PosternKit.ID?
     private var forwardOfMessageId: PosternKit.ID?
-    private var includeOriginalAttachments = false
+    /// Forwarding: the original message's files go along (the Hub adds them at send).
+    var includeOriginalAttachments = false { didSet { if includeOriginalAttachments != oldValue { changed() } } }
+    /// The forwarded message had files, so they can be put back after "Leave Out".
+    private(set) var forwardHasAttachments = false
     private var inReplyToHeader: String?
     private var referencesHeader: [String]?
 
@@ -124,6 +132,7 @@ final class ComposeModel {
         switch request.kind {
         case .new(let identity):
             identityId = identity ?? store.defaultIdentity?.id
+            identityTouched = identity != nil
             signature = nonEmpty(self.identity?.signatureHtml)
         case .mailto(let link):
             identityId = store.defaultIdentity?.id
@@ -143,6 +152,7 @@ final class ComposeModel {
                 inReplyToMessageId = p.inReplyToMessageId
                 forwardOfMessageId = p.forwardOfMessageId
                 includeOriginalAttachments = p.includeOriginalAttachments ?? false
+                forwardHasAttachments = includeOriginalAttachments
                 inReplyToHeader = p.inReplyToHeader
                 referencesHeader = p.referencesHeader
                 take(html: p.html, reply: true)
@@ -174,6 +184,8 @@ final class ComposeModel {
         inReplyToMessageId = d.inReplyToMessageId
         forwardOfMessageId = d.forwardOfMessageId
         includeOriginalAttachments = d.includeOriginalAttachments
+        forwardHasAttachments = forwardHasAttachments || d.includeOriginalAttachments
+        identityTouched = d.identityId != nil
         inReplyToHeader = d.inReplyToHeader
         referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
         take(html: d.html, reply: d.replyMode != nil)
@@ -194,6 +206,45 @@ final class ComposeModel {
     private func nonEmpty(_ s: String?) -> String? {
         guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return s
+    }
+
+    /// The From menu: your addresses under their mailboxes.
+    var identitiesByMailbox: [(mailbox: Mailbox?, identities: [Identity])] {
+        var out: [(Mailbox?, [Identity])] = []
+        for mb in store.mailboxes {
+            let ids = store.identities.filter { $0.mailboxId == mb.id }
+            if !ids.isEmpty { out.append((mb, ids)) }
+        }
+        let known = Set(store.mailboxes.map(\.id))
+        let orphans = store.identities.filter { !known.contains($0.mailboxId) }
+        if !orphans.isEmpty { out.append((nil, orphans)) }
+        return out
+    }
+
+    /// The sender picked by hand: Smart From leaves it alone from now on.
+    func chooseIdentity(_ id: PosternKit.ID) {
+        identityTouched = true
+        smartFromHint = nil
+        identityId = id
+    }
+
+    /// Smart From: new mail goes from the address you usually use with these people (as on the
+    /// web and the Mac). Once you picked one yourself, it is only suggested.
+    private func scheduleSmartFrom() {
+        guard !loadingContent, replyMode == nil else { return }
+        smartFromTask?.cancel()
+        guard !to.isEmpty else { smartFromHint = nil; return }
+        let recipients = to
+        smartFromTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, !Task.isCancelled else { return }
+            guard let id = try? await self.store.api.suggestIdentity(to: recipients), !Task.isCancelled,
+                  id != self.identityId, let suggested = self.store.identity(id) else {
+                if !Task.isCancelled { self.smartFromHint = nil }
+                return
+            }
+            if self.identityTouched { self.smartFromHint = suggested } else { self.identityId = id }
+        }
     }
 
     private func identityChanged(from old: PosternKit.ID?) {

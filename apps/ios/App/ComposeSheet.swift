@@ -186,24 +186,58 @@ struct ComposeSheet: View {
     }
 
     private var from: some View {
-        VStack(spacing: 0) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
                 Text("From").foregroundStyle(.secondary)
                 Menu {
-                    Picker("From", selection: $model.identityId) {
-                        ForEach(mail.store.identities) { i in
-                            Text(i.email).tag(Optional(i.id))
+                    ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
+                        Section(group.mailbox.map { $0.displayName.isEmpty ? $0.email : $0.displayName } ?? "") {
+                            ForEach(group.identities) { i in
+                                Button {
+                                    model.chooseIdentity(i.id)
+                                } label: {
+                                    if i.id == model.identityId {
+                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "checkmark")
+                                    } else if i.id == model.smartFromHint?.id {
+                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "lightbulb")
+                                    } else {
+                                        Text(i.name.isEmpty ? i.email : i.name)
+                                    }
+                                    // The menu's second line.
+                                    Text(i.id == model.smartFromHint?.id ? String(localized: "\(i.email) · Suggested") : i.email)
+                                }
+                            }
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Text(model.identity?.email ?? String(localized: "Choose")).lineLimit(1)
+                    HStack(spacing: 6) {
+                        if let mb = model.identity.flatMap({ mail.store.mailbox($0.mailboxId) }), mail.store.mailboxes.count > 1 {
+                            Circle().fill(Color(hex: mb.color)).frame(width: 8, height: 8)
+                        }
+                        if let i = model.identity {
+                            Text(i.name.isEmpty ? i.email : i.name).foregroundStyle(.primary).lineLimit(1)
+                            if !i.name.isEmpty { Text(i.email).foregroundStyle(.secondary).lineLimit(1) }
+                        } else {
+                            Text("Choose")
+                        }
                         Image(systemName: "chevron.up.chevron.down").font(.caption2)
                     }
                 }
-                Spacer()
+                .accessibilityLabel("From")
+                .accessibilityValue(model.identity?.label ?? "")
+                Spacer(minLength: 0)
             }
             .padding(.vertical, 12)
+            if let hint = model.smartFromHint {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "lightbulb")
+                    Text("You usually write to these people from \(hint.email).")
+                    Button("Switch") { model.chooseIdentity(hint.id) }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 10)
+            }
             Divider()
         }
     }
@@ -241,6 +275,25 @@ struct ComposeSheet: View {
 
     @ViewBuilder
     private var attachments: some View {
+        if model.replyMode == .forward && model.forwardHasAttachments {
+            HStack(spacing: 10) {
+                Image(systemName: "paperclip")
+                if model.includeOriginalAttachments {
+                    Text("The original attachments will be included.").font(.subheadline)
+                    Spacer()
+                    Button("Leave Them Out") { model.includeOriginalAttachments = false }
+                        .font(.subheadline)
+                } else {
+                    Text("The original attachments are left out.").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Include Them") { model.includeOriginalAttachments = true }
+                        .font(.subheadline)
+                }
+            }
+            .padding(12)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .padding(.top, 8)
+        }
         ForEach(model.attachments) { a in
             HStack(spacing: 10) {
                 if a.state == .uploading { ProgressView() } else { Image(systemName: "doc") }
