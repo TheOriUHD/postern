@@ -1,0 +1,311 @@
+---
+description: Der gemeinsame Posteingang und die Ordner, Spaces, der geteilte Posteingang, Unterhaltungen, Smart From, alltägliche Aktionen, Sammelaktionen, Abbestellen mit einem Klick und wie externe Bilder geladen werden.
+sidebar: Posteingang und Unterhaltungen
+---
+
+# Posteingang und Unterhaltungen
+
+Diese Seite erklärt, was du im Mailbildschirm der Web-App siehst und was jede Aktion bei deinem
+Mail-Anbieter bewirkt. Die Desktop- und Handy-Apps zeigen dieselben Bildschirme und folgen
+denselben Regeln.
+
+![Der gemeinsame Posteingang in der Web-App, mit einer geöffneten Nachricht neben der Liste](../../../apps/site/public/img/inbox-light.webp)
+
+## Der gemeinsame Posteingang
+
+**Posteingang** zeigt die Posteingänge aller verbundenen Postfächer in einer Liste, die neueste
+zuerst. Eine Unterhaltung von einem Gmail-Konto und eine von einem IMAP-Server stehen
+nebeneinander. Es wird nichts zwischen Postfächern kopiert: Jede Nachricht bleibt in dem Postfach,
+in dem sie angekommen ist, und Aktionen werden in diesem Postfach ausgeführt.
+
+Der Posteingang lässt Unterhaltungen weg, die:
+
+- **zurückgestellt** sind (sie kommen zur gewählten Zeit zurück, siehe
+  [Zurückstellen, später senden und nachfassen](later.md)),
+- **im Screener zurückgehalten** werden (siehe [Screener](screener.md)),
+- **stummgeschaltet** sind (Stummschalten archiviert sie auch, siehe
+  [Stummschalten](#anheften-stummschalten-und-vip)).
+
+**Angeheftete** Unterhaltungen stehen zuerst, unter der Überschrift **Angeheftet**; der Rest folgt
+unter **Alles andere**.
+
+Hast du zwei oder mehr Postfächer, zeigt eine Leiste über der Posteingangsliste (**Ungelesen nach
+Postfach**), wie sich deine ungelesene Mail auf sie verteilt: ein farbiges Band pro Postfach mit
+seiner Anzahl ungelesener Nachrichten. Klicke auf ein Band oder seinen Namen, um nur dieses
+Postfach anzuzeigen. Die Liste zeigt dann einen Chip **Nur you@example.com**; klicke auf den Chip
+(oder noch einmal auf das Band), um **Alle Postfächer anzeigen**.
+
+Ein Klick auf die Adresse eines Postfachs in der Seitenleiste öffnet nur den Posteingang dieses
+Postfachs. Der Pfeil daneben blendet seine Ordner ein oder aus.
+
+## Gemeinsame Ordner
+
+Oben in der Seitenleiste stehen Ansichten, die alle Postfächer zusammenfassen:
+
+| Eintrag | Was er zeigt |
+|---|---|
+| **Posteingang** | Den Posteingang jedes Postfachs (siehe oben). |
+| **Mit Stern** | Unterhaltungen mit Stern (beim Anbieter markiert), aus jedem Ordner außer Papierkorb und Spam. |
+| **Zurückgestellt** | Unterhaltungen, die du zurückgestellt hast, mit der Zeit, zu der sie zurückkommen. |
+| **Nachfassen** | Unterhaltungen mit einer Erinnerung zum Nachfassen. |
+| **Screener** | Mail von Erstabsendern, die auf deine Entscheidung wartet. Wird nur angezeigt, solange der Screener an ist. |
+| **Entwürfe** | Deine Postern-Entwürfe, mit Anzahl. Entwürfe liegen auf deinem Hub und folgen dir auf jedes Gerät. |
+| **Geplant** | Nachrichten, die später gesendet werden, und Nachrichten, die nicht gesendet werden konnten. Wird nur angezeigt, wenn es eine gibt. |
+| **Gesendet** | Gesendete Mail jedes Postfachs. |
+| **Alle E-Mails** | Alles außer Papierkorb und Spam. |
+| **Archiv** | Archivierte Unterhaltungen (nicht mehr im Posteingang). |
+| **Spam** | Spam oder Junk jedes Postfachs. |
+| **Papierkorb** | Gelöschte Mail jedes Postfachs. |
+
+Eine Zahl neben einem Eintrag zählt **ungelesene Unterhaltungen** (fett). Entwürfe und Geplant
+zählen Einträge. Eine rote Zahl neben Geplant bedeutet Nachrichten, die nicht gesendet wurden.
+
+Darunter folgen:
+
+- **Favoriten**: Ordner, die du als Favoriten markiert hast, je mit einem Punkt in der Farbe ihres
+  Postfachs.
+- **Postfächer**: jedes Postfach mit seinen Ordnern. Ein Warnzeichen bedeutet, dass es
+  Aufmerksamkeit braucht: Ein Symbol, auf das du klicken kannst, öffnet **Einstellungen →
+  Postfächer** (zum Beispiel um ein Postfach, bei dem du dich neu anmelden musst, **Erneut
+  verbinden** zu lassen), und ein Fortschrittsring zeigt ein Postfach, das noch lädt.
+- **Tags**: deine Tags, je mit der Anzahl ungelesener Nachrichten (siehe [Tags](tags.md)).
+
+Die Zeile unten in der Seitenleiste sagt, ob die Mail **Auf dem neuesten Stand** ist, noch lädt
+(**E-Mails werden geladen, 40 % fertig**) oder ob ein Postfach **eine neue Anmeldung braucht**.
+
+## Spaces
+
+Ein **Space** ist eine Gruppe von Postfächern mit eigenem gemeinsamem Posteingang, eigenen
+Ordnern, Zählern und eigener Suche, zum Beispiel „Work" mit zwei Firmenpostfächern und
+„Personal" mit dem Rest. Ein Postfach kann in mehreren Spaces sein.
+
+**Space erstellen:** Öffne **Einstellungen → Spaces** und klicke auf **Neuer Space**. Gib ihm
+einen **Namen** (bis zu 60 Zeichen), wähle eine **Farbe**, hake die **Postfächer** an, die dazu
+gehören, und klicke auf **Speichern**.
+
+**Bearbeiten oder löschen:** Klicke in **Einstellungen → Spaces** neben einem Space auf
+**Bearbeiten** oder auf das Papierkorb-Symbol zum Löschen. Beim Löschen eines Spaces verschwindet
+nur die Gruppierung; seine Postfächer und ihre Mail bleiben.
+
+**Wechseln:** Der Space-Umschalter oben in der Seitenleiste zeigt den aktuellen Space (oder
+**Alle Postfächer**). Öffne ihn und wähle einen Space, **Alle Postfächer** oder **Spaces
+bearbeiten…**. Die Befehlspalette bietet dieselben Möglichkeiten (**Zu Work wechseln**, **Alle
+Postfächer anzeigen**).
+
+Solange ein Space gewählt ist, deckt jede Liste, jeder Zähler und jede Suche nur seine Postfächer
+ab, und das Suchfeld sagt **Work durchsuchen**. Hast du den Ordner eines Postfachs angesehen, das
+nicht im neuen Space ist, wechselt Postern zum Posteingang des Spaces. Der gewählte Space wird pro
+Browser oder App gemerkt und nicht synchronisiert: Dein Handy kann „Personal" zeigen, während dein
+Laptop „Work" zeigt.
+
+> [!NOTE]
+> Spaces werden mit deinen Geräten synchronisiert. Welcher Space ausgewählt ist, nicht.
+
+## Geteilter Posteingang
+
+Der geteilte Posteingang zeigt deinen Posteingang mit Abschnittsschaltflächen über der Liste
+(**Abschnitte des Posteingangs**): **Alles** und eine Schaltfläche pro Abschnitt, jeweils mit der
+Anzahl ungelesener Nachrichten. Ein Abschnitt filtert die Liste; er verschiebt keine Mail.
+
+Aktiviere ihn unter **Einstellungen → Lesen und Senden → Geteilter Posteingang** oder unter
+**Einstellungen → Geteilter Posteingang**, wo du auch die Abschnitte wählst. Es gibt drei
+eingebaute Abschnitte, die der Hub beim Eintreffen der Mail automatisch sortiert:
+
+| Abschnitt | Was dort landet |
+|---|---|
+| **Personen** | Alles, was nicht zu den beiden folgenden gehört. |
+| **Benachrichtigungen** | Automatische Mail: `Auto-Submitted`-Nachrichten, Absender wie `notifications@` oder `alerts@`, No-Reply-Absender mit transaktionalen Betreffs, Bestätigungscodes, Passwortzurücksetzungen, Versandmitteilungen. |
+| **Newsletter** | Mailinglisten und Massenmail (Header für Listen und Massenversender). |
+
+Du kannst jeden eingebauten Abschnitt ausschalten. Du kannst auch eigene hinzufügen: Tippe einen
+**Tab-Namen** und eine Abfrage, geschrieben wie eine Suche (zum Beispiel `from:@client.com`), und
+klicke auf **Tab hinzufügen**. Jeder [Suchoperator](search.md#operatoren) funktioniert. Einen
+eigenen Abschnitt kannst du umbenennen, ändern, ausschalten oder löschen; beim Löschen
+verschwindet nur die Schaltfläche, seine Mail bleibt in deinem Posteingang.
+
+## Postfachfarben und der Streifen
+
+Jedes Postfach hat eine Farbe, die du unter **Einstellungen → Postfächer → Farbe** festlegst. Die
+Farbe erscheint:
+
+- als **Streifen**, ein dünner senkrechter Balken am linken Rand jeder Unterhaltung in einer
+  Liste, mit einem Segment pro Postfach, in dem die Unterhaltung liegt (eine Unterhaltung
+  zwischen zwei deiner eigenen Postfächer zeigt zwei Segmente). Er ist kräftig bei ungelesenen
+  und verblasst bei gelesenen Unterhaltungen;
+- als Punkt neben Ordnern, im Menü **Von** des Schreibfensters und in der Leiste **Ungelesen nach
+  Postfach**.
+
+## Unterhaltungen
+
+Postern gruppiert Nachrichten zu Unterhaltungen. Eine Nachricht gehört zu einer Unterhaltung,
+wenn der Anbieter das sagt (ein Gmail-Thread, eine Outlook-Unterhaltung, ein JMAP-Thread) oder
+wenn ihre Header `Message-ID`, `In-Reply-To` oder `References` auf eine Nachricht darin zeigen.
+Die Header-Regel funktioniert über Postfächer hinweg, eine Unterhaltung kann also Nachrichten aus
+mehr als einem deiner Postfächer enthalten. Kopien derselben Nachricht in mehreren Ordnern werden
+nur einmal angezeigt.
+
+Eine Unterhaltungszeile zeigt den Absender (und wie viele Nachrichten sie enthält), den Betreff,
+die ersten Wörter, bis zu zwei Tags und kleine Symbole: Krone für einen VIP-Absender, Pin,
+stummgeschaltet, Nachfassen gesetzt, Anhang, Stern. Zurückgestellte Unterhaltungen zeigen statt
+des Datums die Zeit, zu der sie zurückkommen.
+
+![Eine Unterhaltung mit drei Nachrichten](../../../apps/site/public/img/thread.webp)
+
+Öffne eine Unterhaltung, um sie zu lesen. Standardmäßig werden nur die neueste und die
+ungelesenen Nachrichten vollständig geöffnet; gelesene sind auf eine Zeile eingeklappt. Klicke
+auf eine eingeklappte Nachricht, um sie zu öffnen. Schalte das unter **Einstellungen →
+Darstellung → Gelesene Nachrichten einklappen** aus. Zitierter Text ist hinter **Zitierten Text
+anzeigen** verborgen.
+
+Jede Nachricht hat ein eigenes Menü: **Antworten**, **Allen antworten**, **Weiterleiten**,
+**Als ungelesen markieren** (oder **Ab hier als ungelesen markieren** bei einer früheren
+Nachricht), **Absenderadresse kopieren**, **Absender als VIP markieren**, **Quelltext anzeigen**,
+**Unterhaltung drucken**, **Diese Nachricht in den Papierkorb legen** und den Absender
+**Blockieren**.
+
+Mit den Pfeilen **Neuer** und **Älter** in der Symbolleiste gehst du durch die Liste; die
+Position steht als **3 von 50** da. Kalendereinladungen zeigen eine Karte mit **Zusagen**,
+**Vielleicht** und **Absagen**.
+
+Wann eine Nachricht als gelesen gilt, hängt von **Einstellungen → Lesen und Senden → Als gelesen
+markieren** ab: **Beim Öffnen** (Standard), **Nach 2 Sekunden** oder **Nur auf mein Zeichen**.
+
+## Smart From
+
+Wenn du antwortest, wählt Postern die Absenderadresse selbst. In dieser Reihenfolge nimmt es:
+
+1. die Adresse, an die die ursprüngliche Nachricht gesendet wurde (in An, Cc oder Bcc oder in
+   Zustellungs-Headern wie `Delivered-To`), erst bei genauer Übereinstimmung, dann mit
+   Plus-Adressierung (`you+shop@example.com` passt auf `you@example.com`), dann eine
+   Catch-all-Domain einer deiner Adressen; wenn du auf deine eigene Nachricht antwortest, die
+   Adresse, von der du sie gesendet hast;
+2. die Adresse, die du zuletzt für Mail an diese Empfänger benutzt hast, dann für deren
+   Firmendomain (öffentliche Dienste wie gmail.com zählen nicht);
+3. die Standardadresse des Postfachs, in dem die Nachricht liegt;
+4. deine erste Adresse.
+
+Bei einer neuen Nachricht gelten die Schritte 2 bis 4. Wählst du selbst eine Adresse und schreibst
+an diese Domain gewöhnlich von einer anderen, warnt das Schreibfenster: **Du schreibst an
+example.com meistens von you@example.com.** mit einer Schaltfläche **Wechseln**. Mehr unter
+[Verfassen](compose.md#identitäten-und-absenderadresse).
+
+## Aktionen
+
+Diese Aktionen gelten für eine Unterhaltung (die geöffnete oder die unter dem Tastaturcursor)
+oder für jede ausgewählte Unterhaltung. Jede wird an das Postfach gesendet, in dem die
+Nachrichten liegen.
+
+| Aktion | Wo | Was beim Anbieter passiert |
+|---|---|---|
+| **Archivieren** | Symbolleiste, Zeile (beim Darüberfahren), `E` | Verlässt den Posteingang. Gmail entfernt das Posteingangs-Label; IMAP verschiebt die Nachrichten in den Archivordner (wird angelegt, wenn der Server keinen hat); Microsoft und JMAP verschieben sie in den Archivordner. |
+| **In den Papierkorb legen** | Symbolleiste, Zeile, `#` | Verschiebt in den Papierkorb des Postfachs. |
+| **Endgültig löschen** | Symbolleiste in Papierkorb und Spam | Löscht beim Anbieter, nachdem du bestätigt hast. **Sie werden auch bei deinem Mail-Anbieter entfernt. Das kann nicht rückgängig gemacht werden.** |
+| **In den Posteingang verschieben** | Symbolleiste in Papierkorb und Spam | Verschiebt zurück in den Posteingang. |
+| **Als Spam melden** / **Kein Spam** | **Weitere Aktionen**, `!` | Verschiebt in Spam oder zurück in den Posteingang. |
+| **Als gelesen markieren** / **Als ungelesen markieren** | Zeile, **Weitere Aktionen**, `Shift+I`, `Shift+U` | Setzt oder entfernt das Gelesen-Flag. |
+| **Mit Stern markieren** / **Stern entfernen** | Symbolleiste, Zeile, `S` | Setzt oder entfernt das Flag (Gmail: Mit Stern). |
+| **In Ordner verschieben** | Symbolleiste, `V` | Öffnet eine Ordnerauswahl; zum Filtern tippen. Verschiebt innerhalb desselben Postfachs. |
+| **Tag** | Symbolleiste, `L` | Öffnet die Tag-Auswahl; siehe [Tags](tags.md). |
+| **Zurückstellen** | Symbolleiste, Zeile, `H` | Siehe [Zurückstellen](later.md#zurückstellen). |
+
+Nachdem du die geöffnete Unterhaltung archiviert oder gelöscht hast, öffnet Postern die nächste
+(ältere). Ändere das unter **Einstellungen → Lesen und Senden → Nach dem Archivieren oder
+Löschen**: **Nächste (ältere) Unterhaltung öffnen**, **Vorherige (neuere) Unterhaltung öffnen**
+oder **Zurück zur Liste**.
+
+Die meisten Aktionen zeigen eine kurze Meldung mit **Rückgängig**. Du kannst auch `Z` (oder
+`⌘Z` / `Ctrl+Z`) drücken, um die letzte Aktion rückgängig zu machen, bis zu 60 Sekunden danach
+und bis zu 20 Schritte zurück.
+
+### Anheften, Stummschalten und VIP
+
+Das sind Postern-Funktionen. Sie liegen auf deinem Hub und werden mit deinen Geräten
+synchronisiert, nicht beim Anbieter gespeichert, andere Mailprogramme sehen sie also nicht.
+
+- **Oben im Posteingang anheften** (`P`): Die Unterhaltung bleibt über dem Rest des
+  Posteingangs.
+- **Unterhaltung stummschalten** (`M`): archiviert die Unterhaltung, und neue Antworten umgehen
+  deinen Posteingang und benachrichtigen dich nicht. Mit **Stummschaltung aufheben** beendest du
+  das.
+- **Absender als VIP markieren**: Eine Krone kennzeichnet seine Mail, **Benachrichtige mich über →
+  Nur VIPs** benachrichtigt dich weiterhin über ihn, und VIPs kommen durch Ruhezeiten und den
+  Screener.
+- **Blockieren**: Künftige Mail von dieser Adresse landet in Spam und benachrichtigt dich nicht.
+  Heb die Blockierung unter **Einstellungen → Absender** auf.
+
+## Mehrere Unterhaltungen auswählen
+
+| Wie | Ergebnis |
+|---|---|
+| Klicke auf das Kästchen links in einer Zeile (es erscheint beim Darüberfahren) oder drücke `X` | Wählt diese Unterhaltung aus. |
+| Shift-Klick auf ein Kästchen | Wählt den Bereich ab dem zuletzt angeklickten aus. |
+| Das Kästchen über der Liste oder `⌘A` / `Ctrl+A` | Wählt jede geladene Unterhaltung aus. |
+| **Alle 50 geladenen auswählen** in der Auswahlleiste | Wählt jede bisher geladene Unterhaltung aus (**Alle 120 auswählen**, sobald die ganze Liste geladen ist). |
+| **Auswahl aufheben** oder `Esc` | Hebt sie auf. |
+
+Die Auswahlleiste bietet **Archivieren** (oder **In den Posteingang verschieben** in Papierkorb
+und Spam), **In den Papierkorb legen** (oder **Endgültig löschen**), **Als gelesen markieren** /
+**Als ungelesen markieren**, **Zurückstellen** und unter **Weitere Aktionen**: **Mit Stern
+markieren**, **In Ordner verschieben…**, **Tag…** und **Als Spam melden** (oder **Kein Spam**).
+Tastenkürzel wirken auf die ganze Auswahl.
+
+## Abbestellen mit einem Klick
+
+Trägt eine Nachricht einen `List-Unsubscribe`-Header, zeigt die Kopfzeile der Unterhaltung eine
+Schaltfläche **Abbestellen**. Sie fragt **Von Sender abbestellen?** (**Der Absender wird gebeten,
+nichts mehr zu senden. Mail, die du schon hast, bleibt, wo sie ist.**) und bietet **Abbestellen
+und archivieren** an, was die Unterhaltung archiviert und dann:
+
+| Was der Absender anbietet | Was Postern tut | Was du siehst |
+|---|---|---|
+| Abbestellen mit einem Klick (RFC 8058) über HTTPS | Der Hub sendet die Abbestell-Anfrage selbst. | **Abbestellt. Du solltest keine Mail mehr von dieser Liste bekommen.** |
+| Nur einen Weblink | Öffnet die Seite des Absenders in einem neuen Tab. | **Die Abbestellseite des Absenders ist in einem neuen Tab geöffnet. Schließe dort ab.** |
+| Nur eine E-Mail-Adresse | Es wird noch nichts für dich gesendet. | Dieselbe Meldung „Abbestellt". |
+
+> [!WARNING]
+> Bei Listen, die zum Abbestellen nur eine E-Mail-Adresse anbieten, sendet Postern diese Mail noch
+> nicht, obwohl es **Abbestellt** sagt. Kommt weiter Mail an, bestelle auf der Website des
+> Absenders ab oder blockiere den Absender.
+
+Der Hub kontaktiert dafür nur öffentliche Internetadressen. Schlägt die Anfrage mit einem Klick
+fehl und die Liste bietet nichts anderes an, siehst du **Abbestellen nicht möglich.** mit dem
+Grund.
+
+## Externe Bilder
+
+Bilder, die aus dem Internet geladen werden, können einem Absender verraten, wann du eine
+Nachricht geöffnet hast. Postern entfernt bekannte Tracking-Pixel aus jeder Nachricht und
+entscheidet pro Nachricht, ob die übrigen externen Bilder geladen werden. Wähle die Regel unter
+**Einstellungen → Lesen und Senden → Bilder in Nachrichten**:
+
+| Auswahl | Bilder werden von selbst geladen |
+|---|---|
+| **Jedes Mal fragen** | Nie. |
+| **Von bekannten Personen laden** (Standard) | Von Personen, denen du geschrieben hast, von Absendern und Domains, die du erlaubt hast, von den Domains deiner eigenen Postfächer und von etablierten Absendern (siehe unten). |
+| **Immer laden** | Immer. |
+
+Bei **Von bekannten Personen laden** ist ein etablierter Absender eine Firmendomain, deren Mail
+dein Anbieter verifiziert hat (DMARC oder eine DKIM-Signatur dieser Domain) und die dir
+mindestens 3 Nachrichten über mindestens 3 Tage gesendet hat, weniger als die Hälfte davon in
+Spam. Bilder werden nie von selbst geladen bei Mail in Spam, bei Mail mit einer Warnung wegen
+gefälschten Absenders oder ähnlich aussehender Domain und bei unbekannten Personen auf
+öffentlichen Maildiensten wie gmail.com. Bilder in Mail, die du gesendet hast, werden immer
+geladen.
+
+Werden Bilder zurückgehalten, zeigt die Nachricht **Bilder sind ausgeblendet, damit der Absender
+nicht sieht, wann du das liest.** mit diesen Schaltflächen:
+
+- **Bilder laden**: nur diese Nachricht, dieses Mal.
+- **Bilder von sender@example.com immer laden**: ab jetzt für diesen Absender.
+- **Immer von example.com laden**: für jede Adresse bei dieser Firmendomain. Wird für öffentliche
+  Maildienste nicht angeboten.
+
+Erlaubte Absender und Domains stehen in **Einstellungen → Absender** unter **Bilder immer
+anzeigen**, wo du die Erlaubnis zurücknehmen kannst.
+
+**Woher Bilder geholt werden.** Bilder werden nie direkt vom Server des Absenders in deinen
+Browser geladen. In der Web-App laufen sie über den Bild-Proxy deines Hubs: Der Absender sieht die
+Adresse deines Hubs, nicht die deines Geräts. Die Desktop- und Handy-Apps betreiben denselben
+Proxy in der App, dort kommt die Anfrage also von der eigenen Internetverbindung des Geräts. Der
+Proxy holt nur öffentliche Adressen, liefert nur echte Bilddateien aus und begrenzt Größe und
+Zeit. Mehr unter [Darstellung von Mails](../security/mail-rendering.md).
