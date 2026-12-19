@@ -13,8 +13,13 @@ namespace Postern.App.Views.Compose;
 /// <summary>A file the person pasted or dropped into the text: a picture to show inline, or an attachment.</summary>
 internal sealed record EditorFile(string Name, string ContentType, byte[] Data, bool Inline);
 
-/// <summary>Which formats the caret is in, for the format bar's pressed states.</summary>
-internal sealed record FormatState(bool Bold, bool Italic, bool Underline, bool Strike, bool Bullets, bool Numbers, bool Quote, bool Link);
+/// <summary>
+/// Which formats the caret is in, for the format bar's pressed states. Align is left, center, right
+/// or justify; Font the font-family written at the caret (null: the default); Size its px (0: normal).
+/// </summary>
+internal sealed record FormatState(bool Bold, bool Italic, bool Underline, bool Strike, bool Bullets, bool Numbers, bool Quote, bool Link,
+    string Align = "left", bool Sub = false, bool Sup = false, bool Code = false, bool CodeBlock = false, bool InTable = false, bool InList = false,
+    string? Font = null, int Size = 0);
 
 /// <summary>
 /// The message text of the compose window.
@@ -44,6 +49,19 @@ internal sealed class ComposeEditor : Grid
     public long MaxFileBytes { get; set; } = 25L * 1024 * 1024;
 
     private readonly WebView2 _web = new();
+    /// <summary>The plain-text view (COMPOSE-HTML.md §7): shown instead of the rich text.</summary>
+    private readonly TextBox _plain = new()
+    {
+        AcceptsReturn = true,
+        TextWrapping = TextWrapping.Wrap,
+        IsSpellCheckEnabled = true,
+        FontSize = 14,
+        BorderThickness = new Thickness(0),
+        Padding = new Thickness(18, 14, 18, 28),
+        Visibility = Visibility.Collapsed,
+        VerticalAlignment = VerticalAlignment.Stretch,
+    };
+    private bool _settingPlain;
     private readonly Func<string, Task<(byte[] Data, string Type)?>> _loadImage;
     private readonly Dictionary<string, (byte[] Data, string Type)> _images = [];
     private readonly TaskCompletionSource _ready = new();
@@ -61,6 +79,57 @@ internal sealed class ComposeEditor : Grid
         // showed the window's Mica instead of the card.
         _web.DefaultBackgroundColor = Surface(false);
         Children.Add(_web);
+        AutomationProperties.SetAutomationId(_plain, "ComposePlainBody");
+        AutomationProperties.SetName(_plain, Loc.Get("Compose_EditorName"));
+        _plain.PlaceholderText = Loc.Get("Compose_EditorPlaceholder");
+        ScrollViewer.SetVerticalScrollBarVisibility(_plain, ScrollBarVisibility.Auto);
+        ThemeBrushes.Flat(_plain);
+        _plain.TextChanged += (_, _) =>
+        {
+            if (!_settingPlain) Changed?.Invoke();
+        };
+        _plain.PreviewKeyDown += (_, e) =>
+        {
+            // Ctrl+Enter sends (the window's own key handler does it): no new line in the text.
+            var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            if (ctrl || (_sendOnEnter && !shift))
+            {
+                e.Handled = true;
+                Command?.Invoke("send");
+            }
+        };
+        Children.Add(_plain);
+    }
+
+    /// <summary>The key came from the plain-text view (which sends with Ctrl+Enter itself).</summary>
+    public bool IsPlainBox(object? source) => ReferenceEquals(source, _plain);
+
+    /// <summary>Showing the plain-text view (§7) instead of the rich text.</summary>
+    public bool IsPlain { get; private set; }
+
+    /// <summary>The plain text, lines separated by "\n".</summary>
+    public string PlainText => _plain.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+
+    /// <summary>Switches to the plain-text view with this text.</summary>
+    public void ShowPlain(string text)
+    {
+        _settingPlain = true;
+        _plain.Text = text;
+        _settingPlain = false;
+        IsPlain = true;
+        _web.Visibility = Visibility.Collapsed;
+        _plain.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Switches back to the rich text, with this HTML.</summary>
+    public void ShowRich(string html)
+    {
+        IsPlain = false;
+        _plain.Visibility = Visibility.Collapsed;
+        _web.Visibility = Visibility.Visible;
+        SetBody(html);
     }
 
     public event Action? Changed;
@@ -110,12 +179,13 @@ internal sealed class ComposeEditor : Grid
             };
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.DownloadStarting += (_, e) => e.Cancel = true;
-            core.ContextMenuRequested += (_, e) =>
+            core.ContextMenuRequested += async (_, e) =>
             {
                 // Spelling suggestions, cut/copy/paste; nothing that opens pages or tools.
-                var drop = new HashSet<string> { "inspectElement", "saveImageAs", "openLinkInNewWindow", "saveLinkAs", "print", "createQrCode", "share", "webCapture", "readAloud", "translate", "back", "forward", "reload", "saveAs", "openImageInNewWindow", "searchWebFor", "visualSearch" };
+                var drop = new HashSet<string> { "inspectElement", "saveImageAs", "openLinkInNewWindow", "saveLinkAs", "print", "createQrCode", "share", "webCapture", "readAloud", "translate", "back", "forward", "reload", "saveAs", "openImageInNewWindow", "searchWebFor", "visualSearch", "copyImageLocation", "copyLinkLocation" };
                 for (var i = e.MenuItems.Count - 1; i >= 0; i--)
                     if (drop.Contains(e.MenuItems[i].Name)) e.MenuItems.RemoveAt(i);
+                if (e.ContextMenuTarget.Kind == CoreWebView2ContextMenuTargetKind.Image) await AddPictureSizeAsync(core, e);
             };
             core.AddWebResourceRequestedFilter(ImageHost + "*", CoreWebView2WebResourceContext.Image);
             core.WebResourceRequested += OnResourceRequested;
@@ -125,8 +195,9 @@ internal sealed class ComposeEditor : Grid
             core.NavigateToString(Page(_initialHtml, _dark, _sendOnEnter, _templatesJson, MaxFileBytes));
             await loaded.Task;
             _ready.TrySetResult();
-            // Templates that arrived while the page was loading.
+            // Templates and the sender's font that arrived while the page was loading.
             Run($"setTemplates({_templatesJson})");
+            Run($"setComposeFont({J(_composeFont.Stack)},{_composeFont.Size})");
         }
         catch (Exception e)
         {
@@ -143,6 +214,39 @@ internal sealed class ComposeEditor : Grid
             _ready.TrySetException(e);
         }
     }
+
+    /// <summary>Image Size on a picture in the text (§3): Small 320, Medium 640, Large 1024, Actual size.</summary>
+    private async Task AddPictureSizeAsync(CoreWebView2 core, CoreWebView2ContextMenuRequestedEventArgs e)
+    {
+        var deferral = e.GetDeferral();
+        try
+        {
+            var raw = JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("ctxImgWidth()")) ?? "-1";
+            if (!int.TryParse(raw, out var width) || width < 0) return; // a picture outside the text (the signature)
+            var env = core.Environment;
+            var menu = env.CreateContextMenuItem(Loc.Get("Compose_ImageSize"), null, CoreWebView2ContextMenuItemKind.Submenu);
+            foreach (var (label, w) in new[] { ("Compose_ImageSmall", 320), ("Compose_ImageMedium", 640), ("Compose_ImageLarge", 1024), ("Compose_ImageActual", 0) })
+            {
+                var item = env.CreateContextMenuItem(Loc.Get(label), null, CoreWebView2ContextMenuItemKind.Radio);
+                item.IsChecked = width == w;
+                var px = w;
+                item.CustomItemSelected += (_, _) => _dispatcher.TryEnqueue(() => Run($"setImgWidth({px})"));
+                menu.Children.Add(item);
+            }
+            e.MenuItems.Insert(0, menu);
+            e.MenuItems.Insert(1, env.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
+        }
+        catch (Exception ex)
+        {
+            Log.Info("compose editor: picture menu: " + ex.Message);
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
     private async void OnResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
@@ -197,7 +301,9 @@ internal sealed class ComposeEditor : Grid
                 if ((string?)m!["c"] is { } c) Command?.Invoke(c);
                 break;
             case "state":
-                StateChanged?.Invoke(new FormatState(B("b"), B("i"), B("u"), B("s"), B("ul"), B("ol"), B("bq"), B("a")));
+                StateChanged?.Invoke(new FormatState(B("b"), B("i"), B("u"), B("s"), B("ul"), B("ol"), B("bq"), B("a"),
+                    (string?)m!["al"] ?? "left", B("sub"), B("sup"), B("code"), B("pre"), B("tbl"), B("li"),
+                    (string?)m["ff"] is { Length: > 0 } ff ? ff : null, m["fs"] is JsonValue fs && fs.TryGetValue<int>(out var px) ? px : 0));
                 break;
             case "paste":
                 var clean = PasteSanitizer.Sanitize((string?)m!["html"]);
@@ -237,13 +343,18 @@ internal sealed class ComposeEditor : Grid
         if (IsReady) _ = _web.CoreWebView2.ExecuteScriptAsync(script);
     }
 
-    /// <summary>The editable text's HTML (pictures still at their compose.postern.invalid addresses).</summary>
+    /// <summary>
+    /// The editable text's HTML in the compose subset (<see cref="ComposeHtml.Normalize(string?)"/>,
+    /// docs/dev/COMPOSE-HTML.md), pictures still at their compose.postern.invalid addresses. In the
+    /// plain-text view: its text as paragraphs.
+    /// </summary>
     public async Task<string> GetBodyAsync()
     {
+        if (IsPlain) return ComposeHtml.FromPlainText(PlainText) is { Length: > 0 } p ? p : DraftHtml.EmptyBody;
         if (!IsReady) return _initialHtml;
         var json = await _web.CoreWebView2.ExecuteScriptAsync("getHtml()");
-        var html = JsonSerializer.Deserialize<string>(json) ?? "";
-        return html.Length == 0 || html is "<p></p>" or "<p><br></p>" or "<br>" ? DraftHtml.EmptyBody : html;
+        var html = ComposeHtml.Normalize(JsonSerializer.Deserialize<string>(json) ?? "");
+        return html.Length == 0 || html is "<p></p>" or "<p><br></p>" ? DraftHtml.EmptyBody : html;
     }
 
     public void SetBody(string html)
@@ -281,7 +392,16 @@ internal sealed class ComposeEditor : Grid
 
     public void ClearFormatting() => Run("clearFormat()");
 
-    public void InsertHtml(string html) => Run($"insertHtml({J(html)})");
+    public void InsertHtml(string html)
+    {
+        if (IsPlain)
+        {
+            _plain.SelectedText = ComposeHtml.ToPlainText(html);
+            _plain.Select(_plain.SelectionStart + _plain.SelectionLength, 0);
+            return;
+        }
+        Run($"insertHtml({J(html)})");
+    }
 
     private string _templatesJson = "[]";
 
@@ -313,7 +433,16 @@ internal sealed class ComposeEditor : Grid
         }
     });
 
-    public void AppendHtml(string html) => Run($"appendHtml({J(html)})");
+    public void AppendHtml(string html)
+    {
+        if (IsPlain)
+        {
+            var text = ComposeHtml.ToPlainText(html);
+            if (text.Length > 0) _plain.Text = _plain.Text.TrimEnd() + (_plain.Text.Trim().Length > 0 ? "\r\r" : "") + text;
+            return;
+        }
+        Run($"appendHtml({J(html)})");
+    }
 
     public void InsertImage(string uploadId, string alt) => Run($"insertImage({J(ImageHost + uploadId)},{J(alt)})");
 
@@ -337,8 +466,22 @@ internal sealed class ComposeEditor : Grid
         }
     }
 
+    /// <summary>Back into the text where the selection was (after a format bar button or menu).</summary>
+    public void Refocus()
+    {
+        if (IsPlain) return;
+        _web.Focus(FocusState.Programmatic);
+        Run("restoreSel()");
+    }
+
     public void FocusText(bool end = false)
     {
+        if (IsPlain)
+        {
+            _plain.Focus(FocusState.Programmatic);
+            _plain.Select(end ? _plain.Text.Length : 0, 0);
+            return;
+        }
         _web.Focus(FocusState.Programmatic);
         Run(end ? "focusEnd()" : "focusStart()");
     }
@@ -355,6 +498,47 @@ internal sealed class ComposeEditor : Grid
     public void SetLink(string href, string? text) => Run($"setLink({J(href)},{J(text)})");
 
     public void RemoveLink() => Run("removeLink()");
+
+    /// <summary>left, center, right or justify for the paragraphs in the selection (left again when they already are).</summary>
+    public void SetAlign(string align) => Run($"setAlign({J(align)})");
+
+    /// <summary>In a list: nests the items one deeper (or one out); elsewhere: indents the paragraphs one level.</summary>
+    public void Indent(bool outdent) => Run($"indent({(outdent ? "true" : "false")})");
+
+    /// <summary>Text colour (#rrggbb), or null for the default.</summary>
+    public void SetColor(string? hex) => Run($"setColor({J(hex)})");
+
+    /// <summary>Highlight (#rrggbb), or null for none.</summary>
+    public void SetHighlight(string? hex) => Run($"setHighlight({J(hex)})");
+
+    /// <summary>A font-family stack of §4, or null for the default font.</summary>
+    public void SetFont(string? stack) => Run($"setFont({J(stack)})");
+
+    /// <summary>12, 18 or 24 px, or 0 for normal.</summary>
+    public void SetSize(int px) => Run($"setSize({px})");
+
+    public void ToggleCode() => Run("toggleCode()");
+
+    public void ToggleCodeBlock() => Run("toggleCodeBlock()");
+
+    public void InsertRule() => Run("insertRule()");
+
+    public void InsertTable(int rows, int columns) => Run($"insertTable({Math.Clamp(rows, 1, 50)},{Math.Clamp(columns, 1, 20)})");
+
+    /// <summary>rowAbove, rowBelow, colLeft, colRight, delRow, delCol, delTable for the table at the caret.</summary>
+    public void TableOp(string op) => Run($"tableOp({J(op)})");
+
+    /// <summary>
+    /// The sender's default compose font (§5): shown as the text's own font and size, never
+    /// written into the HTML. Null/0: the app's default.
+    /// </summary>
+    public void SetComposeFont(string? stack, int sizePx)
+    {
+        _composeFont = (stack, sizePx);
+        Run($"setComposeFont({J(stack)},{sizePx})");
+    }
+
+    private (string? Stack, int Size) _composeFont;
 
     // The page. Keep it in step with the web composer (apps/web/src/features/compose/Editor.tsx,
     // TipTap StarterKit with headings 2 and 3, autolink with defaultProtocol https, the image node,
@@ -387,6 +571,12 @@ internal sealed class ComposeEditor : Grid
           hr{border:0;border-top:1px solid #d0d0d0;margin:.9em 0} body.dark hr{border-top-color:#555}
           a{color:#2f5fe8} body.dark a{color:#8fabff}
           img{max-width:100%;height:auto}
+          table{border-collapse:collapse;margin:.4em 0}
+          td,th{border:1px solid #d0d0d0;padding:4px 8px;vertical-align:top;min-width:2.5em}
+          body.dark td,body.dark th{border-color:#555}
+          body.dark #ed [style*="background-color"]{color:#1b1b1b}
+          h1{font-size:1.6em;line-height:1.25;font-weight:600;margin:.7em 0 .3em}
+          #ed>h1:first-child{margin-top:0}
           blockquote{margin:.3em 0 .3em .2em;padding-left:.9em;border-left:3px solid #c9c9c9}
           body.dark blockquote{border-left-color:#5a5a5a}
           pre,code{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px}
@@ -441,10 +631,10 @@ internal sealed class ComposeEditor : Grid
           let sel = null, sendOnEnter = {{(sendOnEnter ? "true" : "false")}}, stateQueued = false, internalDrag = false;
           let templates = {{templatesJson}}, hit = null, hitAt = null, ruling = false;
           document.execCommand('defaultParagraphSeparator', false, 'p');
-          function isEmpty(){ return ed.textContent.replace(/\u200B/g, '').trim() === '' && !ed.querySelector('img,li,blockquote,hr,h2,h3,pre'); }
+          function isEmpty(){ return ed.textContent.replace(/\u200B/g, '').trim() === '' && !ed.querySelector('img,li,blockquote,hr,h1,h2,h3,pre,table'); }
           function mark(){ ed.classList.toggle('empty', isEmpty()); }
           function notify(){ mark(); post({t:'changed'}); }
-          function getHtml(){ return isEmpty() ? '' : normalize(ed).trim(); }
+          function getHtml(){ return isEmpty() ? '' : cleanHtml(); }
           function setHtml(h){ ed.innerHTML = (h && h.trim() && h.trim() !== '<p></p>') ? h : '<p><br></p>'; ed.querySelectorAll('p:empty').forEach(p => p.appendChild(document.createElement('br'))); mark(); }
           function setDark(d){ document.body.classList.toggle('dark', d); }
           function setTemplates(list){ templates = list || []; clearHit(); }
@@ -457,7 +647,11 @@ internal sealed class ComposeEditor : Grid
           function unwrap(el){ const p = el.parentNode; while (el.firstChild) p.insertBefore(el.firstChild, el); p.removeChild(el); }
           function toggleQuote(){ restoreSel(); const q = closest('blockquote'); if (q) unwrap(q); else document.execCommand('formatBlock', false, 'blockquote'); saveSel(); notify(); queueState(); }
           function toggleHeading(level){ restoreSel(); const h = closest('h' + level); document.execCommand('formatBlock', false, h ? 'p' : 'h' + level); saveSel(); notify(); queueState(); }
-          function clearFormat(){ restoreSel(); document.execCommand('removeFormat'); document.execCommand('unlink'); const h = closest('h1,h2,h3,h4,h5,h6,pre'); if (h) document.execCommand('formatBlock', false, 'p'); saveSel(); notify(); queueState(); }
+          function clearFormat(){ restoreSel(); document.execCommand('removeFormat'); document.execCommand('unlink'); const h = closest('h1,h2,h3,h4,h5,h6,pre'); if (h) document.execCommand('formatBlock', false, 'p');
+            leafBlocks(LEAF).forEach(b => { b.style.textAlign = ''; b.style.marginLeft = ''; tidy(b); });
+            const keep = points(); const s = getSelection();
+            if (s.rangeCount && !s.isCollapsed) { const r = s.getRangeAt(0); Array.from(ed.querySelectorAll('font,span,code,sub,sup')).filter(e => r.intersectsNode(e) && !e.closest('pre')).forEach(unwrap); }
+            setPoints(keep); saveSel(); notify(); queueState(); }
           function insertHtml(h){ restoreSel(); document.execCommand('insertHTML', false, h); saveSel(); notify(); }
           function appendHtml(h){ ed.insertAdjacentHTML('beforeend', h); focusEnd(); notify(); }
           function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -478,41 +672,193 @@ internal sealed class ComposeEditor : Grid
             document.getElementById('qremove').style.display = canRemove ? '' : 'none'; }
           function queueState(){ if (stateQueued) return; stateQueued = true; requestAnimationFrame(() => { stateQueued = false;
             const q = c => { try { return document.queryCommandState(c); } catch { return false; } };
-            post({t:'state', b:q('bold'), i:q('italic'), u:q('underline'), s:q('strikeThrough'), ul:q('insertUnorderedList'), ol:q('insertOrderedList'), bq:!!closest('blockquote'), a:!!closest('a')}); }); }
+            const blk = closest('p,div,h1,h2,h3,h4,h5,h6,td,th,li');
+            let al = blk ? getComputedStyle(blk).textAlign : 'left'; al = al === 'center' || al === 'right' || al === 'justify' ? al : al === 'end' ? 'right' : 'left';
+            const s = getSelection(); let n = s.rangeCount ? s.anchorNode : null; if (n && n.nodeType === 3) n = n.parentNode;
+            let ff = '', fs = 0;
+            for (let x = n; x && x !== ed && ed.contains(x); x = x.parentNode) {
+              if (!ff && x.style && x.style.fontFamily) ff = x.style.fontFamily; if (!ff && x.nodeName === 'FONT' && x.getAttribute('face')) ff = x.getAttribute('face');
+              if (!fs && x.style && x.style.fontSize) fs = parseInt(x.style.fontSize, 10) || 0;
+            }
+            if (famKey(ff) === NOFONT) ff = '';
+            post({t:'state', b:q('bold'), i:q('italic'), u:q('underline'), s:q('strikeThrough'), ul:q('insertUnorderedList'), ol:q('insertOrderedList'), bq:!!closest('blockquote'), a:!!closest('a'),
+              al, sub:q('subscript'), sup:q('superscript'), code:!!closest('code') && !closest('pre'), pre:!!closest('pre'), tbl:!!closest('td,th'), li:!!closest('li'), ff, fs}); }); }
 
-          // ── the HTML TipTap would write for the same text
-          const BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|HR|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH)$/;
-          const isBlock = n => n.nodeType === 1 && BLOCK.test(n.nodeName);
-          function rename(el, tag){ const n = document.createElement(tag); for (const a of Array.from(el.attributes)) n.setAttribute(a.name, a.value); while (el.firstChild) n.appendChild(el.firstChild); el.replaceWith(n); return n; }
-          function wrapRuns(el){
-            let run = [];
-            const flush = () => {
-              if (!run.length) return;
-              const blank = run.every(n => (n.nodeType === 3 && !n.data.replace(/\u200B/g, '').trim()) || n.nodeName === 'BR');
-              if (blank && run.every(n => n.nodeType === 3)) run.forEach(n => n.remove());
-              else { const p = document.createElement('p'); run[0].before(p); run.forEach(n => p.appendChild(n)); }
-              run = [];
-            };
-            for (const n of Array.from(el.childNodes)) { if (isBlock(n)) flush(); else run.push(n); }
-            flush();
-          }
-          function normalize(root){
-            const c = root.cloneNode(true);
+          // ── the text's HTML for ComposeHtml.Normalize (docs/dev/COMPOSE-HTML.md): no caret markers, and
+          // no font, size or colour equal to the editor's own (Chrome copies those inline when text moves).
+          function famKey(f){ return String(f || '').replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim().toLowerCase(); }
+          function cleanHtml(){
+            fixFonts();
+            const c = ed.cloneNode(true);
             const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); const texts = []; while (w.nextNode()) texts.push(w.currentNode);
             texts.forEach(t => { if (t.data.indexOf(ZW) >= 0) { t.data = t.data.replace(/\u200B/g, ''); if (!t.data) t.remove(); } });
-            c.querySelectorAll('span,font').forEach(unwrap);
-            c.querySelectorAll('b').forEach(e => rename(e, 'strong'));
-            c.querySelectorAll('i').forEach(e => rename(e, 'em'));
-            c.querySelectorAll('strike,del').forEach(e => rename(e, 's'));
-            c.querySelectorAll('div').forEach(d => { if (Array.from(d.childNodes).some(isBlock)) unwrap(d); else rename(d, 'p'); });
-            c.querySelectorAll('a').forEach(a => { const href = a.getAttribute('href') || ''; for (const x of Array.from(a.attributes)) a.removeAttribute(x.name); a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); a.setAttribute('href', href); });
-            wrapRuns(c);
-            c.querySelectorAll('li,blockquote').forEach(wrapRuns);
-            c.querySelectorAll('p').forEach(p => { if (p.childNodes.length === 1 && p.firstChild.nodeName === 'BR') p.firstChild.remove(); const last = p.lastChild; if (last && last.nodeName === 'BR' && p.childNodes.length > 1) last.remove(); });
-            const lastEl = c.lastElementChild;
-            if (lastEl && lastEl.nodeName !== 'P') c.appendChild(document.createElement('p'));
+            const base = getComputedStyle(ed);
+            c.querySelectorAll('[style]').forEach(e => {
+              if (e.style.fontFamily && famKey(e.style.fontFamily) === famKey(base.fontFamily)) e.style.fontFamily = '';
+              if (e.style.fontSize && e.style.fontSize === base.fontSize) e.style.fontSize = '';
+              if (e.style.color && e.style.color === base.color) e.style.color = '';
+            });
             return c.innerHTML;
           }
+
+          // ── fonts, sizes, colours: execCommand (undo works), then the markup made canonical in place
+          const SENT = '#010203', SENT_RGB = 'rgb(1, 2, 3)', NOFONT = 'postern-default';
+          function strip(el, prop){ el.querySelectorAll('*').forEach(d => {
+            if (d.style && d.style[prop]) d.style[prop] = '';
+            if (d.nodeName === 'FONT') { if (prop === 'fontSize') d.removeAttribute('size'); if (prop === 'color') d.removeAttribute('color'); if (prop === 'fontFamily') d.removeAttribute('face'); }
+            if (d.getAttribute && d.getAttribute('style') === '') d.removeAttribute('style'); }); }
+          function fixFonts(){
+            const px = { '1': 10, '2': 12, '4': 18, '5': 24, '6': 32, '7': 48 };
+            ed.querySelectorAll('font[size]').forEach(f => { const v = px[f.getAttribute('size')]; f.removeAttribute('size'); strip(f, 'fontSize'); if (v) f.style.fontSize = v + 'px'; });
+            ed.querySelectorAll('font[face]').forEach(f => { if (f.getAttribute('face') === NOFONT) { f.removeAttribute('face'); strip(f, 'fontFamily'); } });
+            ed.querySelectorAll('font[color]').forEach(f => { if (f.getAttribute('color').toLowerCase() === SENT) { f.removeAttribute('color'); strip(f, 'color'); } });
+            ed.querySelectorAll('[style]').forEach(e => {
+              if (e.style.backgroundColor === SENT_RGB) { e.style.backgroundColor = ''; strip(e, 'backgroundColor'); }
+              if (e.style.color === SENT_RGB) { e.style.color = ''; strip(e, 'color'); }
+              if (famKey(e.style.fontFamily) === NOFONT) { e.style.fontFamily = ''; strip(e, 'fontFamily'); }
+              if (!e.getAttribute('style')) e.removeAttribute('style');
+            });
+          }
+          function fontCmd(cmd, val){ restoreSel(); document.execCommand('styleWithCSS', false, false); document.execCommand(cmd, false, val); fixFonts(); saveSel(); notify(); queueState(); }
+          function setColor(c){ fontCmd('foreColor', c || SENT); }
+          function setFont(f){ fontCmd('fontName', f || NOFONT); }
+          function setSize(px){ fontCmd('fontSize', px === 12 ? '2' : px === 18 ? '4' : px === 24 ? '5' : '3'); }
+          function setHighlight(c){ restoreSel(); document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, c || SENT); document.execCommand('styleWithCSS', false, false); fixFonts(); saveSel(); notify(); queueState(); }
+          function setComposeFont(f, px){ ed.style.fontFamily = f || ''; ed.style.fontSize = px ? px + 'px' : ''; }
+
+          // ── paragraphs in the selection: alignment and indent
+          const LEAF = /^(P|DIV|H[1-6]|TD|TH)$/;
+          function leafBlocks(match){
+            const s = getSelection(); if (!s.rangeCount) return [];
+            const r = s.getRangeAt(0);
+            const pick = n => { if (n && n.nodeType === 3) n = n.parentNode; while (n && n !== ed) { if (n.nodeType === 1 && match.test(n.nodeName)) return n; n = n.parentNode; } return null; };
+            if (r.collapsed) { const b = pick(r.startContainer); return b ? [b] : []; }
+            const all = Array.from(ed.querySelectorAll('*')).filter(e => match.test(e.nodeName) && r.intersectsNode(e));
+            return all.filter(e => !all.some(o => o !== e && e.contains(o)));
+          }
+          function ensureBlock(){ if (!leafBlocks(LEAF).length && !closest('li,pre')) document.execCommand('formatBlock', false, 'p'); }
+          function tidy(el){ if (el.getAttribute('style') === '') el.removeAttribute('style'); }
+          function setAlign(a){
+            restoreSel(); ensureBlock();
+            const bs = leafBlocks(LEAF); if (!bs.length) return;
+            const cur = b => { const t = getComputedStyle(b).textAlign; return t === 'start' || t === 'left' || t === '-webkit-left' ? 'left' : t === 'end' ? 'right' : t; };
+            const to = a !== 'left' && bs.every(b => cur(b) === a) ? 'left' : a;
+            bs.forEach(b => { b.style.textAlign = to === 'left' ? '' : to; tidy(b); });
+            saveSel(); notify(); queueState();
+          }
+          function points(){ const s = getSelection(); return s.rangeCount ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null; }
+          function setPoints(p){ if (!p) return; try { getSelection().setBaseAndExtent(p[0], p[1], p[2], p[3]); } catch (x) { } }
+          const isList = n => n && n.nodeType === 1 && (n.nodeName === 'UL' || n.nodeName === 'OL');
+          function selectedItems(){
+            const s = getSelection(); if (!s.rangeCount) return [];
+            const r = s.getRangeAt(0);
+            if (r.collapsed) { const li = closest('li'); return li ? [li] : []; }
+            const own = li => Array.from(li.childNodes).some(c => !isList(c) && r.intersectsNode(c));
+            const all = Array.from(ed.querySelectorAll('li')).filter(own);
+            return all.filter(li => !all.some(o => o !== li && o.contains(li)));
+          }
+          function sinkItem(li){
+            const prev = li.previousElementSibling; if (!prev || prev.nodeName !== 'LI') return;
+            let sub = prev.lastElementChild;
+            if (!isList(sub)) { sub = document.createElement(li.parentNode.nodeName); prev.appendChild(sub); }
+            sub.appendChild(li);
+          }
+          function liftItem(li){
+            const list = li.parentNode; if (!isList(list)) return;
+            const outer = list.parentNode, rest = [];
+            for (let n = li.nextSibling; n; n = n.nextSibling) rest.push(n);
+            if (outer && outer.nodeName === 'LI') {
+              if (rest.length) { const sub = document.createElement(list.nodeName); rest.forEach(n => sub.appendChild(n)); li.appendChild(sub); }
+              outer.after(li);
+              if (!list.querySelector('li')) list.remove();
+              return;
+            }
+            // Out of the list: the item becomes a paragraph, the list goes on after it.
+            const p = document.createElement('p'), subs = [];
+            Array.from(li.childNodes).forEach(c => { if (isList(c)) subs.push(c); else p.appendChild(c); });
+            if (!p.firstChild) p.appendChild(document.createElement('br'));
+            const after = [p, ...subs];
+            if (rest.length) { const tail = document.createElement(list.nodeName); rest.forEach(n => tail.appendChild(n)); after.push(tail); }
+            list.after(...after);
+            li.remove();
+            if (!list.querySelector('li')) list.remove();
+          }
+          function indent(out){
+            restoreSel();
+            const items = selectedItems(), keep = points();
+            if (items.length) {
+              if (out) items.slice().reverse().forEach(liftItem); else items.forEach(sinkItem);
+            } else {
+              ensureBlock();
+              leafBlocks(/^(P|DIV|H[1-6])$/).forEach(b => { const n = Math.max(0, Math.min(320, (parseInt(b.style.marginLeft, 10) || 0) + (out ? -40 : 40))); b.style.marginLeft = n ? n + 'px' : ''; tidy(b); });
+            }
+            setPoints(keep); saveSel(); notify(); queueState();
+          }
+
+          // ── code, rule, sub/superscript
+          function caretIn(el, end){ if (!el) return; const r = document.createRange(); r.selectNodeContents(el); r.collapse(!end); const s = getSelection(); s.removeAllRanges(); s.addRange(r); saveSel(); }
+          function toggleCode(){
+            restoreSel();
+            const c = closest('code');
+            if (c && !closest('pre')) unwrap(c);
+            else {
+              const s = getSelection(); if (!s.rangeCount) return;
+              const t = s.toString();
+              if (t.indexOf('\n') >= 0) { toggleCodeBlock(); return; }
+              if (t) document.execCommand('insertHTML', false, '<code>' + esc(t) + '</code>' + ZW);
+              else { const r = s.getRangeAt(0), code = document.createElement('code'), txt = document.createTextNode(ZW); code.appendChild(txt); r.insertNode(code); const q = document.createRange(); q.setStart(txt, 1); q.collapse(true); s.removeAllRanges(); s.addRange(q); }
+            }
+            saveSel(); notify(); queueState();
+          }
+          function toggleCodeBlock(){ restoreSel(); if (closest('pre')) document.execCommand('formatBlock', false, 'p'); else codeBlock(''); saveSel(); notify(); queueState(); }
+          function insertRule(){ restoreSel(); document.execCommand('insertHorizontalRule'); saveSel(); notify(); queueState(); }
+
+          // ── tables
+          function newCell(tag){ const d = document.createElement(tag || 'td'); d.appendChild(document.createElement('br')); return d; }
+          function insertTable(rows, cols){
+            // Own DOM code: Chromium's insertHTML turns a table into paragraphs.
+            restoreSel();
+            const t = document.createElement('table'), body = document.createElement('tbody'); t.appendChild(body);
+            for (let i = 0; i < rows; i++) { const tr = document.createElement('tr'); for (let j = 0; j < cols; j++) tr.appendChild(newCell('td')); body.appendChild(tr); }
+            let b = closest('p,h1,h2,h3,h4,h5,h6,div');
+            if (!b || b.closest('li,td,th,table')) { const s = getSelection(); let n = s.rangeCount ? s.anchorNode : null; while (n && n.parentNode !== ed) n = n.parentNode; b = n && n.nodeType === 1 ? n : null; }
+            if (!b) ed.appendChild(t);
+            else if (b.nodeName === 'P' && !b.textContent.trim() && !b.querySelector('img')) b.replaceWith(t);
+            else b.after(t);
+            if (!t.nextElementSibling) { const p = document.createElement('p'); p.appendChild(document.createElement('br')); t.after(p); }
+            caretIn(t.querySelector('td'));
+            notify(); queueState();
+          }
+          function dropTable(t){ const p = document.createElement('p'); p.appendChild(document.createElement('br')); t.replaceWith(p); caretIn(p); }
+          function tableOp(op){
+            restoreSel();
+            const c = closest('td,th'); if (!c) return;
+            const tr = c.parentNode, t = c.closest('table'), idx = Array.from(tr.children).indexOf(c);
+            const rows = Array.from(t.querySelectorAll('tr')).filter(r => r.closest('table') === t);
+            if (op === 'rowAbove' || op === 'rowBelow') {
+              const nr = document.createElement('tr');
+              Array.from(tr.children).forEach(x => { const n = newCell('td'); if (x.colSpan > 1) n.colSpan = x.colSpan; nr.appendChild(n); });
+              if (op === 'rowAbove') tr.before(nr); else tr.after(nr);
+              caretIn(nr.children[Math.min(idx, nr.children.length - 1)]);
+            } else if (op === 'colLeft' || op === 'colRight') {
+              rows.forEach(r => { const ref = r.children[idx], n = newCell(ref ? ref.nodeName.toLowerCase() : 'td'); if (!ref) r.appendChild(n); else if (op === 'colLeft') ref.before(n); else ref.after(n); });
+              caretIn(tr.children[op === 'colLeft' ? idx : idx + 1]);
+            } else if (op === 'delRow') {
+              const next = tr.nextElementSibling || tr.previousElementSibling;
+              tr.remove();
+              if (!t.querySelector('td,th')) dropTable(t); else if (next) caretIn(next.children[Math.min(idx, next.children.length - 1)]);
+            } else if (op === 'delCol') {
+              rows.forEach(r => { const x = r.children[idx]; if (x) x.remove(); if (!r.children.length) r.remove(); });
+              if (!t.querySelector('td,th')) dropTable(t); else if (tr.isConnected) caretIn(tr.children[Math.min(idx, tr.children.length - 1)]);
+            } else if (op === 'delTable') dropTable(t);
+            notify(); queueState();
+          }
+
+          // ── picture size (the context menu, COMPOSE-HTML.md §3)
+          let ctxImg = null;
+          document.addEventListener('contextmenu', e => { const t = e.target; ctxImg = t && t.nodeName === 'IMG' && ed.contains(t) ? t : null; });
+          function ctxImgWidth(){ return ctxImg && ctxImg.isConnected ? (ctxImg.getAttribute('width') || '0') : '-1'; }
+          function setImgWidth(w){ if (!ctxImg || !ctxImg.isConnected) return; if (w > 0) ctxImg.setAttribute('width', String(w)); else ctxImg.removeAttribute('width'); ctxImg.removeAttribute('height'); notify(); }
 
           // ── text around the caret
           function caretRange(){ const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return null; const r = s.getRangeAt(0); return ed.contains(r.startContainer) ? r : null; }
@@ -669,6 +1015,7 @@ internal sealed class ComposeEditor : Grid
                 }
               }
               scrub();
+              if (ed.querySelector('font[size],font[face="' + NOFONT + '"],font[color="' + SENT + '"]')) fixFonts();
             } finally { ruling = false; }
             findHit();
             notify(); queueState();
@@ -680,6 +1027,15 @@ internal sealed class ComposeEditor : Grid
             if (sendOnEnter && k === 'enter' && !mod && !e.shiftKey && !e.altKey && e.target === ed) return cmd('send');
             if (hit && e.target === ed && (k === 'tab' || k === 'enter') && !mod && !e.altKey) { e.preventDefault(); e.stopPropagation(); applyHit(); return; }
             if (k === 'escape') { if (hit) { clearHit(); } return cmd('escape'); }
+            if (k === 'tab' && !mod && !e.altKey && e.target === ed && closest('li')) { e.preventDefault(); e.stopPropagation(); indent(e.shiftKey); return; }
+            if (mod && !e.altKey && e.target === ed) {
+              const al = { l: 'left', e: 'center', r: 'right', j: 'justify' }[k];
+              if (al && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); setAlign(al); return; }
+              if (k === 'm') { e.preventDefault(); e.stopPropagation(); indent(e.shiftKey); return; }
+              if (k === '\\') { e.preventDefault(); e.stopPropagation(); clearFormat(); return; }
+              if (k === ',' && !e.shiftKey) { e.preventDefault(); exec('subscript'); return; }
+              if (k === '.' && !e.shiftKey) { e.preventDefault(); exec('superscript'); return; }
+            }
             if (mod && e.altKey && (k === '2' || k === '3') && e.target === ed) { e.preventDefault(); toggleHeading(+k); return; }
             if (mod && e.shiftKey && k === 'a') return cmd('attach');
             if (mod && !e.shiftKey && k === 'k') return cmd('link');

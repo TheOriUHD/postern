@@ -129,9 +129,9 @@ public class ComposeRulesTests
 public class PasteSanitizerTests
 {
     [Fact]
-    public void KeepsBasicFormatting()
+    public void KeepsFormattingInTheComposeSubset()
     {
-        Assert.Equal("<p><b>Bold</b> <i>it</i> <u>u</u> <s>s</s></p><ul><li>One</li></ul><blockquote>q</blockquote>",
+        Assert.Equal("<p><span style=\"color:#ff0000\"><b>Bold</b> <i>it</i> <u>u</u> <s>s</s></span></p><ul><li>One</li></ul><blockquote><p>q</p></blockquote>",
             PasteSanitizer.Sanitize("<p class=\"x\" style=\"color:red\"><b>Bold</b> <i>it</i> <u>u</u> <s>s</s></p><ul><li>One</li></ul><blockquote>q</blockquote>"));
     }
 
@@ -145,34 +145,35 @@ public class PasteSanitizerTests
     [Fact]
     public void KeepsSafeLinksOnly()
     {
-        Assert.Equal("<a href=\"https://example.com/?a=1&amp;b=2\">x</a>", PasteSanitizer.Sanitize("<a href=\"https://example.com/?a=1&amp;b=2\" target=_blank>x</a>"));
-        Assert.Equal("<a>x</a>", PasteSanitizer.Sanitize("<a href=\"javascript:alert(1)\">x</a>"));
-        Assert.Equal("<a>x</a>", PasteSanitizer.Sanitize("<a href=\" JAVASCRIPT:alert(1)\">x</a>"));
-        Assert.Equal("<a href=\"mailto:a@b.test\">m</a>", PasteSanitizer.Sanitize("<A HREF='mailto:a@b.test'>m</A>"));
+        Assert.Equal("<p><a href=\"https://example.com/?a=1&amp;b=2\">x</a></p>", PasteSanitizer.Sanitize("<a href=\"https://example.com/?a=1&amp;b=2\" target=_blank>x</a>"));
+        Assert.Equal("<p>x</p>", PasteSanitizer.Sanitize("<a href=\"javascript:alert(1)\">x</a>"));
+        Assert.Equal("<p>x</p>", PasteSanitizer.Sanitize("<a href=\" JAVASCRIPT:alert(1)\">x</a>"));
+        Assert.Equal("<p><a href=\"mailto:a@b.test\">m</a></p>", PasteSanitizer.Sanitize("<A HREF='mailto:a@b.test'>m</A>"));
     }
 
     [Fact]
     public void KeepsWebPicturesAndDropsOthers()
     {
-        Assert.Equal("<img src=\"https://e.test/a.png\" alt=\"A\">", PasteSanitizer.Sanitize("<img src=\"https://e.test/a.png\" alt=\"A\" onerror=\"x()\">"));
+        Assert.Equal("<p><img src=\"https://e.test/a.png\" alt=\"A\"></p>", PasteSanitizer.Sanitize("<img src=\"https://e.test/a.png\" alt=\"A\" onerror=\"x()\">"));
         Assert.Equal("", PasteSanitizer.Sanitize("<img src=\"file:///C:/secret.png\">"));
+        Assert.Equal("", PasteSanitizer.Sanitize("<img src=\"cid:part1@other.mail\">"));
         Assert.Equal("", PasteSanitizer.Sanitize("<img src=\"data:image/svg+xml;base64,AAAA\">"));
-        Assert.Equal("<img src=\"data:image/png;base64,AAAA\">", PasteSanitizer.Sanitize("<img src=\"data:image/png;base64,AAAA\">"));
+        Assert.Equal("<p><img src=\"data:image/png;base64,AAAA\"></p>", PasteSanitizer.Sanitize("<img src=\"data:image/png;base64,AAAA\">"));
     }
 
     [Fact]
     public void FlattensOfficeMarkupAndUnknownTags()
     {
         Assert.Equal("<p>Word text</p>", PasteSanitizer.Sanitize("<p class=MsoNormal><o:p>Word text</o:p></p><xml><w:WordDocument>junk</w:WordDocument></xml>"));
-        Assert.Equal("<p>A B</p>", PasteSanitizer.Sanitize("<p><font face=Arial>A</font> <custom-el>B</custom-el></p>"));
-        Assert.Equal("a &lt; b", PasteSanitizer.Sanitize("a < b"));
+        Assert.Equal("<p><span style=\"font-family:Arial, sans-serif\">A</span> B</p>", PasteSanitizer.Sanitize("<p><font face=Arial>A</font> <custom-el>B</custom-el></p>"));
+        Assert.Equal("<p>a &lt; b</p>", PasteSanitizer.Sanitize("a < b"));
     }
 
     [Fact]
     public void NestedDroppedElementsAreDroppedWhole()
     {
         Assert.Equal("<p>after</p>", PasteSanitizer.Sanitize("<svg><svg><text>x</text></svg><text>y</text></svg><p>after</p>"));
-        Assert.Equal("<td colspan=\"2\">c</td>", PasteSanitizer.Sanitize("<td colspan=\"2\" bgcolor=red>c</td>"));
+        Assert.Equal("<p>c</p>", PasteSanitizer.Sanitize("<td colspan=\"2\" bgcolor=red>c</td>"));
     }
 }
 

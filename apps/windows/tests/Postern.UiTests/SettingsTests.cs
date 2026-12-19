@@ -222,4 +222,39 @@ public class SettingsTests
         App.Wait(2500);
         Assert.Null(app.TryFind("tags-row-" + id, root: w, seconds: 2));
     }
+
+    /// <summary>Identities: the compose font and size pickers save to the Hub and show a preview (docs/dev/COMPOSE-HTML.md §5).</summary>
+    [Fact]
+    public void Identities_ComposeFont_Saves()
+    {
+        Assert.SkipUnless(App.Configured, "POSTERN_UI_EXE not set (run through scripts/dev-hub.ps1 -UiTest)");
+        var identity = (App.HubRequest(HttpMethod.Get, "/api/v1/identities")?["identities"] as System.Text.Json.Nodes.JsonArray ?? [])
+            .OfType<System.Text.Json.Nodes.JsonObject>().First();
+        var id = (string)identity["id"]!;
+        using var app = new App("light", open: "settings:identities");
+        var w = Settings(app);
+        w.SetForeground();
+        try
+        {
+            var font = app.Find("identities-font-" + id, root: w, seconds: 60).AsComboBox();
+            font.Select("Georgia");
+            App.Wait(1500);
+            var size = app.Find("identities-font-size-" + id, root: w).AsComboBox();
+            size.Select("Large");
+            App.Wait(2000);
+            app.Shot("settings-identities-font", w);
+            var saved = (App.HubRequest(HttpMethod.Get, "/api/v1/identities")?["identities"] as System.Text.Json.Nodes.JsonArray ?? [])
+                .OfType<System.Text.Json.Nodes.JsonObject>().First(o => (string?)o["id"] == id);
+            Assert.Equal("georgia", (string?)saved["composeFont"]);
+            Assert.Equal(18, (int?)saved["composeFontSize"]);
+        }
+        finally
+        {
+            var font = app.TryFind("identities-font-" + id, root: w)?.AsComboBox();
+            font?.Select(0);
+            App.Wait(1000);
+            app.TryFind("identities-font-size-" + id, root: w)?.AsComboBox().Select("Normal");
+            App.Wait(1500);
+        }
+    }
 }
