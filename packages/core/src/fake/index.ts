@@ -33,6 +33,12 @@ import {
   type Identity,
   type Invite,
   type Mailbox,
+  type MailboxExtra,
+  type MessageReaction,
+  type Nudge,
+  type PersonCard,
+  type DiscoveredAlias,
+  type CloudLink,
   type MailNotification,
   type Mark,
   type MarkUpdate,
@@ -194,6 +200,10 @@ export class FakeHub {
   /** Direct-mode control plane (keyed by id). */
   marks = new Map<ID, Mark>();
   senders = new Map<ID, Sender>();
+  /** Read-receipt requests by message id (MessageBody.readReceipt). */
+  readReceipts = new Map<ID, { to: string; state: "pending" | "sent" | "declined" }>();
+  /** "No reply yet" suggestions dismissed: thread id → the newest message date then. */
+  dismissedNudges = new Map<ID, string>();
   /** Subscription key → when the demo "unsubscribed" (GET /subscriptions). */
   unsubscribed = new Map<string, string>();
   /** Rule activity, captured mail, the outbound queue and alerts (see ./rules). */
@@ -270,6 +280,16 @@ export class FakeHub {
         "microsoftOAuth",
         "sendWithDraft",
         "mailboxSets",
+        "sendAndArchive",
+        "readReceipts",
+        "templateAttachments",
+        "nudges",
+        "threadCleanup",
+        "reactions",
+        "cloudLinks",
+        "providerContacts",
+        "sharedMailboxes",
+        "aliasDiscovery",
       ],
       setupRequired: start === "setup",
       publicUrl: "https://mail.ellis.family",
@@ -352,7 +372,302 @@ export class FakeHub {
       deviceName: ["Browser on this computer", "Jordan's iPhone", "MacBook Pro"][i % 3],
       ip: `192.168.1.${20 + i}`,
     }));
+    this.seedExtras();
     this.recountFolders();
+  }
+
+  /**
+   * Demo data for provider extras, read receipts, reactions, template placeholders and files
+   * (capabilities "providerContacts", "readReceipts", "reactions", "templateAttachments", …).
+   */
+  private seedExtras(): void {
+    const ago = (ms: number) => iso(this.now() - ms);
+    const patchMb = (id: ID, p: Partial<Mailbox>) => {
+      const mb = this.mailboxes.get(id);
+      if (mb) this.mailboxes.set(id, { ...mb, ...p });
+    };
+    patchMb("mbx_work", { extras: { available: ["contacts", "cloudFiles", "sharedMailboxes"], granted: ["contacts", "sharedMailboxes"] }, contacts: { count: 214, syncedAt: ago(2 * 3600_000) } });
+    patchMb("mbx_personal", { extras: { available: ["contacts", "cloudFiles"], granted: ["contacts", "cloudFiles"] }, contacts: { count: 387, syncedAt: ago(40 * 60_000) } });
+    patchMb("mbx_family", { extras: { available: ["contacts"], granted: [] } });
+
+    const byEmail = (email: string) => [...this.contacts.values()].find((c) => c.emails.includes(email));
+    const patchContact = (email: string, p: Partial<Contact>) => {
+      const c = byEmail(email);
+      if (c) this.contacts.set(c.id, { ...c, ...p });
+    };
+    patchContact("priya@northwind.studio", {
+      emails: ["priya@northwind.studio", "priya.raman@gmail.com"],
+      sources: ["mail", "microsoft"],
+      phones: [{ label: "Work", number: "+44 20 7946 0123" }, { label: "Mobile", number: "+44 7700 900 461" }],
+      company: "Northwind Studio",
+      jobTitle: "Head of Product",
+      addresses: [{ label: "Work", text: "12 Harbour Street, London EC2A 4NE" }],
+      birthday: "--04-02",
+    });
+    patchContact("sam.ellis@gmail.com", {
+      sources: ["mail", "google"],
+      phones: [{ label: "Mobile", number: "+1 415 555 0142" }],
+      addresses: [{ label: "Home", text: "48 Alder Lane, Portland, OR 97214" }],
+      birthday: "1988-07-14",
+      webUrl: "https://contacts.google.com/person/c4471828816312",
+    });
+    patchContact("kwame@acme-logistics.com", { sources: ["mail", "carddav"], company: "Acme Logistics", jobTitle: "Operations Director", phones: [{ label: "Work", number: "+233 30 270 1234" }] });
+    this.contacts.set("cnt_google_elena", {
+      id: "cnt_google_elena",
+      name: "Elena Petrova",
+      emails: ["elena.petrova@gmail.com"],
+      vip: false,
+      blocked: false,
+      allowImages: false,
+      screening: "none",
+      messageCount: 0,
+      sentCount: 0,
+      sources: ["google"],
+      phones: [{ label: "Mobile", number: "+49 151 2345 6789" }],
+      company: "Lumen Architects",
+      webUrl: "https://contacts.google.com/person/c9912004513",
+    });
+
+    const msgs = [...this.messages.values()];
+    const find = (p: (m: Message) => boolean) => msgs.find(p);
+    const kwame = find((m) => m.from.email === "kwame@acme-logistics.com" && !m.listUnsubscribe);
+    if (kwame) this.readReceipts.set(kwame.id, { to: kwame.from.email, state: "pending" });
+    const priya = find((m) => m.subject.startsWith("Q4 planning") && m.from.email === "priya@northwind.studio");
+    if (priya)
+      this.messages.set(priya.id, {
+        ...priya,
+        reactions: [{ emoji: "👍", from: [{ name: "Tomás Herrera", email: "tomas@northwind.studio" }, { name: "Lena Fischer", email: "lena@northwind.studio" }], count: 2, mine: false }],
+      });
+    // A reaction mail (Gmail's email-reaction format) to one of your replies, folded into its chips.
+    const mine = find((m) => m.mailboxId === "mbx_work" && m.from.email === "jordan@northwind.studio" && m.to.some((a) => a.email === "tomas@northwind.studio"));
+    if (mine) {
+      const tomas = { name: "Tomás Herrera", email: "tomas@northwind.studio" };
+      const id = `msg_react_${mine.id}`;
+      const at = new Date(Date.parse(mine.date) + 20 * 60_000).toISOString();
+      this.messages.set(id, {
+        ...mine,
+        id,
+        from: tomas,
+        to: [mine.from],
+        cc: [],
+        subject: `Re: ${mine.subject.replace(/^re:\s*/i, "")}`,
+        date: at < iso(this.now()) ? at : iso(this.now() - 60_000),
+        snippet: "🎉",
+        seen: true,
+        flagged: false,
+        attachments: [],
+        messageIdHeader: `<${id}@northwind.studio>`,
+        inReplyTo: mine.messageIdHeader,
+        references: [...mine.references, mine.messageIdHeader],
+        isReaction: true,
+        reactions: undefined,
+      });
+      this.bodies.set(id, { html: "<p>🎉</p>", text: "🎉", remoteImages: 0, trackers: 0 });
+      this.messages.set(mine.id, { ...mine, reactions: [{ emoji: "🎉", from: [tomas], count: 1, mine: false }] });
+    }
+
+    // Templates with placeholders and a file.
+    const guide: Upload = { id: "upl_demo_welcome", filename: "Welcome-guide.pdf", contentType: "application/pdf", size: 48_213 };
+    this.uploads.set(guide.id, { upload: guide, blob: makeBlob(minimalPdf("Welcome guide"), "application/pdf") });
+    const intro = this.templates.get("tpl_intro");
+    if (intro)
+      this.templates.set(intro.id, {
+        ...intro,
+        html: "<p>Hi {first name},</p><p>Would you have 20 minutes next week for a quick call? Here are a few times that work for me:</p><ul><li>Tue 10:00</li><li>Wed 14:30</li><li>Thu 16:00</li></ul><p>{cursor}</p><p>Best,<br>{my first name}</p>",
+      });
+    this.templates.set("tpl_welcome", {
+      id: "tpl_welcome",
+      name: "Welcome pack",
+      shortcut: "welcome",
+      subject: "Welcome aboard, {first name}",
+      html: "<p>Hi {first name},</p><p>Welcome to the team! The guide attached covers your first week. {cursor}</p><p>See you on {weekday},<br>{my name}</p>",
+      sortOrder: this.templates.size,
+      attachments: [guide],
+    });
+  }
+
+  /**
+   * Demo only: a Microsoft shared mailbox ("Sales") opened through the work mailbox's sign-in
+   * (capability "sharedMailboxes").
+   */
+  addDemoSharedMailbox(): void {
+    if (this.mailboxes.has("mbx_sales") || !this.mailboxes.has("mbx_work")) return;
+    this.createSharedMailbox("mbx_work", "sales@northwind.studio", "Northwind Sales", "mbx_sales");
+    this.deliver({ mailboxId: "mbx_sales", from: { name: "Ana Souza", email: "ana.souza@outlook.com" }, subject: "Bulk order for the spring collection", text: "Hello Sales team,\n\nWe'd like to order 40 units of the spring collection for our two shops. Could you send a quote with delivery to Lisbon?\n\nThanks, Ana" });
+  }
+
+  private createSharedMailbox(parentId: ID, email: string, displayName: string | undefined, id?: ID): Mailbox {
+    const parent = this.mailboxes.get(parentId)!;
+    const mb: Mailbox = {
+      id: id ?? this.nid("mbx"),
+      email,
+      displayName: displayName || email,
+      provider: "microsoft",
+      providerLabel: parent.providerLabel,
+      color: "#0ea5a4",
+      status: "live",
+      lastSyncAt: iso(this.now()),
+      backfill: { done: true, progress: 1 },
+      notify: "default",
+      sortOrder: this.mailboxes.size,
+      createdAt: iso(this.now()),
+      sharedVia: parentId,
+    };
+    this.mailboxes.set(mb.id, mb);
+    this.emit("mailbox", "upsert", mb.id, mb);
+    for (const [name, role] of [
+      ["Inbox", "inbox"],
+      ["Sent Items", "sent"],
+      ["Drafts", "drafts"],
+      ["Archive", "archive"],
+      ["Deleted Items", "trash"],
+      ["Junk Email", "spam"],
+    ] as Array<[string, FolderRole]>) {
+      const f: Folder = { id: this.nid("fld"), mailboxId: mb.id, name, path: name, role, selectable: true, unreadCount: 0, totalCount: 0, favorite: false, hidden: false, sortOrder: this.folders.size };
+      this.folders.set(f.id, f);
+      this.emit("folder", "upsert", f.id, f);
+    }
+    const ident: Identity = { id: this.nid("idn"), mailboxId: mb.id, email, name: mb.displayName, signatureHtml: "", isDefault: true, sortOrder: this.identities.size, delegation: "sendAs" };
+    this.identities.set(ident.id, ident);
+    this.emit("identity", "upsert", ident.id, ident);
+    return mb;
+  }
+
+  /** GET /nudges: conversations where your message is the newest, sent 3 to 14 days ago. */
+  nudgeList(): Nudge[] {
+    if (!this.settings.nudges) return [];
+    const me = this.myEmails();
+    const now = this.now();
+    const out: Nudge[] = [];
+    for (const s of this.allSummaries()) {
+      const meta = this.meta.get(s.id);
+      if (!meta || meta.muted || s.followUpAt) continue;
+      const msgs = this.threadMessages(s.id).filter((m) => !m.isDraft && !m.isReaction);
+      const last = msgs[msgs.length - 1];
+      if (!last || !me.has(last.from.email.toLowerCase())) continue;
+      if (last.folderIds.some((f) => this.roleIs(f, "trash", "spam"))) continue;
+      const age = now - Date.parse(last.date);
+      if (age < 3 * 86400_000 || age > 14 * 86400_000) continue;
+      const to = last.to.filter((a) => !me.has(a.email.toLowerCase()) && !/^(no-?reply|notifications?)@/i.test(a.email));
+      if (!to.length) continue;
+      const dismissed = this.dismissedNudges.get(s.id);
+      if (dismissed && dismissed >= last.date) continue;
+      out.push({ thread: s, sentAt: last.date, to });
+    }
+    return out.sort((a, b) => b.sentAt.localeCompare(a.sentAt)).slice(0, 20);
+  }
+
+  /** POST /threads/{id}/cleanup: older, read, unstarred messages without files of their own (the demo's stand-in for "quoted later"). */
+  private cleanupCandidates(tid: ID): ID[] {
+    const msgs = this.threadMessages(tid).filter((m) => !m.isDraft);
+    if (msgs.length < 3) return [];
+    return msgs
+      .slice(0, -1)
+      .filter((m) => m.seen && !m.flagged && !m.isReaction && !m.attachments.some((a) => !a.inline))
+      .map((m) => m.id);
+  }
+
+  /** POST /messages/{id}/react: a reaction mail through the outbox (undo window like any send). */
+  private react(m: Message, emoji: string): OutboxItem {
+    const me = this.myEmails();
+    if (m.listUnsubscribe) throw new HttpError(400, "invalid_request", "You can't react to mailing-list mail");
+    if (me.has(m.from.email.toLowerCase())) throw new HttpError(400, "invalid_request", "You can't react to your own message");
+    const chars = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(emoji.trim())];
+    if (chars.length !== 1 || !/\p{Extended_Pictographic}/u.test(emoji)) throw new HttpError(400, "invalid_request", "Pick exactly one emoji");
+    const identity = [...this.identities.values()].find((i) => i.mailboxId === m.mailboxId && i.isDefault) ?? [...this.identities.values()][0]!;
+    const undo = this.settings.undoSendSeconds;
+    const item: OutboxItem & { reaction?: { messageId: ID; emoji: string } } = {
+      id: this.nid("obx"),
+      draftId: this.nid("drf"),
+      identityId: identity.id,
+      subject: `Re: ${m.subject.replace(/^re:\s*/i, "")}`,
+      to: [m.from],
+      status: "scheduled",
+      sendAt: iso(this.now() + undo * 1000),
+      isUndoWindow: true,
+      createdAt: iso(this.now()),
+      reaction: { messageId: m.id, emoji: emoji.trim() },
+    };
+    this.outbox.set(item.id, item);
+    this.emit("outbox", "upsert", item.id, item);
+    if (!this.timers.length) this.startTimers(false);
+    if (undo === 0) this.performSend(item);
+    return this.outbox.get(item.id) ?? item;
+  }
+
+  private sendReaction(item: OutboxItem, reaction: { messageId: ID; emoji: string }): void {
+    const target = this.messages.get(reaction.messageId);
+    const identity = this.identities.get(item.identityId) ?? [...this.identities.values()][0]!;
+    if (!target) {
+      const next = { ...item, status: "failed" as const, error: "The message is gone" };
+      this.outbox.set(item.id, next);
+      this.emit("outbox", "upsert", item.id, next);
+      return;
+    }
+    const sent = this.folderByRole(identity.mailboxId, "sent");
+    const mid = this.nid("msg");
+    this.messages.set(mid, {
+      id: mid,
+      threadId: target.threadId,
+      mailboxId: identity.mailboxId,
+      folderIds: [sent?.id].filter((x): x is ID => !!x),
+      from: { name: identity.name, email: identity.email },
+      to: item.to,
+      cc: [],
+      bcc: [],
+      replyTo: [],
+      subject: item.subject,
+      date: iso(this.now()),
+      snippet: reaction.emoji,
+      seen: true,
+      flagged: false,
+      answered: false,
+      isDraft: false,
+      tagIds: [],
+      attachments: [],
+      size: 900,
+      messageIdHeader: `<${mid}@${domainOf(identity.email)}>`,
+      inReplyTo: target.messageIdHeader,
+      references: [...target.references, target.messageIdHeader],
+      warnings: [],
+      bodyState: "available",
+      isReaction: true,
+    });
+    this.bodies.set(mid, { html: `<p>${reaction.emoji}</p>`, text: reaction.emoji, remoteImages: 0, trackers: 0 });
+    const me = { name: identity.name, email: identity.email };
+    const reactions: MessageReaction[] = [...(target.reactions ?? [])];
+    const i = reactions.findIndex((r) => r.emoji === reaction.emoji);
+    if (i >= 0) reactions[i] = { ...reactions[i]!, count: reactions[i]!.count + (reactions[i]!.mine ? 0 : 1), mine: true, from: [...reactions[i]!.from, me] };
+    else reactions.push({ emoji: reaction.emoji, from: [me], count: 1, mine: true });
+    this.messages.set(target.id, { ...target, reactions });
+    const next: OutboxItem = { ...item, status: "sent", sentMessageId: mid };
+    this.outbox.set(item.id, next);
+    this.emit("outbox", "upsert", item.id, next);
+    this.recountFolders();
+    this.emitThread(target.threadId);
+  }
+
+  private personCard(c: Contact): PersonCard {
+    const emails = c.emails.map((e) => e.toLowerCase());
+    const recentThreads = this.allSummaries()
+      .filter((t) => t.participants.some((p) => emails.includes(p.email.toLowerCase())))
+      .sort((a, b) => compareThreads(a, b, "all"))
+      .slice(0, 10);
+    const me = this.myEmails();
+    const recentFiles: NonNullable<PersonCard["recentFiles"]> = [];
+    const msgs = [...this.messages.values()].sort((a, b) => b.date.localeCompare(a.date));
+    for (const m of msgs) {
+      const fromThem = emails.includes(m.from.email.toLowerCase());
+      const toThem = me.has(m.from.email.toLowerCase()) && [...m.to, ...m.cc].some((a) => emails.includes(a.email.toLowerCase()));
+      if (!fromThem && !toThem) continue;
+      for (const a of m.attachments) {
+        if (a.inline || a.contentType === "text/calendar") continue;
+        recentFiles.push({ attachment: a, messageId: m.id, threadId: m.threadId, date: m.date, fromMe: !fromThem });
+        if (recentFiles.length >= 12) break;
+      }
+      if (recentFiles.length >= 12) break;
+    }
+    return { contact: c, recentThreads, recentFiles };
   }
 
   // ───────────────────────────── public adapters ──
@@ -1249,6 +1564,8 @@ export class FakeHub {
   }
 
   private performSend(item: OutboxItem): void {
+    const reaction = (item as OutboxItem & { reaction?: { messageId: ID; emoji: string } }).reaction;
+    if (reaction) return this.sendReaction(item, reaction);
     const draft = this.drafts.get(item.draftId);
     if (!draft) {
       const next = { ...item, status: "failed" as const, error: "Draft is missing" };
@@ -1309,6 +1626,10 @@ export class FakeHub {
       meta.followUpAt = followUpAt;
       this.emitThread(tid, false);
     }
+    // Send and archive: the conversation it replies to or forwards leaves the inbox.
+    const ref = draft.inReplyToMessageId ?? draft.forwardOfMessageId;
+    const refThread = ref ? this.messages.get(ref)?.threadId : undefined;
+    if (item.archive && refThread) this.applyCommand({ id: this.nid("cmd"), type: "thread.archive", threadIds: [refThread] });
   }
 
   private prefill(mode: "reply" | "replyAll" | "forward", messageId: ID): DraftInput {
@@ -1379,6 +1700,7 @@ export class FakeHub {
       text: rec.text,
       remoteContent: rec.remoteImages === 0 ? "none" : allow ? "loaded" : "blocked",
       trackersBlocked: rec.trackers,
+      ...(this.readReceipts.has(m.id) && this.settings.readReceipts !== "never" ? { readReceipt: { ...this.readReceipts.get(m.id)! } } : {}),
     };
   }
 
@@ -1981,7 +2303,11 @@ export class FakeHub {
         const email = (B.loginHint as string) || "new.account@gmail.com";
         const mb = B.mailboxId ? this.mailboxes.get(String(B.mailboxId)) : this.addMailbox(email, "gmail", "Gmail");
         if (mb && B.mailboxId) {
-          const next = { ...mb, status: "live" as const, statusMessage: undefined };
+          // The demo's consent screen allows everything asked for.
+          const wanted = Array.isArray(B.extras) ? (B.extras as MailboxExtra[]) : null;
+          const extras = wanted && mb.extras ? { available: mb.extras.available, granted: mb.extras.available.filter((x) => wanted.includes(x)) } : mb.extras;
+          const contacts = extras?.granted.includes("contacts") ? (mb.contacts ?? { count: 128, syncedAt: iso(this.now()) }) : undefined;
+          const next = { ...mb, status: "live" as const, statusMessage: undefined, extras, contacts };
           this.mailboxes.set(mb.id, next);
           this.emit("mailbox", "upsert", mb.id, next);
         }
@@ -2004,6 +2330,32 @@ export class FakeHub {
       }
       const mb = seg[1] ? this.mailboxes.get(seg[1]) : undefined;
       if (!mb) throw new HttpError(404, "not_found", "Mailbox not found");
+      if (seg[2] === "shared" && method === "POST") {
+        if (mb.provider !== "microsoft" || !mb.extras?.granted.includes("sharedMailboxes")) throw new HttpError(403, "forbidden", "Allow shared mailboxes for this mailbox first.");
+        const email = String(B.email ?? "").trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "invalid_request", "Enter a full email address");
+        if ([...this.mailboxes.values()].some((m) => m.email.toLowerCase() === email)) throw new HttpError(409, "conflict", "That mailbox is already added.");
+        if (domainOf(email) !== domainOf(mb.email)) throw new HttpError(403, "forbidden", `You don't have access to ${email}.`);
+        return ok(this.createSharedMailbox(mb.id, email, (B.displayName as string | undefined)?.trim()));
+      }
+      if (seg[2] === "aliases" && method === "GET") {
+        const known = new Set([...this.identities.values()].filter((i) => i.mailboxId === mb.id).map((i) => i.email.toLowerCase()));
+        const local = mb.email.split("@")[0]!;
+        const dom = domainOf(mb.email);
+        let list: Array<Omit<DiscoveredAlias, "hasIdentity">> = [];
+        if (mb.provider === "gmail") list = [{ email: mb.email, name: mb.displayName, verified: true, primary: true }, { email: `${local.replace(/\./g, "")}@googlemail.com`, verified: true, primary: false }, { email: "hello@jordanellis.com", name: mb.displayName, verified: false, primary: false }];
+        else if (mb.provider === "microsoft") list = [{ email: mb.email, name: mb.displayName, verified: true, primary: true }, { email: `${local}.ellis@${dom}`, verified: true, primary: false }, { email: `product@${dom}`, verified: true, primary: false }];
+        else if (mb.provider === "jmap") list = [{ email: mb.email, name: mb.displayName, verified: true, primary: true }, { email: `hello@${dom}`, name: "The Ellises", verified: true, primary: false }, { email: `school@${dom}`, verified: true, primary: false }];
+        else return ok({ aliases: [], supported: false });
+        return ok({ aliases: list.map((a) => ({ ...a, hasIdentity: known.has(a.email.toLowerCase()) })), supported: true });
+      }
+      if (seg[2] === "contacts" && seg[3] === "sync" && method === "POST") {
+        if (!mb.extras?.granted.includes("contacts")) throw new HttpError(403, "forbidden", "Allow contacts for this mailbox first.");
+        const next = { ...mb, contacts: { count: (mb.contacts?.count ?? 0) + (this.r() > 0.5 ? 1 : 0), syncedAt: iso(this.now()) } };
+        this.mailboxes.set(mb.id, next);
+        this.emit("mailbox", "upsert", mb.id, next);
+        return ok();
+      }
       if (seg[2] === "credentials" && method === "PUT") {
         if (B.password && /wrong|bad/i.test(String(B.password))) throw new HttpError(422, "auth_failed", "The server rejected that password.");
         const next = { ...mb, status: "live" as const, statusMessage: undefined };
@@ -2029,6 +2381,7 @@ export class FakeHub {
       if (method === "DELETE") {
         this.mailboxes.delete(mb.id);
         this.emit("mailbox", "delete", mb.id);
+        for (const shared of [...this.mailboxes.values()]) if (shared.sharedVia === mb.id) void this.handle({ ...req, url: `/api/v1/mailboxes/${shared.id}`, method: "DELETE", body: undefined });
         for (const f of [...this.folders.values()]) if (f.mailboxId === mb.id) {
           this.folders.delete(f.id);
           this.emit("folder", "delete", f.id);
@@ -2052,7 +2405,25 @@ export class FakeHub {
     if (seg[0] === "identities") return this.crud(this.identities, "identity", method, seg[1], B, "idn", "identities");
     if (seg[0] === "spaces") return this.crud(this.spaces, "space", method, seg[1], B, "spc", "spaces");
     if (seg[0] === "tags") return this.crud(this.tags, "tag", method, seg[1], B, "tag", "tags");
-    if (seg[0] === "templates") return this.crud(this.templates, "template", method, seg[1], B, "tpl", "templates");
+    if (seg[0] === "templates") {
+      if (seg[2] === "use" && method === "POST") {
+        const tpl = this.templates.get(seg[1]!);
+        if (!tpl) throw new HttpError(404, "not_found", "Template not found");
+        const attachments = (tpl.attachments ?? []).map((a) => {
+          const src = this.uploads.get(a.id);
+          const copy: Upload = { ...a, id: this.nid("upl") };
+          this.uploads.set(copy.id, { upload: copy, blob: src?.blob ?? makeBlob("", a.contentType) });
+          return copy;
+        });
+        return ok({ attachments });
+      }
+      let input: Record<string, unknown> | undefined = B;
+      if (B && Array.isArray(B.attachmentIds)) {
+        const { attachmentIds, ...rest } = B;
+        input = { ...rest, attachments: (attachmentIds as ID[]).map((id) => this.uploads.get(id)?.upload).filter((u): u is Upload => !!u) };
+      }
+      return this.crud(this.templates, "template", method, seg[1], input, "tpl", "templates");
+    }
     if (seg[0] === "splits") return this.crud(this.splits, "split", method, seg[1], { builtin: false, enabled: true, ...B }, "spl", "splits");
     if (seg[0] === "folders") {
       if (method === "GET") return ok({ folders: [...this.folders.values()] });
@@ -2199,6 +2570,39 @@ export class FakeHub {
       }
       throw new HttpError(404, "not_found", "That message isn't on this device yet");
     }
+    if (seg[0] === "threads" && seg[1] && seg[2] === "cleanup" && method === "POST") {
+      if (!this.summary(seg[1])) throw new HttpError(404, "not_found", "Conversation not found");
+      const messageIds = this.cleanupCandidates(seg[1]);
+      if (!B?.dryRun && messageIds.length) this.applyCommand({ id: this.nid("cmd"), type: "message.trash", messageIds });
+      return ok({ messageIds });
+    }
+    if (path === "/nudges" && method === "GET") return ok({ nudges: this.nudgeList() });
+    if (seg[0] === "nudges" && seg[1] && seg[2] === "dismiss" && method === "POST") {
+      const last = this.threadMessages(seg[1]).filter((m) => !m.isDraft).pop();
+      this.dismissedNudges.set(seg[1], last?.date ?? iso(this.now()));
+      return ok();
+    }
+    if (path === "/cloud-links" && method === "POST") {
+      const form = body as { get?: (k: string) => unknown } | undefined;
+      const mailboxId = String(form?.get?.("mailboxId") ?? "");
+      const mb = this.mailboxes.get(mailboxId);
+      if (!mb) throw new HttpError(404, "not_found", "Mailbox not found");
+      if (!mb.extras?.granted.includes("cloudFiles")) throw new HttpError(403, "forbidden", "Allow cloud links for this mailbox first.");
+      const uploadId = form?.get?.("uploadId") as string | null | undefined;
+      const up = uploadId ? this.uploads.get(uploadId)?.upload : undefined;
+      const file = up ? { name: up.filename, size: up.size } : readUpload(body).file;
+      if (!file) throw new HttpError(400, "invalid_request", "No file");
+      const provider = mb.provider === "gmail" ? ("googledrive" as const) : ("onedrive" as const);
+      const token = this.nid("lnk").replace(/^lnk_/, "");
+      const link: CloudLink = {
+        url: provider === "googledrive" ? `https://drive.google.com/file/d/${token}/view` : `https://northwind-my.sharepoint.com/:b:/g/personal/${token}`,
+        filename: file.name || "file",
+        size: file.size ?? 0,
+        provider,
+        scope: provider === "onedrive" ? "organization" : "anyone",
+      };
+      return ok(link);
+    }
     if (seg[0] === "threads" && seg[1] && method === "GET") {
       const s = this.summary(seg[1]);
       if (!s) throw new HttpError(404, "not_found", "Conversation not found");
@@ -2219,6 +2623,14 @@ export class FakeHub {
       if (!m) throw new HttpError(404, "not_found", "Message not found");
       if (!seg[2]) return ok(m);
       if (seg[2] === "body") return ok(this.renderBody(m, (q.get("remote") as "load" | "block" | null) ?? undefined));
+      if (seg[2] === "read-receipt" && method === "POST") {
+        const rr = this.readReceipts.get(m.id);
+        if (!rr) throw new HttpError(404, "not_found", "This message didn't ask for a read receipt");
+        const state = B.send ? ("sent" as const) : ("declined" as const);
+        this.readReceipts.set(m.id, { ...rr, state });
+        return ok({ state });
+      }
+      if (seg[2] === "react" && method === "POST") return ok(this.react(m, String(B.emoji ?? "")));
       if (seg[2] === "raw") {
         const b = this.bodies.get(m.id);
         const raw = `From: ${m.from.name ?? ""} <${m.from.email}>\r\nTo: ${m.to.map((a) => a.email).join(", ")}\r\nSubject: ${m.subject}\r\nDate: ${new Date(m.date).toUTCString()}\r\nMessage-ID: ${m.messageIdHeader}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${b?.html ?? ""}`;
@@ -2328,6 +2740,7 @@ export class FakeHub {
           isUndoWindow: !B.sendAt,
           createdAt: iso(this.now()),
           followUpAt: B.followUpAt as string | undefined,
+          ...(B.archive === true && (d.inReplyToMessageId || d.forwardOfMessageId) ? { archive: true } : {}),
           // Engine mode: immediate sends (and send-later while the Hub is away) go out from this device.
           ...(this.engineMode ? { owner: B.sendAt && this.hubOnline ? ("hub" as const) : ("device" as const) } : {}),
         };
@@ -2368,15 +2781,14 @@ export class FakeHub {
           .sort((a, b) => b.sentCount * 3 + b.messageCount - (a.sentCount * 3 + a.messageCount));
         return ok({ contacts: list.slice(0, limit) });
       }
+      if (seg[1] === "lookup" && method === "GET") {
+        const found = this.contactFor(q.get("email") ?? "");
+        if (!found) throw new HttpError(404, "not_found", "Nobody has that address");
+        return ok(this.personCard(found));
+      }
       const c = seg[1] ? this.contacts.get(seg[1]) : undefined;
       if (!c) throw new HttpError(404, "not_found", "Contact not found");
-      if (method === "GET") {
-        const recent = this.allSummaries()
-          .filter((t) => t.participants.some((p) => c.emails.includes(p.email)))
-          .sort((a, b) => compareThreads(a, b, "all"))
-          .slice(0, 10);
-        return ok({ contact: c, recentThreads: recent });
-      }
+      if (method === "GET") return ok(this.personCard(c));
       if (method === "PATCH") {
         const next = { ...c, ...B, id: c.id } as Contact;
         this.contacts.set(c.id, next);

@@ -6,6 +6,11 @@ import {
   type HubUpdateStatus,
   type AdminUser,
   type AddMailboxRequest,
+  type AddSharedMailboxRequest,
+  type CloudLink,
+  type DiscoveredAlias,
+  type Nudge,
+  type PersonCard,
   type AiConfig,
   type Alert,
   type AlertChannelKind,
@@ -111,7 +116,6 @@ import {
   type ThreadListQuery,
   type ThreadLookup,
   type ThreadPage,
-  type ThreadSummary,
   type TotpEnableResponse,
   type TotpSetup,
   type UpdateAccountRequest,
@@ -747,6 +751,12 @@ export class ApiClient {
     oauthStart: (req: OAuthStartRequest) => this.post<OAuthStartResponse>("/mailboxes/oauth/start", req),
     deviceStart: (req: DeviceFlowStartRequest) => this.post<DeviceFlowStart>("/mailboxes/oauth/device/start", req),
     deviceStatus: (flowId: ID) => this.get<DeviceFlowStatus>(`/mailboxes/oauth/device/${enc(flowId)}`, undefined, { retries: 0 }),
+    /** Add a Microsoft shared or delegated mailbox through the sign-in of mailbox `id` (capability "sharedMailboxes"). */
+    addShared: (id: ID, req: AddSharedMailboxRequest) => this.post<Mailbox>(`/mailboxes/${enc(id)}/shared`, req, { timeoutMs: 60_000 }),
+    /** Send-as addresses the provider knows for the mailbox (capability "aliasDiscovery"). */
+    aliases: (id: ID) => this.get<{ aliases: DiscoveredAlias[]; supported: boolean }>(`/mailboxes/${enc(id)}/aliases`, undefined, { retries: 0 }),
+    /** Read the provider address book again now (Mailbox.extras "contacts"). */
+    syncContacts: (id: ID) => this.post<void>(`/mailboxes/${enc(id)}/contacts/sync`),
   };
 
   readonly identities = {
@@ -809,6 +819,14 @@ export class ApiClient {
     /** Resolve a Message-ID header to this engine's thread (404 `not_found` when it isn't synced here yet). */
     lookup: (messageIdHeader: string, signal?: AbortSignal) =>
       this.get<ThreadLookup>("/threads/lookup", { messageIdHeader }, { signal, retries: 0 }),
+    /** Conversation clean up (capability "threadCleanup"): dryRun only lists what would go to Trash. */
+    cleanup: (id: ID, dryRun = false) => this.post<{ messageIds: ID[] }>(`/threads/${enc(id)}/cleanup`, dryRun ? { dryRun: true } : {}),
+  };
+
+  /** "No reply yet" suggestions (capability "nudges"). */
+  readonly nudges = {
+    list: (signal?: AbortSignal) => this.get<{ nudges: Nudge[] }>("/nudges", undefined, { signal }),
+    dismiss: (threadId: ID) => this.post<void>(`/nudges/${enc(threadId)}/dismiss`),
   };
 
   counts = (q: { space?: ID; mailbox?: ID } = {}) => this.get<Counts>("/counts", q);
@@ -824,6 +842,10 @@ export class ApiClient {
       this.get<MessageBody>(`/messages/${enc(id)}/body`, { remote }, { signal, timeoutMs: 120_000, retries: 1 }),
     rawUrl: (id: ID) => this.url(`/messages/${enc(id)}/raw`),
     raw: async (id: ID) => (await this.raw("GET", `/messages/${enc(id)}/raw`)).text(),
+    /** Answer a read-receipt request (capability "readReceipts"): send=false only remembers the answer. */
+    readReceipt: (id: ID, send: boolean) => this.post<{ state: "sent" | "declined" }>(`/messages/${enc(id)}/read-receipt`, { send }),
+    /** React with one emoji (capability "reactions"): a reaction mail that goes through the outbox. */
+    react: (id: ID, emoji: string) => this.post<OutboxItem>(`/messages/${enc(id)}/react`, { emoji }),
   };
 
   readonly attachments = {
@@ -885,6 +907,20 @@ export class ApiClient {
     sendNow: (id: ID) => this.post<OutboxItem>(`/outbox/${enc(id)}/send-now`),
   };
 
+  /**
+   * Share a large file as a OneDrive / Google Drive link (capability "cloudLinks"; the mailbox
+   * needs extras.granted "cloudFiles"). Pass the file itself or the id of an upload.
+   */
+  readonly cloudLinks = {
+    create: (mailboxId: ID, source: { file: Blob; filename?: string } | { uploadId: ID }) => {
+      const form = new FormData();
+      form.append("mailboxId", mailboxId);
+      if ("uploadId" in source) form.append("uploadId", source.uploadId);
+      else form.append("file", source.file, source.filename ?? (source.file as File).name ?? "file");
+      return this.post<CloudLink>("/cloud-links", form, { timeoutMs: 600_000 });
+    },
+  };
+
   // ───────────────────────────── mail: people & automation ──
 
   readonly subscriptions = {
@@ -893,7 +929,9 @@ export class ApiClient {
 
   readonly contacts = {
     list: (q: { q?: string; limit?: number } = {}, signal?: AbortSignal) => this.get<{ contacts: Contact[] }>("/contacts", q, { signal, retries: 0 }),
-    get: (id: ID) => this.get<{ contact: Contact; recentThreads: ThreadSummary[] }>(`/contacts/${enc(id)}`),
+    get: (id: ID) => this.get<PersonCard>(`/contacts/${enc(id)}`),
+    /** The person card for an address (capability "providerContacts"; 404 when nobody has it). */
+    lookup: (email: string, signal?: AbortSignal) => this.get<PersonCard>("/contacts/lookup", { email }, { signal, retries: 0 }),
     update: (id: ID, patch: { name?: string; vip?: boolean; blocked?: boolean; allowImages?: boolean }) => this.patch<Contact>(`/contacts/${enc(id)}`, patch),
   };
 
@@ -953,6 +991,8 @@ export class ApiClient {
     create: (input: TemplateInput) => this.post<Template>("/templates", withId("template", input)),
     update: (id: ID, patch: Partial<TemplateInput>) => this.patch<Template>(`/templates/${enc(id)}`, patch),
     remove: (id: ID) => this.del(`/templates/${enc(id)}`),
+    /** Fresh copies of the template's files for a draft (capability "templateAttachments"). */
+    use: (id: ID) => this.post<{ attachments: Upload[] }>(`/templates/${enc(id)}/use`),
   };
 
   readonly ai = {

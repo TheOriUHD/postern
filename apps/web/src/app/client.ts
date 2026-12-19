@@ -94,6 +94,8 @@ export function boot(): Promise<Boot> {
       for (const p of (sessionStorage.getItem("mc-demo-unbuilt") ?? "").split(",")) {
         if (p === "captured" || p === "queue" || p === "alerts") fake.ruleData.notImplemented.add(p);
       }
+      // A Microsoft shared mailbox opened through the work mailbox (signed-in demo only).
+      if (demoStart === "signedIn") fake.addDemoSharedMailbox();
       (window as unknown as { __mc: unknown }).__mc = { mc, fake };
       captureUndo(mc.outbox);
       return { mc, fake };
