@@ -12,8 +12,9 @@ interface Props {
   lang?: Lang;
   noindex?: boolean;
   notFound?: boolean;
+  plus?: boolean;
 }
-const { title, description, sky = false, lang = 'en', noindex = false, notFound = false } = Astro.props;
+const { title, description, sky = false, lang = 'en', noindex = false, notFound = false, plus = false } = Astro.props;
 const t = getLang(lang).site;
 const p = lang === 'de' ? '/de' : '';
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -22,6 +23,7 @@ const en = new URL(bare, Astro.site).href;
 const de = new URL('/de' + (bare === '/' ? '/' : bare), Astro.site).href;
 const switchHref = notFound ? (lang === 'de' ? '/' : '/de/') : lang === 'de' ? bare : '/de' + (bare === '/' ? '/' : bare);
 const docs = getLang(lang).docs;
+const other = lang === 'de' ? 'en' : 'de';
 const github = 'https://github.com/TheOriUHD/postern';
 const nav = [['apps', t.nav.apps], ['features', t.nav.features], ['rules', t.nav.rules], ['plus', 'Postern+'], ['privacy', t.nav.privacy]];
 const navHref = (id: string) => id === 'plus' ? `${p}/plus/` : `${p}/#${id}`;
@@ -69,22 +71,29 @@ const logo = mark.replace(/<style>.*?<\/style>/s, '').replaceAll('class="b"', 'f
     <a class="skip" href="#main">{t.skip}</a>
     {sky && <div class="sky" aria-hidden="true"></div>}
     <header class="topbar">
-      <a class="brand" href={p + '/'} aria-label={t.home}><span aria-hidden="true" set:html={logo} />Postern</a>
+      <a class="brand" href={p + '/'} aria-label={t.home}><span aria-hidden="true" set:html={logo} />Postern{plus && <b class="plus-sign">+</b>}</a>
       <nav id="primary" aria-label={t.main}>
         {nav.map(([id, label]) => id === 'plus'
-          ? <a href={navHref(id)}><span>Postern<span class="plus-sign">+</span></span></a>
+          ? <a href={navHref(id)} aria-current={plus ? 'page' : undefined}><span>Postern<span class="plus-sign">+</span></span></a>
           : <a href={navHref(id)}>{label}</a>)}
         <a href={docs}>{t.nav.docs} <Icon name="arrow-up-right" size={15} /></a>
-        <a class="mobile-lang" href={switchHref} hreflang={lang === 'de' ? 'en' : 'de'} lang={lang === 'de' ? 'en' : 'de'}>{t.switchTo}</a>
-        <a class="mobile-git" href={github}>GitHub <Icon name="arrow-up-right" size={15} /></a>
+        <a class="mobile-only mobile-signin" href="https://plus.posternmail.app/signin" data-plus-entry data-portal="https://plus.posternmail.app/" data-in={t.account} data-label-in={t.accountLabel} aria-label={t.signInLabel}>{t.signIn}</a>
+        <a class="mobile-only mobile-lang" href={switchHref} hreflang={other} lang={other}>{t.switchTo}</a>
+        <button class="mobile-only" type="button" data-theme-switch><span class="light-only">{t.darkTheme}</span><span class="dark-only">{t.lightTheme}</span></button>
+        <a class="mobile-only" href={github}>GitHub <Icon name="arrow-up-right" size={15} /></a>
       </nav>
       <div class="utilities">
-        <button class="icon-btn" type="button" data-theme-switch>
-          <span class="light-only"><span class="sr-only">{t.darkTheme}</span><Icon name="moon" size={20} /></span>
-          <span class="dark-only"><span class="sr-only">{t.lightTheme}</span><Icon name="sun" size={21} /></span>
-        </button>
-        <a class="icon-btn lang-switch" href={switchHref} hreflang={lang === 'de' ? 'en' : 'de'} lang={lang === 'de' ? 'en' : 'de'} aria-label={t.switchLabel}>{t.switchShort}</a>
-        <a class="icon-btn header-git" href={github} aria-label={t.github}><Icon name="brand-github-filled" size={22} /></a>
+        <div class="prefs">
+          <button class="icon-btn prefs-toggle" type="button" aria-expanded="false" aria-controls="prefs-menu" aria-label={t.prefs} title={t.prefs}><Icon name="adjustments-horizontal" size={20} /></button>
+          <div id="prefs-menu" class="prefs-menu" hidden>
+            <button type="button" data-theme-switch>
+              <span class="light-only"><Icon name="moon" size={18} />{t.darkTheme}</span>
+              <span class="dark-only"><Icon name="sun" size={18} />{t.lightTheme}</span>
+            </button>
+            <a href={switchHref} hreflang={other} lang={other}><span><Icon name="world" size={18} />{t.switchTo}</span></a>
+            <a href={github} aria-label={t.github}><span><Icon name="brand-github-filled" size={18} />GitHub</span></a>
+          </div>
+        </div>
         <a class="plus-entry" href="https://plus.posternmail.app/signin" data-plus-entry data-portal="https://plus.posternmail.app/" data-in={t.account} data-label-in={t.accountLabel} aria-label={t.signInLabel}>{t.signIn}</a>
         <a class="button compact ink" href={`${p}/download/`}>{t.download} <Icon name="arrow-down" size={16} /></a>
         <button type="button" class="icon-btn menu" aria-expanded="false" aria-controls="primary" aria-label={t.menu}><Icon name="menu-2" /><Icon name="x" /></button>
@@ -110,12 +119,28 @@ const logo = mark.replace(/<style>.*?<\/style>/s, '').replaceAll('class="b"', 'f
       }
       const toggle = document.querySelector<HTMLButtonElement>('.menu')!;
       const header = document.querySelector('header.topbar')!;
+      const prefs = document.querySelector<HTMLElement>('.prefs');
+      const prefsToggle = prefs?.querySelector<HTMLButtonElement>('.prefs-toggle');
+      function togglePrefs(open: boolean) {
+        if (!prefs) return;
+        prefsToggle!.setAttribute('aria-expanded', String(open));
+        prefs.querySelector<HTMLElement>('.prefs-menu')!.hidden = !open;
+      }
+      prefs?.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { togglePrefs(false); prefsToggle!.focus(); }
+      });
+      prefs?.addEventListener('focusout', event => {
+        const next = event.relatedTarget as Node | null;
+        if (next && !prefs.contains(next)) togglePrefs(false);
+      });
       function toggleMenu(open: boolean) {
         toggle.setAttribute('aria-expanded', String(open));
         header.classList.toggle('open', open);
       }
       document.addEventListener('click', event => {
         const element = event.target as Element;
+        if (element.closest('.prefs-toggle')) togglePrefs(prefsToggle!.getAttribute('aria-expanded') !== 'true');
+        else if (!element.closest('.prefs-menu')) togglePrefs(false);
         if (element.closest('.menu')) {
           const open = !header.classList.contains('open');
           toggleMenu(open);

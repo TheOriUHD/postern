@@ -9,7 +9,7 @@ const en = {
   site: {
     skip: 'Skip to content', home: 'Postern home', main: 'Main',
     nav: { apps: 'Apps', features: 'Features', rules: 'Rules', privacy: 'Privacy', docs: 'Docs' },
-    darkTheme: 'Use dark theme', lightTheme: 'Use light theme', github: 'Postern on GitHub', menu: 'Navigation menu',
+    darkTheme: 'Use dark theme', lightTheme: 'Use light theme', github: 'Postern on GitHub', menu: 'Navigation menu', prefs: 'Theme and language',
     download: 'Download', switchTo: 'Deutsch', switchLabel: 'Diese Seite auf Deutsch', switchShort: 'DE',
     signIn: 'Sign in', account: 'Account', signInLabel: 'Sign in to Postern+', accountLabel: 'Your Postern+ account',
     tagline: 'Self-hosted email.<br/>Free for your own mail.',
@@ -180,7 +180,7 @@ const de: typeof en = {
   site: {
     skip: 'Zum Inhalt springen', home: 'Postern Startseite', main: 'Hauptmenü',
     nav: { apps: 'Apps', features: 'Funktionen', rules: 'Regeln', privacy: 'Datenschutz', docs: 'Doku' },
-    darkTheme: 'Dunkles Design verwenden', lightTheme: 'Helles Design verwenden', github: 'Postern auf GitHub', menu: 'Navigationsmenü',
+    darkTheme: 'Dunkles Design verwenden', lightTheme: 'Helles Design verwenden', github: 'Postern auf GitHub', menu: 'Navigationsmenü', prefs: 'Design und Sprache',
     download: 'Download', switchTo: 'English', switchLabel: 'This page in English', switchShort: 'EN',
     signIn: 'Anmelden', account: 'Konto', signInLabel: 'Bei Postern+ anmelden', accountLabel: 'Dein Postern+-Konto',
     tagline: 'Selbst gehostete E-Mail.<br/>Kostenlos für deine eigene Mail.',

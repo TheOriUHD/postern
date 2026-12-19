@@ -21,6 +21,12 @@
   --raised: #fff;
   --brand: #2056d9;
   --wash: #e4efff;
+  /* Postern+: the yellow-orange of the plus, against the blue. */
+  --plus: #e69500;
+  --plus-ink: #7a5300;
+  --plus-soft: #fff1c2;
+  --plus-line: #e9a90080;
+  --plus-btn-ink: #1d1600;
   --shadow: 0 18px 50px -12px #19446d21, 0 4px 8px #1836580c;
   --gutter: clamp(20px, 5vw, 72px);
   --spacing: clamp(72px, 9.5vw, 142px);
@@ -49,6 +55,10 @@
   --raised: #1a283c;
   --brand: #92beff;
   --wash: #243d65;
+  --plus: #f5c518;
+  --plus-ink: #f5c518;
+  --plus-soft: #f5c51821;
+  --plus-line: #f5c5184d;
   --shadow: 0 18px 50px -12px #02071188, 0 4px 8px #02071130;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -117,15 +127,44 @@ img { max-width: 100%; height: auto; display: block; }
 .topbar nav { gap: clamp(22px,2.4vw,36px); }
 .topbar nav a { font-size: .935rem; font-weight: 500; letter-spacing: -.018em; min-height: 44px; gap: 3px; }
 .topbar nav a:hover, footer section a:hover { color: var(--brand); }
-.utilities { justify-content: end; gap: 1px; }
-.utilities .button { margin-left: 14px; }
-.plus-sign { color: var(--brand); font-weight: 650; }
-.lang-switch { font-size: .78rem; font-weight: 600; letter-spacing: .02em; }
-.plus-entry { font-size: .88rem; font-weight: 520; padding: 8px 12px; border-radius: var(--pill); margin-left: 4px; color: var(--text); white-space: nowrap; }
-.plus-entry:hover { background: color-mix(in srgb,var(--ink) 8%, transparent); color: var(--ink); }
-.topbar .mobile-lang { display: none; }
-@media (max-width: 1180px) { .plus-entry { display: none; } }
-.menu, .topbar .mobile-git, .menu .icon:last-child { display: none; }
+.utilities { justify-content: end; gap: 6px; }
+.utilities .button { margin-left: 8px; }
+.plus-sign { color: var(--plus); font-weight: 650; }
+.brand .plus-sign { margin-left: -7px; font-weight: 700; }
+.topbar nav a[aria-current] { box-shadow: inset 0 -2px var(--plus); }
+.prefs { position: relative; }
+.prefs-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 3; min-width: 214px; display: grid; padding: 6px; border-radius: 16px; background: var(--raised); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.prefs-menu > * { display: flex; padding: 9px 10px; border-radius: var(--small); font-size: .9rem; font-weight: 500; text-align: left; }
+.prefs-menu span { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.prefs-menu > :hover { background: var(--soft); }
+.plus-entry { font-size: .9rem; font-weight: 520; padding: 8px 4px; color: var(--ink); white-space: nowrap; }
+.plus-entry:hover { text-decoration: underline; text-underline-offset: .25em; }
+.topbar .mobile-only, .menu, .menu .icon:last-child { display: none; }
+@media (min-width: 961px) and (max-width: 1140px) {
+  .topbar { grid-template-columns: auto 1fr auto; }
+  .topbar nav { justify-content: center; gap: 18px; }
+  .utilities .button { margin-left: 4px; }
+}
+/* Postern+ buttons, on its page and its teaser on the home page. */
+:is(.plus, .plus-teaser) .button.primary { color: var(--plus-btn-ink); border-color: #dc9b00; background: linear-gradient(180deg,#ffd53f,#f9b50b); box-shadow: inset 0 1px 2px #ffffff80, 0 2px 4px #7a530024, 0 5px 14px #b67a0033; }
+:is(.plus, .plus-teaser) .button.primary::before { background: linear-gradient(180deg,#ffcb24,#f2a100); }
+:is(.plus, .plus-teaser) .button.primary:hover { border-color: #c98a00; box-shadow: inset 0 1px 2px #ffffff80, 0 2px 4px #7a530024, 0 8px 22px #b67a0055; }
+.plus-teaser { box-shadow: inset 0 0 0 1px var(--plus-line); }
+.plus-teaser .checks svg { color: var(--plus); }
+.plus-teaser .plus-badge .tag { background: var(--plus-soft); color: var(--plus-ink); }
+/* One site: pages hand over to each other while the header stays; the plus of Postern+ pops into the logo. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .topbar { view-transition-name: topbar; }
+  .topbar .brand .plus-sign { view-transition-name: plus; }
+  ::view-transition-group(topbar), ::view-transition-group(plus) { animation: none; }
+  ::view-transition-old(root) { animation: leave .2s ease both; }
+  ::view-transition-new(root) { animation: arrive .42s var(--ease) both; }
+  ::view-transition-new(plus):only-child { animation: plus-in .55s .12s var(--ease) both; }
+  ::view-transition-old(plus):only-child { animation: leave .22s ease both; }
+  @keyframes leave { to { opacity: 0; } }
+  @keyframes plus-in { from { opacity: 0; transform: translateX(-10px) rotate(-90deg) scale(.4); } }
+}
 footer.wrap { display: grid; grid-template-columns: 1.7fr repeat(3,1fr); gap: 36px; border-top: 1px solid var(--line); margin-top: var(--spacing); padding-block: 58px 84px; }
 footer p { font-size: .95rem; margin-top: 12px; }
 footer section { display: grid; align-content: start; justify-items: start; }
@@ -137,17 +176,23 @@ footer h2 { font-size: 1rem; letter-spacing: -.02em; margin-bottom: 12px; }
   :root { --sky: url('/img/sky-small.webp'); }
   .topbar { display: flex; justify-content: space-between; min-height: 72px; }
   .menu { display: grid; margin-right: -6px; margin-left: 6px; }
-  .topbar nav, .header-git, .open .menu .icon:first-child { display: none; }
-  .open .menu .icon:last-child, .topbar .mobile-git, .topbar .mobile-lang { display: flex; }
-  .lang-switch { display: none; }
+  .topbar nav, .prefs, .open .menu .icon:first-child { display: none; }
+  .open .menu .icon:last-child, .topbar.open .mobile-only:not(.mobile-signin) { display: flex; }
+  .utilities .plus-entry { margin-right: 4px; }
   .topbar.open nav { position: absolute; display: block; inset: 100% 0 auto; padding: 12px; border-radius: 18px; background: var(--raised); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
-  .topbar nav a { font-size: 1rem; padding: 12px; justify-content: space-between; }
-  .topbar nav a:hover { background: var(--soft); border-radius: var(--small); }
+  .topbar nav a, .topbar nav button { width: 100%; font-size: 1rem; font-weight: 500; padding: 12px; justify-content: space-between; text-align: left; }
+  .topbar nav a[aria-current] { box-shadow: inset 3px 0 var(--plus); border-radius: 4px; }
+  .topbar nav button:hover, .topbar nav a:hover { background: var(--soft); border-radius: var(--small); }
   .sky { height: 720px; }
+}
+@media (max-width: 599px) {
+  .utilities .plus-entry { display: none; }
+  .topbar.open .mobile-signin { display: flex; }
 }
 @media (max-width: 767px) {
   :root { --gutter: clamp(18px,5vw,34px); --panel: 20px; scroll-padding-top: 22px; }
   .brand { font-size: 1.36rem; gap: 5px; }
+  .brand .plus-sign { margin-left: -4px; }
   .brand svg,.brand span { width: 28px; }
   .topbar .button { min-height: 36px; padding: 0 14px; font-size: .83rem; margin-left: 4px; }
   .topbar .button .icon { display: none; }
