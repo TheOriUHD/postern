@@ -29,6 +29,7 @@ struct ThreadListView: View {
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
         .overlay { emptyState }
+        .safeAreaInset(edge: .top, spacing: 0) { OutOfOfficeBanner(store: store) }
         .navigationTitle(selecting ? "\(picked.count) selected" : model.title)
         // Left to itself the field lands in the empty conversation column when there is one.
         .searchable(text: $model.searchText, placement: wide ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Search mail")
