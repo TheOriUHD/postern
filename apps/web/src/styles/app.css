@@ -3360,3 +3360,47 @@ mark.hl {
     inset: calc((22px - var(--hit)) / 2);
   }
 }
+
+/* Out of office is on: a slim note above the mail list */
+.ooo-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.ooo-banner svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.ooo-banner > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ooo-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

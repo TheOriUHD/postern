@@ -11,6 +11,8 @@ import { undoLast } from "../../lib/undo";
 import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "../mail/actions";
 import { SETTINGS_SECTIONS } from "../settings/sections";
+import { quickSteps } from "../settings/ruleModel";
+import { runQuickStep } from "../mail/QuickSteps";
 
 export interface Cmd {
   id: string;
@@ -86,6 +88,8 @@ export function useBuildRegistry(enabled = true): Registry {
   const mailboxes = useSorted("mailbox");
   const spaces = useSorted("space");
   const identities = useCollection("identity");
+  const rules = useSorted("rule");
+  const steps = useMemo(() => quickSteps(rules), [rules]);
   const isAdmin = useSingleton("user")?.role === "admin";
   // The route changes on every navigation: read it when a command runs instead of rebuilding
   // the whole list (and re-subscribing every key and menu listener) each time.
@@ -172,6 +176,8 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "thread.replyAll", label: t("Reply all"), group: t("Compose"), shortcut: "thread.replyAll", run: reply("replyAll") },
       { id: "thread.forward", label: t("Forward"), group: t("Compose"), shortcut: "thread.forward", run: reply("forward") },
       { id: "compose.new", label: t("New message"), group: t("Compose"), shortcut: "compose.new", keywords: "write email compose", run: compose() },
+      ...steps.map((q) => ({ id: `quickstep.${q.id}`, label: t("Quick Step: {name}", { name: q.name }), group: t("Conversation"), keywords: "quick step rule run", run: withIds((x) => void runQuickStep(mc, q, x, () => r().navigate("/settings/rule-activity"))) })),
+      { id: "quickstep.new", label: t("New Quick Step…"), group: t("App"), keywords: "quick step rule create", run: () => r().navigate("/settings/rules?new=quickstep") },
       ...[...identities.values()].map((i) => ({ id: `compose.from.${i.id}`, label: t("New message from {email}", { email: i.email }), group: t("Compose"), run: compose({ identityId: i.id }) })),
       // Navigation
       { id: "nav.next", label: t("Next conversation"), group: t("Navigation"), shortcut: "nav.next", run: move(1) },
@@ -264,5 +270,5 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "app.signOut", label: t("Sign out"), group: t("App"), keywords: "log out", run: () => ui.set({ signOutOpen: true }) },
     ];
     return { commands: list, byId: new Map(list.map((c) => [c.shortcut ?? c.id, c.run])) };
-  }, [enabled, mc, actions, folders, tags, mailboxes, spaces, identities, isAdmin, compact]);
+  }, [enabled, mc, actions, folders, tags, mailboxes, spaces, identities, isAdmin, compact, steps]);
 }

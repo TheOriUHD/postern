@@ -11,6 +11,7 @@ import { N_, t } from "../../lib/i18n";
 import { eventCombo, FIXED_KEYS, isTypingTarget, resolveAllBindings, resolveBindings, SequenceMatcher, SHORTCUTS } from "../../lib/shortcuts";
 import { useAppNotifications } from "../notify";
 import { onConversationList, RegistryContext, targetIds, useBuildRegistry, useCommandRegistry, type Cmd } from "./commands";
+import { useQuickSteps, useQuickStepShortcuts } from "../mail/QuickSteps";
 
 /** Word-prefix matching (stricter than cmdk's fuzzy default): every typed word must start a word in the item. */
 function paletteFilter(value: string, search: string): number {
@@ -289,6 +290,8 @@ function useDesktopMenu(byId: Map<string, () => void>, enabled: boolean) {
   const sent = useRef<string | null>(null);
   const bridge = desktop && typeof desktop.setMenuCommands === "function" ? desktop : null;
   const compact = settings.density === "compact";
+  const steps = useQuickSteps();
+  const quickMenu = useMemo(() => steps.map((q) => ({ id: q.id, name: q.name, shortcut: q.quickStep?.shortcut })), [steps]);
   useEffect(() => {
     if (!bridge) return;
     const send = (list: DesktopMenuCommand[]) => {
@@ -309,12 +312,12 @@ function useDesktopMenu(byId: Map<string, () => void>, enabled: boolean) {
     const bindings = resolveBindings(settings.customShortcuts);
     const update = () => {
       const r = routeRef.current;
-      send(menuCommands({ bindings, hasTarget: onConversationList(r) && targetIds(r.threadId).length > 0, available: (id) => byId.has(id), compact, platform: bridge.platform }));
+      send(menuCommands({ bindings, hasTarget: onConversationList(r) && targetIds(r.threadId).length > 0, available: (id) => byId.has(id), compact, platform: bridge.platform, quickSteps: quickMenu }));
     };
     update();
     // Selection and keyboard focus live in the ui store; the open conversation in the route.
     return ui.subscribe(update);
-  }, [bridge, enabled, byId, settings.customShortcuts, compact, route.inMail, route.view, route.threadId]);
+  }, [bridge, enabled, byId, settings.customShortcuts, compact, route.inMail, route.view, route.threadId, quickMenu]);
 }
 
 /**
@@ -328,6 +331,7 @@ export function AppCommands({ enabled, children }: { enabled: boolean; children:
   useShortcutListener(registry.byId, enabled);
   useAppNotifications(registry.byId, enabled);
   useDesktopMenu(registry.byId, enabled);
+  useQuickStepShortcuts(enabled);
   return (
     <RegistryContext.Provider value={enabled ? registry : null}>
       <ShellHosted.Provider value={enabled}>

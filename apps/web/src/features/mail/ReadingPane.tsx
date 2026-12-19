@@ -49,6 +49,7 @@ import { useThreadActions } from "./actions";
 import { AttachmentList } from "./Attachments";
 import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
+import { QuickStepsToolbar } from "./QuickSteps";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { MailBody, TextBody } from "./MailBody";
 import { whenPrintable } from "./printReady";
@@ -622,6 +623,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
           )}
         </MenuContent>
       </Menu>
+      <QuickStepsToolbar threadIds={ids} />
       <span className="grow" />
       {pos && (
         <span className="reading-pos tabular" aria-label={t("Conversation {at} of {of}", { at: formatCount(pos.at), of: pos.more ? `${formatCount(pos.of)}+` : formatCount(pos.of) })}>
