@@ -321,6 +321,16 @@
         }
       }
     },
+    "%lld trackers removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Tracker entfernt"
+          }
+        }
+      }
+    },
     "%lld unsent messages saved to Drafts" : {
       "localizations" : {
         "de" : {

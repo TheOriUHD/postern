@@ -103,6 +103,9 @@ type Notification struct {
 	Subject         string
 	Snippet         string
 	At              time.Time
+	// Badge is the number the app icon shows after this notification (the
+	// inbox's unread conversations), nil when the Hub doesn't know it.
+	Badge *int
 }
 
 // Notifier fans notifications out to devices. Implementations must not block

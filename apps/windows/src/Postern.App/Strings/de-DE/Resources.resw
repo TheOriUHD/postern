@@ -4338,6 +4338,12 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="RuleEditor_Applied_Other" xml:space="preserve">
     <value>Regel gespeichert und auf {0} vorhandene Unterhaltungen angewendet.</value>
   </data>
+  <data name="RuleEditor_NothingToApply" xml:space="preserve">
+    <value>Regel gespeichert. Die Aktionen dieser Regel laufen nur bei neuer Mail, deshalb wurde an vorhandener Mail nichts geändert.</value>
+  </data>
+  <data name="RuleEditor_SomeNewOnly" xml:space="preserve">
+    <value>Manche ihrer Aktionen laufen nur bei neuer Mail.</value>
+  </data>
   <data name="RuleEditor_AppliedTest_One" xml:space="preserve">
     <value>Regel gespeichert. Weil die Regel im Test ist, wurde nichts geändert: {0} vorhandene Unterhaltung passt.</value>
   </data>
@@ -4711,7 +4717,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Regeln, die E-Mails senden, stoppen bei diesen Limits. Die E-Mail wartet in der Sendewarteschlange und du erhältst eine Meldung.</value>
   </data>
   <data name="RuleLimits_HubZone" xml:space="preserve">
-    <value>Zeitzone deines Hubs</value>
+    <value>Deine Zeitzone (aus deinen Apps)</value>
   </data>
   <data name="RuleLimits_Invalid" xml:space="preserve">
     <value>Verwende ganze Zahlen ab 1.</value>

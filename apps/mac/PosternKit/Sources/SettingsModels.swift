@@ -59,6 +59,9 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public var timeFormat: TimeFormat
     public var aiEnabled: Bool
     public var hubMailCopy: HubMailCopy
+    /// IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to the
+    /// device's zone when they start; quiet hours and rule times use it.
+    public var timeZone: String
 
     /// protocol DEFAULT_ACCOUNT_SETTINGS
     public static let defaults = SettingsAccount(
@@ -67,13 +70,14 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         swipeLeft: .archive, swipeRight: .read, shortcuts: .default, customShortcuts: [:], notifyMode: .all,
         quietHours: QuietHours(enabled: false, start: "22:00", end: "07:00"), notifyPreviewOnMobile: true,
         defaultReply: .reply, sendShortcut: .modEnter, afterArchive: .next, language: "system", timeFormat: .system,
-        aiEnabled: false, hubMailCopy: .auto)
+        aiEnabled: false, hubMailCopy: .auto, timeZone: "")
 
     public init(theme: Theme, accent: String, density: Density, readingPane: ReadingPane, conversationView: Bool,
                 markReadOnOpen: MarkRead, undoSendSeconds: Int, remoteImages: RemoteImages, splitInbox: Bool, screener: Bool,
                 swipeLeft: Swipe, swipeRight: Swipe, shortcuts: ShortcutMode, customShortcuts: [String: String], notifyMode: NotifyMode,
                 quietHours: QuietHours, notifyPreviewOnMobile: Bool, defaultReply: DefaultReply, sendShortcut: SendShortcut,
-                afterArchive: AfterArchive, language: String, timeFormat: TimeFormat, aiEnabled: Bool, hubMailCopy: HubMailCopy) {
+                afterArchive: AfterArchive, language: String, timeFormat: TimeFormat, aiEnabled: Bool, hubMailCopy: HubMailCopy,
+                timeZone: String = "") {
         self.theme = theme
         self.accent = accent
         self.density = density
@@ -98,12 +102,13 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         self.timeFormat = timeFormat
         self.aiEnabled = aiEnabled
         self.hubMailCopy = hubMailCopy
+        self.timeZone = timeZone
     }
 
     enum CodingKeys: String, CodingKey {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
-        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy
+        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
     }
 
     public init(from decoder: Decoder) throws {
@@ -133,6 +138,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         timeFormat = try c.lenient(.timeFormat, fallback: d.timeFormat)
         aiEnabled = try c.decodeIfPresent(Bool.self, forKey: .aiEnabled) ?? d.aiEnabled
         hubMailCopy = try c.lenient(.hubMailCopy, fallback: d.hubMailCopy)
+        timeZone = try c.decodeIfPresent(String.self, forKey: .timeZone) ?? d.timeZone
     }
 }
 
@@ -234,7 +240,7 @@ extension SettingsAccount {
     public enum CodingKeysPublic: String, Sendable {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
-        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy
+        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
     }
 }
 

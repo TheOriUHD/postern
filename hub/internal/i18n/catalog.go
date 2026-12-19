@@ -37,6 +37,7 @@ var catalogs = map[Lang]map[string]string{
 		"Rule mail needs your attention": "E-Mails aus Regeln brauchen deine Aufmerksamkeit",
 
 		// ── security warnings (mail/phish) ──
+		"Replies to this message go to %s, not to the sender's address %s.":                   "Antworten auf diese Nachricht gehen an %s, nicht an die Adresse des Absenders %s.",
 		"This is the first message from %s. Be careful with links and attachments.":           "Das ist die erste Nachricht von %s. Sei vorsichtig mit Links und Anhängen.",
 		"The sender name shows %s, but the message was sent from %s.":                         "Der Absendername zeigt %s, aber die Nachricht kommt von %s.",
 		"The sender name mentions %s, but the message was sent from %s.":                      "Der Absendername nennt %s, aber die Nachricht kommt von %s.",

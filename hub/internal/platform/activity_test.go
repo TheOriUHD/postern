@@ -138,3 +138,23 @@ func TestPushPayloadsCarryMessageIDHeader(t *testing.T) {
 		}
 	}
 }
+
+func TestTimeZoneSetting(t *testing.T) {
+	h := newTestHub(t, nil)
+	admin, setup := h.setupAdmin()
+	var s Settings
+	admin.call(200, "GET", "/api/v1/settings", nil, &s)
+	if s.Account.TimeZone != "" {
+		t.Fatalf("default timeZone %q", s.Account.TimeZone)
+	}
+	for _, bad := range []any{"Mars/Olympus", "Local", 3} {
+		if r := admin.raw("PATCH", "/api/v1/settings", map[string]any{"account": map[string]any{"timeZone": bad}}, nil); r.StatusCode != 400 {
+			t.Fatalf("invalid timeZone %v: %d", bad, r.StatusCode)
+		}
+	}
+	admin.call(200, "PATCH", "/api/v1/settings", map[string]any{"account": map[string]any{"timeZone": "Europe/Berlin"}}, &s)
+	var v string
+	if _, err := h.p.AccountSetting(context.Background(), setup.User.ID, "timeZone", &v); err != nil || v != "Europe/Berlin" || s.Account.TimeZone != "Europe/Berlin" {
+		t.Fatalf("timeZone %q %v", v, err)
+	}
+}

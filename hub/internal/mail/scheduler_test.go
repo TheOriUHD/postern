@@ -2,6 +2,8 @@ package mail
 
 import (
 	"context"
+	"fmt"
+	"net/textproto"
 	"testing"
 	"time"
 
@@ -201,9 +203,33 @@ func TestNotifyDecision(t *testing.T) {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
 	}
-	if !inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 23, 30, 0, 0, time.Local)) ||
-		inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local)) {
+	if !inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 23, 30, 0, 0, time.Local), nil) ||
+		inQuietHours(quietHours{Enabled: true, Start: "22:00", End: "07:00"}, time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local), nil) {
 		t.Fatal("wrapping quiet hours")
+	}
+	// The user's time zone, not the Hub's: 14:00 UTC is 23:00 in Tokyo.
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
+	q := quietHours{Enabled: true, Start: "22:00", End: "07:00"}
+	at := time.Date(2026, 1, 1, 14, 0, 0, 0, time.UTC)
+	if !inQuietHours(q, at, tokyo) || inQuietHours(q, at, time.UTC) {
+		t.Fatal("quiet hours ignore the user's time zone")
+	}
+}
+
+func TestQuietHoursUseAccountTimeZone(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	mbx := e.addMailbox(userA, acct)
+	e.sync(mbx.ID)
+	if p := e.s.prefs(e.ctx, userA); p.Location != time.Local {
+		t.Fatalf("default location: %v", p.Location)
+	}
+	e.settings.set(userA, "timeZone", "America/New_York")
+	if p := e.s.prefs(e.ctx, userA); p.Location == nil || p.Location.String() != "America/New_York" {
+		t.Fatalf("location: %v", p.Location)
 	}
 }
 
@@ -258,5 +284,105 @@ func TestNewMailRulesScreenerAndMute(t *testing.T) {
 	}
 	if len(e.notes.take()) != 0 {
 		t.Fatal("muted thread notified")
+	}
+}
+
+// A woken conversation comes back like new mail: unread, and in the inbox
+// even when it was snoozed from the archive.
+func TestSnoozeWakesUnreadInInbox(t *testing.T) {
+	f := newCmdFixture(t, imapAccount("me@example.com"))
+	e := f.e
+	e.mustOK(e.exec(userA, mailapi.Command{ID: "r1", Type: "thread.markRead", ThreadIDs: []string{f.thread}, Read: bp(true)}))
+	e.mustOK(e.exec(userA, tcmd("a1", "thread.archive", f.thread)))
+	e.runOps(f.mbx.ID)
+	e.sync(f.mbx.ID)
+	if len(e.threads(userA, "inbox")) != 0 {
+		t.Fatal("fixture: thread still in the inbox")
+	}
+	until := store_fmt(e.clock.now().Add(time.Hour))
+	e.mustOK(e.exec(userA, mailapi.Command{ID: "s1", Type: "thread.snooze", ThreadIDs: []string{f.thread}, Until: &until}))
+	e.clock.advance(time.Hour + time.Second)
+	e.s.runDueTimers(e.ctx)
+	inbox := e.threads(userA, "inbox")
+	if len(inbox) != 1 || inbox[0].ID != f.thread {
+		t.Fatalf("snoozed from the archive, woke invisibly: %s", jsonOf(inbox))
+	}
+	if inbox[0].UnreadCount != 1 {
+		t.Fatalf("woke as read: unread=%d", inbox[0].UnreadCount)
+	}
+	e.runOps(f.mbx.ID)
+	kinds := map[provider.OpKind]bool{}
+	for _, op := range f.acct.Ops() {
+		kinds[op.Kind] = true
+	}
+	if !kinds[provider.OpMoveToInbox] || !kinds[provider.OpSetSeen] {
+		t.Fatalf("provider ops: %+v", f.acct.Ops())
+	}
+}
+
+// Out-of-office and other automatic replies don't answer the message: the
+// follow-up stays.
+func TestFollowUpSurvivesAutoReplies(t *testing.T) {
+	f := newCmdFixture(t, imapAccount("me@example.com"))
+	e := f.e
+	at := store_fmt(e.clock.now().Add(24 * time.Hour))
+	e.mustOK(e.exec(userA, mailapi.Command{ID: "f1", Type: "thread.followUp", ThreadIDs: []string{f.thread}, At: &at}))
+	e.clock.advance(time.Minute)
+	f.acct.Deliver("INBOX", msg("oof1@x", "Automatic reply: Re: Topic", addr("Ann", "ann@x.com"), e.clock.now(), replyTo("t2@x", "t1@x"),
+		func(m *provider.Message) {
+			if m.Headers == nil {
+				m.Headers = textproto.MIMEHeader{}
+			}
+			m.Headers.Set("Auto-Submitted", "auto-replied")
+		}))
+	e.clock.advance(time.Minute)
+	// No headers passed on (some providers): the subject tells.
+	f.acct.Deliver("INBOX", msg("oof2@x", "Abwesenheitsnotiz: Re: Topic", addr("Ben", "ben@x.com"), e.clock.now(), replyTo("t2@x", "t1@x")))
+	e.clock.advance(time.Minute)
+	f.acct.Deliver("INBOX", msg("ndr@x", "Undeliverable: Re: Topic", addr("", "MAILER-DAEMON@x.com"), e.clock.now(), replyTo("t2@x", "t1@x")))
+	e.sync(f.mbx.ID)
+	if got := e.threads(userA, "followups"); len(got) != 1 || got[0].FollowUpAt != at {
+		t.Fatalf("an automatic reply cancelled the follow-up: %s", jsonOf(got))
+	}
+	// A real reply still does.
+	e.clock.advance(time.Minute)
+	f.acct.Deliver("INBOX", msg("t3@x", "Re: Topic", addr("Ann", "ann@x.com"), e.clock.now(), replyTo("t2@x", "t1@x")))
+	e.sync(f.mbx.ID)
+	if got := e.threads(userA, "followups"); len(got) != 0 {
+		t.Fatalf("a real reply should cancel the follow-up: %s", jsonOf(got))
+	}
+}
+
+// A burst notifies the first messages and sums up the rest; every new-mail
+// notification carries the inbox's unread count for the app badge.
+func TestNewMailBurstAndBadge(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	mbx := e.addMailbox(userA, acct)
+	e.sync(mbx.ID)
+	e.notes.take()
+	for i := 0; i < 14; i++ {
+		id := fmt.Sprintf("burst%d@x", i)
+		acct.Deliver("INBOX", msg(id, fmt.Sprintf("Hello %d", i), addr("Ann", "ann@x.com"), e.clock.now().Add(time.Duration(i)*time.Second)))
+	}
+	e.sync(mbx.ID)
+	notes := e.notes.take()
+	if len(notes) != maxNotificationsPerBatch {
+		t.Fatalf("notifications: %d", len(notes))
+	}
+	last := notes[len(notes)-1]
+	if last.Subject != "5 more new messages" || last.ThreadID != "" {
+		t.Fatalf("summary: %+v", last)
+	}
+	unread := 0
+	for _, th := range e.threads(userA, "inbox") {
+		if th.UnreadCount > 0 {
+			unread++
+		}
+	}
+	for _, n := range notes {
+		if n.Badge == nil || *n.Badge != unread {
+			t.Fatalf("badge %v, want %d", n.Badge, unread)
+		}
 	}
 }

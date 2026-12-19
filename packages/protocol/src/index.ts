@@ -554,6 +554,9 @@ export interface AccountSettings {
   /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
    *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
   hubMailCopy: "auto" | "always";
+  /** IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to their
+   *  device's zone when they start; quiet hours and rule times use it. */
+  timeZone: string;
 }
 
 export interface DeviceSettings {
@@ -588,6 +591,7 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   timeFormat: "system",
   aiEnabled: false,
   hubMailCopy: "auto",
+  timeZone: "",
 };
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -890,7 +894,13 @@ export interface Attachment {
 }
 
 export interface SecurityWarning {
-  kind: "display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender";
+  kind:
+    | "display_name_spoof"
+    | "lookalike_domain"
+    | "link_mismatch"
+    | "auth_failed"
+    | "first_time_sender"
+    | "reply_to_mismatch";
   message: string;
 }
 
@@ -1435,13 +1445,27 @@ export type RuleActivityAction =
   | "archive" | "markRead" | "flag" | "trash" | "spam" | "addTag" | "move" | "category" | "notify" | "match"
   | RuleStepType;
 export type RuleActivityOutcome = "done" | "simulated" | "skipped" | "failed";
+/** POST /api/v1/rules/{id}/apply: the rule's mailbox actions and local steps ran on existing matching mail. */
+export interface RuleApplyResult {
+  /** Conversations the rule matched. */
+  matched: number;
+  /** The rule is in Test: nothing was changed. */
+  simulated?: boolean;
+  /** Actions and step types that run only on new mail (sending, web addresses, notifications, delete for good,
+   *  capture, inbox tab), in rule order. */
+  notRun?: string[];
+  /** Nothing of the rule runs on existing mail: nothing was matched or changed. */
+  nothingToApply?: boolean;
+}
 /** One action of a matched rule on one message. */
 export interface RuleActivity {
   id: ID; // "rac_…", sortable by time
   ruleId?: ID;
   ruleName: string;
   mode: RuleMode;
-  trigger: "newMail";
+  /** newMail: the rule ran as the mail arrived; existingMail: "Save and apply to mail I already have";
+   *  aged: the mail grew old enough for an age in the rule's query (older_than:30d). */
+  trigger: "newMail" | "existingMail" | "aged";
   mailboxId: ID;
   messageId?: ID;
   threadId?: ID;

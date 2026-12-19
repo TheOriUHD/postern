@@ -34,7 +34,14 @@ extension APIClient {
         try await send("POST", "/api/v1/rules/test", json: req)
     }
 
-    public struct RuleApplyResult: Decodable, Sendable { public var matched: Int; public var simulated: Bool? }
+    /// POST /rules/{id}/apply. `notRun`: actions and step types that run only on new mail;
+    /// `nothingToApply`: none of the rule's actions runs on existing mail, so nothing changed.
+    public struct RuleApplyResult: Decodable, Sendable {
+        public var matched: Int
+        public var simulated: Bool?
+        public var notRun: [String]?
+        public var nothingToApply: Bool?
+    }
 
     public func applyRule(_ id: ID) async throws -> RuleApplyResult {
         try await send("POST", "/api/v1/rules/\(Self.escape(id))/apply")

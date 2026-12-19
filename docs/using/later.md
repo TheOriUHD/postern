@@ -23,7 +23,8 @@ a time means 8:00 in the morning. Times are in your device's time zone.
 ## Snooze
 
 Snoozing takes a conversation out of your Inbox until the time you choose. Then it comes back to
-the top of the Inbox and you get a notification.
+the top of the Inbox as unread and you get a notification. A conversation you snoozed from
+another place, such as Archive or a folder, comes back to the Inbox too.
 
 Snooze with **Snooze** in the conversation toolbar, the clock on a row when you hover over it,
 the selection bar, or `H`. The presets:
@@ -132,7 +133,8 @@ Conversations with a reminder are listed in **Follow-ups** and show a bell in li
 conversation header says **Follow-up …** with the time.
 
 **When a reply arrives** in the conversation after you set the reminder, the reminder is removed
-by itself, and nothing happens at the time.
+by itself, and nothing happens at the time. Automatic replies don't count: an out-of-office
+message, an auto-reply or a delivery report keeps the reminder.
 
 **When the time comes without a reply,** the Hub moves the conversation back to the Inbox (also
 at the provider, if it was archived), puts it at the top, and sends a notification **No reply yet:

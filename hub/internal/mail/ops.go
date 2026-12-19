@@ -22,6 +22,10 @@ import (
 const (
 	opTag   = "tag"
 	opUntag = "untag"
+	// opRemoteTag sets or clears a tag's provider form directly (a label or
+	// keyword named in the payload): pushes a tag rename or delete, after
+	// which the tag's own row no longer says what the provider has.
+	opRemoteTag = "remoteTag"
 )
 
 type opParams struct {
@@ -38,6 +42,10 @@ type opPayload struct {
 	Target     string   `json:"target,omitempty"` // folder id
 	Source     string   `json:"source,omitempty"` // folder id
 	TagID      string   `json:"tagId,omitempty"`
+	// opRemoteTag: "label" or "keyword", the label's remote id or the
+	// keyword; Value true adds it, false removes it.
+	RemoteKind string `json:"remoteKind,omitempty"`
+	Remote     string `json:"remote,omitempty"`
 }
 
 type msgSnapshot struct {
@@ -492,7 +500,7 @@ func (s *Service) opExpired(op *opRow) bool {
 // change on the Hub" rather than "undo it".
 func keepLocalWhenUnsupported(kind string) bool {
 	switch kind {
-	case string(provider.OpSetAnswered), opTag, opUntag:
+	case string(provider.OpSetAnswered), opTag, opUntag, opRemoteTag:
 		return true
 	}
 	return false
@@ -533,6 +541,21 @@ func (s *Service) buildOperation(ctx context.Context, a provider.Adapter, caps p
 			return out, false, err
 		}
 		out.TargetFolderRemoteID, out.SourceFolderRemoteID = t, src
+	case opRemoteTag:
+		switch p.RemoteKind {
+		case "label":
+			out.Kind, out.TargetFolderRemoteID = provider.OpAddLabel, p.Remote
+			if !p.Value {
+				out.Kind = provider.OpRemoveLabel
+			}
+		case "keyword":
+			out.Kind, out.Keyword = provider.OpAddKeyword, p.Remote
+			if !p.Value {
+				out.Kind = provider.OpRemoveKeyword
+			}
+		default:
+			return out, true, nil
+		}
 	case opTag, opUntag:
 		kind, value, err := s.tagRemote(ctx, a, caps, op.userID, op.mailboxID, p.TagID, p.Kind == opTag)
 		if err != nil {
@@ -578,7 +601,9 @@ func (s *Service) tagRemote(ctx context.Context, a provider.Adapter, caps provid
 		return "", "", err
 	}
 	switch {
-	case caps.Labels:
+	// JMAP has both: a keyword, like IMAP and other apps (Thunderbird,
+	// Apple Mail) use for tags, rather than a mailbox per tag.
+	case caps.Labels && !caps.Keywords:
 		if !create {
 			return "", "", nil
 		}
@@ -764,7 +789,7 @@ func opLabel(kind string) string {
 		return "moving messages"
 	case string(provider.OpDelete):
 		return "deleting messages"
-	case opTag, opUntag:
+	case opTag, opUntag, opRemoteTag:
 		return "changing tags"
 	}
 	return "a change"

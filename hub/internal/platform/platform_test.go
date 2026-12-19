@@ -1122,8 +1122,9 @@ func TestRelayPush(t *testing.T) {
 	phone.call(204, "POST", "/api/v1/devices/current/push", map[string]any{"kind": "relay", "platform": "ios", "token": "dead"}, nil)
 
 	admin.call(200, "PATCH", "/api/v1/settings", map[string]any{"account": map[string]any{"notifyPreviewOnMobile": false}}, nil)
-	h.p.Notify(context.Background(), core.Notification{UserID: setup.User.ID, Kind: core.NotifyMail, ThreadID: "thr_5",
-		MessageIDHeader: "m5@example.com", From: core.Address{Name: "Grace", Email: "grace@example.com"}, Subject: "Private"})
+	badge := 3
+	h.p.Notify(context.Background(), core.Notification{UserID: setup.User.ID, Kind: core.NotifyMail, ThreadID: "thr_5", MessageID: "msg_5",
+		MessageIDHeader: "m5@example.com", From: core.Address{Name: "Grace", Email: "grace@example.com"}, Subject: "Private", Badge: &badge})
 	var pr pushReq
 	select {
 	case pr = <-pushes:
@@ -1137,6 +1138,10 @@ func TestRelayPush(t *testing.T) {
 	if m.Platform != "ios" || m.Payload.Type != "mail" || m.Payload.Title != "New mail" || m.Payload.Body != "" || m.Payload.ThreadID != "thr_5" || m.Priority != "high" ||
 		m.Payload.MessageIDHeader != "m5@example.com" {
 		t.Fatalf("relay message: %+v", m)
+	}
+	// One notification per message (a second one in the conversation doesn't replace it), and the badge.
+	if m.CollapseKey != "msg_5" || m.Payload.Badge == nil || *m.Payload.Badge != 3 {
+		t.Fatalf("collapse key %q, badge %v", m.CollapseKey, m.Payload.Badge)
 	}
 	// The relay reported the token as unregistered: the registration is removed.
 	waitFor(t, "dead registration removal", func() bool {
@@ -1219,5 +1224,20 @@ func TestRelayPushMac(t *testing.T) {
 	case ms := <-pushes:
 		t.Fatalf("pushed while the Mac app runs: %+v", ms)
 	case <-time.After(500 * time.Millisecond):
+	}
+}
+
+func TestCollapseKey(t *testing.T) {
+	mail := core.Notification{Kind: core.NotifyMail, ThreadID: "thr_1", MessageID: "msg_1"}
+	if k := collapseKey(mail, toMailNotification(mail)); k != "msg_1" {
+		t.Errorf("mail: %q", k)
+	}
+	snooze := core.Notification{ID: "ntf_1", Kind: core.NotifySnooze, ThreadID: "thr_1"}
+	if k := collapseKey(snooze, toMailNotification(snooze)); k != "snooze:thr_1" {
+		t.Errorf("snooze: %q", k)
+	}
+	summary := core.Notification{ID: "ntf_2", Kind: core.NotifyMail}
+	if k := collapseKey(summary, toMailNotification(summary)); k != "ntf_2" {
+		t.Errorf("summary: %q", k)
 	}
 }

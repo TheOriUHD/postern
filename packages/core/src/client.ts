@@ -203,6 +203,8 @@ export class MailClient {
     this.outbox = new Outbox(this.api, this.store, { persistence: this.persistence, awaitSync: () => this.sync.pullOk() });
     this.commands = new Commands(this.outbox);
     this.sync.events.on("revoked", () => void this.wipe());
+    // Quiet hours and rule times are in the user's time zone: tell the Hub where this device is.
+    this.sync.events.on("bootstrapped", () => this.reportTimeZone());
     // "Always load images from this sender" changes what the server renders for their mail.
     this.outbox.events.on("confirmed", ({ command }) => {
       if (command.type === "sender.allowImages") this.refreshBodiesFrom(command.email);
@@ -232,6 +234,20 @@ export class MailClient {
         this.accountId = id;
       }),
     );
+  }
+
+  /** Sets the account's time zone to this device's when they differ (after each bootstrap). */
+  private reportTimeZone(): void {
+    let zone = "";
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    } catch {
+      return;
+    }
+    if (!zone || this.store.getSingleton("settings").timeZone === zone) return;
+    this.api.settings.update({ account: { timeZone: zone } }).catch(() => {
+      // Retried at the next bootstrap; an older Hub ignores the key.
+    });
   }
 
   /** The last signed-in user this client held data for (null after a wipe). */

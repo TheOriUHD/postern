@@ -263,12 +263,16 @@ func (s *Service) latestOf(ctx context.Context, q querier, threadID string) (*ms
 
 // wakeSnoozed returns every due snoozed conversation of a user to the inbox:
 // clears the snooze marks, bumps the threads and notifies (once per thread).
+// A woken conversation is back like new mail: its newest message is unread
+// again, and one snoozed from outside the inbox (an archive, a folder) is
+// moved back into the inbox, where the user looks for it.
 func (s *Service) wakeSnoozed(ctx context.Context, userID string) error {
 	now := s.nowUTC()
 	nowS := store.FormatTime(now)
 	var notes []core.Notification
+	var moveBack, unread []string
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
-		notes = nil
+		notes, moveBack, unread = nil, nil, nil
 		due, err := s.queryMarks(ctx, tx, `user_id = ? AND snoozed_until IS NOT NULL AND snoozed_until <= ?`, userID, nowS)
 		if err != nil || len(due) == 0 {
 			return err
@@ -315,6 +319,12 @@ func (s *Service) wakeSnoozed(ctx context.Context, userID string) error {
 			}
 			if latest != nil {
 				n.MessageID, n.MailboxID, n.MessageIDHeader = latest.ID, latest.MailboxID, latest.MessageIDHeader
+				if latest.Seen && !latest.Outgoing {
+					unread = append(unread, latest.ID)
+				}
+				if !sum.InInbox && !latest.InTrash && !latest.InSpam {
+					moveBack = append(moveBack, tid)
+				}
 			}
 			notes = append(notes, n)
 		}
@@ -327,6 +337,16 @@ func (s *Service) wakeSnoozed(ctx context.Context, userID string) error {
 	})
 	if err != nil {
 		return err
+	}
+	var cmds []mailapi.Command
+	if len(unread) > 0 {
+		cmds = append(cmds, mailapi.Command{ID: ids.New("cmd"), Type: "message.markRead", MessageIDs: unread, Read: mailapi.Bool(false)})
+	}
+	if len(moveBack) > 0 {
+		cmds = append(cmds, mailapi.Command{ID: ids.New("cmd"), Type: "thread.moveToInbox", ThreadIDs: moveBack})
+	}
+	if len(cmds) > 0 {
+		s.Exec(ctx, userID, "", cmds)
 	}
 	for _, n := range notes {
 		s.Notify(ctx, n)

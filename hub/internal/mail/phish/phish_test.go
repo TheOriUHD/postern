@@ -202,3 +202,81 @@ func TestSkeletonAndDistance(t *testing.T) {
 		t.Error("damerau-levenshtein")
 	}
 }
+
+func TestAuthFailedIgnoresForgedLowerHeaders(t *testing.T) {
+	from := core.Address{Email: "billing@paypal.com"}
+	// The receiving provider says DMARC failed; the sender added a fake
+	// "pass" further down. The real failure must still warn.
+	h := textproto.MIMEHeader{}
+	h.Add("Authentication-Results", "mx.google.com; dkim=fail header.d=paypal.com; spf=fail smtp.mailfrom=paypal.com; dmarc=fail (p=REJECT) header.from=paypal.com")
+	h.Add("Authentication-Results", "mx.attacker.example; dkim=pass header.d=paypal.com; spf=pass; dmarc=pass header.from=paypal.com")
+	if !has(kinds(Input{From: from, Headers: h}), KindAuthFailed) {
+		t.Fatal("a forged lower dmarc=pass cancelled the provider's dmarc=fail")
+	}
+	// Even a forged header that copies the provider's authserv-id can't
+	// override a method the provider already reported.
+	h = textproto.MIMEHeader{}
+	h.Add("Authentication-Results", "mx.google.com; dmarc=fail header.from=paypal.com")
+	h.Add("Authentication-Results", "mx.google.com; dmarc=pass header.from=paypal.com")
+	if !has(kinds(Input{From: from, Headers: h}), KindAuthFailed) {
+		t.Fatal("a second header with the same authserv-id overrode dmarc=fail")
+	}
+	// Separate headers from the same receiver (SPF and DKIM milters) are
+	// combined.
+	h = textproto.MIMEHeader{}
+	h.Add("Authentication-Results", "mx.example.org; spf=fail smtp.mailfrom=paypal.com")
+	h.Add("Authentication-Results", "mx.example.org; dkim=pass header.d=paypal.com")
+	if has(kinds(Input{From: from, Headers: h}), KindAuthFailed) {
+		t.Fatal("a DKIM pass from the same receiver should count")
+	}
+	// A DKIM pass from a different authserv-id doesn't.
+	h = textproto.MIMEHeader{}
+	h.Add("Authentication-Results", "mx.example.org; spf=fail smtp.mailfrom=paypal.com")
+	h.Add("Authentication-Results", "evil.example; dkim=pass header.d=paypal.com")
+	if !has(kinds(Input{From: from, Headers: h}), KindAuthFailed) {
+		t.Fatal("a DKIM pass from another authserv-id cancelled the SPF failure")
+	}
+	// A forged Received-SPF below the provider's can't cancel either.
+	h = textproto.MIMEHeader{}
+	h.Add("Received-SPF", "fail (mx.example.org: domain does not designate)")
+	h.Add("Received-SPF", "pass (forged)")
+	if !has(kinds(Input{From: from, Headers: h}), KindAuthFailed) {
+		t.Fatal("a forged lower Received-SPF pass cancelled the real failure")
+	}
+}
+
+func TestReplyToMismatch(t *testing.T) {
+	addr := func(e string) []core.Address { return []core.Address{{Email: e}} }
+	list := textproto.MIMEHeader{}
+	list.Set("List-Id", "<news.example.com>")
+	cases := []struct {
+		name    string
+		in      Input
+		want    bool
+		mention string
+	}{
+		{"other org", Input{From: core.Address{Email: "ceo@acme.com"}, ReplyTo: addr("ceo.acme@gmail.com")}, true, "ceo.acme@gmail.com"},
+		{"same org subdomain", Input{From: core.Address{Email: "a@acme.com"}, ReplyTo: addr("support@help.acme.com")}, false, ""},
+		{"same address", Input{From: core.Address{Email: "a@acme.com"}, ReplyTo: addr("A@acme.com")}, false, ""},
+		{"no reply-to", Input{From: core.Address{Email: "a@acme.com"}}, false, ""},
+		{"mailing list", Input{From: core.Address{Email: "a@acme.com"}, ReplyTo: addr("list@lists.example.org"), Headers: list}, false, ""},
+		{"known reply domain", Input{From: core.Address{Email: "a@acme.com"}, ReplyTo: addr("b@partner.com"), KnownDomains: []string{"partner.com"}}, false, ""},
+		{"own domain", Input{From: core.Address{Email: "a@acme.com"}, ReplyTo: addr("me@mine.org"), MyDomains: []string{"mine.org"}}, false, ""},
+		{"contact form", Input{From: core.Address{Email: "noreply@shop.example"}, ReplyTo: addr("visitor@gmail.com")}, false, ""},
+	}
+	for _, c := range cases {
+		ws := Check(c.in)
+		got := false
+		for _, w := range ws {
+			if w.Kind == KindReplyToMismatch {
+				got = true
+				if !strings.Contains(w.Message, c.mention) {
+					t.Errorf("%s: message %q lacks %q", c.name, w.Message, c.mention)
+				}
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: reply_to_mismatch=%v want %v", c.name, got, c.want)
+		}
+	}
+}

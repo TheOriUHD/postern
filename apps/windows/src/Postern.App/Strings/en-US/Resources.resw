@@ -4446,6 +4446,12 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="RuleEditor_Applied_Other" xml:space="preserve">
     <value>Rule saved and applied to {0} conversations you already have.</value>
   </data>
+  <data name="RuleEditor_NothingToApply" xml:space="preserve">
+    <value>Rule saved. Its actions run only on new mail, so mail you already have wasn't changed.</value>
+  </data>
+  <data name="RuleEditor_SomeNewOnly" xml:space="preserve">
+    <value>Some of its actions run only on new mail.</value>
+  </data>
   <data name="RuleEditor_AppliedTest_One" xml:space="preserve">
     <value>Rule saved. It's in Test, so nothing was changed: {0} conversation you already have matches.</value>
   </data>
@@ -4819,7 +4825,7 @@ Click to preview · right-click to save · drag to a folder</value>
     <value>Rules that send mail stop at these limits. The mail waits in the sending queue, and you get an alert.</value>
   </data>
   <data name="RuleLimits_HubZone" xml:space="preserve">
-    <value>Your Hub's time zone</value>
+    <value>Your time zone (from your apps)</value>
   </data>
   <data name="RuleLimits_Invalid" xml:space="preserve">
     <value>Use whole numbers of 1 or more.</value>

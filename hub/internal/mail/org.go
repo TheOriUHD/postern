@@ -611,6 +611,7 @@ func (s *Service) hPatchTag(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+		oldName := t.Name
 		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 			t.Name = strings.TrimSpace(*in.Name)
 		}
@@ -623,7 +624,13 @@ func (s *Service) hPatchTag(w http.ResponseWriter, r *http.Request) error {
 		if in.SortOrder != nil {
 			t.SortOrder = *in.SortOrder
 		}
-		// The slug (and provider keyword) stays stable on rename.
+		// The slug (and the $MC_ keyword) stays stable on rename. Outlook
+		// categories are the tag's name: the messages get the new one.
+		if t.Name != oldName {
+			if err := s.renameTagRemotes(r.Context(), tx, p.UserID, t.ID, oldName, t.Name); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`UPDATE mail_tags SET name = ?, color = ?, sort_order = ? WHERE id = ?`, t.Name, t.Color, t.SortOrder, t.ID); err != nil {
 			return err
 		}
@@ -650,6 +657,17 @@ func (s *Service) hDeleteTag(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+		// The provider loses the tag too: its label or keyword comes off the
+		// messages (otherwise the next sync brings the tag back).
+		remotes, err := s.tagRemotes(r.Context(), tx, id)
+		if err != nil {
+			return err
+		}
+		for _, rr := range remotes {
+			if err := s.queueRemoteTag(r.Context(), tx, p.UserID, id, rr, false); err != nil {
+				return err
+			}
+		}
 		for _, q := range []string{`DELETE FROM mail_message_tags WHERE tag_id = ?`, `DELETE FROM mail_tag_remotes WHERE tag_id = ?`, `DELETE FROM mail_tags WHERE id = ?`} {
 			if _, err := tx.Exec(q, id); err != nil {
 				return err
@@ -664,6 +682,74 @@ func (s *Service) hDeleteTag(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.NoContent(w)
+}
+
+// tagRemote is how a tag appears in one mailbox (mail_tag_remotes).
+type tagRemoteRow struct{ mailboxID, kind, remote string }
+
+func (s *Service) tagRemotes(ctx context.Context, tx *store.Tx, tagID string) ([]tagRemoteRow, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT mailbox_id, kind, remote FROM mail_tag_remotes WHERE tag_id = ? ORDER BY mailbox_id`, tagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []tagRemoteRow
+	for rows.Next() {
+		var r tagRemoteRow
+		if err := rows.Scan(&r.mailboxID, &r.kind, &r.remote); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// queueRemoteTag adds (or removes) a tag's provider form on every message
+// of the mailbox that carries the tag.
+func (s *Service) queueRemoteTag(ctx context.Context, tx *store.Tx, userID, tagID string, r tagRemoteRow, add bool) error {
+	if r.remote == "" || (r.kind != "label" && r.kind != "keyword") {
+		return nil
+	}
+	mids, err := queryStrings(ctx, tx, `SELECT m.id FROM mail_message_tags mt JOIN mail_messages m ON m.id = mt.message_id
+		WHERE mt.tag_id = ? AND m.mailbox_id = ? AND m.deleting = 0 ORDER BY m.id`, tagID, r.mailboxID)
+	if err != nil || len(mids) == 0 {
+		return err
+	}
+	for _, ch := range chunks(mids, 500) {
+		op := pendingOp{payload: opPayload{Kind: opRemoteTag, MessageIDs: ch, Value: add, RemoteKind: r.kind, Remote: r.remote}}
+		if err := s.enqueueOps(ctx, tx, userID, r.mailboxID, ids.New("cmd"), []pendingOp{op}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renameTagRemotes pushes a tag rename where the provider form is the name
+// (Outlook categories): the messages lose the old category and get the new
+// one. $MC_ keywords keep the slug, so other apps' tags stay put; a Gmail
+// label or JMAP mailbox keeps its old name at the provider until folders
+// can be renamed there.
+func (s *Service) renameTagRemotes(ctx context.Context, tx *store.Tx, userID, tagID, oldName, newName string) error {
+	remotes, err := s.tagRemotes(ctx, tx, tagID)
+	if err != nil {
+		return err
+	}
+	for _, r := range remotes {
+		if r.kind != "keyword" || strings.HasPrefix(r.remote, "$") || r.remote != oldName {
+			continue
+		}
+		if err := s.queueRemoteTag(ctx, tx, userID, tagID, r, false); err != nil {
+			return err
+		}
+		next := tagRemoteRow{mailboxID: r.mailboxID, kind: r.kind, remote: newName}
+		if err := s.queueRemoteTag(ctx, tx, userID, tagID, next, true); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE mail_tag_remotes SET remote = ? WHERE tag_id = ? AND mailbox_id = ?`, newName, tagID, r.mailboxID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ─── folders ───
