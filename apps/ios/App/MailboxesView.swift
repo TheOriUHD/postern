@@ -275,6 +275,7 @@ struct MailboxesView: View {
             // listens, and only as a side column: elsewhere a gesture swallows the tap.
             .simultaneousGesture(TapGesture().onEnded { model.pickAgain() }, isEnabled: wide && model.place == place)
         }
+        // Conversations dragged here (iPad): moved, tagged, archived…
     }
 }
 

@@ -100,6 +100,16 @@ final class MailModel {
     var confirmDelete: Set<ID>?
     /// Counts finished actions on mail, so a list can leave selection mode after one.
     private(set) var finished = 0
+    /// ⌘K and "?" on a hardware keyboard (KeyCommands.swift).
+    var showingPalette = false
+    var showingShortcuts = false
+    /// Asks the list to put the cursor in its search field (⌘F, "/").
+    private(set) var searchRequests = 0
+    /// The search field has the cursor: single-key shortcuts stay off.
+    var searchActive = false
+    func focusSearch() { searchRequests += 1 }
+    /// The window's undo manager: shake, three-finger swipe and ⌘Z take mail actions back.
+    @ObservationIgnored weak var undoManager: UndoManager?
 
     @ObservationIgnored private var markReadTask: Task<Void, Never>?
 
@@ -356,7 +366,7 @@ final class MailModel {
     }
 
     func act(_ commands: [MailCommand], note: String? = nil) {
-        let inverse = note == nil ? nil : store.inverse(for: commands)
+        let inverse = note == nil && !(undoManager?.isUndoing ?? false) && !(undoManager?.isRedoing ?? false) ? nil : store.inverse(for: commands)
         let ids = list.threads.map(\.id)
         let openIndex = openThread.flatMap { ids.firstIndex(of: $0) }
         withAnimation(.snappy(duration: 0.25)) { store.applyOptimistic(commands) }
@@ -379,14 +389,71 @@ final class MailModel {
                 await list.refresh()
             }
         }
+        // Undone or redone from the undo manager: the opposite goes on the other stack.
+        if let inverse, !inverse.isEmpty, let um = undoManager, um.isUndoing || um.isRedoing {
+            let name = um.isUndoing ? um.undoActionName : um.redoActionName
+            registerUndo(inverse, name: name)
+            return
+        }
         guard let note else { return }
         finished += 1
         if let inverse, !inverse.isEmpty {
-            toasts.show(note) { [weak self] in self?.act(inverse) }
+            registerUndo(inverse, name: note)
+            toasts.show(note) { [weak self] in self?.undoLast(inverse, name: note) }
         } else {
             toasts.show(note)
         }
     }
+
+    private func registerUndo(_ inverse: [MailCommand], name: String) {
+        guard let um = undoManager else { return }
+        um.registerUndo(withTarget: self) { m in
+            MainActor.assumeIsolated { m.act(inverse) }
+        }
+        um.setActionName(name)
+    }
+
+    /// The toast's Undo: through the undo manager when the action is still on top of it, so
+    /// shake and ⌘Z don't take it back a second time.
+    private func undoLast(_ inverse: [MailCommand], name: String) {
+        if let um = undoManager, um.canUndo, um.undoActionName == name {
+            um.undo()
+        } else {
+            act(inverse)
+        }
+    }
+
+    /// ⌘Z, "z", shake: the last mail action back.
+    func undo() {
+        guard let um = undoManager, um.canUndo else {
+            toasts.show(String(localized: "Nothing to undo"))
+            return
+        }
+        let name = um.undoActionName
+        um.undo()
+        toasts.show(name.isEmpty ? String(localized: "Undone") : String(localized: "Undone: \(name)"))
+    }
+
+    // MARK: Keyboard navigation
+
+    /// j / k: the next or previous conversation in the list.
+    func openNext(_ step: Int) {
+        let ids = list.threads.map(\.id)
+        guard !ids.isEmpty else { return }
+        guard let open = openThread, let i = ids.firstIndex(of: open) else {
+            openThread = step > 0 ? ids.first : ids.last
+            return
+        }
+        let j = min(max(i + step, 0), ids.count - 1)
+        openThread = ids[j]
+        if j >= ids.count - 5 { Task { await list.loadMore() } }
+    }
+
+    /// The conversations an action from the keyboard applies to: the open one.
+    var current: Set<ID> { openThread.map { [$0] } ?? [] }
+
+    /// The newest message in the open conversation that isn't a draft (Reply from the keyboard).
+    var lastMessage: Message? { detail?.messages.last(where: { !$0.isDraft }) }
 
     private func note(_ ids: Set<ID>, _ one: String, _ many: (Int) -> String) -> String {
         ids.count == 1 ? one : many(ids.count)

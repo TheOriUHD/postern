@@ -59,6 +59,7 @@ private struct MailColumns: View {
     // Read outside the split view: its narrow columns report "compact" themselves.
     @Environment(\.horizontalSizeClass) private var width
     @Environment(AppSession.self) private var session
+    @Environment(\.undoManager) private var undoManager
     @State private var relaying = false
     @State private var upright = false
 
@@ -126,6 +127,18 @@ private struct MailColumns: View {
             }
         }
         .modifier(SessionBridges(model: model) { compactColumn = .detail })
+        .modifier(LinkHandling(model: model) { compactColumn = .detail })
+        // A hardware keyboard: the menu bar and ⌘ overlay act on this window; j, k, e … as on the web.
+        .focusedSceneValue(\.mailModel, model)
+        .background { SingleKeyButtons(model: model) }
+        .onChange(of: undoManager, initial: true) { model.undoManager = undoManager }
+        .sheet(isPresented: $model.showingPalette) {
+            CommandPalette(model: model)
+                .presentationDetents([.large])
+        }
+        .sheet(isPresented: $model.showingShortcuts) {
+            ShortcutsHelp(model: model)
+        }
         .sheet(item: $model.composing) { request in
             ComposeSheet(mail: model, request: request, owner: session.draftOwner(model.store))
         }
