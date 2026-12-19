@@ -50,6 +50,8 @@ type oauthEndpoints struct {
 	Microsoft       func(tenant string) oauth2.Endpoint
 	GmailProfileURL string
 	GraphMeURL      string
+	// API bases for the extras ("" = the provider's; tests point them at fakes).
+	PeopleBase, GraphBase, GmailBase, DriveUploadBase, DriveBase string
 }
 
 func defaultOAuthEndpoints() oauthEndpoints {
@@ -233,11 +235,26 @@ func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.To
 		// Microsoft may return a token for the IMAP resource (same consent),
 		// which Graph rejects ("Invalid audience"). No cached access token:
 		// a stored one may be such a wrong-audience token (Hubs before 0.5.6).
-		remake = func(rt string) oauth2.TokenSource {
+		// Granted extras are named too, or Graph refuses their calls; a
+		// withdrawn extra falls back to the mail scopes (extras.go).
+		scopes := msRefreshScopes(m)
+		userID, mailboxID := m.UserID, m.ID
+		mk := func(rt string, sc []string) oauth2.TokenSource {
 			return oauth2.ReuseTokenSource(nil, microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
 				TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, RefreshToken: rt,
-				HTTPClient: s.httpClient, Scopes: microsoftScopes,
+				HTTPClient: s.httpClient, Scopes: sc,
 			}))
+		}
+		remake = func(rt string) oauth2.TokenSource {
+			if len(scopes) == len(microsoftScopes) {
+				return mk(rt, microsoftScopes)
+			}
+			return &fallbackSource{primary: mk(rt, scopes), fallback: mk(rt, microsoftScopes), onFallback: func() {
+				s.log.Warn("Microsoft no longer allows an extra; using the mail access only", "mailbox", mailboxID)
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				s.recordScopes(ctx, userID, mailboxID, strings.Join(microsoftScopes, " "))
+			}}
 		}
 		base = remake(tok.RefreshToken)
 	default:
@@ -264,6 +281,8 @@ type flowData struct {
 	// the Hub's own address, sends the browser back there.
 	Origin string                     `json:"origin,omitempty"`
 	Device *oauth2.DeviceAuthResponse `json:"device,omitempty"`
+	// Extras: the extras the consent asked for (extras.go).
+	Extras []string `json:"extras,omitempty"`
 }
 
 type flowRow struct {
@@ -390,10 +409,27 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	extras, err := validExtras(kind, req.Extras)
+	if err != nil {
+		return err
+	}
 	if req.MailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, req.MailboxID)
-		if err != nil || m.Provider != string(kind) {
+		if err != nil || m.Provider != string(kind) || m.SharedVia != "" {
 			return httpx.NotFound("Mailbox")
+		}
+		// Signing in again keeps what the mailbox already has.
+		for _, x := range m.grantedExtras() {
+			if !slices.Contains(extras, x) {
+				extras = append(extras, x)
+			}
+		}
+	}
+	if more := scopesForExtras(kind, extras); len(more) > 0 {
+		if kind == provider.KindGmail {
+			oc.Scopes = append(append([]string(nil), googleScopes...), more...)
+		} else {
+			opts = append(opts, oauth2.SetAuthURLParam("scope", strings.Join(append(microsoftConsentScopes(), more...), " ")))
 		}
 	}
 	state := ids.Token(32)
@@ -401,7 +437,7 @@ func (s *Service) hOAuthStart(w http.ResponseWriter, r *http.Request) error {
 		state = hostedauth.OAuthState(hosted.ID, hosted.Secret)
 	}
 	verifier := oauth2.GenerateVerifier()
-	data := flowData{Verifier: verifier, ReturnTo: cleanReturnTo(req.ReturnTo), MailboxID: req.MailboxID, RedirectURI: oc.RedirectURL}
+	data := flowData{Verifier: verifier, ReturnTo: cleanReturnTo(req.ReturnTo), MailboxID: req.MailboxID, RedirectURI: oc.RedirectURL, Extras: extras}
 	if a := httpx.AliasHost(r, s.d.Config); a != "" {
 		data.Origin = httpx.Scheme(r, s.d.Config.TrustProxy) + "://" + a
 	}
@@ -489,7 +525,8 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 			oc.RedirectURL = f.data.RedirectURI
 		}
 		kind = provider.KindMicrosoft
-		xopts = append(xopts, oauth2.SetAuthURLParam("scope", strings.Join(microsoftScopes, " ")))
+		xopts = append(xopts, oauth2.SetAuthURLParam("scope", strings.Join(append(append([]string(nil), microsoftScopes...),
+			scopesForExtras(provider.KindMicrosoft, f.data.Extras)...), " ")))
 	} else {
 		oc, err = s.googleConfig(ctx, f.data.RedirectURI)
 		kind = provider.KindGmail
@@ -660,9 +697,23 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 			tok.RefreshToken = creds.OAuth.RefreshToken
 		}
 		creds.OAuth = tok
+		// The scopes first: the worker rebuilds its adapter once the credentials change.
+		if sc := tokenScopes(tok); sc != "" {
+			if err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+				_, err := tx.Exec(`UPDATE mail_mailboxes SET oauth_scopes = ? WHERE id = ?`, sc, existing.ID)
+				return err
+			}); err != nil {
+				return nil, err
+			}
+			existing.OAuthScopes = sc
+		}
 		if err := s.saveCredentials(ctx, existing, existing.Config, creds); err != nil {
 			return nil, err
 		}
+		if existing.hasExtra(extraContacts) {
+			s.kickContactSync(existing.ID)
+		}
+		s.wakeShared(ctx, existing)
 		return existing, nil
 	}
 	if tok.RefreshToken == "" {
@@ -677,9 +728,13 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 		}
 		caps = c
 	}
-	m, err := s.createMailbox(ctx, userID, newMailbox{ID: newID, IdentityID: identityID, Kind: kind, Email: email, Creds: mailboxCreds{OAuth: tok}, Caps: caps})
+	m, err := s.createMailbox(ctx, userID, newMailbox{ID: newID, IdentityID: identityID, Kind: kind, Email: email, Creds: mailboxCreds{OAuth: tok}, Caps: caps,
+		Scopes: tokenScopes(tok)})
 	if err != nil {
 		return nil, err
+	}
+	if m.hasExtra(extraContacts) {
+		s.kickContactSync(m.ID)
 	}
 	s.securityEvent(ctx, r, userID, "mailbox_added", email)
 	return m, nil
@@ -703,15 +758,18 @@ func (s *Service) hDeviceStart(w http.ResponseWriter, r *http.Request) error {
 	}
 	if req.MailboxID != "" {
 		m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, req.MailboxID)
-		if err != nil || m.Provider != string(provider.KindMicrosoft) {
+		if err != nil || m.Provider != string(provider.KindMicrosoft) || m.SharedVia != "" {
 			return httpx.NotFound("Mailbox")
 		}
+		// Signing in again keeps the extras the mailbox has (extras.go).
+		oc.Scopes = msRefreshScopes(m)
 	}
 	dctx, cancel := context.WithTimeout(s.oauthCtx(ctx), 30*time.Second)
 	defer cancel()
 	// Consent also covers the IMAP doorbell scope; the token redemption keeps
 	// oc.Scopes (Graph only, so the first access token is a Graph token).
-	da, err := oc.DeviceAuth(dctx, oauth2.SetAuthURLParam("scope", strings.Join(microsoftConsentScopes(), " ")))
+	consent := append(microsoftConsentScopes(), oc.Scopes[len(microsoftScopes):]...)
+	da, err := oc.DeviceAuth(dctx, oauth2.SetAuthURLParam("scope", strings.Join(consent, " ")))
 	if err != nil {
 		return &httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError,
 			Message: "Microsoft didn't start the sign-in. Check the client ID and tenant.", Err: err}
