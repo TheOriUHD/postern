@@ -117,11 +117,16 @@ func fileURI(path string, q url.Values) string {
 		abs = path
 	}
 	p := filepath.ToSlash(abs)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p // Windows: file:///C:/...
+	rq := ""
+	if len(q) > 0 {
+		rq = "?" + q.Encode()
 	}
-	// With a path starting at "/", url.URL writes the empty authority itself: file:///C:/... or
-	// file:///home/... (adding another "//" turned Windows paths into UNC paths: //C:/...).
+	if !strings.HasPrefix(p, "/") {
+		// Windows: file:C:/... The driver's VFS takes the path as SQLite hands it over, so
+		// file:///C:/... would arrive as "/C:/..." (and file://///C:/... as a UNC path).
+		return "file:" + (&url.URL{Path: p}).EscapedPath() + rq
+	}
+	// url.URL writes the empty authority itself: file:///home/...
 	u := url.URL{Scheme: "file", Path: p, RawQuery: q.Encode()}
 	return u.String()
 }
