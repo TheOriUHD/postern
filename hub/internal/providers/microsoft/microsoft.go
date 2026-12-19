@@ -79,6 +79,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -152,6 +153,10 @@ type Adapter struct {
 
 	doorbell provider.ServerConfig // IMAP endpoint for Watch (tests point it at devmail)
 	noWatch  atomic.Bool           // set when Watch found IMAP unusable
+
+	// root replaces "/me" in every API path: "/me", or "/users/{address}"
+	// for a shared or delegated mailbox (Config.GraphUser).
+	root string
 }
 
 var _ provider.Adapter = (*Adapter)(nil)
@@ -183,6 +188,10 @@ func newAdapter(cfg provider.Config, baseURL string) (*Adapter, error) {
 		now:    cfg.Now,
 
 		doorbell: doorbellServer,
+		root:     "/me",
+	}
+	if u := strings.TrimSpace(cfg.GraphUser); u != "" {
+		a.root = "/users/" + url.PathEscape(u)
 	}
 	if cfg.HTTPClient != nil {
 		a.http = cfg.HTTPClient
@@ -207,11 +216,12 @@ func (a *Adapter) Caps() provider.Caps {
 	return provider.Caps{
 		Labels:          false,
 		ServerSavesSent: true,
-		Watch:           a.cfg.Creds.IMAPOAuth != nil && !a.noWatch.Load(),
-		PollInterval:    pollInterval,
-		Threads:         true,
-		Keywords:        true,
-		FolderCreate:    true,
+		// The IMAP doorbell signs in as the user: it can't watch a shared mailbox (polled).
+		Watch:        a.cfg.Creds.IMAPOAuth != nil && !a.noWatch.Load() && a.root == "/me",
+		PollInterval: pollInterval,
+		Threads:      true,
+		Keywords:     true,
+		FolderCreate: true,
 	}
 }
 
@@ -229,7 +239,7 @@ func (a *Adapter) Check(ctx context.Context) error {
 // false) when Outlook rejects IMAP for this mailbox.
 func (a *Adapter) Watch(ctx context.Context, wake func()) error {
 	ts := a.cfg.Creds.IMAPOAuth
-	if ts == nil || a.noWatch.Load() {
+	if ts == nil || a.noWatch.Load() || a.root != "/me" {
 		return provider.ErrNotSupported
 	}
 	user := a.cfg.Creds.Username

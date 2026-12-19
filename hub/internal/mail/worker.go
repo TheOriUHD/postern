@@ -331,6 +331,9 @@ func (s *Service) buildAdapter(ctx context.Context, m *mailboxRow) (provider.Ada
 	if s.client() {
 		return s.buildClientAdapter(ctx, m) // credentials come from the Hub vault (clientmode.go)
 	}
+	if m.SharedVia != "" {
+		return s.buildSharedAdapter(ctx, m) // the parent's sign-in (shared.go)
+	}
 	creds, err := s.loadCreds(ctx, m.UserID, m.ID)
 	if err != nil {
 		return nil, err

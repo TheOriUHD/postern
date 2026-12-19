@@ -44,7 +44,9 @@ type Calendar struct {
 
 // Message is everything needed to build an outgoing message.
 type Message struct {
-	From       Address
+	From Address
+	// Sender: who actually sends when it isn't From (sending on behalf of From).
+	Sender     *Address
 	To, Cc     []Address
 	ReplyTo    []Address
 	Subject    string
@@ -104,6 +106,9 @@ func Build(m *Message) ([]byte, error) {
 	add("MIME-Version", "1.0")
 	add("Date", date.UTC().Format("Mon, 02 Jan 2006 15:04:05 -0700"))
 	add("From", formatAddress(m.From))
+	if m.Sender != nil && m.Sender.Email != "" && !strings.EqualFold(m.Sender.Email, m.From.Email) {
+		add("Sender", formatAddress(*m.Sender))
+	}
 	if len(m.ReplyTo) > 0 {
 		add("Reply-To", formatAddressList(m.ReplyTo))
 	}

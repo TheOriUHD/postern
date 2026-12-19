@@ -48,7 +48,7 @@ type cutAttachment struct {
 }
 
 // sendLarge sends raw (Bcc already added) through a draft.
-func (a *Adapter) sendLarge(ctx context.Context, raw []byte) (provider.SendResult, error) {
+func (a *Adapter) sendLarge(ctx context.Context, root string, raw []byte) (provider.SendResult, error) {
 	if len(raw) > maxLargeSend {
 		return provider.SendResult{}, &provider.PermanentError{Err: fmt.Errorf("microsoft: message too large (%d bytes, limit %d)", len(raw), maxLargeSend)}
 	}
@@ -60,7 +60,7 @@ func (a *Adapter) sendLarge(ctx context.Context, raw []byte) (provider.SendResul
 	if len(enc) > maxSendBase64 {
 		return provider.SendResult{}, &provider.PermanentError{Err: fmt.Errorf("microsoft: message text too large for Graph (%d bytes base64, limit %d)", len(enc), maxSendBase64)}
 	}
-	data, _, err := a.request(ctx, http.MethodPost, "/me/messages", enc, "text/plain", 0)
+	data, _, err := a.request(ctx, http.MethodPost, root+"/messages", enc, "text/plain", 0)
 	if err != nil {
 		return provider.SendResult{}, err
 	}
@@ -71,9 +71,9 @@ func (a *Adapter) sendLarge(ctx context.Context, raw []byte) (provider.SendResul
 		return provider.SendResult{}, fmt.Errorf("microsoft: creating the draft: no id in the response")
 	}
 	discard := func() {
-		_, _, _ = a.request(context.WithoutCancel(ctx), http.MethodDelete, "/me/messages/"+url.PathEscape(draft.ID), nil, "", 0)
+		_, _, _ = a.request(context.WithoutCancel(ctx), http.MethodDelete, root+"/messages/"+url.PathEscape(draft.ID), nil, "", 0)
 	}
-	base := "/me/messages/" + url.PathEscape(draft.ID)
+	base := root + "/messages/" + url.PathEscape(draft.ID)
 	for _, at := range atts {
 		if err := a.addAttachment(ctx, base, at); err != nil {
 			discard()
