@@ -5,7 +5,7 @@ import SwiftUI
 /// with, then the Hub's suggestions for the word being typed.
 struct SearchSuggestionList: View {
     let model: MailModel
-    @AppStorage("recentSearches") private var recent = ""
+    @AppStorage(RecentSearches.key) private var recent = ""
     @State private var found: [SearchSuggestion] = []
 
     private static let filters = [
@@ -14,14 +14,18 @@ struct SearchSuggestionList: View {
         (String(localized: "Last 7 Days"), "newer_than:7d", "calendar.badge.clock"), (String(localized: "Invitations"), "has:invite", "calendar"),
     ]
 
-    static let recentKey = "recentSearches"
+    static let recentKey = RecentSearches.key
 
-    /// Newest first, one per line, at most eight.
-    static func remember(_ query: String) {
-        let old = (UserDefaults.standard.string(forKey: recentKey) ?? "").split(separator: "\n").map(String.init)
-        let list = [query] + old.filter { $0 != query }
-        UserDefaults.standard.set(list.prefix(8).joined(separator: "\n"), forKey: recentKey)
-    }
+    /// The operators worth knowing, with what they do: a value-less one ("body:") goes into the
+    /// field to be completed, the others search at once.
+    private static let operators = [
+        (String(localized: "In the message text"), "body:", "text.alignleft"),
+        (String(localized: "PDFs attached"), "has:pdf", "doc.richtext"),
+        (String(localized: "Documents attached"), "has:document", "doc.text"),
+        (String(localized: "Spreadsheets attached"), "has:spreadsheet", "tablecells"),
+        (String(localized: "Presentations attached"), "has:presentation", "rectangle.on.rectangle"),
+        (String(localized: "Pictures attached"), "has:image", "photo"),
+    ]
 
     var body: some View {
         Group {
@@ -33,6 +37,13 @@ struct SearchSuggestionList: View {
                             Button(title, systemImage: symbol) { run(term) }
                         }
                     }
+                    Section("Search Operators") {
+                        ForEach(Self.operators, id: \.1) { title, term, symbol in
+                            Button { if term.hasSuffix(":") { model.searchText = term } else { run(term) } } label: {
+                                Label { Text("\(title)  \(Text(term).foregroundStyle(.secondary))") } icon: { Image(systemName: symbol) }
+                            }
+                        }
+                    }
                     if !recent.isEmpty {
                         Section("Recent") {
                             ForEach(recent.split(separator: "\n").map(String.init), id: \.self) { query in
@@ -42,7 +53,10 @@ struct SearchSuggestionList: View {
                         }
                     }
                 } else {
-                    ForEach(found, id: \.self) { s in
+                    ForEach(localOperators, id: \.1) { title, term, symbol in
+                        Button { apply(term) } label: { Label(term, systemImage: symbol) }
+                    }
+                    ForEach(found.filter { s in !localOperators.contains { $0.1 == s.insert } }, id: \.self) { s in
                         Button { apply(s.insert) } label: {
                             Label(s.label, systemImage: symbol(s.kind))
                         }
@@ -58,6 +72,13 @@ struct SearchSuggestionList: View {
             guard !Task.isCancelled, let r = try? await model.store.api.searchSuggestions(text) else { return }
             found = Array(r.prefix(8))
         }
+    }
+
+    /// The operators the typed word is the start of ("has:p" → has:pdf, has:presentation).
+    private var localOperators: [(String, String, String)] {
+        let last = (model.searchText.split(separator: " ", omittingEmptySubsequences: false).last.map(String.init) ?? "").lowercased()
+        guard last.count >= 2 else { return [] }
+        return Self.operators.filter { $0.1.hasPrefix(last) && $0.1 != last }
     }
 
     private func symbol(_ kind: String) -> String {
