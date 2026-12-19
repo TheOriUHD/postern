@@ -201,7 +201,7 @@ public sealed partial class ComposeWindow
 
     private async Task<JsonObject> BuildCopyAsync()
     {
-        var body = DraftHtml.MapImageSources(await _editor.GetBodyAsync(), DisplayToCid());
+        var body = DraftBody(await _editor.GetBodyAsync());
         var fields = new JsonObject
         {
             ["identityId"] = _identityId,

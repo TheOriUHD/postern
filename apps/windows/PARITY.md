@@ -657,7 +657,8 @@ How the markers were checked:
 - [x] List identities per mailbox with the default marked and "Make default" — features/settings/Identities.tsx — GET /identities, PATCH /identities/{id}
 - [~] Delete an identity with confirm (every mailbox keeps at least one) — features/settings/Identities.tsx — DELETE /identities/{id} — Built; not run.
 - [~] Edit name and Reply-to (validated) — features/settings/Identities.tsx — PATCH /identities/{id} — Built; not run.
-- [~] Signature rich-text editor with "Save signature" and "Not saved yet"; pictures from the computer are not allowed in a signature — features/settings/Identities.tsx — PATCH /identities/{id} (`signatureHtml`) — WebView2 editor shown; saving not run. No unsaved-signature warning when the window closes.
+- [~] Signature rich-text editor with "Save signature" and "Not saved yet" — features/settings/Identities.tsx — PATCH /identities/{id} (`signatureHtml`) — WebView2 editor shown; saving not run. No unsaved-signature warning when the window closes.
+- [~] Signature pictures: "Add picture…" (PNG/JPEG/GIF as they are, BMP/WebP/HEIC/TIFF turned into PNG), pasted or dropped picture files, "Draw signature…" (pen, touch, mouse; Undo, Clear, "Upload an image instead"; 2× transparent PNG), click a picture and Delete or "Remove picture"; shown through the API, saved as `<img src="/api/v1/uploads/upl_…">`; the composer shows them in the signature and keeps that src in the draft — features/settings/SignaturePad.tsx, signaturePictures.ts — POST /uploads (`signature=picture|handwriting`), GET /uploads/{id} — SignaturePictures, SignatureInk, UploadSignaturePictureAsync (Core tests); app builds, not yet run against a Hub.
 - [~] Add an address (alias, name) — features/settings/Identities.tsx — POST /identities — Built; not run.
 
 ### 7.7 Spaces

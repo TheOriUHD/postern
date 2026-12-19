@@ -361,13 +361,23 @@ public sealed partial class ComposeWindow
     private Dictionary<string, string> DisplayToCid() =>
         _attachments.Where(a => a.ContentId is { Length: > 0 }).ToDictionary(a => Compose.ComposeEditor.ImageHost + a.Id, a => "cid:" + a.ContentId);
 
+    /// <summary>
+    /// The editor's text as the draft keeps it: inline pictures as cid:, signature pictures (an
+    /// edited signature brings them into the text) back at /api/v1/uploads/&lt;id&gt;, which sending
+    /// turns into inline parts.
+    /// </summary>
+    private string DraftBody(string editorHtml) =>
+        SignaturePictures.FromDisplay(DraftHtml.MapImageSources(editorHtml, DisplayToCid()), Compose.ComposeEditor.ImageHost);
+
     private async Task<(byte[] Data, string Type)?> LoadUploadAsync(string uploadId)
     {
         if (_session.Api is not { } api) return null;
-        var type = _attachments.FirstOrDefault(a => a.Id == uploadId)?.ContentType is { Length: > 0 } t ? t : "image/png";
         using var ms = new MemoryStream();
         await api.DownloadAsync("/api/v1/uploads/" + Uri.EscapeDataString(uploadId), ms);
-        return (ms.ToArray(), type);
+        var data = ms.ToArray();
+        // Signature pictures are not among the attachments: their type comes from their bytes.
+        var type = _attachments.FirstOrDefault(a => a.Id == uploadId)?.ContentType is { Length: > 0 } t ? t : SignaturePictures.SniffContentType(data) ?? "image/png";
+        return (data, type);
     }
 
     // ───────────────────────────────────────── sender, smart from ──
@@ -593,8 +603,7 @@ public sealed partial class ComposeWindow
 
     private async Task<JsonObject> BuildInputAsync()
     {
-        var body = await _editor.GetBodyAsync();
-        var mapped = DraftHtml.MapImageSources(body, DisplayToCid());
+        var mapped = DraftBody(await _editor.GetBodyAsync());
         var html = DraftHtml.Join(new DraftParts(mapped, _signature, _quote, _signatureRemoved));
         // Inline pictures the person deleted from the text are not sent along.
         var ids = _attachments.Where(a => a.ContentId is not { Length: > 0 } cid || mapped.Contains("cid:" + cid, StringComparison.Ordinal)).Select(a => (JsonNode)a.Id).ToArray();

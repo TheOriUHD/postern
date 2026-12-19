@@ -10,8 +10,9 @@ namespace Postern.App.Views.Settings;
 
 /// <summary>
 /// Settings → Identities &amp; signatures (web: Mail.tsx IdentitySettings): per mailbox the addresses
-/// you send from, each with its name, reply-to and signature (rich text, saved with "Save
-/// signature"); make one the default, delete the others, add an alias.
+/// you send from, each with its name, reply-to and signature (rich text with pictures and a
+/// drawn signature, saved with "Save signature"); make one the default, delete the others, add
+/// an alias.
 /// </summary>
 public sealed class IdentitiesPage : SettingsPage
 {
@@ -246,7 +247,7 @@ public sealed class IdentitiesPage : SettingsPage
 
     private FrameworkElement SignatureRow(string id, string html)
     {
-        var editor = new HtmlEditor(Ctx, html.Length > 0 ? html : "", Loc.Get("Identities_SignaturePlaceholder"), 180, "identities-signature-" + id) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var editor = new HtmlEditor(Ctx, html.Length > 0 ? html : "", Loc.Get("Identities_SignaturePlaceholder"), 180, "identities-signature-" + id, pictures: true) { HorizontalAlignment = HorizontalAlignment.Stretch };
         var state = new SignatureState { Editor = editor, Shown = html };
         _signatures[id] = state;
         var notSaved = SettingsUi.Caption(Loc.Get("Identities_NotSavedYet"));

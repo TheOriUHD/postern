@@ -1,10 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using Postern.App.Services;
 using Postern.Core.Localization;
+using Postern.Core.Compose;
 
 namespace Postern.App.Views.Settings;
 
@@ -13,22 +15,36 @@ namespace Postern.App.Views.Settings;
 /// editor): a format bar (bold, italic, underline, link, lists, clear formatting) over a
 /// contenteditable page in WebView2. Takes no attachments: a picture file pasted or dropped is
 /// refused with the web's sentence; a picture copied from a web page keeps its address.
+///
+/// With <c>pictures</c> (signatures): "Add picture…" and "Draw signature…" upload a picture to
+/// the Hub (<see cref="SignaturePictureFiles"/>, <see cref="SignaturePadDialog"/>) and insert it as
+/// its own paragraph; a picture file pasted or dropped is uploaded the same way. The pictures are
+/// served only to their owner, so the page shows them from <see cref="PictureHost"/>, loaded here
+/// through the API, and <see cref="GetHtmlAsync"/> gives them back as /api/v1/uploads/&lt;id&gt;.
+/// Click a picture to select it; Delete, Backspace or "Remove picture" take it out.
 /// </summary>
 public sealed class HtmlEditor : UserControl
 {
     private static string FilesRefused => Loc.Get("HtmlEditor_FilesRefused");
+    public const string PictureHost = "https://signature.postern.invalid/img/";
     private static Task<CoreWebView2Environment>? _environment;
+    private static readonly Dictionary<string, (byte[] Data, string Type)> PictureCache = [];
 
     private readonly WebView2 _web = new() { MinHeight = 160 };
     private readonly SettingsContext _ctx;
     private readonly string _placeholder;
+    private readonly bool _pictures;
+    private readonly List<Control> _pictureButtons = [];
+    private readonly Button? _removePicture;
+    private readonly ProgressRing _busy = new() { Width = 16, Height = 16, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
     private string _html;
     private bool _ready;
 
-    public HtmlEditor(SettingsContext ctx, string html, string placeholder, double height = 200, string? id = null)
+    public HtmlEditor(SettingsContext ctx, string html, string placeholder, double height = 200, string? id = null, bool pictures = false)
     {
         _ctx = ctx;
-        _html = html;
+        _pictures = pictures;
+        _html = pictures ? SignaturePictures.ToDisplay(html, PictureHost) : html;
         _placeholder = placeholder;
         _web.Height = height;
         AutomationProperties.SetName(_web, placeholder);
@@ -43,6 +59,23 @@ public sealed class HtmlEditor : UserControl
         Cmd(Glyphs.List, Loc.Get("HtmlEditor_Bullets"), "document.execCommand('insertUnorderedList')", "editor-bullets");
         bar.Children.Add(SettingsUi.IconButton(Glyphs.Link, Loc.Get("HtmlEditor_Link"), async () => await AddLinkAsync(), "editor-link"));
         Cmd(Glyphs.Cancel, Loc.Get("HtmlEditor_ClearFormatting"), "document.execCommand('removeFormat');document.execCommand('unlink')", "editor-clear");
+        if (pictures)
+        {
+            var sep = new Border { Width = 1, Margin = new Thickness(6, 6, 6, 6), Background = SettingsUi.Res("DividerStrokeColorDefaultBrush") };
+            bar.Children.Add(sep);
+            var add = SettingsUi.Button("Add picture…", () => _ = AddPictureAsync(), ButtonKind.Subtle, Glyphs.Picture, id is null ? null : id + "-add-picture");
+            ToolTipService.SetToolTip(add, "Add a logo or photo from this computer");
+            var draw = SettingsUi.Button("Draw signature…", () => _ = DrawAsync(), ButtonKind.Subtle, Glyphs.Signature, id is null ? null : id + "-draw");
+            ToolTipService.SetToolTip(draw, "Sign with a pen, your finger or the mouse");
+            _removePicture = SettingsUi.Button("Remove picture", () => Exec("removePic()"), ButtonKind.Subtle, Glyphs.Delete, id is null ? null : id + "-remove-picture");
+            _removePicture.Visibility = Visibility.Collapsed;
+            _pictureButtons.Add(add);
+            _pictureButtons.Add(draw);
+            bar.Children.Add(add);
+            bar.Children.Add(draw);
+            bar.Children.Add(_removePicture);
+            bar.Children.Add(_busy);
+        }
 
         var frame = new Border
         {
@@ -68,13 +101,109 @@ public sealed class HtmlEditor : UserControl
         if (!_ready) return _html;
         var json = await _web.CoreWebView2.ExecuteScriptAsync("getHtml()");
         var html = JsonSerializer.Deserialize<string>(json) ?? "";
+        if (_pictures) html = SignaturePictures.FromDisplay(html, PictureHost);
         return html is "<p></p>" or "<br>" or "<p><br></p>" ? "" : html;
     }
 
     public void SetHtml(string html)
     {
-        _html = html;
-        if (_ready) Exec($"setHtml({JsonSerializer.Serialize(html)})", notify: false);
+        _html = _pictures ? SignaturePictures.ToDisplay(html, PictureHost) : html;
+        if (_ready) Exec($"setHtml({JsonSerializer.Serialize(_html)})", notify: false);
+    }
+
+    // ───────────────────────────── pictures ──
+
+    private bool _uploading;
+
+    private void SetUploading(bool on)
+    {
+        _uploading = on;
+        _busy.IsActive = on;
+        _busy.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var b in _pictureButtons) b.IsEnabled = !on;
+    }
+
+    private async Task AddPictureAsync()
+    {
+        if (_uploading) return;
+        var path = await SignaturePictureFiles.PickAsync(_ctx.Hwnd);
+        if (path is null) return;
+        await UploadAsync(() => SignaturePictureFiles.UploadFileAsync(_ctx.Api, path, SignaturePictureKind.Picture));
+    }
+
+    private async Task DrawAsync()
+    {
+        if (_uploading) return;
+        var html = await SignaturePadDialog.ShowAsync(_ctx);
+        if (html is not null) InsertPicture(html);
+    }
+
+    private async Task UploadAsync(Func<Task<string>> upload)
+    {
+        SetUploading(true);
+        try
+        {
+            InsertPicture(await upload());
+        }
+        catch (Exception e)
+        {
+            _ctx.Toast("The picture wasn't added. " + SignaturePictureFiles.ErrorText(e), error: true);
+        }
+        finally
+        {
+            SetUploading(false);
+        }
+    }
+
+    /// <summary>Puts the picture paragraph in after the paragraph with the caret (at the end when there is none).</summary>
+    private void InsertPicture(string html) => Exec($"insertPic({JsonSerializer.Serialize(SignaturePictures.ToDisplay(html, PictureHost))})");
+
+    private async void OnPictureRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var id = SignaturePictures.IdOfDisplay(e.Request.Uri, PictureHost);
+        if (id is null) return;
+        var deferral = e.GetDeferral();
+        try
+        {
+            if (!PictureCache.TryGetValue(id, out var img))
+            {
+                using var ms = new MemoryStream();
+                await _ctx.Api.DownloadAsync(SignaturePictures.UploadPath + id, ms);
+                var data = ms.ToArray();
+                img = (data, SignaturePictures.SniffContentType(data) ?? "image/png");
+                // Signature pictures never change: keep them for the next editor.
+                PictureCache[id] = img;
+            }
+            var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(img.Data));
+            stream.Seek(0);
+            e.Response = sender.Environment.CreateWebResourceResponse(stream, 200, "OK", "Content-Type: " + img.Type);
+        }
+        catch (Exception ex)
+        {
+            Log.Info("settings editor: picture " + id + ": " + ex.Message);
+            e.Response = sender.Environment.CreateWebResourceResponse(null, 404, "Not found", "");
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private void OnFile(string json)
+    {
+        if (_uploading) return;
+        try
+        {
+            if (JsonNode.Parse(json) is not JsonObject o) return;
+            var data = Convert.FromBase64String((string?)o["data"] ?? "");
+            var name = (string?)o["name"] is { Length: > 0 } n ? n : "picture.png";
+            _ = UploadAsync(() => SignaturePictureFiles.UploadBytesAsync(_ctx.Api, data, name, SignaturePictureKind.Picture));
+        }
+        catch (Exception e) when (e is JsonException or FormatException)
+        {
+            // not a file message
+        }
     }
 
     private void Exec(string script, bool notify = true)
@@ -113,18 +242,26 @@ public sealed class HtmlEditor : UserControl
                 if (!e.Uri.StartsWith("data:", StringComparison.Ordinal) && !e.Uri.StartsWith("about:", StringComparison.Ordinal)) e.Cancel = true;
             };
             core.NewWindowRequested += (_, e) => e.Handled = true;
+            if (_pictures)
+            {
+                core.AddWebResourceRequestedFilter(PictureHost + "*", CoreWebView2WebResourceContext.Image);
+                core.WebResourceRequested += OnPictureRequested;
+            }
             core.WebMessageReceived += (_, e) =>
             {
                 var msg = e.TryGetWebMessageAsString();
                 if (msg == "changed") Changed?.Invoke();
-                else if (msg == "files") _ctx.Toast(FilesRefused);
+                else if (msg == "files") _ctx.Toast(_pictures ? "Only pictures can go into a signature." : FilesRefused, error: _pictures);
+                else if (msg == "tooLarge") _ctx.Toast("This picture is larger than 20 MB. Choose a smaller one.", error: true);
                 else if (msg == "ready") _ready = true;
+                else if (msg == "picSel:1" || msg == "picSel:0") { if (_removePicture is not null) _removePicture.Visibility = msg == "picSel:1" ? Visibility.Visible : Visibility.Collapsed; }
+                else if (msg.StartsWith("file:", StringComparison.Ordinal)) OnFile(msg[5..]);
             };
             var dark = ActualTheme == ElementTheme.Dark;
             _web.DefaultBackgroundColor = dark ? Windows.UI.Color.FromArgb(255, 0x2b, 0x2b, 0x2b) : Microsoft.UI.Colors.White;
             var ready = new TaskCompletionSource();
             core.NavigationCompleted += (_, _) => ready.TrySetResult();
-            core.NavigateToString(Page(_html, _placeholder, dark));
+            core.NavigateToString(Page(_html, _placeholder, dark, _pictures));
             await ready.Task;
             _ready = true;
         }
@@ -146,7 +283,7 @@ public sealed class HtmlEditor : UserControl
         return CoreWebView2Environment.CreateWithOptionsAsync(null, AppPaths.WebViewData, options).AsTask();
     }
 
-    private static string Page(string html, string placeholder, bool dark) => $$"""
+    private static string Page(string html, string placeholder, bool dark, bool pictures) => $$"""
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
         <style>
@@ -156,22 +293,45 @@ public sealed class HtmlEditor : UserControl
           #ed{min-height:100%;box-sizing:border-box;padding:10px 12px;outline:none}
           #ed:empty:before{content:attr(data-placeholder);color:#8a8a8a}
           a{color:#2f5fe8} body.dark a{color:#8fabff}
-          img{max-width:100%}
+          img{max-width:100%;height:auto}
+          img.pic-sel{outline:2px solid #2f5fe8;outline-offset:2px;border-radius:2px}
           p{margin:0 0 .4em}
         </style></head>
         <body class="{{(dark ? "dark" : "")}}"><div id="ed" contenteditable="true" spellcheck="true" data-placeholder="{{System.Net.WebUtility.HtmlEncode(placeholder)}}"></div>
         <script>
           const ed = document.getElementById('ed');
           ed.innerHTML = {{JsonSerializer.Serialize(html)}};
-          let sel = null;
+          const pictures = {{(pictures ? "true" : "false")}};
+          let sel = null, pic = null;
           function notify(){ window.chrome.webview.postMessage('changed'); }
-          function getHtml(){ return ed.innerHTML.trim(); }
-          function setHtml(h){ ed.innerHTML = h; }
+          function getHtml(){ const c = ed.cloneNode(true); c.querySelectorAll('img.pic-sel').forEach(i => { i.classList.remove('pic-sel'); if (!i.getAttribute('class')) i.removeAttribute('class'); }); return c.innerHTML.trim(); }
+          function setHtml(h){ selectPic(null); ed.innerHTML = h; }
+          function selectPic(img){ if (pic === img) return; if (pic) pic.classList.remove('pic-sel'); pic = img; if (pic) pic.classList.add('pic-sel'); window.chrome.webview.postMessage(pic ? 'picSel:1' : 'picSel:0'); }
+          function blockOf(n){ while (n && n.parentNode !== ed) n = n.parentNode; return n && n.parentNode === ed ? n : null; }
+          function insertPic(h){ const t = document.createElement('template'); t.innerHTML = h; const frag = t.content;
+            const last = frag.lastChild; let at = null; const s = getSelection();
+            if (sel && ed.contains(sel.startContainer)) at = blockOf(sel.startContainer); else if (s.rangeCount && ed.contains(s.anchorNode)) at = blockOf(s.anchorNode);
+            if (at && at.nodeType === 3) { const p = document.createElement('p'); at.parentNode.insertBefore(p, at); p.appendChild(at); at = p; }
+            if (at) at.after(frag); else ed.appendChild(frag);
+            if (last && !last.nextSibling) ed.appendChild(document.createElement('p'));
+            if (last) { const r = document.createRange(); r.setStartAfter(last); r.collapse(true); s.removeAllRanges(); s.addRange(r); sel = r.cloneRange(); }
+            ed.focus(); }
+          function removePic(){ if (!pic) return; const img = pic; selectPic(null); const p = img.parentNode; img.remove(); if (p && p !== ed && p.nodeName === 'P' && !p.textContent.trim() && !p.querySelector('img')) p.remove(); }
           function setDark(d){ document.body.classList.toggle('dark', d); }
           function restoreSel(){ ed.focus(); if (sel) { const s = getSelection(); s.removeAllRanges(); s.addRange(sel); } }
           document.addEventListener('selectionchange', () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) sel = s.getRangeAt(0).cloneRange(); });
           ed.addEventListener('input', notify);
-          function refuse(e, data){ if (data && data.files && data.files.length && !Array.from(data.types).includes('text/html')) { e.preventDefault(); window.chrome.webview.postMessage('files'); } }
+          function refuse(e, data){ if (!data || !data.files || !data.files.length || Array.from(data.types).includes('text/html')) return;
+            e.preventDefault();
+            const f = data.files[0];
+            if (!pictures || !f.type.startsWith('image/')) { window.chrome.webview.postMessage('files'); return; }
+            if (f.size > 20 * 1024 * 1024) { window.chrome.webview.postMessage('tooLarge'); return; }
+            const rd = new FileReader();
+            rd.onload = () => { const u = String(rd.result); window.chrome.webview.postMessage('file:' + JSON.stringify({ name: f.name || 'picture.png', data: u.slice(u.indexOf(',') + 1) })); };
+            rd.readAsDataURL(f); }
+          ed.addEventListener('click', e => { selectPic(pictures && e.target.nodeName === 'IMG' && ed.contains(e.target) ? e.target : null); });
+          ed.addEventListener('keydown', e => { if (pic && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); removePic(); notify(); } else if (pic && !['Shift','Control','Alt','Meta'].includes(e.key)) selectPic(null); });
+          ed.addEventListener('input', () => { if (pic && !ed.contains(pic)) selectPic(null); });
           ed.addEventListener('paste', e => refuse(e, e.clipboardData));
           document.addEventListener('drop', e => refuse(e, e.dataTransfer));
           document.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
