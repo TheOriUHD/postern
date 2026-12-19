@@ -204,6 +204,9 @@ struct ComposeCommands: Commands {
             Button("Send") { compose?.menuAction = .send }
                 .keyboardShortcut("d", modifiers: [.shift, .command])
                 .disabled(compose == nil)
+            Button("Send and Archive") { compose?.menuAction = .sendAndArchive }
+                .keyboardShortcut(.return, modifiers: [.shift, .command])
+                .disabled(compose?.canSendAndArchive != true)
             Button("Send Later…") { compose?.menuAction = .sendLater }
                 .disabled(compose == nil)
             Button("Attach Files…") { compose?.menuAction = .attach }

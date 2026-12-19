@@ -38,6 +38,8 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     @ObservationIgnored var templates: () -> [MailTemplate] = { [] }
     /// A template was put in with its ;shortcut (the message takes its subject).
     @ObservationIgnored var onTemplate: ((MailTemplate) -> Void)?
+    /// Fills a template's placeholders ({first name}, …); `{cursor}` becomes the marker given.
+    @ObservationIgnored var fillTemplate: ((String, String) -> String)?
     /// Settings ▸ Reading & Sending ▸ Send with ↩.
     @ObservationIgnored var sendsOnReturn: () -> Bool = { false }
     @ObservationIgnored var onSend: (() -> Void)?
@@ -441,14 +443,31 @@ final class RichTextController: NSObject, NSTextViewDelegate {
         }
     }
 
-    /// Puts a template's text in at the caret, pictures included.
+    /// Marks where {cursor} was while the template's text is read (a private-use character).
+    static let cursorMarker = "\u{E000}"
+
+    /// Puts a template's text in at the caret, pictures included, with its placeholders filled
+    /// in; the caret goes where the template says {cursor}, else after the inserted text.
     func insertTemplate(_ t: MailTemplate) {
-        let text = editorText(t.html, images: [:])
+        let html = fillTemplate?(t.html, Self.cursorMarker) ?? t.html
+        let text = editorText(html, images: [:])
+        var caret: Int?
+        let found = (text.string as NSString).range(of: Self.cursorMarker)
+        if found.location != NSNotFound {
+            caret = found.location
+            text.replaceCharacters(in: found, with: "")
+            // Any further markers (a template with {cursor} twice) go too.
+            var more = (text.string as NSString).range(of: Self.cursorMarker)
+            while more.location != NSNotFound {
+                text.replaceCharacters(in: more, with: "")
+                more = (text.string as NSString).range(of: Self.cursorMarker)
+            }
+        }
         let r = textView.selectedRange()
         if textView.shouldChangeText(in: r, replacementString: text.string) {
             textView.textStorage?.replaceCharacters(in: r, with: text)
             textView.didChangeText()
-            textView.setSelectedRange(NSRange(location: r.location + text.length, length: 0))
+            textView.setSelectedRange(NSRange(location: r.location + (caret ?? text.length), length: 0))
         }
         onTemplate?(t)
     }

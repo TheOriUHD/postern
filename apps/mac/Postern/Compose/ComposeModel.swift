@@ -23,7 +23,8 @@ struct ComposeRequest: Codable, Hashable, Sendable {
 
 /// A file on its way into the message: uploading, uploaded, or failed.
 struct ComposeAttachment: Identifiable, Equatable {
-    enum State: Equatable { case uploading, done(Upload), failed(String) }
+    /// `sharing`: being put in OneDrive / Google Drive to go out as a link.
+    enum State: Equatable { case uploading, sharing, done(Upload), failed(String) }
     let id: UUID
     var filename: String
     var size: Int64
@@ -31,6 +32,8 @@ struct ComposeAttachment: Identifiable, Equatable {
     var state: State
     /// The bytes, kept for Quick Look and for retrying a failed upload.
     var data: Data?
+    /// Larger than the Hub takes (alone, or with the other files): it can go as a cloud link.
+    var tooLarge = false
 
     var upload: Upload? { if case .done(let u) = state { u } else { nil } }
 }
@@ -82,12 +85,16 @@ final class ComposeModel: Identifiable {
     private(set) var threadId: ID?
     var sendAt: Date?
     var followUpAt: Date?
+    /// Send Later ▸ Archive after sending (on by default when Send and archive is turned on).
+    var archiveAfterSend = false
+    /// Ask the recipients for a read receipt (saved with the draft).
+    var requestReadReceipt = false { didSet { if requestReadReceipt != oldValue { changed() } } }
     /// Set when a newer version of the draft was saved elsewhere.
     var conflict: Draft?
     /// The editor; its text is read when saving.
     let editor = RichTextController()
     /// A menu bar command the view carries out (it owns the sheets and the send checks).
-    enum MenuAction: Equatable { case send, attach, link, sendLater }
+    enum MenuAction: Equatable { case send, sendAndArchive, attach, link, sendLater }
     var menuAction: MenuAction?
 
     private var saveTask: Task<Void, Never>?
@@ -105,6 +112,7 @@ final class ComposeModel: Identifiable {
         editor.onImageData = { [weak self] data, name in self?.attachInlineImage(data, filename: name) }
         editor.onUploadInline = { [weak self] att, data in self?.uploadInline(att, data: data) }
         editor.templates = { [weak self] in self?.store.templates ?? [] }
+        editor.fillTemplate = { [weak self] html, marker in self?.fillPlaceholders(html, html: true, cursorMarker: marker) ?? html }
         editor.onTemplate = { [weak self] t in self?.templateInserted(t) }
         editor.sendsOnReturn = { [weak self] in self?.store.settings.sendShortcut == "enter" }
         editor.onSend = { [weak self] in self?.menuAction = .send }
@@ -118,6 +126,15 @@ final class ComposeModel: Identifiable {
     var identity: Identity? { store.identity(identityId) }
     var isReply: Bool { replyMode == .reply || replyMode == .replyAll }
     var isForward: Bool { replyMode == .forward }
+
+    /// Send and archive applies: a reply or forward, the setting on, and a Hub that can do it.
+    var canSendAndArchive: Bool {
+        (inReplyToMessageId != nil || forwardOfMessageId != nil) && store.settings.sendAndArchive
+            && store.hub?.has(MailCapability.sendAndArchive) == true
+    }
+
+    /// The Hub can ask for read receipts.
+    var canRequestReadReceipt: Bool { store.hub?.has(MailCapability.readReceipts) == true }
 
     var windowTitle: String {
         let s = subject.trimmingCharacters(in: .whitespaces)
@@ -187,6 +204,11 @@ final class ComposeModel: Identifiable {
                 phase = .failed(error.localizedDescription)
             }
         }
+        if !created {
+            // New messages, replies and forwards start with the account's choice.
+            requestReadReceipt = canRequestReadReceipt && store.settings.requestReadReceipts
+        }
+        archiveAfterSend = canSendAndArchive
         saveState = created ? .saved(Date()) : .clean
         if changedAfterLoad {
             changedAfterLoad = false
@@ -252,6 +274,7 @@ final class ComposeModel: Identifiable {
         includeOriginalAttachments = d.includeOriginalAttachments
         inReplyToHeader = d.inReplyToHeader
         referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
+        requestReadReceipt = d.requestReadReceipt
         let parts = DraftHTML.split(d.html, reply: d.replyMode != nil)
         signature = parts.signature
         signatureRemoved = parts.signatureRemoved
@@ -293,11 +316,13 @@ final class ComposeModel: Identifiable {
 
     var input: DraftInput {
         let inlineIds = editor.inlineUploadIds()
-        return DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
+        var d = DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
                           attachmentIds: attachments.compactMap { $0.upload?.id } + inlineIds,
                           replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
                           includeOriginalAttachments: isForward ? includeOriginalAttachments : nil,
                           inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
+        d.requestReadReceipt = requestReadReceipt ? true : nil
+        return d
     }
 
     /// Saves now (creates the draft the first time). Empty new messages are not saved.
@@ -455,12 +480,39 @@ final class ComposeModel: Identifiable {
         }
     }
 
-    /// A template put in with its ;shortcut or the Templates menu: its subject is used when the
-    /// message has none yet.
+    /// A template put in with its ;shortcut or the Templates menu: its subject (placeholders
+    /// filled in) is used when the message has none yet, and its files are added.
     private func templateInserted(_ t: MailTemplate) {
         if let s = t.subject?.trimmingCharacters(in: .whitespaces), !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty {
-            subject = s
+            subject = fillPlaceholders(s, html: false)
         }
+        guard !t.attachments.isEmpty, store.hub?.has(MailCapability.templateAttachments) == true else { return }
+        // Fresh copies of the template's files for this draft (POST /templates/{id}/use).
+        let placeholders = t.attachments.map { u in
+            ComposeAttachment(id: UUID(), filename: u.filename, size: u.size, contentType: u.contentType, state: .uploading)
+        }
+        attachments += placeholders
+        Task {
+            do {
+                let uploads = try await store.api.useTemplate(t.id)
+                attachments.removeAll { a in placeholders.contains { $0.id == a.id } }
+                attachments += uploads.map { ComposeAttachment(id: UUID(), filename: $0.filename, size: $0.size, contentType: $0.contentType, state: .done($0)) }
+                changed()
+            } catch {
+                attachments.removeAll { a in placeholders.contains { $0.id == a.id } }
+                ToastCenter.shared.show(String(localized: "Couldn't add the template's files: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// Fills {first name}, {date} and the other template placeholders: the first To recipient,
+    /// the sender, this Mac's clock and the app's language.
+    func fillPlaceholders(_ text: String, html: Bool, cursorMarker: String = "") -> String {
+        commitRecipients()
+        let me = identity
+        let ctx = TemplateFill.Context(recipient: to.first, identityName: me?.name ?? "", identityEmail: me?.email ?? "",
+                                       now: Date(), language: Bundle.main.preferredLocalizations.first ?? "en")
+        return TemplateFill.fill(text, ctx, html: html, cursorMarker: cursorMarker)
     }
 
     /// The Templates menu: the template's text at the caret.
@@ -509,10 +561,84 @@ final class ComposeModel: Identifiable {
     }
 
     func attach(data: Data, filename: String, contentType: String?) {
-        let a = ComposeAttachment(id: UUID(), filename: filename, size: Int64(data.count),
+        var a = ComposeAttachment(id: UUID(), filename: filename, size: Int64(data.count),
                                   contentType: contentType ?? "application/octet-stream", state: .uploading, data: data)
+        // Over the Hub's limit (alone or with the files already here): not uploaded; offered as a
+        // OneDrive / Google Drive link where the mailbox allows it.
+        let limit = store.hub?.uploadLimit ?? 25 * 1024 * 1024
+        let others = attachments.filter { !$0.tooLarge && $0.state != .sharing }.reduce(Int64(0)) { $0 + $1.size }
+        if a.size > limit || others + a.size > limit {
+            a.tooLarge = true
+            a.state = .failed(tooLargeText(limit: limit, alone: a.size > limit))
+            attachments.append(a)
+            return
+        }
         attachments.append(a)
         upload(a.id)
+    }
+
+    private func tooLargeText(limit: Int64, alone: Bool) -> String {
+        let max = limit.formatted(.byteCount(style: .file))
+        return alone ? String(localized: "Larger than \(max), the most your Hub sends.") : String(localized: "All files together would be over \(max).")
+    }
+
+    // MARK: Cloud links
+
+    /// The sender's mailbox, when it can put large files in OneDrive or Google Drive.
+    private var cloudMailbox: Mailbox? {
+        guard store.hub?.has(MailCapability.cloudLinks) == true, let id = identity?.mailboxId, let mb = store.mailbox(id) else { return nil }
+        return mb
+    }
+
+    /// Files can go out as links (the mailbox allows it).
+    var canShareAsLink: Bool { cloudMailbox?.extras.has(MailboxExtras.cloudFiles) == true }
+
+    /// The mailbox could allow links, but hasn't been asked yet.
+    var canAllowLinks: Bool {
+        guard let mb = cloudMailbox else { return false }
+        return mb.extras.offers(MailboxExtras.cloudFiles) && !mb.extras.has(MailboxExtras.cloudFiles)
+    }
+
+    /// "Allow OneDrive links…" / "Allow Google Drive links…"
+    var allowLinksTitle: String {
+        cloudMailbox?.provider == "gmail" ? String(localized: "Allow Google Drive links…") : String(localized: "Allow OneDrive links…")
+    }
+
+    /// Puts the file in the mailbox account's OneDrive / Google Drive and adds a link to it to the
+    /// text (after what's written, before the signature and the quote), in place of the file.
+    func shareAsLink(_ id: UUID) {
+        guard let mb = cloudMailbox, let i = attachments.firstIndex(where: { $0.id == id }) else { return }
+        let a = attachments[i]
+        let uploadId = a.upload?.id
+        guard a.data != nil || uploadId != nil else { return }
+        setState(id, .sharing)
+        Task {
+            do {
+                let link = try await store.api.cloudLink(mailboxId: mb.id, data: uploadId == nil ? a.data : nil, filename: a.filename,
+                                                         contentType: a.contentType, uploadId: uploadId)
+                attachments.removeAll { $0.id == id }
+                editor.appendHTML(link.html)
+                changed()
+            } catch {
+                setState(id, .failed(String(localized: "Couldn't share it as a link: \(error.localizedDescription)")))
+            }
+        }
+    }
+
+    /// Asks Microsoft or Google for the cloud-files access (the browser opens, as when signing in again).
+    func allowLinks() {
+        guard let mb = cloudMailbox else { return }
+        let extras = Array(Set(mb.extras.granted + [MailboxExtras.cloudFiles])).sorted()
+        Task {
+            do {
+                let r = try await store.api.mailboxOAuthExtras(provider: mb.provider == "microsoft" ? "microsoft" : "gmail", mailboxId: mb.id,
+                                                               extras: extras, loginHint: mb.email)
+                if let url = URL(string: r.authUrl) { NSWorkspace.shared.open(url) }
+                ToastCenter.shared.show(String(localized: "Finish in your browser, then share the file as a link."))
+            } catch {
+                ToastCenter.shared.show(error.localizedDescription)
+            }
+        }
     }
 
     private func upload(_ id: UUID) {
@@ -524,6 +650,7 @@ final class ComposeModel: Identifiable {
                 setState(id, .done(u))
                 changed()
             } catch let e as APIError where e.status == 413 {
+                if let i = attachments.firstIndex(where: { $0.id == id }) { attachments[i].tooLarge = true }
                 setState(id, .failed(String(localized: "It's too large.")))
             } catch {
                 setState(id, .failed(error.localizedDescription))
@@ -535,7 +662,10 @@ final class ComposeModel: Identifiable {
         if let i = attachments.firstIndex(where: { $0.id == id }) { attachments[i].state = s }
     }
 
-    func retry(_ id: UUID) { upload(id) }
+    func retry(_ id: UUID) {
+        guard let a = attachments.first(where: { $0.id == id }), !a.tooLarge else { return }
+        upload(id)
+    }
 
     func remove(_ id: UUID) {
         attachments.removeAll { $0.id == id }
@@ -579,7 +709,7 @@ final class ComposeModel: Identifiable {
     }
 
     var uploadsPending: Bool {
-        attachments.contains { $0.state == .uploading } || editor.inlineUploadsPending()
+        attachments.contains { $0.state == .uploading || $0.state == .sharing } || editor.inlineUploadsPending()
     }
 
     // MARK: Sending
@@ -618,7 +748,9 @@ final class ComposeModel: Identifiable {
     }
 
     /// Saves, then queues the draft. Returns the outbox item, or nil with `phase = .failed`.
-    func send() async -> OutboxItem? {
+    /// `archive`: Send and archive (the Hub archives the conversation once it has gone out);
+    /// a scheduled send archives when Send Later ▸ Archive after sending is on.
+    func send(archive: Bool = false) async -> OutboxItem? {
         guard phase == .editing || phase.isFailed else { return nil }
         phase = .sending
         // Wait for uploads (up to five minutes).
@@ -633,7 +765,8 @@ final class ComposeModel: Identifiable {
         }
         do {
             let undo = sendAt == nil ? store.settings.undoSendSeconds : nil
-            let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt))
+            let archiving = canSendAndArchive && (archive || (sendAt != nil && archiveAfterSend))
+            let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt, archive: archiving))
             store.noteOutbox(item)
             store.forgetDraft(draftId)
             phase = .sent
