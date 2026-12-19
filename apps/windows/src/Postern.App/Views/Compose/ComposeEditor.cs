@@ -757,6 +757,44 @@ internal sealed class ComposeEditor : Grid
           function setHighlight(c){ restoreSel(); document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, c || SENT); document.execCommand('styleWithCSS', false, false); fixFonts(); saveSel(); notify(); queueState(); }
           function setComposeFont(f, px){ ed.style.fontFamily = f || ''; ed.style.fontSize = px ? px + 'px' : ''; }
 
+          // ── edits made in the DOM directly (indent, tables) that Ctrl+Z still undoes: the change is
+          // made, then the top-level blocks it touched are put back as they were and replaced again
+          // through execCommand, which is what the browser's own undo records. Blocks before and
+          // after the change stay the same nodes, so earlier typing still undoes.
+          function topHtml(n){ return n.nodeType === 1 ? n.outerHTML : n.nodeType === 3 ? esc(n.data) : ''; }
+          function pathOf(n){ const p = []; while (n && n !== ed) { p.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n)); n = n.parentNode; } return n === ed ? p : null; }
+          function nodeAt(p){ let n = ed; for (const i of p) { n = n.childNodes[i]; if (!n) return null; } return n; }
+          function selPaths(){ const s = getSelection(); if (!s.rangeCount || !ed.contains(s.anchorNode) || !ed.contains(s.focusNode)) return null;
+            return { a: pathOf(s.anchorNode), ao: s.anchorOffset, f: pathOf(s.focusNode), fo: s.focusOffset }; }
+          function setSelPaths(x){ if (!x || !x.a || !x.f) return; const a = nodeAt(x.a), f = nodeAt(x.f); if (!a || !f) return;
+            const len = n => n.nodeType === 3 ? n.data.length : n.childNodes.length;
+            try { getSelection().setBaseAndExtent(a, Math.min(x.ao, len(a)), f, Math.min(x.fo, len(f))); } catch (e) { } }
+          function undoable(change){
+            restoreSel();
+            const before = Array.from(ed.childNodes).map(topHtml);
+            change();
+            const after = Array.from(ed.childNodes).map(topHtml);
+            let p = 0; while (p < before.length && p < after.length && before[p] === after[p]) p++;
+            let q = 0; while (q < before.length - p && q < after.length - p && before[before.length - 1 - q] === after[after.length - 1 - q]) q++;
+            const midBefore = before.slice(p, before.length - q), midAfter = after.slice(p, after.length - q);
+            if (!midBefore.length && !midAfter.length) return;
+            const sel = selPaths();
+            try {
+              const live = Array.from(ed.childNodes).slice(p, ed.childNodes.length - q);
+              const tpl = document.createElement('template'); tpl.innerHTML = midBefore.join('');
+              const ref = live.length ? live[live.length - 1].nextSibling : ed.childNodes[p] || null;
+              live.forEach(n => n.remove());
+              Array.from(tpl.content.childNodes).forEach(n => ed.insertBefore(n, ref));
+              const r = document.createRange();
+              if (midBefore.length) { r.setStartBefore(ed.childNodes[p]); r.setEndAfter(ed.childNodes[p + midBefore.length - 1]); }
+              else { r.setStart(ed, p); r.collapse(true); }
+              const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+              if (midAfter.length) document.execCommand('insertHTML', false, midAfter.join('')); else document.execCommand('delete');
+              setSelPaths(sel);
+            } catch (e) { }
+            saveSel(); notify(); queueState();
+          }
+
           // ── paragraphs in the selection: alignment and indent
           const LEAF = /^(P|DIV|H[1-6]|TD|TH)$/;
           function leafBlocks(match){
@@ -814,7 +852,8 @@ internal sealed class ComposeEditor : Grid
             li.remove();
             if (!list.querySelector('li')) list.remove();
           }
-          function indent(out){
+          function indent(out){ undoable(() => indentNow(out)); }
+          function indentNow(out){
             restoreSel();
             const items = selectedItems(), keep = points();
             if (items.length) {
@@ -846,7 +885,8 @@ internal sealed class ComposeEditor : Grid
 
           // ── tables
           function newCell(tag){ const d = document.createElement(tag || 'td'); d.appendChild(document.createElement('br')); return d; }
-          function insertTable(rows, cols){
+          function insertTable(rows, cols){ undoable(() => insertTableNow(rows, cols)); }
+          function insertTableNow(rows, cols){
             // Own DOM code: Chromium's insertHTML turns a table into paragraphs.
             restoreSel();
             const t = document.createElement('table'), body = document.createElement('tbody'); t.appendChild(body);
@@ -861,7 +901,8 @@ internal sealed class ComposeEditor : Grid
             notify(); queueState();
           }
           function dropTable(t){ const p = document.createElement('p'); p.appendChild(document.createElement('br')); t.replaceWith(p); caretIn(p); }
-          function tableOp(op){
+          function tableOp(op){ undoable(() => tableOpNow(op)); }
+          function tableOpNow(op){
             restoreSel();
             const c = closest('td,th'); if (!c) return;
             const tr = c.parentNode, t = c.closest('table'), idx = Array.from(tr.children).indexOf(c);
