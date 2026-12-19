@@ -52,11 +52,13 @@
     "label": "Postern benutzen",
     "pages": [
       "using/inbox.md",
+      "using/reading.md",
       "using/search.md",
       "using/compose.md",
       "using/later.md",
       "using/screener.md",
       "using/tags.md",
+      "using/import-export.md",
       "using/shortcuts.md",
       "using/notifications.md",
       "using/settings.md"

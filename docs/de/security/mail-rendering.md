@@ -41,7 +41,12 @@ Entfernt wird (das meiste zusammen mit seinem Inhalt):
 Links behalten nur Adressen mit `http:`, `https:`, `mailto:` und `tel:`, nachdem Entities,
 Tabulatoren, Zeilenumbrüche und ungewöhnliche Groß- und Kleinschreibung dekodiert wurden.
 Links mit `javascript:`, `vbscript:`, `data:`, `blob:` und `file:` werden entfernt. Jeder Link
-bekommt `target="_blank"` und `rel="noopener noreferrer"`.
+bekommt `target="_blank"` und `rel="noopener noreferrer"`. Jeder `http`- und `https`-Link
+bekommt außerdem `data-host`, den Host, den er wirklich öffnet (internationalisierte Namen bleiben
+in ihrer `xn--`-Form), und `data-mismatch`, wenn sein Text eine andere Domain zeigt; die Apps
+zeigen den Host beim Überfahren mit der Maus und fragen nach, bevor sie einen solchen Link
+öffnen. `data-quote`, das den Anfang des zitierten Verlaufs markiert, und diese beiden Attribute
+werden vorher aus der eingehenden Mail entfernt, damit ein Absender sie nicht setzen kann.
 
 Auch Stylesheets werden bereinigt:
 

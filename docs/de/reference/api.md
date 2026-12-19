@@ -290,14 +290,20 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /threads/{id}` | user | Eine Unterhaltung mit ihren Nachrichten. |
 | `GET /threads/lookup` | user | Einen Thread über den Header `Message-ID` finden. |
 | `GET /counts` | user | Zähler für ungelesene und alle Nachrichten. |
-| `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Metadaten einer Nachricht, bereinigter Text, Originalquelltext. |
+| `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Metadaten einer Nachricht, bereinigter Text, Originalquelltext. `body?format=text` liefert nur den reinen Text. Der Text trägt `quoteLine` (erste Zeile des zitierten Verlaufs in `text`) und `signature` (PGP- oder S/MIME-Prüfung: `kind`, `status` valid, invalid, untrusted oder unknownKey, `signer`, `email`, `keyId`, `detail`). In `html` markiert ein Element mit `data-quote` den Anfang des zitierten Verlaufs, und jeder http(s)-Link hat `data-host` (wohin er führt) und, wenn sein Text eine andere Domain zeigt, `data-mismatch`. |
 | `GET /messages/{id}/headers` | user | Woher sie kam (mailed-by, signed-by, SPF/DKIM/DMARC, TLS) und jede Header-Zeile. |
 | `GET /message-source` | user | Direktmodus: der gespeicherte Quelltext einer Nachricht über `Message-ID`. |
-| `GET /attachments/{id}` | public mit signiertem Link, sonst user | Einen Anhang herunterladen. |
+| `GET /attachments/{id}` | public mit signiertem Link, sonst user | Einen Anhang herunterladen. Dateien in `winmail.dat` erscheinen als eigene Anhänge. |
+| `GET /attachments/{id}/message` | user | Eine angehängte Nachricht (`message: true`) als `EmbeddedMessage`, mit eigenem bereinigtem Text, eigener Signatur und eigenen Anhängen (IDs `<id>~<n>`). `?remote=load` lädt ihre Bilder. |
+| `GET /messages/{id}/attachments.zip` | user | Alle Anhänge, die nicht im Text stehen, als eine ZIP-Datei mit dem Betreff als Namen. |
 | `GET /proxy/image` | public mit signiertem Link | Ein externes Bild über den Hub laden. |
 | `GET /search/suggest` | user | Suchvorschläge. |
 | `POST /commands` | user | Als gelesen markieren, markieren, archivieren, verschieben, taggen, zurückstellen, anheften, stummschalten, nachfassen und weitere Aktionen, in Stapeln. |
 | `GET /folders`, `POST /folders`, `PATCH /folders/{id}`, `GET /folder-prefs` | user | Ordner und Ordnereinstellungen. |
+| `POST /folders/{id}/export` | user | `{url}`: ein signierter Link, 10 Minuten gültig, zu `GET /exports/{id}`, das den Ordner als mboxrd-Datei (`application/mbox`) streamt. |
+| `POST /import` | user | Einen Import starten `{folderId, format}` (`mbox` oder `eml`; `pst` antwortet 400) → `ImportJob` (201). |
+| `PUT /import/{id}/data?offset=`, `POST /import/{id}/files` | user | Das nächste mbox-Stück hochladen (bis 32 MiB; 409 mit `received`, wenn der Offset nicht passt) oder eine `.eml`-Datei (bis 50 MiB). |
+| `POST /import/{id}/finish`, `GET /import/{id}`, `DELETE /import/{id}` | user | Die Nachrichten im Hintergrund speichern, den Fortschritt lesen (`state`, `received`, `imported`, `failed`, `total`), abbrechen und den Upload löschen. |
 | `GET /tags`, `POST /tags`, `PATCH /tags/{id}`, `DELETE /tags/{id}` | user | Tags. |
 | `GET /identities`, `POST /identities`, `PATCH /identities/{id}`, `DELETE /identities/{id}` | user | Absenderidentitäten und Signaturen. |
 | `GET /spaces`, `POST /spaces`, `PATCH /spaces/{id}`, `DELETE /spaces/{id}` | user | Spaces. |
@@ -330,6 +336,7 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /alerts`, `POST /alerts/{id}/dismiss` | user | Regelalarme. |
 | `GET /alerts/channels`, `PUT /alerts/channels`, `POST /alerts/channels/test` | user | Warnkanäle (ntfy, Discord, Gotify). |
 | `GET /ai/config`, `PUT /ai/config`, `POST /ai/summarize`, `POST /ai/draft` | user | KI-Assistent. |
+| `POST /ai/translate` | user | `{messageId, target}` (eine BCP-47-Sprache) → `{text, sourceLanguage?}`: eine Nachricht übersetzt, ohne zitierten Verlauf. |
 
 ## Geräte-Engines
 

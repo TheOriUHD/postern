@@ -38,7 +38,12 @@ Removed (most of these together with their content):
 
 Links keep only `http:`, `https:`, `mailto:` and `tel:` addresses, after decoding entities,
 tabs, newlines and odd casing. `javascript:`, `vbscript:`, `data:`, `blob:` and `file:` links
-are removed. Every link gets `target="_blank"` and `rel="noopener noreferrer"`.
+are removed. Every link gets `target="_blank"` and `rel="noopener noreferrer"`. Every `http`
+and `https` link also gets `data-host`, the host it really opens (internationalised names stay
+in their `xn--` form), and `data-mismatch` when its text shows a different domain; the apps show
+the host on hover and ask before opening a mismatched link. `data-quote`, which marks where the
+quoted history starts, and these two attributes are removed from the incoming mail first, so a
+sender can't set them.
 
 Style sheets are cleaned too:
 

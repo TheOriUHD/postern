@@ -284,15 +284,21 @@ paths start with `/api/v1`.
 | `GET /threads/{id}` | user | One conversation with its messages. |
 | `GET /threads/lookup` | user | Find a thread by `Message-ID` header. |
 | `GET /counts` | user | Unread and total counts. |
-| `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Message metadata, sanitized body, original source. |
+| `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Message metadata, sanitized body, original source. `body?format=text` returns only the plain text. The body carries `quoteLine` (first line of the quoted history in `text`) and `signature` (PGP or S/MIME check: `kind`, `status` valid, invalid, untrusted or unknownKey, `signer`, `email`, `keyId`, `detail`). In `html`, one element marked `data-quote` starts the quoted history, and each http(s) link has `data-host` (where it leads) and, when its text shows another domain, `data-mismatch`. |
 | `GET /messages/{id}/headers` | user | Where it came from (mailed-by, signed-by, SPF/DKIM/DMARC, TLS) and every header line. |
 | `GET /message-source` | user | Direct mode: the stored source of a message by `Message-ID`. |
-| `GET /attachments/{id}` | public with a signed link, else user | Download an attachment. |
+| `GET /attachments/{id}` | public with a signed link, else user | Download an attachment. Files inside `winmail.dat` are listed as attachments of their own. |
+| `GET /attachments/{id}/message` | user | An attached message (`message: true`) as an `EmbeddedMessage`, with its own sanitized body, signature and attachments (ids `<id>~<n>`). `?remote=load` loads its images. |
+| `GET /messages/{id}/attachments.zip` | user | Every attachment that isn't inline, as one zip named after the subject. |
 | `GET /proxy/image` | public with a signed link | Load a remote image through the Hub. |
 | `GET /proxy/site-icon?site=` | signed in | The icon of a company's site for sender pictures, fetched by the Hub. |
 | `GET /search/suggest` | user | Search suggestions. |
 | `POST /commands` | user | Mark read, flag, archive, move, tag, snooze, pin, mute, follow up and other actions, in batches. |
 | `GET /folders`, `POST /folders`, `PATCH /folders/{id}`, `GET /folder-prefs` | user | Folders and folder preferences. |
+| `POST /folders/{id}/export` | user | `{url}`: a signed link, valid 10 minutes, to `GET /exports/{id}`, which streams the folder as an mboxrd file (`application/mbox`). |
+| `POST /import` | user | Start an import `{folderId, format}` (`mbox` or `eml`; `pst` answers 400) → `ImportJob` (201). |
+| `PUT /import/{id}/data?offset=`, `POST /import/{id}/files` | user | Upload the next mbox chunk (up to 32 MiB; 409 with `received` when the offset doesn't match) or one `.eml` file (up to 50 MiB). |
+| `POST /import/{id}/finish`, `GET /import/{id}`, `DELETE /import/{id}` | user | Start storing the messages in the background, read the progress (`state`, `received`, `imported`, `failed`, `total`), cancel and delete the upload. |
 | `GET /tags`, `POST /tags`, `PATCH /tags/{id}`, `DELETE /tags/{id}` | user | Tags. |
 | `GET /identities`, `POST /identities`, `PATCH /identities/{id}`, `DELETE /identities/{id}` | user | Sender identities and signatures. |
 | `GET /spaces`, `POST /spaces`, `PATCH /spaces/{id}`, `DELETE /spaces/{id}` | user | Spaces. |
@@ -325,6 +331,7 @@ paths start with `/api/v1`.
 | `GET /alerts`, `POST /alerts/{id}/dismiss` | user | Rule alerts. |
 | `GET /alerts/channels`, `PUT /alerts/channels`, `POST /alerts/channels/test` | user | Alert channels (ntfy, Discord, Gotify). |
 | `GET /ai/config`, `PUT /ai/config`, `POST /ai/summarize`, `POST /ai/draft` | user | AI assist. |
+| `POST /ai/translate` | user | `{messageId, target}` (a BCP 47 language) → `{text, sourceLanguage?}`: one message translated, quoted history left out. |
 
 ## Device engines
 
