@@ -144,7 +144,7 @@ func genericTitle(k core.NotificationKind) string {
 // mobilePayload builds the APNs/FCM (or UnifiedPush) payload, honoring
 // notifyPreviewOnMobile: without it no sender or subject leaves the Hub.
 func mobilePayload(n core.Notification, mn MailNotification, preview bool) RelayPushPayload {
-	pl := RelayPushPayload{Type: "mail", ThreadID: n.ThreadID, MessageIDHeader: n.MessageIDHeader}
+	pl := RelayPushPayload{Type: "mail", ThreadID: n.ThreadID, MessageIDHeader: n.MessageIDHeader, Badge: n.Badge}
 	if preview {
 		// Like other mail apps: sender, then subject, then the first words.
 		pl.Title, pl.Subtitle = mn.Title, truncate(strings.TrimSpace(n.Subject), 200)
@@ -251,10 +251,10 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			if p.cfg.RelayURL == "" {
 				continue
 			}
-			collapse := n.ThreadID
-			if collapse == "" {
-				collapse = string(mn.Kind)
-			}
+			// One notification per message: a second message in the same
+			// conversation must not replace the first (the thread id still
+			// groups them on the phone).
+			collapse := collapseKey(n, mn)
 			relayMsgs = append(relayMsgs, relayMessage{Platform: relayPlatform(t.Platform), Token: t.Endpoint, Payload: sealFor(mobile, generic, t.PublicKey), CollapseKey: collapse, Priority: "high"})
 			relayDevice[t.Endpoint] = t.DeviceID
 		}
@@ -273,6 +273,19 @@ func (p *Platform) deliver(ctx context.Context, n core.Notification) {
 			}
 		}
 	}
+}
+
+// collapseKey is the APNs collapse id / FCM tag of a push: the message for
+// new mail; for reminders the conversation and kind, so a reminder that fires
+// again replaces the older one.
+func collapseKey(n core.Notification, mn MailNotification) string {
+	switch {
+	case n.Kind == core.NotifyMail && n.MessageID != "":
+		return n.MessageID
+	case n.ThreadID != "":
+		return mn.Kind + ":" + n.ThreadID
+	}
+	return mn.ID
 }
 
 // relayPlatform is the platform the relay knows a device by. A Mac is an APNs

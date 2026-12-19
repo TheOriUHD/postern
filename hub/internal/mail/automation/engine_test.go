@@ -758,3 +758,68 @@ func BenchmarkOnNewMessages200Rules(b *testing.B) {
 		}
 	}
 }
+
+func TestApplyRunsSteps(t *testing.T) {
+	h := newHarness(t, false)
+	h.msg("msg_1", "mbx_work", mailapi.Address{Email: "max@firma.de"}, "A")
+	h.msg("msg_2", "mbx_work", mailapi.Address{Email: "eve@other.de"}, "B")
+	r := h.createRule(map[string]any{"name": "Firma", "conditions": []any{
+		map[string]any{"kind": "address", "part": "from", "op": "domain", "value": "firma.de"}},
+		"steps": []any{
+			map[string]any{"type": "markUnread"},
+			map[string]any{"type": "webhook", "url": "https://hooks.example.com/x"},
+			map[string]any{"type": "delete"},
+		}})
+	var applied ApplyResult
+	if c := h.do(user1, "POST", "/api/v1/rules/"+r.ID+"/apply", nil, &applied); c != 200 || applied.Matched != 1 || applied.NothingToApply {
+		t.Fatalf("apply: %d %+v", c, applied)
+	}
+	if strings.Join(applied.NotRun, ",") != "webhook" {
+		t.Errorf("notRun: %v", applied.NotRun)
+	}
+	types := map[string]mailapi.Command{}
+	for _, c := range h.core.Commands() {
+		types[c.Type] = c
+	}
+	if c, ok := types["message.markRead"]; !ok || c.Read == nil || *c.Read || strings.Join(c.MessageIDs, ",") != "msg_1" {
+		t.Errorf("mark unread not run: %+v", h.core.Commands())
+	}
+	if c, ok := types["message.trash"]; !ok || strings.Join(c.MessageIDs, ",") != "msg_1" {
+		t.Errorf("delete not run: %+v", h.core.Commands())
+	}
+	acts := byAction(h.activity("").Items)
+	if a := acts["msg_1/markUnread"]; a.Outcome != mailapi.OutcomeDone || a.Trigger != triggerExistingMail || a.MessageID != "msg_1" {
+		t.Errorf("activity: %+v", h.activity("").Items)
+	}
+	if _, ok := acts["msg_1/webhook"]; ok {
+		t.Error("the webhook ran on existing mail")
+	}
+	// Applying again runs the local steps again (new run keys).
+	before := len(h.core.Commands())
+	h.do(user1, "POST", "/api/v1/rules/"+r.ID+"/apply", nil, &applied)
+	if len(h.core.Commands()) <= before {
+		t.Error("a second apply didn't run the steps again")
+	}
+}
+
+func TestApplyNothingToApply(t *testing.T) {
+	h := newHarness(t, false)
+	h.msg("msg_1", "mbx_work", mailapi.Address{Email: "max@firma.de"}, "A")
+	r := h.createRule(map[string]any{"name": "Hook", "query": "from:firma",
+		"actions": map[string]any{"notify": "always"},
+		"steps":   []any{map[string]any{"type": "webhook", "url": "https://hooks.example.com/x"}}})
+	var applied ApplyResult
+	if c := h.do(user1, "POST", "/api/v1/rules/"+r.ID+"/apply", nil, &applied); c != 200 || !applied.NothingToApply || applied.Matched != 0 {
+		t.Fatalf("apply: %d %+v", c, applied)
+	}
+	if strings.Join(applied.NotRun, ",") != "notify,webhook" {
+		t.Errorf("notRun: %v", applied.NotRun)
+	}
+	if len(h.core.ExecCalls) != 0 || len(h.activity("").Items) != 0 {
+		t.Error("nothing should run")
+	}
+	list, _ := h.svc.listRules(context.Background(), user1)
+	if list[0].MatchCount != 0 {
+		t.Errorf("match count inflated: %d", list[0].MatchCount)
+	}
+}

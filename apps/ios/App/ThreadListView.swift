@@ -115,6 +115,8 @@ struct ThreadListView: View {
                 .swipeActions(edge: .trailing) { swipeButton(store.settings.swipeLeft, thread) }
                 .swipeActions(edge: .leading) { swipeButton(store.settings.swipeRight, thread) }
                 .contextMenu { ThreadMenu(model: model, ids: [thread.id]) }
+                // iPad: drag onto a folder, mailbox or tag in Mailboxes (the marked ones when this is one of them).
+                .mailDrag(.threads(selecting && picked.contains(thread.id) ? picked : [thread.id]), enabled: wide)
                 .onAppear {
                     onScreen.insert(thread.id)
                     if thread.id == list.threads.suffix(5).first?.id { Task { await list.loadMore() } }
@@ -285,6 +287,9 @@ struct ThreadListView: View {
                         }
                     }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+                    if model.markAllReadCommands != nil {
+                        Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
+                    }
                 }
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)

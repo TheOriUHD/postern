@@ -3,6 +3,7 @@ import PosternKit
 import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
+import WebKit
 
 /// Downloads attachments once into a temporary folder, so Quick Look, drag-out, Open and
 /// Save all work from a real file.
@@ -260,48 +261,90 @@ private struct AttachmentTile: View {
 /// Prints a conversation: the subject, then each message's header and text.
 @MainActor
 enum Printing {
+    /// The web view being printed, kept until its print panel closes.
+    private static var printing: PrintJob?
+
+    /// Every message of the conversation in full, pictures included (the bodies not opened yet
+    /// are fetched first), printed through WebKit like the reading pane shows them.
     static func printConversation(_ detail: ThreadDetailStore, model: WindowModel) {
-        var html = "<html><head><meta charset='utf-8'><style>body{font:12px -apple-system,Helvetica,sans-serif;color:#000}h1{font-size:18px}"
-            + ".m{border-top:1px solid #ccc;padding:10px 0}.h{color:#555;margin-bottom:8px}</style></head><body>"
-        html += "<h1>\(RichTextHTML.escapeText(detail.thread?.subject ?? ""))</h1>"
-        for m in detail.messages where !m.isDraft {
-            html += "<div class='m'><div class='h'><b>\(RichTextHTML.escapeText(m.from.displayName))</b> &lt;\(RichTextHTML.escapeText(m.from.email))&gt;<br>"
-            html += "\(RichTextHTML.escapeText(m.date.formatted(date: .complete, time: .shortened)))<br>"
-            html += "\(RichTextHTML.escapeText(String(localized: "To:"))) \(RichTextHTML.escapeText(m.to.map(\.displayName).joined(separator: ", ")))</div>"
-            if case .loaded(let b) = detail.bodies[m.id] {
-                if let h = b.html { html += "<div style='white-space:pre-wrap'>\(textOnly(h))</div>" } else if let t = b.text { html += "<pre style='white-space:pre-wrap;font:inherit'>\(RichTextHTML.escapeText(t))</pre>" }
-            } else {
-                html += "<p>\(RichTextHTML.escapeText(m.snippet))</p>"
+        guard printing == nil else { return }
+        let messages = detail.messages.filter { !$0.isDraft }
+        let window = NSApp.keyWindow
+        Task { @MainActor in
+            for m in messages {
+                if case .loaded = detail.bodies[m.id] { continue }
+                await detail.loadBody(m.id)
             }
-            html += "</div>"
+            let parts = messages.map { m -> PrintDocument.Part in
+                var html: String?
+                var text: String? = m.snippet
+                if case .loaded(let b) = detail.bodies[m.id] {
+                    html = b.html
+                    text = b.text ?? m.snippet
+                }
+                let from = m.from.displayName == m.from.email ? m.from.email : "\(m.from.displayName) <\(m.from.email)>"
+                return .init(from: from, date: m.date.formatted(date: .complete, time: .shortened),
+                             to: m.to.map(\.displayName).joined(separator: ", "), html: html, text: text)
+            }
+            let subject = detail.thread?.subject ?? String(localized: "Mail")
+            let doc = PrintDocument.conversation(subject: subject, parts: parts, imageOrigin: model.engineOrigin,
+                                                 toLabel: String(localized: "To:"))
+            let job = PrintJob(title: subject, window: window) { printing = nil }
+            printing = job
+            job.start(doc)
         }
-        html += "</body></html>"
-        guard let data = html.data(using: .utf8),
-              let attr = NSAttributedString(html: data, options: [.characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil) else { return }
-        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
-        info.horizontalPagination = .fit
-        info.isVerticallyCentered = false
-        let width = info.paperSize.width - info.leftMargin - info.rightMargin
-        let tv = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 100))
-        tv.textStorage?.setAttributedString(attr)
-        tv.sizeToFit()
-        let op = NSPrintOperation(view: tv, printInfo: info)
-        op.jobTitle = detail.thread?.subject ?? String(localized: "Mail")
-        op.showsPrintPanel = true
-        if let w = NSApp.keyWindow { op.runModal(for: w, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
     }
 
-    /// Mail HTML reduced to its text (entities kept), so printing never loads anything remote.
-    static func textOnly(_ html: String) -> String {
-        var s = html
-        for block in ["head", "style", "script", "title"] {
-            s = s.replacingOccurrences(of: "<\(block)[^>]*>[\\s\\S]*?</\(block)\\s*>", with: "", options: [.regularExpression, .caseInsensitive])
+    @MainActor
+    private final class PrintJob: NSObject, WKNavigationDelegate {
+        let web: WKWebView
+        let title: String
+        weak var window: NSWindow?
+        let done: () -> Void
+
+        init(title: String, window: NSWindow?, done: @escaping () -> Void) {
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            config.defaultWebpagePreferences.allowsContentJavaScript = false
+            let info = NSPrintInfo.shared
+            let width = info.paperSize.width - info.leftMargin - info.rightMargin
+            web = WKWebView(frame: NSRect(x: 0, y: 0, width: max(width, 400), height: 800), configuration: config)
+            self.title = title
+            self.window = window
+            self.done = done
+            super.init()
+            web.navigationDelegate = self
         }
-        s = s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-        s = s.replacingOccurrences(of: "<(br|/p|/div|/tr|/li|/h[1-6]|/blockquote)[^>]*>", with: "\n", options: [.regularExpression, .caseInsensitive])
-        s = s.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
-        s = s.replacingOccurrences(of: "\n[ \t]+", with: "\n", options: .regularExpression)
-        s = s.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
-        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        func start(_ html: String) { web.loadHTMLString(html, baseURL: nil) }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+            action.request.url?.absoluteString == "about:blank" ? .allow : .cancel
+        }
+
+        // The load event waits for the pictures, so they are on the page that prints.
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+            info.horizontalPagination = .fit
+            info.verticalPagination = .automatic
+            info.isVerticallyCentered = false
+            let op = webView.printOperation(with: info)
+            op.jobTitle = title
+            op.showsPrintPanel = true
+            op.showsProgressPanel = true
+            // An off-screen web view prints blank pages without a frame of its own.
+            op.view?.frame = webView.bounds
+            if let w = window ?? NSApp.keyWindow {
+                op.runModal(for: w, delegate: self, didRun: #selector(printed(_:success:contextInfo:)), contextInfo: nil)
+            } else {
+                op.run()
+                done()
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { done() }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { done() }
+
+        @objc func printed(_ op: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) { done() }
     }
 }

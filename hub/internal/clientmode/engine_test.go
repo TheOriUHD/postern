@@ -713,6 +713,8 @@ func TestProxyRouteTable(t *testing.T) {
 		{"GET", "/api/v1/folders", false},
 		{"POST", "/api/v1/folders", true},
 		{"PATCH", "/api/v1/folders/fld_1", true},
+		{"PUT", "/api/v1/folders/fld_1", true},
+		{"DELETE", "/api/v1/folders/fld_1", true},
 		{"GET", "/api/v1/threads", false},
 		{"GET", "/api/v1/threads/lookup", false},
 		{"POST", "/api/v1/commands", false},

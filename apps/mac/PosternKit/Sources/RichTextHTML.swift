@@ -42,6 +42,10 @@ public final class InlineImageAttachment: NSTextAttachment {
     public var width: Int?
     /// Still on its way to the Hub: sending waits for it.
     public var isUploading = false
+    /// The size the picture is shown at in the message (the img's width/height), read from the
+    /// HTML: a signature picture on the Hub (`/api/v1/uploads/<id>`) or a web picture keeps it.
+    public var htmlWidth: Int?
+    public var htmlHeight: Int?
     public var filename: String = "image.png"
     public var alt: String?
     public var altText: String { alt ?? (filename as NSString).deletingPathExtension }
@@ -184,8 +188,10 @@ public enum RichTextHTML {
     static func imageTag(_ a: InlineImageAttachment) -> String {
         let src: String
         if let cid = a.contentId { src = "cid:" + cid } else if let kept = a.src, isSafeImageSource(kept) { src = kept } else { return "" }
-        let width = a.width ?? (a.bounds.width > 0 ? Int(a.bounds.width.rounded()) : nil)
-        let size = width.map { #" width="\#($0)""# } ?? ""
+        let width = a.width ?? a.htmlWidth ?? (a.bounds.width > 0 ? Int(a.bounds.width.rounded()) : nil)
+        var size = width.map { #" width="\#($0)""# } ?? ""
+        // The height only with the width it was given with (a resized picture keeps its ratio).
+        if a.width == nil, a.htmlWidth != nil, let h = a.htmlHeight { size += #" height="\#(h)""# }
         return #"<img src="\#(escapeAttr(src))" alt="\#(escapeAttr(a.altText))"\#(size)>"#
     }
 
@@ -252,6 +258,25 @@ public enum RichTextHTML {
     /// Placeholder for each <img> while WebKit's importer reads the HTML; the caller swaps them
     /// for attachments (it knows which pictures it can show).
     public static func imagePlaceholder(_ n: Int) -> String { "\u{2063}IMG\(n)\u{2063}" }
+
+    /// The attributes (src, width, height, alt) of each <img>, in the order attributedString
+    /// lists their placeholders.
+    public static func imageAttributes(_ html: String) -> [[String: String]] {
+        html.matches(of: /(?i)<img\b[^>]*>/).map { m in
+            let tag = String(m.output)
+            var out: [String: String] = [:]
+            for name in ["src", "width", "height", "alt"] {
+                let re = try! Regex("(?i)\\s\(name)\\s*=\\s*\"([^\"]*)\"")
+                if let v = tag.firstMatch(of: re)?.output[1].substring { out[name] = unescapeAttr(String(v)) }
+            }
+            return out
+        }
+    }
+
+    static func unescapeAttr(_ s: String) -> String {
+        s.replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&amp;", with: "&")
+    }
 
     /// Reads HTML into editor text in the system font. Pictures become placeholders listed in
     /// `images` (their src values, in order). Runs on the main thread (WebKit importer).

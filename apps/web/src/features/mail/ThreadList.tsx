@@ -12,7 +12,7 @@ import { useConfirm } from "../../components/confirm";
 import { errorText } from "../../lib/errors";
 import { formatCount, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
-import { useThreadActions } from "./actions";
+import { useMarkAllRead, useThreadActions } from "./actions";
 import { EmptyView } from "./EmptyView";
 import { anchoredScrollTop, buildItems, withSearchSections, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, ROW_HEIGHT, rowRange, toggleSelection, viewTotal, type ListItem, type ScrollAnchor } from "./listModel";
 import { inboxSplitsOf, SaveSearchButton } from "./SavedSearches";
@@ -390,6 +390,17 @@ export function PhoneComposeButton() {
 
 const stableJoin = (xs: readonly string[]) => xs.join("\u0000");
 
+/** "Mark all as read" in the list header: every unread conversation of the list on screen, not only the loaded rows. */
+function MarkAllReadButton() {
+  const run = useMarkAllRead();
+  if (!run) return null;
+  return (
+    <IconButton size="sm" label={t("Mark all as read")} onClick={run}>
+      <MailOpen />
+    </IconButton>
+  );
+}
+
 export function ThreadList() {
   const mc = useMC();
   const route = useMailRoute();
@@ -698,6 +709,7 @@ export function ThreadList() {
               </span>
             )}
             <span className="grow" />
+            {ids.length > 0 && <MarkAllReadButton />}
             {route.view === "search" && <SaveSearchButton query={route.q ?? ""} />}
             <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
               <RefreshCw />

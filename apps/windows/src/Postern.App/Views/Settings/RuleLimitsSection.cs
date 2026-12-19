@@ -303,7 +303,7 @@ public sealed class RuleLimitsSection
         }
         catch
         {
-            // No list: only "Your Hub's time zone" and the saved one.
+            // No list: only "Your time zone (from your apps)" and the saved one.
         }
         set.Remove("Etc/UTC");
         set.Add("UTC");

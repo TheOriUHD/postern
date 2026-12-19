@@ -79,42 +79,106 @@ struct TimeList: View {
     }
 }
 
+/// Recent folders first, then every mailbox's folders (the conversations' own first; moving to
+/// another mailbox copies the mail there), searchable, and a new folder made on the spot.
 private struct MoveList: View {
     let model: MailModel
     let ids: Set<ID>
     @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    @State private var recents = FolderModel.readRecents()
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var busy = false
+
+    private var own: Set<ID> { Set(ids.compactMap(model.thread).flatMap(\.mailboxIds)) }
+
+    private var mailboxes: [Mailbox] {
+        let own = own
+        return model.store.mailboxes.filter { own.contains($0.id) } + model.store.mailboxes.filter { !own.contains($0.id) }
+    }
+
+    private var name: String { search.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
+        let own = own
+        let home = mailboxes.first
+        let recent = name.isEmpty ? FolderModel.recentTargets(recents, in: model.store.folders) : []
         List {
-            // A conversation moves within its own mailbox.
-            ForEach(model.store.mailboxes.filter { m in ids.compactMap(model.thread).contains { $0.mailboxIds.contains(m.id) } }) { mailbox in
-                Section(mailbox.email) {
-                    ForEach(model.store.folderTree(mailbox: mailbox.id), id: \.folder.id) { entry in
-                        let f = entry.folder
-                        if f.selectable && !f.hidden && ![.drafts, .sent, .all, .starred, .important].contains(f.role) {
-                            Button {
-                                model.move(ids, to: f)
-                                dismiss()
-                            } label: {
-                                Label(f.name, systemImage: symbol(f.role))
-                                    .padding(.leading, CGFloat(entry.depth) * 14)
-                            }
-                            .foregroundStyle(.primary)
+            if !recent.isEmpty {
+                Section("Recent") {
+                    ForEach(recent) { f in item(f, depth: 0, path: true, mailbox: model.store.mailboxes.count > 1) }
+                }
+            }
+            ForEach(mailboxes) { mailbox in
+                let entries = model.store.folderTree(mailbox: mailbox.id)
+                    .filter { FolderModel.isMoveTarget($0.folder) && (name.isEmpty || $0.folder.path.localizedCaseInsensitiveContains(name)) }
+                if !entries.isEmpty {
+                    Section(own.isEmpty || own.contains(mailbox.id) ? mailbox.email : String(localized: "\(mailbox.email) (copies the mail there)")) {
+                        ForEach(entries, id: \.folder.id) { entry in
+                            item(entry.folder, depth: name.isEmpty ? entry.depth : 0, path: !name.isEmpty, mailbox: false)
                         }
                     }
                 }
             }
+            if let home, !model.store.folders.contains(where: { $0.mailboxId == home.id && $0.parentId == nil && $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                Section {
+                    Button {
+                        if name.isEmpty { newName = ""; naming = true } else { create(name, in: home) }
+                    } label: {
+                        Label(name.isEmpty ? String(localized: "New Folder…") : String(localized: "New Folder “\(name)”"), systemImage: "folder.badge.plus")
+                    }
+                    .disabled(busy)
+                } footer: {
+                    if model.store.mailboxes.count > 1 { Text("In \(home.email)") }
+                }
+            }
         }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or create a folder")
         .navigationTitle("Move")
+        .alert("New Folder", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Create") { if let home { create(newName, in: home) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let home { Text("At the top level of \(home.email).") }
+        }
     }
 
-    private func symbol(_ role: FolderRole) -> String {
-        switch role {
-        case .inbox: "tray"
-        case .archive: "archivebox"
-        case .trash: "trash"
-        case .spam: "xmark.bin"
-        default: "folder"
+    private func item(_ f: Folder, depth: Int, path: Bool, mailbox: Bool) -> some View {
+        Button {
+            model.move(ids, to: f)
+            dismiss()
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(path ? f.path : f.name)
+                    if mailbox, let mb = model.store.mailbox(f.mailboxId) { Text(mb.email).font(.footnote).foregroundStyle(.secondary) }
+                }
+            } icon: {
+                Image(systemName: FolderSymbol.of(f.role)).foregroundStyle(f.color.map { Color(hex: $0) } ?? .accentColor)
+            }
+            .padding(.leading, CGFloat(depth) * 14)
+        }
+        .foregroundStyle(.primary)
+    }
+
+    private func create(_ raw: String, in mailbox: Mailbox) {
+        let n = raw.trimmingCharacters(in: .whitespaces)
+        if let problem = FolderModel.nameProblem(n) {
+            model.toasts.show(problem)
+            return
+        }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let f = try await model.store.createFolder(mailboxId: mailbox.id, name: n)
+                model.move(ids, to: f)
+                dismiss()
+            } catch {
+                model.toasts.show(String(localized: "Couldn't create the folder. \(error.localizedDescription)"))
+            }
         }
     }
 }

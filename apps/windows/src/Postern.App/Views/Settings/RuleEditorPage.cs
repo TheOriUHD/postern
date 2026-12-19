@@ -179,10 +179,13 @@ public sealed partial class RuleEditorPage : SettingsPage
             {
                 var res = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/{Uri.EscapeDataString(RuleModel.Str(saved, "id"))}/apply");
                 var matched = (long)(RuleModel.Num(res?["matched"]) ?? 0);
-                if (RuleModel.Bool(res, "simulated", false))
+                var newOnly = res?["notRun"] is JsonArray { Count: > 0 } ? " " + Loc.Get("RuleEditor_SomeNewOnly") : "";
+                if (RuleModel.Bool(res, "nothingToApply", false))
+                    Ctx.Toast(Loc.Get("RuleEditor_NothingToApply"));
+                else if (RuleModel.Bool(res, "simulated", false))
                     Ctx.Toast(Loc.Plural("RuleEditor_AppliedTest", matched));
                 else
-                    Ctx.Toast(Loc.Plural("RuleEditor_Applied", matched));
+                    Ctx.Toast(Loc.Plural("RuleEditor_Applied", matched) + newOnly);
             }
             else
             {

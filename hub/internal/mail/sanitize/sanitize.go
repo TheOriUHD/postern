@@ -34,6 +34,10 @@ type Options struct {
 	// CIDURL maps a Content-ID (without <>) to an attachment URL; false drops
 	// the reference.
 	CIDURL func(contentID string) (string, bool)
+	// LocalImage reports whether a relative URL (a path on the Hub, such as
+	// a signature picture's /api/v1/uploads/<id>) may stay as an <img src>.
+	// Nil drops every relative image URL.
+	LocalImage func(path string) bool
 }
 
 // Link is an <a href> that survived sanitizing (for phishing checks).
@@ -240,11 +244,16 @@ func (st *state) image(n *html.Node) bool {
 	norm := normalizeURL(src)
 	low := asciiLower(norm)
 	if isRemote(low) && st.isTracker(n, norm) {
-		st.remote = true
+		// Trackers are removed for good, whatever "Load images" says, so
+		// they don't count as remote content waiting to be loaded: mail
+		// whose only remote pictures are trackers has nothing to load.
 		st.trackers++
 		return false
 	}
 	u, ok := st.resourceURL(src)
+	if !ok && st.opt.LocalImage != nil && strings.HasPrefix(norm, "/") && !strings.HasPrefix(norm, "//") && st.opt.LocalImage(norm) {
+		u, ok = norm, true
+	}
 	if ok {
 		setAttr(n, "src", u)
 	} else {
@@ -305,11 +314,11 @@ func (st *state) resourceURL(raw string) (string, bool) {
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			return "", false
 		}
-		st.remote = true
 		if trackerHost(u) {
 			st.trackers++
 			return "", false
 		}
+		st.remote = true
 		if !st.opt.Remote || st.opt.ProxyURL == nil {
 			return "", false
 		}

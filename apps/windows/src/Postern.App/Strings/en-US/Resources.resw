@@ -1702,6 +1702,12 @@
     <value>{0} · Postern</value>
     <comment>Window title: message title, then the app name</comment>
   </data>
+  <data name="Compose_SignatureMenu" xml:space="preserve">
+    <value>Signature</value>
+  </data>
+  <data name="Compose_SignatureNone" xml:space="preserve">
+    <value>None</value>
+  </data>
   <data name="Conversation_ImagesHiddenDetail" xml:space="preserve">
     <value>They can tell the sender that you opened this message.</value>
   </data>
@@ -1939,6 +1945,27 @@
   <data name="HtmlEditor_WebAddress" xml:space="preserve">
     <value>Web address</value>
   </data>
+  <data name="HtmlEditor_AddPicture" xml:space="preserve">
+    <value>Add picture…</value>
+  </data>
+  <data name="HtmlEditor_AddPictureTip" xml:space="preserve">
+    <value>Add a logo or photo from this computer</value>
+  </data>
+  <data name="HtmlEditor_DrawSignature" xml:space="preserve">
+    <value>Draw signature…</value>
+  </data>
+  <data name="HtmlEditor_DrawSignatureTip" xml:space="preserve">
+    <value>Sign with a pen, your finger or the mouse</value>
+  </data>
+  <data name="HtmlEditor_RemovePicture" xml:space="preserve">
+    <value>Remove picture</value>
+  </data>
+  <data name="HtmlEditor_OnlyPictures" xml:space="preserve">
+    <value>Only pictures can go into a signature.</value>
+  </data>
+  <data name="HtmlEditor_PictureNotAdded" xml:space="preserve">
+    <value>The picture wasn't added. {0}</value>
+  </data>
   <data name="HubApi_Gateway" xml:space="preserve">
     <value>Your Hub is protected by an access gateway (Cloudflare Access) that turned this computer away. Whoever runs your Hub needs to check its service token.</value>
   </data>
@@ -2059,6 +2086,66 @@
   </data>
   <data name="Identities_WasDeleted" xml:space="preserve">
     <value>{0} was deleted.</value>
+  </data>
+  <data name="Identities_Signatures" xml:space="preserve">
+    <value>Signatures</value>
+  </data>
+  <data name="Identities_SignaturesDescription" xml:space="preserve">
+    <value>Make several, for example a long one for new mail and a short one for replies.</value>
+  </data>
+  <data name="Identities_AddSignature" xml:space="preserve">
+    <value>Add signature</value>
+  </data>
+  <data name="Identities_SignatureDefaultName" xml:space="preserve">
+    <value>Signature</value>
+  </data>
+  <data name="Identities_SignatureUnnamed" xml:space="preserve">
+    <value>Unnamed signature</value>
+  </data>
+  <data name="Identities_SignatureName" xml:space="preserve">
+    <value>Signature name</value>
+  </data>
+  <data name="Identities_DeleteSignature" xml:space="preserve">
+    <value>Delete signature {0}</value>
+  </data>
+  <data name="Identities_DeleteSignatureTip" xml:space="preserve">
+    <value>Delete signature</value>
+  </data>
+  <data name="Identities_NoSignatures" xml:space="preserve">
+    <value>No signatures yet.</value>
+  </data>
+  <data name="Identities_SaveSignatures" xml:space="preserve">
+    <value>Save signatures</value>
+  </data>
+  <data name="Identities_SignaturesSaved" xml:space="preserve">
+    <value>Signatures saved</value>
+  </data>
+  <data name="Identities_SignaturesNotSaved" xml:space="preserve">
+    <value>The signatures weren't saved. {0}</value>
+  </data>
+  <data name="Identities_MaxSignatures" xml:space="preserve">
+    <value>You can have up to 20 signatures per address.</value>
+  </data>
+  <data name="Identities_ForNew" xml:space="preserve">
+    <value>For new messages</value>
+  </data>
+  <data name="Identities_ForReplies" xml:space="preserve">
+    <value>For replies and forwards</value>
+  </data>
+  <data name="Identities_SignatureNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Identities_Placement" xml:space="preserve">
+    <value>In replies, put the signature</value>
+  </data>
+  <data name="Identities_PlacementDescription" xml:space="preserve">
+    <value>Below the quoted text is called bottom-posting.</value>
+  </data>
+  <data name="Identities_PlacementAbove" xml:space="preserve">
+    <value>Above the quoted text</value>
+  </data>
+  <data name="Identities_PlacementBelow" xml:space="preserve">
+    <value>Below the quoted text</value>
   </data>
   <data name="Key_Alt" xml:space="preserve">
     <value>Alt</value>
@@ -2687,6 +2774,12 @@
   </data>
   <data name="MailSelect_All" xml:space="preserve">
     <value>Select all</value>
+  </data>
+  <data name="MailList_MarkAllRead" xml:space="preserve">
+    <value>Mark all as read</value>
+  </data>
+  <data name="MailList_MarkedAllRead" xml:space="preserve">
+    <value>Marked all as read</value>
   </data>
   <data name="MailBulk_Selected" xml:space="preserve">
     <value>{0} selected</value>
@@ -4728,6 +4821,12 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="RuleEditor_Applied_Other" xml:space="preserve">
     <value>Rule saved and applied to {0} conversations you already have.</value>
   </data>
+  <data name="RuleEditor_NothingToApply" xml:space="preserve">
+    <value>Rule saved. Its actions run only on new mail, so mail you already have wasn't changed.</value>
+  </data>
+  <data name="RuleEditor_SomeNewOnly" xml:space="preserve">
+    <value>Some of its actions run only on new mail.</value>
+  </data>
   <data name="RuleEditor_AppliedTest_One" xml:space="preserve">
     <value>Rule saved. It's in Test, so nothing was changed: {0} conversation you already have matches.</value>
   </data>
@@ -5101,7 +5200,7 @@ Click to preview · right-click to save · drag to a folder</value>
     <value>Rules that send mail stop at these limits. The mail waits in the sending queue, and you get an alert.</value>
   </data>
   <data name="RuleLimits_HubZone" xml:space="preserve">
-    <value>Your Hub's time zone</value>
+    <value>Your time zone (from your apps)</value>
   </data>
   <data name="RuleLimits_Invalid" xml:space="preserve">
     <value>Use whole numbers of 1 or more.</value>
@@ -7308,5 +7407,266 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="Weekday_Wed" xml:space="preserve">
     <value>Wed</value>
+  </data>
+  <data name="SignaturePad_Title" xml:space="preserve">
+    <value>Draw your signature</value>
+  </data>
+  <data name="SignaturePad_Note" xml:space="preserve">
+    <value>Sign with a pen, your finger or the mouse. The paper isn't part of the picture.</value>
+  </data>
+  <data name="SignaturePad_SignHere" xml:space="preserve">
+    <value>Sign here</value>
+  </data>
+  <data name="SignaturePad_Area" xml:space="preserve">
+    <value>Signature drawing area</value>
+  </data>
+  <data name="SignaturePad_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="SignaturePad_UndoTip" xml:space="preserve">
+    <value>Take the last stroke away (Ctrl+Z)</value>
+  </data>
+  <data name="SignaturePad_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SignaturePad_UploadInstead" xml:space="preserve">
+    <value>Upload an image instead</value>
+  </data>
+  <data name="SignaturePad_Insert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="SignaturePad_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SignaturePad_Empty" xml:space="preserve">
+    <value>The signature is empty. Draw something first.</value>
+  </data>
+  <data name="SignaturePicture_HandwritingAlt" xml:space="preserve">
+    <value>Handwritten signature</value>
+  </data>
+  <data name="SignaturePicture_DefaultAlt" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="SignaturePicture_FileTooLarge" xml:space="preserve">
+    <value>This picture is larger than 20 MB. Choose a smaller one.</value>
+  </data>
+  <data name="SignaturePicture_TooLarge" xml:space="preserve">
+    <value>This picture is too large for a signature. Choose a smaller one.</value>
+  </data>
+  <data name="SignaturePicture_FileGone" xml:space="preserve">
+    <value>That file can't be found any more.</value>
+  </data>
+  <data name="SignaturePicture_Empty" xml:space="preserve">
+    <value>That picture is empty.</value>
+  </data>
+  <data name="SignaturePicture_CantRead" xml:space="preserve">
+    <value>This picture can't be read. Save it as PNG or JPEG and try again.</value>
+  </data>
+  <data name="Folder_ColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Folder_ColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Folder_ColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Folder_ColorAmber" xml:space="preserve">
+    <value>Amber</value>
+  </data>
+  <data name="Folder_ColorPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="Folder_ColorTeal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="Folder_ColorPink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="Folder_ColorViolet" xml:space="preserve">
+    <value>Violet</value>
+  </data>
+  <data name="Folder_NameEmpty" xml:space="preserve">
+    <value>Enter a folder name.</value>
+  </data>
+  <data name="Folder_NameTooLong" xml:space="preserve">
+    <value>That name is too long.</value>
+  </data>
+  <data name="Folder_NameSlash" xml:space="preserve">
+    <value>A folder name can't contain / or \.</value>
+  </data>
+  <data name="Folder_NameTaken" xml:space="preserve">
+    <value>There's already a folder with that name here.</value>
+  </data>
+  <data name="Folder_DeleteWhat" xml:space="preserve">
+    <value>“{0}” is deleted.</value>
+  </data>
+  <data name="Folder_DeleteWhatSub_One" xml:space="preserve">
+    <value>“{1}” and its {0} subfolder are deleted.</value>
+  </data>
+  <data name="Folder_DeleteWhatSub_Other" xml:space="preserve">
+    <value>“{1}” and its {0} subfolders are deleted.</value>
+  </data>
+  <data name="Folder_DeleteKeep" xml:space="preserve">
+    <value>Conversations keep their other labels and stay in All Mail.</value>
+  </data>
+  <data name="Folder_DeleteTrash" xml:space="preserve">
+    <value>Its mail moves to the trash.</value>
+  </data>
+  <data name="Folder_DeleteTitle" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="Folder_DeleteButton" xml:space="preserve">
+    <value>Delete folder</value>
+  </data>
+  <data name="Folder_Deleted" xml:space="preserve">
+    <value>Deleted “{0}”</value>
+  </data>
+  <data name="Folder_DeleteFailed" xml:space="preserve">
+    <value>Couldn't delete the folder. {0}</value>
+  </data>
+  <data name="Folder_MenuNewSubfolder" xml:space="preserve">
+    <value>New subfolder…</value>
+  </data>
+  <data name="Folder_MenuRename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="Folder_MenuMove" xml:space="preserve">
+    <value>Move to…</value>
+  </data>
+  <data name="Folder_MenuColor" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="Folder_NoColor" xml:space="preserve">
+    <value>No color</value>
+  </data>
+  <data name="Folder_AddFavorite" xml:space="preserve">
+    <value>Add to Favorites</value>
+  </data>
+  <data name="Folder_RemoveFavorite" xml:space="preserve">
+    <value>Remove from Favorites</value>
+  </data>
+  <data name="Folder_Hide" xml:space="preserve">
+    <value>Hide from sidebar</value>
+  </data>
+  <data name="Folder_Show" xml:space="preserve">
+    <value>Show in sidebar</value>
+  </data>
+  <data name="Folder_ShowHidden" xml:space="preserve">
+    <value>Show hidden folders</value>
+  </data>
+  <data name="Folder_MenuDelete" xml:space="preserve">
+    <value>Delete folder…</value>
+  </data>
+  <data name="Folder_MenuNewFolder" xml:space="preserve">
+    <value>New folder…</value>
+  </data>
+  <data name="Folder_MenuNewInInbox" xml:space="preserve">
+    <value>New folder in Inbox…</value>
+  </data>
+  <data name="Folder_AddInboxFavorite" xml:space="preserve">
+    <value>Add Inbox to Favorites</value>
+  </data>
+  <data name="Folder_RemoveInboxFavorite" xml:space="preserve">
+    <value>Remove Inbox from Favorites</value>
+  </data>
+  <data name="Folder_IsHidden" xml:space="preserve">
+    <value>“{0}” is hidden</value>
+  </data>
+  <data name="Folder_HiddenAutomation" xml:space="preserve">
+    <value>{0}, hidden</value>
+  </data>
+  <data name="Folder_ChangeFailed" xml:space="preserve">
+    <value>Couldn't change the folder. {0}</value>
+  </data>
+  <data name="Folder_CreateFailed" xml:space="preserve">
+    <value>Couldn't create the folder. {0}</value>
+  </data>
+  <data name="Folder_MoveFailed" xml:space="preserve">
+    <value>Couldn't move the folder. {0}</value>
+  </data>
+  <data name="Folder_Moved" xml:space="preserve">
+    <value>Moved “{0}” into {1}</value>
+  </data>
+  <data name="Folder_MovedTop" xml:space="preserve">
+    <value>Moved “{0}” to the top level</value>
+  </data>
+  <data name="Folder_Renamed" xml:space="preserve">
+    <value>Renamed to “{0}”</value>
+  </data>
+  <data name="Folder_Created" xml:space="preserve">
+    <value>Created “{0}”</value>
+  </data>
+  <data name="Folder_Inside" xml:space="preserve">
+    <value>Inside {0} in {1}.</value>
+  </data>
+  <data name="Folder_AtTop" xml:space="preserve">
+    <value>At the top level of {0}.</value>
+  </data>
+  <data name="Folder_RenameTitle" xml:space="preserve">
+    <value>Rename folder</value>
+  </data>
+  <data name="Folder_NewSubfolderTitle" xml:space="preserve">
+    <value>New subfolder</value>
+  </data>
+  <data name="Folder_NewFolderTitle" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="Folder_CreateButton" xml:space="preserve">
+    <value>Create folder</value>
+  </data>
+  <data name="Folder_RenameButton" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Folder_NameHeader" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Folder_MoveTitle" xml:space="preserve">
+    <value>Move “{0}” to…</value>
+  </data>
+  <data name="Folder_TopLevel" xml:space="preserve">
+    <value>Top level</value>
+  </data>
+  <data name="Folder_MoveButton" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="Folder_NoDestination" xml:space="preserve">
+    <value>There's nowhere else in this mailbox to put this folder.</value>
+  </data>
+  <data name="MovePick_Title" xml:space="preserve">
+    <value>Move to folder</value>
+  </data>
+  <data name="MovePick_TitleMany_One" xml:space="preserve">
+    <value>Move {0} conversation to a folder</value>
+  </data>
+  <data name="MovePick_TitleMany_Other" xml:space="preserve">
+    <value>Move {0} conversations to a folder</value>
+  </data>
+  <data name="MovePick_Placeholder" xml:space="preserve">
+    <value>Move to folder…</value>
+  </data>
+  <data name="MovePick_None" xml:space="preserve">
+    <value>No folder with that name</value>
+  </data>
+  <data name="MovePick_Recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="MovePick_CopiesThere" xml:space="preserve">
+    <value>{0} (copies the mail there)</value>
+  </data>
+  <data name="MovePick_NewFolderNamed" xml:space="preserve">
+    <value>New folder “{0}”</value>
+  </data>
+  <data name="MovePick_Search" xml:space="preserve">
+    <value>Search folders…</value>
+  </data>
+  <data name="MailAct_MovedAcross" xml:space="preserve">
+    <value>Moving to {0} in {1}. The originals go to the trash.</value>
+  </data>
+  <data name="MailDrop_Nest" xml:space="preserve">
+    <value>Move into {0}</value>
+  </data>
+  <data name="MailDrop_TopLevel" xml:space="preserve">
+    <value>Move to the top level</value>
   </data>
 </root>

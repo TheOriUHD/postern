@@ -2,8 +2,10 @@ package mail
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -48,7 +50,8 @@ func slugify(name string) string {
 
 // ─── identities ───
 
-const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order`
+const identityCols = `id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order,
+	signatures, signature_new, signature_reply, signature_placement`
 
 func scanIdentities(ctx context.Context, q querier, where string, args ...any) ([]mailapi.Identity, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+identityCols+` FROM mail_identities WHERE `+where+` ORDER BY sort_order, created_at`, args...)
@@ -59,9 +62,16 @@ func scanIdentities(ctx context.Context, q querier, where string, args ...any) (
 	out := []mailapi.Identity{}
 	for rows.Next() {
 		var i mailapi.Identity
-		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder); err != nil {
+		var sigs string
+		if err := rows.Scan(&i.ID, &i.MailboxID, &i.Email, &i.Name, &i.SignatureHTML, &i.ReplyTo, &i.IsDefault, &i.SortOrder,
+			&sigs, &i.SignatureNewID, &i.SignatureReplyID, &i.SignaturePlacement); err != nil {
 			return nil, err
 		}
+		legacy := sigs == ""
+		if !legacy && json.Unmarshal([]byte(sigs), &i.Signatures) != nil {
+			legacy = true
+		}
+		i.NormalizeSignatures(legacy)
 		out = append(out, i)
 	}
 	return out, rows.Err()
@@ -88,8 +98,13 @@ func cleanSignature(html string) string {
 	if strings.TrimSpace(html) == "" {
 		return ""
 	}
-	return sanitize.HTML(html, sanitize.Options{Remote: true, ProxyURL: func(u string) string { return u }}).HTML
+	return sanitize.HTML(html, sanitize.Options{Remote: true, ProxyURL: func(u string) string { return u },
+		LocalImage: signatureImageRe.MatchString}).HTML
 }
+
+// signatureImageRe matches a signature picture stored on the Hub (an upload
+// kept for signatures; sending makes it a cid: part).
+var signatureImageRe = regexp.MustCompile(`^/api/v1/uploads/` + ids.Upload + `_[0-9a-z]+$`)
 
 func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID string, in mailapi.Identity) (mailapi.Identity, error) {
 	if in.ID == "" {
@@ -105,9 +120,12 @@ func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID strin
 			return in, err
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo,
-		b2i(in.IsDefault), in.SortOrder, store.Now()); err != nil {
+	in.NormalizeSignatures(false)
+	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at,
+		signatures, signature_new, signature_reply, signature_placement)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo,
+		b2i(in.IsDefault), in.SortOrder, store.Now(), signaturesJSON(in.Signatures), in.SignatureNewID, in.SignatureReplyID,
+		in.SignaturePlacement); err != nil {
 		return in, err
 	}
 	return in, s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
@@ -139,7 +157,20 @@ type identityInput struct {
 	ReplyTo       *string `json:"replyTo"`
 	IsDefault     *bool   `json:"isDefault"`
 	SortOrder     *int    `json:"sortOrder"`
+	// Several signatures (replace the whole list), which one is for new
+	// mail and which for replies/forwards, and the placement in replies.
+	Signatures         *[]mailapi.Signature `json:"signatures"`
+	SignatureNewID     *string              `json:"signatureNewId"`
+	SignatureReplyID   *string              `json:"signatureReplyId"`
+	SignaturePlacement *string              `json:"signaturePlacement"`
 }
+
+const (
+	maxSignatures       = 20
+	maxSignatureNameLen = 60
+)
+
+var signatureIDRe = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
 func (in identityInput) apply(i *mailapi.Identity) error {
 	if in.Email != nil {
@@ -152,9 +183,74 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 	if in.Name != nil {
 		i.Name = strings.TrimSpace(*in.Name)
 	}
-	if in.SignatureHTML != nil {
-		i.SignatureHTML = cleanSignature(*in.SignatureHTML)
+	if in.Signatures != nil {
+		if len(*in.Signatures) > maxSignatures {
+			return httpx.BadRequest("An address can have at most %d signatures", maxSignatures)
+		}
+		seen := map[string]bool{}
+		list := make([]mailapi.Signature, 0, len(*in.Signatures))
+		for n, sg := range *in.Signatures {
+			if sg.ID == "" {
+				sg.ID = "sig_" + ids.Token(8)
+			}
+			sg.ID = strings.ToLower(sg.ID)
+			if !signatureIDRe.MatchString(sg.ID) || seen[sg.ID] {
+				return httpx.BadRequest("Invalid or repeated signature id %q", sg.ID)
+			}
+			seen[sg.ID] = true
+			sg.Name = strings.TrimSpace(sg.Name)
+			if sg.Name == "" {
+				sg.Name = "Signature " + strconv.Itoa(n+1)
+			}
+			if r := []rune(sg.Name); len(r) > maxSignatureNameLen {
+				sg.Name = string(r[:maxSignatureNameLen])
+			}
+			sg.HTML = cleanSignature(sg.HTML)
+			list = append(list, sg)
+		}
+		i.Signatures = list
+	} else if in.SignatureHTML != nil {
+		// An older client edits "the" signature: the one for new mail, or
+		// a first one used for new mail and replies.
+		html := cleanSignature(*in.SignatureHTML)
+		done := false
+		for k := range i.Signatures {
+			if i.Signatures[k].ID == i.SignatureNewID && i.SignatureNewID != "" {
+				i.Signatures[k].HTML, done = html, true
+			}
+		}
+		if !done && html != "" {
+			sg := mailapi.Signature{ID: "sig_main", Name: "Signature", HTML: html}
+			if _, taken := i.SignatureByID(sg.ID); taken {
+				sg.ID = "sig_" + ids.Token(8)
+			}
+			i.Signatures = append(i.Signatures, sg)
+			i.SignatureNewID = sg.ID
+			if i.SignatureReplyID == "" {
+				i.SignatureReplyID = sg.ID
+			}
+		}
 	}
+	if in.SignatureNewID != nil {
+		i.SignatureNewID = *in.SignatureNewID
+	}
+	if in.SignatureReplyID != nil {
+		i.SignatureReplyID = *in.SignatureReplyID
+	}
+	for _, ref := range []string{i.SignatureNewID, i.SignatureReplyID} {
+		if _, ok := i.SignatureByID(ref); ref != "" && !ok {
+			return httpx.BadRequest("There is no signature %q", ref)
+		}
+	}
+	if in.SignaturePlacement != nil {
+		switch *in.SignaturePlacement {
+		case mailapi.SignatureAbove, mailapi.SignatureBelow:
+			i.SignaturePlacement = *in.SignaturePlacement
+		default:
+			return httpx.BadRequest("signaturePlacement must be \"above\" or \"below\"")
+		}
+	}
+	i.NormalizeSignatures(false)
 	if in.ReplyTo != nil {
 		r := lower(*in.ReplyTo)
 		if r != "" && !validEmail(r) {
@@ -251,8 +347,10 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 				return err
 			}
 		}
-		if _, err := tx.Exec(`UPDATE mail_identities SET email = ?, name = ?, signature_html = ?, reply_to = ?, is_default = ?, sort_order = ?
-			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder, id.ID); err != nil {
+		if _, err := tx.Exec(`UPDATE mail_identities SET email = ?, name = ?, signature_html = ?, reply_to = ?, is_default = ?, sort_order = ?,
+			signatures = ?, signature_new = ?, signature_reply = ?, signature_placement = ?
+			WHERE id = ?`, id.Email, id.Name, id.SignatureHTML, id.ReplyTo, b2i(id.IsDefault), id.SortOrder,
+			signaturesJSON(id.Signatures), id.SignatureNewID, id.SignatureReplyID, id.SignaturePlacement, id.ID); err != nil {
 			return err
 		}
 		out = id
@@ -625,6 +723,7 @@ func (s *Service) hPatchTag(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+		oldName := t.Name
 		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 			t.Name = strings.TrimSpace(*in.Name)
 		}
@@ -637,7 +736,13 @@ func (s *Service) hPatchTag(w http.ResponseWriter, r *http.Request) error {
 		if in.SortOrder != nil {
 			t.SortOrder = *in.SortOrder
 		}
-		// The slug (and provider keyword) stays stable on rename.
+		// The slug (and the $MC_ keyword) stays stable on rename. Outlook
+		// categories are the tag's name: the messages get the new one.
+		if t.Name != oldName {
+			if err := s.renameTagRemotes(r.Context(), tx, p.UserID, t.ID, oldName, t.Name); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`UPDATE mail_tags SET name = ?, color = ?, sort_order = ? WHERE id = ?`, t.Name, t.Color, t.SortOrder, t.ID); err != nil {
 			return err
 		}
@@ -664,6 +769,17 @@ func (s *Service) hDeleteTag(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+		// The provider loses the tag too: its label or keyword comes off the
+		// messages (otherwise the next sync brings the tag back).
+		remotes, err := s.tagRemotes(r.Context(), tx, id)
+		if err != nil {
+			return err
+		}
+		for _, rr := range remotes {
+			if err := s.queueRemoteTag(r.Context(), tx, p.UserID, id, rr, false); err != nil {
+				return err
+			}
+		}
 		for _, q := range []string{`DELETE FROM mail_message_tags WHERE tag_id = ?`, `DELETE FROM mail_tag_remotes WHERE tag_id = ?`, `DELETE FROM mail_tags WHERE id = ?`} {
 			if _, err := tx.Exec(q, id); err != nil {
 				return err
@@ -678,6 +794,74 @@ func (s *Service) hDeleteTag(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.NoContent(w)
+}
+
+// tagRemote is how a tag appears in one mailbox (mail_tag_remotes).
+type tagRemoteRow struct{ mailboxID, kind, remote string }
+
+func (s *Service) tagRemotes(ctx context.Context, tx *store.Tx, tagID string) ([]tagRemoteRow, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT mailbox_id, kind, remote FROM mail_tag_remotes WHERE tag_id = ? ORDER BY mailbox_id`, tagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []tagRemoteRow
+	for rows.Next() {
+		var r tagRemoteRow
+		if err := rows.Scan(&r.mailboxID, &r.kind, &r.remote); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// queueRemoteTag adds (or removes) a tag's provider form on every message
+// of the mailbox that carries the tag.
+func (s *Service) queueRemoteTag(ctx context.Context, tx *store.Tx, userID, tagID string, r tagRemoteRow, add bool) error {
+	if r.remote == "" || (r.kind != "label" && r.kind != "keyword") {
+		return nil
+	}
+	mids, err := queryStrings(ctx, tx, `SELECT m.id FROM mail_message_tags mt JOIN mail_messages m ON m.id = mt.message_id
+		WHERE mt.tag_id = ? AND m.mailbox_id = ? AND m.deleting = 0 ORDER BY m.id`, tagID, r.mailboxID)
+	if err != nil || len(mids) == 0 {
+		return err
+	}
+	for _, ch := range chunks(mids, 500) {
+		op := pendingOp{payload: opPayload{Kind: opRemoteTag, MessageIDs: ch, Value: add, RemoteKind: r.kind, Remote: r.remote}}
+		if err := s.enqueueOps(ctx, tx, userID, r.mailboxID, ids.New("cmd"), []pendingOp{op}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renameTagRemotes pushes a tag rename where the provider form is the name
+// (Outlook categories): the messages lose the old category and get the new
+// one. $MC_ keywords keep the slug, so other apps' tags stay put; a Gmail
+// label or JMAP mailbox keeps its old name at the provider until folders
+// can be renamed there.
+func (s *Service) renameTagRemotes(ctx context.Context, tx *store.Tx, userID, tagID, oldName, newName string) error {
+	remotes, err := s.tagRemotes(ctx, tx, tagID)
+	if err != nil {
+		return err
+	}
+	for _, r := range remotes {
+		if r.kind != "keyword" || strings.HasPrefix(r.remote, "$") || r.remote != oldName {
+			continue
+		}
+		if err := s.queueRemoteTag(ctx, tx, userID, tagID, r, false); err != nil {
+			return err
+		}
+		next := tagRemoteRow{mailboxID: r.mailboxID, kind: r.kind, remote: newName}
+		if err := s.queueRemoteTag(ctx, tx, userID, tagID, next, true); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE mail_tag_remotes SET remote = ? WHERE tag_id = ? AND mailbox_id = ?`, newName, tagID, r.mailboxID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ─── folders ───
@@ -730,8 +914,11 @@ func (s *Service) hCreateFolder(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	in.Name = strings.TrimSpace(in.Name)
-	if in.MailboxID == "" || in.Name == "" || strings.ContainsAny(in.Name, "\r\n") {
+	if in.MailboxID == "" {
 		return httpx.BadRequest("mailboxId and name are required")
+	}
+	if err := validFolderName(in.Name); err != nil {
+		return err
 	}
 	ctx := r.Context()
 	w0, err := s.workerFor(ctx, p.UserID, in.MailboxID)
@@ -744,7 +931,18 @@ func (s *Service) hCreateFolder(w http.ResponseWriter, r *http.Request) error {
 		if err != nil || pf.MailboxID != in.MailboxID {
 			return httpx.NotFound("Parent folder")
 		}
+		if m, err := s.loadMailbox(ctx, s.d.Store.R, p.UserID, in.MailboxID); err == nil &&
+			!parentAllowed(pf.Role, s.capsOf(ctx, m).Labels || m.Provider == string(provider.KindGmail)) {
+			return httpx.BadRequest("Folders can't go inside this folder")
+		}
 		parentRemote = pf.RemoteID
+	}
+	if all, err := s.listFolderRows(ctx, s.d.Store.R, p.UserID, in.MailboxID); err == nil {
+		for _, o := range all {
+			if o.ParentRemoteID == parentRemote && strings.EqualFold(o.Name, in.Name) && (parentRemote != "" || o.Role == "custom") {
+				return httpx.Conflict("There's already a folder with that name here", nil)
+			}
+		}
 	}
 	var created provider.Folder
 	err = w0.do(ctx, func(a provider.Adapter, caps provider.Caps) error {
@@ -1016,4 +1214,12 @@ func (s *Service) existingByID(ctx context.Context, q querier, table, userID, id
 		return false, httpx.Conflict("This id is already in use", nil)
 	}
 	return true, nil
+}
+
+func signaturesJSON(l []mailapi.Signature) string {
+	if l == nil {
+		l = []mailapi.Signature{}
+	}
+	b, _ := json.Marshal(l)
+	return string(b)
 }

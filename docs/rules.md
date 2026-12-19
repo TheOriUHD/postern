@@ -26,6 +26,11 @@ phone are switched off.
 - Rules do not run again on mail you already have. To apply a rule's simple actions to existing
   mail, use **Save and apply to mail I already have** in the editor (see
   [below](#apply-a-rule-to-mail-you-already-have)).
+- A rule with an age in its query, such as `from:news older_than:30d`, also runs when mail
+  grows that old. The Hub checks every 10 minutes and handles each message once, from the
+  time you save the rule. Mail that was already that old is what **Save and apply to mail I
+  already have** is for. **Inbox tab** and **Notify me** don't apply to such mail. This needs
+  the Hub: in direct mode, age rules don't run.
 - A rule that needs the message text, an attachment name or an unusual header (see
   [Conditions](rules/conditions.md#conditions-that-need-the-message-text)) is decided a little
   later, after the Hub has fetched the message body. The editor says so under such a condition:
@@ -111,10 +116,21 @@ This example tags receipts from one shop and archives them.
 ### Apply a rule to mail you already have
 
 **Save and apply to mail I already have** saves the rule and runs it on the newest 10,000
-matching conversations you already have. Only the simple actions run: tag, mark as read, star,
-archive, move, Spam, Trash. Steps such as redirect, forward, reply, copy, capture, delete or
-calling a web address never run on old mail. A rule in Test mode only counts: "Rule saved. It's
-in Test, so nothing was changed: 12 conversations you already have match."
+matching conversations you already have. What runs:
+
+- the simple actions: tag, mark as read, star, archive, move, Spam, Trash;
+- the steps that only change your mailbox: Mark as unread, Remove star, Delete (to Trash) and
+  Copy to folder. They show in **Rule activity** with **Undo**, like on new mail. A message
+  that was already copied when it arrived isn't copied again.
+
+Steps that send mail or reach outside your mailbox never run on old mail: redirect, forward,
+reply, capture, delete for good, calling a web address and notifications. **Inbox tab** and
+**Notify me** don't either. When a rule has some of these, the message says "Some of its
+actions run only on new mail." When it has nothing else, nothing changes: "Rule saved. Its
+actions run only on new mail, so mail you already have wasn't changed."
+
+A rule in Test mode only counts: "Rule saved. It's in Test, so nothing was changed: 12
+conversations you already have match."
 
 ## How Postern keeps rule actions safe
 

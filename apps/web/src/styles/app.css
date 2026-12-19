@@ -356,6 +356,138 @@
   font-size: 13px;
 }
 
+/* Subfolders sit under their parent. */
+.mb-folders .nav-item[style*="--depth"] {
+  padding-left: calc(10px + var(--depth) * 14px);
+}
+
+/* A folder row: the link plus its "…" menu button, shown on hover, focus or while open. */
+.nav-row {
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+
+.nav-more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--hover);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 100ms ease;
+}
+
+.mb-head {
+  position: relative;
+}
+
+.nav-more svg {
+  width: 14px;
+  height: 14px;
+}
+
+.nav-more:hover,
+.nav-more.is-open {
+  color: var(--ink);
+}
+
+.nav-row:hover > .nav-more,
+.mb-head:hover > .nav-more,
+.nav-more:focus-visible,
+.nav-more.is-open {
+  opacity: 1;
+}
+
+/* The count makes room for the button. */
+.nav-row:hover > .nav-item .nav-count,
+.nav-row:has(> .nav-more.is-open) > .nav-item .nav-count,
+.nav-row:has(> .nav-more:focus-visible) > .nav-item .nav-count {
+  visibility: hidden;
+}
+
+/* Long names end before the button instead of under it. */
+.nav-row:hover > .nav-item,
+.nav-row:has(> .nav-more.is-open) > .nav-item {
+  padding-right: 30px;
+}
+
+.mb-head:hover,
+.mb-head:has(> .nav-more.is-open) {
+  padding-right: 30px;
+}
+
+.mb-head:hover > .nav-count,
+.mb-head:hover > .health,
+.mb-head:has(> .nav-more.is-open) > .nav-count {
+  visibility: hidden;
+}
+
+/* Hidden folders, while "Show hidden folders" is on. */
+.nav-row.is-hidden-folder .nav-label,
+.nav-row.is-hidden-folder .nav-icon {
+  opacity: 0.55;
+}
+
+/* Drag and drop: where a dragged conversation or folder would land. */
+.nav-item.is-drop-target,
+.nav-row.is-drop-target > .nav-item,
+.mb-head.is-drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.nav-row[draggable="true"] {
+  -webkit-user-drag: element;
+}
+
+.drag-chip {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dot-none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong, var(--muted));
+}
+
+.cmdk-meta {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+@media (pointer: coarse) {
+  /* No hover on touch screens: the menu button stays visible. */
+  .nav-more {
+    opacity: 1;
+    background: transparent;
+  }
+  .nav-row > .nav-item,
+  .mb-head {
+    padding-right: 34px;
+  }
+}
+
 .health {
   display: inline-flex;
   align-items: center;

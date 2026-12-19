@@ -38,8 +38,10 @@ notification) run only on the Hub, which handles the message when it is back.
 
 ### Steps on mail you already have
 
-**Save and apply to mail I already have** runs only Tag, Mark as read, Star, Archive, Move to
-folder, Move to Spam and Move to Trash. See
+**Save and apply to mail I already have** runs Tag, Mark as read, Star, Archive, Move to
+folder, Move to Spam and Move to Trash, and the steps Mark as unread, Remove star, Delete (to
+Trash) and Copy to folder. Steps that send, call a web address, notify, capture or delete for
+good run only on new mail. See
 [Apply a rule to mail you already have](../rules.md).
 
 ## The step menu

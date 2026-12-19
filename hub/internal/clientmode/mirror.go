@@ -46,6 +46,9 @@ var ownEntities = map[string]bool{
 var mailEntities = map[string]bool{
 	"mailbox": true, "identity": true, "space": true, "tag": true, "split": true,
 	"folderPref": true, "mark": true, "sender": true,
+	// folder: not stored; a structural change wakes the mailbox's sync
+	// (mail-core folderHint) so renames and deletes show up at once.
+	"folder": true,
 }
 
 // ownListKeys maps bootstrap array keys to client_mirror entities.
@@ -634,7 +637,7 @@ const defaultAccountSettings = `{"theme":"system","accent":"#3b6cf6","density":"
 	`"conversationView":true,"markReadOnOpen":"immediately","undoSendSeconds":10,"remoteImages":"known","splitInbox":false,` +
 	`"screener":false,"swipeLeft":"archive","swipeRight":"read","shortcuts":"default","customShortcuts":{},"notifyMode":"all",` +
 	`"quietHours":{"enabled":false,"start":"22:00","end":"07:00"},"notifyPreviewOnMobile":false,"defaultReply":"reply",` +
-	`"sendShortcut":"mod+enter","afterArchive":"next","language":"system","timeFormat":"system","aiEnabled":false,"hubMailCopy":"auto"}`
+	`"sendShortcut":"mod+enter","afterArchive":"next","language":"system","timeFormat":"system","aiEnabled":false,"hubMailCopy":"auto","timeZone":""}`
 
 const defaultDeviceSettings = `{"notifications":true,"sound":true,"cacheDays":90,"appLock":false}`
 

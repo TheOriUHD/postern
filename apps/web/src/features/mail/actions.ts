@@ -2,7 +2,7 @@ import type { CommandHandle } from "@postern/core";
 import type { ID } from "@postern/protocol";
 import { useMemo, useRef } from "react";
 import { toast } from "sonner";
-import { useSettings } from "../../app/hooks";
+import { useCollection, useHasCapability, useSettings } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { clearSelection, ui, useMailRoute } from "../../app/ui";
 import { errorText } from "../../lib/errors";
@@ -10,7 +10,8 @@ import { N_, plural, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 import { refocusMail } from "./focus";
 import { unsubscribeOutcome } from "../settings/subscriptionModel";
-import { afterRemoval } from "./listModel";
+import { rememberMoveTarget } from "./folderModel";
+import { afterRemoval, markAllReadPlan } from "./listModel";
 
 /**
  * One toast for the whole run of quick actions: archiving five conversations in a row shows the
@@ -196,7 +197,17 @@ export function useThreadActions() {
       move: (ids: ID[], folderId: ID) => {
         if (!ids.length) return;
         const folder = mc.store.get("folder", folderId);
+        rememberMoveTarget(folderId);
+        const across = !!folder && ids.some((id) => !(mc.store.get("thread", id)?.mailboxIds.includes(folder.mailboxId) ?? true));
         const h = mc.commands.move(ids, folderId);
+        if (across && folder) {
+          // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
+          dropUndo(h.id);
+          leave(ids);
+          const mailbox = mc.store.get("mailbox", folder.mailboxId);
+          note(t("Moving to {folder} in {mailbox}. The originals go to the trash.", { folder: folder.name, mailbox: mailbox?.email ?? "" }));
+          return;
+        }
         done(folder ? t("Moved to {folder}", { folder: folder.name }) : t("Moved"), [h], reopen(leave(ids)));
       },
       tag: (ids: ID[], tagId: ID, add?: boolean) => {
@@ -266,3 +277,32 @@ export function useThreadActions() {
 }
 
 export type ThreadActions = ReturnType<typeof useThreadActions>;
+
+/**
+ * "Mark all as read" for the list on screen (header button, command palette): every unread
+ * conversation of the list, not only the loaded rows. Null where the list doesn't offer it.
+ */
+export function useMarkAllRead(): (() => void) | null {
+  const mc = useMC();
+  const route = useMailRoute();
+  const folders = useCollection("folder");
+  const spaces = useCollection("space");
+  const viewCommand = useHasCapability("viewMarkAllRead");
+  if (!route.inMail) return null;
+  const plan = markAllReadPlan({
+    view: route.view,
+    split: route.split,
+    space: route.spaceId ?? undefined,
+    mailbox: route.mailbox,
+    viewCommand,
+    inboxFolders: [...folders.values()].filter((f) => f.role === "inbox"),
+    spaceMailboxIds: route.spaceId ? (spaces.get(route.spaceId)?.mailboxIds ?? null) : null,
+  });
+  if (!plan) return null;
+  return () => {
+    if (plan.kind === "folder") mc.commands.markFolderRead(plan.folderId);
+    else if (plan.kind === "folders") for (const id of plan.folderIds) mc.commands.markFolderRead(id);
+    else mc.commands.markViewRead(plan.query);
+    toast(t("Marked all as read"), { id: ACTION_TOAST });
+  };
+}

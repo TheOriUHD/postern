@@ -20,6 +20,8 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(TagList))]
 [JsonSerializable(typeof(Mailbox))]
 [JsonSerializable(typeof(Folder))]
+[JsonSerializable(typeof(FolderPref))]
+[JsonSerializable(typeof(DeleteFolderResult))]
 [JsonSerializable(typeof(Space))]
 [JsonSerializable(typeof(Tag))]
 [JsonSerializable(typeof(ThreadSummary))]
@@ -52,6 +54,9 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(SplitList))]
 [JsonSerializable(typeof(Split))]
 [JsonSerializable(typeof(AttachmentPage))]
+[JsonSerializable(typeof(UploadResult))]
+[JsonSerializable(typeof(Identity))]
+[JsonSerializable(typeof(IdentityList))]
 public sealed partial class PosternJsonContext : JsonSerializerContext;
 
 /// <summary>{"mailboxes":[…]} (GET /api/v1/mailboxes).</summary>

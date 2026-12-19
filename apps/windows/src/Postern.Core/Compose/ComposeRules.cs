@@ -117,6 +117,13 @@ public static partial class ComposeRules
         return current;
     }
 
+    /// <summary>
+    /// The same for whole identities: the signature that fits the message, the one for new mail or
+    /// the one for replies and forwards (<see cref="IdentitySignatures.SignatureFor"/>).
+    /// </summary>
+    public static string? SignatureAfterSwitch(string? current, bool removed, Models.Identity? previous, Models.Identity next, string? replyMode) =>
+        SignatureAfterSwitch(current, removed, previous is null ? null : IdentitySignatures.SignatureFor(previous, replyMode), IdentitySignatures.SignatureFor(next, replyMode));
+
     /// <summary>The window title: the subject, else what kind of message it is (web titleOf).</summary>
     public static string Title(string subject, string? replyMode, bool isReply) =>
         subject.Trim().Length > 0 ? subject.Trim() : replyMode == "forward" ? Loc.Get("Compose_TitleForward") : isReply ? Loc.Get("Compose_TitleReply") : Loc.Get("Compose_TitleNew");

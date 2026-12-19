@@ -165,13 +165,15 @@ The time is the time your provider received the message (for example IMAP's inte
 or the message's `Date` header when the provider does not report one.
 
 **Time zone.** The times are read in the time zone set under **Settings → Rules → Limits and
-storage → Time zone for “Time received”**. The default, **Your Hub's time zone**, is the time
-zone of the machine or container the Hub runs in.
+storage → Time zone for “Time received”**. The default, **Your time zone (from your apps)**, is
+the time zone your Postern apps report to the Hub when they start, so it follows you when you
+travel. Until an app has reported one, it is the time zone of the machine or container the Hub
+runs in.
 
 > [!IMPORTANT]
 > The Docker Compose setup runs the Hub in UTC unless you set `TZ` in `.env`. If your windows
-> seem shifted by some hours, pick your time zone in the rule settings (for example
-> `Europe/Berlin`). A desktop or mobile app that runs rules while the Hub is away uses its own
+> seem shifted by some hours before you opened an app, or you want a fixed zone, pick it in the
+> rule settings (for example `Europe/Berlin`). A desktop or mobile app that runs rules while the Hub is away uses its own
 > time zone.
 
 ### Is a reply

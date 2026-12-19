@@ -339,6 +339,28 @@ func (f *fakeGmail) serveAPI(w http.ResponseWriter, r *http.Request, p string, b
 			MessageListVisibility: req.MessageListVisibility, LabelListVisibility: req.LabelListVisibility}
 		f.labels = append(f.labels, l)
 		writeJSON(w, 200, l)
+	case strings.HasPrefix(p, "/labels/") && r.Method == http.MethodPatch:
+		id := strings.TrimPrefix(p, "/labels/")
+		var req apiLabel
+		_ = json.Unmarshal(body, &req)
+		for i := range f.labels {
+			if f.labels[i].ID == id {
+				f.labels[i].Name = req.Name
+				writeJSON(w, 200, f.labels[i])
+				return
+			}
+		}
+		writeJSON(w, 404, json.RawMessage(googleErr(404, "NOT_FOUND", "notFound", "Not Found")))
+	case strings.HasPrefix(p, "/labels/") && r.Method == http.MethodDelete:
+		id := strings.TrimPrefix(p, "/labels/")
+		for i := range f.labels {
+			if f.labels[i].ID == id {
+				f.labels = append(f.labels[:i], f.labels[i+1:]...)
+				w.WriteHeader(204)
+				return
+			}
+		}
+		writeJSON(w, 404, json.RawMessage(googleErr(404, "NOT_FOUND", "notFound", "Not Found")))
 	case strings.HasPrefix(p, "/labels/"):
 		id := strings.TrimPrefix(p, "/labels/")
 		for _, l := range f.labels {

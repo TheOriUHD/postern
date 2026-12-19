@@ -51,6 +51,8 @@ import {
   type ErrorCode,
   type Folder,
   type FolderPref,
+  type UpdateFolderRequest,
+  type DeleteFolderResult,
   type GoogleAppInput,
   type HubInfo,
   type ID,
@@ -85,6 +87,7 @@ import {
   type RuleActivity,
   type RuleActivityOutcome,
   type RuleActivityPage,
+  type RuleApplyResult,
   type RuleCustodyDetail,
   type RuleCustodyItem,
   type RuleCustodyKind,
@@ -124,6 +127,7 @@ import {
   type UpdateDraftRequest,
   type UpdateMailboxRequest,
   type UpdateSettingsRequest,
+  type SignaturePictureKind,
   type Upload,
   type User,
   type VaultMailbox,
@@ -338,6 +342,8 @@ export class ApiClient {
   private baseUrl: string;
   private authMode: AuthMode;
   private transport: Transport;
+  /** A transport was passed in (tests, the demo): not the browser's own requests. */
+  private readonly ownTransport: boolean;
   private timeoutMs: number;
   private getRetries: number;
   private edgeHeaders: EdgeHeaders | null;
@@ -349,6 +355,7 @@ export class ApiClient {
   private superseded = new WeakSet<ApiError>();
 
   constructor(opts: ApiClientOptions) {
+    this.ownTransport = !!opts.transport;
     this.baseUrl = (opts.baseUrl ?? "").replace(/\/+$/, "");
     this.client = opts.client;
     this.authMode = opts.auth ?? { kind: "cookie" };
@@ -435,6 +442,15 @@ export class ApiClient {
 
   get authKind(): AuthMode["kind"] {
     return this.authMode.kind;
+  }
+
+  /**
+   * Whether the page itself can load an API path such as `/api/v1/uploads/{id}` (an `<img src>`):
+   * a web app served by the Hub, signed in with its session cookie. Otherwise (a token, another
+   * origin, a stand-in transport like the demo's) fetch the file with `uploads.blob`.
+   */
+  get pathsLoadInPage(): boolean {
+    return !this.ownTransport && this.authMode.kind === "cookie" && this.baseUrl === "";
   }
 
   /** Absolute (or same-origin) URL for an API path, e.g. for <img src> or downloads. */
@@ -771,7 +787,11 @@ export class ApiClient {
   readonly folders = {
     list: () => this.get<{ folders: Folder[] }>("/folders"),
     create: (req: { mailboxId: ID; name: string; parentId?: ID }) => this.post<Folder>("/folders", req),
-    update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number }) => this.patch<Folder>(`/folders/${enc(id)}`, patch),
+    update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number; color?: string }) =>
+      this.patch<Folder>(`/folders/${enc(id)}`, patch),
+    /** Rename and/or move (parentId null = top level). IMAP folders come back with a new id. */
+    rename: (id: ID, req: UpdateFolderRequest) => this.put<Folder>(`/folders/${enc(id)}`, req),
+    remove: (id: ID) => this.del<DeleteFolderResult>(`/folders/${enc(id)}`),
   };
 
   /** Direct mode (control plane): folder favorite / hidden / order, written by folders.update. */
@@ -863,11 +883,16 @@ export class ApiClient {
   // ───────────────────────────── mail: compose ──
 
   readonly uploads = {
-    create: (file: Blob, opts: { filename?: string; inline?: boolean } = {}) => {
+    /**
+     * `signature`: a picture for a signature (PNG, JPEG or GIF). The Hub prepares it (see
+     * `SignaturePictureKind`) and answers the size to show it at in `width` / `height`.
+     */
+    create: (file: Blob, opts: { filename?: string; inline?: boolean; signature?: SignaturePictureKind } = {}) => {
       const form = new FormData();
       const name = opts.filename ?? (file as File).name ?? "file";
       form.append("file", file, name);
       if (opts.inline) form.append("inline", "1");
+      if (opts.signature) form.append("signature", opts.signature);
       return this.post<Upload>("/uploads", form, { timeoutMs: 300_000 });
     },
     url: (id: ID) => this.url(`/uploads/${enc(id)}`),
@@ -920,7 +945,7 @@ export class ApiClient {
     remove: (id: ID) => this.del(`/rules/${enc(id)}`),
     /** Test a (saved or unsaved) rule against existing and the newest 50 messages; changes nothing. */
     test: (req: RuleTestRequest, signal?: AbortSignal) => this.request<RuleTestResult>("POST", "/rules/test", { body: req, signal }),
-    apply: (id: ID) => this.post<{ matched: number; simulated?: boolean }>(`/rules/${enc(id)}/apply`),
+    apply: (id: ID) => this.post<RuleApplyResult>(`/rules/${enc(id)}/apply`),
     activity: (q: { ruleId?: ID; mailboxId?: ID; messageId?: ID; outcome?: RuleActivityOutcome[]; cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
       this.get<RuleActivityPage>("/rules/activity", { ...q, outcome: q.outcome?.join(",") }, { signal }),
     undo: (activityId: ID) => this.post<RuleActivity>(`/rules/activity/${enc(activityId)}/undo`),

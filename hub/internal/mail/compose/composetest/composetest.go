@@ -348,6 +348,9 @@ func (c *Core) AddMailbox(mailboxID, email string) {
 func (c *Core) AddIdentity(userID string, id mailapi.Identity) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// Like the real store: an identity without a signature list is one
+	// from before several signatures.
+	id.NormalizeSignatures(id.Signatures == nil)
 	c.identities[userID] = append(c.identities[userID], id)
 }
 

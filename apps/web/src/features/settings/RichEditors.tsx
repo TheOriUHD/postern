@@ -1,11 +1,17 @@
-import type { Identity, Template } from "@postern/protocol";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { ApiError } from "@postern/core";
+import { signaturePicturePath, type Identity, type Signature as SignatureItem, type SignaturePictureKind, type Template } from "@postern/protocol";
+import { ImagePlus, Plus, Signature, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { useMC } from "../../app/session";
-import { Dialog, Spinner } from "../../components/ui";
+import { cx, Dialog, Spinner } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { mapImageSources } from "../compose/draftHtml";
 import { FormatBar, MailEditor, type EditorHandle } from "../compose/Editor";
+import { MAX_SIGNATURES, newSignatureId, signaturePatch, signatureSettings, type SignatureSettings } from "../compose/signatures";
+import { isPictureFile, PictureFormatError, pictureAlt, pictureUrl, picturesLoadInPage, resolveSignaturePictures, signaturePictureHtml, uploadSignaturePicture } from "../compose/signaturePictures";
 import { errorMessage, savedToast } from "./common";
+import { SignaturePadDialog } from "./SignaturePad";
 
 type EditorProps = ComponentProps<typeof MailEditor>;
 
@@ -20,44 +26,294 @@ function plainEditorProps(props: Pick<EditorProps, "initialHTML" | "placeholder"
 
 /**
  * A picture file (a screenshot, a file from the computer) has no web address, and mail can't
- * carry it inside a signature or template: say so instead of silently doing nothing.
+ * carry it inside a template: say so instead of silently doing nothing. (Signatures take them:
+ * see `SignatureEditor`.)
  */
 function explainFiles(e: { preventDefault: () => void }, data: DataTransfer | null): void {
   if (!data?.files.length || data.types.includes("text/html")) return;
   // A dropped file would otherwise be opened by the browser in place of the app.
   e.preventDefault();
-  toast(t("Pictures from your computer can't go into a signature or template. Copy a picture from a web page instead."), { id: "editor-files" });
+  toast(t("Pictures from your computer can't go into a template. Copy a picture from a web page instead."), { id: "editor-files" });
 }
 
-export function SignatureEditor({ identity, onSave }: { identity: Identity; onSave: (html: string) => void }) {
+/** Words for a picture that didn't make it into the signature. */
+function pictureError(e: unknown): string {
+  if (e instanceof PictureFormatError) return t("This picture can't be read here. Try a PNG or JPEG file.");
+  if (e instanceof ApiError && (e.status === 413 || e.code === "too_large")) return t("This picture is too large for a signature. Try a smaller one.");
+  return errorMessage(e);
+}
+
+/**
+ * One signature's text, with pictures (added, pasted, dropped) and handwriting. `onChange` gets
+ * the HTML as it is stored (picture addresses as the Hub keeps them); `onReady` the same once
+ * the editor has read the signature (its own spelling of the same HTML: not a change).
+ */
+function SignatureBodyEditor({ initialHTML, onChange, onReady: ready, onBusy }: { initialHTML: string; onChange: (html: string) => void; onReady: (html: string) => void; onBusy: (busy: boolean) => void }) {
+  const mc = useMC();
   const ref = useRef<EditorHandle>(null);
-  const [dirty, setDirty] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(0);
+  const [drawing, setDrawing] = useState(false);
   const [, force] = useState(0);
-  useEffect(() => force((n) => n + 1), []);
-  // Closing the window with an unsaved signature asks first.
+  /** Where the page can't load a picture's address itself: address shown → address kept. */
+  const toStored = useRef(new Map<string, string>());
+  /** The caret was put somewhere in the signature. */
+  const placed = useRef(false);
+  const stored = useCallback(() => {
+    const html = mapImageSources(ref.current?.getHTML() ?? "", toStored.current);
+    return html === "<p></p>" ? "" : html;
+  }, []);
+  const busyRef = useRef(onBusy);
+  busyRef.current = onBusy;
+  useEffect(() => busyRef.current(uploading > 0), [uploading]);
+
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  /** The editor is ready: report the signature as stored, and show its pictures where the page can't load them itself. */
+  const onReady = () => {
+    force((n) => n + 1);
+    const html = stored();
+    ready(html);
+    void resolveSignaturePictures(mc, html).then((shown) => {
+      if (!live.current) return;
+      for (const [url, path] of shown) {
+        toStored.current.set(url, path);
+        ref.current?.replaceImageSrc(path, url);
+      }
+    });
+  };
+
+  /** Upload a picture as a signature picture and put it where the caret is. Rejects with words for a person. */
+  const addPicture = async (file: File, kind: SignaturePictureKind): Promise<void> => {
+    setUploading((n) => n + 1);
+    try {
+      const up = await uploadSignaturePicture(mc, file, kind);
+      const path = signaturePicturePath(up.id);
+      let src = path;
+      if (!picturesLoadInPage(mc)) {
+        src = await pictureUrl(mc, up.id);
+        toStored.current.set(src, path);
+      }
+      const alt = kind === "handwriting" ? t("Handwritten signature") : pictureAlt(file.name) || t("Picture");
+      const html = signaturePictureHtml(up, alt, src);
+      // Where the caret was put; a signature that was never clicked into gets it at the end.
+      if (placed.current) ref.current?.insertHTML(html);
+      else ref.current?.appendHTML(html);
+    } catch (e) {
+      throw new Error(pictureError(e), { cause: e });
+    } finally {
+      setUploading((n) => n - 1);
+    }
+  };
+
+  const addPictures = async (files: File[]) => {
+    const pictures = files.filter(isPictureFile);
+    if (pictures.length < files.length) toast(t("Only pictures can go into a signature."), { id: "editor-files" });
+    for (const f of pictures) {
+      try {
+        await addPicture(f, "picture");
+      } catch (e) {
+        toast.error(t("{name} wasn't added. {reason}", { name: f.name, reason: e instanceof Error ? e.message : "" }));
+      }
+    }
+  };
+
+  /** A pasted or dropped picture file (a screenshot, a logo from the computer) goes in as a signature picture. */
+  const takeFiles = (e: { preventDefault: () => void }, data: DataTransfer | null) => {
+    if (!data?.files.length || data.types.includes("text/html")) return;
+    // A dropped file would otherwise be opened by the browser in place of the app.
+    e.preventDefault();
+    void addPictures([...data.files]);
+  };
+
+  return (
+    <div
+      className="sig-editor"
+      onPaste={(e) => takeFiles(e, e.clipboardData)}
+      onDrop={(e) => takeFiles(e, e.dataTransfer)}
+      onFocus={(e) => {
+        if ((e.target as HTMLElement).closest(".editor-content")) placed.current = true;
+      }}
+    >
+      <div className="sig-toolbar">
+        <FormatBar editor={ref.current?.editor ?? null} />
+        <div className="sig-tools" role="group" aria-label={t("Pictures")}>
+          {uploading > 0 && <Spinner size={12} label={t("Adding the picture…")} />}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => fileRef.current?.click()}>
+            <ImagePlus aria-hidden /> {t("Add picture")}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDrawing(true)}>
+            <Signature aria-hidden /> {t("Draw signature")}
+          </button>
+        </div>
+      </div>
+      <MailEditor ref={ref} {...plainEditorProps({ initialHTML: initialHTML || "<p></p>", placeholder: t("Add a signature"), onChange: () => onChange(stored()) })} onReady={onReady} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          void addPictures(files);
+        }}
+      />
+      {drawing && <SignaturePadDialog onClose={() => setDrawing(false)} onPicture={(f) => addPicture(f, "handwriting")} />}
+    </div>
+  );
+}
+
+/**
+ * An address's signatures: several named ones, which is used for new messages and which for
+ * replies and forwards, and where it goes in a reply. Saved together with "Save signatures".
+ * An older Hub keeps one signature per address: then there is one, for everything.
+ */
+export function SignatureSettingsEditor({ identity, onSave }: { identity: Identity; onSave: (change: Partial<Identity>) => Promise<unknown> }) {
+  const hubHasList = identity.signatures !== undefined;
+  const [state, setState] = useState<SignatureSettings>(() => signatureSettings(identity));
+  const [baseline, setBaseline] = useState<SignatureSettings>(state);
+  const [selected, setSelected] = useState<string>(() => state.newId || state.signatures[0]?.id || "");
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const dirty = JSON.stringify(state) !== JSON.stringify(baseline);
+  const current = state.signatures.find((x) => x.id === selected) ?? null;
+  const idPrefix = `sig-${identity.id}`;
+
+  // Closing the window with unsaved signatures asks first.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  const setSig = (id: string, change: Partial<SignatureItem>) => setState((st) => ({ ...st, signatures: st.signatures.map((x) => (x.id === id ? { ...x, ...change } : x)) }));
+
+  const add = () => {
+    const id = newSignatureId();
+    const n = state.signatures.length + 1;
+    setState((st) => {
+      const first = st.signatures.length === 0;
+      // The first signature is used for everything, like the one signature before.
+      return { ...st, signatures: [...st.signatures, { id, name: t("Signature {n}", { n }), html: "" }], ...(first ? { newId: id, replyId: id } : {}) };
+    });
+    setSelected(id);
+  };
+
+  const remove = (id: string) => {
+    const rest = state.signatures.filter((x) => x.id !== id);
+    setState((st) => ({ ...st, signatures: rest, newId: st.newId === id ? "" : st.newId, replyId: st.replyId === id ? "" : st.replyId }));
+    setSelected(rest[0]?.id ?? "");
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await onSave(signaturePatch(state, hubHasList));
+      setBaseline(state);
+      savedToast(t("Signatures saved"));
+    } catch (e) {
+      toast.error(t("The signatures weren't saved. {reason}", { reason: errorMessage(e) }));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const options = (
+    <>
+      <option value="">{t("None")}</option>
+      {state.signatures.map((x) => (
+        <option key={x.id} value={x.id}>
+          {x.name.trim() || t("Signature")}
+        </option>
+      ))}
+    </>
+  );
+
   return (
-    <div className="sig-editor" onPaste={(e) => explainFiles(e, e.clipboardData)} onDrop={(e) => explainFiles(e, e.dataTransfer)}>
-      <FormatBar editor={ref.current?.editor ?? null} />
-      <MailEditor ref={ref} {...plainEditorProps({ initialHTML: identity.signatureHtml || "<p></p>", placeholder: t("Add a signature"), onChange: () => setDirty(true) })} />
+    <div className="sig-set">
+      {hubHasList && (
+        <div className="sig-list" role="tablist" aria-label={t("Signatures")}>
+          {state.signatures.map((x) => (
+            <button key={x.id} type="button" role="tab" aria-selected={x.id === selected} className={cx("sig-tab", x.id === selected && "is-active")} onClick={() => setSelected(x.id)}>
+              {x.name.trim() || t("Signature")}
+            </button>
+          ))}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={add} disabled={state.signatures.length >= MAX_SIGNATURES}>
+            <Plus aria-hidden /> {t("Add signature")}
+          </button>
+        </div>
+      )}
+      {current ? (
+        <div className="sig-one" role={hubHasList ? "tabpanel" : undefined}>
+          {hubHasList && (
+            <div className="sig-name-row">
+              <label className="sr-only" htmlFor={`${idPrefix}-name`}>
+                {t("Signature name")}
+              </label>
+              <input id={`${idPrefix}-name`} className="input input-sm" value={current.name} maxLength={60} onChange={(e) => setSig(current.id, { name: e.target.value })} placeholder={t("Signature name")} />
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => remove(current.id)}>
+                <Trash2 aria-hidden /> {t("Delete")}
+              </button>
+            </div>
+          )}
+          <SignatureBodyEditor
+            key={current.id}
+            initialHTML={current.html}
+            onChange={(html) => setSig(current.id, { html })}
+            onReady={(html) => {
+              // The editor's spelling of the same signature is not a change.
+              setSig(current.id, { html });
+              setBaseline((b) => ({ ...b, signatures: b.signatures.map((x) => (x.id === current.id && x.html === current.html ? { ...x, html } : x)) }));
+            }}
+            onBusy={setUploading}
+          />
+        </div>
+      ) : hubHasList ? (
+        <p className="hint">{t("No signatures yet.")}</p>
+      ) : (
+        <SignatureBodyEditor
+          key="new"
+          initialHTML=""
+          onChange={(html) => setState((st) => ({ ...st, signatures: [{ id: "sig_main", name: t("Signature"), html }], newId: "sig_main", replyId: "sig_main" }))}
+          onReady={() => undefined}
+          onBusy={setUploading}
+        />
+      )}
+      {hubHasList && state.signatures.length > 0 && (
+        <div className="sig-choices">
+          <div className="field">
+            <label htmlFor={`${idPrefix}-new`}>{t("For new messages")}</label>
+            <select id={`${idPrefix}-new`} className="select select-sm" value={state.newId} onChange={(e) => setState((st) => ({ ...st, newId: e.target.value }))}>
+              {options}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor={`${idPrefix}-reply`}>{t("For replies and forwards")}</label>
+            <select id={`${idPrefix}-reply`} className="select select-sm" value={state.replyId} onChange={(e) => setState((st) => ({ ...st, replyId: e.target.value }))}>
+              {options}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor={`${idPrefix}-place`}>{t("In replies, put the signature")}</label>
+            <select id={`${idPrefix}-place`} className="select select-sm" value={state.placement} onChange={(e) => setState((st) => ({ ...st, placement: e.target.value === "below" ? "below" : "above" }))}>
+              <option value="above">{t("Above the quoted text")}</option>
+              <option value="below">{t("Below the quoted text")}</option>
+            </select>
+          </div>
+        </div>
+      )}
       <div className="row-end sig-actions">
         {dirty && <span className="hint">{t("Not saved yet")}</span>}
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
-          disabled={!dirty}
-          onClick={() => {
-            const html = ref.current?.getHTML() ?? "";
-            onSave(html === "<p></p>" ? "" : html);
-            setDirty(false);
-          }}
-        >
-          {t("Save signature")}
+        <button type="button" className="btn btn-sm btn-primary" disabled={!dirty || uploading || saving} onClick={() => void save()}>
+          {saving ? <Spinner size={12} /> : null} {hubHasList ? t("Save signatures") : t("Save signature")}
         </button>
       </div>
     </div>

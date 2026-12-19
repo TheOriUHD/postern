@@ -54,6 +54,10 @@ func (s *Service) ApplyControl(ctx context.Context, userID, entity, op, id strin
 	if !del && op != "upsert" {
 		return fmt.Errorf("mail: mirror: unknown op %q", op)
 	}
+	if entity == entFolder {
+		s.folderHint(ctx, userID, del, id, data)
+		return nil
+	}
 	decode := func(dst any) error {
 		if err := json.Unmarshal(data, dst); err != nil {
 			return fmt.Errorf("mail: mirror %s %s: %w", entity, id, err)
@@ -123,7 +127,7 @@ func (s *Service) ApplyControl(ctx context.Context, userID, entity, op, id strin
 				return err
 			}
 			return s.writeFolderPref(ctx, tx, userID, &folderPrefRow{FolderID: id, MailboxID: fp.MailboxID, Favorite: fp.Favorite,
-				Hidden: fp.Hidden, SortOrder: fp.SortOrder})
+				Hidden: fp.Hidden, SortOrder: fp.SortOrder, Color: fp.Color})
 		case entMark:
 			var m *markRow
 			if del {
@@ -287,7 +291,7 @@ func (s *Service) ReplaceControl(ctx context.Context, userID string, snapshot ma
 			for _, fp := range list {
 				keep[fp.ID] = true
 				if err := s.writeFolderPref(ctx, tx, userID, &folderPrefRow{FolderID: fp.ID, MailboxID: fp.MailboxID,
-					Favorite: fp.Favorite, Hidden: fp.Hidden, SortOrder: fp.SortOrder}); err != nil {
+					Favorite: fp.Favorite, Hidden: fp.Hidden, SortOrder: fp.SortOrder, Color: fp.Color}); err != nil {
 					return err
 				}
 			}
@@ -380,11 +384,16 @@ func (s *Service) mirrorDelete(tx *store.Tx, userID, query, entity, id string) e
 }
 
 func (s *Service) mirrorIdentity(tx *store.Tx, userID string, in mailapi.Identity) error {
-	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mailbox_id = excluded.mailbox_id, email = excluded.email,
+	// A Hub feed from before several signatures has no "signatures".
+	in.NormalizeSignatures(in.Signatures == nil)
+	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at,
+		signatures, signature_new, signature_reply, signature_placement)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mailbox_id = excluded.mailbox_id, email = excluded.email,
 		name = excluded.name, signature_html = excluded.signature_html, reply_to = excluded.reply_to, is_default = excluded.is_default,
-		sort_order = excluded.sort_order WHERE user_id = excluded.user_id`,
-		in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo, b2i(in.IsDefault), in.SortOrder, store.Now()); err != nil {
+		sort_order = excluded.sort_order, signatures = excluded.signatures, signature_new = excluded.signature_new,
+		signature_reply = excluded.signature_reply, signature_placement = excluded.signature_placement WHERE user_id = excluded.user_id`,
+		in.ID, userID, in.MailboxID, in.Email, in.Name, in.SignatureHTML, in.ReplyTo, b2i(in.IsDefault), in.SortOrder, store.Now(),
+		signaturesJSON(in.Signatures), in.SignatureNewID, in.SignatureReplyID, in.SignaturePlacement); err != nil {
 		return err
 	}
 	return s.d.Changes.Upsert(tx, userID, entIdentity, in.ID, in)
@@ -537,4 +546,35 @@ func (s *Service) mirrorDeleteMailbox(ctx context.Context, userID, id string) er
 		return err
 	}
 	return s.deleteMailbox(ctx, m)
+}
+
+// folderHint handles a folder change from the Hub's feed. Folders are mail
+// plane (each engine lists them from the provider), so the Hub's copy is
+// not stored; but when the Hub shows a folder this engine doesn't have, or
+// one with another name or place, or one deleted that it still has, a
+// folder was created, renamed, moved or deleted (the Hub runs those): the
+// mailbox syncs now instead of at its next folder listing.
+func (s *Service) folderHint(ctx context.Context, userID string, del bool, id string, data json.RawMessage) {
+	local, err := s.loadFolder(ctx, s.d.Store.R, userID, id)
+	mailboxID := ""
+	switch {
+	case del:
+		if err != nil {
+			return
+		}
+		mailboxID = local.MailboxID
+	default:
+		var f Folder
+		if json.Unmarshal(data, &f) != nil || f.MailboxID == "" {
+			return
+		}
+		if err == nil && local.Path == f.Path && local.Name == f.Name && local.Role == f.Role {
+			return
+		}
+		mailboxID = f.MailboxID
+	}
+	if _, err := s.loadMailbox(ctx, s.d.Store.R, userID, mailboxID); err != nil {
+		return
+	}
+	s.getWorker(mailboxID, userID).wake()
 }

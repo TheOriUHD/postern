@@ -86,6 +86,7 @@ type FolderPref struct {
 	Favorite  bool   `json:"favorite"`
 	Hidden    bool   `json:"hidden"`
 	SortOrder int    `json:"sortOrder"`
+	Color     string `json:"color,omitempty"`
 }
 
 // ControlPlane is implemented by clientmode (it talks to the Hub). mail-core

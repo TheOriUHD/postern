@@ -117,9 +117,19 @@ public final class MailStore {
     public func load() async throws {
         try await bootstrap()
         loaded = true
-        if let doc = try? await api.settingsDocument() { noteDeviceSettings(doc.device) }
+        if let doc = try? await api.settingsDocument() {
+            noteDeviceSettings(doc.device)
+            await reportTimeZone(doc.account)
+        }
         await refreshCounts()
         if listens { startLive() } else { connection = .online }
+    }
+
+    /// Quiet hours and rule times are in the user's time zone: tells the Hub where this device
+    /// is when the account says otherwise. A failure is retried at the next start.
+    func reportTimeZone(_ account: SettingsAccount, zone: String = TimeZone.current.identifier) async {
+        guard !zone.isEmpty, account.timeZone != zone else { return }
+        _ = try? await api.updateSettings(.account(.timeZone, .of(zone)))
     }
 
     /// Back in front: a live connection that dropped meanwhile tries again now, not after its backoff
@@ -248,8 +258,7 @@ public final class MailStore {
                 folderIndex = FolderIndex(folders)
                 touchedMail = true
             case ("folder", _) where ch.isDelete:
-                folders.removeAll { $0.id == ch.id }
-                folderIndex = FolderIndex(folders)
+                forgetFolders([ch.id])
             case ("identity", .identity(let i)):
                 upsert(&identities, i)
                 identities.sort { $0.sortOrder < $1.sortOrder }
@@ -458,23 +467,47 @@ public final class MailStore {
     /// The thread a notification should open on this device: the Message-ID lookup finds this
     /// engine's own thread, waiting up to `wait` for it to sync; the notification's threadId is
     /// the fallback (packages/core resolveNotificationThread).
-    public func resolveThread(threadId: ID?, messageIdHeader: String?, wait: Duration = .seconds(4)) async -> ID? {
+    public func resolveThread(threadId: ID?, messageIdHeader: String?, wait: Duration = .seconds(4),
+                              onWait: (() -> Void)? = nil) async -> ID? {
         guard let header = messageIdHeader, !header.isEmpty else { return threadId }
         let deadline = ContinuousClock.now + wait
-        while true {
+        let tick = Duration.milliseconds(500)
+        var delay = tick
+        var changed = false
+        var waiting = false
+        let observer = observeThreads { _ in changed = true }
+        defer { unobserve(observer) }
+        while !Task.isCancelled {
+            changed = false
             do {
-                if let id = try await api.lookupThread(messageIdHeader: header) { return id }
-                return threadId
-            } catch let e as APIError {
-                // Not synced yet, or the engine is busy: try again until the deadline.
-                let st = e.status ?? 0
-                let waitable = st == 404 || st == 0 || (st >= 500 && st != 501)
-                if !waitable || ContinuousClock.now >= deadline { return threadId }
+                return try await api.lookupThread(messageIdHeader: header) ?? threadId
+            } catch is CancellationError {
+                return nil
+            } catch let error as APIError {
+                switch error {
+                case .transport, .server(404, _, _): break
+                case .server(let status, _, _) where (500...599).contains(status) && status != 501: break
+                default: return threadId
+                }
             } catch {
-                if ContinuousClock.now >= deadline { return threadId }
+                return threadId
             }
-            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return nil }
+            guard ContinuousClock.now < deadline else { return threadId }
+            if !waiting {
+                waiting = true
+                onWait?()
+            }
+            // A lookup miss wakes every mailbox. Back off during long waits, but check
+            // promptly when the feed reports a change. The feed may be offline on resume.
+            let next = min(ContinuousClock.now + delay, deadline)
+            repeat {
+                do { try await Task.sleep(until: min(next, .now + tick), clock: .continuous) }
+                catch { return nil }
+            } while !changed && ContinuousClock.now < next
+            if wait > .seconds(4) { delay = min(delay + tick, .seconds(4)) }
         }
+        return nil
     }
 
     // MARK: Drafts and outbox
@@ -511,6 +544,32 @@ public final class MailStore {
         upsert(&tags, tag)
         tags.sort { $0.sortOrder < $1.sortOrder }
     }
+
+    // MARK: Folders
+
+    /// Folders that went away (deleted, or renamed on IMAP where the id follows the name), so a
+    /// window showing one can find where it went (FolderModel.follow).
+    public private(set) var goneFolders: [ID: Folder] = [:]
+    /// The last rename or move made from this device: the folder on screen follows it.
+    public private(set) var lastFolderRename: FolderRename?
+
+    /// A folder the Hub just returned (created, renamed, moved, prefs).
+    public func noteFolder(_ f: Folder) {
+        goneFolders[f.id] = nil
+        upsert(&folders, f)
+        folderIndex = FolderIndex(folders)
+    }
+
+    /// Folders that no longer exist.
+    public func forgetFolders(_ ids: some Sequence<ID>) {
+        let gone = Set(ids)
+        guard !gone.isEmpty else { return }
+        for f in folders where gone.contains(f.id) { goneFolders[f.id] = f }
+        folders.removeAll { gone.contains($0.id) }
+        folderIndex = FolderIndex(folders)
+    }
+
+    public func noteFolderRename(_ r: FolderRename) { lastFolderRename = r }
 
     // MARK: Lookups
 

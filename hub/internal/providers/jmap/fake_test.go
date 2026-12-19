@@ -444,7 +444,56 @@ func (f *fakeJMAP) dispatch(name string, args map[string]json.RawMessage, id str
 			created[cid] = obj{"id": mid, "totalEmails": 0, "unreadEmails": 0, "totalThreads": 0, "unreadThreads": 0,
 				"myRights": obj{"mayReadItems": true}, "isSubscribed": true}
 		}
-		return []fakeResp{{name, obj{"accountId": acc, "newState": fmt.Sprint(f.mailboxState), "created": created, "notCreated": notCreated}, id}}
+		var update map[string]map[string]any
+		_ = json.Unmarshal(args["update"], &update)
+		updated, notUpdated := obj{}, obj{}
+		for mid, props := range update {
+			m := f.mailboxes[mid]
+			if m == nil {
+				notUpdated[mid] = obj{"type": "notFound"}
+				continue
+			}
+			if v, ok := props["name"].(string); ok {
+				m.Name = v
+			}
+			if v, ok := props["parentId"]; ok {
+				m.ParentID, _ = v.(string)
+			}
+			f.logMailbox(mid, "updated")
+			updated[mid] = nil
+		}
+		var destroy []string
+		_ = json.Unmarshal(args["destroy"], &destroy)
+		destroyed, notDestroyed := []string{}, obj{}
+		for _, mid := range destroy {
+			if f.mailboxes[mid] == nil {
+				notDestroyed[mid] = obj{"type": "notFound"}
+				continue
+			}
+			child := false
+			for _, o := range f.mailboxes {
+				if o.ParentID == mid {
+					child = true
+				}
+			}
+			if child {
+				notDestroyed[mid] = obj{"type": "mailboxHasChild"}
+				continue
+			}
+			for eid, e := range f.emails {
+				if e.MailboxIDs[mid] {
+					delete(e.MailboxIDs, mid)
+					if len(e.MailboxIDs) == 0 {
+						delete(f.emails, eid)
+					}
+				}
+			}
+			delete(f.mailboxes, mid)
+			f.logMailbox(mid, "destroyed")
+			destroyed = append(destroyed, mid)
+		}
+		return []fakeResp{{name, obj{"accountId": acc, "newState": fmt.Sprint(f.mailboxState), "created": created, "notCreated": notCreated,
+			"updated": updated, "notUpdated": notUpdated, "destroyed": destroyed, "notDestroyed": notDestroyed}, id}}
 	case "Email/query":
 		return []fakeResp{f.emailQuery(args, id)}
 	case "Email/get":
@@ -555,7 +604,8 @@ func (f *fakeJMAP) dispatch(name string, args map[string]json.RawMessage, id str
 
 func (f *fakeJMAP) emailQuery(args map[string]json.RawMessage, id string) fakeResp {
 	var filter struct {
-		After string `json:"after"`
+		After     string `json:"after"`
+		InMailbox string `json:"inMailbox"`
 	}
 	_ = json.Unmarshal(args["filter"], &filter)
 	var after time.Time
@@ -565,6 +615,9 @@ func (f *fakeJMAP) emailQuery(args map[string]json.RawMessage, id string) fakeRe
 	all := make([]*fEmail, 0, len(f.emails))
 	for _, e := range f.emails {
 		if !after.IsZero() && e.ReceivedAt.Before(after) {
+			continue
+		}
+		if filter.InMailbox != "" && !e.MailboxIDs[filter.InMailbox] {
 			continue
 		}
 		all = append(all, e)

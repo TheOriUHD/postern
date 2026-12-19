@@ -105,65 +105,161 @@ struct PickerSheet: View {
     }
 }
 
-/// Move To…: folders of the conversations' mailboxes, filterable by typing.
+/// Move To…: recent folders first, then every mailbox's folders (the conversations' own
+/// mailboxes first; moving to another one copies the mail there), filterable by typing, and a
+/// new folder made on the spot.
 private struct FolderPicker: View {
     let model: WindowModel
     let ids: Set<ID>
     let done: () -> Void
     @State private var filter = ""
-    @State private var selected: ID?
+    @State private var selected: String?
+    @State private var recents = FolderModel.readRecents()
+    @State private var busy = false
     @FocusState private var focused: Bool
 
-    private var folders: [(Folder, Int)] {
-        let mailboxes = Set(ids.compactMap { id in model.list.threads.first { $0.id == id } ?? model.detail?.thread }.flatMap(\.mailboxIds))
-        let excluded: Set<FolderRole> = [.drafts, .sent, .all, .starred, .important]
-        return model.store.mailboxes.filter { mailboxes.isEmpty || mailboxes.contains($0.id) }.flatMap { mb in
-            model.store.folderTree(mailbox: mb.id).filter { $0.folder.selectable && !excluded.contains($0.folder.role) }
-                .map { ($0.folder, $0.depth) }
-        }.filter { filter.isEmpty || $0.0.path.localizedCaseInsensitiveContains(filter) }
+    private static let newFolder = "#new"
+
+    private struct Row: Identifiable {
+        let id: String
+        let folder: Folder
+        let depth: Int
+    }
+
+    private var own: Set<ID> {
+        Set(ids.compactMap { id in model.list.threads.first { $0.id == id } ?? model.store.cachedThread(id) ?? model.detail?.thread }.flatMap(\.mailboxIds))
+    }
+
+    /// The conversations' own mailboxes first.
+    private var mailboxes: [Mailbox] {
+        let own = own
+        return model.store.mailboxes.filter { own.contains($0.id) } + model.store.mailboxes.filter { !own.contains($0.id) }
+    }
+
+    private var home: Mailbox? { mailboxes.first }
+
+    private func matches(_ f: Folder) -> Bool { filter.isEmpty || f.path.localizedCaseInsensitiveContains(filter) }
+
+    private var recentRows: [Row] {
+        guard filter.isEmpty else { return [] }
+        return FolderModel.recentTargets(recents, in: model.store.folders).map { Row(id: "recent:\($0.id)", folder: $0, depth: 0) }
+    }
+
+    private func rows(_ mb: Mailbox) -> [Row] {
+        model.store.folderTree(mailbox: mb.id).filter { FolderModel.isMoveTarget($0.folder) && matches($0.folder) }
+            .map { Row(id: $0.folder.id, folder: $0.folder, depth: filter.isEmpty ? $0.depth : 0) }
+    }
+
+    private var name: String { filter.trimmingCharacters(in: .whitespaces) }
+
+    private var offersNewFolder: Bool {
+        guard let home else { return false }
+        return !model.store.folders.contains { $0.mailboxId == home.id && $0.parentId == nil && $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 
     var body: some View {
+        let own = own
         VStack(alignment: .leading, spacing: 10) {
             Text("Move To").font(.headline)
             TextField("Filter folders", text: $filter)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
-                .onSubmit { if let f = folders.first?.0 { pick(f) } }
+                .onSubmit {
+                    if let f = (recentRows + mailboxes.flatMap(rows)).first?.folder { pick(f) } else if offersNewFolder { create() }
+                }
             List(selection: $selected) {
-                ForEach(folders, id: \.0.id) { f, depth in
-                    let mb = model.store.mailbox(f.mailboxId)
-                    HStack(spacing: 6) {
-                        Image(systemName: FolderLabel.symbol(f.role)).foregroundStyle(mb?.swiftColor ?? .secondary)
-                        Text(f.name)
-                        Spacer()
-                        if model.store.mailboxes.count > 1 { Text(mb?.title ?? "").font(.caption).foregroundStyle(.secondary) }
+                if !recentRows.isEmpty {
+                    Section("Recent") {
+                        ForEach(recentRows) { r in row(r, showMailbox: model.store.mailboxes.count > 1) }
                     }
-                    .padding(.leading, CGFloat(depth) * 14)
-                    .tag(f.id)
+                }
+                ForEach(mailboxes) { mb in
+                    let list = rows(mb)
+                    if !list.isEmpty {
+                        Section(own.isEmpty || own.contains(mb.id) ? mb.title : String(localized: "\(mb.title) (copies the mail there)")) {
+                            ForEach(list) { r in row(r, showMailbox: false) }
+                        }
+                    }
+                }
+                if offersNewFolder {
+                    Label {
+                        Text(name.isEmpty ? String(localized: "New Folder…") : String(localized: "New Folder “\(name)”"))
+                    } icon: {
+                        Image(systemName: "folder.badge.plus")
+                    }
+                    .tag(Self.newFolder)
                 }
             }
             .listStyle(.bordered)
-            .frame(height: 260)
-            .contextMenu(forSelectionType: ID.self) { _ in } primaryAction: { s in
-                if let id = s.first, let f = model.store.folder(id) { pick(f) }
+            .frame(height: 280)
+            .contextMenu(forSelectionType: String.self) { _ in } primaryAction: { s in
+                if let id = s.first { pick(id: id) }
             }
             HStack {
+                if busy { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("Cancel", role: .cancel, action: done).keyboardShortcut(.cancelAction)
-                Button("Move") { if let id = selected, let f = model.store.folder(id) { pick(f) } }
+                Button("Move") { if let selected { pick(id: selected) } }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(selected == nil)
+                    .disabled(selected == nil || busy)
             }
         }
         .padding(16)
-        .frame(width: 380)
+        .frame(width: 400)
         .onAppear { focused = true }
+    }
+
+    private func row(_ r: Row, showMailbox: Bool) -> some View {
+        let mb = model.store.mailbox(r.folder.mailboxId)
+        return HStack(spacing: 6) {
+            Image(systemName: FolderLabel.symbol(r.folder.role))
+                .foregroundStyle(r.folder.color.flatMap { Color(hex: $0) } ?? mb?.swiftColor ?? .secondary)
+            Text(filter.isEmpty && !r.id.hasPrefix("recent:") ? r.folder.name : r.folder.path)
+            Spacer()
+            if showMailbox { Text(mb?.title ?? "").font(.caption).foregroundStyle(.secondary) }
+        }
+        .padding(.leading, CGFloat(r.depth) * 14)
+        .tag(r.id)
+    }
+
+    private func pick(id: String) {
+        if id == Self.newFolder { create(); return }
+        let fid = id.hasPrefix("recent:") ? String(id.dropFirst(7)) : id
+        if let f = model.store.folder(fid) { pick(f) }
     }
 
     private func pick(_ f: Folder) {
         model.move(ids, to: f)
         done()
+    }
+
+    /// With a name typed: made at the top of the conversations' mailbox, and the mail moves in.
+    /// Without: the New Folder sheet asks for one.
+    private func create() {
+        guard let home, !busy else { return }
+        guard !name.isEmpty else {
+            let moving = ids
+            done()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                model.folderDialog = .create(mailboxId: home.id, parentId: nil, moving: moving)
+            }
+            return
+        }
+        if let problem = FolderModel.nameProblem(name) {
+            ToastCenter.shared.show(problem)
+            return
+        }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let f = try await model.createFolder(mailboxId: home.id, name: name, parentId: nil)
+                pick(f)
+            } catch {
+                ToastCenter.shared.show(String(localized: "Couldn't create the folder. \(error.localizedDescription)"))
+            }
+        }
     }
 }
 

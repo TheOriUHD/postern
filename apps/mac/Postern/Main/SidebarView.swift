@@ -6,6 +6,7 @@ import SwiftUI
 struct SidebarView: View {
     @Bindable var model: WindowModel
     @State private var expandedMailboxes: Set<ID> = []
+    @AppStorage(FolderPrefs.showHiddenKey) private var showHidden = false
 
     private var store: MailStore { model.store }
 
@@ -42,6 +43,14 @@ struct SidebarView: View {
                 AttachmentsSidebarEntry(model: model)
             }
 
+            let favorites = FolderModel.favorites(store.folders, mailboxes: store.mailboxes, showHidden: showHidden)
+            if !favorites.isEmpty {
+                Section("Favorites") {
+                    ForEach(favorites) { f in
+                        folderRow(f, mailboxName: store.mailboxes.count > 1)
+                    }
+                }
+            }
             SavedSearchesSection(model: model)
 
             if !store.spaces.isEmpty {
@@ -128,6 +137,24 @@ struct SidebarView: View {
     @ViewBuilder
     private func viewMenu(_ id: String) -> some View {
         Button("Open in New Tab") { model.openInNewTab(.view(id)) }
+        if id == "inbox" || (store.hub?.has("viewMarkAllRead") ?? false) && !["sent", "drafts"].contains(id) {
+            Button("Mark All as Read") { markAllRead(.view(id)) }
+                .disabled(SmartView.all.first { $0.id == id }?.counts == true && store.counts.unread(view: id) == 0)
+        }
+    }
+
+    @ViewBuilder
+    /// "Mark All as Read" on a list in the sidebar: the list, whether or not it is the one open.
+    private func markAllRead(_ item: SidebarItem) {
+        if model.sidebar == item { model.markAllRead(); return }
+        let q: ThreadQuery
+        switch item {
+        case .view(let v): q = ThreadQuery(view: v)
+        default: return
+        }
+        guard let commands = MarkAllRead.commands(for: q, viewCommand: store.hub?.has("viewMarkAllRead") ?? false,
+                                                  inboxFolders: store.folders.filter { $0.role == .inbox }, spaceMailboxIds: nil) else { return }
+        model.act(commands, label: String(localized: "Marked all as read"), undoable: false)
     }
 
     private var visibleViews: [SmartView] {
@@ -147,16 +174,16 @@ struct SidebarView: View {
         let label = MailboxLabel(mailbox: mb)
             .badge(store.counts.mailboxes[mb.id] ?? 0)
             .tag(SidebarItem.mailbox(mb.id))
-            .modifier(ThreadDropTarget(model: model) { ids in model.moveToInbox(ids) })
+            .modifier(ThreadDropTarget(model: model, action: { ids in model.moveToInbox(ids, of: mb) },
+                                       folderAction: { id in model.nest(folder: id, into: nil) }))
+            .contextMenu { MailboxFolderMenu(model: model, mailbox: mb) }
             .help(mb.status == .authError ? (mb.statusMessage ?? String(localized: "This mailbox needs you to sign in again on your Hub.")) : mb.email)
         if tree.isEmpty {
             label
         } else {
             DisclosureGroup(isExpanded: binding(for: mb.id)) {
                 OutlineGroup(tree, children: \.children) { node in
-                    FolderLabel(folder: node.folder)
-                        .tag(SidebarItem.folder(node.folder.id))
-                        .modifier(ThreadDropTarget(model: model) { ids in model.move(ids, to: node.folder) })
+                    folderRow(node.folder, mailboxName: false)
                 }
             } label: {
                 label
@@ -172,7 +199,24 @@ struct SidebarView: View {
 
     /// The mailbox's folders except its inbox (the mailbox row itself is the inbox).
     private func folderNodes(_ mailbox: ID) -> [FolderNode] {
-        FolderNode.build(store.folderTree(mailbox: mailbox).map(\.folder).filter { $0.role != .inbox && $0.selectable })
+        FolderNode.build(FolderModel.sidebarFolders(store.folders, mailbox: mailbox, showHidden: showHidden).map(\.folder))
+    }
+
+    /// A folder in the sidebar: its menu, conversations and folders dropped on it, and (the
+    /// user's own folders) dragged onto another folder to nest it.
+    @ViewBuilder
+    private func folderRow(_ f: Folder, mailboxName: Bool) -> some View {
+        let takesThreads = f.selectable && ![.drafts, .sent, .all, .starred, .important].contains(f.role)
+        let row = FolderLabel(folder: f, mailbox: mailboxName ? store.mailbox(f.mailboxId) : nil)
+            .tag(SidebarItem.folder(f.id))
+            .modifier(ThreadDropTarget(model: model, action: takesThreads ? { ids in model.move(ids, to: f) } : nil,
+                                       folderAction: FolderModel.canHoldFolders(f, mailbox: store.mailbox(f.mailboxId)) ? { id in model.nest(folder: id, into: f) } : nil))
+            .contextMenu { FolderMenu(model: model, folder: f) }
+        if FolderModel.isCustom(f) {
+            row.onDrag { NSItemProvider(object: SidebarDrag.folder(f.id).encoded as NSString) }
+        } else {
+            row
+        }
     }
 }
 
@@ -180,18 +224,28 @@ struct SidebarView: View {
 struct ThreadDropTarget: ViewModifier {
     let model: WindowModel
     let action: ((Set<ID>) -> Void)?
+    /// A folder dropped here (nests it); false when it can't go here.
+    let folderAction: ((ID) -> Bool)?
     @State private var targeted = false
 
-    init(model: WindowModel, action: ((Set<ID>) -> Void)?) {
+    init(model: WindowModel, action: ((Set<ID>) -> Void)?, folderAction: ((ID) -> Bool)? = nil) {
         self.model = model
         self.action = action
+        self.folderAction = folderAction
     }
 
     func body(content: Content) -> some View {
-        if let action {
+        if action != nil || folderAction != nil {
             content
                 .dropDestination(for: String.self) { items, _ in
-                    guard let ids = items.lazy.compactMap(ThreadDrag.decode).first else { return false }
+                    // A folder dragged onto a folder nests it; conversations come one per dragged
+                    // row (or several in one item, from older drags).
+                    let drags = items.compactMap(SidebarDrag.init)
+                    if let folder = drags.lazy.compactMap({ if case .folder(let id) = $0 { id } else { nil } }).first {
+                        return folderAction?(folder) ?? false
+                    }
+                    let ids = ThreadDrag.decode(items)
+                    guard !ids.isEmpty, let action else { return false }
                     action(ids)
                     return true
                 } isTargeted: { targeted = $0 }
@@ -249,15 +303,26 @@ struct MailboxLabel: View {
 
 struct FolderLabel: View {
     let folder: Folder
+    /// Shown after the name (Favorites, with more than one mailbox).
+    var mailbox: Mailbox?
 
     var body: some View {
-        Label(folder.name, systemImage: Self.symbol(folder.role))
-            .badge(showsCount ? folder.unreadCount : 0)
+        Label {
+            HStack(spacing: 4) {
+                Text(folder.name).lineLimit(1)
+                if let mailbox {
+                    Text(mailbox.title).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                }
+            }
+        } icon: {
+            Image(systemName: Self.symbol(folder.role))
+                .foregroundStyle(folder.color.flatMap { Color(hex: $0) } ?? mailbox?.swiftColor ?? Color.accentColor)
+        }
+        .badge(showsCount ? folder.unreadCount : 0)
+        .opacity(folder.hidden ? 0.55 : 1)
     }
 
-    private var showsCount: Bool {
-        ![.sent, .drafts, .trash, .spam, .all, .archive].contains(folder.role)
-    }
+    private var showsCount: Bool { folder.role.showsUnreadCount }
 
     static func symbol(_ role: FolderRole) -> String {
         switch role {

@@ -91,9 +91,7 @@ private struct IdentityEditor: View {
     var onChange: () async -> Void
     var onDelete: () -> Void
     @Environment(SettingsStore.self) private var store
-    @State private var signature = SettingsRichTextModel(html: "")
     @State private var action = SettingsAction()
-    @State private var savedNote = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -122,26 +120,144 @@ private struct IdentityEditor: View {
                 _ = try await store.api.updateIdentity(identity.id, replyTo: v)
                 await onChange()
             }
-            Text("Signature").font(.callout).foregroundStyle(.secondary)
-            SettingsRichTextEditor(model: signature, minHeight: 90)
-            HStack {
-                SettingsFieldError(message: action.error)
-                if savedNote { Label("Signature saved", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
-                Spacer()
-                Button("Revert") { signature.load(identity.signatureHtml) }.disabled(!signature.edited)
-                Button("Save Signature") {
-                    savedNote = false
-                    action.run(fallback: String(localized: "The signature wasn't saved. Try again.")) {
-                        let next = try await store.api.updateIdentity(identity.id, signatureHtml: signature.html)
-                        signature.load(next.signatureHtml)
-                        savedNote = true
-                    }
-                }
-                .disabled(!signature.edited || action.busy)
-            }
+            SignaturesEditor(identity: identity, onChange: onChange)
         }
         .padding(.vertical, 6)
-        .onAppear { signature.load(identity.signatureHtml) }
+    }
+}
+
+/// An address's signatures (Mail's Signatures pane): a list to add, rename and remove, the
+/// editor for the one picked, which one goes under new mail and which under replies and
+/// forwards, and whether it goes above or below the quoted text.
+private struct SignaturesEditor: View {
+    var identity: SettingsIdentity
+    var onChange: () async -> Void
+    @Environment(SettingsStore.self) private var store
+    @State private var set = SignatureSet(signatures: [], newId: "", replyId: "", placement: .above)
+    @State private var picked: String?
+    @State private var editor: SignatureEditorModel?
+    @State private var action = SettingsAction()
+    @State private var savedNote = false
+    @State private var dirty = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Signatures").font(.callout).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: 0) {
+                    List(selection: Binding(get: { picked }, set: { pick($0) })) {
+                        ForEach(set.signatures) { sig in
+                            Text(sig.name.isEmpty ? String(localized: "Signature") : sig.name)
+                                .lineLimit(1)
+                                .tag(sig.id)
+                        }
+                    }
+                    .listStyle(.bordered)
+                    .frame(width: 150, height: 150)
+                    HStack(spacing: 0) {
+                        Button { add() } label: { Image(systemName: "plus").frame(width: 22, height: 18) }
+                            .help("Add a signature")
+                            .disabled(set.signatures.count >= 20)
+                        Button { removePicked() } label: { Image(systemName: "minus").frame(width: 22, height: 18) }
+                            .help("Delete this signature")
+                            .disabled(picked == nil)
+                        Spacer()
+                    }
+                    .buttonStyle(.borderless)
+                    .padding(.top, 2)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    if let id = picked, let i = set.signatures.firstIndex(where: { $0.id == id }), let editor {
+                        TextField("Name", text: Binding(get: { set.signatures[i].name }, set: { set.signatures[i].name = $0; dirty = true }),
+                                  prompt: Text("Signature name"))
+                            .labelsHidden()
+                        SignatureEditorView(model: editor, minHeight: 110)
+                        if let e = editor.error { SettingsFieldError(message: e) }
+                    } else {
+                        Text("No signatures yet. Add one with +.")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 150)
+                    }
+                }
+            }
+            Picker("For new messages", selection: Binding(get: { set.newId }, set: { set.newId = $0; dirty = true })) {
+                Text("None").tag("")
+                ForEach(set.signatures) { s in Text(s.name).tag(s.id) }
+            }
+            Picker("For replies and forwards", selection: Binding(get: { set.replyId }, set: { set.replyId = $0; dirty = true })) {
+                Text("None").tag("")
+                ForEach(set.signatures) { s in Text(s.name).tag(s.id) }
+            }
+            Picker("In replies, put the signature", selection: Binding(get: { set.placement }, set: { set.placement = $0; dirty = true })) {
+                Text("Above the quoted text").tag(SignaturePlacement.above)
+                Text("Below the quoted text").tag(SignaturePlacement.below)
+            }
+            HStack {
+                SettingsFieldError(message: action.error)
+                if savedNote { Label("Signatures saved", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
+                Spacer()
+                Button("Revert") { reset(identity.signatureSet) }.disabled(!dirty)
+                Button("Save Signatures") { save() }
+                    .disabled(!dirty || action.busy || editor?.uploading == true)
+            }
+        }
+        .onAppear { reset(identity.signatureSet) }
+        .onChange(of: editor?.html) { _, html in
+            guard let html, let id = picked, let i = set.signatures.firstIndex(where: { $0.id == id }), set.signatures[i].html != html else { return }
+            set.signatures[i].html = html
+            dirty = true
+            savedNote = false
+        }
+    }
+
+    private func reset(_ next: SignatureSet) {
+        set = next
+        dirty = false
+        pick(next.signatures.first(where: { $0.id == next.newId })?.id ?? next.signatures.first?.id)
+    }
+
+    private func pick(_ id: String?) {
+        picked = id
+        let html = id.flatMap { id in set.signatures.first { $0.id == id }?.html } ?? ""
+        if let editor { editor.load(html) } else if id != nil {
+            editor = SignatureEditorModel(html: html, api: store.api, placeholder: String(localized: "Your name, role, phone…"))
+        }
+    }
+
+    private func add() {
+        var n = set.signatures.count + 1
+        let names = Set(set.signatures.map(\.name))
+        while names.contains(String(localized: "Signature \(n)")) { n += 1 }
+        let sig = Signature(id: Signature.newID(), name: String(localized: "Signature \(n)"), html: "")
+        set.signatures.append(sig)
+        if set.signatures.count == 1 { set.newId = sig.id; set.replyId = sig.id }
+        dirty = true
+        pick(sig.id)
+    }
+
+    private func removePicked() {
+        guard let id = picked else { return }
+        set.signatures.removeAll { $0.id == id }
+        if set.newId == id { set.newId = "" }
+        if set.replyId == id { set.replyId = "" }
+        dirty = true
+        pick(set.signatures.first?.id)
+    }
+
+    private func save() {
+        savedNote = false
+        for i in set.signatures.indices where set.signatures[i].name.trimmingCharacters(in: .whitespaces).isEmpty {
+            set.signatures[i].name = String(localized: "Signature \(i + 1)")
+        }
+        action.run(fallback: String(localized: "The signatures weren't saved. Try again.")) {
+            let next = try await store.api.updateSignatures(identity.id, set)
+            let keep = picked
+            set = next.signatureSet
+            dirty = false
+            pick(next.signatureSet.signatures.contains { $0.id == keep } ? keep : next.signatureSet.signatures.first?.id)
+            savedNote = true
+            await onChange()
+        }
     }
 }
 
@@ -689,7 +805,7 @@ private struct TemplateEditor: View {
     @State private var name = ""
     @State private var shortcut = ""
     @State private var subject = ""
-    @State private var body_ = SettingsRichTextModel(html: "")
+    @State private var body_: SignatureEditorModel?
     @State private var action = SettingsAction()
 
 
@@ -704,7 +820,7 @@ private struct TemplateEditor: View {
                 TextField("Subject", text: $subject, prompt: Text("Optional"))
             }
             .formStyle(.columns)
-            SettingsRichTextEditor(model: body_, minHeight: 200)
+            if let body_ { SignatureEditorView(model: body_, minHeight: 200) } else { Spacer(minLength: 200) }
             SettingsFieldError(message: action.error)
             HStack {
                 Spacer()
@@ -713,7 +829,7 @@ private struct TemplateEditor: View {
                     action.run(fallback: String(localized: "The template wasn't saved. Try again.")) {
                         _ = try await store.api.saveTemplate(id: template?.id, name: name.trimmingCharacters(in: .whitespaces),
                                                              shortcut: shortcut.hasPrefix(";") ? String(shortcut.dropFirst()) : shortcut,
-                                                             subject: subject.trimmingCharacters(in: .whitespaces), html: body_.html)
+                                                             subject: subject.trimmingCharacters(in: .whitespaces), html: body_?.html ?? "")
                         done(true)
                         dismiss()
                     }
@@ -728,7 +844,9 @@ private struct TemplateEditor: View {
             name = template?.name ?? ""
             shortcut = template?.shortcut ?? ""
             subject = template?.subject ?? ""
-            body_.load(template?.html ?? "")
+            if body_ == nil {
+                body_ = SignatureEditorModel(html: template?.html ?? "", api: store.api, placeholder: String(localized: "The text of the template"), pictures: false)
+            }
         }
     }
 }

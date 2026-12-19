@@ -13,6 +13,13 @@ enum ListDensity: String, CaseIterable, Identifiable {
         case .comfortable: "Comfortable"
         }
     }
+    /// The list follows the account's Density (Settings ▸ Appearance, shared with every app).
+    /// Its "Comfortable" is Standard here, unless View ▸ List Density picked the roomier
+    /// two-line rows on this Mac.
+    static func effective(account: String, local: ListDensity) -> ListDensity {
+        account == "compact" ? .compact : (local == .comfortable ? .comfortable : .standard)
+    }
+
     /// Snippet lines under the subject.
     var snippetLines: Int {
         switch self {
@@ -23,22 +30,26 @@ enum ListDensity: String, CaseIterable, Identifiable {
     }
 }
 
-/// Text dragged from the list: "postern:threads:<id>,<id>". The sidebar reads it on drop.
+/// List supplies one item per dragged row. Also accept older items containing several IDs.
 enum ThreadDrag {
     static let prefix = "postern:threads:"
-    static func encode(_ ids: Set<ID>) -> String { prefix + ids.sorted().joined(separator: ",") }
-    static func decode(_ s: String) -> Set<ID>? {
-        guard s.hasPrefix(prefix) else { return nil }
-        let ids = s.dropFirst(prefix.count).split(separator: ",").map(String.init)
-        return ids.isEmpty ? nil : Set(ids)
+    static func encode(_ id: ID) -> String { prefix + id }
+    static func decode(_ items: [String]) -> Set<ID> {
+        var ids = Set<ID>()
+        for item in items where item.hasPrefix(prefix) {
+            ids.formUnion(item.dropFirst(prefix.count).split(separator: ",").map(String.init))
+        }
+        return ids
     }
 }
 
 /// The middle column: conversations of the current place, newest first, paged as you scroll.
 struct ThreadListView: View {
     @Bindable var model: WindowModel
-    @AppStorage("listDensity") private var density: ListDensity = .standard
+    @AppStorage("listDensity") private var localDensity: ListDensity = .standard
     @AppStorage("listAvatars") private var avatars = false
+
+    private var density: ListDensity { .effective(account: model.store.settings.density, local: localDensity) }
 
     var body: some View {
         Group {
@@ -62,6 +73,10 @@ struct ThreadListView: View {
         .toolbar {
             // Over the list's trailing edge: the select menu, and while several conversations are
             // selected, the X that clears them in the same spot (web: the list header's select button).
+            ToolbarItem(placement: .primaryAction) {
+                Button { model.compose(.new()) } label: { Label("New Message", systemImage: "square.and.pencil") }
+                    .help("New Message (⌘N)")
+            }
             ToolbarItem(placement: .primaryAction) {
                 if !model.isLocalList {
                     SelectMenu(model: model)
@@ -144,12 +159,18 @@ struct ThreadListView: View {
             ThreadRow(thread: t, store: model.store, density: density, avatars: avatars, showMailbox: multipleMailboxes,
                       highlight: model.activeSearch)
                 .tag(t.id)
+                .overlay {
+                    if model.markingCursor == t.id {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2)
+                            .padding(.horizontal, -6)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .listRowSeparator(.visible)
                 .swipeActions(edge: .leading, allowsFullSwipe: true) { swipe(model.store.settings.swipeRight, t) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) { swipe(model.store.settings.swipeLeft, t) }
-                .onDrag {
-                    let ids = model.selection.contains(t.id) ? model.selection : [t.id]
-                    return NSItemProvider(object: ThreadDrag.encode(ids) as NSString)
+                .itemProvider {
+                    NSItemProvider(object: ThreadDrag.encode(t.id) as NSString)
                 }
                 .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                 .onAppear { model.visibleThreadIds.insert(t.id) }

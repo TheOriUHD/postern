@@ -1,7 +1,7 @@
 // Package phish computes user-facing security warnings for received mail:
 // display-name spoofing, lookalike sender domains, failed sender
-// authentication, links whose text and target disagree, and first-time
-// senders.
+// authentication, replies that go elsewhere, links whose text and target
+// disagree, and first-time senders.
 package phish
 
 import (
@@ -28,6 +28,7 @@ const (
 	KindLinkMismatch     = "link_mismatch"
 	KindAuthFailed       = "auth_failed"
 	KindFirstTimeSender  = "first_time_sender"
+	KindReplyToMismatch  = "reply_to_mismatch"
 )
 
 // Link is a hyperlink found in a message body.
@@ -65,6 +66,9 @@ func Check(in Input) []mailapi.SecurityWarning {
 		out = append(out, w)
 	}
 	if w, ok := authFailed(in.Headers); ok {
+		out = append(out, w)
+	}
+	if w, ok := replyToMismatch(fromEmail, fromDomain, in.ReplyTo, in.Headers, in.KnownDomains, in.MyDomains); ok {
 		out = append(out, w)
 	}
 	if w, ok := linkMismatch(in.Links); ok {
@@ -318,18 +322,7 @@ func authFailed(h textproto.MIMEHeader) (mailapi.SecurityWarning, bool) {
 	if h == nil {
 		return mailapi.SecurityWarning{}, false
 	}
-	res := map[string]map[string]bool{"spf": {}, "dkim": {}, "dmarc": {}}
-	for _, v := range h.Values("Authentication-Results") {
-		for _, m := range methodResult.FindAllStringSubmatch(v, -1) {
-			res[strings.ToLower(m[1])][strings.ToLower(m[2])] = true
-		}
-	}
-	for _, v := range h.Values("Received-Spf") {
-		f := strings.Fields(strings.ToLower(v))
-		if len(f) > 0 {
-			res["spf"][f[0]] = true
-		}
-	}
+	res := receiverAuthResults(h)
 	if res["dmarc"]["fail"] && !res["dmarc"]["pass"] {
 		return mailapi.SecurityWarning{
 			Kind:    KindAuthFailed,
@@ -345,6 +338,135 @@ func authFailed(h textproto.MIMEHeader) (mailapi.SecurityWarning, bool) {
 		}, true
 	}
 	return mailapi.SecurityWarning{}, false
+}
+
+// receiverAuthResults returns the SPF, DKIM and DMARC results that the
+// receiving provider recorded, per method the set of results it reported.
+//
+// Only the provider's own Authentication-Results count: the topmost header
+// (the last hop adds its header on top) and the headers directly below it
+// with the same authserv-id (setups where SPF, DKIM and DMARC each add their
+// own header). Anything further down came with the message and may be
+// forged by the sender, so a fake "dmarc=pass" can't cancel a real failure.
+// For each method the first header that reports it wins.
+func receiverAuthResults(h textproto.MIMEHeader) map[string]map[string]bool {
+	res := map[string]map[string]bool{"spf": {}, "dkim": {}, "dmarc": {}}
+	for _, v := range trustedAuthResults(h) {
+		found := map[string]map[string]bool{}
+		for _, m := range methodResult.FindAllStringSubmatch(v, -1) {
+			method := strings.ToLower(m[1])
+			if found[method] == nil {
+				found[method] = map[string]bool{}
+			}
+			found[method][strings.ToLower(m[2])] = true
+		}
+		for method, results := range found {
+			if len(res[method]) == 0 {
+				res[method] = results
+			}
+		}
+	}
+	// Received-SPF: only the topmost one, and only when the provider's
+	// Authentication-Results didn't already say.
+	if len(res["spf"]) == 0 {
+		if vals := h.Values("Received-Spf"); len(vals) > 0 {
+			if f := strings.Fields(strings.ToLower(vals[0])); len(f) > 0 {
+				res["spf"][f[0]] = true
+			}
+		}
+	}
+	return res
+}
+
+// trustedAuthResults returns the topmost Authentication-Results header and
+// the ones directly below it that carry the same authserv-id.
+func trustedAuthResults(h textproto.MIMEHeader) []string {
+	vals := h.Values("Authentication-Results")
+	if len(vals) == 0 {
+		return nil
+	}
+	id := authservID(vals[0])
+	out := []string{vals[0]}
+	for _, v := range vals[1:] {
+		if id == "" || authservID(v) != id {
+			break
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// authservID returns the authserv-id of an Authentication-Results value:
+// the host name before the first ";" (RFC 8601), lowercased.
+func authservID(v string) string {
+	head, _, _ := strings.Cut(v, ";")
+	if f := strings.Fields(strings.ToLower(head)); len(f) > 0 {
+		return strings.TrimSuffix(f[0], ".")
+	}
+	return ""
+}
+
+// ───────────────────────────────────────────────────── reply-to mismatch ──
+
+// replyToMismatch warns when replies would go to a different organisation
+// than the one the message claims to come from: the classic business email
+// compromise, a forged invoice from a supplier whose replies go to the
+// attacker's mailbox. Mailing lists and newsletters, people the user already
+// writes to, and no-reply senders (contact forms put the visitor in
+// Reply-To) don't warn.
+func replyToMismatch(fromEmail, fromDomain string, replyTo []core.Address, h textproto.MIMEHeader, known, mine []string) (mailapi.SecurityWarning, bool) {
+	if fromDomain == "" || len(replyTo) == 0 || bulk(h) || noReplySender(fromEmail) {
+		return mailapi.SecurityWarning{}, false
+	}
+	trusted := map[string]bool{}
+	for _, d := range append(append([]string{}, mine...), known...) {
+		if r := registrable(strings.ToLower(strings.TrimSpace(d))); r != "" {
+			trusted[r] = true
+		}
+	}
+	fromReg := registrable(fromDomain)
+	for _, a := range replyTo {
+		addr := strings.ToLower(strings.TrimSpace(a.Email))
+		d := domainOf(addr)
+		if d == "" || addr == fromEmail {
+			continue
+		}
+		r := registrable(d)
+		if r == fromReg || trusted[r] {
+			continue
+		}
+		return mailapi.SecurityWarning{
+			Kind:    KindReplyToMismatch,
+			Message: fmt.Sprintf("Replies to this message go to %s, not to the sender's address %s.", addr, fromEmail),
+		}, true
+	}
+	return mailapi.SecurityWarning{}, false
+}
+
+// bulk reports whether a message is list or newsletter mail, where a
+// different Reply-To is normal.
+func bulk(h textproto.MIMEHeader) bool {
+	if h == nil {
+		return false
+	}
+	if h.Get("List-Id") != "" || h.Get("List-Unsubscribe") != "" || h.Get("List-Post") != "" {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(h.Get("Precedence"))) {
+	case "bulk", "list", "junk":
+		return true
+	}
+	return false
+}
+
+var noReplyLocal = regexp.MustCompile(`^(no-?reply|do-?not-?reply|donotreply|noreply[-+.].*|no-?reply[-+.].*|mailer-daemon|wordpress|forms?|contact-?form)$`)
+
+func noReplySender(email string) bool {
+	i := strings.LastIndexByte(email, '@')
+	if i <= 0 {
+		return false
+	}
+	return noReplyLocal.MatchString(email[:i])
 }
 
 // ─────────────────────────────────────────────────────── link mismatch ──

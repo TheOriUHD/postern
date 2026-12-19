@@ -950,6 +950,33 @@ func TestCommandBatchReportsCursor(t *testing.T) {
 	}
 }
 
+func TestCheckMailWaitsForLastPage(t *testing.T) {
+	acct := gmailAccount("me@gmail.com")
+	e := newTestEnv(t, acct)
+	m := e.addMailbox(userA, acct)
+	e.sync(m.ID)
+	before := e.apiMailbox(m.ID)
+	e.clock.advance(time.Hour)
+	for i := 0; i <= syncBatchSize; i++ {
+		acct.Deliver("INBOX", msg(fmt.Sprintf("m%d@x", i), "Hi", addr("Ann", "ann@x.com"), e.clock.now().Add(time.Duration(i-syncBatchSize)*time.Second)))
+	}
+	acct.ExpireCursor() // Force a paginated re-list on an already live mailbox.
+	if resp, b := e.do("POST", "/api/v1/mailboxes/check", userA, nil); resp.StatusCode != 200 || !e.apiMailbox(m.ID).CheckPending {
+		t.Fatalf("check not queued: %d %s", resp.StatusCode, b)
+	}
+	w := e.s.getWorker(m.ID, userA)
+	if more, err := w.step(e.ctx); err != nil || !more {
+		t.Fatalf("first page: more=%v err=%v", more, err)
+	}
+	if first := e.apiMailbox(m.ID); first.LastSyncAt == before.LastSyncAt || !first.CheckPending || e.msgByHeader(userA, "m0@x") != nil {
+		t.Fatalf("after first page: lastSyncAt=%s, pending=%v, expected one more message", first.LastSyncAt, first.CheckPending)
+	}
+	e.sync(m.ID)
+	if e.apiMailbox(m.ID).CheckPending || e.msgByHeader(userA, "m0@x") == nil {
+		t.Fatal("check should finish with the last message available")
+	}
+}
+
 func TestCheckMailNow(t *testing.T) {
 	work, home := imapAccount("me@example.com"), imapAccount("me@home.test")
 	e := newTestEnv(t, work, home)

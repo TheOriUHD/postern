@@ -43,7 +43,15 @@ struct SettingsDecodingTests {
         #expect(d.account.sendShortcut == .modEnter)
         #expect(d.account.quietHours.start == "22:00")
         #expect(d.account.hubMailCopy == .auto)
+        #expect(d.account.timeZone == "")
         #expect(d.device.cacheDays == 90)
+    }
+
+    @Test func settingsTimeZone() throws {
+        let d = try decode(SettingsDocument.self, #"{"account":{"timeZone":"Europe/Berlin"},"device":{}}"#)
+        #expect(d.account.timeZone == "Europe/Berlin")
+        let p = SettingsPatch.account(.timeZone, .of("Asia/Tokyo"))
+        #expect(try object(p) == object(#"{"account":{"timeZone":"Asia/Tokyo"}}"#))
     }
 
     @Test func settingsUnknownValuesFallBack() throws {

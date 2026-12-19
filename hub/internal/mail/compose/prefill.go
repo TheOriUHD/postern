@@ -133,30 +133,37 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string, d
 		return nil, httpx.Internal(err)
 	}
 	sig := ""
+	below := false
 	if ident != nil {
 		id := ident.ID
 		in.IdentityID = &id
-		if strings.TrimSpace(ident.SignatureHTML) != "" {
-			sig = signatureBlock(ident.ID, ident.SignatureHTML)
+		// The signature for replies and forwards (it may differ from the
+		// one for new mail, or be none).
+		if strings.TrimSpace(ident.SignatureReplyHTML) != "" {
+			sig = signatureBlock(ident.ID, ident.SignatureReplyHTML)
+		} else {
+			// None: an empty marker, so sending adds no signature either.
+			sig = `<span data-mc-signature="none"></span>`
 		}
+		below = ident.SignaturePlacement == mailapi.SignatureBelow
 	}
 
 	quoted := originalHTML(content)
 	date := originalDate(content)
 	loc, zone := i18n.ForUser(ctx, s.d.Settings, s.d.Store.R, userID, dev)
-	in.HTML = quoteBlock(mode, loc, zone, sig, &msg, date, quoted)
+	in.HTML = quoteBlock(mode, loc, zone, sig, below, &msg, date, quoted)
 	return in, nil
 }
 
 // quoteBlock is the body a reply or forward starts with: an empty line, the
-// signature, then the quoted original ("On …, … wrote:") or the forwarded
+// signature (or, with below, after the quote), then the quoted original ("On …, … wrote:") or the forwarded
 // message with its header, in the user's language; dates in zone (nil keeps
 // the original's own zone).
-func quoteBlock(mode string, loc i18n.Locale, zone *time.Location, sig string, msg *mailapi.Message, date time.Time, quoted string) string {
+func quoteBlock(mode string, loc i18n.Locale, zone *time.Location, sig string, below bool, msg *mailapi.Message, date time.Time, quoted string) string {
 	tr := func(s string) string { return i18n.T(loc.Lang, s) }
 	var b strings.Builder
 	b.WriteString("<p><br></p>\n")
-	if sig != "" {
+	if sig != "" && !below {
 		b.WriteString(sig)
 		b.WriteString("\n")
 	}
@@ -186,6 +193,11 @@ func quoteBlock(mode string, loc i18n.Locale, zone *time.Location, sig string, m
 		b.WriteString(`<blockquote type="cite" style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">` + "\n")
 		b.WriteString(quoted)
 		b.WriteString("\n</blockquote>\n</div>")
+	}
+	if sig != "" && below {
+		// Bottom-posting: the signature goes under the quoted text.
+		b.WriteString("\n")
+		b.WriteString(sig)
 	}
 	return b.String()
 }

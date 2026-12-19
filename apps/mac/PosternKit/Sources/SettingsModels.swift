@@ -59,6 +59,9 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public var timeFormat: TimeFormat
     public var aiEnabled: Bool
     public var hubMailCopy: HubMailCopy
+    /// IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to the
+    /// device's zone when they start; quiet hours and rule times use it.
+    public var timeZone: String
 
     /// protocol DEFAULT_ACCOUNT_SETTINGS
     public static let defaults = SettingsAccount(
@@ -67,13 +70,14 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         swipeLeft: .archive, swipeRight: .read, shortcuts: .default, customShortcuts: [:], notifyMode: .all,
         quietHours: QuietHours(enabled: false, start: "22:00", end: "07:00"), notifyPreviewOnMobile: true,
         defaultReply: .reply, sendShortcut: .modEnter, afterArchive: .next, language: "system", timeFormat: .system,
-        aiEnabled: false, hubMailCopy: .auto)
+        aiEnabled: false, hubMailCopy: .auto, timeZone: "")
 
     public init(theme: Theme, accent: String, density: Density, readingPane: ReadingPane, conversationView: Bool,
                 markReadOnOpen: MarkRead, undoSendSeconds: Int, remoteImages: RemoteImages, splitInbox: Bool, screener: Bool,
                 swipeLeft: Swipe, swipeRight: Swipe, shortcuts: ShortcutMode, customShortcuts: [String: String], notifyMode: NotifyMode,
                 quietHours: QuietHours, notifyPreviewOnMobile: Bool, defaultReply: DefaultReply, sendShortcut: SendShortcut,
-                afterArchive: AfterArchive, language: String, timeFormat: TimeFormat, aiEnabled: Bool, hubMailCopy: HubMailCopy) {
+                afterArchive: AfterArchive, language: String, timeFormat: TimeFormat, aiEnabled: Bool, hubMailCopy: HubMailCopy,
+                timeZone: String = "") {
         self.theme = theme
         self.accent = accent
         self.density = density
@@ -98,12 +102,13 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         self.timeFormat = timeFormat
         self.aiEnabled = aiEnabled
         self.hubMailCopy = hubMailCopy
+        self.timeZone = timeZone
     }
 
     enum CodingKeys: String, CodingKey {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
-        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy
+        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
     }
 
     public init(from decoder: Decoder) throws {
@@ -133,6 +138,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         timeFormat = try c.lenient(.timeFormat, fallback: d.timeFormat)
         aiEnabled = try c.decodeIfPresent(Bool.self, forKey: .aiEnabled) ?? d.aiEnabled
         hubMailCopy = try c.lenient(.hubMailCopy, fallback: d.hubMailCopy)
+        timeZone = try c.decodeIfPresent(String.self, forKey: .timeZone) ?? d.timeZone
     }
 }
 
@@ -234,7 +240,7 @@ extension SettingsAccount {
     public enum CodingKeysPublic: String, Sendable {
         case theme, accent, density, readingPane, conversationView, markReadOnOpen, undoSendSeconds, remoteImages, splitInbox
         case screener, swipeLeft, swipeRight, shortcuts, customShortcuts, notifyMode, quietHours, notifyPreviewOnMobile
-        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy
+        case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
     }
 }
 
@@ -319,8 +325,29 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
     public var replyTo: String?
     public var isDefault: Bool
     public var sortOrder: Int
+    /// All signatures, which one is for new mail and which for replies, and the placement.
+    public var signatureSet: SignatureSet
 
-    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder }
+    enum CodingKeys: String, CodingKey {
+        case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder
+        case signatures, signatureNewId, signatureReplyId, signaturePlacement
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(mailboxId, forKey: .mailboxId)
+        try c.encode(email, forKey: .email)
+        try c.encode(name, forKey: .name)
+        try c.encode(signatureHtml, forKey: .signatureHtml)
+        try c.encodeIfPresent(replyTo, forKey: .replyTo)
+        try c.encode(isDefault, forKey: .isDefault)
+        try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(signatureSet.signatures, forKey: .signatures)
+        try c.encode(signatureSet.newId, forKey: .signatureNewId)
+        try c.encode(signatureSet.replyId, forKey: .signatureReplyId)
+        try c.encode(signatureSet.placement, forKey: .signaturePlacement)
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -332,6 +359,9 @@ public struct SettingsIdentity: Codable, Sendable, Hashable, Identifiable {
         replyTo = try c.decodeIfPresent(String.self, forKey: .replyTo).flatMap { $0.isEmpty ? nil : $0 }
         isDefault = try c.bool(.isDefault)
         sortOrder = try c.int(.sortOrder)
+        signatureSet = SignatureSet(decoding: try c.decodeIfPresent([Signature].self, forKey: .signatures),
+                                    newId: try c.string(.signatureNewId), replyId: try c.string(.signatureReplyId),
+                                    placement: try c.string(.signaturePlacement), legacyHTML: signatureHtml)
     }
 }
 

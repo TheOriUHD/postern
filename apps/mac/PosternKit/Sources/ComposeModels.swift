@@ -13,10 +13,33 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
     public var replyTo: String?
     public var isDefault: Bool
     public var sortOrder: Int
+    /// All signatures, which one is for new mail and which for replies, and the placement.
+    public var signatureSet: SignatureSet
 
-    enum CodingKeys: String, CodingKey { case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder }
+    enum CodingKeys: String, CodingKey {
+        case id, mailboxId, email, name, signatureHtml, replyTo, isDefault, sortOrder
+        case signatures, signatureNewId, signatureReplyId, signaturePlacement
+    }
 
-    public init(id: ID, mailboxId: ID, email: String, name: String, signatureHtml: String = "", replyTo: String? = nil, isDefault: Bool = false, sortOrder: Int = 0) {
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(mailboxId, forKey: .mailboxId)
+        try c.encode(email, forKey: .email)
+        try c.encode(name, forKey: .name)
+        try c.encode(signatureHtml, forKey: .signatureHtml)
+        try c.encodeIfPresent(replyTo, forKey: .replyTo)
+        try c.encode(isDefault, forKey: .isDefault)
+        try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(signatureSet.signatures, forKey: .signatures)
+        try c.encode(signatureSet.newId, forKey: .signatureNewId)
+        try c.encode(signatureSet.replyId, forKey: .signatureReplyId)
+        try c.encode(signatureSet.placement, forKey: .signaturePlacement)
+    }
+
+    public init(id: ID, mailboxId: ID, email: String, name: String, signatureHtml: String = "", replyTo: String? = nil, isDefault: Bool = false, sortOrder: Int = 0,
+                signatureSet: SignatureSet? = nil) {
+        self.signatureSet = signatureSet ?? SignatureSet(decoding: nil, newId: "", replyId: "", placement: "", legacyHTML: signatureHtml)
         self.id = id
         self.mailboxId = mailboxId
         self.email = email
@@ -37,6 +60,9 @@ public struct Identity: Codable, Sendable, Hashable, Identifiable {
         replyTo = try c.decodeIfPresent(String.self, forKey: .replyTo).flatMap { $0.isEmpty ? nil : $0 }
         isDefault = try c.bool(.isDefault)
         sortOrder = try c.int(.sortOrder)
+        signatureSet = SignatureSet(decoding: try c.decodeIfPresent([Signature].self, forKey: .signatures),
+                                    newId: try c.string(.signatureNewId), replyId: try c.string(.signatureReplyId),
+                                    placement: try c.string(.signaturePlacement), legacyHTML: signatureHtml)
     }
 
     public var address: Address { Address(name: name.isEmpty ? nil : name, email: email) }
@@ -51,10 +77,15 @@ public struct Upload: Codable, Sendable, Hashable, Identifiable {
     public var contentType: String
     public var size: Int64
     public var contentId: String?
+    /// Signature pictures: the size to show it at (the bitmap may be up to twice as large).
+    public var width: Int?
+    public var height: Int?
 
-    enum CodingKeys: String, CodingKey { case id, filename, contentType, size, contentId }
+    enum CodingKeys: String, CodingKey { case id, filename, contentType, size, contentId, width, height }
 
-    public init(id: ID, filename: String, contentType: String, size: Int64, contentId: String? = nil) {
+    public init(id: ID, filename: String, contentType: String, size: Int64, contentId: String? = nil, width: Int? = nil, height: Int? = nil) {
+        self.width = width
+        self.height = height
         self.id = id
         self.filename = filename
         self.contentType = contentType
@@ -69,6 +100,8 @@ public struct Upload: Codable, Sendable, Hashable, Identifiable {
         contentType = try c.string(.contentType, default: "application/octet-stream")
         size = Int64(try c.int(.size))
         contentId = try c.decodeIfPresent(String.self, forKey: .contentId).flatMap { $0.isEmpty ? nil : $0 }
+        width = try c.decodeIfPresent(Int.self, forKey: .width).flatMap { $0 > 0 ? $0 : nil }
+        height = try c.decodeIfPresent(Int.self, forKey: .height).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

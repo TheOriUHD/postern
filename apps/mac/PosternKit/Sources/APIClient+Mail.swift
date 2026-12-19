@@ -67,10 +67,17 @@ extension APIClient {
     // MARK: Uploads and attachments
 
     /// POST /uploads (multipart, field "file", "inline=1" for pictures in the text).
-    public func upload(data: Data, filename: String, contentType: String?, inline: Bool = false) async throws -> Upload {
+    public func upload(data: Data, filename: String, contentType: String?, inline: Bool = false, signature: SignaturePictureKind? = nil) async throws -> Upload {
         let boundary = "postern-\(UUID().uuidString)"
         var body = Data()
         func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
+        if let signature {
+            // A signature picture: the Hub re-encodes it and keeps it for signatures.
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"signature\"")
+            line("")
+            line(signature.rawValue)
+        }
         if inline {
             line("--\(boundary)")
             line("Content-Disposition: form-data; name=\"inline\"")
@@ -162,8 +169,14 @@ extension APIClient {
 
     /// Asks the engine to look for new mail now (all mailboxes, or one).
     public func checkMail(mailbox: ID? = nil) async throws {
+        _ = try await startMailCheck(mailbox: mailbox)
+    }
+
+    func startMailCheck(mailbox: ID?) async throws -> [ID] {
         struct Body: Encodable { var mailboxId: String? }
-        try await sendNoContentOrJSON("POST", "/api/v1/mailboxes/check", json: Body(mailboxId: mailbox))
+        struct Check: Decodable { var mailboxIds: [ID] }
+        let check: Check = try await send("POST", "/api/v1/mailboxes/check", json: Body(mailboxId: mailbox))
+        return check.mailboxIds
     }
 
     /// Runs commands and returns each result (thread.unsubscribe answers with data).

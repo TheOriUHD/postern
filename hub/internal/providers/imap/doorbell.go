@@ -167,7 +167,7 @@ func doorbellRejection(err error) (reason string, rejected bool) {
 		}
 		return "", false // token endpoint unreachable: retry
 	}
-	if strings.Contains(strings.ToLower(err.Error()), "too many simultaneous connections") {
+	if connectionLimit(err.Error()) {
 		return "", false // Gmail's per-account connection limit: temporary
 	}
 	if provider.IsAuthError(err) {

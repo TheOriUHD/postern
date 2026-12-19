@@ -69,6 +69,11 @@ final class ComposeModel: Identifiable {
     /// HTML of the signature block (nil: none). Shown under the text, not edited in it.
     private(set) var signature: String?
     private(set) var signatureRemoved = false
+    /// The signature goes under the quote (the sender's setting for replies).
+    private(set) var signatureBelow = false
+    /// The Hub's reply prefill left the signature off because the address has none for replies
+    /// (not the person): switching the sender may still bring one.
+    private var signatureOffByDefault = false
     /// Quoted original or forwarded message, as it will be sent.
     private(set) var quote = ""
     var quoteShown = false
@@ -108,6 +113,8 @@ final class ComposeModel: Identifiable {
         editor.onTemplate = { [weak self] t in self?.templateInserted(t) }
         editor.sendsOnReturn = { [weak self] in self?.store.settings.sendShortcut == "enter" }
         editor.onSend = { [weak self] in self?.menuAction = .send }
+        let api = store.api
+        editor.loadPicture = { id in try? await api.uploadData(id) }
     }
 
     static func newDraftId() -> ID {
@@ -142,7 +149,7 @@ final class ComposeModel: Identifiable {
             self.identityId = identityId ?? store.defaultIdentity?.id
             self.identityTouched = identityId != nil
             self.to = to
-            signature = nonEmpty(identity?.signatureHtml)
+            signature = modeSignature(identity)
             editor.setHTML(DraftHTML.emptyBody, images: [:])
         case .mailto(let link):
             identityId = store.defaultIdentity?.id
@@ -152,7 +159,7 @@ final class ComposeModel: Identifiable {
             showCc = !link.cc.isEmpty
             showBcc = !link.bcc.isEmpty
             subject = link.subject
-            signature = nonEmpty(identity?.signatureHtml)
+            signature = modeSignature(identity)
             editor.setHTML(link.body.isEmpty ? DraftHTML.emptyBody : link.bodyHTML, images: [:])
             // The link's content is worth keeping as a draft even before the first keystroke.
             if !link.to.isEmpty || !link.subject.isEmpty || !link.body.isEmpty { changedAfterLoad = true }
@@ -210,6 +217,11 @@ final class ComposeModel: Identifiable {
         return (item, nil)
     }
 
+    /// The sender's signature for this kind of message: new mail, or replies and forwards.
+    private func modeSignature(_ i: Identity?) -> String? {
+        nonEmpty(i?.signatureHTML(for: replyMode))
+    }
+
     private func nonEmpty(_ s: String?) -> String? {
         guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return s
@@ -231,8 +243,10 @@ final class ComposeModel: Identifiable {
         inReplyToHeader = p.inReplyToHeader
         referencesHeader = p.referencesHeader
         let parts = DraftHTML.split(p.html, reply: true)
-        signature = parts.signature ?? (parts.signatureRemoved ? nil : nonEmpty(identity?.signatureHtml))
+        signature = parts.signature ?? (parts.signatureRemoved ? nil : modeSignature(identity))
         signatureRemoved = parts.signatureRemoved
+        signatureOffByDefault = parts.signatureRemoved
+        signatureBelow = parts.signature != nil ? parts.signatureBelow : (replyMode != nil && identity?.signatureSet.placement == .below)
         quote = parts.quote
         editor.setHTML(parts.body, images: [:])
     }
@@ -255,6 +269,7 @@ final class ComposeModel: Identifiable {
         let parts = DraftHTML.split(d.html, reply: d.replyMode != nil)
         signature = parts.signature
         signatureRemoved = parts.signatureRemoved
+        signatureBelow = parts.signatureBelow
         quote = parts.quote
         // Inline pictures: fetch the uploads they point to (cid:<contentId>).
         var images: [String: (Data, Upload)] = [:]
@@ -283,7 +298,8 @@ final class ComposeModel: Identifiable {
     var bodyHTML: String { editor.html() }
 
     var html: String {
-        DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote))
+        DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote,
+                             signatureBelow: signatureBelow))
     }
 
     var isEmpty: Bool {
@@ -379,9 +395,13 @@ final class ComposeModel: Identifiable {
     private func identityChanged(from old: ID?) {
         guard !loadingContent else { return }
         // Swap the signature only while it is still the previous sender's.
-        let oldSig = nonEmpty(store.identity(old)?.signatureHtml)
-        if !signatureRemoved, signature == oldSig || signature == nil {
-            signature = nonEmpty(identity?.signatureHtml)
+        let oldSig = modeSignature(store.identity(old))
+        if (!signatureRemoved && (signature == oldSig || signature == nil)) || (signatureRemoved && signatureOffByDefault) {
+            signature = modeSignature(identity)
+            // The new sender has no signature for this kind of message: none, as the Hub would.
+            signatureRemoved = replyMode != nil && signature == nil
+            signatureOffByDefault = signatureRemoved
+            signatureBelow = replyMode != nil && identity?.signatureSet.placement == .below
         }
         changed()
     }
@@ -394,40 +414,60 @@ final class ComposeModel: Identifiable {
 
     func removeSignature() {
         signatureRemoved = true
+        signatureOffByDefault = false
         changed()
     }
 
     func restoreSignature() {
         signatureRemoved = false
-        if signature == nil { signature = nonEmpty(identity?.signatureHtml) }
+        signatureOffByDefault = false
+        if signature == nil { signature = modeSignature(identity) ?? nonEmpty(identity?.signatureHtml) }
         changed()
     }
 
-    /// Signatures that can be put under this message (Mail's Signature pop-up): every address's
-    /// own signature, the sender's first, each text once.
-    var signatureChoices: [Identity] {
+    /// Whether the sender has a signature that "Add My Signature" can bring back.
+    var canRestoreSignature: Bool {
+        signatureRemoved && (signature != nil || modeSignature(identity) != nil || nonEmpty(identity?.signatureHtml) != nil)
+    }
+
+    /// A signature that can be put under this message.
+    struct SignatureChoice: Identifiable, Hashable {
+        var id: String
+        var label: String
+        var html: String
+    }
+
+    /// Signatures that can be put under this message (Mail's Signature pop-up): the sender's
+    /// signatures first, then other addresses' ones, each text once.
+    var signatureChoices: [SignatureChoice] {
         var seen = Set<String>()
+        var out: [SignatureChoice] = []
         let ordered = (identity.map { [$0] } ?? []) + store.identities.filter { $0.id != identityId }
-        return ordered.filter { i in
-            guard let s = nonEmpty(i.signatureHtml) else { return false }
-            return seen.insert(s).inserted
+        for i in ordered {
+            for sig in i.signatureSet.signatures {
+                guard let html = nonEmpty(sig.html), seen.insert(html).inserted else { continue }
+                let label = i.id == identityId ? sig.name : "\(sig.name) – \(i.email)"
+                out.append(SignatureChoice(id: "\(i.id)/\(sig.id)", label: label, html: html))
+            }
         }
+        return out
     }
 
-    /// The address whose signature is under the message now (nil: none, or edited by hand).
-    var signatureChoiceId: ID? {
+    /// The signature under the message now (nil: none, or edited by hand).
+    var signatureChoiceId: String? {
         guard !signatureRemoved, let sig = signature else { return nil }
-        return signatureChoices.first { nonEmpty($0.signatureHtml) == sig }?.id
+        return signatureChoices.first { $0.html == sig }?.id
     }
 
-    /// Puts another address's signature under the message, or none (nil).
-    func chooseSignature(_ identityId: ID?) {
-        guard let identityId, let sig = nonEmpty(store.identity(identityId)?.signatureHtml) else {
+    /// Puts one of the signatures under the message, or none (nil).
+    func chooseSignature(_ choiceId: String?) {
+        guard let choiceId, let choice = signatureChoices.first(where: { $0.id == choiceId }) else {
             removeSignature()
             return
         }
-        signature = sig
+        signature = choice.html
         signatureRemoved = false
+        signatureOffByDefault = false
         changed()
     }
 

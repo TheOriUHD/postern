@@ -111,6 +111,8 @@ export type Capability =
   | "companionDevices"
   /** `mailbox` of GET /threads and GET /counts takes several ids joined by commas. */
   | "mailboxSets"
+  /** Command "view.markAllRead": mark everything in a list read, the unified Inbox included. */
+  | "viewMarkAllRead"
   /** Search depth (batch 2H): `body:` and `has:pdf|document|spreadsheet|presentation|image`
    *  operators, attachment text in the index, GET /search/top (best matches first). */
   | "searchTop"
@@ -563,6 +565,9 @@ export interface AccountSettings {
   /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
    *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
   hubMailCopy: "auto" | "always";
+  /** IANA time zone the user is in ("" = not known yet: the Hub's). The apps set it to their
+   *  device's zone when they start; quiet hours and rule times use it. */
+  timeZone: string;
 }
 
 export interface DeviceSettings {
@@ -597,6 +602,7 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   timeFormat: "system",
   aiEnabled: false,
   hubMailCopy: "auto",
+  timeZone: "",
 };
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -646,6 +652,7 @@ export interface Mailbox {
   status: MailboxStatus;
   statusMessage?: string; // last error, user-facing
   lastSyncAt?: ISODate;
+  checkPending?: boolean; // GET /mailboxes: a manual check is queued or still syncing
   backfill: { done: boolean; progress: number }; // progress 0..1
   notify: "default" | "all" | "vip" | "none"; // default = AccountSettings.notifyMode
   sortOrder: number;
@@ -653,7 +660,12 @@ export interface Mailbox {
   imap?: ServerConfig; // password mailboxes
   smtp?: ServerConfig;
   username?: string;
+  /** What deleting a folder does with its mail: "trash" (moved to the trash; Outlook: the folder goes
+   *  to Deleted Items) or "keep" (Gmail: only the label goes, the mail stays in All Mail). */
+  folderDelete?: FolderDeleteMail;
 }
+
+export type FolderDeleteMail = "trash" | "keep";
 
 /** POST /api/v1/mailboxes/discover → DiscoverResult */
 export interface DiscoverRequest {
@@ -793,14 +805,42 @@ export interface Identity {
   mailboxId: ID;
   email: string;
   name: string;
+  /** The signature for new mail (the one signatureNewId names; "" for none). Older clients read
+   *  and write only this; writing it edits the new-mail signature. */
   signatureHtml: string;
   replyTo?: string;
   isDefault: boolean; // default identity for its mailbox
   sortOrder: number;
+  /** All of this address's signatures (older Hubs: missing). */
+  signatures?: Signature[];
+  /** The signature for new mail and the one for replies and forwards ("" = none). */
+  signatureNewId?: string;
+  signatureReplyId?: string;
+  /** The reply/forward signature's HTML (derived from signatureReplyId). */
+  signatureReplyHtml?: string;
+  /** Where the signature goes in replies and forwards: above (default) or below the quoted text. */
+  signaturePlacement?: SignaturePlacement;
+}
+export type SignaturePlacement = "above" | "below";
+/** One named signature. ids are [a-z0-9_]{1,40} (client-generated, e.g. "sig_" + random; the Hub
+ *  makes one when empty). At most 20 per identity; html is sanitised like signatureHtml. */
+export interface Signature {
+  id: string;
+  name: string;
+  html: string;
 }
 /** GET /api/v1/identities → {identities}; POST → Identity; PATCH /{id} → Identity; DELETE /{id} → 204.
- *  Every mailbox always has at least one identity (created automatically). */
-export type IdentityInput = Omit<Identity, "id" | "sortOrder"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+ *  Every mailbox always has at least one identity (created automatically).
+ *  PATCH with `signatures` replaces the whole list; signatureNewId/signatureReplyId must name one
+ *  of them or be "". In replies the Hub prefill uses the reply signature and the placement; a
+ *  reply with no reply signature gets an empty marker (`<span data-mc-signature="none">`). */
+export type IdentityInput = Omit<Identity, "id" | "sortOrder" | "signatureReplyHtml"> & { sortOrder?: number; /** client-generated id (offline-first creates) */ id?: ID };
+/** The signature HTML for new mail (replyMode undefined) or for a reply/forward. */
+export function signatureFor(identity: Pick<Identity, "signatureHtml" | "signatureReplyHtml" | "signatures">, replyMode?: string | null): string {
+  if (!replyMode) return identity.signatureHtml;
+  // An older Hub without separate signatures: the one signature is used for replies too.
+  return identity.signatures === undefined ? identity.signatureHtml : (identity.signatureReplyHtml ?? "");
+}
 
 export interface Space {
   id: ID;
@@ -838,10 +878,26 @@ export interface Folder {
   favorite: boolean;
   hidden: boolean;
   sortOrder: number;
+  /** Optional hex colour chosen by the user ("" or absent = none). */
+  color?: string;
 }
 /** GET /api/v1/folders → {folders} (all mailboxes) */
-/** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider) */
-/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?} → Folder */
+/** POST /api/v1/folders {mailboxId, name, parentId?} → Folder (created at the provider; 409 when the
+ *  parent already has a folder with that name). Folders go at the top, under custom folders, or (not
+ *  on Gmail) under the inbox. */
+/** PATCH /api/v1/folders/{id} {favorite?, hidden?, sortOrder?, color?} → Folder (prefs, synced to every device) */
+/** PUT /api/v1/folders/{id} {name?, parentId?: ID | null} → Folder. Renames and/or moves a custom folder
+ *  with its subfolders (null = top level). IMAP folders get a NEW id (it follows the name): switch to the
+ *  returned id. Prefs and rules follow. 400 for system folders, 409 for a name clash. */
+/** DELETE /api/v1/folders/{id} → {deletedIds: ID[]}. Deletes a custom folder and its subfolders; the mail
+ *  goes as Mailbox.folderDelete says. */
+export interface UpdateFolderRequest {
+  name?: string;
+  parentId?: ID | null;
+}
+export interface DeleteFolderResult {
+  deletedIds: ID[];
+}
 
 export interface Tag {
   id: ID;
@@ -899,7 +955,13 @@ export interface Attachment {
 }
 
 export interface SecurityWarning {
-  kind: "display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender";
+  kind:
+    | "display_name_spoof"
+    | "lookalike_domain"
+    | "link_mismatch"
+    | "auth_failed"
+    | "first_time_sender"
+    | "reply_to_mismatch";
   message: string;
 }
 
@@ -1176,6 +1238,7 @@ export type Command =
   | { id: string; type: "thread.trash"; threadIds: ID[] }
   | { id: string; type: "thread.spam"; threadIds: ID[]; spam: boolean }
   | { id: string; type: "thread.delete"; threadIds: ID[] } // permanent; only for threads in trash/spam
+  /** A folder of another mailbox: each message is copied there and the original goes to its trash (async). */
   | { id: string; type: "thread.move"; threadIds: ID[]; folderId: ID }
   | { id: string; type: "thread.tag"; threadIds: ID[]; tagId: ID; add: boolean }
   | { id: string; type: "thread.snooze"; threadIds: ID[]; until: ISODate | null }
@@ -1187,6 +1250,8 @@ export type Command =
   | { id: string; type: "message.flag"; messageIds: ID[]; flagged: boolean }
   | { id: string; type: "message.trash"; messageIds: ID[] }
   | { id: string; type: "folder.markAllRead"; folderId: ID }
+  /** Every unread message of a list as GET /threads shows it (not search). Capability "viewMarkAllRead". */
+  | { id: string; type: "view.markAllRead"; view: string; split?: string; space?: ID; mailbox?: string }
   | { id: string; type: "sender.vip"; email: string; vip: boolean }
   | { id: string; type: "sender.block"; email: string; blocked: boolean } // future mail → spam
   | { id: string; type: "sender.allowImages"; email: string; allow: boolean }
@@ -1222,8 +1287,19 @@ export interface Upload {
   contentType: string;
   size: number;
   contentId?: string; // set for inline images referenced as cid: in html
+  /** Signature pictures only: the size to show it at (CSS pixels; the bitmap may be up to 2×). */
+  width?: number;
+  height?: number;
 }
 /** POST /api/v1/uploads (multipart/form-data, field "file", optional field "inline=1") → Upload */
+/** POST /api/v1/uploads with field "signature=picture|handwriting" → a signature picture: PNG,
+ *  GIF or JPEG, re-encoded without metadata and scaled down; "handwriting" also gets a transparent
+ *  background, trimmed margins and a thin white edge (readable on dark backgrounds). It is kept
+ *  (never collected) and signatures refer to it as <img src="/api/v1/uploads/{id}" width height>;
+ *  sending turns that into a cid: part. */
+export type SignaturePictureKind = "picture" | "handwriting";
+/** The path a signature refers to a signature picture by. */
+export const signaturePicturePath = (uploadId: ID): string => `/api/v1/uploads/${uploadId}`;
 /** GET /api/v1/uploads/{id} → the file (owner only) */
 
 export interface DraftInput {
@@ -1530,13 +1606,27 @@ export type RuleActivityAction =
   | "archive" | "markRead" | "flag" | "trash" | "spam" | "addTag" | "move" | "category" | "notify" | "match"
   | RuleStepType;
 export type RuleActivityOutcome = "done" | "simulated" | "skipped" | "failed";
+/** POST /api/v1/rules/{id}/apply: the rule's mailbox actions and local steps ran on existing matching mail. */
+export interface RuleApplyResult {
+  /** Conversations the rule matched. */
+  matched: number;
+  /** The rule is in Test: nothing was changed. */
+  simulated?: boolean;
+  /** Actions and step types that run only on new mail (sending, web addresses, notifications, delete for good,
+   *  capture, inbox tab), in rule order. */
+  notRun?: string[];
+  /** Nothing of the rule runs on existing mail: nothing was matched or changed. */
+  nothingToApply?: boolean;
+}
 /** One action of a matched rule on one message. */
 export interface RuleActivity {
   id: ID; // "rac_…", sortable by time
   ruleId?: ID;
   ruleName: string;
   mode: RuleMode;
-  trigger: "newMail";
+  /** newMail: the rule ran as the mail arrived; existingMail: "Save and apply to mail I already have";
+   *  aged: the mail grew old enough for an age in the rule's query (older_than:30d). */
+  trigger: "newMail" | "existingMail" | "aged";
   mailboxId: ID;
   messageId?: ID;
   threadId?: ID;
@@ -1899,6 +1989,7 @@ export interface FolderPref {
   favorite: boolean;
   hidden: boolean;
   sortOrder: number;
+  color?: string;
 }
 
 /** GET /api/v1/vault/mailboxes (native/desktop device sessions only) → {mailboxes}.
@@ -2302,6 +2393,8 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "GET", path: "/api/v1/folders", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/folders", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
+  { method: "PUT", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/folders/{id}", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/tags", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/tags", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/tags/{id}", access: "authed", owner: "mail" },

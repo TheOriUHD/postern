@@ -80,7 +80,7 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public void Take(NavItem o)
     {
         Label = o.Label; Title = o.Title; Glyph = o.Glyph; Marker = o.Marker; Unread = o.Unread; CountKind = o.CountKind;
-        Tip = o.Tip; Query = o.Query; Expanded = o.Expanded;
+        Tip = o.Tip; Query = o.Query; Expanded = o.Expanded; Tint = o.Tint; Dimmed = o.Dimmed;
         PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(string.Empty));
     }
 
@@ -100,7 +100,13 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public ThreadListQuery? Query { get; set; }
     public string Title { get; set; } = "";
 
-    public Visibility GlyphVisibility => Kind is NavKind.View or NavKind.Folder ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility GlyphVisibility => Kind is NavKind.View or NavKind.Folder && Tint is null ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>A folder's own colour (Folder.color): its icon in that colour; null for none.</summary>
+    public Brush? Tint { get; set; }
+    public Visibility TintVisibility => Kind == NavKind.Folder && Tint is not null ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>A hidden folder, listed because "Show hidden folders" is on: drawn faded.</summary>
+    public bool Dimmed { get; set; }
+    public double RowOpacity => Dimmed ? 0.5 : 1;
     /// <summary>A colour dot instead of an icon: mailboxes, spaces, tags and favourite folders (their mailbox's colour).</summary>
     public Visibility MarkerVisibility => Kind is NavKind.Mailbox or NavKind.Space or NavKind.Tag or NavKind.Favorite ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>The folder a favourite opens (folder id).</summary>
@@ -119,12 +125,13 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public string ItemsText => CountKind == "items" ? Unread : "";
     public string FailedText => CountKind == "failed" ? Unread : "";
     public override string ToString() => AutomationName;
-    public string AutomationName => string.IsNullOrEmpty(Unread) ? Label : CountKind switch
+    public string AutomationName => string.IsNullOrEmpty(Unread) ? Shown : CountKind switch
     {
-        "items" => $"{Label}, {Unread}",
-        "failed" => Loc.Format("MailNav_AutomationFailed", Label, Unread),
-        _ => Loc.Format("MailNav_AutomationUnread", Label, Unread),
+        "items" => $"{Shown}, {Unread}",
+        "failed" => Loc.Format("MailNav_AutomationFailed", Shown, Unread),
+        _ => Loc.Format("MailNav_AutomationUnread", Shown, Unread),
     };
+    private string Shown => Dimmed ? Loc.Format("Folder_HiddenAutomation", Label) : Label;
 }
 
 public sealed class NavTemplateSelector : DataTemplateSelector

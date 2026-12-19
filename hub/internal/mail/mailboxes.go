@@ -390,6 +390,13 @@ func (s *Service) hListMailboxes(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	s.mu.Lock()
+	for i := range ms {
+		if worker := s.workers[ms[i].ID]; worker != nil {
+			ms[i].CheckPending = worker.pendingChecks.Load() != 0
+		}
+	}
+	s.mu.Unlock()
 	return httpx.OK(w, map[string]any{"mailboxes": ms})
 }
 
@@ -728,10 +735,12 @@ func (s *Service) hCheckMail(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		found = true
-		if m.Paused || m.Status == StatusAuthError {
+		if m.Paused || m.waitingForCredentials() {
 			continue // nothing to ask until it is resumed or reconnected
 		}
-		s.getWorker(m.ID, m.UserID).wake()
+		worker := s.getWorker(m.ID, m.UserID)
+		worker.pendingChecks.Add(1)
+		worker.wake()
 		checking = append(checking, m.ID)
 	}
 	if !found {

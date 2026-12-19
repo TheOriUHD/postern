@@ -20,6 +20,15 @@ export function viewCount(view: string, counts: Counts | null | undefined): NavC
   return n > 0 ? { kind: "unread", n } : null;
 }
 
+/**
+ * Whether a folder shows its unread count, the same in every app: mail still to read (Inbox, own
+ * folders, Important, Starred), not stores of old or unwanted mail (Sent, Drafts, Archive, Trash,
+ * Spam, All Mail).
+ */
+export function folderShowsUnread(role: Folder["role"]): boolean {
+  return role === "inbox" || role === "custom" || role === "important" || role === "starred";
+}
+
 export interface OutboxSummary {
   /** Sends the user planned for later. */
   scheduled: number;

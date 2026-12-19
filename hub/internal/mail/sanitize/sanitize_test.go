@@ -262,13 +262,23 @@ func TestTrackers(t *testing.T) {
 	if r := HTML(in, testOpts(true)); r.RemoteContent != "loaded" || !strings.Contains(r.HTML, "real.png") {
 		t.Errorf("real image should load: %+v", r)
 	}
-	// Tracker-only remote content.
-	only := `<p>x</p><img src="https://t.example/o.gif" width="1" height="1">`
-	if r := HTML(only, testOpts(false)); r.RemoteContent != "blocked" || r.TrackersBlocked != 1 {
+	// Tracker-only remote content: trackers never load, so there is nothing
+	// for "Load images" to load and no banner offering it.
+	only := `<p>x</p><img src="https://t.example/o.gif" width="1" height="1">
+	<div style="background-image:url(https://u1.ct.sendgrid.net/wf/open?x=1)">y</div>`
+	if r := HTML(only, testOpts(false)); r.RemoteContent != "none" || r.TrackersBlocked != 2 {
 		t.Errorf("tracker only blocked: %+v", r)
 	}
-	if r := HTML(only, testOpts(true)); r.RemoteContent != "blocked" || r.TrackersBlocked != 1 {
+	if r := HTML(only, testOpts(true)); r.RemoteContent != "none" || r.TrackersBlocked != 2 {
 		t.Errorf("tracker only remote: %+v", r)
+	}
+	// Trackers next to a real picture: blocked until loaded, then loaded.
+	mixed := `<img src="https://cdn.example.com/real.png" width="300" height="100"><img src="https://t.example/o.gif" width="1" height="1">`
+	if r := HTML(mixed, testOpts(false)); r.RemoteContent != "blocked" {
+		t.Errorf("mixed blocked: %+v", r)
+	}
+	if r := HTML(mixed, testOpts(true)); r.RemoteContent != "loaded" || r.TrackersBlocked != 1 {
+		t.Errorf("mixed loaded: %+v", r)
 	}
 }
 
@@ -337,5 +347,20 @@ func TestPlainAndEmpty(t *testing.T) {
 	r := HTML("just <text> & stuff", testOpts(false))
 	if !strings.Contains(r.HTML, "just") || strings.Contains(r.HTML, "<text>") || r.Links == nil {
 		t.Errorf("plain: %+v", r)
+	}
+}
+
+func TestLocalImages(t *testing.T) {
+	in := `<p>Sig</p><img src="/api/v1/uploads/upl_abc" width="120" height="40" alt="Logo"><img src="/api/v1/admin/x"><img src="//evil.test/x.png">`
+	res := HTML(in, Options{LocalImage: func(p string) bool { return strings.HasPrefix(p, "/api/v1/uploads/") }})
+	if !strings.Contains(res.HTML, `src="/api/v1/uploads/upl_abc"`) || !strings.Contains(res.HTML, `width="120"`) {
+		t.Errorf("allowed local image dropped: %s", res.HTML)
+	}
+	if strings.Contains(res.HTML, "/api/v1/admin") || strings.Contains(res.HTML, "evil.test") {
+		t.Errorf("other relative/protocol-relative image kept: %s", res.HTML)
+	}
+	// Without the option relative images lose their src (mail from outside).
+	if res := HTML(in, Options{}); strings.Contains(res.HTML, "/api/v1/uploads") {
+		t.Errorf("local image kept without LocalImage: %s", res.HTML)
 	}
 }

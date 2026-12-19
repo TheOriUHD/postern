@@ -199,13 +199,18 @@ func (s *Service) Routes(srv *api.Server) {
 
 // Run runs background work until ctx is cancelled: the deferred body pass
 // of rules (rule_pending, resumed after a restart), activity retention and
-// the rule mail worker (custody, removal, sending; resumed after a restart).
+// the rule mail worker (custody, removal, sending; resumed after a restart)
+// and the sweep for rules with an age in their query (age.go).
 func (s *Service) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
 	go func() {
 		defer wg.Done()
 		s.runRuleMailLoop(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		s.runAgeLoop(ctx)
 	}()
 	go func() {
 		defer wg.Done()

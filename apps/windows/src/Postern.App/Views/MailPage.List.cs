@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Postern.App.Services;
 using Postern.Core.Api;
+using Postern.Core.Commands;
 using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Search;
@@ -64,9 +65,7 @@ public sealed partial class MailPage
     private void AddFavorites(List<NavItem> items)
     {
         var state = _s.State;
-        var order = state.Mailboxes.Select((m, i) => (m.Id, i)).ToDictionary(x => x.Id, x => x.i);
-        var favorites = state.AllFolders.Where(f => f.Favorite && order.ContainsKey(f.MailboxId))
-            .OrderBy(f => order[f.MailboxId]).ThenBy(f => f.SortOrder).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var favorites = FolderModel.Favorites(state.AllFolders, state.Mailboxes, ShowHiddenFolders);
         if (favorites.Count == 0) return;
         items.Add(new NavItem { Kind = NavKind.Section, Key = "section:favorites", Label = Loc.Get("MailNav_Favorites") });
         foreach (var f in favorites)
@@ -78,7 +77,7 @@ public sealed partial class MailPage
             {
                 Kind = NavKind.Favorite, Key = "fav:" + f.Id, FolderId = f.Id, MailboxId = f.MailboxId, Label = f.Name, Title = f.Name,
                 Marker = Ui.Brush(mb?.Color), Tip = $"{f.Path} · {mb?.Email ?? ""}", Unread = UnreadText(count),
-                Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null,
+                Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null, Dimmed = f.Hidden,
             });
         }
     }
@@ -632,6 +631,33 @@ public sealed partial class MailPage
         var hint = KeyHint("select.all");
         if (hint.Length > 0) all.KeyboardAcceleratorTextOverride = hint;
         SelectMenu.Items.Add(all);
+        if (MarkAllReadCommands() is not null)
+        {
+            SelectMenu.Items.Add(new MenuFlyoutSeparator());
+            var read = new MenuFlyoutItem { Text = Loc.Get("MailList_MarkAllRead"), Icon = new FontIcon { Glyph = "\uE8C3" } };
+            AutomationProperties.SetAutomationId(read, "MarkAllRead");
+            read.Click += async (_, _) => await MarkAllReadAsync();
+            SelectMenu.Items.Add(read);
+        }
+    }
+
+    /// <summary>"Mark all as read" for the list on screen (null where it isn't offered).</summary>
+    private IReadOnlyList<MailCommand>? MarkAllReadCommands()
+    {
+        var state = _s.State;
+        var space = _query.Space is { } sp ? state.Space(sp)?.MailboxIds : null;
+        return MailCommand.MarkAllRead(_query.View, _query.Split, _query.Space, _query.Mailbox,
+            state.Hub?.Capabilities.Contains("viewMarkAllRead") == true,
+            state.AllFolders.Where(f => f.Role == FolderRoles.Inbox), space?.ToList());
+    }
+
+    /// <summary>Reads every unread conversation of the list, not only the loaded rows (those show it at once).</summary>
+    private async Task MarkAllReadAsync()
+    {
+        if (MarkAllReadCommands() is not { } commands) return;
+        var shown = _threads?.Where(t => !t.IsHeader && t.Summary.UnreadCount > 0).Select(t => t.Summary.Id).ToList() ?? [];
+        var withRows = commands.Select((c, i) => i == 0 ? c with { ThreadIds = shown } : c).ToList();
+        await RunAsync(Loc.Get("MailList_MarkedAllRead"), withRows, undoable: false);
     }
 
     /// <summary>The menu gives the focus back to the select button, which the bulk header may just have hidden: the list takes it.</summary>

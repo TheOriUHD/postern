@@ -48,20 +48,53 @@ public final class ThreadDetailStore {
             messages = d.messages
             error = nil
             if let b = d.newestBody { bodies[b.messageId] = .loaded(b) }
-            if firstLoad {
-                // Unread messages and the newest one start open; read history stays folded.
-                var open = Set(d.messages.filter { !$0.seen }.map(\.id))
-                if let last = d.messages.last(where: { !$0.isDraft }) ?? d.messages.last { open.insert(last.id) }
-                expanded = open
-            } else {
-                for m in d.messages where !m.seen { expanded.insert(m.id) }
-                if let last = d.messages.last { expanded.insert(last.id) }
-            }
+            let opened = Self.initiallyOpen(d.messages, foldRead: store.settings.conversationView)
+            if firstLoad { expanded = opened } else { expanded.formUnion(opened) }
             for id in expanded { await loadBody(id) }
         } catch is CancellationError {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// "Fold messages you've read" (the account's conversationView, the same in every app): on,
+    /// unread messages and the newest one open and read history stays folded; off, every
+    /// message opens in full.
+    nonisolated public static func initiallyOpen(_ messages: [Message], foldRead: Bool) -> Set<ID> {
+        guard foldRead else { return Set(messages.map(\.id)) }
+        var open = Set(messages.filter { !$0.seen }.map(\.id))
+        if let last = messages.last(where: { !$0.isDraft }) ?? messages.last { open.insert(last.id) }
+        return open
+    }
+
+    /// A message of a conversation as shown, or a run of three or more folded messages drawn
+    /// as one "N earlier messages" line (web, Mac and iOS alike).
+    public enum Item: Identifiable, Sendable {
+        case message(Message)
+        case folded([Message])
+        public var id: String {
+            switch self {
+            case .message(let m): m.id
+            case .folded(let ms): "fold-" + (ms.first?.id ?? "")
+            }
+        }
+    }
+
+    /// The conversation as shown: with "Fold messages you've read" on, runs of three or more
+    /// closed messages between the first and the last fold into one line.
+    nonisolated public static func items(_ messages: [Message], foldRead: Bool, isExpanded: (ID) -> Bool) -> [Item] {
+        guard foldRead else { return messages.map(Item.message) }
+        var out: [Item] = []
+        var run: [Message] = []
+        func flush() {
+            if run.count >= 3 { out.append(.folded(run)) } else { out += run.map(Item.message) }
+            run = []
+        }
+        for (i, m) in messages.enumerated() {
+            if !isExpanded(m.id) && i > 0 && i < messages.count - 1 { run.append(m) } else { flush(); out.append(.message(m)) }
+        }
+        flush()
+        return out
     }
 
     public func isExpanded(_ id: ID) -> Bool { expanded.contains(id) }

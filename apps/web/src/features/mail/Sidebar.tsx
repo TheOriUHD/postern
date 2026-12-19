@@ -40,7 +40,9 @@ import { formatCount, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useQueueAttention } from "../settings/ruleQueueCount";
 import { AttachmentsNavItem, SavedSearchesSection } from "./SavedSearches";
-import { buildTree, footerStatus, foldersByMailbox, outboxSummary, placeFitsSpace, viewCount, type NavCount } from "./sidebarModel";
+import { favoriteFolders, sidebarFolders } from "./folderModel";
+import { folderUi, FolderRow, MailboxRow, useDrop, useMailDrops, type Drop } from "./FolderMenu";
+import { folderShowsUnread, footerStatus, foldersByMailbox, outboxSummary, placeFitsSpace, viewCount, type NavCount } from "./sidebarModel";
 
 const VIEW_ICONS: Record<string, ReactNode> = {
   inbox: <Inbox />,
@@ -74,10 +76,12 @@ function CountBadge({ count }: { count: NavCount }) {
   );
 }
 
-function NavItem({ to, icon, label, count, active, dotColor, depth = 0, onClick, title }: { to: string; icon?: ReactNode; label: string; count?: NavCount; active: boolean; dotColor?: string; depth?: number; onClick?: () => void; title?: string }) {
+function NavItem({ to, icon, label, count, active, dotColor, iconColor, depth = 0, onClick, title, drop }: { to: string; icon?: ReactNode; label: string; count?: NavCount; active: boolean; dotColor?: string; iconColor?: string; depth?: number; onClick?: () => void; title?: string; drop?: Drop }) {
+  // Conversations dragged from the list can be dropped here (folder rows get theirs from FolderRow).
+  const { over, handlers } = useDrop(drop);
   return (
-    <Link to={to} className={cx("nav-item no-drag", active && "is-active")} aria-current={active ? "page" : undefined} style={depth ? ({ "--depth": depth } as React.CSSProperties) : undefined} onClick={onClick} title={title}>
-      {dotColor ? <span className="nav-dot" style={{ background: dotColor }} /> : <span className="nav-icon">{icon}</span>}
+    <Link to={to} className={cx("nav-item no-drag", active && "is-active", over && "is-drop-target")} aria-current={active ? "page" : undefined} style={depth ? ({ "--depth": depth } as React.CSSProperties) : undefined} onClick={onClick} title={title} {...handlers}>
+      {dotColor ? <span className="nav-dot" style={{ background: dotColor }} /> : <span className="nav-icon" style={iconColor ? { color: iconColor } : undefined}>{icon}</span>}
       <span className="nav-label">{label}</span>
       <CountBadge count={count ?? null} />
     </Link>
@@ -143,9 +147,9 @@ const ROLE_ICON: Partial<Record<Folder["role"], ReactNode>> = {
   starred: <Star />,
 };
 
-const folderCount = (f: Folder): NavCount => (f.role === "spam" || f.role === "drafts" || f.role === "trash" || !f.unreadCount ? null : { kind: "unread", n: f.unreadCount });
+const folderCount = (f: Folder): NavCount => (!folderShowsUnread(f.role) || !f.unreadCount ? null : { kind: "unread", n: f.unreadCount });
 
-const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, currentView, currentMailbox, onNavigate }: { mb: Mailbox; folders: readonly Folder[]; inboxUnread: number; currentView: string; currentMailbox?: string; onNavigate: () => void }) {
+const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, currentView, currentMailbox, onNavigate, drops }: { mb: Mailbox; folders: readonly Folder[]; inboxUnread: number; currentView: string; currentMailbox?: string; onNavigate: () => void; drops: ReturnType<typeof useMailDrops> }) {
   const key = `mc-mb-open-${mb.id}`;
   const [open, setOpen] = useState(() => {
     try {
@@ -160,13 +164,11 @@ const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, 
       return !o;
     });
   };
-  const { system, custom } = useMemo(() => {
-    const visible = folders.filter((f) => !f.hidden && f.role !== "inbox");
-    return { system: visible.filter((f) => f.role !== "custom").sort((a, b) => a.sortOrder - b.sortOrder), custom: buildTree(visible.filter((f) => f.role === "custom")) };
-  }, [folders]);
+  const showHidden = folderUi.useStore((s) => s.showHidden);
+  const { system, custom } = useMemo(() => sidebarFolders(folders, showHidden), [folders, showHidden]);
   return (
     <div className="mb-section" style={{ "--mb": mb.color } as React.CSSProperties}>
-      <div className="mb-head">
+      <MailboxRow mailbox={mb} drop={drops.mailbox(mb)}>
         <button type="button" className="mb-toggle no-drag" onClick={toggle} aria-expanded={open} aria-label={open ? t("Hide the folders of {name}", { name: mb.email }) : t("Show the folders of {name}", { name: mb.email })}>
           {open ? <ChevronDown /> : <ChevronRight />}
         </button>
@@ -176,14 +178,18 @@ const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, 
         </Link>
         <MailboxHealth mb={mb} />
         {inboxUnread > 0 && mb.status === "live" && <CountBadge count={{ kind: "unread", n: inboxUnread }} />}
-      </div>
+      </MailboxRow>
       {open && (
         <div className="mb-folders">
           {system.map((f) => (
-            <NavItem key={f.id} to={viewPath(`folder:${f.id}`)} icon={ROLE_ICON[f.role] ?? <FolderIcon />} label={f.name} count={folderCount(f)} active={currentView === `folder:${f.id}`} onClick={onNavigate} />
+            <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
+              <NavItem to={viewPath(`folder:${f.id}`)} icon={ROLE_ICON[f.role] ?? <FolderIcon />} iconColor={f.color || undefined} label={f.name} count={folderCount(f)} active={currentView === `folder:${f.id}`} onClick={onNavigate} />
+            </FolderRow>
           ))}
           {custom.map(({ folder: f, depth }) => (
-            <NavItem key={f.id} to={viewPath(`folder:${f.id}`)} icon={<FolderIcon />} label={f.name} title={f.path !== f.name ? f.path : undefined} count={folderCount(f)} active={currentView === `folder:${f.id}`} depth={depth} onClick={onNavigate} />
+            <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
+              <NavItem to={viewPath(`folder:${f.id}`)} icon={<FolderIcon />} iconColor={f.color || undefined} label={f.name} title={f.path !== f.name ? f.path : undefined} count={folderCount(f)} active={currentView === `folder:${f.id}`} depth={depth} onClick={onNavigate} />
+            </FolderRow>
           ))}
         </div>
       )}
@@ -313,7 +319,9 @@ export function Sidebar() {
   const space = spaceId ? spaces.get(spaceId) : undefined;
   const visibleMailboxes = useMemo(() => (space ? mailboxes.filter((m) => space.mailboxIds.includes(m.id)) : mailboxes), [mailboxes, space]);
   const byMailbox = useMemo(() => foldersByMailbox(folders.values()), [folders]);
-  const favorites = useMemo(() => [...folders.values()].filter((f) => f.favorite && visibleMailboxes.some((m) => m.id === f.mailboxId)), [folders, visibleMailboxes]);
+  const showHidden = folderUi.useStore((s) => s.showHidden);
+  const favorites = useMemo(() => favoriteFolders(folders.values(), visibleMailboxes, showHidden), [folders, visibleMailboxes, showHidden]);
+  const drops = useMailDrops();
   const out = useMemo(() => outboxSummary(outbox.values()), [outbox]);
   // Before the first sync of a fresh sign-in the store is empty: don't offer "Add your first mailbox" yet.
   const bootstrapped = mailboxes.length > 0 || !!conn.lastSyncAt;
@@ -358,7 +366,7 @@ export function Sidebar() {
       <div className="sidebar-scroll">
         <div className="nav-group">
           {ordered.map((v) => (
-            <NavItem key={v.id} to={viewPath(v.id)} icon={VIEW_ICONS[v.id]} label={v.label} count={v.count} active={route.view === v.id && !route.mailbox} onClick={closeDrawer} />
+            <NavItem key={v.id} to={viewPath(v.id)} icon={VIEW_ICONS[v.id]} label={v.label} count={v.count} active={route.view === v.id && !route.mailbox} onClick={closeDrawer} drop={drops.view(v.id)} />
           ))}
           {/* Manage subscriptions: every list and newsletter, unsubscribe and clear out in one place. */}
           <NavItem to="/settings/subscriptions" icon={<MailMinus />} label={t("Subscriptions")} active={false} onClick={closeDrawer} />
@@ -371,7 +379,9 @@ export function Sidebar() {
           <div className="nav-group">
             <div className="nav-heading">{t("Favorites")}</div>
             {favorites.map((f) => (
-              <NavItem key={f.id} to={viewPath(`folder:${f.id}`)} dotColor={mailboxById.get(f.mailboxId)?.color} label={f.name} title={`${f.path} · ${mailboxById.get(f.mailboxId)?.email ?? ""}`} count={folderCount(f)} active={route.view === `folder:${f.id}`} onClick={closeDrawer} />
+              <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
+                <NavItem to={viewPath(`folder:${f.id}`)} dotColor={mailboxById.get(f.mailboxId)?.color} label={f.role === "inbox" ? `${f.name} · ${mailboxById.get(f.mailboxId)?.email ?? ""}` : f.name} title={`${f.path} · ${mailboxById.get(f.mailboxId)?.email ?? ""}`} count={folderCount(f)} active={route.view === `folder:${f.id}`} onClick={closeDrawer} />
+              </FolderRow>
             ))}
           </div>
         )}
@@ -384,7 +394,7 @@ export function Sidebar() {
             </IconButton>
           </div>
           {visibleMailboxes.map((mb) => (
-            <MailboxSection key={mb.id} mb={mb} folders={byMailbox.get(mb.id) ?? noFolders} inboxUnread={counts?.mailboxes[mb.id]?.inboxUnread ?? 0} currentView={route.view} currentMailbox={route.mailbox} onNavigate={closeDrawer} />
+            <MailboxSection key={mb.id} mb={mb} folders={byMailbox.get(mb.id) ?? noFolders} inboxUnread={counts?.mailboxes[mb.id]?.inboxUnread ?? 0} currentView={route.view} currentMailbox={route.mailbox} onNavigate={closeDrawer} drops={drops} />
           ))}
           {bootstrapped && !mailboxes.length && (
             <button type="button" className="nav-item nav-add no-drag" onClick={() => ui.set({ addMailboxOpen: true, sidebarOpen: false })}>
@@ -401,7 +411,7 @@ export function Sidebar() {
             <div className="nav-heading">{t("Tags")}</div>
             {tags.map((tag) => {
               const n = counts?.tags[tag.id]?.unread ?? 0;
-              return <NavItem key={tag.id} to={viewPath(`tag:${tag.id}`)} dotColor={tag.color} label={tag.name} count={n ? { kind: "unread", n } : null} active={route.view === `tag:${tag.id}`} onClick={closeDrawer} />;
+              return <NavItem key={tag.id} to={viewPath(`tag:${tag.id}`)} dotColor={tag.color} label={tag.name} count={n ? { kind: "unread", n } : null} active={route.view === `tag:${tag.id}`} onClick={closeDrawer} drop={drops.tag(tag.id)} />;
             })}
           </div>
         )}

@@ -49,7 +49,7 @@ struct MailCommands: Commands {
         }
 
         CommandGroup(after: .sidebar) {
-            Picker("List Density", selection: $density) {
+            Picker("List Density", selection: densityBinding) {
                 ForEach(ListDensity.allCases, id: \.self) { d in Text(d.title).tag(d) }
             }
             Toggle("Show Sender Pictures", isOn: $avatars)
@@ -75,6 +75,9 @@ struct MailCommands: Commands {
                 .disabled(model == nil)
             Button("Subscriptions…") { model?.subscriptionsShown = true }
                 .disabled(model == nil)
+            Button("Mark All as Read") { model?.markAllRead() }
+                .keyboardShortcut("c", modifiers: [.option, .shift, .command])
+                .disabled(model?.markAllReadCommands == nil)
             Divider()
             ForEach(Array(Self.places.enumerated()), id: \.offset) { i, place in
                 Button(place.title) { model?.go(to: place.item) }
@@ -152,6 +155,19 @@ struct MailCommands: Commands {
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command])
                 .disabled(model == nil)
         }
+    }
+
+    /// View ▸ List Density: Compact is the account's Density (every app follows it); Standard
+    /// and Comfortable are its "Comfortable", the roomier one a choice of this Mac.
+    private var densityBinding: Binding<ListDensity> {
+        Binding(
+            get: { .effective(account: model?.store.settings.density ?? "comfortable", local: density) },
+            set: { d in
+                if d != .compact { density = d }
+                let account = d == .compact ? "compact" : "comfortable"
+                guard let store = model?.store, store.settings.density != account else { return }
+                Task { _ = try? await store.api.updateSettings(.account(.density, .string(account))) }
+            })
     }
 
     private func newMessage() {

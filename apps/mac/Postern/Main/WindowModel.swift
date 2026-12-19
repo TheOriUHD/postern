@@ -125,10 +125,28 @@ final class WindowModel {
 
     private(set) var list: ThreadListStore
     var selection: Set<ID> = [] {
-        didSet { if selection != oldValue { selectionChanged() } }
+        didSet {
+            if !markChange {
+                // A click, ⌘A or Esc ends marking with X; one row picked is where J / K go on from.
+                if selection.count <= 1 { marking = false }
+                if selection.count == 1 { cursor = selection.first }
+            }
+            if selection != oldValue { selectionChanged() }
+        }
     }
+    /// X marks conversations for a bulk action, as the web's checkboxes do: while marking, J / K
+    /// move this cursor row and leave the marked ones alone.
+    private(set) var cursor: ID?
+    private(set) var marking = false
+    @ObservationIgnored private var markChange = false
+    /// The row drawn as the cursor (only while marking with X).
+    var markingCursor: ID? { marking ? cursor : nil }
     private(set) var detail: ThreadDetailStore?
     var picker: PickerKind?
+    /// New folder, rename or move a folder (FolderManagement.swift).
+    var folderDialog: FolderDialog?
+    /// The folder whose Delete Folder… question is showing.
+    var folderToDelete: Folder?
     var confirmation: PendingConfirmation?
     var paletteShown = false
     var helpShown = false
@@ -418,10 +436,34 @@ final class WindowModel {
     func selectNext(_ delta: Int) {
         let ids = list.threads.map(\.id)
         guard !ids.isEmpty else { return }
+        if marking {
+            let current = cursor.flatMap { ids.firstIndex(of: $0) }
+            let next = current.map { max(0, min(ids.count - 1, $0 + delta)) } ?? (delta > 0 ? 0 : ids.count - 1)
+            cursor = ids[next]
+            if next >= ids.count - 3 { Task { await list.loadMore() } }
+            return
+        }
         let current = selection.count == 1 ? ids.firstIndex(of: selection.first!) : nil
         let next = current.map { max(0, min(ids.count - 1, $0 + delta)) } ?? (delta > 0 ? 0 : ids.count - 1)
         selection = [ids[next]]
         if next >= ids.count - 3 { Task { await list.loadMore() } }
+    }
+
+    /// X: marks or unmarks the cursor row (the open one at first) and keeps the others marked.
+    func toggleMark() {
+        guard !isLocalList else { return }
+        let ids = list.threads.map(\.id)
+        guard let row = cursor.flatMap({ ids.contains($0) ? $0 : nil }) ?? ids.first else { return }
+        markChange = true
+        defer { markChange = false }
+        if !marking {
+            marking = true
+            cursor = row
+            if selection.count > 1 { selection.insert(row) } else { selection = [row] }
+            return
+        }
+        cursor = row
+        if selection.contains(row) { selection.remove(row) } else { selection.insert(row) }
     }
 
     func selectAll() {
@@ -478,6 +520,24 @@ final class WindowModel {
 
     /// Applies commands at once (lists animate), sends them, offers Undo in the toast and in
     /// Edit ▸ Undo. Moves to the next conversation when the open one leaves the list.
+    /// "Mark all as read" for the list on screen (nil where it isn't offered).
+    var markAllReadCommands: [MailCommand]? {
+        guard activeSearch == nil, !isLocalList else { return nil }
+        let q = query
+        return MarkAllRead.commands(for: q, viewCommand: store.hub?.has("viewMarkAllRead") ?? false,
+                                    inboxFolders: store.folders.filter { $0.role == .inbox },
+                                    spaceMailboxIds: q.space.flatMap { store.space($0)?.mailboxIds })
+    }
+
+    /// Reads every unread conversation of the list, or of one folder (a sidebar row's menu),
+    /// not only the rows loaded so far.
+    func markAllRead(folder: ID? = nil) {
+        guard let commands = folder.map({ [MailCommand.folderMarkAllRead(folderId: $0)] }) ?? markAllReadCommands else { return }
+        let shown = list.threads.filter { $0.isUnread && (folder == nil || $0.folderIds.contains(folder!)) }.map(\.id)
+        if !shown.isEmpty { store.applyOptimistic([.markRead(threadIds: shown, read: true)]) }
+        act(commands, label: String(localized: "Marked all as read"), undoable: false)
+    }
+
     func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, onDone: (@MainActor () -> Void)? = nil) {
         let before = selection
         let ids = list.threads.map(\.id)
@@ -486,10 +546,11 @@ final class WindowModel {
         withAnimation(.snappy(duration: 0.25)) {
             store.applyOptimistic(commands)
         }
-        // The open conversation left the list: go on as the setting says.
+        // The open conversation left the list: go on as the setting says. A bulk action on
+        // several conversations opens none of the rest (as on the web).
         if !before.isEmpty, !list.threads.contains(where: { before.contains($0.id) }), !isLocalList {
             let remaining = list.threads
-            if remaining.isEmpty || store.settings.afterArchive == .list {
+            if remaining.isEmpty || before.count > 1 || store.settings.afterArchive == .list {
                 selection = []
             } else {
                 let i = store.settings.afterArchive == .previous ? max(0, firstIndex - 1) : min(firstIndex, remaining.count - 1)
@@ -665,17 +726,36 @@ final class WindowModel {
         }
     }
 
+    /// The mailboxes the conversations belong to.
+    func mailboxes(of ids: Set<ID>) -> Set<ID> {
+        Set(threads(ids).flatMap(\.mailboxIds))
+    }
+
     func move(_ ids: Set<ID>, to folder: Folder) {
         guard !ids.isEmpty else { return }
-        let cmd: MailCommand
-        switch folder.role {
-        case .inbox: cmd = .moveToInbox(threadIds: Array(ids))
-        case .archive: cmd = .archive(threadIds: Array(ids))
-        case .trash: cmd = .trash(threadIds: Array(ids))
-        case .spam: cmd = .spam(threadIds: Array(ids), spam: true)
-        default: cmd = .move(threadIds: Array(ids), folderId: folder.id)
+        FolderModel.rememberMoveTarget(folder.id)
+        let known = ids.compactMap { id in list.threads.first { $0.id == id } ?? store.cachedThread(id) }
+        let (cmd, across) = FolderModel.moveCommand(Array(ids).sorted(), to: folder, threads: known)
+        if across {
+            // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
+            act([cmd], label: nil, undoable: false)
+            let mailbox = store.mailbox(folder.mailboxId)?.title ?? ""
+            ToastCenter.shared.show(String(localized: "Moving to \(folder.name) in \(mailbox). The originals go to the trash."))
+        } else {
+            act([cmd], label: String(localized: "Move"), note: String(localized: "Moved to \(folder.name)"))
         }
-        act([cmd], label: String(localized: "Move"), note: String(localized: "Moved to \(folder.name)"))
+    }
+
+    /// Dropped on a mailbox row: that mailbox's inbox (not the conversations' own inbox).
+    func moveToInbox(_ ids: Set<ID>, of mailbox: Mailbox) {
+        guard !ids.isEmpty else { return }
+        let known = ids.compactMap { id in list.threads.first { $0.id == id } ?? store.cachedThread(id) }
+        let elsewhere = known.contains { !$0.mailboxIds.contains(mailbox.id) }
+        if elsewhere, let inbox = store.folders.first(where: { $0.mailboxId == mailbox.id && $0.role == .inbox }) {
+            move(ids, to: inbox)
+        } else {
+            moveToInbox(ids)
+        }
     }
 
     func setTag(_ ids: Set<ID>, tag: Tag, add: Bool) {

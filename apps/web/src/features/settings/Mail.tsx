@@ -20,7 +20,7 @@ import { ruleMatchText } from "./ruleModel";
 import { OpenAlerts, RuleLimits } from "./RulePages";
 import { mailboxStatusText } from "./mailboxStatus";
 
-const SignatureEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.SignatureEditor })));
+const SignatureSettingsEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.SignatureSettingsEditor })));
 const TemplateEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.TemplateEditor })));
 
 /**
@@ -391,7 +391,7 @@ export function IdentitySettings() {
                       }}
                     />
                   </Row>
-                  <Row label={t("Signature")} stack>
+                  <Row label={i.signatures ? t("Signatures") : t("Signature")} stack>
                     <Suspense
                       fallback={
                         <div className="sig-editor" aria-busy>
@@ -399,14 +399,7 @@ export function IdentitySettings() {
                         </div>
                       }
                     >
-                      <SignatureEditor
-                        identity={i}
-                        onSave={(html) =>
-                          void patch(i, { signatureHtml: html })
-                            .then(() => savedToast(t("Signature saved")))
-                            .catch((e: unknown) => toast.error(t("The signature wasn't saved. {reason}", { reason: errorText(e) })))
-                        }
-                      />
+                      <SignatureSettingsEditor identity={i} onSave={(change) => patch(i, change)} />
                     </Suspense>
                   </Row>
                 </div>

@@ -23,6 +23,8 @@ public enum MailCommand: Sendable, Hashable {
     case messageFlag(messageIds: [ID], flagged: Bool)
     case messageTrash(messageIds: [ID])
     case folderMarkAllRead(folderId: ID)
+    /// Every unread message of a list as GET /threads shows it (capability "viewMarkAllRead").
+    case viewMarkAllRead(view: String, split: String?, space: ID?, mailbox: String?)
     case senderVIP(email: String, vip: Bool)
     case senderBlock(email: String, blocked: Bool)
     /// `email` may be a domain key ("@example.com").
@@ -62,6 +64,7 @@ public enum MailCommand: Sendable, Hashable {
         case .messageFlag: "message.flag"
         case .messageTrash: "message.trash"
         case .folderMarkAllRead: "folder.markAllRead"
+        case .viewMarkAllRead: "view.markAllRead"
         case .senderVIP: "sender.vip"
         case .senderBlock: "sender.block"
         case .senderAllowImages: "sender.allowImages"
@@ -91,6 +94,11 @@ public enum MailCommand: Sendable, Hashable {
         case .messageFlag(let m, let flagged): ids("messageIds", m); o["flagged"] = .bool(flagged)
         case .messageTrash(let m): ids("messageIds", m)
         case .folderMarkAllRead(let f): o["folderId"] = .string(f)
+        case .viewMarkAllRead(let v, let split, let space, let mailbox):
+            o["view"] = .string(v)
+            if let split { o["split"] = .string(split) }
+            if let space { o["space"] = .string(space) }
+            if let mailbox { o["mailbox"] = .string(mailbox) }
         case .senderVIP(let e, let vip): o["email"] = .string(e); o["vip"] = .bool(vip)
         case .senderBlock(let e, let blocked): o["email"] = .string(e); o["blocked"] = .bool(blocked)
         case .senderAllowImages(let e, let allow): o["email"] = .string(e); o["allow"] = .bool(allow)
@@ -166,6 +174,13 @@ public enum Optimistic {
         case .delete: return nil
         case .move(_, let folderId):
             guard let target = folders.byId[folderId] else { return t }
+            if !t.mailboxIds.contains(target.mailboxId) {
+                // To another mailbox: copied there, the original goes to its trash.
+                t.inInbox = false
+                t.pinned = false
+                t.folderIds = folders.folders(t.mailboxIds, role: .trash)
+                return t
+            }
             let kept = t.folderIds.filter { folders.byId[$0].map { $0.mailboxId != target.mailboxId } ?? false }
             t.folderIds = uniq(kept + [folderId])
             t.inInbox = target.role == .inbox
@@ -269,7 +284,7 @@ public enum Inverse {
                 + nonEmpty([.spam(threadIds: ids(theirs), spam: false)])
         case .messageMarkRead(let m, let read): return [.messageMarkRead(messageIds: m, read: !read)]
         case .messageFlag(let m, let f): return [.messageFlag(messageIds: m, flagged: !f)]
-        case .delete, .messageTrash, .folderMarkAllRead, .unsubscribe, .inviteRespond:
+        case .delete, .messageTrash, .folderMarkAllRead, .viewMarkAllRead, .unsubscribe, .inviteRespond:
             return nil
         }
     }
@@ -281,5 +296,22 @@ extension MailCommand {
         case .markRead, .flag, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp: true
         default: false
         }
+    }
+}
+
+/// "Mark all as read" for a list (web listModel.ts `markAllReadPlan`): a folder is one folder
+/// command (every Hub knows it); any other list, the unified Inbox included, is one view command
+/// where the Hub lists "viewMarkAllRead", and an older Hub reads the Inbox folder by folder.
+/// nil: not offered (search, Sent, Drafts, Scheduled).
+public enum MarkAllRead {
+    public static func commands(for q: ThreadQuery, viewCommand: Bool, inboxFolders: [Folder], spaceMailboxIds: [ID]?) -> [MailCommand]? {
+        if q.view.hasPrefix("folder:") { return [.folderMarkAllRead(folderId: String(q.view.dropFirst(7)))] }
+        if ["search", "sent", "drafts", "scheduled"].contains(q.view) { return nil }
+        if viewCommand { return [.viewMarkAllRead(view: q.view, split: q.split, space: q.space, mailbox: q.mailbox)] }
+        guard q.view == "inbox", q.split == nil else { return nil }
+        let only = q.mailbox.map { Set($0.split(separator: ",").map(String.init)) }
+        let space = spaceMailboxIds.map(Set.init)
+        let ids = inboxFolders.filter { (only?.contains($0.mailboxId) ?? true) && (space?.contains($0.mailboxId) ?? true) }.map(\.id)
+        return ids.isEmpty ? nil : ids.map { .folderMarkAllRead(folderId: $0) }
     }
 }

@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -423,9 +424,9 @@ func (s *Service) applyRuleCategories(ctx context.Context, userID string, outcom
 	})
 }
 
-// inQuietHours reports whether t falls into the "HH:MM"–"HH:MM" window
-// (local Hub time; windows may wrap midnight).
-func inQuietHours(q quietHours, t time.Time) bool {
+// inQuietHours reports whether t falls into the "HH:MM"–"HH:MM" window in
+// the user's time zone loc (the Hub's when nil; windows may wrap midnight).
+func inQuietHours(q quietHours, t time.Time, loc *time.Location) bool {
 	if !q.Enabled {
 		return false
 	}
@@ -441,7 +442,10 @@ func inQuietHours(q quietHours, t time.Time) bool {
 	if !ok1 || !ok2 || start == end {
 		return false
 	}
-	lt := t.In(time.Local)
+	if loc == nil {
+		loc = time.Local
+	}
+	lt := t.In(loc)
 	now := lt.Hour()*60 + lt.Minute()
 	if start < end {
 		return now >= start && now < end
@@ -475,7 +479,7 @@ func notifyDecision(m *msgRow, t *threadRow, mbxNotify string, prefs userPrefs, 
 			return false
 		}
 	}
-	if inQuietHours(prefs.QuietHours, now) && !c.vip {
+	if inQuietHours(prefs.QuietHours, now, prefs.Location) && !c.vip {
 		return false
 	}
 	return true
@@ -504,13 +508,9 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 	}
 	mbxNotify, mbxEmail := map[string]string{}, map[string]string{}
 	now := s.nowUTC()
-	sent := 0
 	notified := map[string]bool{}
 	var out []*msgRow
 	for _, m := range msgs {
-		if sent >= maxNotificationsPerBatch {
-			break
-		}
 		if _, ok := mbxNotify[m.MailboxID]; !ok {
 			if mb, err := s.loadMailbox(ctx, q, userID, m.MailboxID); err == nil {
 				mbxNotify[m.MailboxID], mbxEmail[m.MailboxID] = mb.Notify, mb.Email
@@ -536,7 +536,6 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 			continue // by an earlier step, before a restart, or a copy removed since
 		}
 		notified[dk] = true
-		sent++
 		out = append(out, m)
 	}
 	// Recorded before the notifications go out: a stop in between loses one
@@ -550,13 +549,47 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 	if err := s.d.Store.Tx(ctx, func(tx *store.Tx) error { return s.rememberKnown(tx, userID, "notified", known) }); err != nil {
 		s.log.Warn("record notified mail", "err", err)
 	}
-	for _, m := range out {
+	// A burst (a mailbox coming back online, a big delivery) notifies the
+	// first messages one by one and sums up the rest in one notification,
+	// instead of flooding the phone or dropping them unannounced.
+	single, rest := out, 0
+	if len(out) > maxNotificationsPerBatch {
+		single, rest = out[:maxNotificationsPerBatch-1], len(out)-(maxNotificationsPerBatch-1)
+	}
+	var badge *int
+	if len(out) > 0 {
+		badge = s.inboxBadge(ctx, userID)
+	}
+	for _, m := range single {
 		s.Notify(ctx, core.Notification{
 			ID: ids.New("ntf"), UserID: userID, Kind: core.NotifyMail, ThreadID: m.ThreadID, MessageID: m.ID,
 			MessageIDHeader: m.MessageIDHeader, MailboxID: m.MailboxID, From: m.from(), Title: nameOrEmail(m.from()),
-			Subject: m.Subject, Snippet: m.Snippet, At: now,
+			Subject: m.Subject, Snippet: m.Snippet, At: now, Badge: badge,
 		})
 	}
+	if rest > 0 {
+		s.Notify(ctx, core.Notification{
+			ID: ids.New("ntf"), UserID: userID, Kind: core.NotifyMail, Title: "New mail",
+			Subject: fmt.Sprintf("%d more new messages", rest), At: now, Badge: badge,
+		})
+	}
+}
+
+// inboxBadge is the app icon number: the inbox's unread conversations (not
+// snoozed, not in the Screener), as the apps count them. Nil when the Hub
+// doesn't hold the whole inbox (watch mode keeps only recent mail, so the
+// number would be too low; the app sets the badge itself when it opens).
+func (s *Service) inboxBadge(ctx context.Context, userID string) *int {
+	if s.client() || s.syncMode(ctx, userID) != modeFull {
+		return nil
+	}
+	var n int
+	if err := s.d.Store.R.QueryRowContext(ctx, `SELECT COALESCE(SUM(t.unread_count > 0), 0) FROM mail_threads t INDEXED BY mail_threads_counts
+		WHERE t.user_id = ? AND t.in_inbox = 1 AND t.snoozed_until IS NULL AND t.screened = 0`, userID).Scan(&n); err != nil {
+		s.log.Debug("inbox badge", "err", err)
+		return nil
+	}
+	return &n
 }
 
 // Notify implements mailapi.Core.

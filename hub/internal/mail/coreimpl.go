@@ -322,6 +322,8 @@ func (s *Service) routes(srv *api.Server) {
 		h("DELETE /api/v1/spaces/{id}", a, s.hDeleteSpace)
 		h("POST /api/v1/folders", a, s.hCreateFolder)
 		h("PATCH /api/v1/folders/{id}", a, s.hPatchFolder)
+		h("PUT /api/v1/folders/{id}", a, s.hUpdateFolder)
+		h("DELETE /api/v1/folders/{id}", a, s.hDeleteFolder)
 		h("GET /api/v1/folder-prefs", a, s.hListFolderPrefs)
 		h("GET /api/v1/tags", a, s.hListTags)
 		h("POST /api/v1/tags", a, s.hCreateTag)

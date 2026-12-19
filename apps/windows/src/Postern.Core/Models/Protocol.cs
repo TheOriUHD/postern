@@ -147,6 +147,11 @@ public sealed record Mailbox
     public ServerConfig? Imap { get; init; }
     public ServerConfig? Smtp { get; init; }
     public string? Username { get; init; }
+    /// <summary>
+    /// What deleting a folder does with its mail: "trash" (moved to the trash) or "keep" (Gmail: only
+    /// the label goes, the conversations stay in All Mail). Missing means "trash".
+    /// </summary>
+    public string? FolderDelete { get; init; }
 }
 
 public sealed record Space
@@ -163,6 +168,11 @@ public static class FolderRoles
 {
     public const string Inbox = "inbox", Sent = "sent", Drafts = "drafts", Archive = "archive", Trash = "trash",
         Spam = "spam", All = "all", Important = "important", Starred = "starred", Custom = "custom";
+
+    /// <summary>Whether a folder of this role shows its unread count in the sidebar, the same in
+    /// every app: mail still to read (Inbox, own folders, Important, Starred), not stores of old
+    /// or unwanted mail (Sent, Drafts, Archive, Trash, Spam, All Mail).</summary>
+    public static bool ShowsUnread(string role) => role is Inbox or Custom or Important or Starred;
 }
 
 public sealed record Folder
@@ -181,6 +191,25 @@ public sealed record Folder
     public bool Favorite { get; init; }
     public bool Hidden { get; init; }
     public int SortOrder { get; init; }
+    /// <summary>Hex colour chosen by the user; null or "" for none.</summary>
+    public string? Color { get; init; }
+}
+
+/// <summary>A folder's synced preferences (change feed entity "folderPref", PATCH /api/v1/folders/{id}).</summary>
+public sealed record FolderPref
+{
+    public string Id { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public bool Favorite { get; init; }
+    public bool Hidden { get; init; }
+    public int SortOrder { get; init; }
+    public string? Color { get; init; }
+}
+
+/// <summary>DELETE /api/v1/folders/{id} → the folder and its subfolders that went.</summary>
+public sealed record DeleteFolderResult
+{
+    public List<string> DeletedIds { get; init; } = [];
 }
 
 public sealed record Tag
@@ -236,7 +265,7 @@ public sealed record Attachment
 public sealed record SecurityWarning
 {
     public const string FirstTimeSender = "first_time_sender";
-    /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender".</summary>
+    /// <summary>"display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender" | "reply_to_mismatch".</summary>
     public string Kind { get; init; } = "";
     public string Message { get; init; } = "";
 }
@@ -372,6 +401,8 @@ public sealed record Bootstrap
     public List<Folder> Folders { get; init; } = [];
     public List<Space> Spaces { get; init; } = [];
     public List<Tag> Tags { get; init; } = [];
+    /// <summary>Favourite, hidden, order and colour of folders (the folders carry them too; these win).</summary>
+    public List<FolderPref> FolderPrefs { get; init; } = [];
 }
 
 public sealed record ChangesPage
@@ -410,6 +441,58 @@ public sealed record ThreadLookup
 {
     public string ThreadId { get; init; } = "";
     public string MessageId { get; init; } = "";
+}
+
+/// <summary>An address you send from (GET /api/v1/identities), with its signatures.</summary>
+public sealed record Identity
+{
+    public string Id { get; init; } = "";
+    public string MailboxId { get; init; } = "";
+    public string Email { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>The signature for new mail (the one <see cref="SignatureNewId"/> names; "" for none).</summary>
+    public string SignatureHtml { get; init; } = "";
+    public string? ReplyTo { get; init; }
+    public bool IsDefault { get; init; }
+    public int SortOrder { get; init; }
+    /// <summary>All of this address's signatures; null from an older Hub (one signature for everything).</summary>
+    public List<Signature>? Signatures { get; init; }
+    /// <summary>The signature for new mail and the one for replies and forwards ("" = none).</summary>
+    public string? SignatureNewId { get; init; }
+    public string? SignatureReplyId { get; init; }
+    /// <summary>The reply/forward signature's HTML (derived from <see cref="SignatureReplyId"/>).</summary>
+    public string? SignatureReplyHtml { get; init; }
+    /// <summary>"above" (default) or "below" the quoted text in replies and forwards.</summary>
+    public string? SignaturePlacement { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Label => string.IsNullOrWhiteSpace(Name) ? Email : $"{Name} <{Email}>";
+}
+
+/// <summary>One named signature of an identity. Ids are [a-z0-9_]{1,40}, made on the client.</summary>
+public sealed record Signature
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Html { get; init; } = "";
+}
+
+/// <summary>{"identities":[…]} (GET /api/v1/identities).</summary>
+public sealed record IdentityList
+{
+    public List<Identity> Identities { get; init; } = [];
+}
+
+/// <summary>An upload (POST /api/v1/uploads). Width and height: the display size in CSS px of a signature picture.</summary>
+public sealed record UploadResult
+{
+    public string Id { get; init; } = "";
+    public string Filename { get; init; } = "";
+    public string ContentType { get; init; } = "";
+    public long Size { get; init; }
+    public string? ContentId { get; init; }
+    public int Width { get; init; }
+    public int Height { get; init; }
 }
 
 // ─────────────────────────────────────────────── Request bodies ──

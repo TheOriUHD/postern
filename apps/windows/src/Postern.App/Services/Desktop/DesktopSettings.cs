@@ -136,6 +136,26 @@ public static class DesktopSettings
         set => SetStr("updateInstallAttempt", value);
     }
 
+    /// <summary>The sidebar also lists folders hidden with "Hide from sidebar" (dimmed), on this computer.</summary>
+    public static bool ShowHiddenFolders
+    {
+        get => Bool("showHiddenFolders", false);
+        set => SetBool("showHiddenFolders", value);
+    }
+
+    /// <summary>The folders conversations were last moved to, newest first (the move picker's "Recent"; web mc-move-recent).</summary>
+    public static IReadOnlyList<string> MoveRecents
+    {
+        get => Data["moveRecents"] is JsonArray a
+            ? [.. a.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().Take(Postern.Core.State.FolderModel.RecentsMax)]
+            : [];
+        set
+        {
+            Data["moveRecents"] = new JsonArray([.. value.Take(Postern.Core.State.FolderModel.RecentsMax).Select(id => (JsonNode?)JsonValue.Create(id))]);
+            Save();
+        }
+    }
+
     private static string? Str(string key) => Data[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     private static void SetStr(string key, string? value)

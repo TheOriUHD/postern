@@ -18,6 +18,7 @@ import (
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/compose/mimebuild"
+	"postern/hub/internal/mail/compose/sigimage"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/store"
 )
@@ -69,6 +70,7 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) error {
 		declared string
 		gotFile  bool
 		inline   bool
+		sigKind  sigimage.Kind
 	)
 	for {
 		part, err := mr.NextPart()
@@ -102,6 +104,14 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) error {
 			if int64(len(data)) > max {
 				return tooLarge(fmt.Sprintf("Files can be at most %d MB", max>>20))
 			}
+		case "signature":
+			v, _ := io.ReadAll(io.LimitReader(part, 32))
+			switch k := sigimage.Kind(strings.ToLower(strings.TrimSpace(string(v)))); k {
+			case sigimage.Picture, sigimage.Handwriting:
+				sigKind = k
+			default:
+				return httpx.BadRequest("\"signature\" must be \"picture\" or \"handwriting\"")
+			}
 		case "inline":
 			v, _ := io.ReadAll(io.LimitReader(part, 16))
 			switch strings.ToLower(strings.TrimSpace(string(v))) {
@@ -115,11 +125,62 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) error {
 	if !gotFile {
 		return httpx.BadRequest("Missing \"file\" field")
 	}
+	if sigKind != "" {
+		up, err := s.storeSignatureImage(r.Context(), p.UserID, filename, data, sigKind)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(w, up)
+	}
 	up, err := s.storeUpload(r.Context(), p.UserID, filename, declared, data, inline)
 	if err != nil {
 		return err
 	}
 	return httpx.OK(w, up)
+}
+
+// maxSignatureImages bounds how many signature pictures one user keeps.
+const maxSignatureImages = 300
+
+// storeSignatureImage prepares a picture for a signature (re-encoded without
+// metadata, scaled down; a handwritten one also loses its paper and margins)
+// and keeps it as an inline upload that is never collected: signatures refer
+// to it by its URL, /api/v1/uploads/<id>, and sending turns that into a
+// cid: part of the message.
+func (s *Service) storeSignatureImage(ctx context.Context, userID, filename string, data []byte, kind sigimage.Kind) (*mailapi.Upload, error) {
+	var n int
+	if err := s.d.Store.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM compose_uploads WHERE user_id = ? AND kind = 'signature'`, userID).Scan(&n); err != nil {
+		return nil, httpx.Internal(err)
+	}
+	if n >= maxSignatureImages {
+		return nil, httpx.BadRequest("You have reached the limit of %d signature pictures", maxSignatureImages)
+	}
+	res, err := sigimage.Prepare(data, kind)
+	switch {
+	case errors.Is(err, sigimage.ErrFormat):
+		return nil, httpx.BadRequest("Signature pictures must be PNG, JPEG or GIF files")
+	case errors.Is(err, sigimage.ErrTooLarge):
+		return nil, tooLarge("This picture is too large for a signature")
+	case errors.Is(err, sigimage.ErrEmpty):
+		return nil, httpx.BadRequest("The signature is empty: draw or choose a picture with something on it")
+	case err != nil:
+		return nil, httpx.Internal(err)
+	}
+	name := strings.TrimSuffix(mimebuild.SanitizeFilename(filename), filepath.Ext(filename))
+	if name == "" || name == "attachment" {
+		name = "signature"
+	}
+	if res.ContentType == "image/png" {
+		name += ".png"
+	} else {
+		name += ".jpg"
+	}
+	up, err := s.storeUploadKind(ctx, userID, name, res.ContentType, res.Data, true, "signature")
+	if err != nil {
+		return nil, err
+	}
+	up.Width, up.Height = res.Width, res.Height
+	return up, nil
 }
 
 // storeUpload validates, seals and records an upload.
@@ -128,6 +189,11 @@ func (s *Service) storeUpload(ctx context.Context, userID, filename, declared st
 	if err != nil {
 		return nil, err
 	}
+	return s.storeUploadKind(ctx, userID, filename, ct, data, inline, "")
+}
+
+// storeUploadKind seals and records an upload of a known content type.
+func (s *Service) storeUploadKind(ctx context.Context, userID, filename, ct string, data []byte, inline bool, kind string) (*mailapi.Upload, error) {
 	up := &mailapi.Upload{
 		ID:          s.newID(ids.Upload),
 		Filename:    mimebuild.SanitizeFilename(filename),
@@ -155,9 +221,9 @@ func (s *Service) storeUpload(ctx context.Context, userID, filename, declared st
 		return nil, httpx.Internal(err)
 	}
 	err = s.d.Store.Tx(ctx, func(tx *store.Tx) error {
-		_, err := tx.Exec(`INSERT INTO compose_uploads(id, user_id, filename, content_type, size, content_id, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`, up.ID, userID, up.Filename, up.ContentType, up.Size, nullString(up.ContentID),
-			store.FormatTime(s.clock.Now()))
+		_, err := tx.Exec(`INSERT INTO compose_uploads(id, user_id, filename, content_type, size, content_id, created_at, kind)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, up.ID, userID, up.Filename, up.ContentType, up.Size, nullString(up.ContentID),
+			store.FormatTime(s.clock.Now()), kind)
 		return err
 	})
 	if err != nil {
@@ -281,13 +347,14 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) error {
 }
 
 // gcUploads deletes uploads older than uploadTTL that no draft references.
+// Signature pictures stay: signatures refer to them by URL.
 func (s *Service) gcUploads(ctx context.Context) (int, error) {
 	cutoff := store.FormatTime(s.clock.Now().Add(-uploadTTL))
 	type victim struct{ id, user string }
 	var victims []victim
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, user_id FROM compose_uploads u
-			WHERE created_at < ? AND NOT EXISTS (SELECT 1 FROM compose_draft_uploads du WHERE du.upload_id = u.id)
+			WHERE created_at < ? AND kind <> 'signature' AND NOT EXISTS (SELECT 1 FROM compose_draft_uploads du WHERE du.upload_id = u.id)
 			LIMIT 500`, cutoff)
 		if err != nil {
 			return err

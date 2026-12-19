@@ -198,8 +198,10 @@ itself, so they can only learn about the message's own content.
 
 Postern also checks messages for common phishing signs and shows a warning above the
 message: a display name that pretends to be another address, a domain that looks like a
-known one, links whose text shows a different address than they lead to, and failed sender
-authentication.
+known one, links whose text shows a different address than they lead to, replies that go to a
+different organisation than the sender's (except mailing lists, no-reply senders and people
+you already write to), and failed sender authentication. Only the authentication results your
+own provider added count: a sender can't hide a failure by adding its own "pass" header.
 
 ## Attachments
 

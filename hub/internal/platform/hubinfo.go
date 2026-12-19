@@ -82,7 +82,7 @@ func (p *Platform) registrationMode(ctx context.Context) string {
 // (Settings → AI assist), so there is nothing for an admin to turn on.
 var mailCapabilities = []string{
 	"search", "rules", "splits", "screener", "sendLater", "undoSend", "snooze", "followUp",
-	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets", "ai",
+	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets", "ai", "viewMarkAllRead",
 	"searchTop", "searchServer", "savedSearches", "attachmentList",
 }
 
