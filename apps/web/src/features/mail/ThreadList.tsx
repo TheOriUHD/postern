@@ -753,6 +753,7 @@ export function ThreadList() {
                 {sub}
               </span>
             )}
+            {route.view !== "search" && sortedMailboxes.length > 1 && <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
             <span className="grow" />
             {ids.length > 0 && <MarkAllReadButton />}
             {power && route.view !== "search" && <SortMenu />}
@@ -921,6 +922,34 @@ export function orderLabels(sort: ListSort): Record<ListOrder, string> {
 }
 
 /** The list's order (synced: every device sorts the same way). */
+/** "All accounts ▾": narrows the list on screen to one connected mailbox (the URL keeps it per tab). */
+function AccountMenu({ mailboxes, active, onPick }: { mailboxes: Mailbox[]; active?: ID; onPick: (id: ID | null) => void }) {
+  const current = mailboxes.find((m) => m.id === active);
+  const names = spectrumNames(mailboxes);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <button type="button" className="account-menu-btn" aria-label={t("Account: {name}", { name: current ? current.email : t("All accounts") })}>
+          {current && <span className="dot" style={{ "--dot": current.color } as React.CSSProperties} />}
+          <span className="account-menu-label">{current ? (names.get(current.id) ?? current.email) : t("All accounts")}</span>
+          <ChevronDown aria-hidden />
+        </button>
+      </MenuTrigger>
+      <MenuContent align="start">
+        <MenuItem icon={!current ? <Check /> : <span className="menu-icon-space" />} onSelect={() => onPick(null)}>
+          {t("All accounts")}
+        </MenuItem>
+        <MenuSep />
+        {mailboxes.map((m) => (
+          <MenuItem key={m.id} icon={current?.id === m.id ? <Check /> : <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />} onSelect={() => onPick(m.id)}>
+            {m.email}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+}
+
 function SortMenu() {
   const settings = useSettings();
   const update = useUpdateSettings();

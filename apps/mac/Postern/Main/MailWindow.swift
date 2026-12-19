@@ -99,6 +99,7 @@ struct MailWindow: View {
     @State private var keys = KeyShortcutMonitor()
     @FocusState private var searchFocused: Bool
     @SceneStorage("sidebarItem") private var savedPlace: String?
+    @SceneStorage("accountFilter") private var savedAccount: String?
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
     @Environment(\.controlActiveState) private var activeState
@@ -189,6 +190,7 @@ struct MailWindow: View {
             model.start()
             WindowModel.active = model
             ComposeRouter.shared.openWindow = openWindow
+            if let savedAccount, !savedAccount.isEmpty { model.accountFilter = savedAccount }
             if model.sidebar == .inbox, let raw = savedPlace, let data = raw.data(using: .utf8),
                let item = try? JSONDecoder().decode(SidebarItem.self, from: data), item != .inbox {
                 model.go(to: item)
@@ -202,6 +204,7 @@ struct MailWindow: View {
         .onChange(of: activeState) { _, s in
             if s == .key { WindowModel.active = model }
         }
+        .onChange(of: model.accountFilter) { _, id in savedAccount = id }
         .onChange(of: model.sidebar) { _, item in
             if let item, let data = try? JSONEncoder().encode(item) { savedPlace = String(data: data, encoding: .utf8) }
         }

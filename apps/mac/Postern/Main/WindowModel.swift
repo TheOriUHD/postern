@@ -112,6 +112,16 @@ final class WindowModel {
     var split: String? {
         didSet { if split != oldValue { rebuildList() } }
     }
+    /// One connected mailbox the smart views (Inbox, Starred, …) are narrowed to; nil = all accounts.
+    var accountFilter: ID? {
+        didSet { if accountFilter != oldValue { rebuildList() } }
+    }
+    /// The account menu over the list: smart views only, and only with more than one mailbox.
+    var showsAccountMenu: Bool {
+        guard store.mailboxes.count > 1, !isLocalList else { return false }
+        if case .view = sidebar ?? .inbox { return true }
+        return false
+    }
     var searchText = "" {
         didSet {
             if searchText.isEmpty, activeSearch != nil { activeSearch = nil }
@@ -232,7 +242,7 @@ final class WindowModel {
     var query: ThreadQuery {
         var q: ThreadQuery
         switch sidebar ?? .inbox {
-        case .view(let v): q = ThreadQuery(view: v)
+        case .view(let v): q = ThreadQuery(view: v, mailbox: accountFilter.flatMap { store.mailbox($0) }?.id)
         case .space(let id): q = ThreadQuery(view: "inbox", space: id)
         case .mailbox(let id): q = ThreadQuery(view: "inbox", mailbox: id)
         case .folder(let id): q = ThreadQuery(view: "folder:\(id)")

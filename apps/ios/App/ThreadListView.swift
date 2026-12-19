@@ -214,7 +214,7 @@ struct ThreadListView: View {
 
     private var showsFilters: Bool {
         guard !model.isSearching, case .view("inbox") = model.shown else { return false }
-        return store.mailboxes.count > 1 || store.settings.splitInbox
+        return store.settings.splitInbox
     }
 
     /// The synced counts cover every account; a narrowed list has its own.
@@ -236,17 +236,6 @@ struct ThreadListView: View {
                     ForEach(store.inboxSplits.filter(\.enabled)) { s in
                         let n = listCounts?.splits[s.id]?.unread ?? 0
                         FilterChip(title: n > 0 ? "\(s.name) \(n)" : s.name, selected: model.split == s.id) { model.split = s.id }
-                    }
-                }
-            }
-            if store.mailboxes.count > 1 {
-                let names = MailboxNames.short(store.mailboxes)
-                chipRow {
-                    ForEach(store.mailboxes) { m in
-                        FilterChip(title: names[m.id] ?? m.email,
-                                   color: Color(hex: m.color), selected: model.mailboxFilter == m.id) {
-                            model.mailboxFilter = model.mailboxFilter == m.id ? nil : m.id
-                        }
                     }
                 }
             }
@@ -357,6 +346,22 @@ struct ThreadListView: View {
         }
     }
 
+    /// All Accounts, or one connected mailbox, for the list on screen.
+    private var accountMenu: some View {
+        let names = MailboxNames.short(store.mailboxes)
+        return Menu {
+            Picker("Account", selection: $model.mailboxFilter) {
+                Label("All Accounts", systemImage: "tray.2").tag(ID?.none)
+                ForEach(store.mailboxes) { m in
+                    Label(names[m.id] ?? m.email, systemImage: "circle.fill").tag(ID?.some(m.id))
+                }
+            }
+        } label: {
+            Image(systemName: model.mailboxFilter == nil ? "person.crop.circle" : "person.crop.circle.fill")
+        }
+        .accessibilityLabel(Text("Account"))
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
@@ -385,6 +390,9 @@ struct ThreadListView: View {
                     .disabled(picked.isEmpty)
             }
         } else {
+            if model.showsAccountMenu {
+                ToolbarItem(placement: .primaryAction) { accountMenu }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Select", systemImage: "checkmark.circle") { editMode = .active }

@@ -446,6 +446,8 @@ export const de: Record<string, string> = {
   "No conversations from {email} in this list.": "In dieser Liste gibt es keine Unterhaltungen von {email}.",
   "No conversations in this list.": "In dieser Liste gibt es keine Unterhaltungen.",
   "Show all mailboxes": "Alle Postfächer anzeigen",
+  "All accounts": "Alle Konten",
+  "Account: {name}": "Konto: {name}",
   "All caught up here": "Alles erledigt",
   "Nothing new in this section.": "In diesem Bereich ist nichts Neues.",
   "Nothing matches {q}.": "Nichts passt zu {q}.",
