@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -86,15 +85,14 @@ func notify(state string, fd int) error {
 	if strings.HasPrefix(addr, "@") {
 		addr = "\x00" + addr[1:]
 	}
-	c, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: addr, Net: "unixgram"})
+	s, err := unix.Socket(unix.AF_UNIX, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer unix.Close(s)
 	var oob []byte
 	if fd >= 0 {
 		oob = unix.UnixRights(fd)
 	}
-	_, _, err = c.WriteMsgUnix([]byte(state), oob, nil)
-	return err
+	return unix.Sendmsg(s, []byte(state), oob, &unix.SockaddrUnix{Name: addr}, 0)
 }
