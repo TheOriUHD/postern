@@ -148,7 +148,8 @@ VIP**, **View source**, **Print conversation**, **Move this message to Trash** a
 the sender.
 
 The arrows **Newer** and **Older** in the toolbar move through the list; the position is shown as
-**3 of 50**. Calendar invitations show a card with **Going**, **Maybe** and **Can't go**.
+**3 of 50**. Calendar invitations show a card with **Going**, **Maybe** and **Can't go**; see
+[Calendar invitations](invites.md).
 
 When a message is opened depends on **Settings → Reading & sending → Mark as read**: **When
 opened** (default), **After 2 seconds**, or **Only when I say so**.
