@@ -44,6 +44,10 @@ struct ThreadListView: View {
             if !Task.isCancelled { longOffline = true }
         }
         .onChange(of: model.finished) { finishSelecting() }
+        // "No reply yet" comes with the Inbox, and again as its mail changes.
+        .task(id: NudgeKey(shown: model.showsNudges, newest: list.threads.first?.id, count: list.threads.count)) {
+            if model.showsNudges { await model.loadNudges() }
+        }
         .onChange(of: model.shown) {
             editMode = .inactive
             picked = []
@@ -62,6 +66,9 @@ struct ThreadListView: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
+        }
+        if model.showsNudges && !model.nudges.isEmpty && !selecting {
+            NudgesSection(model: model)
         }
         ForEach(list.threads) { thread in
             ThreadRow(thread: thread, store: store, view: model.view)
@@ -292,6 +299,12 @@ struct ThreadListView: View {
         picked = []
         editMode = .inactive
     }
+}
+
+private struct NudgeKey: Hashable {
+    let shown: Bool
+    let newest: ID?
+    let count: Int
 }
 
 /// One conversation in a list: unread is heavier with an accent dot, and the mailbox's colour
