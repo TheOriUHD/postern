@@ -574,6 +574,7 @@ internal sealed class ComposeEditor : Grid
           table{border-collapse:collapse;margin:.4em 0}
           td,th{border:1px solid #d0d0d0;padding:4px 8px;vertical-align:top;min-width:2.5em}
           body.dark td,body.dark th{border-color:#555}
+          body.dark #ed [style*="background-color"]{color:#1b1b1b}
           h1{font-size:1.6em;line-height:1.25;font-weight:600;margin:.7em 0 .3em}
           #ed>h1:first-child{margin-top:0}
           blockquote{margin:.3em 0 .3em .2em;padding-left:.9em;border-left:3px solid #c9c9c9}
