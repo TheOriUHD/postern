@@ -93,16 +93,21 @@ struct PlusAccountSection: View {
 
     var body: some View {
         Section {
-            LabeledContent {
-                Text(verbatim: status.plan.displayName)
-            } label: {
-                Text("Plan")
+            if status.free != true {
+                LabeledContent {
+                    Text(verbatim: status.plan.displayName)
+                } label: {
+                    Text("Plan")
+                }
             }
-            LabeledContent {
-                Text(PlusCopy.statusText(status))
-                    .foregroundStyle(status.status == .pastDue || status.status == .readOnly ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-            } label: {
-                Text("Status")
+            // While it's free the status only matters when syncing is paused.
+            if status.free != true || status.status == .readOnly {
+                LabeledContent {
+                    Text(PlusCopy.statusText(status))
+                        .foregroundStyle(status.status == .pastDue || status.status == .readOnly ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                } label: {
+                    Text("Status")
+                }
             }
             if member {
                 Label("Member of a family plan", systemImage: "person.2")

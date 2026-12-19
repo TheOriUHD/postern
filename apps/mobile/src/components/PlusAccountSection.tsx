@@ -111,8 +111,8 @@ export function PlusAccountSection({ onSignOut }: { onSignOut: () => void }) {
         style={styles.section}
         footer={status.status === "read_only" ? `${t("Die Synchronisierung ist pausiert. Verwalte dein Konto, um weiterzumachen.")} ${t("Öffnet dein Postern+-Konto im Browser.")}` : t("Öffnet dein Postern+-Konto im Browser.")}
       >
-        <Row title={t("Tarif")} value={plusPlanName(status.plan)} />
-        <Row title={t("Status")} subtitle={plusStatusText(status)} />
+        {status.free ? null : <Row title={t("Tarif")} value={plusPlanName(status.plan)} />}
+        {status.free && status.status !== "read_only" ? null : <Row title={t("Status")} subtitle={plusStatusText(status)} />}
         {member ? <Row title={t("Mitglied eines Familientarifs")} icon="person" iconColor={p.tileGray} /> : null}
         <Row title={t("Konto verwalten")} icon="openExternal" iconColor={p.tileGray} chevron last onPress={() => openPortal()} />
       </Section>

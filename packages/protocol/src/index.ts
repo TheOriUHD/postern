@@ -195,6 +195,8 @@ export interface PlusStatus {
   hosted: true;
   portalUrl: string;
   plan: PlusPlan;
+  /** Nothing is sold (free beta): show no plan and no billing status. */
+  free?: boolean;
   status: PlusStatusKind;
   trialEndsAt?: ISODate;
   periodEndsAt?: ISODate;

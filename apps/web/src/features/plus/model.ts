@@ -65,14 +65,16 @@ export function plusStatusText(s: Pick<PlusStatus, "status" | "trialEndsAt" | "p
 
 /** The account section's rows, in order. */
 export function plusRows(s: PlusStatus): { label: string; value: string; note?: string }[] {
-  const rows: { label: string; value: string; note?: string }[] = [
-    { label: t("Plan"), value: plusPlanName(s.plan) },
-    {
+  const rows: { label: string; value: string; note?: string }[] = [];
+  if (!s.free) rows.push({ label: t("Plan"), value: plusPlanName(s.plan) });
+  // While it's free the status only matters when syncing is paused.
+  if (!s.free || s.status === "read_only") {
+    rows.push({
       label: t("Status"),
       value: plusStatusText(s),
       ...(s.status === "read_only" ? { note: t("Syncing is paused. Manage your account to continue.") } : {}),
-    },
-  ];
+    });
+  }
   if (s.role === "member") rows.push({ label: t("Member of a family plan"), value: "" });
   return rows;
 }

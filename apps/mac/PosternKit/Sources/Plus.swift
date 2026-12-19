@@ -259,6 +259,8 @@ public struct PlusStatus: Codable, Sendable, Hashable {
     public var hosted: Bool
     public var portalUrl: String
     public var plan: Plan
+    /// Nothing is sold (free beta): show no plan and no billing status.
+    public var free: Bool?
     public var status: Status
     public var trialEndsAt: Date?
     public var periodEndsAt: Date?

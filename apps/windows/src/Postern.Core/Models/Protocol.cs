@@ -812,6 +812,8 @@ public sealed record PlusStatus
     public string PortalUrl { get; init; } = "";
     /// <summary>"plus" or "family".</summary>
     public string Plan { get; init; } = "plus";
+    /// <summary>Nothing is sold (free beta): no plan and no billing status is shown.</summary>
+    public bool Free { get; init; }
     /// <summary>"trial", "active", "past_due", "canceled" or "read_only".</summary>
     public string Status { get; init; } = "";
     public DateTimeOffset? TrialEndsAt { get; init; }
