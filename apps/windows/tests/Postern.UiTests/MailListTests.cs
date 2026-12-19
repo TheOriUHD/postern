@@ -320,9 +320,11 @@ public partial class MailActionTests
             var names = List(app).FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Select(Name).ToList();
             Assert.Equal("Pinned", names[0]);
             Assert.Contains($"Hover two {st}", names[1], StringComparison.Ordinal);
+            // Another pinned conversation keeps the headings when this one is unpinned.
+            var one = (string)ThreadNow($"Hover one {st}")["id"]!;
+            Commands(new JsonObject { ["type"] = "thread.pin", ["threadIds"] = new JsonArray(one), ["pinned"] = true });
             Commands(new JsonObject { ["type"] = "thread.pin", ["threadIds"] = new JsonArray(two), ["pinned"] = false });
-            // Unpinned, it moves under "Everything else" (devmail has a pinned conversation of its own,
-            // so the headings stay).
+            // Unpinned, it moves under "Everything else".
             WaitUntil(() =>
             {
                 var now = List(app).FindAllChildren(app.By.ByControlType(ControlType.ListItem)).Select(Name).ToList();
@@ -330,6 +332,7 @@ public partial class MailActionTests
                 var at = now.FindIndex(n => n.Contains($"Hover two {st}", StringComparison.Ordinal));
                 return rest >= 0 && at > rest;
             }, 30, "the unpinned conversation under Everything else");
+            Commands(new JsonObject { ["type"] = "thread.pin", ["threadIds"] = new JsonArray(one), ["pinned"] = false });
         }
         finally
         {

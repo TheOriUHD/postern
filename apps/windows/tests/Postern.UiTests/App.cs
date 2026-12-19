@@ -39,7 +39,7 @@ public sealed class App : IDisposable
     {
         Theme = theme;
         if (!keepLocalDrafts && Directory.Exists(LocalDraftsFolder)) Directory.Delete(LocalDraftsFolder, true);
-        var args = new List<string> { "--theme", theme };
+        var args = new List<string> { "--theme", theme, "--lang", Environment.GetEnvironmentVariable("POSTERN_UITEST_LANG") ?? "en" };
         if (signedIn)
         {
             args.AddRange(["--dev-hub", Environment.GetEnvironmentVariable("POSTERN_UI_HUB")!, "--dev-token-file", Environment.GetEnvironmentVariable("POSTERN_UI_TOKEN_FILE")!]);

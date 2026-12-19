@@ -33,6 +33,13 @@ public static class Localizer
     public static void Initialize()
     {
         var chosen = Chosen;
+#if DEBUG
+        // --lang en|de (Debug): this run only, not saved. UI tests pass --lang en so they find the
+        // English text on a German Windows.
+        var args = Environment.GetCommandLineArgs();
+        var li = Array.IndexOf(args, "--lang");
+        if (li >= 0 && li + 1 < args.Length && args[li + 1] is "en" or "de") chosen = args[li + 1];
+#endif
         try
         {
             ApplicationLanguages.PrimaryLanguageOverride = chosen switch { "en" => "en-US", "de" => "de-DE", _ => "" };

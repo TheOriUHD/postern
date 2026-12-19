@@ -9,6 +9,7 @@ namespace Postern.App.Services;
 ///   --open TARGET                          open a surface at start, for UI tests and screenshots:
 ///                                          settings[:section], compose, palette
 ///   --theme light|dark                     force the app theme
+///   --lang en|de                           force the app language for this run (see Localizer)
 ///   --dev-engine-file PATH                 write the local engine's address and local token there
 ///                                          when it is ready (UI tests read the app's own state)
 ///   --dev-mailbox-status EMAIL=STATUS[:P]  show a mailbox as STATUS (backfilling, connecting,
