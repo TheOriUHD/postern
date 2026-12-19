@@ -768,7 +768,7 @@ private struct TemplateEditor: View {
                 Spacer()
                 Menu("Insert Placeholder") {
                     ForEach(Self.placeholders, id: \.1) { p in
-                        Button("\(p.0)  \(p.1)") { body_.insertText(p.1) }
+                        Button { body_.insertText(p.1) } label: { Text(verbatim: "\(p.0)  \(p.1)") }
                     }
                 }
                 .menuStyle(.borderlessButton)

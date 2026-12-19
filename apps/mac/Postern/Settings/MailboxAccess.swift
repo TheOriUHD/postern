@@ -124,7 +124,7 @@ struct AddSharedMailboxSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Form {
-                TextField("Address", text: $email, prompt: Text("team@example.com"))
+                TextField("Address", text: $email, prompt: Text(verbatim: "team@example.com"))
                 TextField("Name", text: $name, prompt: Text("Optional"))
             }
             .formStyle(.columns)
