@@ -78,18 +78,15 @@ public partial class LocalizationTests
     [Fact]
     public void LooksUpFormatsAndPicksPlurals()
     {
-        var saved = Loc.Resolver;
-        try
+        var d = new Dictionary<string, string> { ["A"] = "Moved {0} to {1}", ["N_One"] = "{0} conversation", ["N_Other"] = "{0} conversations" };
+        using (Loc.Override(k => d.GetValueOrDefault(k)))
         {
-            var d = new Dictionary<string, string> { ["A"] = "Moved {0} to {1}", ["N_One"] = "{0} conversation", ["N_Other"] = "{0} conversations" };
-            Loc.Resolver = k => d.GetValueOrDefault(k);
             Assert.Equal("Moved 3 to Archive", Loc.Format("A", 3, "Archive"));
             Assert.Equal("1 conversation", Loc.Plural("N", 1));
             Assert.Equal("2 conversations", Loc.Plural("N", 2));
             Assert.Equal("0 conversations", Loc.Plural("N", 0));
             Assert.Equal("Unknown_Key", Loc.Get("Unknown_Key"));
         }
-        finally { Loc.Resolver = saved; }
     }
 
     [Fact]

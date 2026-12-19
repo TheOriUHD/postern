@@ -50,14 +50,11 @@ public class SafetyAndNotifyTests
     [Fact]
     public void TrackerLine_German()
     {
-        var saved = Localization.Loc.Resolver;
-        try
+        using (Localization.Loc.Override(k => Strings.German.GetValueOrDefault(k)))
         {
-            Localization.Loc.Resolver = k => Strings.German.GetValueOrDefault(k);
             Assert.Equal("3 Tracker blockiert: Mailchimp, HubSpot · 2 Links bereinigt", TrackerText.Line(3, ["Mailchimp", "HubSpot"], 2));
             Assert.Equal("1 Tracker blockiert", TrackerText.Line(1, null, null));
         }
-        finally { Localization.Loc.Resolver = saved; }
     }
 
     // ───────────────────────────── recipient checks ──

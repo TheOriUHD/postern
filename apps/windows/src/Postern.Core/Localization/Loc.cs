@@ -13,7 +13,26 @@ namespace Postern.Core.Localization;
 public static class Loc
 {
     /// <summary>Returns the text for a key in the current language, or null when there is none.</summary>
-    public static Func<string, string?>? Resolver { get; set; }
+    public static Func<string, string?>? Resolver { get => Scoped.Value ?? _resolver; set => _resolver = value; }
+
+    private static Func<string, string?>? _resolver;
+    private static readonly AsyncLocal<Func<string, string?>?> Scoped = new();
+
+    /// <summary>
+    /// Uses <paramref name="resolver"/> only for the code running from here on in this flow (a test
+    /// that looks text up in German must not turn other tests running at the same time German).
+    /// </summary>
+    public static IDisposable Override(Func<string, string?> resolver)
+    {
+        var before = Scoped.Value;
+        Scoped.Value = resolver;
+        return new Restore(() => Scoped.Value = before);
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
 
     /// <summary>The culture for numbers and dates inside text; follows the chosen language.</summary>
     public static CultureInfo Culture { get; set; } = CultureInfo.CurrentUICulture;

@@ -180,6 +180,23 @@ public partial class IntegrationTests
         }
     }
 
+    /// <summary>
+    /// Ctrl+K needs the focus in the app window: give it the focus first, and press again once if
+    /// the keys arrived before the window took it (the first run after a theme change).
+    /// </summary>
+    private static void OpenPalette(App app)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            app.Window.SetForeground();
+            app.Window.Focus();
+            App.Wait(600);
+            App.Keys(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_K);
+            if (app.TryFind("PaletteBox", seconds: 4) is not null) return;
+        }
+        app.Find("PaletteBox", seconds: 10);
+    }
+
     [Theory]
     [InlineData("light", "en")]
     [InlineData("dark", "de")]
@@ -209,8 +226,7 @@ public partial class IntegrationTests
             app.Window.SetForeground();
             App.Wait(800);
             from = App.LogText().Length;
-            App.Keys(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_K);
-            app.Find("PaletteBox", seconds: 10);
+            OpenPalette(app);
             App.Wait(500);
             App.Type(lang == "de" ? "Postern sperren" : "Lock Postern");
             App.Wait(700);
