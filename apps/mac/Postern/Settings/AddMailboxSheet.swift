@@ -384,7 +384,7 @@ struct AddMailboxSheet: View {
             return (String(localized: "The mail server didn't answer"), readableMessage(e) ?? String(localized: "Check the server settings below and try again."))
         case "not_configured":
             return (String(localized: "This way of signing in isn't set up on your Hub"),
-                    store.isAdmin ? String(localized: "Add the Google or Microsoft app details in Hub Administration, then try again.") : String(localized: "Ask the admin of your Hub to set it up, or use an app password instead."))
+                    store.isAdmin ? String(localized: "Add the Google or Microsoft app details in Settings under Hub, then try again.") : String(localized: "Ask the admin of your Hub to set it up, or use an app password instead."))
         default:
             return (String(localized: "That didn't work"), SettingsErrorText.describe(e))
         }

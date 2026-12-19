@@ -8817,12 +8817,12 @@
         }
       }
     },
-    "Add the Google or Microsoft app details in Hub Administration, then try again." : {
+    "Add the Google or Microsoft app details in Settings under Hub, then try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trage die Daten der Google- oder Microsoft-App in der Hub-Verwaltung ein und versuche es dann erneut."
+            "value" : "Trage die Daten der Google- oder Microsoft-App in den Einstellungen unter „Hub“ ein und versuche es dann erneut."
           }
         }
       }
@@ -13227,16 +13227,6 @@
         }
       }
     },
-    "Hub Administration" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hub-Verwaltung"
-          }
-        }
-      }
-    },
     "Hub address" : {
       "localizations" : {
         "de" : {
@@ -16263,16 +16253,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entwurf öffnen"
-          }
-        }
-      }
-    },
-    "Open Hub Administration…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hub-Verwaltung öffnen…"
           }
         }
       }
@@ -23227,12 +23207,12 @@
         }
       }
     },
-    "Version %@ is available. See Updates in Hub Administration." : {
+    "Version %@ is available. See Updates under Hub in Settings." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version %@ ist verfügbar. Siehe „Updates“ in der Hub-Verwaltung."
+            "value" : "Version %@ ist verfügbar. Siehe „Updates“ unter „Hub“ in den Einstellungen."
           }
         }
       }
@@ -25491,6 +25471,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌘↩"
+          }
+        }
+      }
+    },
+    "Hub Mailboxes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hub-Postfächer"
           }
         }
       }

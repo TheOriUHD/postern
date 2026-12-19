@@ -278,7 +278,7 @@ struct CommandPalette: View {
             }
         }
         let admin = store.user?.role == "admin"
-        for p in SettingsPane.allCases where p != .hub || admin {
+        for p in SettingsPane.allCases where p.group != .hub || admin {
             out.append(Item(id: "settings.\(p.rawValue)", title: String(localized: "Settings: \(p.title)"), group: app, symbol: "gearshape") { SettingsPane.open(p) })
         }
         out.append(Item(id: "app.addMailbox", title: String(localized: "Add a Mailbox…"), group: app, symbol: "plus.circle") { SettingsPane.open(.mailboxes) })

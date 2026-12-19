@@ -1,48 +1,7 @@
 import PosternKit
 import SwiftUI
 
-/// The Hub Administration entry in Settings: the Hub's health at a glance and the button to
-/// the full administration window.
-struct HubSummaryPane: View {
-    @Environment(SettingsStore.self) private var store
-    @Environment(\.openWindow) private var openWindow
-    @State private var status: SettingsLoad<AdminStatus> = .loading
-    @State private var update: HubUpdateStatus?
-
-    var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    Image(systemName: "server.rack")
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white)
-                        .frame(width: 52, height: 52)
-                        .background(Color.brand.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.hub?.name ?? String(localized: "Your Hub")).font(.title3.weight(.semibold))
-                        Text("Settings for everyone on your Hub. Only admins see this.").foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Open Hub Administration…") { openWindow(id: SettingsWindowID.admin) }
-                        .buttonStyle(.borderedProminent)
-                }
-                .padding(.vertical, 4)
-            }
-            switch status {
-            case .loading: Section { SettingsPaneLoading() }
-            case .failed(let m): Section { SettingsFieldError(message: m) }
-            case .loaded(let st): AdminStatusSections(status: st, update: update)
-            }
-        }
-        .formStyle(.grouped)
-        .task {
-            do { status = .loaded(try await store.api.adminStatus()) } catch { status = .failed(SettingsErrorText.describe(error)) }
-            update = try? await store.api.adminUpdates()
-        }
-    }
-}
-
-/// Status warnings and figures, shared by the summary and the admin window.
+/// Status warnings and figures, used by the Status pane.
 struct AdminStatusSections: View {
     var status: AdminStatus
     /// The Hub's update status, when it could be read.
@@ -61,7 +20,7 @@ struct AdminStatusSections: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(status.version).font(.body.monospaced())
                     if let u = update, u.available, let latest = u.latest?.version {
-                        Text("Version \(latest) is available. See Updates in Hub Administration.").font(.callout).foregroundStyle(.orange)
+                        Text("Version \(latest) is available. See Updates under Hub in Settings.").font(.callout).foregroundStyle(.orange)
                     }
                 }
             }
@@ -78,80 +37,9 @@ struct AdminStatusSections: View {
     }
 }
 
-// MARK: - The administration window
+// MARK: - Hub panes (Settings ▸ Hub, admins only)
 
-enum AdminPane: String, CaseIterable, Identifiable {
-    case status, updates, hub, people, invites, signIn, mailboxes
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .status: String(localized: "Status")
-        case .updates: String(localized: "Updates")
-        case .hub: String(localized: "Your Hub")
-        case .people: String(localized: "People")
-        case .invites: String(localized: "Invites")
-        case .signIn: String(localized: "Google & Microsoft")
-        case .mailboxes: String(localized: "Mailboxes")
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .status: "gauge.with.dots.needle.67percent"
-        case .updates: "arrow.down.circle"
-        case .hub: "server.rack"
-        case .people: "person.2.fill"
-        case .invites: "envelope.badge.person.crop"
-        case .signIn: "key.fill"
-        case .mailboxes: "tray.2.fill"
-        }
-    }
-}
-
-/// Hub administration in its own window (web Admin page): status, name and registration,
-/// people, invites, Google and Microsoft sign-in, and every mailbox's health.
-struct AdminWindow: View {
-    var body: some View {
-        WithSettingsStore { store in
-            if store.loaded && !store.isAdmin {
-                ContentUnavailableView("Only admins of your Hub can see this", systemImage: "lock")
-                    .frame(minWidth: 480, minHeight: 320)
-            } else {
-                AdminContent()
-            }
-        }
-    }
-}
-
-private struct AdminContent: View {
-    @Environment(SettingsStore.self) private var store
-    @State private var pane: AdminPane? = .status
-
-    var body: some View {
-        NavigationSplitView {
-            List(AdminPane.allCases, selection: $pane) { p in
-                Label(p.title, systemImage: p.symbol).tag(p)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-        } detail: {
-            Group {
-                switch pane ?? .status {
-                case .status: AdminStatusPane()
-                case .updates: AdminUpdatesPane()
-                case .hub: AdminHubPane()
-                case .people: AdminPeoplePane()
-                case .invites: AdminInvitesPane()
-                case .signIn: AdminProvidersPane()
-                case .mailboxes: AdminHealthPane()
-                }
-            }
-            .navigationTitle((pane ?? .status).title)
-            .navigationSubtitle(store.hub?.name ?? "")
-        }
-        .frame(minWidth: 820, minHeight: 560)
-    }
-}
-
-private struct AdminStatusPane: View {
+struct AdminStatusPane: View {
     @Environment(SettingsStore.self) private var store
     @State private var status: SettingsLoad<AdminStatus> = .loading
     @State private var update: HubUpdateStatus?
@@ -174,7 +62,7 @@ private struct AdminStatusPane: View {
     }
 }
 
-private struct AdminHubPane: View {
+struct AdminHubPane: View {
     @Environment(SettingsStore.self) private var store
     @State private var name = ""
     @State private var action = SettingsAction()
@@ -218,7 +106,7 @@ private struct AdminHubPane: View {
     }
 }
 
-private struct AdminPeoplePane: View {
+struct AdminPeoplePane: View {
     @Environment(SettingsStore.self) private var store
     @State private var users: SettingsLoad<[AdminUser]> = .loading
     @State private var action = SettingsAction()
@@ -376,7 +264,7 @@ private struct SettingsInviteSheet: View {
     }
 }
 
-private struct AdminInvitesPane: View {
+struct AdminInvitesPane: View {
     @Environment(SettingsStore.self) private var store
     @State private var invites: SettingsLoad<[AdminInvite]> = .loading
     @State private var revoking: AdminInvite?
@@ -421,7 +309,7 @@ private struct AdminInvitesPane: View {
     }
 }
 
-private struct AdminProvidersPane: View {
+struct AdminProvidersPane: View {
     @Environment(SettingsStore.self) private var store
     @State private var providers: SettingsLoad<AdminProviderApps> = .loading
     @State private var gId = ""
@@ -524,7 +412,7 @@ private struct AdminProvidersPane: View {
     }
 }
 
-private struct AdminHealthPane: View {
+struct AdminHealthPane: View {
     @Environment(SettingsStore.self) private var store
     @State private var health: SettingsLoad<[AdminSyncHealth]> = .loading
 

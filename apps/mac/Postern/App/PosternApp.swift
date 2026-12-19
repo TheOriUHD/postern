@@ -87,14 +87,6 @@ struct PosternApp: App {
         .defaultSize(width: 980, height: 720)
         .restorationBehavior(.disabled)
 
-        Window("Hub Administration", id: SettingsWindowID.admin) {
-            AdminWindow()
-                .environment(session)
-                .appLockCover()
-        }
-        .defaultSize(width: 900, height: 640)
-        .restorationBehavior(.disabled)
-
         // A device asks to sign in with a "Connect a Device" code: shown over everything.
         Window("Sign-In Request", id: PairingCenter.windowID) {
             PairingApprovalWindow()
