@@ -1,0 +1,153 @@
+
+  <section class="hero plus-hero" aria-labelledby="hero-title">
+    <div class="wrap hero-copy">
+      <p class="plus-badge"><span>Postern<span class="plus-sign">+</span></span><span class="tag">Beta</span></p>
+      <h1 id="hero-title">Postern, without running a server.</h1>
+      <p class="lead">We run your Hub for you. Add your mailboxes once, sign in on every device with the real Postern apps, and keep your mail sealed with an encryption password only you know.</p>
+      <div class="cta-row">
+        <a class="button primary" href="https://plus.posternmail.app/signup">Sign up with an access code</a>
+        <a class="button" href="https://plus.posternmail.app/signin">Sign in</a>
+      </div>
+      <p class="hero-note">Postern+ is an invite-only beta, and free for now.</p>
+    </div>
+    <div class="wrap wrap-wide">
+      <figure class="stage stage-plus">
+        <img class="light-only" src="/img/app-mac-light.webp" width="2000" height="1250" alt="Postern on a Mac: work and personal mail in one inbox next to an open conversation.">
+        <img class="dark-only" src="/img/app-mac-dark.webp" width="2000" height="1250" loading="lazy" alt="Postern on a Mac in dark mode: work and personal mail in one inbox next to an open message.">
+      </figure>
+    </div>
+  </section>
+  <section class="section section-tint" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="how-title">Everything Postern does, minus the server</h2>
+        <p>Postern+ is the same Postern: the same Hub, the same apps, the same features. The only difference is who keeps the Hub running. With Postern+ that is us, so there is no server to set up, reach from outside or update.</p>
+      </div>
+      <ol class="steps steps-plus">
+        <li><h3>Create your account</h3><p>Sign up in your browser and pick an encryption password. We set up your own Hub right away.</p></li>
+        <li><h3>Add your mailboxes, once</h3><p>Gmail, Outlook, iCloud, Yahoo, Fastmail or any IMAP account. They live in your Hub from then on.</p></li>
+        <li><h3>Sign in on your devices</h3><p>In any Postern app, choose <strong>Continue with Postern+</strong>. Your browser opens, you confirm, and every mailbox is there.</p></li>
+      </ol>
+    </div>
+  </section>
+  <section class="section section-dark" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="privacy-title">We run your Hub. We can't read your mail.</h2>
+        <p>Postern+ uses zero-access encryption. Your data on our servers is sealed with a key that only your encryption password, or your recovery key, can open. We never see either of them.</p>
+      </div>
+      <ol class="key-flow">
+        <li><strong>Your password stays with you</strong>Your browser or app turns your encryption password into a key on your device. The password itself never reaches us.</li>
+        <li><strong>That key opens your account key</strong>We store your account key only in locked form. Without your password or recovery key, it is useless to us and to anyone who copies our disks.</li>
+        <li><strong>Your devices unlock your Hub</strong>When you sign in, your device hands your Hub the key it needs to work: fetch mail, run rules, send later and push notifications.</li>
+      </ol>
+      <div class="seal">
+        <div class="seal-card">
+          <h3>What we can't read</h3>
+          <ul>
+            <li>Messages and attachments your Hub keeps.</li>
+            <li>Your mailbox sign-ins: passwords, app passwords and tokens.</li>
+            <li>The mail index: subjects, senders and the search index.</li>
+            <li>Notification previews on devices that have their own key. They are sealed for the device, so the push services only carry ciphertext.</li>
+          </ul>
+        </div>
+        <div class="seal-card seal-card-seen">
+          <h3>What we can see</h3>
+          <ul>
+            <li>Your account's name and email address.</li>
+            <li>Whether your Hub is running, and how much storage it uses.</li>
+            <li>Which mail servers your Hub connects to, such as Gmail's.</li>
+            <li>Short-lived server logs with IP addresses, to keep the service running and safe. They never contain mail.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="seal-limit">
+        <h3>The honest limit</h3>
+        <p>Your Hub works while your devices are off, so while it is unlocked, the Hub program on our server holds your key in memory and uses your mailbox sign-ins to fetch and send mail. Someone with full control of that running server could read its memory. Encryption protects the disks, the backups and everything at rest, not a running program. We run the same public Hub code you can read and run yourself, and if you would rather trust no server but your own, <a href="https://docs.posternmail.app/setup/">run your own Hub</a>.</p>
+        <p>If you forget your encryption password, your recovery key gets you back in. Without either one, nobody can recover your data, us included. Your mail itself stays with your mail provider either way.</p>
+      </div>
+      <p class="more"><a href="https://docs.posternmail.app/security/">How the encryption works</a></p>
+    </div>
+  </section>
+  <section class="section" id="access" aria-labelledby="access-title">
+    <div class="wrap wrap-narrow">
+      <div class="section-head">
+        <h2 id="access-title">An invite-only beta</h2>
+        <p>Postern+ is not open to everyone yet. You need an access code to create an account. While the beta runs, Postern+ is free. Expect rough edges, and changes.</p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="https://plus.posternmail.app/signup">Sign up with an access code</a>
+        <a class="button" href="https://plus.posternmail.app/signin">Sign in</a>
+      </div>
+    </div>
+  </section>
+  <section class="section section-tint" id="compare" aria-labelledby="compare-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="compare-title">Postern+ or your own Hub?</h2>
+        <p>Both are the full Postern. Pick the one that fits, and switch later if you change your mind: your data moves both ways.</p>
+      </div>
+      <table class="compare">
+        <thead>
+          <tr><th scope="col"><span class="sr-only">Topic</span></th><th scope="col">Postern<span class="plus-sign">+</span></th><th scope="col">Your own Hub</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Who runs the Hub</th><td data-label="Postern+">We do, on our servers.</td><td data-label="Your own Hub">You do, on a machine you own or rent.</td></tr>
+          <tr><th scope="row">Setup</th><td data-label="Postern+">Sign up in your browser. Nothing to install.</td><td data-label="Your own Hub">One install command and a short wizard. You decide how your devices reach it.</td></tr>
+          <tr><th scope="row">Updates and backups</th><td data-label="Postern+">Done for you.</td><td data-label="Your own Hub">The Hub updates itself and backs up to its own disk. Off-site copies are up to you.</td></tr>
+          <tr><th scope="row">Gmail and Outlook</th><td data-label="Postern+">Sign in with Google or Microsoft through our app, or use app passwords.</td><td data-label="Your own Hub">App passwords, or your own Google and Microsoft app, which takes about 15 minutes to create.</td></tr>
+          <tr><th scope="row">Who could read your data</th><td data-label="Postern+">Nobody from a copy of our disks or backups. A running Hub holds your key in memory.</td><td data-label="Your own Hub">Whoever controls your machine. With an encryption password, not even from its disk.</td></tr>
+          <tr><th scope="row">Access</th><td data-label="Postern+">Invite-only beta with an access code, free for now.</td><td data-label="Your own Hub">Open to everyone. Free for your own mail.</td></tr>
+          <tr><th scope="row">Apps</th><td data-label="Postern+">All of them.</td><td data-label="Your own Hub">All of them.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap wrap-narrow">
+      <h2 id="faq-title">Questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Why does Google show a warning when I add Gmail?</summary>
+          <p>To sign in with Google, Postern+ uses its own Google app. Google reviews apps like it before they can be used without a warning, and that review isn't done yet. Until then, Google shows "Google hasn't verified this app" when you add a Gmail account, and the app can only be used by a limited number of people. Choose <strong>Advanced</strong>, then go on to Postern+. If you'd rather not, add Gmail with an app password instead: the result is the same.</p>
+        </details>
+        <details>
+          <summary>Does Outlook work?</summary>
+          <p>Yes. Outlook.com, Hotmail, Live and Microsoft 365 accounts sign in with Microsoft in a few clicks. Some work accounts need their IT admin to approve the app first; Microsoft tells you when that is the case.</p>
+        </details>
+        <details>
+          <summary>What about iCloud and Yahoo?</summary>
+          <p>iCloud Mail and Yahoo Mail don't offer sign-in for other apps, so you create an app password in your Apple or Yahoo account settings and paste it in once. It takes about two minutes, and the <a href="https://docs.posternmail.app/providers/">docs</a> show each step.</p>
+        </details>
+        <details>
+          <summary>Is Postern+ an email provider?</summary>
+          <p>No. Your addresses stay with Gmail, Microsoft, Apple, Fastmail or whoever hosts them. Postern+ runs the Hub that connects to them, and your apps connect to the Hub.</p>
+        </details>
+        <details>
+          <summary>Can I take my data with me?</summary>
+          <p>Yes. In your account, under <strong>Data</strong>, you can download an export of your Hub after entering your encryption password. A Hub you run yourself can start from it, with your mailboxes, rules and settings. And since your mail stays with your provider, any other mail app can still read it.</p>
+        </details>
+        <details>
+          <summary>How do I delete my account?</summary>
+          <p>At any time, in your account or in any app. Your Hub stops right away, and its data and backups are gone within 30 days.</p>
+        </details>
+        <details>
+          <summary>What if I forget my encryption password?</summary>
+          <p>Use the recovery key you saved when you signed up. It lets you set a new password. If you lose both, we can't get your data back, by design. You'd start over: add your mailboxes again, and your mail comes back from your provider.</p>
+        </details>
+        <details>
+          <summary>How do I get in?</summary>
+          <p>With an access code. Without one you can't create an account. You can always use Postern with a Hub of your own.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+  <section class="closing center section wrap" aria-labelledby="closing-title">
+    <img src="/img/paper.webp" width="540" height="396" alt="" loading="lazy">
+      <h2 id="closing-title">Add your mailboxes one last time. We'll keep the lights on.</h2>
+      <div class="actions">
+        <a class="button primary" href="https://plus.posternmail.app/signup">Sign up with an access code</a>
+        <a class="button" href="https://plus.posternmail.app/signin">Sign in</a>
+        <a class="button" href="/download/">Download the apps</a>
+      </div>
+  </section>

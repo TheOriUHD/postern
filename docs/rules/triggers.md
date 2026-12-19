@@ -1,5 +1,5 @@
 ---
-description: When a rule runs — on new mail, every so often over your folders, on mail you send, or only when you run it as a Quick Step or on a folder — and which steps run in each case.
+description: When a rule runs: on new mail, every so often over your folders, on mail you send, or only when you run it as a Quick Step or on a folder, and which steps run in each case.
 sidebar: When rules run
 ---
 

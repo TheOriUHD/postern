@@ -2,16 +2,24 @@
   "name": "@postern/site",
   "version": "0.1.0",
   "private": true,
-  "description": "The public website for Postern (posternmail.app). Static HTML and CSS, built with Vite.",
+  "description": "The public website for Postern (posternmail.app). Astro, plus the documentation built from docs/.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && node scripts/check-dist.mjs",
-    "preview": "vite preview --port 4173 --strictPort"
+    "dev": "astro dev --port 4321",
+    "build": "astro build && node scripts/postbuild.mjs && node scripts/check-dist.mjs",
+    "preview": "astro preview --port 4173",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@iconify-json/tabler": "^1.2.53",
+    "astro": "^7.5.2"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "highlight.js": "^11.13.0",
     "markdown-it": "^15.1.0",
+    "typescript": "^5.9.3",
     "vite": "^8.4.1"
   }
 }

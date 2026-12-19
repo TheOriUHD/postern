@@ -1,44 +1,45 @@
-// Vite plugin: the documentation under /docs/, built from the repository's docs/*.md, and
-// the German documentation under /docs/de/, from docs/de/*.md (English where a page has no
-// translation yet).
-//   build: adds the docs entry (src/docs.js, which imports styles.css and docs.css), then
-//          writes every page, the Markdown copies, the search index, llms.txt, llms-full.txt
-//          and sitemap.xml into dist/ (see render.mjs).
-//   dev:   renders the same files on request, so `vite dev` shows the docs with live reload.
-import { join } from "node:path";
+// The documentation under /docs/, built from the repository's docs/*.md, and the German
+// documentation under /docs/de/, from docs/de/*.md (English where a page has no translation yet).
+//   build: scripts/postbuild.mjs calls buildDocsSite() after `astro build`. It bundles the docs'
+//          script and styles (src/docs/docs.js) and writes every page, the Markdown copies, the
+//          search index, llms.txt, llms-full.txt and both sitemaps into dist/ (see render.mjs).
+//   dev:   docsDev() is a Vite plugin that renders the same files on request (live reload).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { build } from "vite";
+import { headerScripts } from "./chrome.mjs";
 import { buildDocs, REPO_ROOT } from "./render.mjs";
 
-const ENTRY = "src/docs.js";
+const ENTRY = "src/docs/docs.js";
 const TYPES = { html: "text/html", md: "text/markdown", txt: "text/plain", json: "application/json", xml: "application/xml" };
+const SITE_DIR = join(import.meta.dirname, "..");
 
-export default function docs() {
-  let root;
+export async function buildDocsSite() {
+  const out = join(SITE_DIR, "dist");
+  const result = await build({
+    root: SITE_DIR,
+    configFile: false,
+    publicDir: false,
+    logLevel: "warn",
+    build: { outDir: out, emptyOutDir: false, assetsDir: "_astro", assetsInlineLimit: 0, rollupOptions: { input: { docs: join(SITE_DIR, ENTRY) } } },
+  });
+  const bundle = [result].flat().flatMap((r) => r.output);
+  const entry = bundle.find((c) => c.type === "chunk" && c.isEntry);
+  const css = [...(entry.viteMetadata?.importedCss ?? [])].map((f) => `/${f}`);
+  const { files, errors, pages } = buildDocs({ css, js: [`/${entry.fileName}`, ...headerScripts()] });
+  if (errors.length) throw new Error(`docs: ${errors.length} problem(s):\n  ${errors.join("\n  ")}`);
+  for (const [name, source] of files) {
+    const file = join(out, name);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, source);
+  }
+  return pages.length;
+}
+
+export function docsDev() {
   return {
     name: "postern-docs",
-    config(config) {
-      root = config.root;
-      const input = config.build?.rollupOptions?.input ?? {};
-      return { build: { rollupOptions: { input: { ...input, docs: join(root, ENTRY) } } } };
-    },
-    generateBundle(_options, bundle) {
-      const chunk = Object.values(bundle).find((c) => c.type === "chunk" && c.isEntry && c.name === "docs");
-      if (!chunk) this.error("docs entry chunk not found");
-      // The stylesheets of the entry and of the chunks it imports (styles.css is shared with
-      // the other pages, so Vite puts it in its own file), in import order.
-      const css = [];
-      const seen = new Set();
-      const collect = (c) => {
-        if (!c || seen.has(c.fileName)) return;
-        seen.add(c.fileName);
-        for (const name of c.imports ?? []) collect(bundle[name]);
-        for (const f of c.viteMetadata?.importedCss ?? []) if (!css.includes(`/${f}`)) css.push(`/${f}`);
-      };
-      collect(chunk);
-      const { files, errors, pages } = buildDocs({ css, js: [`/${chunk.fileName}`] });
-      if (errors.length) this.error(`docs: ${errors.length} problem(s):\n  ${errors.join("\n  ")}`);
-      for (const [fileName, source] of files) this.emitFile({ type: "asset", fileName, source });
-      this.info?.(`docs: ${pages.length} pages`);
-    },
+    apply: "serve",
     configureServer(server) {
       server.watcher.add(join(REPO_ROOT, "docs"));
       server.watcher.on("change", (file) => {
@@ -58,7 +59,7 @@ export default function docs() {
           return;
         }
         try {
-          const { files, errors } = buildDocs({ css: [], js: [`/${ENTRY}`] }, { docsHost: false });
+          const { files, errors } = buildDocs({ css: [], js: ["/@vite/client", `/${ENTRY}`] }, { docsHost: false });
           for (const e of errors) server.config.logger.warn(e);
           let key = path.slice(1);
           if (key.endsWith("/")) key += "index.html";
@@ -66,10 +67,9 @@ export default function docs() {
             res.writeHead(301, { Location: `${path}/` }).end();
             return;
           }
-          let body = files.get(key);
+          const body = files.get(key);
           if (body === undefined) return next();
           const ext = key.split(".").pop();
-          if (ext === "html") body = await server.transformIndexHtml(path, body);
           res.writeHead(200, { "Content-Type": `${TYPES[ext] ?? "text/plain"}; charset=utf-8` }).end(body);
         } catch (err) {
           next(err);

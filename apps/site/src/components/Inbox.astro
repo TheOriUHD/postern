@@ -1,0 +1,118 @@
+---
+import Icon from './Icon.astro';
+import { getLang, type Lang } from '../i18n';
+import '../styles/inbox.css';
+
+const { lang = 'en' } = Astro.props as { lang?: Lang };
+const text = getLang(lang);
+const d = text.demo;
+// Smart views of the Mac app, in its order. The keys are the same in every language.
+const views = [
+  ['inbox', 'inbox'], ['starred', 'star'], ['snoozed', 'clock-pause'], ['followups', 'bell-ringing'], ['drafts', 'file-description'], ['sent', 'send'],
+  ['archive', 'archive'], ['all', 'stack-2'], ['junk', 'alert-octagon'], ['trash', 'trash'], ['subs', 'news'], ['attachments', 'paperclip'],
+] as const;
+// Each account's colour is a rule in inbox.css ([data-c]): the CSP allows no style attributes.
+const accounts = text.accounts.map(([name, address]) => ({ name, address }));
+// What does not change with the language: who wrote it, where it lives and how it starts out.
+const meta = [
+  { avatar: 'nora.webp', account: 0, group: 0, address: 'nora@example.com', photo: 'lake', attach: true },
+  { avatar: 'linear.svg', account: 1, group: 0, address: 'updates@example.com', unread: true, sub: true },
+  { avatar: 'luca.webp', account: 1, group: 0, address: 'luca@studio.example', unread: true, starred: true },
+  { avatar: 'airbnb.svg', account: 0, group: 0, address: 'travel@example.com', sub: true },
+  { avatar: 'iman.webp', account: 1, group: 1, address: 'iman@studio.example', unread: true },
+  { avatar: 'figma.svg', account: 1, group: 1, address: 'notify@example.com', sub: true },
+  { avatar: 'jules.webp', account: 2, group: 2, address: 'jules@example.com', starred: true, photo: 'alps', attach: true },
+  { avatar: 'alex.webp', account: 2, group: 2, folder: 'sent', address: 'jules@example.com' },
+  { avatar: 'alex.webp', account: 1, group: 2, folder: 'drafts', address: 'iman@studio.example' },
+  { avatar: 'nora.webp', account: 0, group: 2, folder: 'archive', address: 'nora@example.com' },
+];
+const messages = text.messages.map((m, i) => ({ ...m, ...meta[i] }));
+const groups = [d.today, d.yesterday, d.earlier];
+---
+<figure class="inbox-demo" aria-label={d.label} data-labels={JSON.stringify({ unread: d.unread, empty: d.empty, noMatch: d.noMatch, noUnread: d.noUnread, markRead: d.markRead, markUnread: d.markUnread, archive: d.archive, restore: d.restore, resetDone: d.resetDone, preview: d.preview, unreadWord: d.unreadWord, starredWord: d.starredWord, allAccounts: d.allAccounts, views: d.views })}>
+  <div class="window">
+    <aside class="sidebar" aria-label={d.sidebarLabel}>
+      <div class="toolbar">
+        <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+        <button data-side title={d.hideSide} aria-label={d.hideSide}><Icon name="layout-sidebar" /></button>
+      </div>
+      <div class="folder-list">
+        {views.map(([key, icon], i) => <button data-filter={key} aria-pressed={key === 'inbox'}><Icon name={icon} size={17}/><span class="label">{d.views[i]}</span><span class="count"></span></button>)}
+        <span class="sidebar-heading">{d.mailboxes}</span>
+        {accounts.map(({ name, address }, i) => <button data-filter={`mb:${i}`} aria-pressed="false" title={address}><span class="tile" data-c={i}><Icon name="mail" size={12}/></span><span class="label">{name}</span><span class="count"></span></button>)}
+      </div>
+    </aside>
+    <div class="mail-list">
+      <div class="toolbar">
+        <button data-side title={d.showSide} aria-label={d.showSide}><Icon name="layout-sidebar" /></button>
+        <div class="title"><strong class="folder-name">{d.views[0]}</strong><span class="unread-line"></span></div>
+        <button data-unread aria-label={d.unreadOnly} title={d.unreadOnly} aria-pressed="false"><Icon name="filter-2" size={18}/></button>
+        <button data-search-toggle aria-label={d.search} title={d.search} aria-expanded="false"><Icon name="search" size={18}/></button>
+        <button data-note title={d.compose} aria-label={d.compose}><Icon name="pencil-plus" size={18}/></button>
+      </div>
+      <div class="search-field" hidden><input type="search" aria-label={d.searchIn} placeholder={d.searchHere} autocomplete="off" /></div>
+      <div class="account-bar">
+        <button class="account-menu" aria-haspopup="menu" aria-expanded="false"><span class="lead-dot dots"></span><span class="account-label">{d.allAccounts}</span><Icon name="chevron-down" size={13}/></button>
+        <div class="menu-pop" role="menu" aria-label={d.accountMenu} hidden>
+          <button role="menuitemradio" data-account="all" aria-checked="true"><span class="dots"></span>{d.allAccounts}</button>
+          {accounts.map(({ name }, i) => <button role="menuitemradio" data-account={i} aria-checked="false"><span class="dot" data-c={i}></span>{name}</button>)}
+        </div>
+      </div>
+      <div class="messages">
+        {messages.map((m, i) => <>
+          <h3 class="group" data-group={m.group} hidden>{groups[m.group]}</h3>
+          <button class="message" aria-current={i === 0} data-folder={m.folder || 'inbox'} data-account={m.account} data-unread={!!m.unread} data-star={!!m.starred} data-sub={!!m.sub} data-attach={!!m.attach} data-group={m.group} data-c={m.account} hidden={!!m.folder}>
+            <span class="sr-only state"></span>
+            <span class="bar" aria-hidden="true"></span>
+            <img class:list={['avatar', { company: m.avatar.endsWith('.svg') }]} src={'/img/mail/' + m.avatar} width="34" height="34" alt="" />
+            <span class="summary">
+              <span class="by"><strong>{m.name}</strong><span class="time">{m.time}</span></span>
+              <span class="subject">{m.subject}</span>
+              <span class="extract">{m.text.join(' ')}</span>
+            </span>
+            <Icon name="star-filled" size={12} />
+          </button>
+        </>)}
+        <div class="no-mail" hidden><Icon name="mail-opened" size={28}/><strong></strong><button>{d.showAll}</button></div>
+      </div>
+    </div>
+    <div class="reader">
+      <div class="toolbar">
+        <button data-back aria-label={d.back}><Icon name="arrow-left" /></button>
+        <div class="pills">
+          <button data-action="archive" title={d.archive} aria-label={d.archive}><Icon name="archive" size={17}/></button>
+          <button data-action="delete" title={d.trash} aria-label={d.trash}><Icon name="trash" size={17}/></button>
+          <button data-action="junk" title={d.junk} aria-label={d.junk}><Icon name="alert-octagon" size={17}/></button>
+        </div>
+        <div class="pills">
+          <button data-note title={d.reply} aria-label={d.reply}><Icon name="arrow-back-up" size={17}/></button>
+          <button data-note title={d.replyAll} aria-label={d.replyAll}><Icon name="arrow-back-up-double" size={17}/></button>
+          <button data-note title={d.forward} aria-label={d.forward}><Icon name="arrow-forward-up" size={17}/></button>
+        </div>
+        <div class="pills">
+          <button data-note title={d.quick} aria-label={d.quick}><Icon name="bolt" size={17}/></button>
+          <button data-action="star" aria-pressed="false" title={d.star} aria-label={d.star}><Icon name="star" size={17}/><Icon name="star-filled" size={17}/></button>
+          <button data-note title={d.more} aria-label={d.more}><Icon name="dots" size={17}/></button>
+        </div>
+      </div>
+      <div class="letter" role="region" aria-label={d.selected} tabindex="0" aria-live="polite">
+        {messages.map((m, i) => <article hidden={i !== 0}>
+          <h2>{m.subject}</h2>
+          <div class="chips">
+            <span class="chip" data-c={m.account}><i></i>{accounts[m.account].address}</span>
+            <span class="chip ai"><Icon name="sparkles" size={12}/>{d.summarize}</span>
+          </div>
+          <div class="sender">
+            <img class:list={['avatar', { company: m.avatar.endsWith('.svg') }]} src={'/img/mail/' + m.avatar} width="38" height="38" alt="" />
+            <div><strong>{m.name}</strong><span>{d.to} {m.folder ? m.address : accounts[m.account].address}</span></div>
+            <span>{m.time}</span>
+          </div>
+          <div class="body">{m.text.map((line, n) => <><p>{line}</p>{n === 1 && m.photo && <img src={`/img/mail/${m.photo}.webp`} alt={m.alt} loading="lazy" width="900" height="454"/>}</>)}</div>
+        </article>)}
+      </div>
+      <div class="toast" role="status"></div>
+    </div>
+  </div>
+  <figcaption>{d.caption} <button class="reset" title={d.resetTitle}><Icon name="refresh" size={15}/> {d.reset}</button></figcaption>
+</figure>
+<script src="../scripts/inbox.ts"></script>

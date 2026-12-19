@@ -15,7 +15,7 @@ Mac App Store build is the next one: [Mac](#mac) at the end.
 | Usage texts: camera (pairing QR), photos (attachments), contacts (photos, stay on the device), Face ID (App Lock), local network (the Hub) | `apps/mobile/app.json` |
 | Export compliance: `ITSAppUsesNonExemptEncryption` = false (HTTPS and the system's crypto only) | `apps/mobile/app.json` → `ios.config.usesNonExemptEncryption` |
 | A way for App Review to use the app without a Hub: **Try the demo** on the welcome screen | mention it in the review notes |
-| Privacy policy | https://posternmail.app/privacy/ (`apps/site/privacy/index.html`) |
+| Privacy policy | https://posternmail.app/privacy/ (`apps/site/src/content/privacy.en.html`) |
 | Push entitlement: `aps-environment` is `development` in the project; Xcode writes `production` when it exports for the App Store | nothing to do |
 
 The watch's screenshots show the real time of day: watchOS simulators ignore

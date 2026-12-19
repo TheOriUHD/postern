@@ -6,5 +6,8 @@ allowBuilds:
   electron-winstaller: false
   esbuild: true
 
+minimumReleaseAgeExclude:
+  - '@iconify-json/tabler@1.2.53'
+
 # React Native / Expo resolve packages most reliably from a flat node_modules.
 nodeLinker: hoisted

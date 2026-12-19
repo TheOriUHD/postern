@@ -35,7 +35,7 @@ real one.
 
 When the text of a link is itself an address that differs from where the link leads, for example
 the text says `paypal.com` but the link opens `paypal.example-login.net`, clicking it asks first:
-**Check this link** — "The link text shows paypal.com but it opens paypal.example-login.net."
+**Check this link**: "The link text shows paypal.com but it opens paypal.example-login.net."
 Choose **Open …** only if you trust the site. The check compares the registrable domain, so a link
 from `www.example.com` text to `login.example.com` is fine.
 

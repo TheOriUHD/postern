@@ -1,4 +1,4 @@
-// After `vite build`: make sure dist/ is a complete, self-contained static site.
+// After the build: make sure dist/ is a complete, self-contained static site.
 // Fails the build if a page links to a local file that is missing, or loads anything
 // from another origin (scripts, styles, fonts, images).
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -6,12 +6,7 @@ import { join, relative } from "node:path";
 
 const dist = join(import.meta.dirname, "..", "dist");
 const problems = [];
-const warnings = [];
 const alternates = [];
-// Docs pages another change is adding (linked from the download page). A missing one is a
-// warning, not a failure, until it lands; then delete it from this list.
-const PENDING = new Set();
-
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
@@ -20,7 +15,7 @@ function walk(dir) {
 }
 
 const files = walk(dist);
-for (const required of ["index.html", "download/index.html", "privacy/index.html", "plus/index.html", "404.html", "de/index.html", "de/download/index.html", "de/privacy/index.html", "de/plus/index.html", "de/404.html", "docs/de/index.html", "docs/de/setup/index.html", "docs/de/search-index.json", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "docs/sitemap.xml", "docs/robots.txt", "llms.txt", "llms-full.txt"]) {
+for (const required of ["index.html", "download/index.html", "privacy/index.html", "plus/index.html", "imprint/index.html", "404.html", "de/index.html", "de/download/index.html", "de/privacy/index.html", "de/plus/index.html", "de/impressum/index.html", "de/404.html", "_headers", "_redirects", "docs/de/index.html", "docs/de/setup/index.html", "docs/de/search-index.json", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "docs/sitemap.xml", "docs/robots.txt", "llms.txt", "llms-full.txt"]) {
   if (!existsSync(join(dist, required))) problems.push(`missing ${required}`);
 }
 
@@ -57,11 +52,22 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
       problems.push(`${name}: missing file ${url}`);
     }
   }
-  // Links between pages.
-  for (const m of text.matchAll(/<a[^>]*?\shref="(\/[^"]*)"/g)) {
-    if (exists(m[1], name)) continue;
-    if (PENDING.has(m[1])) warnings.push(`${name}: links to ${m[1]}, which is not there yet`);
-    else problems.push(`${name}: broken link ${m[1]}`);
+  // Links between pages, and their #anchors.
+  for (const m of text.matchAll(/<a[^>]*?\shref="([^"]*)"/g)) {
+    const href = m[1];
+    if (/^(https?:|mailto:)/.test(href)) continue;
+    const page = "/" + name.replace(/(^|\/)index\.html$/, "$1");
+    const url = new URL(href, "http://site" + page);
+    const path = url.pathname;
+    if (!href || !exists(path, name)) {
+      problems.push(`${name}: broken link ${href || "(empty)"}`);
+      continue;
+    }
+    const id = decodeURIComponent(url.hash.slice(1));
+    // The download page's #macos, #windows and #linux pick a tab by script; docs anchors are
+    // checked by the docs build.
+    if (!id || name.startsWith("docs/") || !path.endsWith("/")) continue;
+    if (!new RegExp(`id="(os-)?${id}"`).test(readFileSync(join(dist, path, "index.html"), "utf8"))) problems.push(`${name}: broken anchor ${href}`);
   }
   if (/<script(?![^>]*\ssrc=)[^>]*>[^<]/.test(text.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, ""))) {
     problems.push(`${name}: inline script (the CSP allows only files)`);
@@ -72,27 +78,26 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
   const lang = /<html[^>]*\slang="([a-z]+)"/.exec(text)?.[1];
   const wanted = /^(docs\/)?de\//.test(name) ? "de" : "en";
   if (lang !== wanted) problems.push(`${name}: <html lang="${lang}">, expected "${wanted}"`);
-  if (!/class="icon-btn lang-switch" href="[^"]+"/.test(text)) problems.push(`${name}: no language switch`);
+  if (!/<a[^>]*\shref="[^"]+"[^>]*\shreflang="(en|de)"/.test(text)) problems.push(`${name}: no language switch`);
   if (/<!--@/.test(text)) problems.push(`${name}: an unfilled <!--@...--> marker`);
-  for (const m of text.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)) {
+  for (const m of text.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\s*\/?>/g)) {
     alternates.push({ name, lang: m[1], href: m[2] });
   }
 }
 
-// Every site page (not the docs) that has a German version names both, and they name each other.
-const SITE_PAGES = ["index.html", "download/index.html", "privacy/index.html", "plus/index.html"];
-for (const en of SITE_PAGES) {
-  for (const name of [en, `de/${en}`]) {
+// Every site page (not the docs) has a German version; both name both.
+const SITE_PAGES = [["/", "/de/"], ["/download/", "/de/download/"], ["/privacy/", "/de/privacy/"], ["/plus/", "/de/plus/"], ["/imprint/", "/de/impressum/"]];
+for (const [en, de] of SITE_PAGES) {
+  for (const path of [en, de]) {
+    const name = `${path.slice(1)}index.html`;
     const own = alternates.filter((a) => a.name === name);
-    const path = "/" + en.replace(/index\.html$/, "");
-    const expect = { en: `https://posternmail.app${path}`, de: `https://posternmail.app/de${path}`, "x-default": `https://posternmail.app${path}` };
+    const expect = { en: `https://posternmail.app${en}`, de: `https://posternmail.app${de}`, "x-default": `https://posternmail.app${en}` };
     for (const [lang, href] of Object.entries(expect)) {
       if (!own.some((a) => a.lang === lang && a.href === href)) problems.push(`${name}: missing <link rel="alternate" hreflang="${lang}" href="${href}">`);
     }
   }
 }
 
-for (const w of new Set(warnings)) console.warn(`dist check warning: ${w}`);
 if (problems.length) {
   console.error(`dist check failed:\n  ${problems.join("\n  ")}`);
   process.exit(1);
