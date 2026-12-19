@@ -27,13 +27,13 @@ public enum SessionStatus
 /// </summary>
 public sealed class AppSession : IAsyncDisposable
 {
-    private static readonly HttpClient EngineHttp = new(new SocketsHttpHandler
+    private static readonly HttpClient EngineHttp = new(DevSearchFake.Wrap(new SocketsHttpHandler
     {
         // The engine is on loopback: never through a proxy.
         UseProxy = false,
         AllowAutoRedirect = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-    })
+    }))
     { Timeout = TimeSpan.FromSeconds(60) };
 
     private readonly DispatcherQueue _ui;
