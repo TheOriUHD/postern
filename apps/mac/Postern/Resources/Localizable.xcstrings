@@ -941,12 +941,62 @@
         }
       }
     },
+    "For all your devices. This computer can use another language below." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für alle deine Geräte. Dieser Computer kann unten eine andere Sprache nutzen."
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        }
+      }
+    },
+    "Language on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache auf diesem Mac"
+          }
+        }
+      }
+    },
+    "Same as your account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie in deinem Konto"
+          }
+        }
+      }
+    },
     "Send it from" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absender"
+          }
+        }
+      }
+    },
+    "Takes effect when you restart Postern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt nach einem Neustart von Postern."
           }
         }
       }

@@ -9,8 +9,9 @@ using Postern.Core.Localization;
 namespace Postern.App.Views.Settings;
 
 /// <summary>
-/// Settings → Account (web: AccountSettings): profile (name, sign-in email with the current password
-/// when it changes), password change, export, sign out, and deleting the account.
+/// Settings → Account (web: AccountSettings): language (the account's and this computer's), profile
+/// (name, sign-in email with the current password when it changes), password change, export, sign
+/// out, and deleting the account.
 /// </summary>
 public sealed class AccountPage : SettingsPage
 {
@@ -32,6 +33,7 @@ public sealed class AccountPage : SettingsPage
     private readonly Button _changePw;
     private readonly Button _export;
     private readonly PlusAccountSection _plus;
+    private readonly LanguageSection _language;
     private readonly FrameworkElement? _deleteSection;
     private bool _busyProfile, _busyPw, _busyExport;
 
@@ -44,6 +46,9 @@ public sealed class AccountPage : SettingsPage
         // ── Postern+ (only on a hosted Hub): plan, status, manage, delete or leave.
         _plus = new PlusAccountSection(Ctx);
         _online.Children.Add(_plus.View);
+
+        // ── Language (the account's, and this computer's own)
+        _language = new LanguageSection(Ctx, _online);
 
         // ── Profile
         var profile = SettingsUi.Section(_online, Loc.Get("Account_Profile"), id: "account-profile");
@@ -103,6 +108,7 @@ public sealed class AccountPage : SettingsPage
         UpdatePassword();
         ShowOffline();
         Hook(() => Ctx.Session.ConnectionChanged += OnConnection, () => Ctx.Session.ConnectionChanged -= OnConnection);
+        Hook(() => Ctx.SettingsChanged += _language.Refresh, () => Ctx.SettingsChanged -= _language.Refresh);
     }
 
     private bool HubAway => Ctx.IsEngine && !Ctx.Session.HubOnline;

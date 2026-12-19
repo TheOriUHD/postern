@@ -12,6 +12,7 @@ struct PosternApp: App {
         #if DEBUG
         DevSession.adoptFromEnvironment()
         #endif
+        _ = AppLanguage.shared  // the language this run started in, and AppleLanguages kept current
         let s = AppSession(deviceName: DeviceName.current)
         _session = State(initialValue: s)
         AppDelegate.session = s

@@ -3,6 +3,57 @@ import PosternKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - Language
+
+/// The account's language (synced, web Account ▸ Language) and this Mac's own override.
+struct LanguageSection: View {
+    @Environment(SettingsStore.self) private var store
+    private let language = AppLanguage.shared
+
+    var body: some View {
+        Section {
+            Picker(selection: Binding(get: { store.account.language }, set: { v in
+                language.noteAccount(v)
+                Task { await store.setAccount(.language, .string(v)) }
+            })) {
+                Text("System").tag(AppLanguageResolver.system)
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "Deutsch").tag("de")
+                if !Self.known.contains(store.account.language) {
+                    Text(verbatim: Self.name(store.account.language)).tag(store.account.language)
+                }
+            } label: {
+                Text("Language")
+                Text("For all your devices. This computer can use another language below.")
+            }
+            Picker(selection: Binding(get: { language.local }, set: { language.setLocal($0) })) {
+                Text("Same as your account").tag(AppLanguageResolver.followAccount)
+                Text("System").tag(AppLanguageResolver.system)
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "Deutsch").tag("de")
+                if !Self.known.contains(language.local) && language.local != AppLanguageResolver.followAccount {
+                    Text(verbatim: Self.name(language.local)).tag(language.local)
+                }
+            } label: {
+                Text("Language on this Mac")
+                if language.needsRestart {
+                    Text("Takes effect when you restart Postern.")
+                }
+            }
+        }
+        .onChange(of: store.account.language, initial: true) { _, v in
+            if store.loaded { language.noteAccount(v) }
+        }
+    }
+
+    private static let known: Set<String> = [AppLanguageResolver.system, "en", "de"]
+
+    /// A tag set elsewhere (another device, the API): its name in its own language.
+    private static func name(_ tag: String) -> String {
+        Locale(identifier: tag).localizedString(forIdentifier: tag)?.localizedCapitalized ?? tag
+    }
+}
+
 // MARK: - Account
 
 /// Name, sign-in email, password, export and deleting the account (web Account.tsx).
@@ -64,6 +115,8 @@ struct AccountPane: View {
             if let plus = session.plus {
                 PlusAccountSection(status: plus)
             }
+
+            LanguageSection()
 
             Section {
                 TextField("Name", text: $name, prompt: Text("Your name"))

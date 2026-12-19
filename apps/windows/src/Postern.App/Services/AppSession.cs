@@ -130,7 +130,14 @@ public sealed class AppSession : IAsyncDisposable
     {
         AccountSettings = account.DeepClone().AsObject();
         DeviceSettings = device.DeepClone().AsObject();
+        NoteAccountLanguage();
         SettingsChanged?.Invoke();
+    }
+
+    /// <summary>Remembers the account's language for the next start (the language applies at start).</summary>
+    private void NoteAccountLanguage()
+    {
+        if (AccountSettings.ContainsKey("language")) Desktop.DesktopSettings.AccountLanguage = Setting("language", "system");
     }
 
     private async Task LoadSettingsAsync()
@@ -142,6 +149,7 @@ public sealed class AppSession : IAsyncDisposable
             if (s?["device"] is System.Text.Json.Nodes.JsonObject d) DeviceSettings = d.DeepClone().AsObject();
             // Appearance: the theme follows the account setting unless a Debug --theme forced one.
             if (!ThemeForced) AppTheme.Set(AppTheme.Parse(Setting("theme", "system")));
+            NoteAccountLanguage();
             SettingsChanged?.Invoke();
         }
         catch (PosternApiException e)

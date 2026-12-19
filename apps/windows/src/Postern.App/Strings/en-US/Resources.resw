@@ -2017,14 +2017,20 @@
     <value>Space</value>
     <comment>Name of a key on the keyboard</comment>
   </data>
-  <data name="Language_Description" xml:space="preserve">
-    <value>The language of Postern on this computer.</value>
+  <data name="Language_AccountDescription" xml:space="preserve">
+    <value>For all your devices. This computer can use another language below.</value>
   </data>
   <data name="Language_RestartNotice" xml:space="preserve">
-    <value>Restart Postern to change the language.</value>
+    <value>Takes effect when you restart Postern.</value>
+  </data>
+  <data name="Language_SameAsAccount" xml:space="preserve">
+    <value>Same as your account</value>
   </data>
   <data name="Language_System" xml:space="preserve">
     <value>System</value>
+  </data>
+  <data name="Language_ThisPc" xml:space="preserve">
+    <value>Language on this PC</value>
   </data>
   <data name="Language_Title" xml:space="preserve">
     <value>Language</value>
@@ -5790,7 +5796,7 @@ Click to preview · right-click to save · drag to a folder</value>
     <comment>Settings section name (navigation pane, search, breadcrumb)</comment>
   </data>
   <data name="SettingsNav_Account_Keywords" xml:space="preserve">
-    <value>profile password export sign out delete</value>
+    <value>profile password export sign out delete language</value>
     <comment>Extra search words for the section, space separated; German words, not translations of the English ones</comment>
   </data>
   <data name="SettingsNav_Admin" xml:space="preserve">

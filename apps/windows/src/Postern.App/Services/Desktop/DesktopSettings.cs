@@ -87,11 +87,25 @@ public static class DesktopSettings
         }
     }
 
-    /// <summary>The app language: "system" (default), "en" or "de". Applies at the next start.</summary>
+    /// <summary>
+    /// This computer's language: "account" (default: same as the account), "system", "en" or "de".
+    /// Applies at the next start. Saved before the account setting existed: "en"/"de" stay overrides.
+    /// </summary>
     public static string Language
     {
-        get => Str("language") is "en" or "de" ? Str("language")! : "system";
-        set => SetStr("language", value is "en" or "de" ? value : null);
+        get => Postern.Core.Localization.AppLanguage.NormalizeLocal(Str("language"));
+        set
+        {
+            var v = Postern.Core.Localization.AppLanguage.NormalizeLocal(value);
+            SetStr("language", v == Postern.Core.Localization.AppLanguage.FollowAccount ? null : v);
+        }
+    }
+
+    /// <summary>The account's language (AccountSettings.language) as last synced, so the next start can use it before the Hub answers.</summary>
+    public static string AccountLanguage
+    {
+        get => Str("accountLanguage") ?? Postern.Core.Localization.AppLanguage.System;
+        set => SetStr("accountLanguage", string.IsNullOrWhiteSpace(value) ? null : value.Trim());
     }
 
     /// <summary>Mirrors the Run entry (the registry is the truth; this remembers the choice).</summary>

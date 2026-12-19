@@ -21,7 +21,9 @@ public final class MailStore {
     public private(set) var hub: HubInfo?
     public private(set) var user: User?
     public private(set) var device: Device?
-    public private(set) var settings: AccountSettings = .defaults
+    public private(set) var settings: AccountSettings = .defaults {
+        didSet { onAccountSettings?(settings) }
+    }
     public private(set) var mailboxes: [Mailbox] = []
     public private(set) var folders: [Folder] = []
     public private(set) var spaces: [Space] = []
@@ -51,6 +53,8 @@ public final class MailStore {
 
     /// Called when the engine reports that this device's session was revoked.
     public var onSessionRevoked: (@MainActor () -> Void)?
+    /// The account settings arrived or changed (bootstrap, sync from any device).
+    @ObservationIgnored public var onAccountSettings: (@MainActor (AccountSettings) -> Void)?
     /// Called for notifications the engine relays (new mail, follow-ups, failed sends).
     public var onNotification: (@MainActor (MailNotification) -> Void)?
     /// Called when another device asks to sign in with a "Connect a device" code.

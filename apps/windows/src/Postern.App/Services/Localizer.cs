@@ -10,21 +10,26 @@ namespace Postern.App.Services;
 /// <summary>
 /// The app's language. Text lives in Strings/en-US/Resources.resw and Strings/de-DE/Resources.resw;
 /// XAML uses x:Uid, code uses <see cref="Loc"/> (Postern.Core) which this class connects to the
-/// WinUI resource loader. The choice (System / English / Deutsch) is kept in desktop.json and is
-/// applied once, before the first window; changing it needs a restart. "System" follows Windows
-/// and falls back to English for languages Postern has no text for.
+/// WinUI resource loader. The language is the account's (synced) unless this computer overrides it
+/// (kept in desktop.json with the account's last known value), applied once, before the first
+/// window; changing it needs a restart. "System" follows Windows and falls back to English for
+/// languages Postern has no text for.
 /// </summary>
 public static class Localizer
 {
-    /// <summary>The language codes the setting offers, in the order of the picker.</summary>
-    public static readonly string[] Choices = ["system", "en", "de"];
-
     private static ResourceLoader? _loader;
 
-    /// <summary>"system", "en" or "de".</summary>
-    public static string Chosen => Normalize(DesktopSettings.Language);
+    /// <summary>
+    /// The language to use now: this computer's choice (desktop.json) unless it is "Same as your
+    /// account", else the account's language as last synced. "system", "en" or "de".
+    /// </summary>
+    public static string Chosen => AppLanguage.Supported(AppLanguage.Effective(DesktopSettings.Language, DesktopSettings.AccountLanguage));
 
-    public static string Normalize(string? v) => v is "en" or "de" ? v : "system";
+    /// <summary>The language this run started in ("system", "en" or "de").</summary>
+    public static string Started { get; private set; } = "system";
+
+    /// <summary>The language changed since start: it shows after Postern restarts.</summary>
+    public static bool NeedsRestart => Chosen != Started;
 
     /// <summary>The BCP-47 tag in use ("en-US" or "de-DE"), after the system fallback.</summary>
     public static string Active { get; private set; } = "en-US";
@@ -40,6 +45,7 @@ public static class Localizer
         var li = Array.IndexOf(args, "--lang");
         if (li >= 0 && li + 1 < args.Length && args[li + 1] is "en" or "de") chosen = args[li + 1];
 #endif
+        Started = chosen;
         try
         {
             ApplicationLanguages.PrimaryLanguageOverride = chosen switch { "en" => "en-US", "de" => "de-DE", _ => "" };
@@ -89,6 +95,21 @@ public static class Localizer
     {
         "en" => "English",
         "de" => "Deutsch",
-        _ => Loc.Get("Language_System"),
+        AppLanguage.FollowAccount => Loc.Get("Language_SameAsAccount"),
+        AppLanguage.System => Loc.Get("Language_System"),
+        // A tag set on another device (the web app takes any BCP 47 tag): its own name.
+        _ => TagName(choice),
     };
+
+    private static string TagName(string tag)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(tag).NativeName;
+        }
+        catch (CultureNotFoundException)
+        {
+            return tag;
+        }
+    }
 }

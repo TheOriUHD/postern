@@ -26,7 +26,7 @@ public static class SettingsSections
     /// <summary>Segoe Fluent Icons code points.</summary>
     public static readonly IReadOnlyList<SettingsSection> All =
     [
-        new("account", "SettingsNav_Account", "SettingsGroup_You", "\uE77B", Keywords: "profile password export sign out delete"),
+        new("account", "SettingsNav_Account", "SettingsGroup_You", "\uE77B", Keywords: "profile password export sign out delete language english german deutsch"),
         new("security", "SettingsNav_Security", "SettingsGroup_You", "\uEA18", Keywords: "two-step verification passkeys 2fa totp recovery codes activity"),
         new("devices", "SettingsNav_Devices", "SettingsGroup_You", "\uE772", Keywords: "phone computer sessions connect pair"),
         new("mailboxes", "SettingsNav_Mailboxes", "SettingsGroup_Mail", "\uE715", Keywords: "accounts gmail outlook imap icloud add reconnect"),

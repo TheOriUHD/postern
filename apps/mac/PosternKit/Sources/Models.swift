@@ -131,6 +131,8 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var theme: String = "system"
     /// "system", "12h" or "24h".
     public var timeFormat: String = "system"
+    /// "system", "en", "de" or another BCP 47 tag: the app language for all devices.
+    public var language: String = "system"
     /// "default" or "off": the single-key shortcuts.
     public var shortcuts: String = "default"
     /// Swipe actions on list rows: archive, trash, read, flag, snooze, none.
@@ -152,7 +154,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
-        case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, shortcuts, swipeLeft, swipeRight, customShortcuts
+        case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts
     }
 
     public init(from decoder: Decoder) throws {
@@ -170,6 +172,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         density = (try? c.decodeIfPresent(String.self, forKey: .density)) ?? nil ?? d.density
         theme = (try? c.decodeIfPresent(String.self, forKey: .theme)) ?? nil ?? d.theme
         timeFormat = (try? c.decodeIfPresent(String.self, forKey: .timeFormat)) ?? nil ?? d.timeFormat
+        language = (try? c.decodeIfPresent(String.self, forKey: .language)) ?? nil ?? d.language
         shortcuts = (try? c.decodeIfPresent(String.self, forKey: .shortcuts)) ?? nil ?? d.shortcuts
         swipeLeft = (try? c.decodeIfPresent(String.self, forKey: .swipeLeft)) ?? nil ?? d.swipeLeft
         swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight

@@ -1921,14 +1921,20 @@
   <data name="Key_Space" xml:space="preserve">
     <value>Leertaste</value>
   </data>
-  <data name="Language_Description" xml:space="preserve">
-    <value>Die Sprache von Postern auf diesem Computer.</value>
+  <data name="Language_AccountDescription" xml:space="preserve">
+    <value>Für alle deine Geräte. Dieser Computer kann unten eine andere Sprache nutzen.</value>
   </data>
   <data name="Language_RestartNotice" xml:space="preserve">
-    <value>Starte Postern neu, um die Sprache zu ändern.</value>
+    <value>Gilt nach einem Neustart von Postern.</value>
+  </data>
+  <data name="Language_SameAsAccount" xml:space="preserve">
+    <value>Wie in deinem Konto</value>
   </data>
   <data name="Language_System" xml:space="preserve">
     <value>System</value>
+  </data>
+  <data name="Language_ThisPc" xml:space="preserve">
+    <value>Sprache auf diesem PC</value>
   </data>
   <data name="Language_Title" xml:space="preserve">
     <value>Sprache</value>
@@ -5647,7 +5653,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Konto</value>
   </data>
   <data name="SettingsNav_Account_Keywords" xml:space="preserve">
-    <value>Profil Passwort Daten exportieren abmelden löschen</value>
+    <value>Profil Passwort Daten exportieren abmelden löschen Sprache</value>
   </data>
   <data name="SettingsNav_Admin" xml:space="preserve">
     <value>Admin</value>

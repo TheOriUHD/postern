@@ -38,11 +38,10 @@ How the markers were checked:
   covered it (tests/Postern.UiTests), or a screenshot of it was reviewed in light and dark.
 - Most `[~]` items are settings flows and editor details. They are built and compile, but
   no test has run them yet.
-- All 8 remaining `[ ]` items have no UI in the web app either. They are defined in the API or
+- All 7 remaining `[ ]` items have no UI in the web app either. They are defined in the API or
   the protocol but unused:
   - `message.flag` and `folder.markAllRead`
   - the space icon
-  - the language setting
   - the cache days and app lock device settings
   - folder favorite, hide and reorder
   - folder create and rename
@@ -796,7 +795,7 @@ How the markers were checked:
 - [~] Reading pane: Right, Bottom, Off — features/settings/Appearance.tsx — PATCH /settings {account:{readingPane}} — Built; not run.
 - [~] "Fold messages you've read" (conversation view) — features/settings/Appearance.tsx — PATCH /settings {account:{conversationView}} — Built; not run.
 - [~] Time format: System, 12-hour, 24-hour — features/settings/Appearance.tsx — PATCH /settings {account:{timeFormat}} — Built; not run.
-- [ ] Language: no control in the web app; the `language` setting ("system" or a BCP 47 tag) is applied by `setLocale` — lib/i18n.ts — setting `language`
+- [~] Language: Settings → Account → Language, the account's `language` (System, English, Deutsch; synced) and under it "Language on this PC" (Same as your account, System, English, Deutsch; desktop.json); applied at start, with a restart notice — features/settings/General.tsx LanguageSection — PATCH /settings {account:{language}} — Built; not run. Resolution: Core AppLanguage (AppLanguageTests).
 
 ### 7.19 Reading and sending
 
@@ -898,7 +897,7 @@ How the markers were checked:
 ### 8.5 Time, language and display
 
 - [x] Date formats `formatListDate`, `formatFullDate`, `formatFutureDate`, `formatTime`, honouring 12 h and 24 h — core:util/dates.ts — client-side — list, reader and picker dates in the system locale (German on the build machine)
-- [~] Locale from the `language` setting or the system — lib/i18n.ts — client-side
+- [~] Locale from the `language` setting (or this PC's override) or the system — lib/i18n.ts — client-side — Localizer at start
 - [x] Accent colour and theme applied to the whole app, including derived accent tones — lib/theme.ts — client-side — light and dark sweeps; the app theme is set at start so code-built parts follow it
 - [~] Density affects list rows and spacing — lib/theme.ts — client-side
 - [x] Avatars from initials with a colour from the address — components/ui.tsx — client-side — same Avatar as the reading pane and account button (List_Avatars, reader-avatars-*)

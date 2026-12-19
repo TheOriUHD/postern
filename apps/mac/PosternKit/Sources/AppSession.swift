@@ -191,6 +191,7 @@ public final class AppSession {
         store.onSessionRevoked = { [weak self] in
             Task { await self?.handleRevoked() }
         }
+        store.onAccountSettings = { AppLanguage.shared.noteAccount($0.language) }
         try await store.load()
         self.store = store
         phase = .ready
