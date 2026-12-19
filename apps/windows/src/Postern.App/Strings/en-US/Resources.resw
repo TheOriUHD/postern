@@ -7161,6 +7161,7 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="SignaturePicture_CantRead" xml:space="preserve">
     <value>This picture can't be read. Save it as PNG or JPEG and try again.</value>
+  </data>
   <data name="Folder_ColorBlue" xml:space="preserve">
     <value>Blue</value>
   </data>

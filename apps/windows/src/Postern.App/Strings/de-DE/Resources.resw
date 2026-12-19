@@ -6932,6 +6932,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="SignaturePicture_CantRead" xml:space="preserve">
     <value>Das Bild lässt sich nicht lesen. Speichere es als PNG oder JPEG und versuch es noch mal.</value>
+  </data>
   <data name="Folder_ColorBlue" xml:space="preserve">
     <value>Blau</value>
   </data>
