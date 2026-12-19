@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# postern-plus-restore-hub <hub-id> [snapshot]: put one customer's Hub back from the restic
+# backup (postern-plus-backup). Stops the Hub, restores its newest backup with the Hub's own
+# user, environment and folders (postern-hub restore keeps the previous data in
+# pre-restore-*), and starts it again. The Hub key in the backup is restored only if the Hub
+# has none (a different key can't read the backup's mailbox passwords).
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+id="${1:?usage: postern-plus-restore-hub <hub-id> [snapshot]}"
+snap="${2:-latest}"
+[[ "$id" =~ ^[a-z2-7]{10}$ ]] || { echo "not a Hub id: $id" >&2; exit 2; }
+[ -f "/etc/postern-plus/hubs/$id.env" ] || { echo "no Hub $id on this server (/etc/postern-plus/hubs/$id.env)" >&2; exit 1; }
+set -a; . /etc/postern-plus/backup.env; set +a
+export RESTIC_CACHE_DIR="${RESTIC_CACHE_DIR:-/var/cache/postern-plus-backup}"
+
+work="$(mktemp -d /var/lib/private/postern-restore.XXXXXX)"
+trap 'rm -rf "$work"' EXIT
+restic restore "$snap" --target "$work/r" \
+  --include "/var/lib/private/postern-hubs/$id/backups" --include "/var/lib/private/postern-hub-keys/$id" >/dev/null
+b="$(ls -d "$work/r/var/lib/private/postern-hubs/$id/backups/backup-"* 2>/dev/null | tail -1)"
+[ -n "$b" ] || { echo "no backup of Hub $id in snapshot $snap" >&2; exit 1; }
+echo "restoring $(basename "$b") of Hub $id"
+mv "$b" "$work/backup"; chmod 0755 "$work"; chmod -R a+rX "$work/backup"
+
+systemctl stop "postern-hub@$id"
+key="/var/lib/private/postern-hub-keys/$id/hub.key"
+if [ ! -f "$key" ] && [ -f "$work/r$key" ]; then
+  install -d -m 0700 "$(dirname "$key")"; cp -p "$work/r$key" "$key"
+fi
+systemd-run --quiet --wait --pipe --collect -p DynamicUser=yes -p "User=postern-hub-$id" -p Group=postern-sock \
+  -p "EnvironmentFile=/etc/postern-plus/hubs/$id.env" -p "StateDirectory=postern-hubs/$id postern-hub-keys/$id" \
+  -p "WorkingDirectory=/var/lib/postern-hubs/$id" -p "BindReadOnlyPaths=$work/backup:/restore" \
+  /usr/local/bin/postern-hub restore --from /restore --yes
+systemctl start "postern-hub@$id"
+systemctl is-active "postern-hub@$id"

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# postern-plus-backup: nightly off-machine backup of Postern+ with restic (postern-plus-backup.timer).
+# Settings in /etc/postern-plus/backup.env (backup.env.example). Keeps 30 daily snapshots, so a
+# deleted customer's data is gone from the backups within 30 days, as the portal promises.
+#
+# What goes in:
+#   - plus.db (an SQLite .backup, not a file copy) and plus.key
+#   - every Hub's own nightly backups (<Hub data>/backups: consistent copies the Hub writes)
+#     and every Hub's key
+#   - /etc/postern-plus (plus.env, the Hubs' env files)
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+: "${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY in /etc/postern-plus/backup.env}"
+[ -n "${RESTIC_PASSWORD_FILE:-}${RESTIC_PASSWORD:-}" ] || { echo "set RESTIC_PASSWORD_FILE in /etc/postern-plus/backup.env" >&2; exit 1; }
+keep="${BACKUP_KEEP_DAILY:-30}"
+export RESTIC_CACHE_DIR="${RESTIC_CACHE_DIR:-${CACHE_DIRECTORY:-/var/cache/postern-plus-backup}}"
+
+stage=/var/backups/postern-plus
+rm -rf "$stage"
+install -d -m 0700 "$stage"
+trap 'rm -rf "$stage"' EXIT
+sqlite3 /var/lib/postern-plus/plus.db ".backup '$stage/plus.db'"
+cp -p /var/lib/postern-plus/plus.key "$stage/plus.key"
+
+paths=("$stage" /etc/postern-plus)
+shopt -s nullglob
+hubs=0
+for d in /var/lib/private/postern-hubs/*/backups; do paths+=("$d"); hubs=$((hubs + 1)); done
+[ -d /var/lib/private/postern-hub-keys ] && paths+=(/var/lib/private/postern-hub-keys)
+
+if ! restic cat config >/dev/null 2>&1; then
+  echo "postern-plus-backup: initializing the restic repository"
+  restic init
+fi
+restic backup --quiet --tag postern-plus --host postern-plus "${paths[@]}"
+restic forget --quiet --tag postern-plus --host postern-plus --keep-daily "$keep" --prune
+echo "postern-plus-backup: done ($hubs Hubs)"

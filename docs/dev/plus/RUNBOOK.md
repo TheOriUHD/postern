@@ -82,9 +82,19 @@ promise in the portal and in the privacy policy says backups age out within 30 d
   credentials with the Hub key.
 - `/etc/postern-plus/` — `plus.env` and the Hubs' env files.
 
-Restic to an S3-compatible bucket works well (`restic backup` of the paths above after the
-SQLite `.backup`, `restic forget --keep-daily 30 --prune`). OVH VM snapshots are a second layer,
-not a replacement.
+`install.sh` sets this up as `postern-plus-backup.timer` (nightly at 03:30, restic): copy
+`/etc/postern-plus/backup.env.example` to `backup.env` (an S3-compatible bucket, a repository
+password file), run `install.sh` again, and test it with `sudo systemctl start
+postern-plus-backup`. It backs up an SQLite `.backup` of `plus.db`, `plus.key`, every Hub's own
+nightly backup (`<Hub data>/backups`, consistent copies the Hub writes) and key, and
+`/etc/postern-plus`, then keeps 30 daily snapshots. OVH VM snapshots are a second layer, not a
+replacement.
+
+Restore one Hub: `sudo postern-plus-restore-hub <id>` (newest snapshot; a snapshot id as
+second argument). It stops the Hub, restores its newest backup as the Hub's own user (the
+previous data stays in `pre-restore-*` in its data folder) and starts it again. Whole server:
+`restic restore latest --target /`, then `sqlite3`-copy `plus.db` back from
+`/var/backups/postern-plus/`, run `install.sh`, and start `postern-plus` (not rehearsed yet).
 
 ## Daily operation
 

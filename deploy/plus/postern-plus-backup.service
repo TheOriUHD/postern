@@ -1,0 +1,14 @@
+# Nightly restic backup of Postern+ (postern-plus-backup.timer). Settings: /etc/postern-plus/backup.env
+[Unit]
+Description=Postern+ backup
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/postern-plus/backup.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/postern-plus/backup.env
+CacheDirectory=postern-plus-backup
+ExecStart=/usr/local/sbin/postern-plus-backup
+Nice=10
+IOSchedulingClass=idle

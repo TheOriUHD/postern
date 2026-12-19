@@ -8,13 +8,14 @@
 #                [--acme-email plus@posternmail.app] [--no-firewall] [--no-caddy-repo]
 #
 # What it does:
-#   - packages: caddy (official repo), ufw, unattended-upgrades, polkitd, sqlite3
+#   - packages: caddy (official repo), ufw, unattended-upgrades, polkitd, sqlite3, restic
 #   - users: postern-plus (the service); group postern-sock (Hub sockets: caddy,
 #     postern-plus and every Hub's dynamic user)
 #   - files: /usr/local/bin/postern-{plus,hub}, /usr/local/sbin/postern-plus-admin, /usr/local/share/postern-plus/portal,
 #     /etc/systemd/system/postern-plus.service and postern-hub@.service,
 #     /etc/polkit-1/rules.d/50-postern-plus.rules, /etc/dbus-1/system.d/postern-plus.conf, /etc/caddy/Caddyfile,
 #     /etc/systemd/journald.conf.d/postern-plus.conf, /etc/postern-plus/{plus.env,hubs/}
+#   - backups: postern-plus-backup.timer (restic, nightly) once /etc/postern-plus/backup.env exists
 #   - firewall: SSH, 80, 443 only
 #   - restarts postern-plus (Hubs keep running; it restarts them only after an upgrade
 #     of postern-hub, one by one) and reloads Caddy
@@ -46,7 +47,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || die "this installer is for Ubuntu (found ${ID:-unknown})"
 case "${VERSION_ID:-}" in 24.04|24.10|25.04|25.10|26.04) ;; *) echo "warning: tested on Ubuntu 24.04, found ${VERSION_ID:-?}" >&2 ;; esac
-for f in bin/postern-plus bin/postern-hub postern-plus-admin portal/index.html postern-plus.service postern-hub@.service 50-postern-plus.rules postern-plus-dbus.conf Caddyfile plus.env.example journald-postern.conf; do
+for f in bin/postern-plus bin/postern-hub postern-plus-admin portal/index.html postern-plus.service postern-hub@.service 50-postern-plus.rules postern-plus-dbus.conf Caddyfile plus.env.example journald-postern.conf postern-plus-backup postern-plus-restore-hub postern-plus-backup.service postern-plus-backup.timer backup.env.example; do
   [ -e "$HERE/$f" ] || die "$f is missing next to install.sh (use a bundle from deploy/plus/build.sh)"
 done
 
@@ -54,7 +55,7 @@ say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg debian-keyring debian-archive-keyring apt-transport-https \
-  ufw unattended-upgrades polkitd sqlite3 >/dev/null
+  ufw unattended-upgrades polkitd sqlite3 restic >/dev/null
 if [ "$caddy_repo" = 1 ] && [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
   curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
@@ -78,6 +79,8 @@ if ! cmp -s "$HERE/bin/postern-hub" /usr/local/bin/postern-hub; then hub_changed
 install -m 0755 -o root -g root "$HERE/bin/postern-plus" /usr/local/bin/postern-plus.new
 install -m 0755 -o root -g root "$HERE/bin/postern-hub" /usr/local/bin/postern-hub.new
 install -m 0755 -o root -g root "$HERE/postern-plus-admin" /usr/local/sbin/postern-plus-admin
+install -m 0755 -o root -g root "$HERE/postern-plus-backup" /usr/local/sbin/postern-plus-backup
+install -m 0755 -o root -g root "$HERE/postern-plus-restore-hub" /usr/local/sbin/postern-plus-restore-hub
 mv -f /usr/local/bin/postern-plus.new /usr/local/bin/postern-plus
 mv -f /usr/local/bin/postern-hub.new /usr/local/bin/postern-hub
 rm -rf /usr/local/share/postern-plus/portal.new
@@ -102,6 +105,9 @@ chmod 0640 /etc/postern-plus/plus.env
 
 install -m 0644 "$HERE/postern-plus.service" /etc/systemd/system/postern-plus.service
 install -m 0644 "$HERE/postern-hub@.service" /etc/systemd/system/postern-hub@.service
+install -m 0644 "$HERE/postern-plus-backup.service" /etc/systemd/system/postern-plus-backup.service
+install -m 0644 "$HERE/postern-plus-backup.timer" /etc/systemd/system/postern-plus-backup.timer
+install -m 0644 "$HERE/backup.env.example" /etc/postern-plus/backup.env.example
 install -d -m 0755 /etc/polkit-1/rules.d
 install -m 0644 "$HERE/50-postern-plus.rules" /etc/polkit-1/rules.d/50-postern-plus.rules
 install -d -m 0755 /etc/systemd/journald.conf.d
@@ -140,6 +146,12 @@ if [ "$firewall" = 1 ]; then
 fi
 
 say "Services"
+if [ -f /etc/postern-plus/backup.env ]; then
+  chmod 0600 /etc/postern-plus/backup.env
+  systemctl enable --now postern-plus-backup.timer >/dev/null 2>&1
+else
+  echo "   backups are off: copy /etc/postern-plus/backup.env.example to backup.env, fill it in, run install.sh again"
+fi
 systemctl enable caddy >/dev/null 2>&1
 systemctl restart caddy
 systemctl enable postern-plus >/dev/null 2>&1
