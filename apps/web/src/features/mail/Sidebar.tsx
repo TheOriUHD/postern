@@ -75,13 +75,14 @@ function CountBadge({ count }: { count: NavCount }) {
   );
 }
 
-function NavItem({ to, icon, label, count, active, dotColor, iconColor, depth = 0, onClick, title, drop }: { to: string; icon?: ReactNode; label: string; count?: NavCount; active: boolean; dotColor?: string; iconColor?: string; depth?: number; onClick?: () => void; title?: string; drop?: Drop }) {
+function NavItem({ to, icon, label, count, active, dotColor, iconColor, depth = 0, onClick, title, drop, notify }: { to: string; icon?: ReactNode; label: string; count?: NavCount; active: boolean; dotColor?: string; iconColor?: string; depth?: number; onClick?: () => void; title?: string; drop?: Drop; notify?: boolean }) {
   // Conversations dragged from the list can be dropped here (folder rows get theirs from FolderRow).
   const { over, handlers } = useDrop(drop);
   return (
     <Link to={to} className={cx("nav-item no-drag", active && "is-active", over && "is-drop-target")} aria-current={active ? "page" : undefined} style={depth ? ({ "--depth": depth } as React.CSSProperties) : undefined} onClick={onClick} title={title} {...handlers}>
       {dotColor ? <span className="nav-dot" style={{ background: dotColor }} /> : <span className="nav-icon" style={iconColor ? { color: iconColor } : undefined}>{icon}</span>}
       <span className="nav-label">{label}</span>
+      {notify && <BellRing className="nav-notify" role="img" aria-label={t("Notifies about new mail")} />}
       <CountBadge count={count ?? null} />
     </Link>
   );
@@ -182,12 +183,12 @@ const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, 
         <div className="mb-folders">
           {system.map((f) => (
             <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
-              <NavItem to={viewPath(`folder:${f.id}`)} icon={ROLE_ICON[f.role] ?? <FolderIcon />} iconColor={f.color || undefined} label={f.name} count={folderCount(f)} active={currentView === `folder:${f.id}`} onClick={onNavigate} />
+              <NavItem to={viewPath(`folder:${f.id}`)} icon={ROLE_ICON[f.role] ?? <FolderIcon />} iconColor={f.color || undefined} label={f.name} count={folderCount(f)} active={currentView === `folder:${f.id}`} onClick={onNavigate} notify={f.notify} />
             </FolderRow>
           ))}
           {custom.map(({ folder: f, depth }) => (
             <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
-              <NavItem to={viewPath(`folder:${f.id}`)} icon={<FolderIcon />} iconColor={f.color || undefined} label={f.name} title={f.path !== f.name ? f.path : undefined} count={folderCount(f)} active={currentView === `folder:${f.id}`} depth={depth} onClick={onNavigate} />
+              <NavItem to={viewPath(`folder:${f.id}`)} icon={<FolderIcon />} iconColor={f.color || undefined} label={f.name} title={f.path !== f.name ? f.path : undefined} count={folderCount(f)} active={currentView === `folder:${f.id}`} depth={depth} onClick={onNavigate} notify={f.notify} />
             </FolderRow>
           ))}
         </div>

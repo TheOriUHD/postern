@@ -4,7 +4,7 @@ import { formatLag, mailboxStatusText } from "../src/features/settings/mailboxSt
 import { SETTINGS_SECTIONS } from "../src/features/settings/sections";
 import { errorText, isChunkLoadError, readable } from "../src/lib/errors";
 import { englishLocaleFor, formatCount, getLocale, inSentence, plural } from "../src/lib/i18n";
-import { notificationTag, notifyChannel, windowTitle } from "../src/lib/notifyRules";
+import { notificationSound, notificationTag, notifyChannel, windowTitle } from "../src/lib/notifyRules";
 import { SHORTCUTS } from "../src/lib/shortcuts";
 
 describe("error messages", () => {
@@ -87,9 +87,19 @@ describe("announcing new mail", () => {
   });
 
   it("tags a notification like the service worker does", () => {
-    expect(notificationTag({ id: "n1", threadId: "t1", messageIdHeader: "<a@b>" })).toBe("<a@b>");
-    expect(notificationTag({ id: "n1", threadId: "t1" })).toBe("t1");
+    expect(notificationTag({ id: "n1", messageId: "m1", messageIdHeader: "<a@b>" })).toBe("<a@b>");
+    // Per message, never per conversation: a newer mail of the thread doesn't replace the older one.
+    expect(notificationTag({ id: "n1", messageId: "m1" })).toBe("m1");
     expect(notificationTag({ id: "n1" })).toBe("n1");
+    expect(notificationTag({ id: "n2", count: 12 })).toBe("summary");
+  });
+
+  it("plays the mailbox's sound unless this device or the mailbox is silent", () => {
+    expect(notificationSound(true, "chime")).toBe("chime");
+    expect(notificationSound(false, "chime")).toBe("none");
+    expect(notificationSound(true, "none")).toBe("none");
+    expect(notificationSound(true, "default")).toBe("system");
+    expect(notificationSound(true, undefined)).toBe("system");
   });
 
   it("puts the unread count and the current place in the window title", () => {

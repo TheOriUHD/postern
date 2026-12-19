@@ -782,14 +782,14 @@ export class ApiClient {
   readonly folders = {
     list: () => this.get<{ folders: Folder[] }>("/folders"),
     create: (req: { mailboxId: ID; name: string; parentId?: ID }) => this.post<Folder>("/folders", req),
-    update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number; color?: string }) =>
+    update: (id: ID, patch: { favorite?: boolean; hidden?: boolean; sortOrder?: number; color?: string; notify?: boolean }) =>
       this.patch<Folder>(`/folders/${enc(id)}`, patch),
     /** Rename and/or move (parentId null = top level). IMAP folders come back with a new id. */
     rename: (id: ID, req: UpdateFolderRequest) => this.put<Folder>(`/folders/${enc(id)}`, req),
     remove: (id: ID) => this.del<DeleteFolderResult>(`/folders/${enc(id)}`),
   };
 
-  /** Direct mode (control plane): folder favorite / hidden / order, written by folders.update. */
+  /** Direct mode (control plane): folder favorite / hidden / order / notify, written by folders.update. */
   readonly folderPrefs = {
     list: () => this.get<{ folderPrefs: FolderPref[] }>("/folder-prefs"),
   };

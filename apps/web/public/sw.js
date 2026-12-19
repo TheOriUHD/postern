@@ -63,9 +63,21 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Only when a push carries no title (the Hub writes its titles in the user's language): the
-// browser's language decides, as the app has no catalog here.
-const NEW_MAIL = /^de\b/i.test((self.navigator && self.navigator.language) || "") ? "Neue E-Mail" : "New mail";
+// Only when a push carries no title (the Hub writes its titles in the user's language), and the
+// action buttons: the browser's language decides, as the app has no catalog here.
+const GERMAN = /^de\b/i.test((self.navigator && self.navigator.language) || "");
+const NEW_MAIL = GERMAN ? "Neue E-Mail" : "New mail";
+const ACTIONS = GERMAN
+  ? [
+      { action: "archive", title: "Archivieren" },
+      { action: "read", title: "Als gelesen markieren" },
+      { action: "reply", title: "Antworten" },
+    ]
+  : [
+      { action: "archive", title: "Archive" },
+      { action: "read", title: "Mark as read" },
+      { action: "reply", title: "Reply" },
+    ];
 
 function readPrefs() {
   return caches
@@ -87,6 +99,12 @@ self.addEventListener("message", (event) => {
   );
 });
 
+/** Same order as the page (src/lib/notifyRules.ts notificationTag): one per message; one for the summary. */
+function tagOf(n) {
+  if (n.count) return "summary";
+  return n.messageIdHeader || n.messageId || n.id;
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -95,38 +113,90 @@ self.addEventListener("push", (event) => {
     data = { notification: { title: NEW_MAIL, body: event.data ? event.data.text() : "" } };
   }
   const n = data.notification || {};
+  const summary = !!n.count && !n.threadId;
   event.waitUntil(
     Promise.all([self.clients.matchAll({ type: "window", includeUncontrolled: true }), readPrefs()]).then(([clients, prefs]) => {
       // A visible tab already shows an in-app toast.
       if (clients.some((c) => c.visibilityState === "visible")) return undefined;
-      return self.registration.showNotification(n.title || NEW_MAIL, {
+      const options = {
         body: n.body || "",
-        silent: prefs.sound === false,
+        // The mailbox's "None" and this device's Sound off are silent. A worker can't play the
+        // bundled sounds: the browser's own sound stands in for them.
+        silent: prefs.sound === false || n.sound === "none",
         // Same tag as the page's own notification (features/notify.tsx), so the two replace
-        // each other instead of showing the same mail twice.
-        tag: n.messageIdHeader || n.threadId || n.id,
+        // each other instead of showing the same mail twice. Never per conversation: a newer
+        // mail must not replace an older one of the same thread.
+        tag: tagOf(n),
+        renotify: false,
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        data: { threadId: n.threadId, messageIdHeader: n.messageIdHeader },
-      });
+        data: { threadId: n.threadId, messageIdHeader: n.messageIdHeader, messageId: n.messageId, summary },
+      };
+      // Archive, Mark as read and Reply for a mail of this Hub (not the summary or reminders).
+      if (!summary && n.threadId && (!n.kind || n.kind === "mail")) options.actions = ACTIONS;
+      return self.registration.showNotification(n.title || NEW_MAIL, options);
     }),
   );
 });
+
+/**
+ * Runs a command on the Hub from the worker. The page signs in with a cookie, which a
+ * same-origin request from here carries too; the X-MC-Client header is what the Hub asks of
+ * every change (CSRF). Resolves true when the Hub took it.
+ */
+function runCommand(command) {
+  const id = self.crypto && self.crypto.randomUUID ? self.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+  return fetch("/api/v1/commands", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", Accept: "application/json", "X-MC-Client": "web" },
+    body: JSON.stringify({ commands: [Object.assign({ id }, command)] }),
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body) => {
+      const r = body && Array.isArray(body.results) ? body.results[0] : null;
+      return !!(r ? r.ok : body);
+    })
+    .catch(() => false);
+}
+
+function focusOrOpen(message, target) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    const client = clients.find((c) => new URL(c.url).origin === self.location.origin);
+    if (client) {
+      client.postMessage(message);
+      return client.focus();
+    }
+    return self.clients.openWindow(target);
+  });
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   const threadId = data.threadId;
   const target = threadId ? `/mail/inbox/${encodeURIComponent(threadId)}` : "/mail/inbox";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      const client = clients.find((c) => new URL(c.url).origin === self.location.origin);
-      if (client) {
-        // The page resolves messageIdHeader to its own thread (GET /threads/lookup) when present.
-        client.postMessage({ type: "open-thread", threadId, messageIdHeader: data.messageIdHeader });
-        return client.focus();
-      }
-      return self.clients.openWindow(target);
-    }),
-  );
+  const open = () =>
+    data.summary || !threadId
+      ? focusOrOpen({ type: "open-inbox" }, "/mail/inbox")
+      : // The page resolves messageIdHeader to its own thread (GET /threads/lookup) when present.
+        focusOrOpen({ type: "open-thread", threadId, messageIdHeader: data.messageIdHeader }, target);
+  const action = event.action;
+  if ((action === "archive" || action === "read") && threadId) {
+    const command =
+      action === "archive"
+        ? { type: "thread.archive", threadIds: [threadId] }
+        : data.messageId
+          ? { type: "message.markRead", messageIds: [data.messageId], read: true }
+          : { type: "thread.markRead", threadIds: [threadId], read: true };
+    // Signed out, locked, or the Hub away: open the conversation instead, so nothing is lost.
+    event.waitUntil(runCommand(command).then((ok) => (ok ? undefined : open())));
+    return;
+  }
+  if (action === "reply" && threadId) {
+    const reply = data.messageId ? `?reply=${encodeURIComponent(data.messageId)}` : "?reply=";
+    event.waitUntil(focusOrOpen({ type: "reply", threadId, messageId: data.messageId }, target + reply));
+    return;
+  }
+  event.waitUntil(open());
 });

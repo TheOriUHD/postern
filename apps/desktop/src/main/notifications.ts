@@ -35,6 +35,8 @@ export function showNotification(source: BrowserWindow | null, n: NotifyInput & 
   }
   if (!Notification.isSupported()) return "unsupported";
   live.get(n.id)?.close();
+  // The web app sends a burst summary ("12 more new messages") as "summary:<id>": a newer one replaces the older.
+  if (n.id.startsWith("summary:")) for (const [id, old] of live) if (id.startsWith("summary:")) old.close();
   const notification = new Notification({
     title: n.title,
     body: n.body,

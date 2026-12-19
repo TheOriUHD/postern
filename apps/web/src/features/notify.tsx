@@ -10,7 +10,8 @@ import { isLocalView, ShellHosted, toggleSidebar, ui, useMailRoute } from "../ap
 import { Dialog } from "../components/ui";
 import { errorText, readable } from "../lib/errors";
 import { formatCount, N_, t } from "../lib/i18n";
-import { notificationTag, notifyChannel, windowTitle } from "../lib/notifyRules";
+import { notificationSound, notificationTag, notifyChannel, windowTitle } from "../lib/notifyRules";
+import { playSound } from "../lib/sounds";
 import { bodyFromText, sentByMe } from "./compose/shared";
 import { openCompose } from "./compose/store";
 import { SETTINGS_SECTIONS } from "./settings/sections";
@@ -62,6 +63,20 @@ function clickKey(n: MailNotification): string | undefined {
   pendingClicks.set(key, { threadId: n.threadId, messageIdHeader: n.messageIdHeader });
   while (pendingClicks.size > 50) pendingClicks.delete(pendingClicks.keys().next().value!);
   return key;
+}
+
+/**
+ * "Reply" on a web push: opens the conversation and a reply to the message (the newest one when
+ * the push didn't say). Browsers have no text box on notifications, so it is written here.
+ */
+async function replyFromNotification(mc: ReturnType<typeof useMC>, navigate: (path: string) => void, threadId: string, messageId?: string) {
+  if (!location.pathname.endsWith(`/${encodeURIComponent(threadId)}`)) navigate(`/mail/inbox/${encodeURIComponent(threadId)}`);
+  let id = messageId;
+  if (!id || !mc.store.get("message", id)) {
+    await mc.loadThread(threadId).catch(() => undefined);
+    if (!id || !mc.store.get("message", id)) id = mc.store.threadMessages(threadId)?.at(-1)?.id;
+  }
+  if (id) openCompose({ prefill: { mode: "reply", messageId: id }, threadId });
 }
 
 /** Where the user is, for the window title: the view, folder, tag or settings section. */
@@ -129,9 +144,13 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
   useEffect(() => {
     if (!enabled) return;
     return mc.sync.events.on("notification", (n) => {
-      const open = () => void openRef.current(n);
-      const canOpen = !!(n.threadId || n.messageIdHeader);
+      // A summary of a burst of new mail ("12 more new messages") opens the Inbox.
+      const summary = !!n.count && !n.threadId;
+      const open = summary ? () => routeRef.current.goView("inbox") : () => void openRef.current(n);
+      const canOpen = summary || !!(n.threadId || n.messageIdHeader);
       const device = deviceRef.current;
+      // The mailbox's sound: a bundled one this page plays itself, the system's, or none.
+      const sound = n.kind === "mail" ? notificationSound(device.sound, n.sound) : device.sound ? "system" : "none";
       const channel = notifyChannel({
         desktop: !!desktop,
         focused: windowFocused(),
@@ -143,18 +162,23 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
         if (desktop) {
           // Second line on macOS: which mailbox it arrived in (older desktop builds ignore it).
           const mailbox = n.mailboxId ? mc.store.get("mailbox", n.mailboxId)?.email : undefined;
-          desktop.notify({ id: n.id, title: n.title, body: n.body, threadId: clickKey(n), silent: !device.sound, ...(mailbox ? { subtitle: mailbox } : {}) });
+          desktop.notify({ id: summary ? `summary:${n.id}` : n.id, title: n.title, body: n.body, threadId: summary ? undefined : clickKey(n), silent: sound !== "system", ...(mailbox ? { subtitle: mailbox } : {}) });
         }
         else {
-          const note = new Notification(n.title, { body: n.body, tag: notificationTag(n), icon: "/icons/icon-192.png", silent: !device.sound });
+          const note = new Notification(n.title, { body: n.body, tag: notificationTag(n), icon: "/icons/icon-192.png", silent: sound !== "system" });
           note.onclick = () => {
             window.focus();
             open();
           };
         }
+        if (sound !== "none" && sound !== "system") playSound(sound);
       } else if (channel === "toast") {
         if (n.kind === "sendFailed") toast.error(n.title, { description: n.body, id: `ntf-${n.id}` });
-        else toast(n.title, { description: n.body, action: canOpen ? { label: t("Open"), onClick: open } : undefined, duration: 5000, id: `ntf-${n.id}` });
+        else {
+          // A newer summary replaces the older one.
+          toast(n.title, { description: n.body, action: canOpen ? { label: t("Open"), onClick: open } : undefined, duration: 5000, id: summary ? "ntf-summary" : `ntf-${n.id}` });
+          if (sound !== "none" && sound !== "system") playSound(sound);
+        }
       }
     });
   }, [mc, enabled]);
@@ -271,16 +295,31 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
     return () => offs.forEach((off) => off());
   }, [enabled]);
 
+  // "Reply" on a push that opened a new window: /mail/inbox/<thread>?reply=<message>.
+  useEffect(() => {
+    if (!enabled) return;
+    const params = new URLSearchParams(location.search);
+    const reply = params.get("reply");
+    if (reply === null) return;
+    params.delete("reply");
+    const qs = params.toString();
+    history.replaceState(history.state, "", location.pathname + (qs ? `?${qs}` : "") + location.hash);
+    const m = /^\/mail\/[^/]+\/([^/?#]+)/.exec(location.pathname);
+    if (m) void replyFromNotification(mc, routeRef.current.navigate, decodeURIComponent(m[1]!), reply || undefined);
+  }, [enabled, mc]);
+
   // Service worker notification clicks (web push) post a message to the page.
   useEffect(() => {
     if (!enabled) return;
     const onMsg = (e: MessageEvent) => {
-      const data = e.data as { type?: string; threadId?: string; messageIdHeader?: string } | undefined;
+      const data = e.data as { type?: string; threadId?: string; messageIdHeader?: string; messageId?: string } | undefined;
       if (data?.type === "open-thread" && (data.threadId || data.messageIdHeader)) void openRef.current({ threadId: data.threadId, messageIdHeader: data.messageIdHeader });
+      else if (data?.type === "open-inbox") routeRef.current.goView("inbox");
+      else if (data?.type === "reply" && data.threadId) void replyFromNotification(mc, routeRef.current.navigate, data.threadId, data.messageId);
     };
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
-  }, [enabled]);
+  }, [enabled, mc]);
 }
 
 /** "Sign in on a new device?" — shown on every signed-in device when someone uses a code from "Connect a device". */

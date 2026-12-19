@@ -5,7 +5,7 @@
  */
 import type { Folder, ID, Mailbox } from "@postern/protocol";
 import { Command } from "cmdk";
-import { Check, Eye, EyeOff, Folder as FolderIcon, FolderInput, FolderPlus, Inbox, MoreHorizontal, Palette, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { BellRing, Check, Eye, EyeOff, Folder as FolderIcon, FolderInput, FolderPlus, Inbox, MoreHorizontal, Palette, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import { Dialog as RDialog } from "radix-ui";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -24,6 +24,9 @@ import { canNest, deleteQuestion, FOLDER_COLORS, followFolder, isCustom, moveDes
 import { wordPrefixScore } from "./searchModel";
 
 const SHOW_HIDDEN_KEY = "mc-show-hidden-folders";
+
+/** Folders whose new mail can notify like the Inbox's (rules and server filters file mail there). */
+const NO_FOLDER_NOTIFY: ReadonlyArray<Folder["role"]> = ["inbox", "sent", "drafts", "trash", "spam", "all"];
 
 type FolderDialog = { kind: "create"; mailboxId: ID; parentId?: ID; name?: string; then?: (f: Folder) => void } | { kind: "rename"; folderId: ID } | { kind: "move"; folderId: ID } | null;
 
@@ -65,13 +68,13 @@ export function useFolderOps() {
   const routeRef = useRef(route);
   routeRef.current = route;
   return useMemo(() => {
-    const prefs = async (f: Folder, patch: { favorite?: boolean; hidden?: boolean; color?: string }) => {
+    const prefs = async (f: Folder, patch: { favorite?: boolean; hidden?: boolean; color?: string; notify?: boolean }) => {
       mc.store.upsert("folder", { ...f, ...patch });
       try {
         mc.store.upsert("folder", await mc.api.folders.update(f.id, patch));
       } catch (e) {
         const now = mc.store.get("folder", f.id);
-        if (now) mc.store.upsert("folder", { ...now, favorite: f.favorite, hidden: f.hidden, color: f.color });
+        if (now) mc.store.upsert("folder", { ...now, favorite: f.favorite, hidden: f.hidden, color: f.color, notify: f.notify });
         toast.error(t("Couldn't change the folder. {reason}", { reason: errorText(e) }));
       }
     };
@@ -116,6 +119,11 @@ export function useFolderOps() {
           toast(t("“{name}” is hidden", { name: f.name }), { action: { label: t("Undo"), onClick: () => void prefs({ ...f, hidden: true }, { hidden: false }) } });
       },
       color: (f: Folder, color: string) => prefs(f, { color }),
+      notify: async (f: Folder, notify: boolean) => {
+        await prefs(f, { notify });
+        if (mc.store.get("folder", f.id)?.notify === notify)
+          toast(notify ? t("New mail in {folder} notifies you", { folder: f.name }) : t("No more notifications for {folder}", { folder: f.name }), { id: "folder-notify", duration: 2500 });
+      },
     };
   }, [mc]);
 }
@@ -297,6 +305,11 @@ function FolderMenuItems({ folder, mailbox, onDelete }: { folder: Folder; mailbo
         {folder.favorite ? t("Remove from Favorites") : t("Add to Favorites")}
       </MenuItem>
       <ColorMenu folder={folder} ops={ops} />
+      {!NO_FOLDER_NOTIFY.includes(folder.role) && folder.selectable && (
+        <MenuItem icon={<BellRing />} right={folder.notify ? <Check size={14} aria-hidden /> : undefined} onSelect={() => void ops.notify(folder, !folder.notify)}>
+          {t("Notify about new mail")}
+        </MenuItem>
+      )}
       <MenuItem icon={folder.hidden ? <Eye /> : <EyeOff />} onSelect={() => ops.hide(folder, !folder.hidden)}>
         {folder.hidden ? t("Show in sidebar") : t("Hide from sidebar")}
       </MenuItem>

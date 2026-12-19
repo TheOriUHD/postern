@@ -1,6 +1,6 @@
 import { firstName } from "@postern/core";
 import type { ID, Tag, ThreadSummary } from "@postern/protocol";
-import { AlarmClock, Archive, BellOff, BellRing, Crown, Mail, MailOpen, Paperclip, Pin, Star, Trash2 } from "lucide-react";
+import { AlarmClock, Archive, Bell, BellOff, BellRing, Crown, Mail, MailOpen, Paperclip, Pin, Star, Trash2 } from "lucide-react";
 import { memo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { useShortcutKeys, useThread } from "../../app/hooks";
 import { ui } from "../../app/ui";
@@ -352,6 +352,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, ctx, onOpen, onTo
             <span className="row-meta">
               {th.pinned && <Pin className="row-icon" role="img" aria-label={t("Pinned")} />}
               {th.muted && <BellOff className="row-icon" role="img" aria-label={t("Muted")} />}
+              {th.notifyReplies && !th.muted && <Bell className="row-icon" role="img" aria-label={t("Notifies about replies")} />}
               {th.followUpAt && <BellRing className="row-icon" role="img" aria-label={t("Follow-up set")} />}
               {th.hasAttachments && <Paperclip className="row-icon" role="img" aria-label={t("Has attachments")} />}
               {th.flagged && <Star className="row-icon row-star" role="img" aria-label={t("Starred")} />}
