@@ -84,7 +84,7 @@ struct SharedStoreTests {
         }
     }
 
-    @Test func widgetActionsBecomeMailCommands() {
+    @Test @MainActor func widgetActionsBecomeMailCommands() {
         let until = Date(timeIntervalSince1970: 1_000)
         let cmds = SharedSnapshotWriter.commands(for: [
             SharedAction(kind: .archive, threadId: "a"),
