@@ -201,6 +201,11 @@ struct SettingsView: View {
                     }
                 }
                 NavigationLink {
+                    AddressSettingsList(store: model.store, demo: session.isDemo)
+                } label: {
+                    Label("Addresses & Signatures", systemImage: "signature")
+                }
+                NavigationLink {
                     NotificationSettings(model: model)
                 } label: {
                     Label("Notifications", systemImage: "bell")

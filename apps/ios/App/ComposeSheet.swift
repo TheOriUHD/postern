@@ -18,6 +18,9 @@ struct ComposeSheet: View {
     @State private var scheduling: Scheduling?
     @State private var asking: String?
     @State private var confirmDiscard = false
+    /// The signature being changed for this message only.
+    @State private var editingSignature = false
+    @State private var signatureDraft = ""
     @FocusState private var focus: Field?
     /// The address fields and the body are UIKit's own, which `FocusState` can't drive.
     @State private var addressFocus: Field?
@@ -62,7 +65,7 @@ struct ComposeSheet: View {
                         }
                     }
                     .padding(.vertical, 4)
-                    signature
+                    if !model.signatureBelow || model.quote.isEmpty { signature }
                     if !model.quote.isEmpty {
                         DisclosureGroup(model.replyMode == .forward ? "Forwarded message" : "Quoted text") {
                             Text(ComposeModel.plainText(DraftHTML.quoteInner(model.quote)))
@@ -71,6 +74,7 @@ struct ComposeSheet: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .font(.subheadline)
+                        if model.signatureBelow { signature.padding(.top, 12) }
                     }
                     attachments
                 }
@@ -152,29 +156,70 @@ struct ComposeSheet: View {
         }
     }
 
+    /// The signature under the text as it will be sent (pictures included), with a menu to pick
+    /// another of the sender's signatures, edit it for this message or take it off.
     @ViewBuilder
     private var signature: some View {
-        if let signature = model.signature {
-            Menu {
-                Button("Edit for This Message", systemImage: "pencil") { model.editSignature() }
-                Button("Remove Signature", systemImage: "trash", role: .destructive) { model.removeSignature() }
-            } label: {
-                Text(ComposeModel.plainText(signature))
-                    .foregroundStyle(Color(uiColor: .secondaryLabel))
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        if model.signature != nil || !model.signatures.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Menu {
+                    Picker("Signature", selection: Binding(get: { model.signatureID ?? (model.signature == nil ? "" : "edited") },
+                                                           set: { id in model.use(model.signatures.first { $0.id == id }) })) {
+                        ForEach(model.signatures) { s in Text(s.name).tag(s.id) }
+                        Text("No Signature").tag("")
+                        if model.signature != nil && model.signatureID == nil {
+                            Text("Edited for This Message").tag("edited")
+                        }
+                    }
+                    if model.signature != nil {
+                        Divider()
+                        Button("Edit for This Message", systemImage: "pencil") {
+                            signatureDraft = model.signature ?? ""
+                            editingSignature = true
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "signature")
+                        Text(signatureLabel).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                    }
+                    .font(.subheadline)
+                }
+                .accessibilityLabel("Signature: \(signatureLabel)")
+                .accessibilityHint("Choose, edit or remove the signature")
+                if let html = model.signature {
+                    SignaturePreview(html: html, api: mail.store.api)
+                        .opacity(0.7)
+                }
             }
-            .accessibilityHint("Edit or remove the signature")
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 12)
-        } else if model.removedSignature != nil {
-            HStack {
-                Text("No signature on this message").foregroundStyle(.secondary)
-                Spacer()
-                Button("Add Signature") { model.addSignature() }
+            .sheet(isPresented: $editingSignature) {
+                NavigationStack {
+                    SignatureEditorScreen(html: $signatureDraft, api: mail.store.api)
+                        .navigationTitle("Signature for This Message")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel", systemImage: "xmark") { editingSignature = false }
+                            }
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done", systemImage: "checkmark") {
+                                    model.set(signature: signatureDraft)
+                                    editingSignature = false
+                                }
+                            }
+                        }
+                }
             }
-            .font(.subheadline)
-            .padding(.bottom, 12)
         }
+    }
+
+    private var signatureLabel: String {
+        guard model.signature != nil else { return String(localized: "No Signature") }
+        if let id = model.signatureID, let s = model.signatures.first(where: { $0.id == id }) { return s.name }
+        return String(localized: "Edited for This Message")
     }
 
     private var from: some View {

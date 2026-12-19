@@ -55,8 +55,14 @@ final class ComposeModel {
     var typedBcc = ""
     var subject = "" { didSet { changed() } }
     var text = "" { didSet { if text != oldValue { changed() } } }
+    /// The signature's HTML under the text; nil for none.
     private(set) var signature: String?
+    /// No signature: an empty marker is written so the Hub adds none either.
     private var signatureRemoved = false
+    /// In a reply, the signature goes under the quoted text.
+    private(set) var signatureBelow = false
+    /// Picked, edited or removed by hand: switching the sender leaves it alone.
+    private var signatureChosen = false
     private(set) var quote = ""
     private(set) var attachments: [ComposeAttachment] = []
     var sendAt: Date?
@@ -122,7 +128,7 @@ final class ComposeModel {
         switch request.kind {
         case .new(let identity):
             identityId = identity ?? store.defaultIdentity?.id
-            signature = nonEmpty(self.identity?.signatureHtml)
+            signature = defaultSignature
         case .mailto(let link):
             identityId = store.defaultIdentity?.id
             to = link.to
@@ -130,7 +136,7 @@ final class ComposeModel {
             bcc = link.bcc
             subject = link.subject
             text = link.body
-            signature = nonEmpty(identity?.signatureHtml)
+            signature = defaultSignature
         case .reply(let mode, let messageId, _):
             replyMode = mode
             do {
@@ -144,7 +150,11 @@ final class ComposeModel {
                 inReplyToHeader = p.inReplyToHeader
                 referencesHeader = p.referencesHeader
                 take(html: p.html, reply: true)
-                if signature == nil && !signatureRemoved { signature = nonEmpty(identity?.signatureHtml) }
+                // An older Hub writes no signature into the reply.
+                if signature == nil && !signatureRemoved {
+                    signature = defaultSignature
+                    signatureBelow = !quote.isEmpty && identity?.signatureSet.placement == .below
+                }
             } catch {
                 phase = .failed(error.localizedDescription)
             }
@@ -179,6 +189,7 @@ final class ComposeModel {
         let parts = DraftHTML.split(html, reply: reply)
         signature = parts.signature
         signatureRemoved = parts.signatureRemoved
+        signatureBelow = parts.signatureBelow
         quote = parts.quote
         loadedHTML = parts.body
         loadedText = Self.plainText(parts.body)
@@ -192,9 +203,13 @@ final class ComposeModel {
 
     private func identityChanged(from old: PosternKit.ID?) {
         guard !loadingContent else { return }
-        // Swap the signature only while it is still the previous sender's.
-        if !signatureRemoved, signature == nonEmpty(store.identity(old)?.signatureHtml) || signature == nil {
-            signature = nonEmpty(identity?.signatureHtml)
+        // Swap the signature only while it is still the previous sender's (for new mail or replies).
+        let before = nonEmpty(store.identity(old)?.signatureHTML(for: replyMode))
+        if !signatureChosen, signature == before {
+            signature = defaultSignature
+            // A reply without a signature keeps saying so, or the Hub would add one.
+            signatureRemoved = signature == nil && (replyMode != nil || signatureRemoved)
+            if replyMode != nil, !quote.isEmpty { signatureBelow = identity?.signatureSet.placement == .below }
         }
         changed()
     }
@@ -239,7 +254,8 @@ final class ComposeModel {
     }
 
     private var input: DraftInput {
-        let html = DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote))
+        let html = DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote,
+                                        signatureBelow: signatureBelow))
         return DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
                           attachmentIds: attachments.compactMap { $0.upload?.id } + inlineIds,
                           replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
@@ -249,26 +265,31 @@ final class ComposeModel {
 
     // MARK: Signature and templates
 
-    /// The sender's signature, when this message goes without it.
-    var removedSignature: String? { signatureRemoved ? nonEmpty(identity?.signatureHtml) : nil }
+    /// The sender's signature for this kind of message (new mail, or a reply or forward).
+    private var defaultSignature: String? { nonEmpty(identity?.signatureHTML(for: replyMode)) }
 
-    func removeSignature() {
-        signature = nil
-        signatureRemoved = true
-        changed()
+    /// The sender's signatures, to pick from.
+    var signatures: [Signature] { identity?.signatureSet.signatures ?? [] }
+
+    /// The sender's signature this message has, unchanged; nil when it has none or one edited here.
+    var signatureID: String? {
+        guard let signature else { return nil }
+        return signatures.first { $0.html == signature }?.id
     }
 
-    func addSignature() {
-        signatureRemoved = false
-        signature = nonEmpty(identity?.signatureHtml)
-        changed()
+    /// One of the sender's signatures, or none.
+    func use(_ chosen: Signature?) {
+        set(signature: chosen?.html)
     }
 
-    /// Puts the signature into the text, to change it for this message only.
-    func editSignature() {
-        guard let signature else { return }
-        append(Self.plainText(signature))
-        removeSignature()
+    func removeSignature() { set(signature: nil) }
+
+    /// The signature changed for this message only (pictures and formatting kept).
+    func set(signature html: String?) {
+        signature = nonEmpty(html)
+        signatureRemoved = signature == nil
+        signatureChosen = true
+        changed()
     }
 
     func insert(_ template: MailTemplate) {

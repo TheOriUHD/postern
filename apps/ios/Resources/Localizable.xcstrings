@@ -301,6 +301,16 @@
         }
       }
     },
+    "%lld signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Signaturen"
+          }
+        }
+      }
+    },
     "%lld unsent messages saved to Drafts" : {
       "localizations" : {
         "de" : {
@@ -337,6 +347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", außer "
+          }
+        }
+      }
+    },
+    "1 signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Signatur"
           }
         }
       }
@@ -421,6 +441,16 @@
         }
       }
     },
+    "A photo of your signature on paper works too: the paper is removed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto deiner Unterschrift auf Papier geht auch: Das Papier wird entfernt."
+          }
+        }
+      }
+    },
     "API token" : {
       "localizations" : {
         "de" : {
@@ -447,6 +477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Über %@"
+          }
+        }
+      }
+    },
+    "Above the quoted text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über dem zitierten Text"
           }
         }
       }
@@ -531,12 +571,32 @@
         }
       }
     },
+    "Add Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link hinzufügen"
+          }
+        }
+      }
+    },
     "Add Mailbox" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Postfach hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild hinzufügen"
           }
         }
       }
@@ -567,6 +627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Füge eine Bedingung hinzu oder eine Suche unter „Erweitert“."
+          }
+        }
+      }
+    },
+    "Add a mailbox to send mail from its address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füg ein Postfach hinzu, um von seiner Adresse zu senden."
           }
         }
       }
@@ -617,6 +687,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adresse"
+          }
+        }
+      }
+    },
+    "Addresses & Signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adressen & Signaturen"
           }
         }
       }
@@ -991,6 +1071,16 @@
         }
       }
     },
+    "Below the quoted text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dem zitierten Text"
+          }
+        }
+      }
+    },
     "Beta" : {
       "localizations" : {
         "de" : {
@@ -1007,6 +1097,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beta erhält neue Versionen zuerst. Sie können Ecken und Kanten haben."
+          }
+        }
+      }
+    },
+    "Black" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwarz"
           }
         }
       }
@@ -1067,6 +1167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blau"
+          }
+        }
+      }
+    },
+    "Bold" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett"
           }
         }
       }
@@ -1257,6 +1367,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auswählen"
+          }
+        }
+      }
+    },
+    "Choose, edit or remove the signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur auswählen, bearbeiten oder entfernen"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen"
           }
         }
       }
@@ -1711,6 +1841,16 @@
         }
       }
     },
+    "Couldn’t load your addresses: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Adressen konnten nicht geladen werden: %@"
+          }
+        }
+      }
+    },
     "Couldn’t load your devices: %@" : {
       "localizations" : {
         "de" : {
@@ -2041,6 +2181,26 @@
         }
       }
     },
+    "Discard Changes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen verwerfen"
+          }
+        }
+      }
+    },
+    "Discard your changes?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen verwerfen?"
+          }
+        }
+      }
+    },
     "Disconnect" : {
       "localizations" : {
         "de" : {
@@ -2181,6 +2341,26 @@
         }
       }
     },
+    "Draw Signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterschrift zeichnen"
+          }
+        }
+      }
+    },
+    "Draw with finger too" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch mit dem Finger zeichnen"
+          }
+        }
+      }
+    },
     "Edit" : {
       "localizations" : {
         "de" : {
@@ -2211,6 +2391,16 @@
         }
       }
     },
+    "Edited for This Message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Nachricht bearbeitet"
+          }
+        }
+      }
+    },
     "Edits this address" : {
       "localizations" : {
         "de" : {
@@ -2237,6 +2427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "E-Mail-Adresse"
+          }
+        }
+      }
+    },
+    "Empty" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer"
           }
         }
       }
@@ -2831,6 +3031,16 @@
         }
       }
     },
+    "Handwritten signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handschriftliche Unterschrift"
+          }
+        }
+      }
+    },
     "Has attachments" : {
       "localizations" : {
         "de" : {
@@ -2971,6 +3181,26 @@
         }
       }
     },
+    "In replies, put the signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Antworten steht die Signatur"
+          }
+        }
+      }
+    },
+    "In the demo, changes aren’t kept." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Demo werden Änderungen nicht gespeichert."
+          }
+        }
+      }
+    },
     "Inbox" : {
       "localizations" : {
         "de" : {
@@ -2987,6 +3217,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inbox Zero"
+          }
+        }
+      }
+    },
+    "Ink" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinte"
+          }
+        }
+      }
+    },
+    "Insert" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen"
           }
         }
       }
@@ -3097,6 +3347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Es wird von jedem Gerät entfernt. Die E-Mails bleiben bei deinem Anbieter."
+          }
+        }
+      }
+    },
+    "Italic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kursiv"
           }
         }
       }
@@ -3891,6 +4151,16 @@
         }
       }
     },
+    "New messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Nachrichten"
+          }
+        }
+      }
+    },
     "New password set with the recovery key" : {
       "localizations" : {
         "de" : {
@@ -3951,6 +4221,16 @@
         }
       }
     },
+    "No Addresses" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Adressen"
+          }
+        }
+      }
+    },
     "No Apple Watch is paired with this iPhone." : {
       "localizations" : {
         "de" : {
@@ -3967,6 +4247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine HTTP-Antwort"
+          }
+        }
+      }
+    },
+    "No Signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Signatur"
           }
         }
       }
@@ -4027,6 +4317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kein Empfänger"
+          }
+        }
+      }
+    },
+    "No signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Signatur"
           }
         }
       }
@@ -4431,6 +4731,16 @@
         }
       }
     },
+    "Optional" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        }
+      }
+    },
     "Or type the code" : {
       "localizations" : {
         "de" : {
@@ -4667,6 +4977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle eine aus der Liste."
+          }
+        }
+      }
+    },
+    "Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild"
           }
         }
       }
@@ -5131,6 +5451,16 @@
         }
       }
     },
+    "Remove Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild entfernen"
+          }
+        }
+      }
+    },
     "Remove Reminder" : {
       "localizations" : {
         "de" : {
@@ -5181,12 +5511,32 @@
         }
       }
     },
+    "Replies and forwards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antworten und Weiterleitungen"
+          }
+        }
+      }
+    },
     "Replies go to" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antworten gehen an"
+          }
+        }
+      }
+    },
+    "Replies go to the reply-to address when there is one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antworten gehen an die Antwortadresse, wenn es eine gibt."
           }
         }
       }
@@ -5237,6 +5587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antwort an"
+          }
+        }
+      }
+    },
+    "Reply-to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwortadresse"
           }
         }
       }
@@ -5801,6 +6161,26 @@
         }
       }
     },
+    "Sign here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier unterschreiben"
+          }
+        }
+      }
+    },
+    "Sign here with Apple Pencil" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier mit dem Apple Pencil unterschreiben"
+          }
+        }
+      }
+    },
     "Sign in again" : {
       "localizations" : {
         "de" : {
@@ -5907,6 +6287,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anmeldungen, neue Geräte und Änderungen an deinem Konto erscheinen hier."
+          }
+        }
+      }
+    },
+    "Signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur"
+          }
+        }
+      }
+    },
+    "Signature %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur %lld"
+          }
+        }
+      }
+    },
+    "Signature drawing area" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterschriftsfeld"
+          }
+        }
+      }
+    },
+    "Signature for This Message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur für diese Nachricht"
+          }
+        }
+      }
+    },
+    "Signature name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name der Signatur"
+          }
+        }
+      }
+    },
+    "Signature: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatur: %@"
+          }
+        }
+      }
+    },
+    "Signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaturen"
           }
         }
       }
@@ -6171,6 +6621,16 @@
         }
       }
     },
+    "Swipe left on a signature to delete it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wisch auf einer Signatur nach links, um sie zu löschen."
+          }
+        }
+      }
+    },
     "Swipe right" : {
       "localizations" : {
         "de" : {
@@ -6371,6 +6831,16 @@
         }
       }
     },
+    "That file isn’t a picture Postern can use. Choose a PNG, JPEG or HEIC picture." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist kein Bild, das Postern verwenden kann. Wähl ein PNG-, JPEG- oder HEIC-Bild."
+          }
+        }
+      }
+    },
     "That isn’t a Hub address" : {
       "localizations" : {
         "de" : {
@@ -6497,6 +6967,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Zugangsprüfung vor deinem Hub hat diese Anfrage abgewiesen. Melde dich erneut an."
+          }
+        }
+      }
+    },
+    "The addresses you send from, each with its own name and signatures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Adressen, von denen du sendest, jeweils mit eigenem Namen und eigenen Signaturen."
           }
         }
       }
@@ -6681,6 +7161,16 @@
         }
       }
     },
+    "The picture couldn’t be added: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild konnte nicht hinzugefügt werden: %@"
+          }
+        }
+      }
+    },
     "The request ran out of time before it was approved." : {
       "localizations" : {
         "de" : {
@@ -6737,6 +7227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Anmeldung verweist auf einen unbekannten Hub. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The signature couldn’t be uploaded: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Unterschrift konnte nicht hochgeladen werden: %@"
           }
         }
       }
@@ -7291,6 +7791,16 @@
         }
       }
     },
+    "Underline" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterstrichen"
+          }
+        }
+      }
+    },
     "Undo" : {
       "localizations" : {
         "de" : {
@@ -7571,6 +8081,46 @@
         }
       }
     },
+    "Upload an Image Instead" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stattdessen ein Bild hochladen"
+          }
+        }
+      }
+    },
+    "Uploading picture…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild wird hochgeladen …"
+          }
+        }
+      }
+    },
+    "Uploading…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird hochgeladen …"
+          }
+        }
+      }
+    },
+    "Use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwenden für"
+          }
+        }
+      }
+    },
     "Use a password" : {
       "localizations" : {
         "de" : {
@@ -7841,6 +8391,16 @@
         }
       }
     },
+    "Web or email address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web- oder E-Mail-Adresse"
+          }
+        }
+      }
+    },
     "Welcome to Postern" : {
       "localizations" : {
         "de" : {
@@ -7937,6 +8497,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schreibe deine Nachricht"
+          }
+        }
+      }
+    },
+    "Write your signature" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreib deine Signatur"
           }
         }
       }
@@ -8267,6 +8837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Mail-Anbieter hat die Änderung abgelehnt, daher wurde nichts rückgängig gemacht. Versuche es in ein paar Minuten erneut."
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name"
           }
         }
       }
