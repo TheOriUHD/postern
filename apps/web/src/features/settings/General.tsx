@@ -594,8 +594,8 @@ export function AiSettings() {
                   <Row label={t("Provider")}>
                     <Segmented label={t("Provider")} value={provider} onChange={setProvider} options={[{ value: "anthropic", label: "Anthropic" }, { value: "openai-compatible", label: t("OpenAI-compatible or local") }]} />
                   </Row>
-                  <Row label={t("Model")} htmlFor="ai-model" description={provider === "anthropic" ? t("For example claude-haiku-5-5 for summaries, claude-sonnet-5-5 for drafting.") : t("The model name your service expects.")}>
-                    <input id="ai-model" className="input input-sm" value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
+                  <Row label={t("Model")} htmlFor="ai-model" description={provider === "anthropic" ? t("Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both.") : t("The model name your service expects. It's used for summaries and drafting.")}>
+                    <input id="ai-model" className="input input-sm" value={model} placeholder={provider === "anthropic" ? t("Automatic") : "llama3.1"} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
                   </Row>
                   {provider === "openai-compatible" && (
                     <Row label={t("Web address")} htmlFor="ai-url" description={t("For example http://ollama.local:11434/v1")}>

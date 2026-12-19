@@ -672,9 +672,9 @@ struct AIPane: View {
                             Text("OpenAI-compatible or local").tag("openai-compatible")
                         }
                         .pickerStyle(.segmented)
-                        TextField(text: $model, prompt: Text(provider == "anthropic" ? "claude-haiku-5-5" : "llama3.1")) {
+                        TextField(text: $model, prompt: Text(provider == "anthropic" ? "Automatic" : "llama3.1")) {
                             Text("Model")
-                            Text(provider == "anthropic" ? "For example claude-haiku-5-5 for summaries, claude-sonnet-5-5 for drafting." : "The model name your service expects.")
+                            Text(provider == "anthropic" ? "Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both." : "The model name your service expects. It's used for summaries and drafting.")
                         }
                         if provider == "openai-compatible" {
                             TextField(text: $baseUrl, prompt: Text("http://ollama.local:11434/v1")) {

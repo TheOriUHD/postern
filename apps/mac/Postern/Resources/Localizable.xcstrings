@@ -2101,6 +2101,16 @@
         }
       }
     },
+    "Automatic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        }
+      }
+    },
     "Automatic reply" : {
       "localizations" : {
         "de" : {
@@ -5101,12 +5111,12 @@
         }
       }
     },
-    "For example claude-haiku-5-5 for summaries, claude-sonnet-5-5 for drafting." : {
+    "Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zum Beispiel claude-haiku-5-5 für Zusammenfassungen, claude-sonnet-5-5 für Entwürfe."
+            "value" : "Leer lassen, dann fasst Haiku zusammen und Sonnet entwirft. Ein eingetragenes Modell wird für beides genutzt."
           }
         }
       }
@@ -13731,12 +13741,12 @@
         }
       }
     },
-    "The model name your service expects." : {
+    "The model name your service expects. It's used for summaries and drafting." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Modellname, den dein Dienst erwartet."
+            "value" : "Der Modellname, den dein Dienst erwartet. Er wird für Zusammenfassungen und Entwürfe genutzt."
           }
         }
       }

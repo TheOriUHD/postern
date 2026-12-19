@@ -104,6 +104,7 @@ public sealed class AiPage : SettingsPage
             modelDesc.Text = _provider == "anthropic"
                 ? Loc.Get("Ai_ModelHintAnthropic")
                 : Loc.Get("Ai_ModelHintOther");
+            model.PlaceholderText = _provider == "anthropic" ? Loc.Get("Ai_ModelAutomatic") : "llama3.1";
             urlCard.Visibility = _provider == "openai-compatible" ? Visibility.Visible : Visibility.Collapsed;
         }
         provider.SelectionChanged += (s, e) =>

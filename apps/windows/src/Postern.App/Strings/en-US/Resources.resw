@@ -766,11 +766,14 @@
   <data name="Ai_Model" xml:space="preserve">
     <value>Model</value>
   </data>
+  <data name="Ai_ModelAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
   <data name="Ai_ModelHintAnthropic" xml:space="preserve">
-    <value>For example claude-haiku-5-5 for summaries, claude-sonnet-5-5 for drafting.</value>
+    <value>Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both.</value>
   </data>
   <data name="Ai_ModelHintOther" xml:space="preserve">
-    <value>The model name your service expects.</value>
+    <value>The model name your service expects. It's used for summaries and drafting.</value>
   </data>
   <data name="Ai_NotSaved" xml:space="preserve">
     <value>The AI settings weren't saved. {0}</value>

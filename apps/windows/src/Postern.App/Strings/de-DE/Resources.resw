@@ -754,11 +754,14 @@
   <data name="Ai_Model" xml:space="preserve">
     <value>Modell</value>
   </data>
+  <data name="Ai_ModelAutomatic" xml:space="preserve">
+    <value>Automatisch</value>
+  </data>
   <data name="Ai_ModelHintAnthropic" xml:space="preserve">
-    <value>Zum Beispiel claude-haiku-5-5 für Zusammenfassungen, claude-sonnet-5-5 zum Entwerfen.</value>
+    <value>Leer lassen, dann fasst Haiku zusammen und Sonnet entwirft. Ein eingetragenes Modell wird für beides genutzt.</value>
   </data>
   <data name="Ai_ModelHintOther" xml:space="preserve">
-    <value>Der Modellname, den dein Dienst erwartet.</value>
+    <value>Der Modellname, den dein Dienst erwartet. Er wird für Zusammenfassungen und Entwürfe genutzt.</value>
   </data>
   <data name="Ai_NotSaved" xml:space="preserve">
     <value>Die KI-Einstellungen wurden nicht gespeichert. {0}</value>
