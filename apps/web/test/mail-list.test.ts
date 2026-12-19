@@ -8,6 +8,7 @@ import {
   extendSelection,
   HEADER_HEIGHT,
   itemIndexOf,
+  markAllReadPlan,
   itemOffset,
   neighbours,
   pinnedPrefix,
@@ -118,5 +119,27 @@ describe("the conversation list", () => {
     expect(replyBelongsTo({ draftId: "d1", subject: "Hello" }, "t2", "Hello", drafts)).toBe(false);
     expect(replyBelongsTo({ draftId: "gone", subject: "Re: Lunch" }, "t1", "lunch", drafts)).toBe(true);
     expect(replyBelongsTo({ draftId: "gone", subject: "" }, "t1", "", drafts)).toBe(false);
+  });
+});
+
+describe("markAllReadPlan", () => {
+  const inboxFolders = [
+    { id: "fa", mailboxId: "a" },
+    { id: "fb", mailboxId: "b" },
+  ];
+  it("reads a folder with the folder command", () => {
+    expect(markAllReadPlan({ view: "folder:f1", viewCommand: false, inboxFolders })).toEqual({ kind: "folder", folderId: "f1" });
+  });
+  it("sends the list as it is shown where the Hub knows the view command", () => {
+    expect(markAllReadPlan({ view: "inbox", split: "people", mailbox: "a", viewCommand: true, inboxFolders })).toEqual({ kind: "view", query: { view: "inbox", split: "people", mailbox: "a" } });
+    expect(markAllReadPlan({ view: "tag:t1", viewCommand: true, inboxFolders })).toEqual({ kind: "view", query: { view: "tag:t1" } });
+  });
+  it("falls back to each Inbox folder on an older Hub", () => {
+    expect(markAllReadPlan({ view: "inbox", viewCommand: false, inboxFolders })).toEqual({ kind: "folders", folderIds: ["fa", "fb"] });
+    expect(markAllReadPlan({ view: "inbox", viewCommand: false, inboxFolders, spaceMailboxIds: ["b"] })).toEqual({ kind: "folders", folderIds: ["fb"] });
+    expect(markAllReadPlan({ view: "starred", viewCommand: false, inboxFolders })).toBeNull();
+  });
+  it("isn't offered for search, Sent or local lists", () => {
+    for (const view of ["search", "sent", "drafts", "scheduled"]) expect(markAllReadPlan({ view, viewCommand: true, inboxFolders })).toBeNull();
   });
 });

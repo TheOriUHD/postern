@@ -2,7 +2,7 @@ import type { CommandHandle } from "@postern/core";
 import type { ID } from "@postern/protocol";
 import { useMemo, useRef } from "react";
 import { toast } from "sonner";
-import { useSettings } from "../../app/hooks";
+import { useCollection, useHasCapability, useSettings } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { clearSelection, ui, useMailRoute } from "../../app/ui";
 import { errorText } from "../../lib/errors";
@@ -10,7 +10,7 @@ import { N_, plural, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 import { refocusMail } from "./focus";
 import { unsubscribeOutcome } from "../settings/subscriptionModel";
-import { afterRemoval } from "./listModel";
+import { afterRemoval, markAllReadPlan } from "./listModel";
 
 /**
  * One toast for the whole run of quick actions: archiving five conversations in a row shows the
@@ -256,3 +256,32 @@ export function useThreadActions() {
 }
 
 export type ThreadActions = ReturnType<typeof useThreadActions>;
+
+/**
+ * "Mark all as read" for the list on screen (header button, command palette): every unread
+ * conversation of the list, not only the loaded rows. Null where the list doesn't offer it.
+ */
+export function useMarkAllRead(): (() => void) | null {
+  const mc = useMC();
+  const route = useMailRoute();
+  const folders = useCollection("folder");
+  const spaces = useCollection("space");
+  const viewCommand = useHasCapability("viewMarkAllRead");
+  if (!route.inMail) return null;
+  const plan = markAllReadPlan({
+    view: route.view,
+    split: route.split,
+    space: route.spaceId ?? undefined,
+    mailbox: route.mailbox,
+    viewCommand,
+    inboxFolders: [...folders.values()].filter((f) => f.role === "inbox"),
+    spaceMailboxIds: route.spaceId ? (spaces.get(route.spaceId)?.mailboxIds ?? null) : null,
+  });
+  if (!plan) return null;
+  return () => {
+    if (plan.kind === "folder") mc.commands.markFolderRead(plan.folderId);
+    else if (plan.kind === "folders") for (const id of plan.folderIds) mc.commands.markFolderRead(id);
+    else mc.commands.markViewRead(plan.query);
+    toast(t("Marked all as read"), { id: ACTION_TOAST });
+  };
+}

@@ -9,7 +9,7 @@ import { errorText } from "../../lib/errors";
 import { t } from "../../lib/i18n";
 import { undoLast } from "../../lib/undo";
 import { openCompose } from "../compose/store";
-import { useThreadActions } from "../mail/actions";
+import { useMarkAllRead, useThreadActions } from "../mail/actions";
 import { SETTINGS_SECTIONS } from "../settings/sections";
 
 export interface Cmd {
@@ -91,6 +91,9 @@ export function useBuildRegistry(enabled = true): Registry {
   // the whole list (and re-subscribing every key and menu listener) each time.
   const routeRef = useRef(route);
   routeRef.current = route;
+  const markAll = useMarkAllRead();
+  const markAllRef = useRef(markAll);
+  markAllRef.current = markAll;
   const compact = settings.density === "compact";
 
   return useMemo(() => {
@@ -164,6 +167,7 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "thread.tag", label: t("Tag…"), group: t("Conversation"), shortcut: "thread.tag", keywords: "label", run: withIds((x) => ui.set({ picker: { kind: "tag", threadIds: x } })) },
       { id: "thread.read", label: t("Mark as read"), group: t("Conversation"), shortcut: "thread.read", run: withIds((x) => actions.markRead(x, true)) },
       { id: "thread.unread", label: t("Mark as unread"), group: t("Conversation"), shortcut: "thread.unread", run: withIds((x) => actions.markRead(x, false)) },
+      { id: "list.markAllRead", label: t("Mark all as read"), group: t("Conversation"), keywords: "read everything folder inbox", run: () => markAllRef.current?.() },
       { id: "thread.reply", label: t("Reply"), group: t("Compose"), shortcut: "thread.reply", run: reply("reply") },
       { id: "thread.replyAll", label: t("Reply all"), group: t("Compose"), shortcut: "thread.replyAll", run: reply("replyAll") },
       { id: "thread.forward", label: t("Forward"), group: t("Compose"), shortcut: "thread.forward", run: reply("forward") },

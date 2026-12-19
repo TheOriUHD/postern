@@ -233,3 +233,38 @@ export function replyBelongsTo(o: Pick<OutboxItem, "draftId" | "subject">, threa
   return !!a && a === bareSubject(threadSubject);
 }
 
+
+/** What "Mark all as read" sends for the list on screen, or null where it isn't offered. */
+export type MarkAllReadPlan = { kind: "folder"; folderId: ID } | { kind: "view"; query: { view: string; split?: string; space?: ID; mailbox?: string } } | { kind: "folders"; folderIds: ID[] } | null;
+
+/**
+ * "Mark all as read" for a list. A folder is one folder command (every Hub knows it); any other
+ * list (the unified Inbox, a split, Starred, a tag…) is one view command where the Hub lists
+ * "viewMarkAllRead". An older Hub can still read the unified Inbox folder by folder. Search,
+ * Sent and the local lists (Drafts, Scheduled) don't offer it.
+ */
+export function markAllReadPlan(input: {
+  view: string;
+  split?: string;
+  space?: ID;
+  mailbox?: string;
+  viewCommand: boolean;
+  inboxFolders: ReadonlyArray<{ id: ID; mailboxId: ID }>;
+  spaceMailboxIds?: readonly ID[] | null;
+}): MarkAllReadPlan {
+  const { view } = input;
+  if (view.startsWith("folder:")) return { kind: "folder", folderId: view.slice(7) };
+  if (view === "search" || view === "sent" || view === "drafts" || view === "scheduled") return null;
+  if (input.viewCommand) {
+    const query: { view: string; split?: string; space?: ID; mailbox?: string } = { view };
+    if (input.split) query.split = input.split;
+    if (input.space) query.space = input.space;
+    if (input.mailbox) query.mailbox = input.mailbox;
+    return { kind: "view", query };
+  }
+  if (view !== "inbox" || input.split) return null;
+  const only = input.mailbox ? new Set(input.mailbox.split(",")) : null;
+  const space = input.spaceMailboxIds ? new Set(input.spaceMailboxIds) : null;
+  const folderIds = input.inboxFolders.filter((f) => (!only || only.has(f.mailboxId)) && (!space || space.has(f.mailboxId))).map((f) => f.id);
+  return folderIds.length ? { kind: "folders", folderIds } : null;
+}
