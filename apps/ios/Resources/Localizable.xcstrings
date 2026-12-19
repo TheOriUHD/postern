@@ -11,12 +11,372 @@
         }
       }
     },
+    "Bring in mail you kept elsewhere. Pick .mbox or .eml files, several at once if you like. Imported messages are stored in the folder you pick, in the mailbox itself, so they show up on every device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hol Mails herein, die du woanders aufbewahrt hast. Wähle .mbox- oder .eml-Dateien, auch mehrere auf einmal. Importierte Nachrichten liegen im gewählten Ordner, im Postfach selbst, und erscheinen deshalb auf jedem Gerät."
+          }
+        }
+      }
+    },
+    "cc %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc %@"
+          }
+        }
+      }
+    },
+    "Choose Files…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien auswählen …"
+          }
+        }
+      }
+    },
+    "Copy Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopieren"
+          }
+        }
+      }
+    },
+    "Couldn’t open the message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht konnte nicht geöffnet werden"
+          }
+        }
+      }
+    },
+    "Couldn’t save: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichern nicht möglich: %@"
+          }
+        }
+      }
+    },
+    "Couldn’t save the attachments: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anhänge konnten nicht gesichert werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn’t share: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen nicht möglich: %@"
+          }
+        }
+      }
+    },
+    "Don’t Translate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht übersetzen"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
+    "Export…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportieren …"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
+      }
+    },
+    "Import and Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import und Export"
+          }
+        }
+      }
+    },
+    "Imported %@ messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Nachrichten importiert"
+          }
+        }
+      }
+    },
+    "Imported %@ messages (%@ failed)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Nachrichten importiert (%@ fehlgeschlagen)"
+          }
+        }
+      }
+    },
+    "Importing…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere …"
+          }
+        }
+      }
+    },
+    "Import stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import gestoppt."
+          }
+        }
+      }
+    },
+    "%lld attachments · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Anhänge · %@"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@"
+          }
+        }
+      }
+    },
+    "%@ of %@ messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Nachrichten"
+          }
+        }
+      }
+    },
+    "Print Conversation…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterhaltung drucken…"
+          }
+        }
+      }
+    },
+    "Save All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle sichern"
+          }
+        }
+      }
+    },
+    "Saved %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gesichert"
+          }
+        }
+      }
+    },
+    "Saves every message of the folder in one .mbox file, which Apple Mail, Thunderbird and other apps can import." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichert alle Nachrichten des Ordners in einer .mbox-Datei, die Apple Mail, Thunderbird und andere Apps importieren können."
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichere …"
+          }
+        }
+      }
+    },
+    "Share as .eml" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als .eml teilen"
+          }
+        }
+      }
+    },
+    "Share as PDF" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als PDF teilen"
+          }
+        }
+      }
+    },
+    "Show as Plain Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als reinen Text anzeigen"
+          }
+        }
+      }
+    },
+    "Show Formatted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatiert anzeigen"
+          }
+        }
+      }
+    },
+    "Shown as plain text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als reiner Text angezeigt"
+          }
+        }
+      }
+    },
+    "Shows who signed this message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt, wer diese Nachricht signiert hat"
+          }
+        }
+      }
+    },
     " (simulated, the rule is in Test mode)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : " (simuliert, die Regel ist im Testmodus)"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopp"
+          }
+        }
+      }
+    },
+    "The link text shows %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Linktext zeigt %@"
+          }
+        }
+      }
+    },
+    "This message is in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht ist auf %@."
+          }
+        }
+      }
+    },
+    "Translate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetzen …"
+          }
+        }
+      }
+    },
+    "Translate to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach %@ übersetzen"
           }
         }
       }
@@ -14983,6 +15343,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du erwähnst einen Anhang, hast aber keinen hinzugefügt."
+          }
+        }
+      }
+    },
+    "Your Hub doesn’t export folders yet. Update it to the latest version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub kann Ordner noch nicht exportieren. Aktualisiere ihn auf die neueste Version."
+          }
+        }
+      }
+    },
+    "Your Hub doesn’t import mail yet. Update it to the latest version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub kann noch keine Mails importieren. Aktualisiere ihn auf die neueste Version."
           }
         }
       }

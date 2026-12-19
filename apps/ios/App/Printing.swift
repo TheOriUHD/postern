@@ -11,16 +11,10 @@ enum Printing {
     static func print(_ detail: ThreadDetailStore, model: MailModel, only message: ID? = nil) {
         guard job == nil else { return }
         let subject = detail.thread?.subject ?? detail.messages.first?.subject ?? ""
-        let messages = detail.messages.filter { !$0.isDraft && (message == nil || $0.id == message) }
-        guard !messages.isEmpty else { return }
         let j = PrintJob()
         job = j
         Task {
-            for m in messages {
-                if case .loaded = detail.bodies[m.id] { continue }
-                await detail.loadBody(m.id)
-            }
-            let html = document(subject: subject, messages: messages, bodies: detail.bodies)
+            guard let html = await document(detail, model: model, only: message) else { job = nil; return }
             j.run(html: html, title: subject.isEmpty ? String(localized: "(no subject)") : subject,
                   base: model.engineOrigin.flatMap(URL.init(string:))) {
                 job = nil
@@ -28,52 +22,34 @@ enum Printing {
         }
     }
 
-    static func document(subject: String, messages: [Message], bodies: [ID: ThreadDetailStore.BodyLoad]) -> String {
-        var out = """
-        <!doctype html><html><head><meta charset="utf-8">
-        <meta http-equiv="Content-Security-Policy" content="script-src 'none'">
-        <style>
-        body { font: 11pt -apple-system, Helvetica, sans-serif; color: #000; margin: 0; }
-        h1 { font-size: 16pt; margin: 0 0 12pt; }
-        .msg { border-top: 1px solid #bbb; padding-top: 10pt; margin-top: 14pt; page-break-inside: auto; }
-        .head { font-size: 9.5pt; color: #333; margin-bottom: 10pt; }
-        .head b { color: #000; }
-        .text { white-space: pre-wrap; }
-        img { max-width: 100%; height: auto; }
-        table { max-width: 100%; }
-        </style></head><body>
-        """
-        out += "<h1>\(escape(subject.isEmpty ? String(localized: "(no subject)") : subject))</h1>"
+    /// A PDF of one message or the whole conversation, in a temporary file named after the subject.
+    static func pdf(_ detail: ThreadDetailStore, model: MailModel, only message: ID? = nil) async -> URL? {
+        guard let html = await document(detail, model: model, only: message) else { return nil }
+        let subject = (message.flatMap { id in detail.messages.first { $0.id == id }?.subject }) ?? detail.thread?.subject ?? detail.messages.first?.subject ?? ""
+        return await PDFJob().render(html: html, base: model.engineOrigin.flatMap(URL.init(string:)), name: MessageExport.fileName(subject: subject, ext: "pdf"))
+    }
+
+    /// The printable page of the messages shown (plain-text ones as plain text), bodies loaded first.
+    private static func document(_ detail: ThreadDetailStore, model: MailModel, only message: ID?) async -> String? {
+        let messages = detail.messages.filter { !$0.isDraft && (message == nil || $0.id == message) }
+        guard !messages.isEmpty else { return nil }
         for m in messages {
-            out += "<div class=\"msg\"><div class=\"head\">"
-            out += "<div><b>\(escape(String(localized: "From"))):</b> \(escape(line([m.from])))</div>"
-            if !m.to.isEmpty { out += "<div><b>To:</b> \(escape(line(m.to)))</div>" }
-            if !m.cc.isEmpty { out += "<div><b>Cc:</b> \(escape(line(m.cc)))</div>" }
-            out += "<div><b>\(escape(String(localized: "Date"))):</b> \(escape(m.date.formatted(date: .complete, time: .shortened)))</div>"
-            let files = m.attachments.filter { !$0.inline }.map(\.filename)
-            if !files.isEmpty { out += "<div><b>\(escape(String(localized: "Attachments"))):</b> \(escape(files.joined(separator: ", ")))</div>" }
-            out += "</div>"
-            if case .loaded(let b) = bodies[m.id] {
-                if let html = b.html, !html.isEmpty {
-                    out += "<div>\(html)</div>"
-                } else {
-                    out += "<div class=\"text\">\(escape(b.text ?? m.snippet))</div>"
-                }
-            } else {
-                out += "<div class=\"text\">\(escape(m.snippet))</div>"
-            }
-            out += "</div>"
+            if case .loaded = detail.bodies[m.id] { continue }
+            await detail.loadBody(m.id)
         }
-        return out + "</body></html>"
-    }
-
-    private static func line(_ addresses: [Address]) -> String {
-        addresses.map { a in a.name.map { "\($0) <\(a.email)>" } ?? a.email }.joined(separator: ", ")
-    }
-
-    static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+        var parts: [MessageExport.PrintPart] = []
+        for m in messages {
+            let plain = detail.isPlainText(m.id)
+            let shown = detail.shownBody(m.id)
+            if case .loaded(let b)? = shown {
+                parts.append(.init(message: m, body: b, plainText: plain))
+            } else if case .loaded(let b)? = detail.bodies[m.id] {
+                parts.append(.init(message: m, body: b, plainText: plain))
+            } else {
+                parts.append(.init(message: m, body: MessageBody(messageId: m.id, html: nil, text: m.snippet), plainText: true))
+            }
+        }
+        return MessageExport.printDocument(parts, imageOrigin: model.engineOrigin)
     }
 }
 
@@ -127,5 +103,57 @@ private final class PrintJob: NSObject, WKNavigationDelegate {
         let d = done
         done = nil
         d?()
+    }
+}
+
+/// A PDF of a page laid out off screen (A4 or Letter by region), by the same print renderer.
+@MainActor
+private final class PDFJob: NSObject, WKNavigationDelegate {
+    private var web: WKWebView?
+    private var continuation: CheckedContinuation<WKWebView?, Never>?
+
+    func render(html: String, base: URL?, name: String) async -> URL? {
+        let config = WKWebViewConfiguration()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 612, height: 792), configuration: config)
+        web.navigationDelegate = self
+        self.web = web
+        let loaded: WKWebView? = await withCheckedContinuation { c in
+            continuation = c
+            web.loadHTMLString(html, baseURL: base)
+        }
+        guard let loaded else { return nil }
+        let renderer = UIPrintPageRenderer()
+        renderer.addPrintFormatter(loaded.viewPrintFormatter(), startingAtPageAt: 0)
+        let paper = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let margin: CGFloat = 40
+        renderer.setValue(NSValue(cgRect: paper), forKey: "paperRect")
+        renderer.setValue(NSValue(cgRect: paper.insetBy(dx: margin, dy: margin)), forKey: "printableRect")
+        let data = NSMutableData()
+        UIGraphicsBeginPDFContextToData(data, paper, nil)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
+        let bounds = UIGraphicsGetPDFContextBounds()
+        for page in 0..<renderer.numberOfPages {
+            UIGraphicsBeginPDFPage()
+            renderer.drawPage(at: page, in: bounds)
+        }
+        UIGraphicsEndPDFContext()
+        self.web = nil
+        guard let folder = try? MessageFiles.folder() else { return nil }
+        let url = folder.appendingPathComponent(name)
+        do { try (data as Data).write(to: url, options: .atomic) } catch { return nil }
+        return url
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { resume(webView) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { resume(webView) }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        decisionHandler(action.navigationType == .other ? .allow : .cancel)
+    }
+
+    private func resume(_ web: WKWebView) {
+        continuation?.resume(returning: web)
+        continuation = nil
     }
 }

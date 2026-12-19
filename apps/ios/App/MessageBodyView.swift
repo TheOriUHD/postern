@@ -10,15 +10,34 @@ struct MessageBodyView: View {
     /// AccountSettings.stripLinkTracking: links open without utm_*, fbclid, … (the engine
     /// cleans HTML bodies already; this covers plain text and older engines).
     var stripLinks = true
+    /// "Translate…" (banner or menu): the parent shows the system translation.
+    @Binding var translating: Bool
+    @Binding var translationDismissed: Bool
     let alwaysLoad: () -> Void
     @State private var height: CGFloat = 40
+    @State private var hovered: LinkInfo?
+    @State private var checking: LinkInfo?
+    @Environment(\.openURL) private var openURL
+
+    private var plain: Bool { detail.isPlainText(message.id) }
 
     var body: some View {
-        switch detail.bodies[message.id] {
+        switch detail.shownBody(message.id) {
         case .loaded(let body):
             VStack(alignment: .leading, spacing: 10) {
+                if let signature = body.signature {
+                    SignatureBadgeButton(signature: signature)
+                }
                 let trackers = TrackerText.line(blocked: body.trackersBlocked, names: body.trackers, linksCleaned: body.linksCleaned)
-                if body.remoteContent == .blocked {
+                if plain {
+                    HStack {
+                        Label("Shown as plain text", systemImage: "doc.plaintext")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Show Formatted") { detail.setPlainText(message.id, false) }
+                    }
+                    .font(.subheadline)
+                } else if body.remoteContent == .blocked {
                     HStack {
                         Label("Pictures aren’t loaded", systemImage: "photo")
                             .foregroundStyle(.secondary)
@@ -36,24 +55,34 @@ struct MessageBodyView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                if !translationDismissed, case .loaded(let original) = detail.bodies[message.id], let source = LanguageCache.shared.language(of: original) {
+                    TranslationBanner(source: source) { translating = true } dismiss: { translationDismissed = true }
+                }
                 // Trackers stay blocked even once pictures load.
-                if let trackers {
+                if !plain, let trackers {
                     Label(trackers, systemImage: "shield.lefthalf.filled")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                let html = body.html ?? EmailDocument.textAsHTML(body.text ?? "")
-                let appearance = body.html == nil ? EmailDocument.Appearance.themed : EmailDocument.appearance(of: html)
-                MailWebView(html: html, appearance: appearance, engineOrigin: engineOrigin, stripLinks: stripLinks, height: $height)
+                let content = EmailDocument.content(for: body, plainText: plain)
+                MailWebView(html: content.html, appearance: content.appearance, engineOrigin: engineOrigin, stripLinks: stripLinks, height: $height,
+                            hover: { hovered = $0 }, check: { checking = $0 })
                     .frame(height: height)
                     // Designed mail sits on a white sheet with rounded corners.
-                    .clipShape(RoundedRectangle(cornerRadius: appearance == .themed ? 0 : 12))
+                    .clipShape(RoundedRectangle(cornerRadius: content.appearance == .themed ? 0 : 12))
+                    .overlay(alignment: .bottomLeading) { LinkStatusBar(link: hovered) }
+                    .animation(.easeOut(duration: 0.12), value: hovered)
             }
+            .linkMismatchAlert($checking) { openURL(stripLinks ? LinkCleaner.clean($0) : $0) }
         case .failed(let error):
             HStack {
                 Text(error).foregroundStyle(.secondary)
                 Spacer()
-                Button("Try Again") { Task { await detail.loadBody(message.id) } }
+                if plain {
+                    Button("Show Formatted") { detail.setPlainText(message.id, false) }
+                } else {
+                    Button("Try Again") { Task { await detail.loadBody(message.id) } }
+                }
             }
             .font(.subheadline)
         default:
@@ -73,8 +102,14 @@ struct MailWebView: UIViewRepresentable {
     let engineOrigin: String?
     var stripLinks = true
     @Binding var height: CGFloat
+    /// The link under the pointer (iPad), nil when it leaves.
+    var hover: (LinkInfo?) -> Void = { _ in }
+    /// A link whose text shows another domain was activated: ask before opening it.
+    var check: (LinkInfo) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    /// Dynamic Type: the message text follows the reading size the person chose.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
 
@@ -89,7 +124,8 @@ struct MailWebView: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
-        view.allowsLinkPreview = false
+        // Our own long-press menu (the real host); the page behind a link is never fetched.
+        view.allowsLinkPreview = true
         view.isOpaque = false
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
@@ -101,11 +137,15 @@ struct MailWebView: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         let openURL = self.openURL
         let strip = stripLinks
+        context.coordinator.hover = hover
+        context.coordinator.check = check
+        context.coordinator.mismatched = EmailDocument.mismatchedLinks(in: html)
         // http, https and mailto only; everything else (file:, javascript:, custom schemes) is dropped.
         context.coordinator.open = { url in
             if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) { openURL(strip ? LinkCleaner.clean(url) : url) }
         }
-        let key = "\(html.hashValue)|\(colorScheme == .dark)|\(appearance)|\(engineOrigin ?? "")"
+        let fontSize = UIFontMetrics(forTextStyle: .body).scaledValue(for: 16)
+        let key = "\(html.hashValue)|\(colorScheme == .dark)|\(appearance)|\(engineOrigin ?? "")|\(fontSize)|\(typeSize)"
         guard context.coordinator.loadedKey != key else { return }
         context.coordinator.loadedKey = key
         let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
@@ -121,7 +161,8 @@ struct MailWebView: UIViewRepresentable {
             textColor: css(.label),
             backgroundColor: css(.systemBackground),
             linkColor: css(.link),
-            imageOrigin: engineOrigin))
+            imageOrigin: engineOrigin,
+            fontSize: Double(fontSize)))
         let ucc = view.configuration.userContentController
         ucc.removeAllUserScripts()
         ucc.addUserScript(WKUserScript(source: EmailDocument.measureScript(relight: colorScheme == .dark && appearance == .themed),
@@ -143,15 +184,48 @@ struct MailWebView: UIViewRepresentable {
         var loadedKey: String?
         var allowNextLoad = false
         var open: (URL) -> Void = { _ in }
+        var hover: (LinkInfo?) -> Void = { _ in }
+        var check: (LinkInfo) -> Void = { _ in }
+        /// Links whose text shows another domain (in case the page script didn't stop the tap).
+        var mismatched: [String: String] = [:]
 
         init(height: Binding<CGFloat>) {
             _height = height
         }
 
         func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let n = message.body as? NSNumber else { return }
-            let h = CGFloat(truncating: n)
-            if h > 0, abs(h - height) >= 1 { height = min(h, 200_000) }
+            switch EmailDocument.ScriptMessage(message.body) {
+            case .height(let cssHeight):
+                let h = CGFloat(cssHeight)
+                if h > 0, abs(h - height) >= 1 { height = min(h, 200_000) }
+            case .hover(let link, _): hover(link)
+            case .openChecked(let link): check(link)
+            case .unknown: break
+            }
+        }
+
+        /// A tap on a link: ask first when its text shows another domain.
+        func activate(_ url: URL) {
+            if let shown = mismatched[url.absoluteString] { check(LinkInfo(url: url, shown: shown)) } else { open(url) }
+        }
+
+        func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+            guard let url = elementInfo.linkURL else { return completionHandler(nil) }
+            let web = ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+            let info = LinkInfo(url: url, shown: mismatched[url.absoluteString])
+            let title = web ? info.host : url.absoluteString
+            completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: web ? { LinkPreviewController(link: info) } : nil) { [weak self] _ in
+                var actions: [UIMenuElement] = []
+                if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
+                    actions.append(UIAction(title: String(localized: "Open"), image: UIImage(systemName: "safari")) { _ in
+                        MainActor.assumeIsolated { self?.activate(url) }
+                    })
+                }
+                actions.append(UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")) { _ in
+                    UIPasteboard.general.url = url
+                })
+                return UIMenu(title: title, children: actions)
+            })
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -160,12 +234,12 @@ struct MailWebView: UIViewRepresentable {
                 allowNextLoad = false
                 return .allow
             }
-            if action.navigationType == .linkActivated, let url = action.request.url { open(url) }
+            if action.navigationType == .linkActivated, let url = action.request.url { activate(url) }
             return .cancel
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = action.request.url { open(url) }
+            if let url = action.request.url { activate(url) }
             return nil
         }
     }

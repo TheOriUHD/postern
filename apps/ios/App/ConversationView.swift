@@ -2,6 +2,8 @@ import PosternKit
 import PosternShared
 import QuickLook
 import SwiftUI
+import Translation
+import UniformTypeIdentifiers
 
 struct ConversationView: View {
     let model: MailModel
@@ -14,6 +16,8 @@ struct ConversationView: View {
     @State private var unsubscribing: Address?
     @State private var showFolded = false
     @State private var summarizing = false
+    /// A message attached to a message (a forwarded .eml), open in a sheet.
+    @State private var embedded: PosternKit.Attachment?
     @Environment(AppSession.self) private var session
 
     private var store: MailStore { model.store }
@@ -120,6 +124,9 @@ struct ConversationView: View {
             if let thread, !session.isDemo { SpotlightIndex.shared.add([thread]) }
         }
         .sheet(isPresented: $summarizing) { SummaryView(detail: detail) }
+        .sheet(item: $embedded) { a in
+            AttachedMessageView(attachment: a, api: store.api, engineOrigin: model.engineOrigin, stripLinks: store.settings.stripLinkTracking)
+        }
     }
 
     private var handoffHeader: String? {
@@ -209,7 +216,7 @@ struct ConversationView: View {
                     if MailSummary.isAvailable {
                         Button("Summarize", systemImage: "apple.intelligence") { summarizing = true }
                     }
-                    Button("Print…", systemImage: "printer") { Printing.print(detail, model: model) }
+                    Button("Print Conversation…", systemImage: "printer.filled.and.paper") { Printing.print(detail, model: model) }
                 }
             }
         }
@@ -237,19 +244,16 @@ struct ConversationView: View {
 
     /// Downloads an attachment and shows it in Quick Look.
     private func open(_ a: PosternKit.Attachment) {
+        if a.message {
+            embedded = a
+            return
+        }
         guard opening == nil else { return }
         opening = a.id
         Task {
             defer { opening = nil }
             do {
-                let data = try await store.api.attachmentData(a.id)
-                let folder = FileManager.default.temporaryDirectory.appendingPathComponent("attachments/\(a.id)", isDirectory: true)
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                // The name comes from the mail: keep only its last part.
-                let name = (a.filename as NSString).lastPathComponent
-                let url = folder.appendingPathComponent(name.isEmpty || name == ".." || name == "." ? "attachment" : name)
-                try data.write(to: url)
-                preview = url
+                preview = try await AttachmentFile.download(a, api: store.api)
             } catch {
                 model.toasts.show(String(localized: "Couldn’t open the attachment: \(error.localizedDescription)"))
             }
@@ -271,6 +275,12 @@ private struct MessageView: View {
     /// Opens someone's card.
     let person: (Address) -> Void
     @State private var showDetails = false
+    @State private var translating = false
+    @State private var translationDismissed = false
+    @State private var sharing: ShareItems?
+    @State private var zip: FileToExport?
+    @State private var zipName = ""
+    @State private var savingAll = false
 
     private var expanded: Bool { detail.isExpanded(message.id) }
 
@@ -291,10 +301,12 @@ private struct MessageView: View {
                     head
                 }
                 .buttonStyle(.plain)
-                .contextMenu { if !message.isDraft { MessageMenu(model: model, detail: detail, message: message) } }
+                .contextMenu { if !message.isDraft { menu } }
+                // iPad: drag the message out as an .eml file (Files, Mail, another window).
+                .onDrag { MessageFiles.dragProvider(for: message, api: model.store.api) }
                 if !message.isDraft {
                     Menu {
-                        MessageMenu(model: model, detail: detail, message: message)
+                        menu
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .font(.title3)
@@ -337,7 +349,8 @@ private struct MessageView: View {
                 if let invite = message.invite {
                     InviteCard(model: model, message: message, invite: invite).id(message.id)
                 }
-                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin, stripLinks: model.store.settings.stripLinkTracking) {
+                MessageBodyView(detail: detail, message: message, engineOrigin: model.engineOrigin, stripLinks: model.store.settings.stripLinkTracking,
+                                translating: $translating, translationDismissed: $translationDismissed) {
                     let email = message.from.email
                     model.act([.senderAllowImages(email: email, allow: true)], note: String(localized: "Pictures from \(message.from.displayName) will load from now on"))
                     detail.loadRemoteImages(message.id)
@@ -347,6 +360,65 @@ private struct MessageView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .translationPresentation(isPresented: $translating, text: translationText)
+        .sheet(item: $sharing) { items in
+            ActivityView(items: items.urls).presentationDetents([.medium, .large])
+        }
+        .fileExporter(isPresented: Binding(get: { zip != nil }, set: { if !$0 { zip = nil } }), document: zip, contentType: .zip, defaultFilename: zipName) { result in
+            if case .failure(let e) = result { model.toasts.show(String(localized: "Couldn’t save: \(e.localizedDescription)")) }
+        }
+    }
+
+    /// The message's text without quoted history, for the translation.
+    private var translationText: String {
+        if case .loaded(let b) = detail.shownBody(message.id) ?? detail.bodies[message.id] { return EmailDocument.readableText(of: b) }
+        return message.snippet
+    }
+
+    /// A language other than the app's: "Translate…" is offered in the menu.
+    private var foreignLanguage: Locale.Language? {
+        guard case .loaded(let b) = detail.bodies[message.id] else { return nil }
+        return LanguageCache.shared.language(of: b)
+    }
+
+    private var menu: some View {
+        MessageMenu(model: model, detail: detail, message: message,
+                    translate: foreignLanguage == nil ? nil : { translating = true },
+                    share: { kind in share(kind) })
+    }
+
+    private func share(_ kind: MessageMenu.ShareKind) {
+        Task {
+            do {
+                switch kind {
+                case .eml:
+                    sharing = ShareItems(urls: [try await MessageFiles.emlFile(messageId: message.id, subject: message.subject, api: model.store.api)])
+                case .pdf:
+                    guard let url = await Printing.pdf(detail, model: model, only: message.id) else { throw CocoaError(.fileWriteUnknown) }
+                    sharing = ShareItems(urls: [url])
+                }
+            } catch {
+                model.toasts.show(String(localized: "Couldn’t share: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    private func saveAll() {
+        guard !savingAll else { return }
+        savingAll = true
+        Task {
+            defer { savingAll = false }
+            do {
+                let data = try await model.store.api.attachmentsZip(messageId: message.id)
+                let name = MessageExport.fileName(subject: message.subject, ext: "zip")
+                let url = try MessageFiles.folder().appendingPathComponent(name)
+                try data.write(to: url, options: .atomic)
+                zipName = (name as NSString).deletingPathExtension
+                zip = FileToExport(url: url)
+            } catch {
+                model.toasts.show(String(localized: "Couldn’t save the attachments: \(error.localizedDescription)"))
+            }
+        }
     }
 
     /// The Hub's own words; a warning without them (a kind this build doesn't know) still shows.
@@ -414,13 +486,24 @@ private struct MessageView: View {
     private var attachments: some View {
         let files = message.visibleAttachments
         if !files.isEmpty {
+            if files.count > 1 {
+                HStack {
+                    Text("\(files.count) attachments · \(files.reduce(0) { $0 + $1.size }.formatted(.byteCount(style: .file)))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(savingAll ? "Saving…" : "Save All", systemImage: "square.and.arrow.down") { saveAll() }
+                        .font(.subheadline)
+                        .disabled(savingAll)
+                }
+            }
             Flow(spacing: 8) {
                 ForEach(files) { a in
                     Button {
                         open(a)
                     } label: {
                         HStack(spacing: 10) {
-                            if opening == a.id { ProgressView() } else { Image(systemName: "doc").font(.title3) }
+                            if opening == a.id { ProgressView() } else { Image(systemName: a.message ? "envelope" : "doc").font(.title3) }
                             VStack(alignment: .leading) {
                                 Text(a.filename).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
                                 Text(a.size.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
@@ -444,7 +527,11 @@ private struct MessageMenu: View {
     let model: MailModel
     let detail: ThreadDetailStore
     let message: Message
+    var translate: (() -> Void)?
+    let share: (ShareKind) -> Void
     @Environment(\.openWindow) private var openWindow
+
+    enum ShareKind { case eml, pdf }
 
     var body: some View {
         Section {
@@ -468,8 +555,27 @@ private struct MessageMenu: View {
                 model.act([.messageFlag(messageIds: [message.id], flagged: !message.flagged)],
                           note: message.flagged ? String(localized: "Unstarred") : String(localized: "Starred"))
             }
-            Button("Print…", systemImage: "printer") { Printing.print(detail, model: model, only: message.id) }
             Button("Copy Text", systemImage: "doc.on.doc") { copyText() }
+        }
+        Section {
+            if detail.isPlainText(message.id) {
+                Button("Show Formatted", systemImage: "doc.richtext") { detail.setPlainText(message.id, false) }
+            } else {
+                Button("Show as Plain Text", systemImage: "doc.plaintext") { detail.setPlainText(message.id, true) }
+            }
+            if let translate {
+                Button("Translate…", systemImage: "translate", action: translate)
+            }
+        }
+        Section {
+            Button("Print…", systemImage: "printer") { Printing.print(detail, model: model, only: message.id) }
+            if detail.messages.filter({ !$0.isDraft }).count > 1 {
+                Button("Print Conversation…", systemImage: "printer.filled.and.paper") { Printing.print(detail, model: model) }
+            }
+            Menu("Share", systemImage: "square.and.arrow.up") {
+                Button("Share as .eml", systemImage: "envelope") { share(.eml) }
+                Button("Share as PDF", systemImage: "doc.richtext") { share(.pdf) }
+            }
         }
         if detail.messages.filter({ !$0.isDraft }).count > 1 {
             Section {

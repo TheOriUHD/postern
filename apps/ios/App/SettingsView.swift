@@ -275,6 +275,13 @@ struct SettingsView: View {
                 } label: {
                     Label("Swipe Actions", systemImage: "hand.draw")
                 }
+                if !session.isDemo {
+                    NavigationLink {
+                        ImportExportSettings(model: model)
+                    } label: {
+                        Label("Import and Export", systemImage: "square.and.arrow.down.on.square")
+                    }
+                }
                 NavigationLink {
                     DeviceSettingsList(model: model)
                 } label: {
