@@ -19,6 +19,9 @@ struct PosternApp: App {
                 .modifier(ToastOverlay())
                 .environment(toasts)
                 .onOpenURL { url in
+                    // The Postern+ sign-in's answer belongs to the browser sheet that asked for it
+                    // (ASWebAuthenticationSession takes it); one that arrives here on its own is stale.
+                    if PlusSignIn.isCallback(url) { return }
                     if url.scheme?.lowercased() == "mailto", let link = MailtoLink.parse(url.absoluteString) {
                         pendingMailto = link
                     } else if let link = PairingLink(url) {

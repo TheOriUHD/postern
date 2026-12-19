@@ -148,7 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// mailto: links (Postern as the default mail app). Implementing this keeps SwiftUI from
     /// opening a new viewer window for the URL.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls { SystemIntegration.shared.handle(url: url) }
+        // A Postern+ sign-in answer belongs to the browser session that asked for it; a stray one is stale.
+        for url in urls where !PlusSignIn.isCallback(url) { SystemIntegration.shared.handle(url: url) }
     }
 
     /// Clicking the Dock icon with every window closed opens a mail window, as in Mail.
