@@ -125,6 +125,31 @@ struct SidebarView: View {
     @ViewBuilder
     private func viewMenu(_ id: String) -> some View {
         Button("Open in New Tab") { model.openInNewTab(.view(id)) }
+        if id == "inbox" || (store.hub?.has("viewMarkAllRead") ?? false) && !["sent", "drafts"].contains(id) {
+            Button("Mark All as Read") { markAllRead(.view(id)) }
+                .disabled(SmartView.all.first { $0.id == id }?.counts == true && store.counts.unread(view: id) == 0)
+        }
+    }
+
+    @ViewBuilder
+    private func mailboxMenu(_ mb: Mailbox) -> some View {
+        Button("Mark All as Read") {
+            if let inbox = store.folders.first(where: { $0.mailboxId == mb.id && $0.role == .inbox }) { model.markAllRead(folder: inbox.id) }
+        }
+        .disabled((store.counts.mailboxes[mb.id] ?? 0) == 0)
+    }
+
+    /// "Mark All as Read" on a list in the sidebar: the list, whether or not it is the one open.
+    private func markAllRead(_ item: SidebarItem) {
+        if model.sidebar == item { model.markAllRead(); return }
+        let q: ThreadQuery
+        switch item {
+        case .view(let v): q = ThreadQuery(view: v)
+        default: return
+        }
+        guard let commands = MarkAllRead.commands(for: q, viewCommand: store.hub?.has("viewMarkAllRead") ?? false,
+                                                  inboxFolders: store.folders.filter { $0.role == .inbox }, spaceMailboxIds: nil) else { return }
+        model.act(commands, label: String(localized: "Marked all as read"), undoable: false)
     }
 
     private var visibleViews: [SmartView] {
@@ -144,7 +169,11 @@ struct SidebarView: View {
         let label = MailboxLabel(mailbox: mb)
             .badge(store.counts.mailboxes[mb.id] ?? 0)
             .tag(SidebarItem.mailbox(mb.id))
-            .modifier(ThreadDropTarget(model: model) { ids in model.moveToInbox(ids) })
+            .modifier(ThreadDropTarget(model: model) { ids in
+                // Into this mailbox's Inbox (conversations of other mailboxes can't move here).
+                if let inbox = store.folders.first(where: { $0.mailboxId == mb.id && $0.role == .inbox }) { model.move(ids, to: inbox) }
+            })
+            .contextMenu { mailboxMenu(mb) }
             .help(mb.status == .authError ? (mb.statusMessage ?? String(localized: "This mailbox needs you to sign in again on your Hub.")) : mb.email)
         if tree.isEmpty {
             label
@@ -154,6 +183,10 @@ struct SidebarView: View {
                     FolderLabel(folder: node.folder)
                         .tag(SidebarItem.folder(node.folder.id))
                         .modifier(ThreadDropTarget(model: model) { ids in model.move(ids, to: node.folder) })
+                        .contextMenu {
+                            Button("Mark All as Read") { model.markAllRead(folder: node.folder.id) }
+                                .disabled(node.folder.unreadCount == 0)
+                        }
                 }
             } label: {
                 label
@@ -252,9 +285,7 @@ struct FolderLabel: View {
             .badge(showsCount ? folder.unreadCount : 0)
     }
 
-    private var showsCount: Bool {
-        ![.sent, .drafts, .trash, .spam, .all, .archive].contains(folder.role)
-    }
+    private var showsCount: Bool { folder.role.showsUnreadCount }
 
     static func symbol(_ role: FolderRole) -> String {
         switch role {

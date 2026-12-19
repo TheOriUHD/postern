@@ -140,6 +140,8 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var swipeRight: String = "read"
     /// The user's own keys for shortcut actions ("thread.archive" → "y"; "" = removed).
     public var customShortcuts: [String: String] = [:]
+    /// "modEnter" (⌘↩ sends) or "enter" (↩ sends, ⇧↩ starts a new line).
+    public var sendShortcut: String = "modEnter"
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -155,6 +157,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     enum CodingKeys: String, CodingKey {
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
         case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts
+        case sendShortcut
     }
 
     public init(from decoder: Decoder) throws {
@@ -176,6 +179,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         shortcuts = (try? c.decodeIfPresent(String.self, forKey: .shortcuts)) ?? nil ?? d.shortcuts
         swipeLeft = (try? c.decodeIfPresent(String.self, forKey: .swipeLeft)) ?? nil ?? d.swipeLeft
         swipeRight = (try? c.decodeIfPresent(String.self, forKey: .swipeRight)) ?? nil ?? d.swipeRight
+        sendShortcut = (try? c.decodeIfPresent(String.self, forKey: .sendShortcut)) ?? nil ?? d.sendShortcut
         customShortcuts = (try? c.decodeIfPresent([String: String].self, forKey: .customShortcuts)) ?? nil ?? [:]
     }
 }
@@ -238,6 +242,16 @@ public struct Mailbox: Decodable, Sendable, Hashable, Identifiable {
 
 public enum FolderRole: String, Sendable, Hashable, CaseIterable {
     case inbox, sent, drafts, archive, trash, spam, all, important, starred, custom
+
+    /// Whether a folder of this role shows its unread count in a sidebar, the same in every app:
+    /// mail still to read (Inbox, own folders, Important, Starred), not stores of old or
+    /// unwanted mail (Sent, Drafts, Archive, Trash, Spam, All Mail).
+    public var showsUnreadCount: Bool {
+        switch self {
+        case .inbox, .custom, .important, .starred: true
+        case .sent, .drafts, .archive, .trash, .spam, .all: false
+        }
+    }
 }
 
 public struct Folder: Decodable, Sendable, Hashable, Identifiable {

@@ -11,12 +11,12 @@ enum ShortcutAction {
         switch id {
         case "nav.next": model.selectNext(1)
         case "nav.prev": model.selectNext(-1)
-        case "nav.open": if sel.isEmpty { model.selectNext(1) }
+        case "nav.open":
+            if let c = model.markingCursor { model.selection = [c] } else if sel.isEmpty { model.selectNext(1) }
         case "nav.back": model.selection = []
         case "nav.search": model.searchFocused = true
         case "select.all": model.selectAll()
-        // "x" marks rows for bulk actions on the web; here ⌘-click and ⇧-click do that.
-        case "select.toggle": break
+        case "select.toggle": model.toggleMark()
         case "thread.archive": if model.canArchive { model.archive() }
         case "thread.trash": if model.hasSelection { model.trash() }
         case "thread.spam": if model.hasSelection { model.spam() }
@@ -166,6 +166,11 @@ struct CommandPalette: View {
             if ["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id), model.detail == nil { continue }
             out.append(Item(id: d.id, title: d.label, group: d.group, symbol: symbol(d.id), keys: keys[d.id] ?? "") {
                 ShortcutAction.perform(d.id, model: model)
+            })
+        }
+        if model.markAllReadCommands != nil {
+            out.append(Item(id: "list.markAllRead", title: String(localized: "Mark All as Read"), group: String(localized: "Conversation"), symbol: "envelope.open", keys: "⌥⇧⌘C") {
+                model.markAllRead()
             })
         }
         for mb in store.mailboxes {

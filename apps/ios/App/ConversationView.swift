@@ -11,6 +11,7 @@ struct ConversationView: View {
     @State private var blocked = false
     @State private var blocking: Address?
     @State private var unsubscribing: Address?
+    @State private var showFolded = false
 
     private var store: MailStore { model.store }
     private var thread: ThreadSummary? { detail.thread }
@@ -24,9 +25,24 @@ struct ConversationView: View {
                     ScreenerBanner(model: model, sender: thread.lastFrom)
                 }
                 Divider()
-                ForEach(detail.messages) { message in
-                    MessageView(model: model, detail: detail, message: message, opening: opening, open: { open($0) },
-                                person: { model.personCard = PersonCard(address: $0, message: message) })
+                ForEach(ThreadDetailStore.items(detail.messages, foldRead: !showFolded && store.settings.conversationView, isExpanded: detail.isExpanded)) { item in
+                    switch item {
+                    case .message(let message):
+                        MessageView(model: model, detail: detail, message: message, opening: opening, open: { open($0) },
+                                    person: { model.personCard = PersonCard(address: $0, message: message) })
+                    case .folded(let ms):
+                        Button {
+                            withAnimation(.snappy) { showFolded = true }
+                        } label: {
+                            Text("\(ms.count) earlier messages")
+                                .font(.callout.weight(.medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
+                    }
                     Divider()
                 }
                 if let last = detail.messages.last(where: { !$0.isDraft }) {

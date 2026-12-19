@@ -31,6 +31,8 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     ]
 
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Return without Shift in the text: true when it was taken (sent the message).
+    @ObservationIgnored var onReturn: (() -> Bool)?
     @ObservationIgnored var onFiles: (([URL], Bool) -> Void)?
     @ObservationIgnored var onImageData: ((Data, String) -> Void)?
     @ObservationIgnored var templates: () -> [MailTemplate] = { [] }
@@ -451,6 +453,8 @@ final class RichTextController: NSObject, NSTextViewDelegate {
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        let plainReturn = selector == #selector(NSResponder.insertNewline(_:)) && !textView.hasMarkedText()
+            && !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false)
         // ";shortcut" then Tab inserts a template.
         if selector == #selector(NSResponder.insertTab(_:)) || selector == #selector(NSResponder.insertNewline(_:)) {
             let loc = textView.selectedRange().location
@@ -462,6 +466,8 @@ final class RichTextController: NSObject, NSTextViewDelegate {
                 return true
             }
         }
+        // Settings ▸ "Send with ↩": Return sends, Shift-Return starts a new line.
+        if plainReturn, onReturn?() == true { return true }
         // Return at the end of a heading goes on in body text (as in the web editor).
         if selector == #selector(NSResponder.insertNewline(_:)), style != .body, textView.selectedRange().length == 0 {
             let ns = textView.string as NSString

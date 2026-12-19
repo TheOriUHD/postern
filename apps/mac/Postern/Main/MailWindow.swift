@@ -412,8 +412,10 @@ struct MailToolbar: CustomizableToolbarContent {
 
         ToolbarItem(id: "move", placement: .primaryAction) {
             Menu {
-                ForEach(model.store.mailboxes) { mb in
-                    Section(model.store.mailboxes.count > 1 ? mb.title : "") {
+                // Only the selection's own mailboxes: a folder elsewhere would refuse them.
+                let own = model.mailboxes(of: model.selection)
+                ForEach(model.store.mailboxes.filter { own.isEmpty || own.contains($0.id) }) { mb in
+                    Section(own.count > 1 ? mb.title : "") {
                         ForEach(model.store.folderTree(mailbox: mb.id).map(\.folder).filter { $0.selectable && ![.drafts, .sent, .all, .starred, .important].contains($0.role) }) { f in
                             Button(f.path) { model.move(model.selection, to: f) }
                         }

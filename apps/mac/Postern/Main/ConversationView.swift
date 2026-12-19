@@ -128,31 +128,9 @@ struct ConversationView: View {
     // MARK: Messages
 
     /// Runs of three or more folded messages become one "N earlier messages" line.
-    private enum Item: Identifiable {
-        case message(Message)
-        case folded([Message])
-        var id: String {
-            switch self {
-            case .message(let m): m.id
-            case .folded(let ms): "fold-" + (ms.first?.id ?? "")
-            }
-        }
-    }
-
-    private var items: [Item] {
+    private var items: [ThreadDetailStore.Item] {
         let shown = detail.messages.filter { !$0.isDraft }
-        guard !showFolded, store.settings.conversationView else { return shown.map(Item.message) }
-        var out: [Item] = []
-        var run: [Message] = []
-        func flush() {
-            if run.count >= 3 { out.append(.folded(run)) } else { out += run.map(Item.message) }
-            run = []
-        }
-        for (i, m) in shown.enumerated() {
-            if !detail.isExpanded(m.id) && i > 0 && i < shown.count - 1 { run.append(m) } else { flush(); out.append(.message(m)) }
-        }
-        flush()
-        return out
+        return ThreadDetailStore.items(shown, foldRead: !showFolded && store.settings.conversationView, isExpanded: detail.isExpanded)
     }
 
     private var messages: some View {

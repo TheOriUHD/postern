@@ -104,6 +104,11 @@ final class ComposeModel: Identifiable {
         editor.onFiles = { [weak self] urls, inline in self?.attach(urls: urls, inline: inline) }
         editor.onImageData = { [weak self] data, name in self?.attachInlineImage(data, filename: name) }
         editor.templates = { [weak self] in self?.store.templates ?? [] }
+        editor.onReturn = { [weak self] in
+            guard let self, self.store.settings.sendShortcut == "enter" else { return false }
+            self.menuAction = .send
+            return true
+        }
     }
 
     static func newDraftId() -> ID {

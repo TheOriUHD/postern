@@ -313,6 +313,10 @@ private struct ReadingSettings: View {
                     Text("After 2 seconds").tag(SettingsAccount.MarkRead.delay)
                     Text("Never").tag(SettingsAccount.MarkRead.never)
                 }
+                Toggle(isOn: model.binding(\.conversationView, .conversationView) { .bool($0) }) {
+                    Text("Fold messages you’ve read")
+                    Text("In a conversation, only the newest and unread messages open in full. Turn off to open every message.")
+                }
                 Picker("Remote pictures", selection: model.binding(\.remoteImages, .remoteImages) { .string($0.rawValue) }) {
                     Text("Ask first").tag(SettingsAccount.RemoteImages.block)
                     Text("From known senders").tag(SettingsAccount.RemoteImages.known)
