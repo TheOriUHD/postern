@@ -105,6 +105,7 @@ public sealed partial class ComposeWindow
                     await editorInit;
                     ApplyNew(m.To, m.Cc, m.Bcc, m.Subject, m.Body.Length > 0 ? DraftHtml.FromText(m.Body) : DraftHtml.EmptyBody);
                     if (m.InReplyTo is { Length: > 0 } irt) _inReplyToHeader = irt.Trim().Trim('<', '>');
+                    AddRequestUploads();
                     break;
                 default:
                     await editorInit;

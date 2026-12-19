@@ -17,7 +17,7 @@ public class ListAndHighlightTests
     [Fact]
     public void SearchTerms_MarksTheWordsOfAQueryNotItsFilters()
     {
-        Assert.Equal(["next week", "budget", "anna"], SearchModel.SearchTerms("budget from:anna \"next week\" has:attachment -spam older_than:30d"));
+        Assert.Equal(["next week", "budget"], SearchModel.SearchTerms("budget from:anna \"next week\" has:attachment -spam older_than:30d"));
     }
 
     [Theory]
@@ -25,7 +25,8 @@ public class ListAndHighlightTests
     [InlineData("", new string[0])]
     [InlineData("a OR b", new string[0])]
     [InlineData("invoice OR receipt", new[] { "invoice", "receipt" })]
-    [InlineData("to:@acme.example subject:(Report)", new[] { "acme.example", "report" })]
+    [InlineData("to:@acme.example subject:(Report)", new[] { "report" })]
+    [InlineData("body:\"quarterly plan\" from:anna -draft OR AND", new[] { "quarterly plan" })]
     [InlineData("cc:bob BOB bob", new[] { "bob" })]
     [InlineData("-from:spam is:unread in:inbox tag:x", new string[0])]
     [InlineData("Plan plans", new[] { "plans", "plan" })]

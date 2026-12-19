@@ -26,9 +26,15 @@ public static partial class SearchModel
         ("to:", "to:me@example.com", Loc.Get("SearchOp_To")),
         ("cc:", "cc:bob", Loc.Get("SearchOp_Cc")),
         ("subject:", "subject:invoice", Loc.Get("SearchOp_Subject")),
+        ("body:", "body:invoice", Loc.Get("SearchOp_Body")),
         ("has:attachment", "has:attachment", Loc.Get("SearchOp_HasAttachment")),
         ("has:invite", "has:invite", Loc.Get("SearchOp_HasInvite")),
         ("has:link", "has:link", Loc.Get("SearchOp_HasLink")),
+        ("has:pdf", "has:pdf", Loc.Get("SearchOp_HasPdf")),
+        ("has:document", "has:document", Loc.Get("SearchOp_HasDocument")),
+        ("has:spreadsheet", "has:spreadsheet", Loc.Get("SearchOp_HasSpreadsheet")),
+        ("has:presentation", "has:presentation", Loc.Get("SearchOp_HasPresentation")),
+        ("has:image", "has:image", Loc.Get("SearchOp_HasImage")),
         ("filename:", "filename:pdf", Loc.Get("SearchOp_Filename")),
         ("is:unread", "is:unread", Loc.Get("SearchOp_IsUnread")),
         ("is:starred", "is:starred", Loc.Get("SearchOp_IsStarred")),
@@ -96,9 +102,12 @@ public static partial class SearchModel
     /// <summary>A suggestion completes the query unless it still needs its value ("from:").</summary>
     public static bool Completes(SearchSuggestion s) => s.Kind == "recent" || !s.Insert.TrimEnd().EndsWith(':');
 
-    /// <summary>The newest search first, no repeats, six at most.</summary>
+    /// <summary>How many recent searches a device keeps.</summary>
+    public const int RecentLimit = 8;
+
+    /// <summary>The newest search first, no repeats, <see cref="RecentLimit"/> at most.</summary>
     public static List<string> Remember(IEnumerable<string> recent, string q) =>
-        [.. new[] { q }.Concat(recent.Where(x => x != q)).Take(6)];
+        [.. new[] { q }.Concat(recent.Where(x => x != q)).Take(RecentLimit)];
 
     /// <summary>
     /// Searching from a list searches that list, like Gmail: the operator for the view goes in front

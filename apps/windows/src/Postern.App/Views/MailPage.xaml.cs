@@ -95,6 +95,8 @@ public sealed partial class MailPage : UserControl
         InitReading();
         InitList();
         InitThread();
+        InitSearchDepth();
+        InitSavedSearches();
 #if DEBUG
         AddDropHook();
 #endif
@@ -230,7 +232,9 @@ public sealed partial class MailPage : UserControl
         View("trash", Loc.Get("MailNav_Trash"), "\uE74D", false);
         // Not a list: opens Settings → Subscriptions (every mailing list and newsletter).
         items.Add(new NavItem { Kind = NavKind.View, Key = "open:subscriptions", Label = Loc.Get("MailNav_Subscriptions"), Title = Loc.Get("MailNav_Subscriptions"), Glyph = "\uE7BC" });
+        AddAttachmentsNav(items);
         AddFavorites(items);
+        AddSavedSearches(items);
 
         if (state.Spaces.Count > 0)
         {
@@ -430,6 +434,8 @@ public sealed partial class MailPage : UserControl
         PlaceChanged?.Invoke(_searchText is null ? _listTitle : Loc.Get("MailSearch_Title"));
         UpdateSearchPlaceholder();
         UpdateSplitTabs();
+        UpdateSearchChrome();
+        if (ShowAttachmentsView()) return;
         if (IsSpecialView)
         {
             await LoadSpecialAsync();
@@ -442,6 +448,7 @@ public sealed partial class MailPage : UserControl
         if (!keepSelection || _threads is null)
         {
             _terms = query.View == "search" ? SearchModel.SearchTerms(query.Q) : [];
+            ResetSearchExtras(query);
             _threads = new ThreadCollection((cursor, ct) => LoadPageAsync(api, query, cursor, ct), Wrap, sections: query.View == "inbox");
             _threads.LoadFailed += e => Log.Info("threads: " + e.Message);
             _threads.PagingChanged += UpdatePaging;

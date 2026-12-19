@@ -261,7 +261,8 @@ public sealed partial class MailPage
             if (r?["splits"] is JsonArray a)
                 foreach (var n in a)
                 {
-                    if (n is not JsonObject o || (bool?)o["enabled"] == false) continue;
+                    // Saved searches (placement "sidebar") live in the sidebar, never as inbox tabs.
+                    if (n is not JsonObject o || (bool?)o["enabled"] == false || (string?)o["placement"] == "sidebar") continue;
                     var id = (string?)o["id"];
                     if (string.IsNullOrEmpty(id)) continue;
                     list.Add((id, (string?)o["name"] ?? id, (int?)o["sortOrder"] ?? 0));
@@ -409,6 +410,7 @@ public sealed partial class MailPage
     private void ShowRecentSearches()
     {
         var recent = DesktopSettings.RecentSearches.Select(r => new SearchSuggestion("recent", r, r)).ToList();
+        if (recent.Count > 0) recent.Add(new SearchSuggestion("clear", Loc.Get("MailSearch_ClearRecent"), ""));
         _search.ItemsSource = recent.Count > 0 ? recent : null;
         _search.IsSuggestionListOpen = recent.Count > 0;
     }
@@ -457,6 +459,14 @@ public sealed partial class MailPage
     {
         if (args.ChosenSuggestion is SearchSuggestion s)
         {
+            if (s.Kind == "clear")
+            {
+                DesktopSettings.RecentSearches = [];
+                sender.ItemsSource = null;
+                sender.IsSuggestionListOpen = false;
+                Log.Info("search: recent searches cleared");
+                return;
+            }
             if (s.Kind == "recent")
             {
                 SubmitSearch(s.Insert);
@@ -481,13 +491,14 @@ public sealed partial class MailPage
         SubmitSearch(q);
     }
 
-    private void SubmitSearch(string typed)
+    /// <param name="allMail">"Search all mail instead": no folder's mailbox, no list's scope.</param>
+    private void SubmitSearch(string typed, bool allMail = false)
     {
         var q = typed.Trim();
         if (q.Length == 0) return;
         DesktopSettings.RecentSearches = SearchModel.Remember(DesktopSettings.RecentSearches, q);
-        var fromView = _searchText is not null ? "search" : _query.View;
-        var mailbox = _searchText is not null ? _query.Mailbox
+        var fromView = _searchText is not null || allMail ? "search" : _query.View;
+        var mailbox = allMail ? null : _searchText is not null ? _query.Mailbox
             : _query.View.StartsWith("folder:", StringComparison.Ordinal) ? _s.State.Folder(_query.View[7..])?.MailboxId ?? _query.Mailbox : _query.Mailbox;
         var scoped = SearchModel.ScopedQuery(q, fromView, fromView == "search" ? null : ScopeOverride());
         _search.Text = q;

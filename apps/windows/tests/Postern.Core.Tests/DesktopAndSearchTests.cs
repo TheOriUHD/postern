@@ -60,11 +60,11 @@ public class DesktopAndSearchTests
     }
 
     [Fact]
-    public void Remember_NewestFirstSixAtMost()
+    public void Remember_NewestFirstEightAtMost()
     {
-        var r = SearchModel.Remember(["a", "b", "c", "d", "e", "f"], "c");
-        Assert.Equal(["c", "a", "b", "d", "e", "f"], r);
-        Assert.Equal(6, SearchModel.Remember(r, "z").Count);
+        var r = SearchModel.Remember(["a", "b", "c", "d", "e", "f", "g", "h"], "c");
+        Assert.Equal(["c", "a", "b", "d", "e", "f", "g", "h"], r);
+        Assert.Equal(8, SearchModel.Remember(r, "z").Count);
         Assert.Equal("z", SearchModel.Remember(r, "z")[0]);
     }
 

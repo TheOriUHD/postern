@@ -263,7 +263,8 @@ public sealed partial class MailPage
     /// </summary>
     private void UpdateEmpty()
     {
-        if (_threads is null || IsSpecialView) return;
+        UpdateSearchFooter();
+        if (_threads is null || IsSpecialView || IsAttachmentsView) return;
         if (!_threads.Loaded || _threads.RowCount > 0)
         {
             ListEmpty.Visibility = Visibility.Collapsed;
@@ -325,7 +326,7 @@ public sealed partial class MailPage
                 if (filter is not null) SetAction(Loc.Get("MailList_ShowAllMailboxes"), () => OnClearMailboxFilter(this, new RoutedEventArgs()));
                 break;
         }
-        ListEmpty.Visibility = Visibility.Visible;
+        ListEmpty.Visibility = ServerFoundSomething ? Visibility.Collapsed : Visibility.Visible;
 
         void SetAction(string? label, Action? act)
         {
@@ -435,7 +436,6 @@ public sealed partial class MailPage
         container.ClearValue(Control.IsTabStopProperty);
         container.ClearValue(FrameworkElement.MinHeightProperty);
         if (container.ContentTemplateRoot is not FrameworkElement root) return;
-        Mark(root.FindName("SenderText") as TextBlock, (item.Sender, 0));
         Mark(root.FindName("SubjectText") as TextBlock, (item.Subject, 0));
         Mark(root.FindName("SnippetText") as TextBlock, (item.Snippet, 0));
         // Compact rows: subject, two spaces, snippet in one line.

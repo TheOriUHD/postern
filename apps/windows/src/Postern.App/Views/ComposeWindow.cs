@@ -25,7 +25,8 @@ namespace Postern.App.Views;
 /// <param name="Restored">Mode restore: the copy of unsaved text this computer kept (<see cref="LocalDrafts"/>).</param>
 /// <param name="Full">Open the window maximized (the inline composer's "Open full screen").</param>
 public sealed record ComposeRequest(string Mode, string? MessageId = null, string? DraftId = null, Addresses.MailtoParts? Mailto = null, string? IdentityId = null,
-    string? ThreadId = null, System.Text.Json.Nodes.JsonObject? Restored = null, bool Full = false);
+    string? ThreadId = null, System.Text.Json.Nodes.JsonObject? Restored = null, bool Full = false,
+    IReadOnlyList<System.Text.Json.Nodes.JsonObject>? Uploads = null);
 
 /// <summary>What the compose window tells the mail window (sent, scheduled, saved, discarded), with Undo where it can.</summary>
 public sealed record ComposeNotice(string Text, bool Error = false, int Ms = 0, string? ActionLabel = null, Func<Task>? Action = null);
