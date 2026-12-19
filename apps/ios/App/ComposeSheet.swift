@@ -21,6 +21,10 @@ struct ComposeSheet: View {
     /// Why it can't be sent yet (an address the Hub would refuse).
     @State private var blocked: String?
     @State private var confirmDiscard = false
+    /// The questions before sending were asked for Send and archive.
+    @State private var archiving = false
+    /// The provider's page that allows OneDrive / Google Drive links.
+    @State private var consent: URL?
     @FocusState private var focus: Field?
     /// The address fields and the body are UIKit's own, which `FocusState` can't drive.
     @State private var addressFocus: Field?
@@ -127,7 +131,8 @@ struct ComposeSheet: View {
                 Group {
                     switch kind {
                     case .sendLater:
-                        TimeList(title: String(localized: "Send Later"), presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : String(localized: "Send Now Instead")) {
+                        TimeList(title: String(localized: "Send Later"), presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : String(localized: "Send Now Instead"),
+                                 archive: model.canSendAndArchive ? $model.archiveAfterSending : nil) {
                             model.sendAt = $0
                             scheduling = nil
                         }
@@ -142,6 +147,26 @@ struct ComposeSheet: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .alert(oversizedTitle, isPresented: Binding(get: { model.oversized != nil }, set: { if !$0 { model.oversized = nil } }), presenting: model.oversized) { o in
+            switch o.offer {
+            case .link:
+                Button("Share as a Link") { model.shareAsLink(o) }
+                Button("Cancel", role: .cancel) {}
+            case .allow:
+                Button(MoreAccess.allowLinks(provider: o.provider)) { allowLinks() }
+                Button("Cancel", role: .cancel) {}
+            case .none:
+                Button("OK", role: .cancel) {}
+            }
+        } message: { o in
+            let limit = o.limit.formatted(.byteCount(style: .file))
+            switch o.offer {
+            case .link: Text("Files can add up to \(limit). Share this one as a link to your \(MoreAccess.cloudName(provider: o.provider)) instead?")
+            case .allow: Text("Files can add up to \(limit). Allow \(MoreAccess.cloudName(provider: o.provider)) links to share larger files as links.")
+            case .none: Text("Files can add up to \(limit).")
+            }
+        }
+        .sheet(item: $consent, onDismiss: { Task { await mail.store.pull() } }) { SafariView(url: $0).ignoresSafeArea() }
         .alert("Send anyway?", isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } })) {
             Button("Send") { answered() }
             Button("Cancel", role: .cancel) {}
@@ -192,12 +217,12 @@ struct ComposeSheet: View {
                 Menu {
                     Picker("From", selection: $model.identityId) {
                         ForEach(mail.store.identities) { i in
-                            Text(i.email).tag(Optional(i.id))
+                            Text(i.isOnBehalf ? String(localized: "\(i.email) (on behalf)") : i.email).tag(Optional(i.id))
                         }
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(model.identity?.email ?? String(localized: "Choose")).lineLimit(1)
+                        Text(model.identity.map { $0.isOnBehalf ? String(localized: "\($0.email) (on behalf)") : $0.email } ?? String(localized: "Choose")).lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down").font(.caption2)
                     }
                 }
@@ -259,7 +284,51 @@ struct ComposeSheet: View {
             }
             .padding(12)
             .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .contextMenu {
+                if model.canShareLinks, a.upload != nil {
+                    Button("Share as Link Instead", systemImage: "link") { model.shareAsLink(attachment: a.id) }
+                }
+                Button("Remove", systemImage: "trash", role: .destructive) { model.remove(a.id) }
+            }
             .padding(.top, 8)
+        }
+        ForEach(model.links) { l in
+            HStack(spacing: 10) {
+                if l.state == .uploading { ProgressView() } else { Image(systemName: "link") }
+                VStack(alignment: .leading) {
+                    Text(l.filename).font(.subheadline).lineLimit(1)
+                    switch l.state {
+                    case .uploading:
+                        Text("Uploading to \(MoreAccess.cloudName(provider: model.cloudOffer?.provider ?? ""))…").font(.caption).foregroundStyle(.secondary)
+                    case .done:
+                        Text("Shared as a link · \(l.size.formatted(.byteCount(style: .file)))").font(.caption).foregroundStyle(.secondary)
+                    case .failed(let e):
+                        Text(e).font(.caption).foregroundStyle(.red)
+                    }
+                }
+                Spacer()
+                Button("Remove", systemImage: "xmark.circle.fill") { model.removeLink(l.id) }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .padding(.top, 8)
+        }
+    }
+
+    private var oversizedTitle: String {
+        guard let o = model.oversized else { return "" }
+        return String(localized: "“\(o.filename)” is too large to attach")
+    }
+
+    private func allowLinks() {
+        Task {
+            do {
+                consent = try await model.allowLinksURL()
+            } catch {
+                toasts.show(error.localizedDescription)
+            }
         }
     }
 
@@ -301,22 +370,41 @@ struct ComposeSheet: View {
                 if !mail.store.templates.isEmpty {
                     Menu("Insert Template", systemImage: "text.badge.plus") {
                         ForEach(mail.store.templates) { t in
-                            Button(t.name) { model.insert(t) }
+                            Button(t.name) { insert(t) }
                         }
                     }
+                }
+                if mail.store.can(MailCapability.readReceipts) {
+                    Toggle("Request Read Receipt", systemImage: "envelope.badge", isOn: $model.requestReadReceipt)
                 }
                 Button("Send Later…", systemImage: "clock") { scheduling = .sendLater }
                 Button("Remind Me If No Reply…", systemImage: "bell") { scheduling = .followUp }
             }
         }
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Send", systemImage: "arrow.up") {
-                model.commitRecipients()
-                if let b = model.blocker { blocked = b; return }
-                let w = model.warnings
-                if w.isEmpty { send() } else { asking = w }
+        if model.offersSendAndArchive {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Send and Archive", systemImage: "archivebox") { trySend(archive: true) }
+                    .disabled(!model.canSend)
             }
-            .disabled(!model.canSend)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Send", systemImage: "arrow.up") { trySend(archive: false) }
+                .disabled(!model.canSend)
+        }
+    }
+
+    private func trySend(archive: Bool) {
+        model.commitRecipients()
+        if let b = model.blocker { blocked = b; return }
+        archiving = archive
+        let w = model.warnings
+        if w.isEmpty { send() } else { asking = w }
+    }
+
+    private func insert(_ t: MailTemplate) {
+        Task {
+            let caret = await model.insert(t)
+            editor.place(model.text, caret: caret)
         }
     }
 
@@ -333,8 +421,12 @@ struct ComposeSheet: View {
 
     private func send() {
         Task {
-            guard let item = await model.send() else { return }
+            let archive = archiving
+            let scheduled = model.sendAt != nil
+            guard let item = await model.send(archive: archive) else { return }
             dismiss()
+            // The conversation beside the message goes as after archiving it.
+            if item.archive, !scheduled, let thread = model.threadId { mail.leaveArchived(threadId: thread) }
             if item.isUndoWindow {
                 let mail = mail
                 toasts.show(String(localized: "Sending…"), undo: {
@@ -343,6 +435,7 @@ struct ComposeSheet: View {
                             let draft = try await mail.store.api.cancelOutbox(item.id)
                             mail.store.noteDraft(draft)
                             mail.open(draft: draft.id)
+                            if item.archive { await mail.list.refresh() }
                         } catch {
                             mail.toasts.show(String(localized: "Too late, it was already sent."))
                         }
@@ -461,7 +554,11 @@ private struct RecipientField<Accessory: View>: View {
             guard !q.isEmpty else { suggestions = []; return }
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled, let found = try? await store.api.contacts(matching: q, limit: 6) else { return }
-            suggestions = found.compactMap { c in c.emails.first.map { Address(name: c.name, email: $0) } }
+            // Every address of a person, not just the first.
+            var seen = Set<String>()
+            suggestions = found.flatMap { c in c.emails.map { Address(name: c.name, email: $0) } }
+                .filter { seen.insert($0.email.lowercased()).inserted }
+                .prefix(8).map { $0 }
         }
     }
 

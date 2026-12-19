@@ -52,11 +52,18 @@ struct TimeList: View {
     let title: String
     let presets: [TimePresets.Preset]
     var remove: String?
+    /// Send later: "Archive after sending" for replies and forwards.
+    var archive: Binding<Bool>?
     let pick: (Date?) -> Void
     @State private var custom = Date.now.addingTimeInterval(86_400)
 
     var body: some View {
         List {
+            if let archive {
+                Section {
+                    Toggle("Archive after sending", isOn: archive)
+                }
+            }
             Section {
                 ForEach(presets) { p in
                     Button {

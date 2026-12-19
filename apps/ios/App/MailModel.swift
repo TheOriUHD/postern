@@ -94,6 +94,10 @@ final class MailModel {
     /// Every mailing list and newsletter (Mailboxes ▸ Subscriptions).
     var showingSubscriptions = false
     var confirmDelete: Set<ID>?
+    /// "No reply yet": conversations where your message is still unanswered (Inbox only).
+    var nudges: [Nudge] = []
+    /// Read-receipt requests answered in this session (the banner goes away at once).
+    var answeredReceipts: Set<ID> = []
     /// Counts finished actions on mail, so a list can leave selection mode after one.
     private(set) var finished = 0
 
@@ -153,6 +157,7 @@ final class MailModel {
         try? await store.api.checkMail()
         await store.pull()
         await list.refresh()
+        await loadNudges()
     }
 
     var title: String {

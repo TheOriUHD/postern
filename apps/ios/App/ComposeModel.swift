@@ -28,6 +28,32 @@ struct ComposeAttachment: Identifiable, Equatable {
     var upload: Upload? { if case .done(let u) = state { u } else { nil } }
 }
 
+/// A file shared as a link to the sender's OneDrive or Google Drive instead of attached.
+struct ComposeLink: Identifiable, Equatable {
+    enum State: Equatable { case uploading, done(CloudLink), failed(String) }
+    let id = UUID()
+    var filename: String
+    var size: Int64
+    var state: State
+
+    var link: CloudLink? { if case .done(let l) = state { l } else { nil } }
+}
+
+/// A file over the size limit: share it as a link, allow links first, or leave it.
+struct Oversized: Identifiable {
+    enum Offer { case link, allow, none }
+    let id = UUID()
+    var filename: String
+    var size: Int64
+    var limit: Int64
+    var offer: Offer
+    var provider: String
+    /// A new file, or one already attached (`attachment`).
+    var data: Data?
+    var contentType: String?
+    var attachment: UUID?
+}
+
 /// One message being written, saved as a draft shortly after the last change and sent from
 /// there. The text is edited as plain text; formatting written on another device is kept as
 /// long as the text isn't changed here.
@@ -63,6 +89,16 @@ final class ComposeModel {
     private(set) var attachments: [ComposeAttachment] = []
     var sendAt: Date?
     var followUpAt: Date?
+    /// Ask the recipients for a read receipt (saved with the draft).
+    var requestReadReceipt = false { didSet { if requestReadReceipt != oldValue { changed() } } }
+    /// Send later: archive the conversation once it has gone out.
+    var archiveAfterSending = false
+    /// The conversation this replies to or forwards from (Send and archive).
+    private(set) var threadId: PosternKit.ID?
+    private(set) var links: [ComposeLink] = []
+    /// A file that is too large to attach, waiting for an answer.
+    var oversized: Oversized?
+    private var maxUploadBytes = UploadLimit.fallback
 
     private(set) var replyMode: ReplyMode?
     private var inReplyToMessageId: PosternKit.ID?
@@ -121,11 +157,16 @@ final class ComposeModel {
             loadingContent = false
             if phase == .loading { phase = .editing }
         }
+        if store.can(MailCapability.cloudLinks) { maxUploadBytes = await UploadLimit.fetch(store.api) }
+        let wantsReceipt = store.can(MailCapability.readReceipts) && store.settings.requestReadReceipts
+        archiveAfterSending = store.settings.sendAndArchive
         switch request.kind {
         case .new(let identity):
+            requestReadReceipt = wantsReceipt
             identityId = identity ?? store.defaultIdentity?.id
             signature = nonEmpty(self.identity?.signatureHtml)
         case .mailto(let link):
+            requestReadReceipt = wantsReceipt
             identityId = store.defaultIdentity?.id
             to = link.to
             cc = link.cc
@@ -133,8 +174,9 @@ final class ComposeModel {
             subject = link.subject
             text = link.body
             signature = nonEmpty(identity?.signatureHtml)
-        case .reply(let mode, let messageId, _):
+        case .reply(let mode, let messageId, let thread):
             replyMode = mode
+            threadId = thread
             do {
                 let p = try await store.api.prefill(mode: mode, messageId: messageId)
                 identityId = p.identityId ?? store.defaultIdentity?.id
@@ -145,6 +187,7 @@ final class ComposeModel {
                 includeOriginalAttachments = p.includeOriginalAttachments ?? false
                 inReplyToHeader = p.inReplyToHeader
                 referencesHeader = p.referencesHeader
+                requestReadReceipt = p.requestReadReceipt ?? wantsReceipt
                 take(html: p.html, reply: true)
                 if signature == nil && !signatureRemoved { signature = nonEmpty(identity?.signatureHtml) }
             } catch {
@@ -176,6 +219,8 @@ final class ComposeModel {
         includeOriginalAttachments = d.includeOriginalAttachments
         inReplyToHeader = d.inReplyToHeader
         referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
+        requestReadReceipt = d.requestReadReceipt
+        threadId = d.threadId
         take(html: d.html, reply: d.replyMode != nil)
         attachments = d.attachments.filter { $0.contentId == nil }.map { ComposeAttachment(filename: $0.filename, size: $0.size, state: .done($0)) }
         inlineIds = d.attachments.filter { $0.contentId != nil }.map(\.id)
@@ -220,8 +265,10 @@ final class ComposeModel {
     // MARK: Saving
 
     private var bodyHTML: String {
-        if !loadedHTML.isEmpty && text == loadedText { return loadedHTML }
-        return text.isEmpty ? DraftHTML.emptyBody : MailtoLink.textToHTML(text)
+        let shared = links.compactMap(\.link).map(\.html).joined()
+        if !loadedHTML.isEmpty && text == loadedText { return loadedHTML + shared }
+        if text.isEmpty && !shared.isEmpty { return shared }
+        return (text.isEmpty ? DraftHTML.emptyBody : MailtoLink.textToHTML(text)) + shared
     }
 
     func commit(_ typed: ReferenceWritableKeyPath<ComposeModel, String>, into list: ReferenceWritableKeyPath<ComposeModel, [Address]>) {
@@ -241,16 +288,18 @@ final class ComposeModel {
 
     private var isEmpty: Bool {
         to.isEmpty && cc.isEmpty && bcc.isEmpty && subject.trimmingCharacters(in: .whitespaces).isEmpty
-            && attachments.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && replyMode == nil
+            && attachments.isEmpty && links.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && replyMode == nil
     }
 
     private var input: DraftInput {
         let html = DraftHTML.join(.init(body: bodyHTML, signature: signatureRemoved ? nil : signature, signatureRemoved: signatureRemoved, quote: quote))
-        return DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
+        var d = DraftInput(id: draftId, identityId: identityId, to: to, cc: cc, bcc: bcc, subject: subject, html: html,
                           attachmentIds: attachments.compactMap { $0.upload?.id } + inlineIds,
                           replyMode: replyMode, inReplyToMessageId: inReplyToMessageId, forwardOfMessageId: forwardOfMessageId,
                           includeOriginalAttachments: replyMode == .forward ? includeOriginalAttachments : nil,
                           inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
+        d.requestReadReceipt = requestReadReceipt ? true : nil
+        return d
     }
 
     // MARK: Signature and templates
@@ -277,9 +326,45 @@ final class ComposeModel {
         removeSignature()
     }
 
-    func insert(_ template: MailTemplate) {
-        append(Self.plainText(template.html))
-        if let s = template.subject, !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty { subject = s }
+    /// Fills the template's placeholders for the first recipient and this sender, adds its
+    /// text after what is written, and returns where the caret goes ({cursor}, else the end).
+    func insert(_ template: MailTemplate) async -> Int {
+        let fill = await templateContext()
+        let marker = "\u{E000}"
+        let body = Self.plainText(TemplateFill.fill(template.html, fill, html: true, cursorMarker: marker))
+        if let s = template.subject, !s.isEmpty, subject.trimmingCharacters(in: .whitespaces).isEmpty {
+            subject = TemplateFill.fill(s, fill, html: false)
+        }
+        var base = text
+        while base.hasSuffix("\n") { base.removeLast() }
+        let combined = base.isEmpty ? body : base + "\n\n" + body
+        let caret = combined.range(of: marker).map { combined.distance(from: combined.startIndex, to: $0.lowerBound) } ?? combined.count
+        text = combined.replacingOccurrences(of: marker, with: "")
+        if !template.attachments.isEmpty, store.can(MailCapability.templateAttachments) { await addFiles(of: template) }
+        return min(caret, text.count)
+    }
+
+    private func templateContext() async -> TemplateFill.Context {
+        var recipient = to.first
+        // The address book knows the name better than an address typed by hand.
+        if let r = recipient, (r.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
+           let c = try? await store.api.contact(email: r.email), let name = c.name, !name.isEmpty {
+            recipient = Address(name: name, email: r.email)
+        }
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        return TemplateFill.Context(recipient: recipient, identityName: identity?.name ?? "", identityEmail: identity?.email ?? "", language: language)
+    }
+
+    /// The template's files, copied for this draft by the Hub.
+    private func addFiles(of template: MailTemplate) async {
+        do {
+            for u in try await store.api.useTemplate(template.id) {
+                attachments.append(ComposeAttachment(filename: u.filename, size: u.size, state: .done(u)))
+            }
+            changed()
+        } catch {
+            saveError = String(localized: "The template’s files couldn’t be added: \(error.localizedDescription)")
+        }
     }
 
     private func append(_ more: String) {
@@ -407,6 +492,12 @@ final class ComposeModel {
     }
 
     func attach(data: Data, filename: String, contentType: String?) {
+        let size = Int64(data.count)
+        let total = attachments.reduce(0) { $0 + $1.size } + size
+        if store.can(MailCapability.cloudLinks), size > maxUploadBytes || total > maxUploadBytes, let offer = cloudOffer {
+            oversized = Oversized(filename: filename, size: size, limit: maxUploadBytes, offer: offer.offer, provider: offer.provider, data: data, contentType: contentType)
+            return
+        }
         let a = ComposeAttachment(filename: filename, size: Int64(data.count), state: .uploading)
         attachments.append(a)
         Task {
@@ -428,9 +519,81 @@ final class ComposeModel {
         changed()
     }
 
+    // MARK: Cloud links
+
+    /// The sending mailbox: links go to its OneDrive or Google Drive.
+    private var sendingMailbox: Mailbox? { identity.flatMap { store.mailbox($0.mailboxId) } }
+
+    /// What a too-large file can become with this sender: a link, or a link once allowed.
+    var cloudOffer: (offer: Oversized.Offer, provider: String)? {
+        guard store.can(MailCapability.cloudLinks), let m = sendingMailbox else { return nil }
+        if m.extras.has(MailboxExtras.cloudFiles) { return (.link, m.provider) }
+        if m.extras.offers(MailboxExtras.cloudFiles) { return (.allow, m.provider) }
+        return (.none, m.provider)
+    }
+
+    var canShareLinks: Bool { cloudOffer?.offer == .link }
+
+    /// Puts the file in the sender's cloud and adds the link to the message.
+    func shareAsLink(_ o: Oversized) {
+        guard let mailbox = sendingMailbox else { return }
+        if let id = o.attachment, let a = attachments.first(where: { $0.id == id }), let upload = a.upload {
+            share(filename: a.filename, size: a.size, mailboxId: mailbox.id, uploadId: upload.id, removing: id)
+        } else if let data = o.data {
+            share(filename: o.filename, size: o.size, mailboxId: mailbox.id, data: data, contentType: o.contentType)
+        }
+    }
+
+    /// "Share as Link Instead" on a file that is attached already.
+    func shareAsLink(attachment id: UUID) {
+        guard let a = attachments.first(where: { $0.id == id }), a.upload != nil, let offer = cloudOffer else { return }
+        shareAsLink(Oversized(filename: a.filename, size: a.size, limit: maxUploadBytes, offer: offer.offer, provider: offer.provider, attachment: id))
+    }
+
+    private func share(filename: String, size: Int64, mailboxId: PosternKit.ID, data: Data? = nil, contentType: String? = nil, uploadId: PosternKit.ID? = nil, removing: UUID? = nil) {
+        let l = ComposeLink(filename: filename, size: size, state: .uploading)
+        links.append(l)
+        Task {
+            let state: ComposeLink.State
+            do {
+                let link = try await store.api.cloudLink(mailboxId: mailboxId, data: data, filename: filename, contentType: contentType, uploadId: uploadId)
+                state = .done(link)
+                if let removing { attachments.removeAll { $0.id == removing } }
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            if let i = links.firstIndex(where: { $0.id == l.id }) {
+                links[i].state = state
+                changed()
+            }
+        }
+    }
+
+    func removeLink(_ id: UUID) {
+        links.removeAll { $0.id == id }
+        changed()
+    }
+
+    /// The consent page that allows links for the sending mailbox.
+    func allowLinksURL() async throws -> URL {
+        guard let m = sendingMailbox else { throw ShownProblem(text: String(localized: "Choose who it’s from first.")) }
+        return try await MoreAccess.consentURL(store.api, provider: m.provider, mailboxId: m.id, email: m.email, granted: m.extras.granted, adding: MailboxExtras.cloudFiles)
+    }
+
     // MARK: Sending
 
-    var canSend: Bool { phase == .editing && (!(to + cc + bcc).isEmpty || [typedTo, typedCc, typedBcc].contains { $0.contains("@") }) && !attachments.contains { $0.state == .uploading } }
+    var canSend: Bool {
+        phase == .editing && (!(to + cc + bcc).isEmpty || [typedTo, typedCc, typedBcc].contains { $0.contains("@") })
+            && !attachments.contains { $0.state == .uploading } && !links.contains { $0.state == .uploading }
+    }
+
+    /// Replies and forwards can archive their conversation once sent (Hub capability).
+    var canSendAndArchive: Bool {
+        replyMode != nil && (inReplyToMessageId != nil || forwardOfMessageId != nil) && store.can(MailCapability.sendAndArchive)
+    }
+
+    /// The Send and archive button: replies and forwards, with the setting on.
+    var offersSendAndArchive: Bool { canSendAndArchive && store.settings.sendAndArchive }
 
     /// Why the message can't go as it is (the Hub would refuse it): fixed before sending.
     var blocker: String? {
@@ -443,14 +606,16 @@ final class ComposeModel {
     var warnings: [String] {
         var out: [String] = []
         if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) { out.append(String(localized: "A file couldn’t be uploaded and won’t be sent.")) }
-        if attachments.isEmpty && !includeOriginalAttachments && ComposeText.textMentionsAttachment(text) {
+        if links.contains(where: { if case .failed = $0.state { true } else { false } }) { out.append(String(localized: "A file couldn’t be shared as a link and won’t be sent.")) }
+        if attachments.isEmpty && links.isEmpty && !includeOriginalAttachments && ComposeText.textMentionsAttachment(text) {
             out.append(String(localized: "You mention an attachment, but none is added."))
         }
         if subject.trimmingCharacters(in: .whitespaces).isEmpty { out.append(String(localized: "This message has no subject.")) }
         return out
     }
 
-    func send() async -> OutboxItem? {
+    /// `archive`: Send and archive. Scheduled replies archive as "Archive after sending" says.
+    func send(archive: Bool = false) async -> OutboxItem? {
         phase = .sending
         guard await save(force: true) else {
             phase = .failed(saveError ?? String(localized: "The draft couldn’t be saved."))
@@ -458,7 +623,8 @@ final class ComposeModel {
         }
         do {
             let undo = sendAt == nil ? store.settings.undoSendSeconds : nil
-            let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt))
+            let archiving = canSendAndArchive && (archive || (sendAt != nil && archiveAfterSending))
+            let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt, archive: archiving))
             store.noteOutbox(item)
             store.forgetDraft(draftId)
             dropCopy()
@@ -484,7 +650,7 @@ final class ComposeModel {
 
     /// Nothing written yet, or a reply nobody has touched: closing needn't ask.
     var nothingToKeep: Bool {
-        isEmpty || (!created && replyMode != nil && text == loadedText && attachments.isEmpty)
+        isEmpty || (!created && replyMode != nil && text == loadedText && attachments.isEmpty && links.isEmpty)
     }
 
     /// Closing keeps the draft; an empty new one is dropped. Returns true when one was kept.
@@ -495,7 +661,7 @@ final class ComposeModel {
             return false
         }
         // An untouched reply leaves nothing behind.
-        if !created && replyMode != nil && text == loadedText && attachments.isEmpty {
+        if !created && replyMode != nil && text == loadedText && attachments.isEmpty && links.isEmpty {
             phase = .done
             return false
         }
