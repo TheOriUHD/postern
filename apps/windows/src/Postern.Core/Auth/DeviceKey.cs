@@ -166,6 +166,12 @@ public sealed class DeviceKey : IDisposable
             k.ImportParameters(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = x, Y = y } });
             return k;
         }
+        catch (PlatformNotSupportedException e)
+        {
+            // Windows CNG reports a point that is not on the curve this way.
+            k.Dispose();
+            throw new CryptographicException("Not a valid P-256 public key.", e);
+        }
         catch
         {
             k.Dispose();
