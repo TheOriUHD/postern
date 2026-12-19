@@ -120,7 +120,11 @@ struct PosternApp: App {
         #endif
 
         // Optional (Settings ▸ This Mac): unread count, newest mail, New Message.
-        MenuBarExtra(isInserted: $menuBarShown) {
+        // SwiftUI's menu bar controller writes isInserted back on every scene update, even when
+        // nothing changed; each write posts a defaults change that rebuilds the scenes again
+        // (a busy loop that froze launch). Only real changes reach the stored setting.
+        MenuBarExtra(isInserted: Binding(get: { menuBarShown },
+                                         set: { if $0 != menuBarShown { menuBarShown = $0 } })) {
             MenuBarMenu()
                 .environment(session)
         } label: {
