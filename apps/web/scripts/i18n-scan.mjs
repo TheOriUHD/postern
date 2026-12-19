@@ -29,7 +29,7 @@ const SAME_EVERYWHERE = new Set([
   "XXXX-XXXX-XXXX", "K7QF-2M9X", "XXXX-XXXX-XXXX-…", "Aa", "Tab", "imap.example.com", "TLS", "STARTTLS", "Google", "Microsoft", "Other",
   "Google (Gmail)", "Microsoft (Outlook, Microsoft 365)", "common", "Anthropic", "from:@client.com", ";thanks", "List-Id", "KB",
   "name@example.com, other@example.com", "https://example.com/hook", "from:@acme.com OR subject:invoice", "my-mail-alerts",
-  "Android", "Mac", "Windows", "Linux", "iPhone",
+  "Android", "Mac", "Windows", "Linux", "iPhone", "English", "Deutsch",
 ]);
 
 // Core packages cannot import the web app's i18n; their texts are looked up with t() on screen.
@@ -47,7 +47,7 @@ export function scan() {
   const unwrapped = [];
   const dynamic = [];
   for (const file of walk(SRC)) {
-    if (file.includes("/locales/") || file.endsWith("i18n.ts")) continue;
+    if (file.includes("/locales/")) continue;
     const text = readFileSync(file, "utf8");
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const rel = relative(root, file);
