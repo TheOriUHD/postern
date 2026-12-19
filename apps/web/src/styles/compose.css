@@ -538,6 +538,11 @@
   padding-left: 22px;
 }
 
+.editor-content h1 {
+  font-size: 22px;
+  margin: 12px 0 8px;
+}
+
 .editor-content h2 {
   font-size: 17px;
   margin: 10px 0 6px;
@@ -555,6 +560,72 @@
 
 .editor-content img.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
+}
+
+.editor-content table {
+  border-collapse: collapse;
+  margin: 6px 0 10px;
+}
+
+.editor-content td,
+.editor-content th {
+  min-width: 48px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  vertical-align: top;
+}
+
+.editor-content th {
+  font-weight: 650;
+  text-align: left;
+}
+
+.editor-content td p,
+.editor-content th p {
+  margin: 0;
+}
+
+.editor-content .selectedCell {
+  background: var(--accent-soft, var(--surface-2));
+}
+
+.editor-content pre {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  white-space: pre-wrap;
+}
+
+.editor-content pre code {
+  padding: 0;
+  background: none;
+}
+
+.editor-content hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.editor-content hr.ProseMirror-selectednode {
+  border-top-color: var(--accent);
+}
+
+/* Highlighted text stays readable in dark mode (a colour of its own still wins: it is inline). */
+.editor-content span[style*="background-color"] {
+  color: #1a1a1a;
+}
+
+/* Fonts and sizes come from the text's own spans or the sender's compose font on .editor. */
+.editor .editor-content {
+  font-family: inherit;
+}
+
+.editor[style*="font-size"] .editor-content {
+  font-size: inherit;
 }
 
 .editor-content code {
@@ -893,6 +964,242 @@
   height: 16px;
   margin: 0 4px;
   background: var(--line-strong);
+}
+
+/* Text style, font and size: small text menus in the bar. */
+.format-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  max-width: 96px;
+  padding: 0 4px 0 7px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.format-select.is-wide {
+  max-width: 118px;
+}
+
+.format-select:hover,
+.format-select[data-state="open"] {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.format-select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.format-select svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+.format-style-sample.is-h1 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.format-style-sample.is-h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.format-style-sample.is-h3 {
+  font-weight: 650;
+}
+
+.format-style-sample.is-codeBlock {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+/* Colour buttons: the icon over a bar in the colour under the caret. */
+.format-color-btn {
+  flex-direction: column;
+  gap: 1px;
+}
+
+.format-color-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.format-color-bar {
+  width: 14px;
+  height: 3px;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.format-palette {
+  min-width: 0;
+}
+
+.format-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 24px);
+  gap: 6px;
+  padding: 4px 6px 6px;
+}
+
+.format-palette-swatch {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+  outline: none;
+}
+
+.format-palette-swatch.is-none {
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.format-palette-swatch.is-none svg {
+  width: 13px;
+  height: 13px;
+}
+
+.format-palette-swatch[data-highlighted],
+.format-palette-swatch[data-active="true"] {
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent);
+}
+
+.format-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.format-emoji {
+  min-width: 0;
+  padding: 6px;
+}
+
+.format-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 32px);
+  gap: 2px;
+}
+
+.format-emoji-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.format-emoji-btn:hover,
+.format-emoji-btn:focus-visible {
+  background: var(--surface-2);
+}
+
+.format-table-picker {
+  min-width: 0;
+  padding: 8px;
+}
+
+.format-table-grid {
+  display: grid;
+  gap: 3px;
+}
+
+.format-table-cell {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.format-table-cell.is-on {
+  background: var(--accent-soft, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.format-table-size {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Picture size, shown while a picture is selected. */
+.format-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.format-group-icon {
+  width: 14px;
+  height: 14px;
+  margin: 0 4px;
+  color: var(--muted);
+}
+
+.format-chip {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.format-chip:hover {
+  background: var(--surface-2);
+}
+
+.format-chip[data-active="true"] {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.format-plain-note {
+  margin: 0 8px 0 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Plain-text compose: a text area in the body font. */
+.plain-editor {
+  flex: 1;
+  width: 100%;
+  min-height: 160px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+  field-sizing: content;
+}
+
+.composer-inline .plain-editor {
+  min-height: 100px;
+}
+
+.sig-plain {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
 }
 
 .drop-hint {
