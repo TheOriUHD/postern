@@ -91,6 +91,9 @@ public sealed partial class ComposeWindow
         try
         {
             var props = await f.GetBasicPropertiesAsync();
+            var total = (long)props.Size + _attachments.Where(a => a.ContentId is null).Sum(a => a.Size);
+            // Too large, or the message would be: OneDrive / Google Drive links where the From mailbox has them.
+            if (((long)props.Size > MaxAttachmentBytes || total > MaxAttachmentBytes) && OfferCloudLink(f, (long)props.Size)) return null;
             if ((long)props.Size > MaxAttachmentBytes)
             {
                 ShowInfo(Loc.Format("Compose_FileTooLarge", f.Name, Ui.Size((long)props.Size), Ui.Size(MaxAttachmentBytes)), InfoBarSeverity.Warning);
@@ -183,9 +186,15 @@ public sealed partial class ComposeWindow
     {
         _attachList.Children.Clear();
         foreach (var a in _attachments.Where(a => a.ContentId is null))
-            _attachList.Children.Add(AttachmentChip(a.Filename, a.Size > 0 ? Ui.Size(a.Size) : null, a.ContentType, () => RemoveAttachment(a.Id), pending: false));
+        {
+            var chip = AttachmentChip(a.Filename, a.Size > 0 ? Ui.Size(a.Size) : null, a.ContentType, () => RemoveAttachment(a.Id), pending: false);
+            AddShareMenu(chip, a.Id);
+            _attachList.Children.Add(chip);
+        }
         foreach (var (_, name) in _uploading)
             _attachList.Children.Add(AttachmentChip(name, Loc.Get("Compose_Uploading"), "", null, pending: true));
+        foreach (var (_, name) in _sharing)
+            _attachList.Children.Add(AttachmentChip(name, Loc.Get("Cloud_Sharing"), "", null, pending: true));
         _attachRow.Visibility = _attachList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -246,7 +255,8 @@ public sealed partial class ComposeWindow
     }
 
     /// <summary>Send now (sendAt null) or later. Checks first like the web: recipients, attachment hint, subject.</summary>
-    private async Task SendAsync(DateTime? sendAt)
+    /// <param name="archive">Send and archive: the Hub archives the conversation once the message has gone out.</param>
+    private async Task SendAsync(DateTime? sendAt, bool archive = false)
     {
         if (_sending || !_loaded) return;
         CommitRecipients();
@@ -291,7 +301,7 @@ public sealed partial class ComposeWindow
                     return;
                 }
             }
-            await SendNowAsync(sendAt);
+            await SendNowAsync(sendAt, archive);
         }
         finally
         {
@@ -303,11 +313,12 @@ public sealed partial class ComposeWindow
     {
         _send.IsEnabled = !on;
         _sendLater.IsEnabled = !on;
+        if (_sendArchive is not null) _sendArchive.IsEnabled = !on;
         if (status is not null) _status.Text = status;
         else if (!on) SetSave(_save, _saveError);
     }
 
-    private async Task SendNowAsync(DateTime? sendAt)
+    private async Task SendNowAsync(DateTime? sendAt, bool archive)
     {
         var subject = _subject.Text.Trim();
         var undo = sendAt is null ? UndoSeconds() : 8;
@@ -352,11 +363,13 @@ public sealed partial class ComposeWindow
             else req["undoSeconds"] = undo;
             if (_followUp is { } f) req["followUpAt"] = new DateTimeOffset(f.At).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             if (_base is not null) req["baseUpdatedAt"] = _base;
+            if (archive) req["archive"] = true;
             var item = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts/" + Uri.EscapeDataString(id) + "/send", req);
             outboxId = (string?)item?["id"];
             Log.Info($"compose: sent draft {id} as {outboxId} ({(string?)item?["status"]})");
             DropLocal();
             ForceClose();
+            if (archive && sendAt is null && !wantUndo) await AnnounceArchivedAsync();
             if (wantUndo) await TakeBackAsync();
             else if (sendAt is not null && (string?)item?["owner"] == "device")
                 Notify(_session, new ComposeNotice(Loc.Format("Compose_ScheduledHub", when), Ms: 8000, ActionLabel: Loc.Get("Compose_Undo"), Action: TakeBackAsync));
@@ -373,7 +386,7 @@ public sealed partial class ComposeWindow
                 return;
             }
             var why = _conflict is not null ? Loc.Get("Compose_SendConflict") : e.Message;
-            ShowInfo(Loc.Format("Compose_SendFailedStillHere", why), InfoBarSeverity.Error, Loc.Get("Compose_NotSentTitle"), Loc.Get("Compose_SendAgain"), () => _ = SendAsync(sendAt));
+            ShowInfo(Loc.Format("Compose_SendFailedStillHere", why), InfoBarSeverity.Error, Loc.Get("Compose_NotSentTitle"), Loc.Get("Compose_SendAgain"), () => _ = SendAsync(sendAt, archive));
             Notify(_session, new ComposeNotice(subject.Length > 0 ? Loc.Format("Compose_SendFailedSubject", subject) : Loc.Get("Compose_SendFailedNoSubject"), Error: true));
         }
     }
@@ -385,13 +398,14 @@ public sealed partial class ComposeWindow
         var f = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         var header = new MenuFlyoutItem { Text = Loc.Get("Compose_SendLater"), IsEnabled = false };
         f.Items.Add(header);
+        AddArchiveLaterToggle(f);
         var now = DateTime.Now;
         foreach (var p in Presets.SendLater(now))
         {
             var i = new MenuFlyoutItem { Text = p.Label, KeyboardAcceleratorTextOverride = Presets.Hint(p, now), Icon = new FontIcon { Glyph = "" } };
             AutomationProperties.SetAutomationId(i, "ComposeSendLater-" + p.Id);
             var at = p.Local;
-            i.Click += async (_, _) => await SendAsync(at);
+            i.Click += async (_, _) => await SendAsync(at, ArchiveLater);
             f.Items.Add(i);
         }
         f.Items.Add(new MenuFlyoutSeparator());
@@ -399,7 +413,7 @@ public sealed partial class ComposeWindow
         AutomationProperties.SetAutomationId(pick, "ComposeSendLaterPick");
         pick.Click += async (_, _) =>
         {
-            if (await PickWhenAsync(Loc.Get("Compose_SendLater"), Loc.Get("Compose_Schedule")) is { } at) await SendAsync(at);
+            if (await PickWhenAsync(Loc.Get("Compose_SendLater"), Loc.Get("Compose_Schedule")) is { } at) await SendAsync(at, ArchiveLater);
         };
         f.Items.Add(pick);
         f.ShowAt(_sendLater);

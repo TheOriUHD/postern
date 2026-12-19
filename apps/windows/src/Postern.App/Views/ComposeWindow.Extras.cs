@@ -76,17 +76,7 @@ public sealed partial class ComposeWindow
     }
 
     /// <summary>From the menu: the text goes in where the caret was, the subject only into an empty one.</summary>
-    private void InsertTemplate(ComposeTemplate t)
-    {
-        _editor.InsertHtml(PasteSanitizer.Sanitize(t.Html));
-        ApplyTemplateSubject(t);
-    }
-
-    private void ApplyTemplateSubject(ComposeTemplate t)
-    {
-        var subject = ComposeTemplates.SubjectAfter(_subject.Text, t);
-        if (subject != _subject.Text) _subject.Text = subject;
-    }
+    private void InsertTemplate(ComposeTemplate t) => _ = InsertTemplateAsync(t);
 
     // ─────────────────────────────────────────────────────── AI ──
 
@@ -101,7 +91,11 @@ public sealed partial class ComposeWindow
 
     private bool AiWanted => _session.SettingBool("aiEnabled", false) && Capabilities().Contains("ai");
 
-    private void OnSettingsChanged() => DispatcherQueue.TryEnqueue(() => _ = UpdateAiAsync());
+    private void OnSettingsChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        UpdateSendArchive();
+        _ = UpdateAiAsync();
+    });
 
     /// <summary>Shows "Draft a reply with AI" when the Hub offers AI, the AI buttons setting is on, and this answers a conversation.</summary>
     private async Task UpdateAiAsync()
@@ -224,6 +218,7 @@ public sealed partial class ComposeWindow
         if (_includeOriginalAttachments) fields["includeOriginalAttachments"] = true;
         if (_inReplyToHeader is not null) fields["inReplyToHeader"] = _inReplyToHeader;
         if (_references is { Count: > 0 }) fields["referencesHeader"] = new JsonArray(_references.Select(r => (JsonNode)r).ToArray());
+        AddReceiptField(fields);
         var copy = new JsonObject
         {
             ["v"] = 1,
@@ -273,6 +268,7 @@ public sealed partial class ComposeWindow
         _inReplyToHeader = (string?)f["inReplyToHeader"];
         _references = (f["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
         _includeOriginalAttachments = (bool?)f["includeOriginalAttachments"] == true;
+        ReadReceiptFrom(f);
         _attachments.Clear();
         foreach (var u in (f["attachments"] as JsonArray ?? []).OfType<JsonObject>())
             _attachments.Add(new Upload((string?)u["id"] ?? "", (string?)u["filename"] ?? "", (string?)u["contentType"] ?? "", (long?)u["size"] ?? 0, (string?)u["contentId"]));

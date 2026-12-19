@@ -55,7 +55,7 @@ public sealed class SettingsContext
     public bool IsAdmin => State.User?.Role == "admin";
     /// <summary>The app talks to this device's own mail engine (it gets mail itself; the Hub may be away).</summary>
     public bool IsEngine => State.Hub?.Mode == "engine";
-    public bool Has(string capability) => State.Hub?.Capabilities.Contains(capability) ?? false;
+    public bool Has(string capability) => Session.Has(capability);
     /// <summary>The Hub's web address (engine mode: the Hub this device belongs to), or null.</summary>
     public string? HubUrl => State.Hub?.HubUrl ?? State.Hub?.PublicUrl;
     public string? HubHost => Uri.TryCreate(HubUrl, UriKind.Absolute, out var u) ? u.Host : null;

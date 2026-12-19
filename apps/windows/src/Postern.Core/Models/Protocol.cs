@@ -147,6 +147,12 @@ public sealed record Mailbox
     public ServerConfig? Imap { get; init; }
     public ServerConfig? Smtp { get; init; }
     public string? Username { get; init; }
+    /// <summary>Optional provider features (contacts, cloud files, shared mailboxes): what is offered and what is allowed. Null on older Hubs.</summary>
+    public MailboxExtras? Extras { get; init; }
+    /// <summary>Provider address book state, when "contacts" is granted.</summary>
+    public MailboxContactsState? Contacts { get; init; }
+    /// <summary>A Microsoft shared or delegated mailbox: the id of the mailbox whose sign-in opens it.</summary>
+    public string? SharedVia { get; init; }
 }
 
 public sealed record Space
@@ -304,6 +310,10 @@ public sealed record Message
     public CalendarInvite? Invite { get; init; }
     /// <summary>"available" | "fetchable" | "unavailable".</summary>
     public string BodyState { get; init; } = "";
+    /// <summary>Emoji reactions to this message (capability "reactions").</summary>
+    public List<MessageReaction>? Reactions { get; init; }
+    /// <summary>This message is itself a reaction to another one: shown as a chip on that one, not as a card.</summary>
+    public bool? IsReaction { get; init; }
 }
 
 public sealed record MessageBody
@@ -315,6 +325,8 @@ public sealed record MessageBody
     /// <summary>"none" | "blocked" | "loaded".</summary>
     public string RemoteContent { get; init; } = "";
     public int TrackersBlocked { get; init; }
+    /// <summary>The sender asked for a read receipt (capability "readReceipts"); "pending" shows "Send receipt" / "Don't send".</summary>
+    public ReadReceiptInfo? ReadReceipt { get; init; }
 }
 
 public sealed record ThreadDetail

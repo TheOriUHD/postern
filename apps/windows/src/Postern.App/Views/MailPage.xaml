@@ -525,6 +525,11 @@
                       ContainerContentChanging="OnThreadContainerChanging"
                       AutomationProperties.AutomationId="ThreadList"
                       x:Uid="MailPage_ThreadList">
+                <!-- "No reply yet" (capability nudges, unfiltered Inbox): built in code. -->
+                <ListView.Header>
+                    <StackPanel x:Name="NudgesHost" Visibility="Collapsed" Margin="4,0,4,6" Padding="0,2,0,4" CornerRadius="6"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}" AutomationProperties.AutomationId="Nudges" />
+                </ListView.Header>
                 <ListView.Resources>
                     <!-- The only disabled items here are the section headers: full strength, not greyed. -->
                     <x:Double x:Key="ListViewItemDisabledThemeOpacity">1</x:Double>
@@ -699,6 +704,11 @@
                                     x:Uid="MailPage_MsgReply" AutomationProperties.AutomationId="MsgReply">
                                 <FontIcon Glyph="&#xE8CA;" FontSize="14" />
                             </Button>
+                            <!-- React (capability reactions; not for list mail or your own): a palette of six emoji. -->
+                            <Button x:Name="MsgReact" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Padding="6"
+                                    AutomationProperties.AutomationId="MsgReact">
+                                <FontIcon Glyph="&#xE76E;" FontSize="14" />
+                            </Button>
                             <Button x:Name="MsgMore" Background="Transparent" BorderThickness="0" Padding="6" Click="OnMessageMore"
                                     x:Uid="MailPage_MsgMore" AutomationProperties.AutomationId="MsgMore">
                                 <FontIcon Glyph="&#xE712;" FontSize="14" />
@@ -706,6 +716,8 @@
                         </StackPanel>
                     </Grid>
                     <InfoBar x:Name="WarningBar" Severity="Warning" IsClosable="False" IsOpen="False" />
+                    <!-- "{sender} asked for a read receipt." Send receipt / Don't send (never automatic). -->
+                    <InfoBar x:Name="ReceiptBar" Severity="Informational" IsClosable="False" IsOpen="False" AutomationProperties.AutomationId="ReceiptBar" />
                     <!-- One quiet line, like Outlook's "some content has been blocked" (an InfoBar here was two rows tall
                          and, inside the reading pane, picked up light-theme brushes in dark mode). -->
                     <Border x:Name="ImagesBar" Visibility="Collapsed" CornerRadius="6" Padding="12,4,4,4" BorderThickness="1"
@@ -775,6 +787,8 @@
                             </ListView.ItemContainerStyle>
                         </ListView>
                     </Grid>
+                    <!-- Reactions to this message ("👍 2"), from reaction mails and Outlook. -->
+                    <StackPanel x:Name="ReactionChips" Orientation="Horizontal" Spacing="6" Visibility="Collapsed" AutomationProperties.AutomationId="ReactionChips" />
                 </StackPanel>
 
                 <!-- Replies on their way (web SendingReplies). -->
