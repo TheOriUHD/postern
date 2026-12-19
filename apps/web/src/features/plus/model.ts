@@ -56,7 +56,7 @@ export function plusStatusText(s: Pick<PlusStatus, "status" | "trialEndsAt" | "p
       return t("Payment due");
     case "canceled": {
       const d = plusDate(s.periodEndsAt);
-      return d ? t("Ends on {date}", { date: d }) : t("Canceled");
+      return d ? t("Ends on {date}", { date: d }) : t("Plan canceled");
     }
     case "read_only":
       return t("Read-only");

@@ -2,7 +2,7 @@ import { ApiError, type ApiClient } from "@postern/core";
 import type { HubInfo, PlusDeleteAccountRequest, PlusStatus } from "@postern/protocol";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * Postern+ in the web app: when the sign-in page offers "Continue with Postern+", what the
@@ -17,7 +17,7 @@ import { loadPlusStatus, PlusAccountSection, resetPlusStatusForTests } from "../
 import { PlusSignInButton } from "../src/features/plus/PlusSignIn";
 import { PlusWordmark } from "../src/features/plus/PlusWordmark";
 import { plusDate, plusDeleteNext, plusDeletePageUrl, plusLoginAction, plusRows, plusStatusText, type PlusDeleteStep } from "../src/features/plus/model";
-import { setLocale, t } from "../src/lib/i18n";
+import { loadCatalog, setLocale, t } from "../src/lib/i18n";
 
 const PORTAL = "https://plus.posternmail.app";
 const auth = (oidc: { name: string } | null): HubInfo["auth"] => ({ password: true, passkeys: false, oidc, registration: "closed" });
@@ -27,6 +27,8 @@ afterEach(() => {
   setLocale("en");
   resetPlusStatusForTests();
 });
+
+beforeAll(() => loadCatalog("de"));
 
 describe("Continue with Postern+ on the sign-in page", () => {
   it("isn't offered by a self-hosted Hub", () => {
@@ -76,7 +78,7 @@ describe("the account section", () => {
     expect(plusStatusText(status({ status: "active", periodEndsAt: "2027-02-01T00:00:00Z" }))).toBe(`Active, renews on ${d("2027-02-01T00:00:00Z")}`);
     expect(plusStatusText(status({ status: "past_due" }))).toBe("Payment due");
     expect(plusStatusText(status({ status: "canceled", periodEndsAt: "2027-02-01T00:00:00Z" }))).toBe(`Ends on ${d("2027-02-01T00:00:00Z")}`);
-    expect(plusStatusText(status({ status: "canceled" }))).toBe("Canceled");
+    expect(plusStatusText(status({ status: "canceled" }))).toBe("Plan canceled");
     expect(plusStatusText(status({ status: "read_only" }))).toBe("Read-only");
     expect(d("2027-02-01T12:00:00Z")).toContain("2027");
     expect(plusDate("not a date")).toBeNull();
