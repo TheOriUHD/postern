@@ -106,14 +106,14 @@
 .rules-cols svg { color: var(--brand); margin-top: 3px; grid-row: span 2; }
 .rules .actions { gap: 22px; }
 .platform-list ul { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill,minmax(250px,1fr)); gap: 18px; }
-.platform-list li { border: 1px solid var(--line); background: var(--raised); border-radius: 20px; padding: 22px 22px 24px; box-shadow: var(--shadow); }
+.platform-list li { border: 1px solid var(--line); background: var(--raised); border-radius: 20px; padding: 22px 22px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .platform-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .platform-head svg { color: var(--brand); }
 .platform-head h3 { font-size: 1.15rem; }
-.status { margin-left: auto; font-size: .78rem; font-weight: 560; padding: 3px 10px; border-radius: var(--pill); color: var(--muted); background: var(--soft); letter-spacing: -.01em; }
+.status { align-self: flex-start; margin-top: auto; font-size: .78rem; font-weight: 560; padding: 3px 10px; border-radius: var(--pill); color: var(--muted); background: var(--soft); letter-spacing: -.01em; }
 .status.ready { color: var(--brand); background: var(--wash); }
 .status.ready:hover { text-decoration: underline; }
-.platform-list p { margin-top: 12px; font-size: .95rem; }
+.platform-list p { margin-block: 12px 18px; font-size: .95rem; }
 .gate { display: grid; grid-template-columns: 1fr minmax(160px,.7fr) 1fr; gap: 20px; align-items: center; margin-top: 44px; }
 .gate-side { background: var(--soft); border-radius: var(--panel); padding: 26px 28px; }
 .gate-side ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; color: var(--text); }

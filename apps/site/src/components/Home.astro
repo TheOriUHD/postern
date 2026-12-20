@@ -97,8 +97,9 @@ const providers = [
     </div>
     <ul>
       {t.apps.list.map(([icon, name, copy, label, href]) => <li>
-        <div class="platform-head"><Icon name={icon} size={24}/><h3>{name}</h3>{href ? <a class="status ready" href={href}>{label}</a> : <span class="status">{label}</span>}</div>
+        <div class="platform-head"><Icon name={icon} size={24}/><h3>{name}</h3></div>
         <p>{copy}</p>
+        {href ? <a class="status ready" href={href}>{label}</a> : <span class="status">{label}</span>}
       </li>)}
     </ul>
   </section>
