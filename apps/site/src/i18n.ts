@@ -86,7 +86,7 @@ const en = {
       allTitle: 'A real app on every screen',
       allLead: 'Not one website squeezed into six shapes. The Mac and Windows apps are native, the phone and watch apps are made for their screens, and they keep working when you are offline. Use Postern in place of Apple Mail, Outlook or Thunderbird.',
       list: [
-        ['brand-apple-filled', 'Mac', 'A native app for macOS 15 or later, on Apple silicon and Intel. Signed and notarized, and it updates itself.', 'Download', '/download/#macos'],
+        ['brand-apple-filled', 'Mac', 'A native app for macOS 15 or later, on Apple silicon and Intel. Signed and notarized, and it updates itself. Also on the Mac App Store.', 'Download', '/download/#macos'],
         ['brand-windows-filled', 'Windows', 'A native app for Windows 10 and 11, on x64 and ARM64. Installs without admin rights and updates itself.', 'Download', '/download/#windows'],
         ['brand-linux', 'Linux', 'The web app in a desktop window, as AppImage and .deb, with a tray icon and system notifications.', 'Download', '/download/#linux'],
         ['device-mobile', 'iPhone and iPad', 'Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading. Free on the App Store, for iOS and iPadOS 16.4 or later.', 'App Store', 'https://apps.apple.com/app/id6843372124'],
@@ -257,7 +257,7 @@ const de: typeof en = {
       allTitle: 'Eine echte App auf jedem Bildschirm',
       allLead: 'Nicht eine Website, in sechs Formen gepresst. Die Apps für Mac und Windows sind nativ, die für Smartphone und Watch sind für ihre Bildschirme gemacht, und sie funktionieren auch offline. Nutze Postern statt Apple Mail, Outlook oder Thunderbird.',
       list: [
-        ['brand-apple-filled', 'Mac', 'Eine native App für macOS 15 oder neuer, auf Apple Silicon und Intel. Signiert und notarisiert, und sie aktualisiert sich selbst.', 'Download', '/de/download/#macos'],
+        ['brand-apple-filled', 'Mac', 'Eine native App für macOS 15 oder neuer, auf Apple Silicon und Intel. Signiert und notarisiert, und sie aktualisiert sich selbst. Auch im Mac App Store.', 'Download', '/de/download/#macos'],
         ['brand-windows-filled', 'Windows', 'Eine native App für Windows 10 und 11, auf x64 und ARM64. Installiert sich ohne Adminrechte und aktualisiert sich selbst.', 'Download', '/de/download/#windows'],
         ['brand-linux', 'Linux', 'Die Web-App in einem Desktop-Fenster, als AppImage und .deb, mit Symbol im Infobereich und Systembenachrichtigungen.', 'Download', '/de/download/#linux'],
         ['device-mobile', 'iPhone und iPad', 'Push-Mitteilungen mit Archivieren und Als gelesen markieren, Wischgesten, Sperre mit Face ID und Lesen ohne Verbindung. Kostenlos im App Store, für iOS und iPadOS 16.4 oder neuer.', 'App Store', 'https://apps.apple.com/de/app/id6843372124'],

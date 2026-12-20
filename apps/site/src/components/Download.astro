@@ -31,6 +31,7 @@ const L = lang === 'de' ? {
   web1: 'Die ', web2: 'Web-App', web3: ' gehört zu deinem Hub. Öffne die Adresse des Hubs im Browser und melde dich an. Kein Download nötig.',
   plusH: 'Postern+ oder eigener Hub', plusT: 'Lieber keinen Server betreiben? Mit Postern+ hosten wir deinen Hub. Wähle in der App „Weiter mit Postern+“.', plusA: 'Mehr über Postern+',
   version: 'Version',
+  mas: 'Auch im Mac App Store', masUrl: 'https://apps.apple.com/de/app/id6843372124',
 } : {
   title: 'Download Postern', desc: 'Get Postern for Mac, Windows, Linux, iPhone, iPad and Apple Watch, and set up your own Hub.',
   h1: 'Download Postern', leadA: 'Free for your own mail, including work. You’ll need a ', hub: 'Postern Hub', leadB: ' to connect your apps.',
@@ -44,6 +45,7 @@ const L = lang === 'de' ? {
   web1: 'The ', web2: 'web app', web3: ' comes with your Hub. Open the Hub address in your browser and sign in. No download needed.',
   plusH: 'Postern+ or your own Hub', plusT: 'Rather not run a server? With Postern+ we host your Hub. Choose “Continue with Postern+” in any app.', plusA: 'About Postern+',
   version: 'Version',
+  mas: 'Also on the Mac App Store', masUrl: 'https://apps.apple.com/app/id6843372124',
 };
 if (lang === 'de') {
   const de: Record<string, [string, string[], string[]]> = {
@@ -82,6 +84,7 @@ if (lang === 'de') {
           <span class="button primary compact"><Icon name="download" size={17}/> {L.get}</span>
         </a>)}
       </div>
+      {id==='macos' && <p><a class="link" href={L.masUrl}><Icon name="brand-apple-filled" size={16}/> {L.mas}</a></p>}
       <details>
         <summary>{L.how} <Icon name="chevron-down" size={18}/></summary>
         <ol>{instructions.map(line => <li>{line}</li>)}</ol>

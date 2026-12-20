@@ -17,8 +17,8 @@ down. All three update themselves.
 
 Download them from [posternmail.app/download](https://posternmail.app/download/). The same
 files are on Postern's download server, `https://updates.posternmail.app`, and attached to each
-[release on GitHub](https://github.com/TheOriUHD/postern/releases). There is no Mac App Store
-version yet.
+[release on GitHub](https://github.com/TheOriUHD/postern/releases). The Mac app is also
+[on the Mac App Store](https://apps.apple.com/app/id6843372124), which updates it there.
 
 ## Mac
 

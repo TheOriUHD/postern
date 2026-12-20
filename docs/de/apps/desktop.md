@@ -13,7 +13,7 @@ Postern hat für jedes System eine Desktop-App. Jede ist ein vollwertiger Mail-C
 | [Windows](#windows) | Eine native App (WinUI 3), pro Nutzer installiert. Das Installationsprogramm ist noch nicht code-signiert. | Windows 10 Version 1809 oder neuer oder Windows 11; x64 oder ARM64. |
 | [Linux](#linux) | Die Web-App in einem Desktop-Fenster (Electron), mit eigener Mail-Engine, Tray-Symbol, Benachrichtigungen und einem `mailto:`-Handler. | Ein `.deb` für Debian und Ubuntu oder ein AppImage für jede Distribution; x86-64 oder ARM64. |
 
-Lade sie von [posternmail.app/download](https://posternmail.app/download/) herunter. Dieselben Dateien liegen auf dem Download-Server von Postern, `https://updates.posternmail.app`, und hängen an jedem [Release auf GitHub](https://github.com/TheOriUHD/postern/releases). Eine Version für den Mac App Store gibt es noch nicht.
+Lade sie von [posternmail.app/download](https://posternmail.app/download/) herunter. Dieselben Dateien liegen auf dem Download-Server von Postern, `https://updates.posternmail.app`, und hängen an jedem [Release auf GitHub](https://github.com/TheOriUHD/postern/releases). Die Mac-App gibt es auch [im Mac App Store](https://apps.apple.com/de/app/id6843372124), der sie dann aktualisiert.
 
 ## Mac
 
