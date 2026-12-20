@@ -67,7 +67,8 @@ struct FormatBar: View {
             .padding(.horizontal, 6)
         }
         .padding(.vertical, 6)
-        .background(.bar)
+        // Only down to the bottom edge: on the iPhone Duo the side buttons sit in the right-hand safe area and the bar must stop at them.
+        .background(.bar, ignoresSafeAreaEdges: .bottom)
     }
 }
 
