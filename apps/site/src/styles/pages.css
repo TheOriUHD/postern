@@ -57,3 +57,4 @@
 }
 /* The invite section is centred as a whole: heading, text and buttons. */
 .plus #access .section-head { margin-inline: auto; text-align: center; }
+.options img.badge { height: 40px; width: auto; flex: none; }

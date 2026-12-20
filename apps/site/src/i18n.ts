@@ -55,7 +55,7 @@ const en = {
           ['Replies go out from the address the mail was sent to.', 'Split inbox for people, notifications and newsletters.', 'Unified Sent, Drafts, Archive and Starred.']],
         ['search', 'Search that knows where you are', 'Search all your mail at once, or only the mailbox or folder you have open. One click widens it again.',
           ['Narrow it down with from:, has:attachment or older_than:30d.', 'Filter by sender, date or attachments.']],
-        ['device-mobile', 'On iPhone, iPad and Android', 'The phone apps are built for the phone, not a website in a frame. Swipe to archive or snooze, archive straight from the notification, and keep reading and writing when you are offline.',
+        ['device-mobile', 'On iPhone and iPad', 'The phone apps are built for the phone, not a website in a frame. Swipe to archive or snooze, archive straight from the notification, and keep reading and writing when you are offline.',
           ['Add a phone by scanning a QR code on a device that is already signed in.']],
       ],
       tiles: [
@@ -82,7 +82,7 @@ const en = {
       lead: 'Start a draft on your phone and finish it at your desk. Desktop and mobile apps keep working offline.',
       macAlt: 'A work conversation in the Postern Mac app', macDarkAlt: 'Personal mail in Postern for Mac in dark mode',
       phoneAlt: 'Postern inbox on iPhone', watchAlt: 'Conversations on Apple Watch', guide: 'App guide',
-      platforms: ['Mac', 'Windows', 'Linux', 'iPhone & iPad', 'Apple Watch', 'Android', 'Web'],
+      platforms: ['Mac', 'Windows', 'Linux', 'iPhone & iPad', 'Apple Watch', 'Web'],
       allTitle: 'A real app on every screen',
       allLead: 'Not one website squeezed into six shapes. The Mac and Windows apps are native, the phone and watch apps are made for their screens, and they keep working when you are offline. Use Postern in place of Apple Mail, Outlook or Thunderbird.',
       list: [
@@ -91,15 +91,15 @@ const en = {
         ['brand-linux', 'Linux', 'The web app in a desktop window, as AppImage and .deb, with a tray icon and system notifications.', 'Download', '/download/#linux'],
         ['device-mobile', 'iPhone and iPad', 'Push notifications with Archive and Mark as Read, swipe actions, Face ID lock and offline reading. Free on the App Store, for iOS and iPadOS 16.4 or later.', 'App Store', 'https://apps.apple.com/app/id6843372124'],
         ['device-watch', 'Apple Watch', 'A companion to the iPhone app. Read your inbox, reply by dictation or a quick reply, archive and snooze.', 'Comes with the iPhone app', ''],
-        ['brand-android', 'Android', 'The same app as on iPhone, built for Android. Build it from source for now.', 'Beta', ''],
         ['world', 'Web', 'Built into your Hub. Open its address in any browser and sign in. Installs as a web app too.', 'Included', ''],
       ],
+      androidNote: ['Android is experimental and you build it yourself. Nobody has tested it on a real phone yet. If you have one and want to help, we’d be glad.', 'How to build and test it'],
     },
     hub: {
       title: 'A small server of your own',
       lead: 'The Hub is one program on a machine that stays on. It connects to your mailboxes, and your apps connect to it.',
       from: ['Your mailboxes', ['Gmail and Google Workspace', 'Microsoft 365 and Outlook.com', 'iCloud, Yahoo and Fastmail', 'Any IMAP server']],
-      to: ['Your apps', ['iPhone, iPad and Android', 'Mac, Windows and Linux', 'Web']],
+      to: ['Your apps', ['iPhone and iPad', 'Mac, Windows and Linux', 'Web']],
       cols: [
         ['Runs on almost anything', 'A home server, a NAS, a Raspberry Pi or a small VPS. It needs no open ports and no domain.'],
         ['Works when the Hub is away', 'Desktop and phone apps are full mail clients. They keep reading and sending, then sync when the Hub is back.'],
@@ -226,7 +226,7 @@ const de: typeof en = {
           ['Antworten gehen von der Adresse raus, an die die E-Mail ging.', 'Aufgeteilter Posteingang für Menschen, Benachrichtigungen und Newsletter.', 'Gemeinsame Ordner für Gesendet, Entwürfe, Archiv und Markiert.']],
         ['search', 'Eine Suche, die weiß, wo du bist', 'Durchsuche all deine Mail auf einmal oder nur das Postfach oder den Ordner, den du gerade offen hast. Ein Klick, und sie sucht wieder überall.',
           ['Grenze sie mit from:, has:attachment oder older_than:30d ein.', 'Filtere nach Absender, Datum oder Anhängen.']],
-        ['device-mobile', 'Auf iPhone, iPad und Android', 'Die Smartphone-Apps sind fürs Smartphone gebaut, keine Website im Rahmen. Wisch zum Archivieren oder Zurückstellen, archiviere direkt aus der Mitteilung und lies und schreib weiter, auch ohne Verbindung.',
+        ['device-mobile', 'Auf iPhone und iPad', 'Die Smartphone-Apps sind fürs Smartphone gebaut, keine Website im Rahmen. Wisch zum Archivieren oder Zurückstellen, archiviere direkt aus der Mitteilung und lies und schreib weiter, auch ohne Verbindung.',
           ['Ein Smartphone fügst du hinzu, indem du einen QR-Code auf einem Gerät scannst, das schon angemeldet ist.']],
       ],
       tiles: [
@@ -253,7 +253,7 @@ const de: typeof en = {
       lead: 'Fang einen Entwurf auf dem Smartphone an und schreib ihn am Schreibtisch zu Ende. Desktop- und Smartphone-Apps funktionieren auch offline.',
       macAlt: 'Eine Arbeitsunterhaltung in der Postern-App für Mac', macDarkAlt: 'Private Mail in Postern für Mac im dunklen Design',
       phoneAlt: 'Postern-Posteingang auf dem iPhone', watchAlt: 'Unterhaltungen auf der Apple Watch', guide: 'Über die Apps',
-      platforms: ['Mac', 'Windows', 'Linux', 'iPhone & iPad', 'Apple Watch', 'Android', 'Web'],
+      platforms: ['Mac', 'Windows', 'Linux', 'iPhone & iPad', 'Apple Watch', 'Web'],
       allTitle: 'Eine echte App auf jedem Bildschirm',
       allLead: 'Nicht eine Website, in sechs Formen gepresst. Die Apps für Mac und Windows sind nativ, die für Smartphone und Watch sind für ihre Bildschirme gemacht, und sie funktionieren auch offline. Nutze Postern statt Apple Mail, Outlook oder Thunderbird.',
       list: [
@@ -262,15 +262,15 @@ const de: typeof en = {
         ['brand-linux', 'Linux', 'Die Web-App in einem Desktop-Fenster, als AppImage und .deb, mit Symbol im Infobereich und Systembenachrichtigungen.', 'Download', '/de/download/#linux'],
         ['device-mobile', 'iPhone und iPad', 'Push-Mitteilungen mit Archivieren und Als gelesen markieren, Wischgesten, Sperre mit Face ID und Lesen ohne Verbindung. Kostenlos im App Store, für iOS und iPadOS 16.4 oder neuer.', 'App Store', 'https://apps.apple.com/de/app/id6843372124'],
         ['device-watch', 'Apple Watch', 'Eine Begleit-App zur iPhone-App. Lies deinen Posteingang, antworte per Diktat oder mit einer Kurzantwort, archiviere und stell zurück.', 'Kommt mit der iPhone-App', ''],
-        ['brand-android', 'Android', 'Dieselbe App wie auf dem iPhone, gebaut für Android. Vorerst baust du sie selbst aus dem Quellcode.', 'Beta', ''],
         ['world', 'Web', 'In deinen Hub eingebaut. Öffne seine Adresse in einem beliebigen Browser und melde dich an. Lässt sich auch als Web-App installieren.', 'Inklusive', ''],
       ],
+      androidNote: ['Android ist experimental, und du baust die App selbst. Auf einem echten Handy hat sie noch niemand getestet. Wenn du eins hast und helfen möchtest, freuen wir uns.', 'So baust und testest du sie'],
     },
     hub: {
       title: 'Ein kleiner Server, der dir gehört',
       lead: 'Der Hub ist ein einzelnes Programm auf einem Rechner, der eingeschaltet bleibt. Er verbindet sich mit deinen Postfächern, und deine Apps verbinden sich mit ihm.',
       from: ['Deine Postfächer', ['Gmail und Google Workspace', 'Microsoft 365 und Outlook.com', 'iCloud, Yahoo und Fastmail', 'Jeder IMAP-Server']],
-      to: ['Deine Apps', ['iPhone, iPad und Android', 'Mac, Windows und Linux', 'Web']],
+      to: ['Deine Apps', ['iPhone und iPad', 'Mac, Windows und Linux', 'Web']],
       cols: [
         ['Läuft auf fast allem', 'Ein Heimserver, ein NAS, ein Raspberry Pi oder ein kleiner VPS. Er braucht keine offenen Ports und keine Domain.'],
         ['Funktioniert auch ohne Hub', 'Desktop- und Smartphone-Apps sind vollwertige Mail-Clients. Sie lesen und senden weiter und synchronisieren, sobald der Hub wieder da ist.'],

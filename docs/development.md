@@ -75,7 +75,7 @@ postern/
 │  ├─ desktop/              @postern/desktop: the Electron app, the Linux app
 │  ├─ mac/                  the native Mac app (SwiftUI, Xcode project from XcodeGen)
 │  ├─ windows/              the native Windows app (WinUI 3, C#, .NET 10)
-│  ├─ mobile/               @postern/mobile: the Expo app for iOS and Android
+│  ├─ mobile/               @postern/mobile: the Expo app, used for Android (experimental)
 │  └─ site/                 @postern/site: the website and these docs
 ├─ tests/e2e/               end-to-end tests against a real Hub and devmail
 ├─ deploy/                  Docker, Compose, systemd, Caddy, nginx, Traefik, cloudflared, Tailscale, install.sh

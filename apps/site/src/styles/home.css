@@ -142,3 +142,4 @@
   .gate-art::before { content: ''; position: absolute; inset: 0 50%; border-left: 1.6px dashed var(--brand); opacity: .6; }
   .plus-teaser { padding: 30px 22px; }
 }
+.platform-list .diy { max-width: 62ch; margin-top: 22px; font-size: .9rem; color: var(--muted); }

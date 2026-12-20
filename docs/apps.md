@@ -6,7 +6,7 @@ sidebar: Overview
 # Apps
 
 Postern has a web app, desktop apps for Mac, Windows and Linux, an app for iPhone and iPad
-with an Apple Watch companion, and an Android app. This page explains how they differ, what
+with an Apple Watch companion, and an experimental Android app. This page explains how they differ, what
 each one needs, and which settings belong to a single device.
 Every app signs in to your Hub and shows the same mailboxes, settings, rules, drafts and
 per-message state (snooze, pin, mute, follow-up).
@@ -18,7 +18,7 @@ per-message state (snooze, pin, mute, follow-up).
 | Windows | [Desktop apps](apps/desktop.md#windows) | [Download](https://posternmail.app/download/) the installer (x64 or ARM64). Native; the installer isn't code-signed yet. Updates itself. |
 | Linux | [Desktop apps](apps/desktop.md#linux) | [Download](https://posternmail.app/download/) the `.deb` or the AppImage (x86-64 or ARM64). Updates itself. |
 | iPhone, iPad, Apple Watch | [iOS app](apps/ios.md) | [The App Store](https://apps.apple.com/app/id6843372124). The Watch app comes with the iPhone app. |
-| Android | [Android app](apps/android.md) | Build it from source. There is no store listing. |
+| Android | [Android app](apps/android.md) | Experimental and untested on a real phone. Build it from source. |
 
 Two more pages cover what all apps share: [pairing a device](apps/pairing.md) with a QR code
 or a short code, and [working offline](apps/offline.md).

@@ -22,7 +22,7 @@ const providers = [
 <Site title={t.title} description={t.description} sky lang={lang}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify({
     '@context':'https://schema.org','@type':'SoftwareApplication', name:'Postern', url: 'https://posternmail.app/', description: t.description,
-    applicationCategory:'CommunicationApplication', operatingSystem:'Linux, Windows, macOS, iOS, iPadOS, watchOS, Android, Web',
+    applicationCategory:'CommunicationApplication', operatingSystem:'Linux, Windows, macOS, iOS, iPadOS, watchOS, Web',
     license:'https://polyformproject.org/licenses/noncommercial/1.0.0', isAccessibleForFree:true,
     downloadUrl:['https://posternmail.app/download/','https://apps.apple.com/app/id6843372124'],
     codeRepository:'https://github.com/TheOriUHD/postern', image:'https://posternmail.app/og.png',
@@ -102,6 +102,7 @@ const providers = [
         {href ? <a class="status ready" href={href}>{label}</a> : <span class="status">{label}</span>}
       </li>)}
     </ul>
+    <p class="diy">{t.apps.androidNote[0]} <a class="link" href={docs+'apps/android/'}>{t.apps.androidNote[1]} <Icon name="arrow-up-right" size={15}/></a></p>
   </section>
   <section id="hub" class="wrap section hub reveal" aria-labelledby="hub-title">
     <div class="more-head">

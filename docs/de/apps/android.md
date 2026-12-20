@@ -5,7 +5,7 @@ sidebar: Android-App
 
 # Android-App
 
-Postern für Android ist dieselbe App wie die [iOS-App](ios.md), gebaut aus demselben Quellcode. Diese Seite behandelt, was unter Android anders ist: wie du die App baust, was Benachrichtigungen brauchen und Androids Regeln für Hubs ohne HTTPS. Verbinden, App-Sperre, Wischaktionen und die Offline-Nutzung funktionieren wie auf der iOS-Seite beschrieben.
+Postern für Android ist **experimentell**. Es ist eine eigene App (Expo, in `apps/mobile`), nicht die native [iOS-App](ios.md), und auf einem echten Handy hat sie noch niemand getestet. Wenn du sie ausprobierst, [melde bitte, was geht und was nicht](https://github.com/TheOriUHD/postern/issues). Diese Seite behandelt, was unter Android anders ist: wie du die App baust, was Benachrichtigungen brauchen und Androids Regeln für Hubs ohne HTTPS. Verbinden, App-Sperre, Wischaktionen und die Offline-Nutzung funktionieren wie auf der iOS-Seite beschrieben.
 
 ## Status
 

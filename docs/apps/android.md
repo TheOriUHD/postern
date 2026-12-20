@@ -5,7 +5,9 @@ sidebar: Android app
 
 # Android app
 
-Postern for Android is the same app as the [iOS app](ios.md), built from the same source. This
+Postern for Android is **experimental**. It is a separate app (Expo, in `apps/mobile`), not the
+native [iOS app](ios.md), and nobody has tested it on a real phone yet. If you try it, please
+[report what works and what doesn't](https://github.com/TheOriUHD/postern/issues). This
 page covers what is different on Android: how to build it, what push notifications need, and
 Android's rules for Hubs without HTTPS. Connecting, App Lock, swipe actions and offline use
 work as described on the iOS page.

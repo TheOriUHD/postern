@@ -6,13 +6,13 @@
 
 **A fast mail client for people with many mailboxes, and a small server you run yourself.**
 
-You install the **Hub** on your own machine: a home server, a NAS, a Raspberry Pi or a VPS. You connect your mailboxes once. The web, macOS, Windows, Linux, iOS and Android apps sign in to *your* Hub and are set up the same way, always in sync.<br>
+You install the **Hub** on your own machine: a home server, a NAS, a Raspberry Pi or a VPS. You connect your mailboxes once. The web, macOS, Windows, Linux and iOS apps sign in to *your* Hub and are set up the same way, always in sync.<br>
 Your mail and your mailbox passwords never touch project infrastructure.
 
 <br>
 
 [![Status](https://img.shields.io/badge/status-beta-4A4A4A?style=flat-square&labelColor=1F1F1F)](#status)
-[![Platforms](https://img.shields.io/badge/apps-Web%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20iOS%20%C2%B7%20Android-4A4A4A?style=flat-square&labelColor=1F1F1F)](#connect-your-apps)
+[![Platforms](https://img.shields.io/badge/apps-Web%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20iOS-4A4A4A?style=flat-square&labelColor=1F1F1F)](#connect-your-apps)
 [![Self-hosted](https://img.shields.io/badge/self--hosted-Docker%20%C2%B7%20binary-4A4A4A?style=flat-square&labelColor=1F1F1F&logo=docker&logoColor=white)](#install)
 [![Providers](https://img.shields.io/badge/mail-Gmail%20%C2%B7%20Microsoft%20365%20%C2%B7%20IMAP%20%C2%B7%20JMAP-4A4A4A?style=flat-square&labelColor=1F1F1F)](#connect-your-mailboxes)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-4A4A4A?style=flat-square&labelColor=1F1F1F)](#license)
@@ -286,7 +286,7 @@ Step-by-step guides: [docs/reach.md](docs/reach.md).
 - **Web:** open your Hub's URL in a browser.
 - **Mac, Windows, Linux:** download the app from [posternmail.app/download](https://posternmail.app/download/), enter your Hub URL, sign in. The Mac app is native, signed and notarized (macOS 15 or later); the Windows app is native, with a per-user installer that is not code-signed yet; the Linux app comes as a `.deb` and an AppImage and can run a Hub on your computer if you have no server. All three update themselves. The Mac app is also [on the Mac App Store](https://apps.apple.com/app/id6843372124).
 - **iPhone, iPad and Apple Watch:** get Postern [from the App Store](https://apps.apple.com/app/id6843372124) (iOS and iPadOS 16.4 or later, watchOS 11 or later). Scan the pairing QR code shown in any signed-in app, or type your Hub URL and sign in through the browser. For notifications, set `POSTERN_RELAY_URL=https://relay.posternmail.app` on the Hub.
-- **Android:** built from source; there is no store listing, and the official relay doesn't push to Android.
+- **Android (experimental):** you build it from source, and nobody has tested it on a real phone yet. The official relay doesn't push to Android. [Help testing it](docs/apps/android.md) is very welcome.
 
 Details: [docs/apps.md](docs/apps.md).
 
@@ -331,7 +331,7 @@ cd hub && POSTERN_DEV=1 go run ./cmd/hub --data-dir ../data # the Hub on :8080
 pnpm --filter @postern/web dev                              # web app with hot reload
 ```
 
-The Hub and the push relay are Go. The web app is React and TypeScript; the Linux app is Electron around it; iOS and Android are Expo, sharing `packages/core` and `packages/protocol`. The Mac app is SwiftUI (`apps/mac`) and the Windows app WinUI 3 in C# (`apps/windows`); like the phone apps, they run the Hub's Go mail engine inside the app. See [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+The Hub and the push relay are Go. The web app is React and TypeScript; the Linux app is Electron around it; the iPhone, iPad and Apple Watch apps are SwiftUI (`apps/ios`, `apps/watch`), and the experimental Android app is Expo (`apps/mobile`), sharing `packages/core` and `packages/protocol`. The Mac app is SwiftUI (`apps/mac`) and the Windows app WinUI 3 in C# (`apps/windows`); like the phone apps, they run the Hub's Go mail engine inside the app. See [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br>
 
@@ -341,7 +341,8 @@ Beta (0.9.x), used daily by its author. What to expect today:
 
 - **Released:** the Hub (installer, Docker image, `.deb`, `.rpm`, archives), the Mac, Windows and Linux apps from [the download page](https://posternmail.app/download/), the iPhone, iPad and Apple Watch apps in the App Store, and the Mac app in the Mac App Store. The Hub and the apps update themselves. Release notes are on the [releases page](https://github.com/TheOriUHD/postern/releases).
 - **Works:** the Hub, the web app, the desktop apps, the iOS app, Gmail, Microsoft and IMAP mailboxes, push on iPhone and iPad through the official relay, rules.
-- **Less tested:** JMAP, Android, rules that send through Gmail and Microsoft (run them in Test mode first).
+- **Experimental:** the Android app, never run on a real phone.
+- **Less tested:** JMAP, rules that send through Gmail and Microsoft (run them in Test mode first).
 - **Not there yet:** a code-signed Windows installer, a Play Store listing, push on Android through the official relay.
 
 ## FAQ

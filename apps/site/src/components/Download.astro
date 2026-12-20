@@ -27,11 +27,11 @@ const L = lang === 'de' ? {
   m1: 'Scanne einen QR-Code auf einem angemeldeten Gerät. Lies offline, sperre deinen Posteingang mit Face ID oder archiviere E-Mails direkt aus der Mitteilung.',
   m2: 'Mit der Watch-App antwortest du per Diktat, archivierst und stellst zurück. Sie meldet sich über dein iPhone an.',
   store: 'Im App Store laden', storeUrl: 'https://apps.apple.com/de/app/id6843372124', req: 'iOS und iPadOS 16.4 oder neuer. watchOS 11 oder neuer.',
-  android1: 'Die Android-App ist in der Beta. Vorerst kannst du sie ', android2: 'aus dem Quellcode bauen', android3: '. Sie ist noch nicht bei Google Play.',
+  android1: 'Android ist experimental: Auf einem echten Handy hat die App noch niemand getestet. Du kannst sie ', android2: 'selbst bauen', android3: '. Rückmeldungen von Testern sind sehr willkommen.',
   web1: 'Die ', web2: 'Web-App', web3: ' gehört zu deinem Hub. Öffne die Adresse des Hubs im Browser und melde dich an. Kein Download nötig.',
   plusH: 'Postern+ oder eigener Hub', plusT: 'Lieber keinen Server betreiben? Mit Postern+ hosten wir deinen Hub. Wähle in der App „Weiter mit Postern+“.', plusA: 'Mehr über Postern+',
   version: 'Version',
-  mas: 'Auch im Mac App Store', masUrl: 'https://apps.apple.com/de/app/id6843372124',
+  mas: 'Im Mac App Store laden', masNote: 'Updates kommen aus dem App Store', masUrl: 'https://apps.apple.com/de/app/id6843372124',
 } : {
   title: 'Download Postern', desc: 'Get Postern for Mac, Windows, Linux, iPhone, iPad and Apple Watch, and set up your own Hub.',
   h1: 'Download Postern', leadA: 'Free for your own mail, including work. You’ll need a ', hub: 'Postern Hub', leadB: ' to connect your apps.',
@@ -41,11 +41,11 @@ const L = lang === 'de' ? {
   m1: 'Scan a QR code from a signed-in device. Read offline, lock your inbox with Face ID or archive mail straight from a notification.',
   m2: 'The companion Watch app lets you reply by dictation, archive and snooze. It signs in through your iPhone.',
   store: 'Download on the App Store', storeUrl: 'https://apps.apple.com/app/id6843372124', req: 'iOS and iPadOS 16.4 or later. watchOS 11 or later.',
-  android1: 'The Android app is in beta. For now, you can ', android2: 'build it from source', android3: '. It’s not on Google Play yet.',
+  android1: 'Android is experimental: nobody has tested the app on a real phone yet. You can ', android2: 'build it yourself', android3: '. Reports from testers are very welcome.',
   web1: 'The ', web2: 'web app', web3: ' comes with your Hub. Open the Hub address in your browser and sign in. No download needed.',
   plusH: 'Postern+ or your own Hub', plusT: 'Rather not run a server? With Postern+ we host your Hub. Choose “Continue with Postern+” in any app.', plusA: 'About Postern+',
   version: 'Version',
-  mas: 'Also on the Mac App Store', masUrl: 'https://apps.apple.com/app/id6843372124',
+  mas: 'Download on the Mac App Store', masNote: 'Updates through the App Store', masUrl: 'https://apps.apple.com/app/id6843372124',
 };
 if (lang === 'de') {
   const de: Record<string, [string, string[], string[]]> = {
@@ -83,8 +83,11 @@ if (lang === 'de') {
           <span>{arch}<small>{type}<span class="size"></span></small></span>
           <span class="button primary compact"><Icon name="download" size={17}/> {L.get}</span>
         </a>)}
+        {id==='macos' && <a href={L.masUrl}>
+          <span>App Store<small>{L.masNote}</small></span>
+          <img class="badge" src={`/img/mac-app-store-${lang}.svg`} alt={L.mas} height="40"/>
+        </a>}
       </div>
-      {id==='macos' && <p><a class="link" href={L.masUrl}><Icon name="brand-apple-filled" size={16}/> {L.mas}</a></p>}
       <details>
         <summary>{L.how} <Icon name="chevron-down" size={18}/></summary>
         <ol>{instructions.map(line => <li>{line}</li>)}</ol>
@@ -108,7 +111,7 @@ if (lang === 'de') {
     </div>
   </section>
   <div class="wrap more-platforms">
-    <section id="android"><Icon name="brand-android" size={28}/><h2>Android</h2><p>{L.android1}<a href={docs+'development/'}>{L.android2}</a>{L.android3}</p></section>
+    <section id="android"><Icon name="brand-android" size={28}/><h2>Android</h2><p>{L.android1}<a href={docs+'apps/android/'}>{L.android2}</a>{L.android3}</p></section>
     <section id="web"><Icon name="world" size={28}/><h2>Web</h2><p>{L.web1}<a href={docs+'apps/'}>{L.web2}</a>{L.web3}</p></section>
   </div>
   <div class="wrap plus-choice">

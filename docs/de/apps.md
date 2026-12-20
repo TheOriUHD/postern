@@ -5,7 +5,7 @@ sidebar: Übersicht
 
 # Apps
 
-Postern gibt es als Web-App, als Desktop-Apps für Mac, Windows und Linux, als App für iPhone und iPad mit einer Apple-Watch-App und als Android-App. Diese Seite erklärt, wie sie sich unterscheiden, was jede braucht und welche Einstellungen nur für ein einzelnes Gerät gelten.
+Postern gibt es als Web-App, als Desktop-Apps für Mac, Windows und Linux, als App für iPhone und iPad mit einer Apple-Watch-App und als experimentelle Android-App. Diese Seite erklärt, wie sie sich unterscheiden, was jede braucht und welche Einstellungen nur für ein einzelnes Gerät gelten.
 Jede App meldet sich an deinem Hub an und zeigt dieselben Postfächer, Einstellungen, Regeln, Entwürfe und denselben Status pro Nachricht (Zurückstellen, Anheften, Stummschalten, Nachfassen).
 
 | App | Seite | So bekommst du sie |
@@ -15,7 +15,7 @@ Jede App meldet sich an deinem Hub an und zeigt dieselben Postfächer, Einstellu
 | Windows | [Desktop-Apps](apps/desktop.md#windows) | [Lade](https://posternmail.app/download/) das Installationsprogramm herunter (x64 oder ARM64). Native App; das Installationsprogramm ist noch nicht code-signiert. Aktualisiert sich selbst. |
 | Linux | [Desktop-Apps](apps/desktop.md#linux) | [Lade](https://posternmail.app/download/) das `.deb` oder das AppImage herunter (x86-64 oder ARM64). Aktualisiert sich selbst. |
 | iPhone, iPad, Apple Watch | [iOS-App](apps/ios.md) | [Im App Store](https://apps.apple.com/app/id6843372124). Die Watch-App kommt mit der iPhone-App. |
-| Android | [Android-App](apps/android.md) | Baue sie aus dem Quellcode. Es gibt keinen Store-Eintrag. |
+| Android | [Android-App](apps/android.md) | Experimentell und auf keinem echten Handy getestet. Baue sie aus dem Quellcode. |
 
 Zwei weitere Seiten behandeln, was alle Apps gemeinsam haben: das [Verbinden eines Geräts](apps/pairing.md) mit einem QR-Code oder einem kurzen Code und das [Arbeiten offline](apps/offline.md).
 
