@@ -57,6 +57,9 @@ InaccessiblePaths=-/run/dbus
 
 # Resource limits per customer.
 LimitNOFILE=16384
+# Keys are held in memory while a Hub is unlocked: never swap them to disk or dump them.
+MemorySwapMax=0
+LimitCORE=0
 TasksMax=512
 MemoryHigh=768M
 MemoryMax=1G

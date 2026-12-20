@@ -123,7 +123,7 @@ const en = {
       title: 'Rather not run a server? We’ll run your Hub.',
       text: 'Postern+ is the same Postern, hosted by us. It is an invite-only beta: with an access code you sign up in your browser, add your mailboxes once, and use every app. Your mail is sealed with an encryption password only you know.',
       about: 'About Postern+', signup: 'Sign up with an access code', beta: 'Invite-only beta',
-      points: ['No server to set up, reach or update.', 'Zero-access encryption: we can’t read your mail.', 'Free during the beta. You need an access code.', 'Move to your own Hub any time.'],
+      points: ['No server to set up, reach or update.', 'Stored data is encrypted with a password only you know.', 'Free during the beta. You need an access code.', 'Move to your own Hub any time.'],
     },
     install: {
       title: 'Install the Hub',
@@ -149,7 +149,7 @@ const en = {
     closing: { title: 'Bring your inboxes together.', setup: 'Setup guide' },
   },
   demo: {
-    label: 'Interactive Postern preview with sample mail', caption: 'Interactive preview with sample mail', reset: 'Reset', resetTitle: 'Reset preview', resetDone: 'Sample inbox reset',
+    label: 'Interactive Postern preview with sample mail', caption: 'Try it: this inbox is interactive, with sample mail', reset: 'Reset', resetTitle: 'Reset preview', resetDone: 'Sample inbox reset',
     sidebarLabel: 'Sample mailboxes', hideSide: 'Hide sidebar', showSide: 'Show sidebar',
     views: ['Inbox', 'Starred', 'Snoozed', 'Follow-Ups', 'Drafts', 'Sent', 'Archive', 'All Mail', 'Junk', 'Trash', 'Subscriptions', 'Attachments'],
     mailboxes: 'Mailboxes', unread: 'unread', unreadOnly: 'Show unread only', allAccounts: 'All Accounts', accountMenu: 'Show one account', today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier This Week',
@@ -294,7 +294,7 @@ const de: typeof en = {
       title: 'Keine Lust auf einen eigenen Server? Wir betreiben deinen Hub.',
       text: 'Postern+ ist dasselbe Postern, von uns gehostet. Es ist eine Beta nur mit Einladung: Mit einem Zugangscode registrierst du dich im Browser, fügst deine Postfächer einmal hinzu und nutzt jede App. Deine Mail ist mit einem Verschlüsselungspasswort versiegelt, das nur du kennst.',
       about: 'Mehr über Postern+', signup: 'Mit Zugangscode registrieren', beta: 'Beta mit Einladung',
-      points: ['Kein Server zum Einrichten, Erreichen oder Aktualisieren.', 'Zero-Access-Verschlüsselung: Wir können deine Mail nicht lesen.', 'Während der Beta kostenlos. Du brauchst einen Zugangscode.', 'Jederzeit zum eigenen Hub wechseln.'],
+      points: ['Kein Server zum Einrichten, Erreichen oder Aktualisieren.', 'Gespeicherte Daten sind mit einem Passwort verschlüsselt, das nur du kennst.', 'Während der Beta kostenlos. Du brauchst einen Zugangscode.', 'Jederzeit zum eigenen Hub wechseln.'],
     },
     install: {
       title: 'Hub installieren',
@@ -320,7 +320,7 @@ const de: typeof en = {
     closing: { title: 'Füg deine Postfächer zusammen.', setup: 'Zur Anleitung' },
   },
   demo: {
-    label: 'Interaktive Postern-Vorschau mit Beispielmails', caption: 'Interaktive Vorschau mit Beispielmails', reset: 'Zurücksetzen', resetTitle: 'Vorschau zurücksetzen', resetDone: 'Beispiel-Posteingang zurückgesetzt',
+    label: 'Interaktive Postern-Vorschau mit Beispielmails', caption: 'Probier es aus: Dieser Posteingang ist interaktiv, mit Beispielmails', reset: 'Zurücksetzen', resetTitle: 'Vorschau zurücksetzen', resetDone: 'Beispiel-Posteingang zurückgesetzt',
     sidebarLabel: 'Beispiel-Postfächer', hideSide: 'Seitenleiste ausblenden', showSide: 'Seitenleiste einblenden',
     views: ['Posteingang', 'Markiert', 'Zurückgestellt', 'Nachfassen', 'Entwürfe', 'Gesendet', 'Archiv', 'Alle E-Mails', 'Spam', 'Papierkorb', 'Abonnements', 'Anhänge'],
     mailboxes: 'Postfächer', unread: 'ungelesen', unreadOnly: 'Nur Ungelesene zeigen', allAccounts: 'Alle Konten', accountMenu: 'Ein Konto zeigen', today: 'Heute', yesterday: 'Gestern', earlier: 'Weiter zurück diese Woche',

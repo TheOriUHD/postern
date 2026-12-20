@@ -41,6 +41,9 @@ UMask=0027
 ReadWritePaths=/etc/postern-plus/hubs
 
 # ── Hardening ───────────────────────────────────────────────────────────────
+# Keys are held in memory while a Hub is unlocked: never swap them to disk or dump them.
+MemorySwapMax=0
+LimitCORE=0
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

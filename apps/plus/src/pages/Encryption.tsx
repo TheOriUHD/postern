@@ -25,7 +25,7 @@ export function EncryptionPage() {
   const [mode, setMode] = useState<"idle" | "change" | "recover">("idle");
   const [notice, setNotice] = useState<string | null>(null);
 
-  const header = <PageHeader title={t("Encryption")} description={t("Zero-access encryption keeps your Hub's data readable only with your encryption password.")} />;
+  const header = <PageHeader title={t("Encryption")} description={t("Your Hub's stored data is encrypted. Only your encryption password or recovery key opens it.")} />;
 
   if (!hub) {
     return (

@@ -109,6 +109,10 @@ Die Verschlüsselung im Ruhezustand schützt also eine Kopie der Festplatte, ein
 einen gestohlenen Datenordner ohne Schlüssel. Sie schützt nicht vor jemandem mit Root-Zugriff
 auf dem laufenden Rechner.
 
+Bei Postern+ dürfen die Dienste, die deinen Entsperrschlüssel verarbeiten, keinen Swap nutzen
+und schreiben keine Speicherabbilder. So landet der Schlüssel nicht aus dem Arbeitsspeicher auf
+der Festplatte des Servers.
+
 ## Einen Nutzer löschen
 
 Wenn du einen Nutzer löschst (der Nutzer selbst unter **Einstellungen → Konto → Konto löschen**

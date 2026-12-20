@@ -107,6 +107,9 @@ receives them.
 So encryption at rest protects a copy of the disk, a backup or a stolen key-less data folder.
 It does not protect against someone with root access on the running machine.
 
+On Postern+, the services that handle your unlock key may not use swap and do not write core
+dumps, so the key is not written to the server's disk from memory.
+
 ## Deleting a user
 
 Deleting a user (by the user under **Settings → Account → Delete account**, or by an admin)

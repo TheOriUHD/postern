@@ -130,6 +130,9 @@ Environment=PLUS_HOST=${plus_host}
 Environment=HUB_DOMAIN=${hub_domain}
 Environment=WEBMAIL_HOST=${webmail_host}
 Environment=ACME_EMAIL=${acme_email}
+# Caddy passes unlock requests on, so the same applies to it.
+MemorySwapMax=0
+LimitCORE=0
 CONF
 systemctl daemon-reload
 for u in postern-plus.service postern-hub@.service; do

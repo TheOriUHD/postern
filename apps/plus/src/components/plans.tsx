@@ -35,7 +35,7 @@ export function planFeatures(p: Plan): string[] {
     t("Up to {n} mailboxes", { n: p.mailboxes }),
     t("{n} GB of storage", { n: p.storageGb }),
     t("Apps for iPhone, iPad, Mac, Windows, Android and the web"),
-    t("Zero-access encryption"),
+    t("Encrypted with your own password"),
   ];
 }
 

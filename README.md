@@ -151,7 +151,7 @@ More in [docs/rules.md](docs/rules.md).
 - **Push notifications** with sender, subject and preview, the sender's photo from your contacts or the company's icon, and Archive and Mark as read buttons.
 - **Works without the Hub**: the app keeps its own copy of your mail, still sends when the Hub is unreachable, and syncs when it is back.
 - **Contact photos** from the phone's own contacts. They never leave the device.
-- Push goes through a small **relay** you run yourself. With previews on (the default) it passes on sender, subject and the first line; turn previews off and it carries no mail content.
+- Push goes through a small **relay**: the official one for the App Store app, or one you run yourself. With previews on (the default) it passes on sender, subject and the first line; turn previews off and it carries no mail content.
 
 </td>
 </tr>
@@ -170,10 +170,14 @@ More in [docs/rules.md](docs/rules.md).
 ## What Postern won't do
 
 - **Host your mail.** It is a client. You need a mailbox at a provider or on your own mail server.
-- **Run as a service for you.** There is no hosted Postern. You run the Hub.
 - **Work for commercial resale.** The license does not allow selling it or offering it as a hosted service. See [License](#license).
 
 <br>
+
+## Two ways to run it
+
+- **Your own Hub:** free, on your machine, with every feature.
+- **[Postern+](https://posternmail.app/plus/):** we run the same Hub for you. An invite-only beta, free for now.
 
 ## How it works
 
