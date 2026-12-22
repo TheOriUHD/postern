@@ -342,21 +342,19 @@ struct ComposeSheet: View {
                 Text("From").foregroundStyle(.secondary)
                 Menu {
                     ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
-                        Section(group.mailbox?.title ?? "") {
-                            ForEach(group.identities) { i in
-                                Button {
-                                    model.chooseIdentity(i.id)
-                                } label: {
-                                    if i.id == model.identityId {
-                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "checkmark")
-                                    } else if i.id == model.smartFromHint?.id {
-                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "lightbulb")
-                                    } else {
-                                        Text(i.name.isEmpty ? i.email : i.name)
-                                    }
-                                    // The menu's second line.
-                                    Text(i.id == model.smartFromHint?.id ? String(localized: "\(i.email) · Suggested") : i.isOnBehalf ? String(localized: "\(i.email) (on behalf)") : i.email)
+                        ForEach(group.identities) { i in
+                            Button {
+                                model.chooseIdentity(i.id)
+                            } label: {
+                                if i.id == model.identityId {
+                                    Label(i.name.isEmpty ? i.email : i.name, systemImage: "checkmark")
+                                } else if i.id == model.smartFromHint?.id {
+                                    Label(i.name.isEmpty ? i.email : i.name, systemImage: "lightbulb")
+                                } else {
+                                    Text(i.name.isEmpty ? i.email : i.name)
                                 }
+                                // The menu's second line.
+                                Text(i.id == model.smartFromHint?.id ? String(localized: "\(i.email) · Suggested") : i.isOnBehalf ? String(localized: "\(i.email) (on behalf)") : i.email)
                             }
                         }
                     }

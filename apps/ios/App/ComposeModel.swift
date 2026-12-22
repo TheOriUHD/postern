@@ -311,7 +311,7 @@ final class ComposeModel {
         return s
     }
 
-    /// The From menu: your addresses under their mailboxes.
+    /// The From menu: your addresses in mailbox order.
     var identitiesByMailbox: [(mailbox: Mailbox?, identities: [Identity])] {
         var out: [(Mailbox?, [Identity])] = []
         for mb in store.mailboxes {

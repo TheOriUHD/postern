@@ -687,15 +687,10 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
                 </button>
               </MenuTrigger>
               <MenuContent>
-                {[...byMailbox.entries()].map(([mbId, list]) => (
-                  <div key={mbId}>
-                    <MenuLabel>{mailboxes.get(mbId)?.email ?? ""}</MenuLabel>
-                    {list.map((i) => (
-                      <MenuItem key={i.id} icon={<span className="dot" style={{ "--dot": mailboxes.get(i.mailboxId)?.color ?? "var(--muted)" } as React.CSSProperties} />} onSelect={() => session.switchIdentity(i.id)} right={v.smartFrom === i.id ? t("suggested") : undefined}>
-                        {identityLabel(i)}
-                      </MenuItem>
-                    ))}
-                  </div>
+                {[...byMailbox.values()].flat().map((i) => (
+                  <MenuItem key={i.id} icon={<span className="dot" style={{ "--dot": mailboxes.get(i.mailboxId)?.color ?? "var(--muted)" } as React.CSSProperties} />} onSelect={() => session.switchIdentity(i.id)} right={v.smartFrom === i.id ? t("suggested") : undefined}>
+                    {identityLabel(i)}
+                  </MenuItem>
                 ))}
               </MenuContent>
             </Menu>

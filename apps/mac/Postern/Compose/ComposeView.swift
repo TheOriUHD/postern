@@ -292,13 +292,11 @@ struct ComposeView: View {
     private var fromMenu: some View {
         Menu {
             ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
-                Section(group.0?.title ?? "") {
-                    ForEach(group.1) { i in
-                        Button {
-                            model.chooseIdentity(i.id)
-                        } label: {
-                            if i.id == model.identityId { Label(Self.fromLabel(i), systemImage: "checkmark") } else { Text(Self.fromLabel(i)) }
-                        }
+                ForEach(group.1) { i in
+                    Button {
+                        model.chooseIdentity(i.id)
+                    } label: {
+                        if i.id == model.identityId { Label(Self.fromLabel(i), systemImage: "checkmark") } else { Text(Self.fromLabel(i)) }
                     }
                 }
             }
