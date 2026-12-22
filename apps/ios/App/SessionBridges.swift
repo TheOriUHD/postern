@@ -39,12 +39,15 @@ struct SessionBridges: ViewModifier {
                 if store.hubOnline, store.deviceSettings.notifications { Task { await push.enable(store, prompt: false) } }
             }
             .onChange(of: scenePhase) { scenePhaseChanged() }
+            // A cold start has no change of phase to react to.
+            .task { await SendActivities.sweep() }
     }
 
     private func scenePhaseChanged() {
         // Also on the way out: the icon shows what the app last knew.
         if store.loaded { UNUserNotificationCenter.current().setBadgeCount(unread) }
         guard scenePhase == .active else { return }
+        Task { await SendActivities.sweep() }
         Task {
             await push.refreshStatus()
             await push.dismissStale(store, onDevice: session.onDevice)

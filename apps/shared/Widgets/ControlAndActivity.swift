@@ -35,9 +35,16 @@ struct SendLiveActivity: Widget {
                         Image(systemName: "paperplane.fill")
                     }
                     .font(.subheadline.weight(.semibold))
+                    // Clear of the Island's round corners, which cut off what sits against them.
+                    .padding(.leading, 8)
+                    .padding(.top, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     TimeLeft(context: context).font(.subheadline.monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.trailing, 8)
+                        .padding(.top, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
@@ -49,11 +56,13 @@ struct SendLiveActivity: Widget {
                         Spacer()
                         UndoButton(context: context)
                     }
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
                 }
             } compactLeading: {
                 Image(systemName: "paperplane.fill").foregroundStyle(.tint)
             } compactTrailing: {
-                TimeLeft(context: context).font(.caption2.monospacedDigit()).frame(maxWidth: 48)
+                TimeLeft(context: context).font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 52)
             } minimal: {
                 Image(systemName: "paperplane.fill").foregroundStyle(.tint)
             }

@@ -203,6 +203,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
     /// account key the engine unlocks it now; without, the user is asked to open Postern.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
         let session = Shared.session
+        await SendActivities.sweep()
         switch userInfo["type"] as? String {
         case "mail":
             // In front, the list brings new mail in by itself.

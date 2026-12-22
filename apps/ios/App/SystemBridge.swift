@@ -250,6 +250,14 @@ enum SendActivities {
         }
     }
 
+    /// Takes away what is over. The timer in `start` only runs while the app does, so this also
+    /// runs whenever the app comes to the front or a push wakes it.
+    static func sweep() async {
+        for a in Activity<SendActivityAttributes>.activities where a.content.state.sendAt.timeIntervalSinceNow < -1 {
+            await a.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
     static func endAll() {
         Task {
             for a in Activity<SendActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
