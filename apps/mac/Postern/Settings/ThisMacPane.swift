@@ -26,7 +26,9 @@ struct ThisMacPane: View {
             Section("Hub") {
                 LabeledContent("Address", value: session.saved?.hubURL ?? "—")
                 if let name = session.store?.hub?.name ?? session.saved?.hubName {
-                    LabeledContent("Name", value: name)
+                    LabeledContent("Name") {
+                        if name == "Postern+" { PlusWordmark(weight: .regular) } else { Text(name) }
+                    }
                 }
                 if let email = session.store?.user?.email ?? session.saved?.userEmail {
                     LabeledContent("Signed in as", value: email)

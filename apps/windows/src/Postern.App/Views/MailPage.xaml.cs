@@ -168,7 +168,7 @@ public sealed partial class MailPage : UserControl
         AccountName.Text = user?.Name is { Length: > 0 } n ? n : user?.Email ?? "";
         var hubName = _s.State.Hub?.Name is { Length: > 0 } h ? h : _s.Account.HubName;
         var host = _s.Account.Hub.Host;
-        AccountHub.Text = string.IsNullOrEmpty(hubName) ? host : hubName;
+        PlusWordmark.SetName(AccountHub, string.IsNullOrEmpty(hubName) ? host : hubName);
         var tip = string.Join("\n", new[] { user?.Email, string.IsNullOrEmpty(hubName) ? host : $"{hubName} · {host}" }.Where(t => !string.IsNullOrEmpty(t)));
         ToolTipService.SetToolTip(AccountButton, tip);
         AutomationProperties.SetName(AccountButton, Loc.Format("MailNav_AccountAutomation", AccountName.Text, tip.Replace("\n", ", ")));

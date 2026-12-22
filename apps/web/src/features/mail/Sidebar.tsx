@@ -1,4 +1,5 @@
 import { UNIFIED_VIEWS } from "@postern/core";
+import { withWordmark } from "../plus/PlusWordmark";
 import type { Folder, ID, Mailbox } from "@postern/protocol";
 import {
   AlarmClock,
@@ -347,7 +348,7 @@ export function Sidebar() {
         <div className="brand">
           <Logo size={24} />
           <span className="brand-name" title={hub?.name}>
-            {hub?.name ?? "Postern"}
+            {withWordmark(hub?.name ?? "Postern")}
           </span>
         </div>
         <IconButton

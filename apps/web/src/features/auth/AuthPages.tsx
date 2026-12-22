@@ -1,4 +1,5 @@
 import { ApiError, b64, newDeviceKey, type DeviceKey } from "@postern/core";
+import { withWordmark } from "../plus/PlusWordmark";
 import type { AppCodeRequest, InviteInfo, PairingClaim } from "@postern/protocol";
 import { Fingerprint, KeyRound, Laptop, LogIn, ShieldCheck, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -33,7 +34,7 @@ export function AuthLayout({ children, title, subtitle, wide }: { children?: Rea
       <main className={wide ? "auth-card auth-card-wide" : "auth-card"}>
         <div className="auth-brand">
           <Logo size={30} />
-          <span>{hub?.name ?? "Postern"}</span>
+          <span>{withWordmark(hub?.name ?? "Postern")}</span>
         </div>
         <h1 className="auth-title display">{title}</h1>
         {subtitle && <p className="auth-sub">{subtitle}</p>}

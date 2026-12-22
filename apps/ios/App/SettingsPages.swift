@@ -234,7 +234,9 @@ struct AboutScreen: View {
                     : "Mail needs your Hub to be reachable.")
             }
             Section("Your Hub") {
-                LabeledContent("Name", value: store.hub?.name ?? "—")
+                LabeledContent("Name") {
+                    if store.hub?.name == "Postern+" { PlusWordmark(weight: .regular) } else { Text(store.hub?.name ?? "—") }
+                }
                 LabeledContent("Address", value: hubURL?.host() ?? String(localized: "Demo"))
                 LabeledContent("Version", value: store.hub?.version ?? "—")
                 if let hubURL { Button("Open Your Hub in a Browser", systemImage: "safari") { openURL(hubURL) } }

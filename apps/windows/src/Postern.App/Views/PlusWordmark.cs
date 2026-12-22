@@ -45,6 +45,20 @@ public sealed class PlusWordmark : UserControl
         Paint();
     }
 
+    /// <summary>Puts a name into a text block; "Postern+" gets its yellow plus (the hosted Hub's name).</summary>
+    public static void SetName(TextBlock block, string name)
+    {
+        block.Inlines.Clear();
+        if (name != "Postern+" || IsHighContrast())
+        {
+            block.Inlines.Add(new Run { Text = name });
+            return;
+        }
+        var light = block.ActualTheme == ElementTheme.Light;
+        block.Inlines.Add(new Run { Text = "Postern" });
+        block.Inlines.Add(new Run { Text = "+", Foreground = ThemeBrush(light) ?? new SolidColorBrush(light ? LightYellow : DarkYellow) });
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new WordmarkPeer(this);
 
     private void Paint()
