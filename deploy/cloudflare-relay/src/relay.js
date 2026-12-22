@@ -117,7 +117,8 @@ export function normalize(m) {
   } else return { code: ERR.invalid, unregistered: false };
   if (![undefined, null, '', 'high', 'normal'].includes(m.priority)) return { code: ERR.invalid, unregistered: false };
   const p = m.payload;
-  if (p.type !== 'mail' && p.type !== 'wake') return { code: ERR.invalid, unregistered: false };
+  const badgeOnly = p.type === 'badge' && m.platform === 'ios' && Number.isInteger(p.badge);
+  if (p.type !== 'mail' && p.type !== 'wake' && !badgeOnly) return { code: ERR.invalid, unregistered: false };
   if (bytes(m.collapseKey ?? '') > MAX_COLLAPSE_KEY_BYTES || bytes(p.threadId ?? '') > MAX_THREAD_ID_BYTES) return { code: ERR.invalid, unregistered: false };
   if (p.badge !== undefined && p.badge !== null && (p.badge < 0 || p.badge > 99_999)) return { code: ERR.invalid, unregistered: false };
   if (p.title) p.title = truncate(p.title, MAX_TITLE);

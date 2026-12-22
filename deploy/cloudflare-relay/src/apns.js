@@ -45,7 +45,8 @@ export async function signToken(key, keyId, teamId, nowMs) {
 /**
  * The JSON body, apns-push-type and apns-priority for a message (relay/internal/apns BuildPayload):
  * "mail" is a visible alert with mutable-content (the notification service extension fetches the details from the
- * Hub; without a preview the title is "New mail"); "wake" is a background push, which Apple wants at priority 5.
+ * Hub; without a preview the title is "New mail"); "wake" is a background push, which Apple wants at priority 5;
+ * "badge" sets the app icon's number and shows nothing.
  */
 export function buildPayload(hubId, m) {
   const p = m.payload;
@@ -62,8 +63,15 @@ export function buildPayload(hubId, m) {
     if (p.threadId) aps['thread-id'] = p.threadId;
     aps.category = 'mail'; // the app's Archive / Mark as Read buttons
     aps['mutable-content'] = 1;
+    // Wakes the app briefly too, so it fetches the mail before anyone opens it.
+    aps['content-available'] = 1;
     pushType = 'alert';
     priority = m.priority === 'normal' ? '5' : '10';
+  } else if (p.type === 'badge') {
+    // Only the icon's number: nothing is shown. The app is woken to clear notifications read elsewhere.
+    aps = { badge: p.badge, 'content-available': 1 };
+    pushType = 'alert';
+    priority = '10';
   } else if (p.type === 'wake') {
     aps = { 'content-available': 1 };
     if (p.badge !== undefined && p.badge !== null) aps.badge = p.badge;

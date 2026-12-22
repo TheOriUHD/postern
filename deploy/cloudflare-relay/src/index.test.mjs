@@ -192,7 +192,7 @@ test('push sends to APNs with a valid provider token, the right headers and payl
   assert.deepEqual(v.header, { alg: 'ES256', kid: 'KEYID12345' });
   assert.deepEqual(v.claims, { iss: 'TEAM123456', iat: Math.floor(now() / 1000) });
   assert.deepEqual(c.body, {
-    aps: { alert: { title: 'Priya Raman', subtitle: 'Lunch on Friday?', body: 'Shall we try…' }, badge: 3, sound: 'default', 'thread-id': 't1', category: 'mail', 'mutable-content': 1 },
+    aps: { alert: { title: 'Priya Raman', subtitle: 'Lunch on Friday?', body: 'Shall we try…' }, badge: 3, sound: 'default', 'thread-id': 't1', category: 'mail', 'mutable-content': 1, 'content-available': 1 },
     type: 'mail',
     hubId,
     threadId: 't1',
@@ -214,6 +214,14 @@ test('a mail push without a preview says "New mail"; a wake push is a background
   assert.deepEqual(byToken[TOKEN_B].body, { aps: { 'content-available': 1 }, type: 'wake', hubId });
   assert.equal(byToken[TOKEN_B].headers['apns-push-type'], 'background');
   assert.equal(byToken[TOKEN_B].headers['apns-priority'], '5');
+});
+
+test('a badge push carries only the number', async () => {
+  const { call, register, apple } = await setup();
+  const { hubId, hubSecret } = await register();
+  await call('POST', '/v1/push', { body: { hubId, messages: [{ platform: 'ios', token: TOKEN_A, payload: { type: 'badge', badge: 4977 } }] }, secret: hubSecret });
+  assert.deepEqual(apple.calls[0].body, { aps: { badge: 4977, 'content-available': 1 }, type: 'badge', hubId });
+  assert.equal(apple.calls[0].headers['apns-push-type'], 'alert');
 });
 
 test('the sandbox switch and the host override', async () => {
