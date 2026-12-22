@@ -24,6 +24,7 @@ require (
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 	golang.org/x/text v0.45.0
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (

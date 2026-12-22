@@ -115,6 +115,7 @@ func (s *Service) Routes(srv *api.Server) {
 		return
 	}
 	s.messageRoutes(srv)
+	s.smimeRoutes(srv)
 	srv.Handle("POST /api/v1/uploads", api.Authed, s.handleUpload)
 	srv.Handle("GET /api/v1/uploads/{id}", api.Authed, s.handleDownload)
 
@@ -160,6 +161,9 @@ func (s *Service) messageRoutes(srv *api.Server) {
 // Run runs the send scheduler (and upload/outbox housekeeping) until ctx is
 // cancelled. In-flight sends are allowed to finish before it returns.
 func (s *Service) Run(ctx context.Context) error {
+	if s.client() {
+		go s.keepSMIME(ctx)
+	}
 	return s.runScheduler(ctx)
 }
 
@@ -178,6 +182,7 @@ func (s *Service) deleteUserData(ctx context.Context, userID string) error {
 			`DELETE FROM compose_outbox WHERE user_id = ?`,
 			`DELETE FROM compose_templates WHERE user_id = ?`,
 			`DELETE FROM compose_sent_history WHERE user_id = ?`,
+			`DELETE FROM smime_certs WHERE user_id = ?`,
 		} {
 			if _, err := tx.Exec(q, userID); err != nil {
 				return err

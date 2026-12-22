@@ -34,6 +34,8 @@ type draftData struct {
 	ReferencesHeader []string `json:"referencesHeader,omitempty"`
 	// RequestReadReceipt adds Disposition-Notification-To (the sender).
 	RequestReadReceipt bool `json:"requestReadReceipt,omitempty"`
+	// Sign: S/MIME sign this message; nil leaves it to the sender's certificate.
+	Sign *bool `json:"sign,omitempty"`
 
 	// Kind marks a message the Hub writes itself ("reaction", "receipt"):
 	// it goes straight to the outbox and is never shown as a draft.
@@ -73,6 +75,7 @@ func (r *draftRow) toAPI() mailapi.Draft {
 		InReplyToHeader:            r.Data.InReplyToHeader,
 		ReferencesHeader:           r.Data.ReferencesHeader,
 		RequestReadReceipt:         r.Data.RequestReadReceipt,
+		Sign:                       r.Data.Sign,
 		ThreadID:                   r.ThreadID,
 		CreatedAt:                  r.CreatedAt,
 		UpdatedAt:                  r.UpdatedAt,
@@ -237,6 +240,7 @@ func (s *Service) validateDraftInput(ctx context.Context, userID string, in *mai
 		Text:    in.Text,
 
 		RequestReadReceipt: in.RequestReadReceipt,
+		Sign:               in.Sign,
 	}
 	if in.PlainText {
 		// A plain-text draft has no HTML: what an editor may still send

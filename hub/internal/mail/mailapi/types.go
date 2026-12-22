@@ -313,8 +313,10 @@ type DraftInput struct {
 	ReferencesHeader []string `json:"referencesHeader,omitempty"`
 	// RequestReadReceipt asks the recipients for a read receipt
 	// (Disposition-Notification-To: the sender).
-	RequestReadReceipt bool   `json:"requestReadReceipt,omitempty"`
-	BaseUpdatedAt      string `json:"baseUpdatedAt,omitempty"`
+	RequestReadReceipt bool `json:"requestReadReceipt,omitempty"`
+	// Sign: S/MIME sign this message; nil leaves it to the sender's certificate.
+	Sign          *bool  `json:"sign,omitempty"`
+	BaseUpdatedAt string `json:"baseUpdatedAt,omitempty"`
 }
 
 // Draft is protocol Draft.
@@ -336,6 +338,7 @@ type Draft struct {
 	InReplyToHeader            string    `json:"inReplyToHeader,omitempty"`
 	ReferencesHeader           []string  `json:"referencesHeader,omitempty"`
 	RequestReadReceipt         bool      `json:"requestReadReceipt,omitempty"`
+	Sign                       *bool     `json:"sign,omitempty"`
 	ThreadID                   string    `json:"threadId,omitempty"`
 	CreatedAt                  string    `json:"createdAt"`
 	UpdatedAt                  string    `json:"updatedAt"`

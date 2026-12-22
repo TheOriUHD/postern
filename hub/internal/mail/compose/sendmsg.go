@@ -191,6 +191,12 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 	if err != nil {
 		return nil, permanentf("Could not build the message: %v", err)
 	}
+	// Reactions and read receipts are machine reports; only letters are signed.
+	if d.Kind == "" {
+		if raw, err = s.signMessage(ctx, item.UserID, ident.Email, d.Sign, raw); err != nil {
+			return nil, err
+		}
+	}
 	seen := map[string]bool{}
 	recips := dedupeAddresses(append(append(append([]mailapi.Address{}, d.To...), d.Cc...), d.Bcc...), seen)
 	envelope := make([]string, 0, len(recips))

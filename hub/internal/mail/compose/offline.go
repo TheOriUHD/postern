@@ -203,7 +203,7 @@ func draftInputOf(d mailapi.Draft) mailapi.DraftInput {
 		ID: d.ID, IdentityID: d.IdentityID, To: d.To, Cc: d.Cc, Bcc: d.Bcc, Subject: d.Subject, HTML: d.HTML, Text: d.Text,
 		AttachmentIDs: []string{}, ReplyMode: d.ReplyMode, InReplyToMessageID: d.InReplyToMessageID,
 		ForwardOfMessageID: d.ForwardOfMessageID, IncludeOriginalAttachments: d.IncludeOriginalAttachments, PlainText: d.PlainText,
-		InReplyToHeader: d.InReplyToHeader, ReferencesHeader: d.ReferencesHeader, RequestReadReceipt: d.RequestReadReceipt,
+		InReplyToHeader: d.InReplyToHeader, ReferencesHeader: d.ReferencesHeader, RequestReadReceipt: d.RequestReadReceipt, Sign: d.Sign,
 	}
 	for _, a := range d.Attachments {
 		in.AttachmentIDs = append(in.AttachmentIDs, a.ID)

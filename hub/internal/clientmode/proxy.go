@@ -27,7 +27,7 @@ func isProxied(method, p string) bool {
 		return !(n == 2 && segs[1] == "local")
 	case "setup", "account", "devices", "pairing", "settings", "admin", "alerts",
 		"identities", "spaces", "tags", "splits", "templates", "drafts", "outbox", "uploads",
-		"marks", "senders",
+		"marks", "senders", "smime",
 		"import", "exports": // imports run on the Hub, which holds the mailbox credentials
 		return true
 	case "mailboxes":
