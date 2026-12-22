@@ -16,8 +16,9 @@ const (
 
 // Payload types (protocol RelayPushPayload.type).
 const (
-	TypeMail = "mail" // user-visible notification
-	TypeWake = "wake" // content-free background wake-up
+	TypeMail  = "mail"  // user-visible notification
+	TypeWake  = "wake"  // content-free background wake-up
+	TypeBadge = "badge" // only the app icon's number (iOS)
 )
 
 // Priorities (PushMessage.Priority). Empty means high.

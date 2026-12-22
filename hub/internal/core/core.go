@@ -120,6 +120,13 @@ type Notifier interface {
 	Notify(ctx context.Context, n Notification)
 }
 
+// Badger sets the app icon's number on phones without a notification. A
+// Notifier may implement it.
+type Badger interface {
+	BadgeUsers(ctx context.Context) ([]string, error)
+	PushBadge(ctx context.Context, userID string, n int) bool
+}
+
 // SettingsReader gives other subsystems read access to user settings.
 type SettingsReader interface {
 	// AccountSetting decodes the user's account-scope setting key into dst,

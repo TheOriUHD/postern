@@ -42,6 +42,8 @@ struct SessionBridges: ViewModifier {
     }
 
     private func scenePhaseChanged() {
+        // Also on the way out: the icon shows what the app last knew.
+        if store.loaded { UNUserNotificationCenter.current().setBadgeCount(unread) }
         guard scenePhase == .active else { return }
         Task {
             await push.refreshStatus()

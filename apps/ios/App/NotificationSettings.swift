@@ -73,7 +73,11 @@ struct NotificationSettings: View {
                 Toggle("Sound", isOn: Binding(get: { model.store.deviceSettings.sound }, set: sound))
                     .disabled(!here || push.status == .denied)
             } footer: {
-                if push.status == .denied { Text("Notifications are turned off for Postern in the Settings app.") }
+                if push.status == .denied {
+                    Text("Notifications are turned off for Postern in the Settings app.")
+                } else if push.badgesOff {
+                    Text("Badges are turned off in the Settings app, so the app icon shows no unread number.")
+                }
             }
             .selectionDisabled()
 

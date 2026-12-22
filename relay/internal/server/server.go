@@ -440,7 +440,7 @@ func normalize(m *push.Message) (code string, unregistered bool) {
 		return push.ErrInvalid, false
 	}
 	p := &m.Payload
-	if p.Type != push.TypeMail && p.Type != push.TypeWake {
+	if p.Type != push.TypeMail && p.Type != push.TypeWake && (p.Type != push.TypeBadge || p.Badge == nil || m.Platform != push.PlatformIOS) {
 		return push.ErrInvalid, false
 	}
 	if len(m.CollapseKey) > MaxCollapseKeyBytes || len(p.ThreadID) > MaxThreadIDBytes ||

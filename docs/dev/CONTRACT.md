@@ -226,6 +226,9 @@ command types `thread.unsubscribe` and `invite.respond` to
   "payload": RelayPushPayload, "collapseKey": "...", "priority": "high"|"normal"}]}`
   → `{"results": [{"token": "...", "ok": true, "error": "...", "unregistered": false}]}`.
   `unregistered: true` means the device token is dead: delete the registration.
+- A payload of type `badge` (iOS only, `badge` required) sets the app icon's
+  number and shows nothing. The Hub sends it when the inbox's unread count
+  changes, while it holds the whole inbox.
 - `GET {POSTERN_RELAY_URL}/healthz` → 200.
 The relay never receives mail content unless the user enabled
 `notifyPreviewOnMobile` (then title/body carry sender and subject).

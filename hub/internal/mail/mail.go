@@ -220,6 +220,11 @@ func (s *Service) Run(ctx context.Context) error {
 			s.clientTimersLoop(ctx)
 		}()
 	} else {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.badgeLoop(ctx)
+		}()
 		for name, fn := range map[string]func(context.Context) error{
 			"compose":    s.compose.Run,
 			"automation": s.automation.Run,

@@ -59,8 +59,13 @@ final class PushCenter {
 
     var granted: Bool { [.authorized, .provisional, .ephemeral].contains(status) }
 
+    /// iOS allows notifications but not the number on the app icon.
+    private(set) var badgesOff = false
+
     func refreshStatus() async {
-        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        status = settings.authorizationStatus
+        badgesOff = settings.badgeSetting == .disabled
     }
 
     /// Registers this device when notifications are allowed; asks first only with `prompt`.

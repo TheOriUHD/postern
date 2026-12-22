@@ -2881,7 +2881,8 @@ export interface MailNotification {
 /** Web Push payload (encrypted to the browser) = {type:"notification", notification: MailNotification}.
  *  Relay push payload (APNs/FCM) = RelayPushPayload. */
 export interface RelayPushPayload {
-  type: "mail" | "wake";
+  /** "badge": only the app icon's number (iOS); nothing is shown. */
+  type: "mail" | "wake" | "badge";
   title?: string; // only when notifyPreviewOnMobile is on
   body?: string;
   threadId?: ID;

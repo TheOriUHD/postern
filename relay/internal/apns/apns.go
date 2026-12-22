@@ -241,6 +241,7 @@ type notification struct {
 //     preview the title is a generic "New mail".
 //   - type "wake": a background (content-available) push. Apple requires
 //     priority 5 for background pushes.
+//   - type "badge": the app icon's number only; nothing is shown or played.
 func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority string, err error) {
 	p := m.Payload
 	n := notification{Type: p.Type, HubID: hubID, ThreadID: p.ThreadID, MessageIDHeader: p.MessageIDHeader, SenderEmail: p.SenderEmail,
@@ -263,6 +264,11 @@ func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority
 		if !m.High() {
 			priority = "5"
 		}
+	case push.TypeBadge:
+		// An alert push with nothing but the number: the system applies it at
+		// once, without waking the app and without showing anything.
+		n.APS = aps{Badge: p.Badge}
+		pushType, priority = "alert", "5"
 	case push.TypeWake:
 		n.APS = aps{ContentAvailable: 1, Badge: p.Badge}
 		pushType, priority = "background", "5"
