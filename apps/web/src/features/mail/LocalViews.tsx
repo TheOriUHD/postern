@@ -83,11 +83,6 @@ export function DraftsList() {
                     <span className="row-sender">
                       <span className="row-sender-name">{to || t("No recipients yet")}</span>
                     </span>
-                    <span className="row-meta">
-                      <time className="row-time tabular" dateTime={d.updatedAt}>
-                        {fmt.list(d.updatedAt)}
-                      </time>
-                    </span>
                   </span>
                   <span className="row-subject">{d.subject || t("(no subject)")}</span>
                   <span className="row-line3">
@@ -95,6 +90,10 @@ export function DraftsList() {
                   </span>
                 </button>
                 <div className="row-actions-static">
+                  {/* The date sits on the button's line, as in Scheduled. */}
+                  <time className="row-time tabular outbox-when" dateTime={d.updatedAt}>
+                    {fmt.list(d.updatedAt)}
+                  </time>
                   <IconButton size="sm" label={t("Delete draft")} onClick={() => discardDraft(d, mc)}>
                     <Trash2 />
                   </IconButton>
