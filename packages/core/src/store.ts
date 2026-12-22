@@ -855,13 +855,19 @@ export class EntityStore {
 
   // ─────────────────────────────── sync ──
 
+  applySettings(s: Bootstrap["settings"]): void {
+    this.transaction(() => {
+      this.setSingleton("settings", { ...DEFAULT_ACCOUNT_SETTINGS, ...s.account });
+      this.setSingleton("deviceSettings", { ...DEFAULT_DEVICE_SETTINGS, ...s.device });
+    });
+  }
+
   applyBootstrap(b: Bootstrap): void {
     this.transaction(() => {
       this.setSingleton("hub", b.hub);
       this.setSingleton("user", b.user);
       this.setSingleton("device", { ...b.device, current: true });
-      this.setSingleton("settings", { ...DEFAULT_ACCOUNT_SETTINGS, ...b.settings.account });
-      this.setSingleton("deviceSettings", { ...DEFAULT_DEVICE_SETTINGS, ...b.settings.device });
+      this.applySettings(b.settings);
       this.setSingleton("cursor", b.cursor);
       this.replaceAll("mailbox", b.mailboxes ?? []);
       this.replaceAll("folder", b.folders ?? []);

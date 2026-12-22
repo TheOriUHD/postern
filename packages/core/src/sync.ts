@@ -312,8 +312,23 @@ export class SyncEngine {
     if (!this.infoApplied) void this.refreshEngineStatus();
     // One path for the first sync (bootstrap without a cached user, changes otherwise): the
     // socket's "hello" arriving meanwhile joins it instead of starting a second bootstrap.
+    const resumed = this.store.cursor > 0;
     await this.pullOk();
+    if (resumed) void this.refreshSettings();
     if (!this.countsLoaded && !this.countsInflight) void this.refreshCounts();
+  }
+
+  /**
+   * A resumed session only hears about settings that were changed. A default that changed with a
+   * Hub update is no change, so the cached copy would keep the old value: read them once.
+   */
+  private async refreshSettings(): Promise<void> {
+    try {
+      const s = await this.api.settings.get();
+      this.store.applySettings(s);
+    } catch {
+      // Offline or locked: the cached settings stay until the next start.
+    }
   }
 
   stop(): void {

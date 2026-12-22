@@ -84,6 +84,18 @@ describe("cold start: restore, render, then connect (D-017)", () => {
     expect(hub.requests.filter((r) => r.path === "/info").length).toBe(1);
   });
 
+  it("a resumed session reads the settings again: a changed default is not a change", async () => {
+    const { hub, client } = await primed();
+    client.store.setSingleton("settings", { ...client.store.getSingleton("settings"), warnExternalRecipients: true });
+    await client.persistNow();
+    hub.requests.length = 0;
+    const b = second(hub, client.persistence);
+    cleanups.push(() => b.stop());
+    await b.boot();
+    await until(() => b.store.getSingleton("settings").warnExternalRecipients !== true);
+    expect(hub.requests.filter((r) => r.path === "/settings").length).toBe(1);
+  });
+
   it("boot() works with the server down: cached data now, `info` null, status offline", async () => {
     const { hub, client } = await primed();
     hub.offline = true;
