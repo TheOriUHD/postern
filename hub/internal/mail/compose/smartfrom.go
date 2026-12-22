@@ -332,6 +332,18 @@ func (s *Service) handleSuggestIdentity(w http.ResponseWriter, r *http.Request) 
 	var out struct {
 		IdentityID *string `json:"identityId"`
 	}
+	// The apps tell the user "you usually write to them from …", so a fallback
+	// (default or first identity) is no answer: without sent history, or a
+	// mailbox the client asked about, there is no suggestion.
+	if id != nil && req.MailboxID == "" {
+		h, err := fromHistory(r.Context(), s.d.Store, p.UserID, []mailapi.Identity{*id}, normalizeAddresses(req.To))
+		if err != nil {
+			return coreErr(err, "Identity")
+		}
+		if h == nil {
+			id = nil
+		}
+	}
 	if id != nil {
 		out.IdentityID = &id.ID
 	}

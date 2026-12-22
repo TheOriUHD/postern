@@ -1762,7 +1762,7 @@ export interface ComposePrefillRequest {
    *  the `-- ` signature; `html` is "". */
   plainText?: boolean;
 }
-/** POST /api/v1/compose/identity {to: Address[], mailboxId?} → {identityId} — Smart From suggestion for new mail */
+/** POST /api/v1/compose/identity {to: Address[], mailboxId?} → {identityId | null} — Smart From suggestion for new mail; null without sent history (or a mailboxId) */
 
 /** GET /api/v1/drafts → {drafts}; POST /api/v1/drafts DraftInput → Draft */
 /** PUT /api/v1/drafts/{id} DraftInput & {baseUpdatedAt?} → Draft; 409 conflict with details {draft} if edited elsewhere */

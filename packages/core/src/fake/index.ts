@@ -3588,7 +3588,7 @@ export class FakeHub {
         }
       }
       if (!pickId && B.mailboxId) pickId = [...this.identities.values()].find((i) => i.mailboxId === B.mailboxId)?.id;
-      return ok({ identityId: pickId ?? [...this.identities.values()][0]?.id });
+      return ok({ identityId: pickId ?? null });
     }
     if (seg[0] === "drafts") {
       if (method === "GET" && !seg[1]) return ok({ drafts: [...this.drafts.values()] });

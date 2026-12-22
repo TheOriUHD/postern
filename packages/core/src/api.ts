@@ -976,7 +976,7 @@ export class ApiClient {
   readonly compose = {
     /** Forwarding may copy the original's attachments first: allow it more time than a normal request. */
     prefill: (req: ComposePrefillRequest, signal?: AbortSignal) => this.post<DraftInput>("/compose/prefill", req, { signal, timeoutMs: 120_000 }),
-    identity: (req: { to: { name?: string; email: string }[]; mailboxId?: ID }) => this.post<{ identityId: ID }>("/compose/identity", req),
+    identity: (req: { to: { name?: string; email: string }[]; mailboxId?: ID }) => this.post<{ identityId: ID | null }>("/compose/identity", req),
   };
 
   readonly drafts = {

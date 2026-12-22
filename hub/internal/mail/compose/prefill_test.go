@@ -290,6 +290,14 @@ func TestSmartFrom(t *testing.T) {
 	}
 
 	// New mail: history beats defaults; domain history for non-public domains.
+	noSuggestion := func(body map[string]any) {
+		var out struct {
+			IdentityID *string `json:"identityId"`
+		}
+		if c := h.do(user1, "POST", "/api/v1/compose/identity", body, &out); c != 200 || out.IdentityID != nil {
+			t.Errorf("%v: want no suggestion, got %d %v", body, c, out.IdentityID)
+		}
+	}
 	suggest := func(body map[string]any) string {
 		var out struct {
 			IdentityID *string `json:"identityId"`
@@ -299,9 +307,7 @@ func TestSmartFrom(t *testing.T) {
 		}
 		return *out.IdentityID
 	}
-	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "zed@partner.test"}}}); got != "idn_home" {
-		t.Errorf("no history → first identity: %s", got)
-	}
+	noSuggestion(map[string]any{"to": []mailapi.Address{{Email: "zed@partner.test"}}})
 	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "zed@partner.test"}}, "mailboxId": "mbx_work"}); got != "idn_work" {
 		t.Errorf("mailbox default: %s", got)
 	}
@@ -317,9 +323,7 @@ func TestSmartFrom(t *testing.T) {
 	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "zed@partner.test"}}, "mailboxId": "mbx_home"}); got != "idn_sales" {
 		t.Errorf("history (most recent): %s", got)
 	}
-	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "newperson@partner.test"}}}); got != "idn_home" {
-		t.Errorf("one mail to a domain is no habit: %s", got)
-	}
+	noSuggestion(map[string]any{"to": []mailapi.Address{{Email: "newperson@partner.test"}}}) // one mail is no habit
 	err = h.env.Deps.Store.Tx(ctx, func(tx *store.Tx) error {
 		for i := range 2 {
 			if err := recordSentHistory(tx, user1, "idn_sales", []mailapi.Address{{Email: "zed@partner.test"}}, t0.Add(time.Duration(i+2)*time.Hour)); err != nil {
@@ -334,20 +338,13 @@ func TestSmartFrom(t *testing.T) {
 	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "newperson@partner.test"}}}); got != "idn_sales" {
 		t.Errorf("domain history: %s", got)
 	}
-	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "stranger@gmail.com"}}}); got != "idn_home" {
-		t.Errorf("public domain must not use domain history: %s", got)
-	}
+	noSuggestion(map[string]any{"to": []mailapi.Address{{Email: "stranger@gmail.com"}}})
 	// Removed identities are skipped.
 	h.core.RemoveIdentity(user1, "idn_sales")
 	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "zed@partner.test"}}}); got != "idn_work" {
 		t.Errorf("deleted identity: %s", got)
 	}
-	// No identities → null.
-	var out map[string]any
-	h.do(user2, "POST", "/api/v1/compose/identity", map[string]any{"to": []mailapi.Address{}}, &out)
-	if out["identityId"] != "idn_bob" {
-		t.Errorf("bob: %v", out)
-	}
+	noSuggestion(map[string]any{"to": []mailapi.Address{}})
 }
 
 func TestPrefillReplySignatureAndPlacement(t *testing.T) {

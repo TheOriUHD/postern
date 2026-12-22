@@ -425,7 +425,11 @@ public sealed partial class ComposeWindow
         try
         {
             var r = await api.SendJsonAsync(HttpMethod.Post, "/api/v1/compose/identity", new JsonObject { ["to"] = AddressesJson(_to.Value.Where(a => Addresses.IsValidEmail(a.Email))) });
-            if ((string?)r?["identityId"] is not { Length: > 0 } id) return;
+            if ((string?)r?["identityId"] is not { Length: > 0 } id)
+            {
+                if (_smartFrom is not null) { _smartFrom = null; BuildFromList(); }
+                return;
+            }
             _smartFrom = id;
             if (!_userPickedFrom && id != _identityId) SwitchIdentity(id, byUser: false);
             else BuildFromList();

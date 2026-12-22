@@ -884,8 +884,9 @@ export class ComposeSession {
     this.mc.api.compose
       .identity({ to: this.v.fields.to })
       .then((r) => {
-        if (this.disposed || !r.identityId) return;
-        this.patch({ smartFrom: r.identityId });
+        if (this.disposed) return;
+        this.patch({ smartFrom: r.identityId ?? null });
+        if (!r.identityId) return;
         if (!this.v.userPickedFrom) this.switchIdentity(r.identityId, false);
       })
       .catch(noop);
