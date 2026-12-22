@@ -66,9 +66,8 @@ export function AuthLayout({ title, subtitle, children, wide, titleRef }: { titl
         {t("Skip to content")}
       </a>
       <div className="auth-backdrop" aria-hidden="true">
-        <span style={{ background: "#e0623f" }} />
-        <span style={{ background: "#4b63e6" }} />
-        <span style={{ background: "#169873" }} />
+        <span />
+        <span />
       </div>
       <main id="main" className={cx("auth-card", wide && "auth-card-wide")}>
         <div className="auth-brand">

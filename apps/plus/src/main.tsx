@@ -1,5 +1,5 @@
 import "@fontsource-variable/instrument-sans/wdth.css";
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/geist";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/portal.css";
